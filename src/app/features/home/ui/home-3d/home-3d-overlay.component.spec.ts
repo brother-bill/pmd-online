@@ -584,6 +584,22 @@ describe('The home in 3D — full view', () => {
             expect(css).not.toMatch(/overflow(-y)?: (auto|scroll)/);
         });
 
+        it('the 2D editor held upright is a band sheet under the canvas with the same finger sizes (ticket 5245)', () => {
+            // Out of the design box into the band under the canvas, only for
+            // the 2D copy on a portrait touch screen, never under the 3D view.
+            expect(editor).toContain('<ng-template [appPmdBandSheet]="bandSheet()">');
+            expect(editor).toMatch(/bandSheet = computed\(\s*\(\) => !this\.docked\(\) && this\.portraitTouch\(\) && !this\.home3d\.isOpen\(\),\s*\)/);
+            // Screen space: --ui-scale is 1 there, so finger-sheet's sizes are real px.
+            const sheet = /\.palette-frame\.band-sheet \{([^}]*)\}/.exec(editor);
+            expect(sheet, 'the band sheet rule').not.toBeNull();
+            expect(sheet![1]).toContain('--ui-scale: 1;');
+            expect(sheet![1]).toContain('position: fixed;');
+            // Under L / START / R, and inside the safe area.
+            expect(sheet![1]).toContain('top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));');
+            expect(sheet![1]).toContain('bottom: env(safe-area-inset-bottom, 0px);');
+            expect(editor).toContain("@include finger-sheet('.palette-frame.band-sheet');");
+        });
+
         it('shut, the Bag is the sheet\'s peek, and the Bag button is the way back up', () => {
             const { css } = phoneBlock(overlay, '.editor-dock');
             expect(css).toMatch(/\.room:not\(\.bag-open\) \.editor-dock \{/);

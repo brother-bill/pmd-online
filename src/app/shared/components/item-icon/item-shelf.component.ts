@@ -211,32 +211,45 @@ export interface ItemShelfDetail {
 
             /* Short: name and buttons on one row, the description under
                them, and no thumbnail (the cursor's tile already shows the
-               icon). */
+               icon). A row that WRAPS rather than a two-column grid: a
+               grid's auto column of buttons wider than the pane took the
+               whole row and drew the name a letter a line, its buttons off
+               the screen's edge (storage at 844x390, a quantity picker and
+               two moves in a 240 px pane, ticket 5245). The name keeps 8em
+               of the row; buttons that do not fit beside it go under it,
+               and wrap there. Visual order by order: the buttons stay
+               beside the name, the description under both. */
             .panel.compact .panel-body {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) auto;
-                grid-template-areas: 'head actions' 'desc desc';
-                align-content: start;
+                display: flex;
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-content: flex-start;
                 align-items: center;
                 gap: var(--ui-space-2) var(--ui-space-4);
             }
 
             .panel.compact .panel-head {
-                grid-area: head;
+                flex: 1 1 8em;
+                min-width: 0;
+                order: 0;
             }
 
             .panel.compact .panel-actions {
-                grid-area: actions;
+                flex: 0 1 auto;
+                min-width: 0;
                 margin-top: 0;
+                order: 1;
             }
 
             .panel.compact .panel-desc {
-                grid-area: desc;
+                flex: 1 0 100%;
+                order: 3;
             }
 
             /* The full width of a compact pane, under its name row. */
             .panel.compact .panel-preview {
-                grid-column: 1 / -1;
+                flex: 1 0 100%;
+                order: 2;
             }
 
             .panel.compact .thumb {

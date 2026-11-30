@@ -8,6 +8,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { StorageDialogComponent } from './storage-dialog.component';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
+import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import {
     FINE_POINTER_QUERY,
     PORTRAIT_DETAIL_QUERY,
@@ -806,6 +807,48 @@ describe('StorageDialogComponent', () => {
      * reach from it, the Kecleon counter's phone layout (the shared item
      * shelf's), and back beside it for landscape.
      */
+    /**
+     * A phone held sideways (ticket 5245: the shelf had 34 px at 844x390).
+     * On a short screen the chrome folds into two rows: the filter beside
+     * the tabs, the counters and the unpack button beside the page rail;
+     * the title is a reader's only, the footer band is quiet, and the tiles
+     * are the short ones. Back on a tall screen everything is where it was.
+     */
+    it('folds its chrome into two rows on a short screen, and unfolds it again', async () => {
+        const el = await render();
+        const frame = el.querySelector<HTMLElement>('app-pmd-dialog-frame')!;
+        const grid = el.querySelector<HTMLElement>('.grid')!;
+        expect(el.querySelector('.head-row .filter')).toBeNull();
+        expect(el.querySelector('.pane ~ .filter, .filter')).not.toBeNull();
+        expect(el.querySelector('.foot-row .deposit-bag')).not.toBeNull();
+        expect(el.querySelector('.shelf-foot.row')).toBeNull();
+        expect(el.querySelector('h2.title')!.classList.contains('sr-only')).toBe(false);
+        expect(grid.style.getPropertyValue('--pmd-tile-h')).toBe('46px');
+
+        media.set(UI_SHORT_SCREEN_QUERY, true);
+        fixture.detectChanges();
+        await settle();
+        expect(frame.classList.contains('short')).toBe(true);
+        expect(frame.classList.contains('quiet-foot')).toBe(true);
+        expect(el.querySelector('h2.title')!.classList.contains('sr-only')).toBe(true);
+        expect(el.querySelectorAll('.filter')).toHaveLength(1);
+        expect(el.querySelector('.head-row .filter select')).not.toBeNull();
+        const foot = el.querySelector<HTMLElement>('.shelf-foot.row')!;
+        expect(foot.querySelector('.section')).not.toBeNull();
+        expect(foot.querySelector('app-pmd-cursor-rail')).not.toBeNull();
+        expect(foot.querySelector('.deposit-bag')).not.toBeNull();
+        expect(el.querySelector('.foot-row')).toBeNull();
+        expect(el.querySelectorAll('.deposit-bag')).toHaveLength(1);
+        expect(el.querySelector<HTMLElement>('.grid')!.style.getPropertyValue('--pmd-tile-h')).toBe('40px');
+
+        media.set(UI_SHORT_SCREEN_QUERY, false);
+        fixture.detectChanges();
+        await settle();
+        expect(el.querySelector('.head-row .filter')).toBeNull();
+        expect(el.querySelector('.foot-row .deposit-bag')).not.toBeNull();
+        expect(el.querySelector('.shelf-foot.row')).toBeNull();
+    });
+
     it('puts the detail pane under the grid in portrait, and beside it for landscape', async () => {
         const el = await render();
         const shelf = el.querySelector<HTMLElement>('app-pmd-item-shelf')!;
