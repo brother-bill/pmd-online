@@ -14,6 +14,7 @@ import { storyMapCues } from '../../lib/story-map/story-map';
 import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.config';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**
  * Act 3's square scenes, Movements 0 to 3 (doc 70 §3 to §6, and A3-4a):
@@ -347,6 +348,11 @@ export const ACT3_SQUARE_LINES = {
             zangoose('story.act3.empty-post.8', 'Determined'),
             nib('story.act3.empty-post.8b'),
         ],
+        /**
+         * Owner 2026-11-29: the buyer's work, left behind. A sweet's wrapper
+         * where Chime hung, and the hero adds it to Corsola's pink sweet.
+         */
+        wrapper: [narrator('story.act3.empty-post.wrapper.1'), heroThinks('story.act3.empty-post.wrapper.2', 'Doubtful')],
     },
     // A3-3b
     stash: {
@@ -405,6 +411,12 @@ export const ACT3_SQUARE_LINES = {
     // A3-4a
     nib: {
         open: [narrator('story.act3.nib.open.1'), narrator('story.act3.nib.open.2')],
+        /**
+         * Owner 2026-11-29: the buyer on screen before the Chasm, with no
+         * dialogue. Its shadow between the far shelves in the gray, its
+         * giggle (a line with no nameplate), and the hero's one thought.
+         */
+        shadow: [narrator('story.act3.nib.shadow.1'), heroThinks('story.act3.nib.shadow.2', 'Doubtful')],
         shelf: [
             sableye('story.act3.nib.1', 'Angry'),
             nameless('story.act3.nib.2', 'Worried'),
@@ -935,6 +947,8 @@ export async function playEmptyPost(ctx: Act3SquareContext, opts: { rascalReport
                 },
             }),
         );
+        // The wrapper under the slip box: the hero sees it.
+        await ctx.say(cueLines(say(L.wrapper), { 0: () => void director.emote(ctx.playerSprite, '?', 600) }));
     } finally {
         stage.destroyAll();
         await ctx.restagePost();
@@ -1136,6 +1150,8 @@ export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { compan
  * floor next to the shelf") the Partner walks over under Nib.
  */
 export const NIB_STAGING = {
+    /** The buyer's shadow, between the far shelves on the right, in the gray (`BUYER_SHADOW`). */
+    shadow: { x: 244, y: 82 },
     nameless: { at: { x: 50, y: 72 }, facing: 'down' },
     sableye: { at: { x: 84, y: STASH_FRONT_Y }, facing: 'up-left' },
     zangoose: { at: { x: 108, y: STASH_FRONT_Y }, facing: 'up-left' },
@@ -1144,9 +1160,17 @@ export const NIB_STAGING = {
     sit: { x: 56, y: STASH_FRONT_Y },
 } as const;
 
+/**
+ * The buyer's shadow in A3-4a (owner 2026-11-29, report §6 change 3):
+ * Pecharunt's own sprite tinted black (`silhouette.ts`), so the shape is the
+ * one the team meets at the bottom of the Chasm. It never speaks.
+ */
+export const BUYER_SHADOW = { species: 'Pecharunt', dexNo: 1025 } as const;
+
 /** What A3-4a loads (declared in the scene): the Partner walks to the shelf; the rest stand, turn and float. */
 export function nibAnimations(script: StoryScript): CutsceneAnimationDecl {
     return paintingAnimations([
+        { species: BUYER_SHADOW.species },
         { species: ACT3_SQUARE_CAST.nameless.species },
         { species: ACT3_SQUARE_CAST.sableye.species },
         { species: ACT3_SQUARE_CAST.zangoose.species },
@@ -1189,6 +1213,17 @@ export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
         const c = cast;
         await ctx.say(say(L.open));
         void black.flare(0x9a9a9a, { peak: 0.35, inMs: still ? 0 : 600, holdMs: 1200, outMs: still ? 0 : 900 });
+        // Between the far shelves, in the gray: a peach-shaped shadow, a giggle, and gone.
+        const shadow = await stageInPainting(ctx, black, { species: BUYER_SHADOW.species, facing: 'left', at: S.shadow, silhouette: true }, still ? 0 : BALANCE.storySilhouette.fadeInMs);
+        await ctx.say(
+            cueLines(say(L.shadow), {
+                1: () => {
+                    if (shadow) void black.moveTo(shadow.sprite, S.shadow, still ? 0 : BALANCE.storySilhouette.fadeOutMs, { alpha: 0 });
+                    void c.emote('hero', '!');
+                },
+            }),
+        );
+        if (shadow) ctx.stage.remove(shadow);
         await ctx.say(
             cueLines(say(L.shelf), {
                 0: () => void c.emote('sableye', '💢'),

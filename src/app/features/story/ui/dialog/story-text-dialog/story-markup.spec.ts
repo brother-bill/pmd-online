@@ -19,6 +19,17 @@ describe('parseStoryMarkup', () => {
         ]);
     });
 
+    it('reads the buyer as a mark of its own, apart from a key term (owner 2026-11-29)', () => {
+        expect(parseStoryMarkup("It's [buyer]the buyer[/buyer]. It took [key]a name[/key].")).toEqual([
+            { text: "It's ", mark: null },
+            { text: 'the buyer', mark: 'buyer' },
+            { text: '. It took ', mark: null },
+            { text: 'a name', mark: 'key' },
+            { text: '.', mark: null },
+        ]);
+        expect(plainStoryText('[buyer]買い手[/buyer]のしわざだ。')).toBe('買い手のしわざだ。');
+    });
+
     it('keeps a newline as text, inside a mark or out', () => {
         expect(parseStoryMarkup('Old pond\n[key]a frog\nleaps[/key]')).toEqual([
             { text: 'Old pond\n', mark: null },
@@ -74,6 +85,8 @@ describe('storyMarkupProblems', () => {
         expect(storyMarkupProblems('A Refrain[/key]')).toEqual(['[/key] closes nothing']);
         expect(storyMarkupProblems('[key]A Refrain[/item]')).toEqual(['[/item] closes [key]', '[key] is never closed']);
         expect(storyMarkupProblems('[key]a [key]b[/key] c[/key]')).toEqual(['[key] opens inside [key]', '[/key] closes nothing']);
+        expect(storyMarkupProblems('[buyer]the buyer[/key]')).toEqual(['[/key] closes [buyer]', '[buyer] is never closed']);
+        expect(storyMarkupProblems('[key]the [buyer]buyer[/buyer][/key]')).toEqual(['[buyer] opens inside [key]', '[/buyer] closes [key]']);
     });
 
     it('names a mark with no words in it', () => {
@@ -83,7 +96,8 @@ describe('storyMarkupProblems', () => {
 
 describe('storyMarkupCounts', () => {
     it('counts each mark by its opening tags', () => {
-        expect(storyMarkupCounts('[key]a[/key] [item]b[/item] [key]c[/key]')).toEqual({ item: 1, key: 2 });
-        expect(storyMarkupCounts('plain')).toEqual({ item: 0, key: 0 });
+        expect(storyMarkupCounts('[key]a[/key] [item]b[/item] [key]c[/key]')).toEqual({ item: 1, key: 2, buyer: 0 });
+        expect(storyMarkupCounts('[buyer]The buyer[/buyer] took [key]a name[/key].')).toEqual({ item: 0, key: 1, buyer: 1 });
+        expect(storyMarkupCounts('plain')).toEqual({ item: 0, key: 0, buyer: 0 });
     });
 });

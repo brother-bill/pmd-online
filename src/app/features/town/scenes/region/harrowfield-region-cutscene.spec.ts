@@ -29,7 +29,7 @@ import {
 const HARROWFIELD = regionCase(HARROWFIELD_MAP);
 const anchorOf = (name: HarrowfieldAnchor): StagePoint => regionAnchor(HARROWFIELD, name);
 const L = ACT4_SQUARE_LINES.harrowfield;
-const ALL_KEYS = [...L.open, ...L.carrot, ...L.village].map(line => line.key);
+const ALL_KEYS = [...L.open, ...L.carrot, ...L.link, ...L.village].map(line => line.key);
 
 function groundContext(parts: StageRunParts, still: boolean): RegionStoryContext {
     return {

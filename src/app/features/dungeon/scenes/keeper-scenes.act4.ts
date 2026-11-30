@@ -75,6 +75,8 @@ const REVELATION: KeeperBeat[] = [
     k(`${C}.rev.1`),
     // R60: the buyer has a name, and a place at the end of the map.
     k(`${C}.rev.2`, 'Sad'),
+    // Owner 2026-11-29 (report §6 change 5): how a forgotten king knows the name.
+    k(`${C}.rev.know`),
     k(`${C}.rev.2b`, 'Sad'),
     k(`${C}.rev.3`),
     partner(`${C}.rev.4`, 'Determined'),

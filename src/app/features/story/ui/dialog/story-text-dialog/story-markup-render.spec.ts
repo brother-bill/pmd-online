@@ -42,6 +42,7 @@ function render(lines: StoryTextData['lines']) {
         typed: () => host.querySelector('.story-line:not(.story-line-sizer)')?.textContent ?? '',
         sizer: () => host.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? null,
         marks: () => [...host.querySelectorAll('.story-line:not(.story-line-sizer) mark.key-term')].map(el => el.textContent),
+        buyer: () => [...host.querySelectorAll('.story-line:not(.story-line-sizer) mark.buyer-term')].map(el => el.textContent),
         ready: () => host.querySelector('.advance-hint')?.classList.contains('ready') ?? false,
     };
 }
@@ -91,5 +92,15 @@ describe('the story box draws its inline markup', () => {
         expect(box.host.querySelector('.item-text')?.textContent).toBe('a Badge');
         expect(box.marks()).toEqual([]);
         expect(box.typed()).toBe('Your charter: a Badge.');
+    });
+
+    it('draws the buyer as a mark of its own class, never as a key term (owner 2026-11-29)', () => {
+        const line = "It's [buyer]the buyer[/buyer]. It took [key]a name[/key].";
+        const box = render([line]);
+        box.type(CHAR_MS * (plainStoryText(line).length + 1));
+        expect(box.buyer()).toEqual(['the buyer']);
+        expect(box.marks()).toEqual(['a name']);
+        expect(box.typed()).toBe("It's the buyer. It took a name.");
+        expect(box.sizer()).toBe("It's the buyer. It took a name.");
     });
 });

@@ -83,6 +83,9 @@ export function harrowfieldAnimations(script: StoryScript): CutsceneAnimationDec
 /** The line that puts Applin on screen ("There is an apple by the fence, with somebody inside it."). */
 export const APPLIN_CUE_KEY = 'story.act4.harrowfield.6';
 
+/** The glint of the chain link by the stone (A4-1a): the purple the narration gives the buyer's chains. */
+export const CHAIN_GLINT = { color: '#d9a6ff', stroke: '#4b1d6b' } as const;
+
 /**
  * A4-1a on Harrowfield's map. Resolves true once told to its last line, the
  * camera faded to black for the way home; throws whatever a beat threw.
@@ -146,6 +149,12 @@ export async function playHarrowfieldOnMap(ctx: RegionStoryContext): Promise<boo
             await bounded(ctx.director.sparkle(partner.sprite, 6, 16, 380));
         }
         await tell(L.carrot.slice(-1));
+
+        // A purple glint by the stone (owner 2026-11-29): one link of chain,
+        // gone when the Partner reaches for it. The hero sees it.
+        if (stone) await bounded(ctx.director.sparkle(stone, 3, 10, 260, CHAIN_GLINT));
+        if (hero) void bounded(ctx.director.emote(hero.sprite, '!', 600));
+        await tell(L.link);
 
         // Skwovet and the spoon; then the apple by the fence, with somebody inside it.
         if (skwovet) {
