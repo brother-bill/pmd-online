@@ -11,7 +11,7 @@ import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } fr
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
-import { PANEL_DECORATE, PANEL_TO_2D } from './camp-3d-view.component';
+import { PANEL_DECORATE, PANEL_TO_2D } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 
 /**
@@ -375,7 +375,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             return event;
         };
 
-        it('walking, draws one compact panel of icons: the camera\'s five, Decorate and "2D view", no fold toggle, and the pinch hint (owner 2026-11-23)', async () => {
+        it('walking, draws one row of icons: the camera\'s five, Decorate and "2D view", no fold toggle, and the pinch hint (owner 2026-11-23, 2026-11-30)', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const panel = rig.el.querySelector<HTMLElement>('app-view-3d-camera-tools')!;
@@ -406,7 +406,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
-        it('the panel\'s buttons do what they say: zoom, recenter, Decorate and "2D view"', async () => {
+        it('the row\'s buttons do what they say: zoom, recenter, Decorate and "2D view"', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const press = (command: string) => rig!.el.querySelector<HTMLButtonElement>(`.stage-tools button[data-command="${command}"]`)!.click();

@@ -6491,6 +6491,7 @@
                     "label": "Camera",
                     "zoom-in": "Zoom in",
                     "zoom-out": "Zoom out",
+                    "zoom": "Zoom",
                     "pinch-hint": "Pinch to zoom",
                     "toggle": "Camera buttons"
                 },
