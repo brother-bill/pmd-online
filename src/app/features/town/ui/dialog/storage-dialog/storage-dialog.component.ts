@@ -928,6 +928,7 @@ function cellKey(cell: StorageCell): string {
                     justify-content: center;
                     box-sizing: border-box;
                     min-height: calc(44 * var(--ui-real-px, 1px));
+                    min-width: max(7ch, calc(44 * var(--ui-real-px, 1px)));
                 }
             }
         `,
