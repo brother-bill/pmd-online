@@ -527,6 +527,17 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 line-height: 1;
             }
 
+            /* A touch screen outside the sheet (a phone on its side, a
+               tablet): every row a finger's 44 real px (2.5.5; the landscape
+               pass, 2026-11-30, measured them at 25 px on an 844x390 phone).
+               Real px over --ui-scale, since this is design space. Every row
+               still the same height, so the measured window holds. */
+            @media (hover: none) and (pointer: coarse) {
+                .menu-scroll .menu-item {
+                    min-height: max(calc(26px * var(--ui-font-scale, 1)), calc(44px / var(--ui-scale, 1)));
+                }
+            }
+
             /* One line, panned rather than ellipsed (appAutoScrollLine,
                which owns the overflow): a hub station's name is the only
                thing distinguishing one menu row from the next, and the row

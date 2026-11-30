@@ -86,6 +86,9 @@
     //   button just above it (app-intro-skip).
     // - dock: the bottom-right HUD dock and the chat widget.
     // - touch-deck: the landscape virtual gamepad, over the canvas.
+    // - side-panel: a phone-on-its-side side panel (the chat's composer,
+    //   chat-widget.component.ts), over the deck's face buttons while open,
+    //   under the wheels, the banners and every dialog.
     // - wheel: the move and emote wheels, over the deck they are opened from.
     // - banner: screen-space notices (rejoin, transfer, gift, update…).
     // - full-view: the pond and other whole-viewport views.
@@ -105,6 +108,7 @@
     --pmd-z-intro-skip: 6;
     --pmd-z-dock: 45;
     --pmd-z-touch-deck: 50;
+    --pmd-z-side-panel: 55;
     --pmd-z-wheel: 60;
     --pmd-z-banner: 70;
     --pmd-z-full-view: 900;

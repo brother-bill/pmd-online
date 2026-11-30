@@ -55,6 +55,8 @@ import { openControlsDialog } from '../../../../core/dialogs/controls.dialog';
 import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
 import { HomePieceToolbarComponent } from './piece-toolbar/home-piece-toolbar.component';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
+import { View3dPhoneService } from '../../services/view-3d-phone.service';
+import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 
 /** The Bag drawer's tabs (#4474 part 3), in the strip's order: Furniture, Sets, Wall & floor. */
 type BagTab = 'palette' | 'sets' | 'swatches';
@@ -209,7 +211,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
              aria-disabled, and a press says why beside it. -->
         @if (decorateShown() && (!hudPanel.holdsHud() || doorNotice())) {
         <ng-template appHudDockItem [dockOrder]="20">
-            <!-- Not while the 3D camp's compact touch panel draws Decorate as
+            <!-- Not while a walking 3D view's phone row draws Decorate as
                  an icon (owner 2026-11-23, View3dHudPanelService):
                  then only a refused press's line docks here. -->
             @if (!hudPanel.holdsHud()) {
@@ -226,8 +228,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             }
         </ng-template>
         }
-        <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there. -->
-        @if (store.insideHouse() && !store.open() && !docked() && !store.plotTarget()) {
+        <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there.
+             Not while the 3D house's phone row draws Residents as an icon
+             (owner 2026-11-30, View3dHudPanelService). -->
+        @if (store.insideHouse() && !store.open() && !docked() && !store.plotTarget() && !hudPanel.holdsHud()) {
         <ng-template appHudDockItem [dockOrder]="21">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
         </ng-template>
@@ -688,12 +692,100 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             }
 
             /* No chat pill floats over the full view, so the palette may
-               run to the bottom of the island. */
+               run to the bottom of the island. The full view keeps the
+               island inside the screen's safe area (full-view.component.ts),
+               so the home indicator is never under it. --home3d-editor-top
+               is the room the surface's bar takes over the island in a phone
+               on its side (the side sheet below). */
             :host(.docked) .palette-frame {
-                top: var(--home3d-editor-gutter, 16px);
+                top: calc(var(--home3d-editor-gutter, 16px) + var(--home3d-editor-top, 0px));
                 right: var(--home3d-editor-gutter, 16px);
                 bottom: var(--home3d-editor-gutter, 16px);
                 width: var(--home3d-editor-width, min(560px, calc(var(--ui-box-w, 1920px) - 32px)));
+            }
+
+            /* THE PHONE SHEET (owner 2026-11-30, an iPhone 13 Pro held
+               upright: the browser was "way too tiny and doesn't take up the
+               available space"). Under 600 CSS px the overlay gives the
+               docked editor the bottom half of the screen
+               (home-3d-overlay.component.ts), and in it every target is a
+               finger's: the Bag's rows are tiles at least 64 CSS px tall
+               with a 48 px picture and 14 px names, the tabs and the header's
+               buttons 44 px, the meta lines 12 px. Real px in this island
+               are design px times --ui-scale (the full view's
+               magnification over the island's 1 / font scale), so each is
+               divided by it, as the 24.5px targets below are. The list still
+               pages (doc 29: a retro list has no scrollbar), and its rail's
+               chevrons and the d-pad turn its pages.
+               A phone on its side (2026-11-30, the landscape pass: "even more
+               unusable") gets the same finger's targets in its SIDE sheet:
+               the right 40% of the surface, full height
+               (home-3d-overlay.component.ts). The two queries are
+               VIEW_3D_PHONE_WIDTH_QUERY and VIEW_3D_PHONE_SIDE_QUERY
+               (view-3d-phone.service.ts), which view-3d-phone.spec.ts holds
+               to these. */
+            @media (max-width: 600px) {
+                :host(.docked) .palette-frame {
+                    max-width: none;
+                    border-bottom-left-radius: 0;
+                    border-bottom-right-radius: 0;
+                }
+            }
+            @media (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+                :host(.docked) .palette-frame {
+                    max-width: none;
+                    border-top-right-radius: 0;
+                    border-bottom-right-radius: 0;
+                }
+            }
+            /* The finger's targets, written once for every sheet that has
+               them: the docked editor's bottom and side sheets, and the 2D
+               editor's side sheet (below). */
+            @mixin finger-sheet($host) {
+                #{$host} :is(.announce, .controls-hint) {
+                    min-height: calc(16px / var(--ui-scale, 1));
+                    font-size: calc(12px / var(--ui-scale, 1));
+                }
+                #{$host} .row {
+                    margin-bottom: calc(4px / var(--ui-scale, 1));
+                }
+                #{$host} .row-button {
+                    min-height: calc(64px / var(--ui-scale, 1));
+                    gap: calc(10px / var(--ui-scale, 1));
+                    padding: calc(6px / var(--ui-scale, 1)) calc(10px / var(--ui-scale, 1));
+                    font-size: calc(14px / var(--ui-scale, 1));
+                }
+                #{$host} .thumb {
+                    width: calc(48px / var(--ui-scale, 1));
+                    height: calc(48px / var(--ui-scale, 1));
+                }
+                #{$host} :is(.row-layer, .row-count, .row-pending, .row-held, .row-set, .row-set-detail, .row-action),
+                #{$host} :is(.status, .palette-note, .row.empty) {
+                    font-size: calc(12px / var(--ui-scale, 1));
+                }
+                #{$host} .tabs {
+                    --pmd-tab-font-size: calc(14px / var(--ui-scale, 1));
+                    --pmd-tab-min-height: calc(44px / var(--ui-scale, 1));
+                }
+                #{$host} .header-row {
+                    gap: calc(6px / var(--ui-scale, 1));
+                }
+                #{$host} .header-row .lib-game-btn {
+                    min-width: calc(44px / var(--ui-scale, 1));
+                    min-height: calc(44px / var(--ui-scale, 1));
+                    font-size: calc(14px / var(--ui-scale, 1));
+                }
+                #{$host} .hint-dismiss {
+                    min-width: calc(44px / var(--ui-scale, 1));
+                    min-height: calc(44px / var(--ui-scale, 1));
+                }
+                /* The list's page chevrons: the rail's own floor. */
+                #{$host} app-pmd-cursor-rail {
+                    --ui-target-min: calc(44px / var(--ui-scale, 1));
+                }
+            }
+            @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+                @include finger-sheet(':host(.docked)');
             }
 
             /* The Bag shut, docked (#4474 part 3): the header row alone, at
@@ -786,7 +878,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                then gets scaled on top of that. */
             .palette-frame {
                 position: absolute;
-                top: 16px;
+                /* Under the status bar or the notch on a phone (env() is a
+                   screen length: over --ui-scale into design px). */
+                top: calc(16px + env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
                 /* Clear of the HUD dock (hud-dock.component.ts), which holds
                    the chat pill and floats over the canvas's bottom-right,
                    exactly where this panel's footer is (Done, the room
@@ -802,7 +896,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                    log fades (BALANCE.chatIdleFadeMs) rather than covering
                    it. */
                 bottom: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
-                right: 16px;
+                right: calc(16px + env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
                 width: min(560px, calc(var(--ui-box-w, 1920px) - 32px));
                 max-width: calc(var(--ui-box-w, 1920px) - 32px);
                 max-height: calc(var(--ui-box-h, 1080px) - 32px);
@@ -926,10 +1020,68 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 .palette-frame {
                     top: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
-                    bottom: 16px;
+                    bottom: calc(16px + env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
                 }
                 .palette-frame.bag-shut {
                     bottom: auto;
+                }
+            }
+
+            /* A phone on its side (the landscape pass, owner 2026-11-30, an
+               iPhone 13 Pro: "Landscape view is even more unusable"): the 2D
+               Bag is a SIDE sheet, 40% of the screen's safe width at its full
+               height under the HUD dock's corner (clear of START, centered
+               under it, whichever side the notch is on), square on the screen's
+               edge, with the docked sheets' finger's targets. It stands
+               inside the safe area: env() is a screen length, and this is
+               design space, so it is divided by --ui-scale. The deck's R and
+               face buttons, which float on that edge, step aside while it
+               is open (TouchDeckYieldService, held by this component);
+               folded to its peek (a piece taken) they come back, and the
+               peek keeps clear of the notch too. VIEW_3D_PHONE_SIDE_QUERY is
+               this query (view-3d-phone.spec.ts). */
+            @media (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+                @include finger-sheet(':host(:not(.docked))');
+                :host(:not(.docked)) .palette-frame {
+                    right: calc(16px + env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+                }
+                :host(:not(.docked)) .palette-frame:not(.bag-shut) {
+                    top: calc(8px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
+                    right: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+                    bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
+                    width: calc((var(--ui-box-w, 1920px) - (env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) / var(--ui-scale, 1)) * 0.4);
+                    max-width: none;
+                    max-height: none;
+                    border-top-right-radius: 0;
+                    border-bottom-right-radius: 0;
+                }
+            }
+            /* About 844x300 (Safari on its side with its tab bar): a 64 px
+               tile left the side sheets' list a sliver under their head, too
+               short for one row. There the tiles are 44 px (2.5.5's floor)
+               with 32 px pictures, and the room's count line ("Main Room, 0
+               of 20 spaces used") is kept for a reader only: the room's name
+               is the pressed room button above it. */
+            @media (orientation: landscape) and (max-height: 340px) and (min-width: 601px) {
+                :host(.docked) .row-button,
+                :host(:not(.docked)) .row-button {
+                    min-height: calc(44px / var(--ui-scale, 1));
+                    padding-block: calc(2px / var(--ui-scale, 1));
+                }
+                :host(.docked) .thumb,
+                :host(:not(.docked)) .thumb {
+                    width: calc(32px / var(--ui-scale, 1));
+                    height: calc(32px / var(--ui-scale, 1));
+                }
+                :host(.docked) .status,
+                :host(:not(.docked)) .status {
+                    position: absolute;
+                    width: 1px;
+                    height: 1px;
+                    margin: 0;
+                    overflow: hidden;
+                    clip-path: inset(50%);
+                    white-space: nowrap;
                 }
             }
 
@@ -1301,8 +1453,8 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
 
             .reconciliation-notice {
                 position: absolute;
-                left: 16px;
-                top: 16px;
+                left: calc(16px + env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
+                top: calc(16px + env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
                 max-width: calc(var(--ui-box-w) - 32px);
                 padding: 8px 12px;
                 background: var(--pmd-panel-bg);
@@ -1436,6 +1588,9 @@ export class HomeEditorComponent {
     private readonly roomWalk3d = inject(Home3dWalkService);
     private readonly home3dDevice = inject(HOME_3D_DEVICE);
     protected readonly controlsHint = inject(HomeEditorControlsHintService);
+    /** A phone on its side: the 2D Bag is the right-edge side sheet (the landscape pass, 2026-11-30). */
+    private readonly phoneShape = inject(View3dPhoneService);
+    private readonly deckYield = inject(TouchDeckYieldService);
     /** Per copy: the 2D editor and the docked one are in the DOM together. */
     protected readonly legendId = `home-editor-legend-${++legendIds}`;
     protected readonly VIEW_3D_BLOCK_KEYS = VIEW_3D_BLOCK_KEYS;
@@ -1451,7 +1606,7 @@ export class HomeEditorComponent {
     readonly docked = input(false);
     private readonly destroyRef = inject(DestroyRef);
 
-    /** Whether the 3D camp's touch panel holds Decorate (`holdsHud`). */
+    /** Whether a walking 3D view's phone row holds Decorate and Residents (`holdsHud`). */
     protected readonly hudPanel = inject(View3dHudPanelService);
     /** The dock's Decorate: the 2D copy draws it whenever the entry is not hidden (`store.entry()`). */
     protected readonly decorateShown = computed(() => !this.docked() && this.store.entry().kind !== 'hidden');
@@ -1855,6 +2010,29 @@ export class HomeEditorComponent {
             if (this.store.heldFurnitureId() === null || this.store.saving()) return;
             untracked(() => this.store.putBackHiddenIn3d());
         });
+
+        // A phone on its side, the 2D Bag open: the browser is the side sheet
+        // on the screen's right edge, where the deck's R and face buttons
+        // float, so they step aside while it is up and come back the moment
+        // it folds (a piece taken) or closes. Only the 2D copy holds them:
+        // the docked one is inside a full view, over the deck already.
+        effect(() => {
+            if (this.docked()) return;
+            const held = this.store.open() && this.store.bagOpen() && this.phoneShape.sideSheet() && !this.home3d.isOpen();
+            untracked(() => this.deckYield.holdEnd('home-editor-2d', held));
+        });
+        this.destroyRef.onDestroy(() => {
+            if (!this.docked()) this.deckYield.holdEnd('home-editor-2d', false);
+        });
+
+        // The 3D house's phone row pressed Residents (owner 2026-11-30): the
+        // dock's own button, by the dock's rule. The docked copy is the 3D
+        // editor's, never up while the house is walked.
+        this.hudPanel.residentsRequests
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+                if (!this.docked() && this.store.insideHouse() && !this.store.open() && !this.store.plotTarget()) this.openResidents();
+            });
 
         this.gamepad
             .buttonEvents()

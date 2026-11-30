@@ -1,4 +1,4 @@
-import type { KeeperBeat, KeeperCameo, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec, KeeperSilhouette } from './keeper-scene';
+import type { KeeperBeat, KeeperCameo, KeeperChainsDirection, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec, KeeperSilhouette } from './keeper-scene';
 import type { BackdropPoint } from '../../story/scenes/story-staging';
 import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
@@ -25,9 +25,11 @@ import type { StoryProp } from '../../story/scenes/story-backdrops';
  * The crossing (A4-1b) is narrated over plain black inside Calyrex's outro
  * (the cold open's format, on purpose: nothing named, nothing shown), with
  * the engine's `{ black }`, `{ pause }` and `{ prompt }` directions
- * (`keeper-scene.ts`). The chain-snap staging (doc 71 §15 item 6: an
- * overlay that breaks, a palette swap, slower text) is not built: the snap
- * is narrated, and the voice change is in the words.
+ * (`keeper-scene.ts`). The Loyal Three's chains are drawn (`{ chains }`,
+ * `keeper-chains.ts`): a chain of purple light on each one's neck, running
+ * up out of sight toward the Chasm, that bites, breaks, re-forms link by
+ * link and pulls it away. The palette swap of doc 71 §15 item 6 is not
+ * built: the voice change is in the words.
  */
 
 const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, emotion });
@@ -277,6 +279,11 @@ export const LOYAL_MERCY_ALL_KIND: KeeperCondition = {
     all: LOYAL_THREE.map(who => ({ choice: loyalMercyChoiceId(who), is: 'kind' })),
 };
 
+/** The chain pulls a Loyal Three away up the path (the narrator says so), and it is gone. */
+function pulledAway(base: string): KeeperBeat[] {
+    return [...NECK_CHAIN_PULLS, narrator(`${base}.pulled`), { walk: 'keeper', to: PULLED_AWAY }, { leave: 'keeper' }];
+}
+
 function loyalMercy(who: LoyalOne): KeeperChoice {
     const base = `story.act4.${who}.first`;
     return {
@@ -285,34 +292,50 @@ function loyalMercy(who: LoyalOne): KeeperChoice {
         asker: 'hero',
         options: LOYAL_MERCY_OPTIONS,
         replies: {
-            // On `kind`, one more line as the chain takes them.
-            kind: [k(`${base}.kind.1`, 'Sad'), narrator(`${base}.pulled`)],
-            silent: [narrator(`${base}.pulled`)],
+            // On `kind`, one more line as the chain takes them; then it bites, and draws them off.
+            kind: [k(`${base}.kind.1`, 'Sad'), ...pulledAway(base)],
+            silent: pulledAway(base),
         },
     };
 }
+
+/**
+ * A Loyal Three's chain (`keeper-chains.ts`): on its neck, running up out of
+ * sight toward the Chasm. `NECK_CHAIN_HELD` is it already there (the Keeper
+ * arrives chained); `NECK_CHAIN_SNAPS` glows taut and breaks (the links fall);
+ * `NECK_CHAIN_REFORMS` reaches back down link by link; `NECK_CHAIN_PULLS`
+ * bites and draws the Keeper off up the path.
+ */
+export const NECK_CHAIN_HELD: KeeperChainsDirection = { chains: 'keeper', from: 'up', joint: 'neck', reach: false };
+const NECK_CHAIN_SNAPS: KeeperBeat[] = [{ chains: 'keeper', state: 'taut' }, { chains: 'keeper', state: 'release' }];
+const NECK_CHAIN_REFORMS: KeeperChainsDirection = { chains: 'keeper', from: 'up', joint: 'neck' };
+const NECK_CHAIN_PULLS: KeeperBeat[] = [{ chains: 'keeper', state: 'taut' }];
+/** Where the chain draws a Loyal Three off to, tiles from its own: up the path, toward the Chasm. */
+const PULLED_AWAY = { x: 0, y: -1 } as const;
 
 /** Each friend's mask (doc 71 §5): stone-grey, blue, red. */
 const LOYAL_MASK = { okidogi: 'maskCornerstone', munkidori: 'maskWellspring', fezandipiti: 'maskHearthflame' } as const satisfies Record<LoyalOne, StoryProp>;
 
 /**
- * The shared staging (doc 71 §5, trimmed to its H form until the overlay
- * exists): the fight; the chain glows and breaks; three lines as itself;
- * the chain re-forms; the choice; the chain pulls it away toward the Chasm;
- * the mask on the ground.
+ * The shared staging (doc 71 §5): chained at the neck from the start; the
+ * fight; the chain glows and breaks; three lines as itself; the chain
+ * re-forms (`snap` places `NECK_CHAIN_REFORMS` at the line that says so);
+ * the choice; the chain pulls it away toward the Chasm; the mask on the
+ * ground.
  */
 function loyalOne(
     who: LoyalOne,
     mood: KeeperSceneSpec['mood'],
-    intro: KeeperLine[],
-    snap: KeeperLine[],
+    intro: KeeperBeat[],
+    snap: KeeperBeat[],
 ): KeeperSceneSpec {
     const base = `story.act4.${who}.first`;
     return {
         mood,
-        intro,
+        intro: [NECK_CHAIN_HELD, ...intro],
         challenge: [k(`${base}.challenge.1`, 'Angry')],
-        outro: snap,
+        // Chained again as the room comes back; the snap's first line is the break.
+        outro: [NECK_CHAIN_HELD, ...NECK_CHAIN_SNAPS, ...snap],
         outroChoice: loyalMercy(who),
         reward: { money: 1000, key: `${base}.reward` },
         // The mask on the ground (a staged prop, art pass 2) while the line says it.
@@ -340,6 +363,7 @@ export const OKIDOGI_FIRST: KeeperSceneSpec = loyalOne(
         k(`${OK}.snap.1`, 'Worried'),
         k(`${OK}.snap.2`, 'Sad'),
         k(`${OK}.snap.3`, 'Pain'),
+        NECK_CHAIN_REFORMS,
         narrator(`${OK}.snap.4`),
         k(`${OK}.snap.5`, 'Angry'),
     ],
@@ -362,6 +386,7 @@ export const MUNKIDORI_FIRST: KeeperSceneSpec = loyalOne(
         k(`${MU}.snap.1`, 'Sad'),
         k(`${MU}.snap.2`, 'Sad'),
         k(`${MU}.snap.3`, 'Worried'),
+        NECK_CHAIN_REFORMS,
         narrator(`${MU}.snap.4`),
         k(`${MU}.snap.5`, 'Happy'),
     ],
@@ -377,6 +402,7 @@ export const FEZANDIPITI_FIRST: KeeperSceneSpec = loyalOne(
         narrator(`${FE}.snap.0`),
         k(`${FE}.snap.1`, 'Sad'),
         k(`${FE}.snap.2`, 'Sad'),
+        NECK_CHAIN_REFORMS,
         narrator(`${FE}.snap.3`),
         k(`${FE}.snap.4`, 'Angry'),
     ],
@@ -390,7 +416,9 @@ const revisitOf = (who: LoyalOne | 'ogerpon' | 'terapagos', mood: KeeperSceneSpe
     reward: REVISIT_REWARD,
 });
 
-export const OKIDOGI_REVISIT = revisitOf('okidogi', 'loud');
+// Its revisit's outro says "(the chain glows, faintly)": the chain is there.
+const OKIDOGI_REVISIT_BASE = revisitOf('okidogi', 'loud');
+export const OKIDOGI_REVISIT: KeeperSceneSpec = { ...OKIDOGI_REVISIT_BASE, outro: [NECK_CHAIN_HELD, ...OKIDOGI_REVISIT_BASE.outro] };
 export const MUNKIDORI_REVISIT = revisitOf('munkidori', 'swift');
 export const FEZANDIPITI_REVISIT = revisitOf('fezandipiti', 'playful');
 
@@ -527,6 +555,12 @@ const THIRD_VOW: KeeperChoice = {
  * scene's own beat (`BossEncounter.story.alsoPlays`), each only where it is
  * due, which is what makes them personal.
  *
+ * The chains are drawn (`{ chains }`, `keeper-chains.ts`): from Pecharunt's
+ * hands to the three friends' necks, and in Phase 2 to the Partner's hands,
+ * whatever species the Partner is (the joint dots every sprite carries).
+ * They bite, go slack by one link when its hands open a little, bite
+ * again, go slack when they open for good, and fall away at the unbinding.
+ *
  * Staging gaps (doc 71 §15 item 20): the waves are one fight, not three
  * (the friends' break lines are said after it); the lifting and the
  * kitchen's lamp-yellow are narrated; the hero's bright fade is the room
@@ -571,18 +605,20 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { when: wellLine('met'), lines: [partner(`${P}.refusal.well.met`, 'Determined')] },
         { when: wellLine('sit'), lines: [partner(`${P}.refusal.well.sit`, 'Determined')] },
         { when: refusal('door'), lines: [partner(`${P}.refusal.door.1`), narrator(`${P}.refusal.door.2`)] },
-        // The re-bound three, dragged up by their chains.
+        // The re-bound three, dragged up by their chains: Pecharunt holds them.
         narrator(`${P}.intro.12`),
         { enter: 'okidogi' },
         { enter: 'munkidori' },
         { enter: 'fezandipiti' },
+        ...LOYAL_THREE.map((who): KeeperChainsDirection => ({ chains: who, joint: 'neck' })),
     ],
     challenge: [k(`${P}.challenge.1`, 'Angry')],
     outro: [
-        // Each friend's wave breaks (`loyal-mercy` shortened it, Phase 1).
+        // Each friend's wave breaks (`loyal-mercy` shortened it, Phase 1), still on Pecharunt's chains.
         { enter: 'okidogi' },
         { enter: 'munkidori' },
         { enter: 'fezandipiti' },
+        ...LOYAL_THREE.map((who): KeeperChainsDirection => ({ chains: who, joint: 'neck', reach: false })),
         narrator(`${P}.waves.0`),
         okidogi(`${P}.waves.okidogi`, 'Pain'),
         munkidori(`${P}.waves.munkidori`, 'Sad'),
@@ -596,9 +632,10 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // shuts again, tells why, and agrees only on a threat.
         { music: null },
         narrator(`${P}.phase2.0`),
-        // The Partner walks into the chains, toward Pecharunt (the art brief
-        // for a chained walk is in doc 71 §23; staged today with the walk and
-        // a Hurt as they bite).
+        // The chains come for the Partner, from Pecharunt's hands to theirs,
+        // and the Partner walks into them, toward Pecharunt (drawn on the
+        // Partner's own hand points, any species: `keeper-chains.ts`).
+        { chains: 'partner' },
         { walk: 'partner', to: { x: 0, y: 1 } },
         { face: 'partner', to: 'keeper' },
         k(`${P}.phase2.offer`, 'Joyous'),
@@ -620,6 +657,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { when: vow1('silent'), lines: [narrator(`${P}.vow1.silent.0`), partner(`${P}.vow1.silent.1`, 'Determined')] },
         k(`${P}.phase2.2`, 'Sad'),
         narrator(`${P}.phase2.3`),
+        // The chains wind round the Partner's arms, and bite.
+        { chains: 'partner', state: 'taut' },
         { anim: 'partner', name: 'Hurt', fallback: 'Idle' },
         k(`${P}.phase2.squeeze`, 'Angry'),
         partner(`${P}.phase2.4`, 'Determined'),
@@ -630,8 +669,11 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { when: confession('didnt-know'), lines: [partner(`${P}.confession.didnt-know`, 'Sad')] },
         { when: confession('glad'), lines: [partner(`${P}.confession.glad`, 'Teary-Eyed')] },
         { when: confession('paw'), lines: [partner(`${P}.confession.paw.1`, 'Sad'), partner(`${P}.confession.paw.2`, 'Teary-Eyed')] },
-        // It nearly opens, and shuts again, and says why.
+        // It nearly opens, and shuts again, and says why: every chain slack
+        // by one link, then biting again.
+        { chains: 'all', state: 'loosened' },
         narrator(`${P}.phase2.shake.0`),
+        { chains: 'all', state: 'taut' },
         { emote: 'keeper', glyph: '…' },
         k(`${P}.phase2.shake.1`, 'Sad'),
         narrator(`${P}.phase2.shake.2`),
@@ -642,8 +684,12 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // ── The unbinding ──
         { music: BOSS_ENDING_BGM.dontEverForget },
         narrator(`${P}.unbind.0`),
+        // Its hands open, and stay open: every chain slack at once.
+        { chains: 'all', state: 'slack' },
         narrator(`${P}.unbind.1`),
         narrator(`${P}.unbind.2`),
+        // The friends fall out of their chains, and the Partner's let go.
+        { chains: 'all', state: 'release' },
         narrator(`${P}.unbind.3`),
         okidogi(`${P}.unbind.4`, 'Happy'),
         // R34: the messages each of them gave the team on its Path (Munkidori's

@@ -12,8 +12,8 @@ import { STORY_LIGHT_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from
  * drew it, and read as "floating buildings" there (`summit-staging.ts`). The
  * CDN still serves it; it comes back with a row, an allowlist row and its
  * PNG if a beat ever fits it. The summit has its own painting since the
- * same day, `vast-ice-summit` (the owner's pick), drawn over the Observatory
- * until the CDN serves it (`STORY_BACKDROP_STAND_INS`).
+ * same day, `vast-ice-summit` (the owner's pick), on the CDN since
+ * 2026-11-30.
  *
  * Every key here is in `docs/reference/story-backdrops/upload-allowlist.json`
  * with its sha256, and its native PNG beside it (`story-backdrops.spec.ts`
@@ -55,32 +55,13 @@ export const STORY_BACKDROPS = {
     'faraway-sea': 'feature/story/faraway-sea.png',
     /**
      * A3-7d and A3-7e: the summit of Vast Ice Mountain, a snow ledge over a
-     * sea of cloud (owner-picked, 2026-11-29; `summit-staging.ts`). Pending
-     * the owner's upload (`PENDING_UPLOAD`): the Observatory stands in.
+     * sea of cloud (owner-picked, 2026-11-29, uploaded 2026-11-30;
+     * `summit-staging.ts`).
      */
     'vast-ice-summit': 'feature/story/vast-ice-summit.png',
 } as const;
 
 export type StoryBackdrop = keyof typeof STORY_BACKDROPS;
-
-/**
- * A painting drawn in place of another that will not load: a painting whose
- * key is committed and allowlisted but not on the CDN yet (it is on
- * `PENDING_UPLOAD`, `scripts/assets/asset-refs.ts`, waiting on the owner's
- * upload) names one that is, so its beat shows a place rather than plain
- * black. The stand-in is drawn under the same marks, so every point a beat
- * pins on the painting has to stand on both
- * (`story-backdrop-anchors.spec.ts` checks the pair).
- *
- * - `vast-ice-summit` → `observatory`: the summit (A3-7d, A3-7e) drew the
- *   Observatory's snowfield before it had a painting of its own.
- *
- * Once the painting answers 200 (`pnpm run audit:story-backdrops`) and its
- * `PENDING_UPLOAD` row is gone, its row here can go too.
- */
-export const STORY_BACKDROP_STAND_INS: Readonly<Partial<Record<StoryBackdrop, StoryBackdrop>>> = {
-    'vast-ice-summit': 'observatory',
-};
 
 /** The texture key a backdrop loads under. */
 export function backdropTextureKey(name: StoryBackdrop): string {
@@ -136,19 +117,16 @@ export function loadStoryBackdrop(
 /**
  * `overBlack` with a painting in it: the screen goes black, the place's
  * backdrop fades in over it, the dialog narrates. A painting that will not
- * load gives way to its stand-in (`STORY_BACKDROP_STAND_INS`) when it has
- * one, and to plain black when neither is there.
+ * load leaves plain black.
+ *
+ * Until 2026-11-30 a painting not on the CDN yet could name a stand-in to
+ * draw instead (`STORY_BACKDROP_STAND_INS`): the summit drew the
+ * Observatory while its own painting waited on the owner's upload. That was
+ * the table's only row, and it went with the upload.
  */
 export async function overBackdrop(scene: Phaser.Scene, name: StoryBackdrop, inMs = 600): Promise<HeldBlack> {
-    const shown = await firstLoaded(scene, name);
-    return overBlack(scene, inMs, shown ? { backdrop: backdropTextureKey(shown) } : {});
-}
-
-/** `name` if it loads, else its stand-in if that loads, else null. */
-async function firstLoaded(scene: Phaser.Scene, name: StoryBackdrop): Promise<StoryBackdrop | null> {
-    if (await loadStoryBackdrop(scene, name)) return name;
-    const standIn = STORY_BACKDROP_STAND_INS[name];
-    return standIn && (await loadStoryBackdrop(scene, standIn)) ? standIn : null;
+    const loaded = await loadStoryBackdrop(scene, name);
+    return overBlack(scene, inMs, loaded ? { backdrop: backdropTextureKey(name) } : {});
 }
 
 /**

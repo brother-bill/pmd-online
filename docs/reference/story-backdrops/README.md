@@ -11,12 +11,10 @@ that day, and the files here were downloaded from the CDN then.
 (`summit-staging.ts`); the CDN still serves it.
 
 `vast-ice-summit.png`, the summit of Vast Ice Mountain (A3-7d, A3-7e), is
-the owner's pick of 2026-11-29, committed here as picked (320×180, RGB). It
-is **pending upload**: its key is on `PENDING_UPLOAD`
-(`scripts/assets/asset-refs.ts`), and until the CDN answers 200 the game draws
-the Observatory in its place (`STORY_BACKDROP_STAND_INS`), so the audit below
-reports it as a miss until the owner uploads this file to
-`feature/story/vast-ice-summit.png`.
+the owner's pick of 2026-11-29, committed here as picked (320×180, RGB). The
+owner uploaded it to `feature/story/vast-ice-summit.png` on 2026-11-30, and
+the CDN serves it byte for byte as committed (sha256 `186c367f…`). Until
+then the game drew the Observatory in its place.
 
 - [`upload-allowlist.json`](upload-allowlist.json) has one row per file: CDN
   key, bytes, sha256 and native size.

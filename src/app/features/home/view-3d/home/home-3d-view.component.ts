@@ -94,7 +94,10 @@ import { home3dModelRegistry } from './home-3d-models';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
-import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
+import { VIEW_3D_ZOOM_GROUP_KEY, View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
+import { PANEL_DECORATE, PANEL_RESIDENTS, PANEL_TO_2D, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
+import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
@@ -218,7 +221,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
     host: { '[class.walk-view]': 'walk()' },
     template: `
         <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-            [tools]="cameraButtons()" (pressed)="pressTool($event)" />
+            [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phone()" />
         <div class="stage">
             <canvas
                 #canvas
@@ -301,7 +304,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
            the global ring (styles.scss) never draws on a canvas. */
         canvas:focus { outline: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #fff; outline-offset: calc(-3px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .stage:has(> canvas:focus)::after { content: ''; position: absolute; inset: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); border: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #000; pointer-events: none; z-index: 1; }
-        /* Top LEFT: the docked editor takes the right-hand side. */
+        /* Top LEFT: the docked editor takes the right-hand side. Walking, inside the screen's safe area (--view3d-safe-*, the walk host's). */
         /* The camera strip (View3dCameraToolsComponent, the camp's too) sizes
            in em off its own font size: in walk mode a canvas sibling's one
            magnified size, the camp's and the HUD dock's, and in the editor's
@@ -310,7 +313,9 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
            with the 44px tap floor the same way. ui-scale.config.spec.ts
            holds the two equal. */
         .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; max-width: calc(100% - var(--home3d-dock-inset, 0px)); margin: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; margin: 0.65em; max-width: 45%; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); --view3d-tool-min: 44px; }
+        :host(.walk-view) .stage-tools { position: absolute; top: var(--view3d-safe-top, 0px); left: var(--view3d-safe-left, 0px); margin: 0.65em; max-width: 45%; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); --view3d-tool-min: 44px; }
+        .stage-tools.touch-panel { max-width: calc(100% - var(--home3d-dock-inset, 0px) - calc(16px * var(--ui-dialog-zoom-inv, 0.3333))); --view3d-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        :host(.walk-view) .stage-tools.touch-panel { max-width: calc(100% - 1.3em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); --view3d-px: 1px; }
         /* The prompt, the slot sign and the name are app-view-3d-label: it
            sizes itself as a canvas sibling, or through the editor's zoom
            (inPane), and draws its own panel. */
@@ -416,19 +421,53 @@ export class Home3dViewComponent {
             view: first(INPUT_ACTIONS.HOME_VIEW_3D),
         };
     });
-    /** The camera buttons, named, with the key each stands for (the camp's strip, `View3dCameraToolsComponent`). */
+    /**
+     * The phone HUD (`View3dPhoneService`, owner 2026-11-30): the camera's
+     * buttons as one row of icons, zoom in and out one control, Recenter
+     * without its words; walking, Residents, Decorate and "2D view" join it.
+     * The row (`.stage-tools.touch-panel`) is as wide as its 44 real px
+     * buttons and never wider than the stage less its margins, past which
+     * it scrolls sideways rather than wrapping to a second row; its px are
+     * real px through `--view3d-px` (the zoom's inverse in the editor, 1 on
+     * the canvas). The styles say none of this: the chunk's budget counts
+     * their text.
+     */
+    protected readonly phone = inject(View3dPhoneService).isPhone;
+    private readonly hudPanel = inject(View3dHudPanelService);
+    /** Walking on a phone: the row holds the house's HUD buttons, and the dock leaves its own out. */
+    protected readonly holdsHud = computed(() => this.walk() && this.phone());
+    /**
+     * The camera buttons, named, with the key each stands for (the camp's
+     * strip, `View3dCameraToolsComponent`): Recenter with its words on a
+     * desktop; on a phone all icons, and walking the house's three after them.
+     */
     protected readonly cameraButtons = computed(() => {
         this.bindings.bindings();
-        return CAMERA_BUTTONS.map((button): View3dCameraTool => {
+        const phone = this.phone();
+        const zoom = this.t(VIEW_3D_ZOOM_GROUP_KEY);
+        const camera = CAMERA_BUTTONS.map((button): View3dCameraTool => {
             const key = this.bindings.keysFor(HOME_3D_CAMERA_COMMANDS[button.command])[0];
             return {
                 command: button.command,
                 icon: button.icon,
                 name: this.t(button.key),
                 shortcut: key ? ariaKey(key) : null,
-                labelled: button.command === 'recentre',
+                labelled: button.command === 'recentre' && !phone,
+                group: phone && button.command !== 'recentre' ? zoom : null,
             };
         });
+        if (!this.holdsHud()) return camera;
+        return [...camera, ...view3dHudTools({
+            // A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there.
+            residents: this.editor.insideHouse() && !this.editor.plotTarget(),
+            decorate: this.editor.entry(),
+            team: this.editor.plotTarget()?.hostName ?? '',
+            name: (key, params) => this.t(key, params),
+            shortcut: action => {
+                const key = this.bindings.keysFor(action)[0];
+                return key ? ariaKey(key) : null;
+            },
+        })];
     });
     protected readonly interrupted = signal(false);
     private requiredArtPending = true;
@@ -564,6 +603,14 @@ export class Home3dViewComponent {
         // This view draws the piece toolbar, so Enter and A open it here (#4474).
         const undraw = this.toolbar.attachView();
 
+        // Walking on a phone the row carries Residents, Decorate and "2D
+        // view", so the dock leaves its own out; given back on the way out.
+        effect(() => {
+            const held = this.holdsHud();
+            untracked(() => {
+                if (this.walk()) this.hudPanel.hold(held);
+            });
+        });
         // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
             const settings = this.graphics.settings();
@@ -635,6 +682,7 @@ export class Home3dViewComponent {
             this.scene = null;
             this.toolbar.setAnchor(null);
             undraw();
+            if (this.walk()) this.hudPanel.hold(false);
             this.releasePhaser();
         });
     }
@@ -645,8 +693,20 @@ export class Home3dViewComponent {
         this.leave.emit();
     }
 
-    /** A camera button: one step of the gesture it stands for. */
+    /** A camera button: one step of the gesture it stands for; the phone row's Residents, Decorate and "2D view" their own. */
     protected pressTool(command: string): void {
+        if (command === PANEL_RESIDENTS) {
+            this.hudPanel.requestResidents();
+            return;
+        }
+        if (command === PANEL_DECORATE) {
+            this.editor.pressDecorate();
+            return;
+        }
+        if (command === PANEL_TO_2D) {
+            this.close();
+            return;
+        }
         const button = CAMERA_BUTTONS.find(candidate => candidate.command === command);
         if (button) this.controls.press(button.command);
     }

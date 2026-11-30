@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { SUMMIT_BACKDROP } from './summit-staging';
-import { STORY_BACKDROPS, STORY_BACKDROP_STAND_INS, STORY_PROPS, backdropTextureKey, loadStoryBackdrop, overBackdrop, type StoryBackdrop } from './story-backdrops';
+import { STORY_BACKDROPS, STORY_PROPS, backdropTextureKey, loadStoryBackdrop, overBackdrop, type StoryBackdrop } from './story-backdrops';
 
 /** Every scene file that stages a story beat: the square's, the districts', the Keepers'. */
 const SCENES = join(import.meta.dirname, '..');
@@ -78,19 +78,9 @@ describe('story backdrops', () => {
         for (const name of Object.keys(STORY_BACKDROPS)) expect([...named], name).toContain(name);
     });
 
-    it('draws the summit (A3-7d, A3-7e) on its own painting, the Observatory standing in until the CDN serves it', () => {
+    it('draws the summit (A3-7d, A3-7e) on its own painting', () => {
         expect(SUMMIT_BACKDROP).toBe('vast-ice-summit');
         expect(Object.keys(STORY_BACKDROPS)).toContain(SUMMIT_BACKDROP);
-        expect(STORY_BACKDROP_STAND_INS[SUMMIT_BACKDROP]).toBe('observatory');
-    });
-
-    it('stands in only with a painting it serves, for a painting it serves, never for itself or a chain', () => {
-        for (const [name, standIn] of Object.entries(STORY_BACKDROP_STAND_INS)) {
-            expect(Object.keys(STORY_BACKDROPS), name).toContain(name);
-            expect(Object.keys(STORY_BACKDROPS), standIn).toContain(standIn);
-            expect(standIn, name).not.toBe(name);
-            expect(STORY_BACKDROP_STAND_INS[standIn!], standIn).toBeUndefined();
-        }
     });
 
     describe('overBackdrop', () => {
@@ -147,20 +137,12 @@ describe('story backdrops', () => {
             expect(scene.load.image).toHaveBeenCalledTimes(1);
         });
 
-        it('draws the stand-in while the painting 404s: a place, never a missing texture', async () => {
+        it('falls back to plain black when the painting 404s, and asks for no other painting', async () => {
             const { scene, made } = loaderScene(['observatory']);
             const held = await overBackdrop(scene as never, 'vast-ice-summit', 0);
-            expect(held.hasBackdrop).toBe(true);
-            expect(made).toEqual([backdropTextureKey('observatory')]);
-        });
-
-        it('falls back to plain black when neither loads, and a painting with no stand-in goes straight to black', async () => {
-            const none = loaderScene([]);
-            expect((await overBackdrop(none.scene as never, 'vast-ice-summit', 0)).hasBackdrop).toBe(false);
-            expect(none.made).toEqual([]);
-            const plain = loaderScene([]);
-            expect((await overBackdrop(plain.scene as never, 'hideout', 0)).hasBackdrop).toBe(false);
-            expect(plain.scene.load.image).toHaveBeenCalledTimes(1);
+            expect(held.hasBackdrop).toBe(false);
+            expect(made).toEqual([]);
+            expect(scene.load.image).toHaveBeenCalledTimes(1);
         });
     });
 

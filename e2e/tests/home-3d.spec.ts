@@ -496,6 +496,127 @@ test('decorating in 3D: Done is the bar\'s large button, clear of the piece tool
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().open)).toBe(false);
 });
 
+/**
+ * A phone held upright (owner 2026-11-30, an iPhone 13 Pro: 390x844 CSS px),
+ * with the touch screen emulated in place (`Emulation.setTouchEmulationEnabled`,
+ * what Playwright's `hasTouch` sends), so the page hears `(hover: none) and
+ * (pointer: coarse)` as a phone does. Decorating in 3D, the camera toolbar
+ * is ONE row of icon buttons, Recenter without its words, and the decorate
+ * browser is the bottom sheet: full width, 45 to 55% of the screen's height,
+ * under the room, its tiles a finger's (64 px) and the one under a tap the
+ * one it hits; a taken piece folds it to its peek and the Bag button brings
+ * it back. Walking the house after Done, the row holds Residents, Decorate
+ * and "2D view" too, and the HUD dock leaves its own out. The arithmetic
+ * (320/390/430 widths, 44 px boxes, the sheet's rules) is
+ * `view-3d-camera-tools.component.spec.ts` and `home-3d-overlay.component.spec.ts`;
+ * this is the layout a real browser draws. Two pictures: decorating, then
+ * walking.
+ */
+test('a phone held upright: the 3D toolbar is one row of icons and the decorate browser is the bottom half', async ({ game }, testInfo) => {
+    const { page } = game;
+    await game.skipWithoutAssets(['objects/Chair_Wood.None.png']);
+    const restore = page.viewportSize();
+    const phone = { width: 390, height: 844 };
+    await page.setViewportSize(phone);
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        expect(await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches)).toBe(true);
+        await standInTheCabin(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.addToBag('chair_wood', 1));
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
+        await page.getByRole('button', { name: '3D view', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Your home in 3D' });
+        await expect(dialog.getByRole('img', { name: /in three dimensions/ })).toBeVisible({ timeout: 30_000 });
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
+
+        /** The toolbar's box and its buttons' boxes, one read. */
+        const toolbar = (scope: string) => page.evaluate(selector => {
+            const host = document.querySelector(selector)!;
+            const rect = (el: Element) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+            return {
+                box: rect(host),
+                buttons: [...host.querySelectorAll('button[data-command]')].map(button => ({
+                    command: (button as HTMLElement).dataset['command']!,
+                    text: (button as HTMLElement).innerText.trim(),
+                    name: button.getAttribute('aria-label'),
+                    ...rect(button),
+                })),
+            };
+        }, `${scope} app-view-3d-camera-tools`);
+        const oneRow = (bar: Awaited<ReturnType<typeof toolbar>>, where: string) => {
+            // One row: as tall as one 44 px button and its frame, every button on the same line.
+            expect(bar.box.h, `the toolbar is one row ${where}`).toBeLessThanOrEqual(44 + 8 + 1);
+            expect(new Set(bar.buttons.map(button => Math.round(button.y))).size, `every button on one line ${where}`).toBe(1);
+            expect(bar.box.x + bar.box.w, `the toolbar stays on screen ${where}`).toBeLessThanOrEqual(phone.width + 0.5);
+            for (const button of bar.buttons) {
+                expect(Math.min(button.w, button.h), `${button.command} is a 44 px target ${where}`).toBeGreaterThanOrEqual(44 - 0.5);
+                expect(button.text, `${button.command} draws no words ${where}`).toBe('');
+            }
+            const recentre = bar.buttons.find(button => button.command === 'recentre');
+            expect(recentre?.name, `Recenter keeps its name ${where}`).toBe('Recenter camera');
+        };
+
+        // ── Decorating: the room's row, and the sheet under the room.
+        const decorating = await toolbar('app-home-3d-overlay');
+        oneRow(decorating, 'decorating');
+        expect(decorating.buttons.map(button => button.command)).toEqual(['zoomIn', 'zoomOut', 'recentre']);
+        await expect(dialog.getByRole('group', { name: 'Zoom', exact: true })).toHaveCount(1);
+        const sheet = dialog.locator('app-home-editor .palette-frame');
+        const canvas = dialog.locator('app-home-3d-view canvas');
+        const [sheetBox, canvasBox] = [(await sheet.boundingBox())!, (await canvas.boundingBox())!];
+        const share = sheetBox.height / phone.height;
+        expect(share, `the sheet is ${Math.round(share * 100)}% of the screen's height`).toBeGreaterThanOrEqual(0.45);
+        expect(share).toBeLessThanOrEqual(0.55);
+        expect(sheetBox.width, 'the sheet is full width').toBeGreaterThanOrEqual(phone.width - 1);
+        expect(sheetBox.y + sheetBox.height, 'the sheet ends on the screen').toBeLessThanOrEqual(phone.height + 0.5);
+        expect(canvasBox.y + canvasBox.height, 'the room is above the sheet, never under it').toBeLessThanOrEqual(sheetBox.y + 1);
+        // Its tiles: a finger's size, and the one under a tap is what the tap hits.
+        const tile = dialog.getByRole('button', { name: /^Wooden Chair,/ });
+        const tileBox = (await tile.boundingBox())!;
+        expect(tileBox.height, 'a tile is at least 64 px tall').toBeGreaterThanOrEqual(64 - 0.5);
+        expect(tileBox.width, 'a tile is at least 64 px wide').toBeGreaterThanOrEqual(64);
+        const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.row-button')?.getAttribute('aria-label') ?? null,
+            { x: tileBox.x + tileBox.width / 2, y: tileBox.y + tileBox.height / 2 });
+        expect(hit).toMatch(/^Wooden Chair,/);
+        await testInfo.attach('phone-portrait-decorating', { body: await page.screenshot(), contentType: 'image/png' });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tileBox.x + tileBox.width / 2, y: tileBox.y + tileBox.height / 2 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('chair_wood');
+        // A piece in hand folds the sheet to its peek; the Bag button opens it again.
+        const bag = dialog.getByRole('button', { name: 'Bag', exact: true });
+        await expect(bag).toHaveAttribute('aria-expanded', 'false');
+        await expect.poll(async () => (await sheet.boundingBox())!.height).toBeLessThan(phone.height * 0.2);
+        await bag.click();
+        await expect(bag).toHaveAttribute('aria-expanded', 'true');
+        await expect.poll(async () => (await sheet.boundingBox())!.height / phone.height).toBeGreaterThanOrEqual(0.45);
+        await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.putAway());
+
+        // ── Done: the house walked in 3D, its row holding the dock's three.
+        await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+        await expect(dialog).toBeHidden();
+        const walkRow = page.locator('app-home-3d-walk-host app-view-3d-camera-tools');
+        await expect(walkRow).toBeVisible({ timeout: 30_000 });
+        await expect(walkRow.getByRole('button', { name: 'Residents', exact: true })).toBeVisible();
+        const walking = await toolbar('app-home-3d-walk-host');
+        oneRow(walking, 'walking');
+        expect(walking.buttons.map(button => button.command)).toEqual(['zoomIn', 'zoomOut', 'recentre', 'residents', 'decorate', 'to2d']);
+        const dock = page.locator('app-hud-dock');
+        for (const name of [/Residents/, /Decorate/, /2D view/]) await expect(dock.getByRole('button', { name })).toHaveCount(0);
+        await testInfo.attach('phone-portrait-walking', { body: await page.screenshot(), contentType: 'image/png' });
+        // The row's Residents opens the dialog over everything, as the dock's did.
+        await walkRow.getByRole('button', { name: 'Residents', exact: true }).click();
+        const residents = page.getByRole('dialog', { name: 'Residents' });
+        await expect(residents).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(residents).toBeHidden();
+    } finally {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+        await cdp.detach();
+        if (restore) await page.setViewportSize(restore);
+    }
+});
+
 test('walks with real arrow keys in 3D, collides with a placed table and crafts with E', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();

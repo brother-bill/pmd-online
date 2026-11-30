@@ -67,6 +67,37 @@ import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
  * the leader's own arithmetic, and there is nothing left to tune in them —
  * take the series first, and compare the ally's against the leader's before
  * touching anything. If the two series match, the cause is not per-entity.
+ *
+ * ── THE PAUSE ON EVERY TILE (2026-11-30) ──
+ *
+ * "Holding a direction stutters on each tile whenever another Pokémon is on
+ * the floor" (owner). Measured per frame at 60fps, the camera stood still
+ * between two held steps for 2 frames alone, 3 with a follower in step, and
+ * 10 whenever anything on camera stepped diagonally — 2.5 tiles a second
+ * against the configured 4. Three separate holds, all in the hand-off between
+ * rounds rather than in the walk itself:
+ *
+ * - The round ended on an unconditional frame yield, the prompt reopened a
+ *   frame later, and the step that prompt started did not move until the frame
+ *   after that. Now the yield is skipped when the round already spanned a
+ *   frame (`TurnEngine.roundSpannedFrame`), the step moves in the frame it
+ *   starts, and the distance the last step overshot its tile by is carried
+ *   into the next (`DungeonPlayer.stepCarryMs`) — so a held direction is one
+ *   constant velocity across tiles.
+ * - Followers tweened on Phaser's TweenManager, which keeps its OWN clock
+ *   (`Date.now()`, gated to a fixed 60Hz gap) and starts a tween the frame
+ *   after it is added. They landed a frame or two after the leader and the
+ *   round waited. A follower's walk is now integrated from the same scene
+ *   `update` delta the leader uses (`EnemyEntity.runWalk`), and is given the
+ *   leader's head start (`followerWalkPlan`), so both land in one frame.
+ * - A diagonal is 354ms at the shared pace and the leader's orthogonal step is
+ *   250ms, so one wandering enemy on camera held every round for 104ms. While
+ *   the leader is stepping, a follower's walk now lasts exactly as long as HIS
+ *   step (`followerWalkPlan`): its speed is constant within the step and is
+ *   the leader's pace times 1, sqrt(2) or 1/sqrt(2) — every body takes the
+ *   same time per tile, which is what the original games do. This is the
+ *   leader's WHOLE step, fixed when he commits to it; it is not the remaining
+ *   time rejected above, which changed with every round's decision latency.
  */
 
 const TILE_PX = DungeonConfig.TILE.TILE_SIZE;
@@ -166,3 +197,64 @@ export function clampStepDurationMs(ms: number, running: boolean): number {
 export function maxCatchUpStepPx(): number {
     return TILE_PX * Math.SQRT2 * BALANCE.followerCatchUpSpeedMultiplier;
 }
+
+/** What a follower needs to know about the step the leader is in. */
+export interface LeaderStep {
+    /** How long he has already been walking it. */
+    elapsedMs: number;
+    /** How long the whole step takes, start to landing. */
+    totalMs: number;
+    /** The tile he is stepping off, for the partner that trails him onto it (`EnemyEntity.coastBehindLeader`). */
+    from?: { x: number; y: number };
+}
+
+/**
+ * The most of the leader's elapsed step a follower is handed as a head start,
+ * as a fraction of its own walk. A follower decides in the same tick the
+ * leader commits, so the honest head start is a frame or two; one that decides
+ * late (an ally turn that awaited something) would otherwise jump most of a
+ * tile to "catch up" with a step it was never part of.
+ */
+export const FOLLOWER_HEAD_START_MAX_FRACTION = 1 / 3;
+
+/**
+ * How long a follower's walk lasts and how far into it it starts.
+ *
+ * With the leader stepping, the walk is HIS step: the same duration, entered
+ * at the point he has reached, so the two land in the same frame and the round
+ * ends when he lands. Without him (he swung, waited, or a world tick is
+ * running the round) there is nothing to match and the walk covers its own
+ * distance at the shared pace, as it always has.
+ *
+ * A drifted sprite — further from its tile than any real step — keeps the old
+ * arithmetic either way: `clampStepDurationMs` and `maxCatchUpStepPx` are the
+ * catch-up story and the leader's step has no opinion on it.
+ */
+export function followerWalkPlan(
+    stepPx: number,
+    running: boolean,
+    leader: LeaderStep | null,
+): { durationMs: number; headStartMs: number } {
+    const own = clampStepDurationMs(
+        stepPx > 0 ? walkDurationMs(stepPx, running) : defaultStepDurationMs(running),
+        running,
+    );
+    const realStep = stepPx <= TILE_PX * Math.SQRT2 + 0.5;
+    if (!leader || leader.totalMs <= 0 || !realStep) return { durationMs: own, headStartMs: 0 };
+    const durationMs = clampStepDurationMs(leader.totalMs, running);
+    const headStartMs = Math.max(
+        0,
+        Math.min(leader.elapsedMs, durationMs * FOLLOWER_HEAD_START_MAX_FRACTION),
+    );
+    return { durationMs, headStartMs };
+}
+
+/**
+ * Slack when deciding a per-frame walk has landed. Sixty 16.667ms frames sum
+ * to a hair under or over a second depending on rounding, and a walk that
+ * misses its landing by that hair lands a whole frame late — the round then
+ * waits on it. Far below anything visible: 0.01ms is a thousandth of a pixel.
+ */
+export const WALK_LANDING_SLACK_MS = 0.01;
+/** The same slack for a walk that measures its landing in pixels. */
+export const WALK_LANDING_SLACK_PX = 0.001;

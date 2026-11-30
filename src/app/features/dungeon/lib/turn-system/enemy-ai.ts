@@ -817,6 +817,8 @@ export class EnemyAI {
 
         // Allies with nothing to fight stay with the leader (PMD follow)
         if (entity.isAlly) {
+            const trail = this.trailLeader(entity, context, moveWalkable, orders ?? allyTacticRules(undefined));
+            if (trail) return trail;
             return this.holdStation(
                 entity,
                 context,
@@ -893,6 +895,49 @@ export class EnemyAI {
             return this.pursueTarget(entity, leader.position, context, moveWalkable);
         }
         return { type: 'wait' };
+    }
+
+    /**
+     * Walk in the leader's footsteps: step onto the tile he just left.
+     *
+     * `holdStation` alone only moves a partner that has fallen out of reach,
+     * so every time the leader turned in open floor the partner (still
+     * diagonally adjacent) stood for a whole step, then caught up on a
+     * diagonal and turned again a tile later. On a held direction that was
+     * stand, walk, turn, walk at every corner, each walk starting its cycle
+     * over: the partner "stuttering as it arrives on a tile" (owner report
+     * 2026-11-30). Trailing keeps it walking for as long as the leader does,
+     * and it turns where he turned.
+     *
+     * Only the first partner to ask gets the tile (the next one finds it
+     * claimed and keeps the old rule), only as one legal step, and only with
+     * nothing to fight: every caller with a foe in sight still goes through
+     * `holdStation`. "Wait there" (`roam` off) does not move at all. A tile
+     * with a trap on it is never trailed onto.
+     */
+    private static trailLeader(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        moveWalkable: (pos: GridPosition) => boolean,
+        orders: AllyTacticRules,
+    ): EntityAction | null {
+        if (!orders.roam) return null;
+        const tile = context.leaderVacatedTile?.();
+        if (!tile) return null;
+        const from = entity.position;
+        if (chebyshev(from, tile) !== 1) return null;
+        // A sprung trap stays armed and a partner trips it too
+        // (`TileInteractionHandler.checkTrapTile`). The leader's tile is the
+        // one tile on the floor known to hold one when he has just set it
+        // off, so nobody trails onto a trap: that step is the old rule's.
+        if (context.hasTrapAt?.(tile)) return null;
+        if (!moveWalkable(tile) || !context.canMoveTo(entity, tile)) return null;
+        if (!movementCornersClear(from, tile, movementWallBlocker(entity, context))) return null;
+        return {
+            type: 'move',
+            direction: directionFromOffset(tile.x - from.x, tile.y - from.y),
+            targetPosition: { ...tile },
+        };
     }
 
     /**

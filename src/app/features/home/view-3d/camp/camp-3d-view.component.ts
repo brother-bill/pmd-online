@@ -45,7 +45,8 @@ import { TownLightingService } from '../../../../core/services/scene-lighting/to
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
-import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
+import { PANEL_DECORATE, PANEL_TO_2D, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { CAMP_3D } from '../../config/camp-3d.config';
@@ -146,12 +147,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_RIGHT,
 ];
 
-/** The touch panel's own two buttons' commands, beside the camera's (`pressTool`). */
-export const PANEL_DECORATE = 'decorate';
-export const PANEL_TO_2D = 'to2d';
-
-let decorateReasonIds = 0;
-
 /**
  * The camp's 3D view (ticket #3303, B3D-10): the outdoor plot drawn by
  * `Camp3dScene`, mounted IN PLACE in `#game-container` under the HUD — the
@@ -187,16 +182,18 @@ let decorateReasonIds = 0;
  * and is not focusable at all: the walk's keys are heard on the window, so
  * focus stays where the player had it and the view traps nothing. Every camera gesture has a named button.
  *
- * On a touch device (`TouchDeviceService`) the walk's buttons are one
- * compact panel (owner 2026-11-23: "UI buttons take up too much space";
- * Decorate and "2D view" "should also just be icon buttons in the same
- * panel"): rotate left and right, zoom in and out, recenter, Decorate and
- * "2D view", all icons in 28 px boxes, two columns down the left edge
- * (`VIEW_3D_TOUCH_PANEL`), with no key text, and a pinch icon beside it
+ * On a phone (`View3dPhoneService`: a touch screen, or a window as narrow
+ * as one) the walk's buttons are ONE row (owner 2026-11-23: "UI buttons
+ * take up too much space"; 2026-11-30: the two-column panel "takes up too
+ * much height", and the toolbar should scroll sideways rather than stack):
+ * rotate left and right, zoom in and out as one control, recenter, Decorate
+ * and "2D view", all icons in 44 px boxes (`VIEW_3D_PHONE_ROW`), with no key
+ * text, scrolling sideways where it does not fit, and a pinch icon beside it
  * until the player first pinches. Editing on touch keeps the two turns
  * behind their fold toggle (owner 2026-11-06, remembered on the device,
- * `View3dTouchService`). A desktop keeps the full strip, Recenter with its
- * words, and Decorate and "2D view" stay the HUD dock's.
+ * `View3dTouchService`); editing in a narrow window, the five camera icons
+ * in the row. A desktop keeps the full strip, Recenter with its words, and
+ * Decorate and "2D view" stay the HUD dock's.
  *
  * On the way out everything is disposed, the context force-lost and Phaser
  * woken BEFORE the view reports itself gone (`Camp3dWalkService.attach`),
@@ -251,12 +248,13 @@ let decorateReasonIds = 0;
      * (`camp-3d-chunk.spec.ts`); a production build drops template comments
      * anyway, so this costs the chunk nothing.
      *
-     * - The camera panel. Walking on a touch device (owner 2026-11-23) it is the
-     *   compact panel: the five camera icons, then Decorate and "2D view" as
-     *   icons too (`panelHudTools`), which the dock then leaves out
-     *   (`View3dHudPanelService`); a refused Decorate is described by
-     *   its reason, the sr-only line beside it. Editing on touch, the turns
-     *   behind their fold toggle; a desktop, the full strip.
+     * - The camera buttons. Walking on a phone (owner 2026-11-23, 2026-11-30)
+     *   it is the one-row panel: the five camera icons, then Decorate and "2D
+     *   view" as icons too (`view3dHudTools`), which the dock then leaves out
+     *   (`View3dHudPanelService`); a refused Decorate is described by its
+     *   reason, an sr-only line the toolbar draws. Editing on touch, the turns behind
+     *   their fold toggle; editing in a narrow window, the camera's five icons
+     *   in the row; a desktop, the full strip.
      *
      * - The yard editor over the camp (doc 77 §2.2): a stage the player steers,
      *   so it takes focus, and its two-tone ring is ngx-ui's (libGameStage, on
@@ -293,14 +291,11 @@ let decorateReasonIds = 0;
      *   which stands clear of them, the chat and the HUD dock.
      */
     template: `
-        <div class="stage-corner" [class.touch]="touchDevice()" data-screen-notice-avoid>
+        <div class="stage-corner" [class.touch]="touchDevice()" [class.row]="phoneRow()" data-screen-notice-avoid>
             <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-                [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="touchPanel()"
-                [collapsible]="touchDevice() && !touchPanel()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
+                [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phoneRow()"
+                [collapsible]="touchEditing()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
                 [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
-            @if (touchPanel() && decorateReason(); as reason) {
-                <span class="sr-only" [id]="decorateReasonId">{{ reason }}</span>
-            }
             @if (touchDevice()) {
                 <app-view-3d-pinch-hint />
             }
@@ -354,10 +349,13 @@ let decorateReasonIds = 0;
      * - Top left: the HUD dock holds the bottom right, the hub clock the top
      *   right.
      *
-     * - Touch: walking, the compact panel, which sizes itself
-     *   (VIEW_3D_TOUCH_PANEL, 28px boxes); editing, the folding strip with a
-     *   smaller tap floor (still over 2.5.8's 24px). No width cap to wrap
-     *   either, and the pinch hint beside the panel's top.
+     * - Touch: editing, the folding strip with a smaller tap floor (still over
+     *   2.5.8's 24px), and the pinch hint beside its top.
+     *
+     * - The phone row (VIEW_3D_PHONE_ROW, 44px boxes), which sizes itself:
+     *   capped at the view's width less its insets, so a row too long for it
+     *   scrolls sideways instead of wrapping. Its px are real px through
+     *   --view3d-px (the zoom's inverse, editing).
      *
      * - The prompt and the slot signs are app-view-3d-label, which sizes and
      *   draws itself.
@@ -374,6 +372,10 @@ let decorateReasonIds = 0;
      * - Over the canvas and its chips, under the camera tools (z-index 3), as
      *   2D's fade is under the HUD.
      *
+     * - Walking, the corner and the notice stand inside the screen's safe area
+     *   (`--view3d-safe-*`, the notch and the home indicator, which the walk
+     *   host publishes; unset in the editor's full view, which pads itself).
+     *
      * - Editing, the view sits in the docked editor's zoomed full view (screen
      *   space, zoomed): real px through the zoom's inverse, as the room's editor
      *   view authors them, and a container, so a dock inset the overlay
@@ -388,8 +390,10 @@ let decorateReasonIds = 0;
     styles: [`
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
-        .stage-corner { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
-        .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; align-items: flex-start; --view3d-tool-min: 32px; }
+        .stage-corner { position: absolute; top: calc(0.65em + var(--view3d-safe-top, 0px)); left: calc(0.65em + var(--view3d-safe-left, 0px)); z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
+        .stage-corner:is(.touch, .row) { top: calc(0.4em + var(--view3d-safe-top, 0px)); left: calc(0.4em + var(--view3d-safe-left, 0px)); align-items: flex-start; }
+        .stage-corner.touch { max-width: none; --view3d-tool-min: 32px; }
+        .stage-corner.row { max-width: calc(100% - 0.8em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); }
         /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
         .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
         .chat-bubble { display: block; padding: 0.3em 0.65em; color: #1d1f3e; overflow-wrap: anywhere; text-align: center; }
@@ -400,6 +404,7 @@ let decorateReasonIds = 0;
         :host(.editing) { container-type: inline-size; font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner { max-width: calc(100% - var(--home3d-dock-inset, 0px)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner.touch { --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        :host(.editing) .stage-corner.row { max-width: calc(100% - var(--home3d-dock-inset, 0px) - 0.8em); --view3d-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .stage-frame { width: 100%; height: 100%; --lib-game-ring-stage-width: calc(3px * var(--ui-dialog-zoom-inv, 1)); }
         .frame-area { position: absolute; top: 0; left: 0; height: 0; width: calc(100% - var(--home3d-dock-inset, 0px)); visibility: hidden; pointer-events: none; }
     `],
@@ -531,62 +536,56 @@ export class Camp3dViewComponent implements OnInit {
     /** Where Auto's step-down line is said: the one screen notice, clear of the chat and the HUD (owner 2026-11-30). */
     private readonly notices = inject(ScreenNoticeService);
 
+    /** A phone (`View3dPhoneService`): a touch screen, or a window as narrow as one. */
+    private readonly phone = inject(View3dPhoneService).isPhone;
     /**
-     * The compact touch panel (owner 2026-11-23): walking on a touch device,
-     * every camera button and Decorate and "2D view" are icons in one small
-     * panel (`View3dCameraToolsComponent.panel`).
+     * The phone row (owner 2026-11-23, 2026-11-30): walking on a phone, every
+     * camera button and Decorate and "2D view" are icons in ONE row
+     * (`View3dCameraToolsComponent.panel`). Walking only: the HUD's buttons
+     * are the row's while it stands.
      */
-    protected readonly touchPanel = computed(() => this.touchDevice() && !this.editing());
+    protected readonly touchPanel = computed(() => this.phone() && !this.editing());
+    /** Editing on a touch screen: the two turns behind their fold toggle, as before. */
+    protected readonly touchEditing = computed(() => this.touchDevice() && this.editing());
+    /** The camera buttons as the one icon row: the walk on a phone, or editing in a narrow window. */
+    protected readonly phoneRow = computed(() => this.phone() && !this.touchEditing());
 
     /**
      * The camera buttons, named, with the key each stands for (the lake's
      * strip is the same table): all five on a desktop, Recenter with its
-     * words; all five as icons, then the panel's own two, on the touch
-     * panel; the turns alone editing on touch.
+     * words; all five as icons, then the row's own two walking, on the phone
+     * row; the turns alone editing on touch.
      */
     protected readonly cameraButtons = computed((): readonly View3dCameraTool[] => {
         this.bindings.bindings();
         const panel = this.touchPanel();
         const camera = camp3dCameraTools({
-            turnsOnly: this.touchDevice() && !panel,
-            iconOnly: panel,
+            turnsOnly: this.touchEditing(),
+            iconOnly: this.phoneRow(),
             name: key => this.t(key),
             keysFor: action => this.bindings.keysFor(action),
         });
         return panel ? [...camera, ...this.panelHudTools()] : camera;
     });
 
-    /** Why Decorate does not open here, for the refused icon's description; empty where it opens. */
-    protected readonly decorateReason = computed(() => {
-        const entry = this.editor.entry();
-        return entry.kind === 'blocked' ? this.t(DECORATE_BLOCK_KEYS[entry.block], { team: this.editor.plotTarget()?.hostName ?? '' }) : '';
-    });
-    protected readonly decorateReasonId = `camp3d-decorate-reason-${++decorateReasonIds}`;
 
     /**
      * Decorate (where the house editor's entry shows it at all: refused,
      * described by its reason, where it cannot open) and "2D view", as the
-     * touch panel's icons, each with its key for `aria-keyshortcuts`.
+     * phone row's icons, each with its key for `aria-keyshortcuts`. No
+     * Residents: nobody lives in the camp.
      */
     private panelHudTools(): View3dCameraTool[] {
-        const shortcut = (action: InputAction) => {
-            const key = this.bindings.keysFor(action)[0];
-            return key ? ariaKeyShortcut(key) : null;
-        };
-        const tools: View3dCameraTool[] = [];
-        const entry = this.editor.entry();
-        if (entry.kind !== 'hidden') {
-            tools.push({
-                command: PANEL_DECORATE,
-                icon: 'edit',
-                name: this.t('story.home.editor.action.decorate'),
-                shortcut: shortcut(INPUT_ACTIONS.HOME_EDITOR),
-                refused: entry.kind === 'blocked',
-                describedBy: this.decorateReasonId,
-            });
-        }
-        tools.push({ command: PANEL_TO_2D, icon: '2d', name: this.t('story.home.view3d.to-2d'), shortcut: shortcut(INPUT_ACTIONS.HOME_VIEW_3D) });
-        return tools;
+        return view3dHudTools({
+            residents: false,
+            decorate: this.editor.entry(),
+            team: this.editor.plotTarget()?.hostName ?? '',
+            name: (key, params) => this.t(key, params),
+            shortcut: action => {
+                const key = this.bindings.keysFor(action)[0];
+                return key ? ariaKeyShortcut(key) : null;
+            },
+        });
     }
 
     /**
@@ -777,7 +776,7 @@ export class Camp3dViewComponent implements OnInit {
         }
         this.facts = this.walk.plotFacts();
         this.detach = this.walk.attach();
-        // The touch panel carries Decorate and "2D view" while it stands, so
+        // The phone row carries Decorate and "2D view" while it stands, so
         // the dock leaves its own out; walking only, given back on the way out.
         effect(() => {
             const held = this.touchPanel();
@@ -790,7 +789,7 @@ export class Camp3dViewComponent implements OnInit {
         if (step.tell) this.notices.show(graphicsStepDownNotice((key, params) => this.t(key, params), step.preset));
     }
 
-    /** A camera button: one step of the gesture it stands for; the touch panel's Decorate and "2D view" their own. */
+    /** A camera button: one step of the gesture it stands for; the phone row's Decorate and "2D view" their own. */
     protected pressTool(command: string): void {
         if (command === PANEL_DECORATE) {
             this.editor.pressDecorate();

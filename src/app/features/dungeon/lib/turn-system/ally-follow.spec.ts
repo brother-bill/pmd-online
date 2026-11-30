@@ -176,3 +176,114 @@ describe('ally step order — front to back', () => {
         expect(grid.getAt({ x: 3, y: 1 })?.id).toBe('front');
     });
 });
+
+/**
+ * A partner with nothing to fight walks in the leader's footsteps
+ * (`EnemyAI.trailLeader`, owner report 2026-11-30).
+ *
+ * Waiting while still in reach meant that every turn the leader made in open
+ * floor stood the partner for a step, then sent it after him on a diagonal:
+ * stand, walk, turn, walk, each walk starting its animation over.
+ */
+describe('ally follow — in the leader\'s footsteps', () => {
+    // Open 5x5 floor.
+    const open: string[] = [];
+    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) open.push(`${x},${y}`);
+
+    /** The leader was at (2,2) heading right, the partner behind at (1,2); he has turned down to (2,3). */
+    function turned(vacated: GridPosition | null) {
+        const leader = makeEntity('player', { x: 2, y: 3 }, { isPlayer: true });
+        const partner = makeEntity('ally', { x: 1, y: 2 }, { isAlly: true });
+        const { context, grid } = makeContext([leader, partner], open);
+        (context as { leaderVacatedTile?: () => GridPosition | null }).leaderVacatedTile = () => vacated;
+        return { leader, partner, context, grid };
+    }
+
+    it('steps onto the tile the leader left when he turns, instead of standing', () => {
+        const { partner, context } = turned({ x: 2, y: 2 });
+        const action = EnemyAI.decide(partner, context);
+        expect(action).toMatchObject({ type: 'move', direction: 'right', targetPosition: { x: 2, y: 2 } });
+    });
+
+    it('keeps walking on every step of a held direction with turns', () => {
+        // Leader path: right, down, down, left. The partner starts behind him.
+        const leader = makeEntity('player', { x: 2, y: 2 }, { isPlayer: true });
+        const partner = makeEntity('ally', { x: 1, y: 2 }, { isAlly: true });
+        const { context, grid } = makeContext([leader, partner], open);
+        let vacated: GridPosition | null = null;
+        (context as { leaderVacatedTile?: () => GridPosition | null }).leaderVacatedTile = () => vacated;
+        const partnerAt: string[] = [];
+        for (const to of [{ x: 3, y: 2 }, { x: 3, y: 3 }, { x: 3, y: 4 }, { x: 2, y: 4 }]) {
+            vacated = { ...leader.position };
+            grid.moveEntity(leader, { ...leader.position }, to);
+            const action = EnemyAI.decide(partner, context);
+            expect(action.type).toBe('move');
+            grid.moveEntity(partner, { ...partner.position }, action.targetPosition!);
+            partnerAt.push(`${partner.position.x},${partner.position.y}`);
+        }
+        expect(partnerAt).toEqual(['2,2', '3,2', '3,3', '3,4']);
+    });
+
+    it('stands when the leader did not walk', () => {
+        const { partner, context } = turned(null);
+        expect(EnemyAI.decide(partner, context).type).toBe('wait');
+    });
+
+    it('keeps the old rule when the tile is more than a step away', () => {
+        // Diagonally adjacent to the leader and two tiles from where he was: wait, as before.
+        const leader = makeEntity('player', { x: 3, y: 3 }, { isPlayer: true });
+        const partner = makeEntity('ally', { x: 2, y: 2 }, { isAlly: true });
+        const { context } = makeContext([leader, partner], open);
+        (context as { leaderVacatedTile?: () => GridPosition | null }).leaderVacatedTile = () => ({ x: 4, y: 4 });
+        expect(EnemyAI.decide(partner, context).type).toBe('wait');
+    });
+
+    it('gives the tile to one partner only', () => {
+        const leader = makeEntity('player', { x: 2, y: 3 }, { isPlayer: true });
+        const first = makeEntity('first', { x: 1, y: 2 }, { isAlly: true });
+        const second = makeEntity('second', { x: 3, y: 2 }, { isAlly: true });
+        const { context, grid } = makeContext([leader, first, second], open);
+        (context as { leaderVacatedTile?: () => GridPosition | null }).leaderVacatedTile = () => ({ x: 2, y: 2 });
+        const a = EnemyAI.decide(first, context);
+        expect(a.targetPosition).toEqual({ x: 2, y: 2 });
+        grid.moveEntity(first, { ...first.position }, a.targetPosition!);
+        expect(EnemyAI.decide(second, context).type).toBe('wait');
+    });
+
+    describe('the leader has just sprung a trap', () => {
+        // A sprung trap stays armed, and a partner trips it as the leader did.
+        const trapOn = (context: object, at: GridPosition) => {
+            (context as { hasTrapAt?: (pos: GridPosition) => boolean }).hasTrapAt = pos => pos.x === at.x && pos.y === at.y;
+        };
+
+        it('does not follow him onto it when he turns: the partner stands, as it did before', () => {
+            const { partner, context } = turned({ x: 2, y: 2 });
+            trapOn(context, { x: 2, y: 2 });
+            expect(EnemyAI.decide(partner, context).type).toBe('wait');
+        });
+
+        it('decides that step exactly as it would with no trail rule', () => {
+            for (const partnerAt of [{ x: 1, y: 2 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 0, y: 2 }]) {
+                const decide = (trail: boolean) => {
+                    const leader = makeEntity('player', { x: 2, y: 3 }, { isPlayer: true });
+                    const partner = makeEntity('ally', partnerAt, { isAlly: true });
+                    const { context } = makeContext([leader, partner], open);
+                    trapOn(context, { x: 2, y: 2 });
+                    if (trail) (context as { leaderVacatedTile?: () => GridPosition | null }).leaderVacatedTile = () => ({ x: 2, y: 2 });
+                    return EnemyAI.decide(partner, context);
+                };
+                expect(decide(true)).toEqual(decide(false));
+            }
+        });
+
+        it('still trails him on the next step, off the trap', () => {
+            // He sprang it at (2,2), turned down to (2,3), then on to (2,4): the tile he left now is clean.
+            const leader = makeEntity('player', { x: 2, y: 4 }, { isPlayer: true });
+            const partner = makeEntity('ally', { x: 1, y: 2 }, { isAlly: true });
+            const { context } = makeContext([leader, partner], open);
+            trapOn(context, { x: 2, y: 2 });
+            (context as { leaderVacatedTile?: () => GridPosition | null }).leaderVacatedTile = () => ({ x: 2, y: 3 });
+            expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 2, y: 3 } });
+        });
+    });
+});
