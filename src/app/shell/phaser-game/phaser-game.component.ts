@@ -71,6 +71,7 @@ import { Colosseum3dHostComponent } from '../../features/colosseum/ui/colosseum-
 import { Colosseum3dViewService } from '../../features/colosseum/services/colosseum-3d-view.service';
 import { Home3dOverlayComponent } from '../../features/home/ui/home-3d/home-3d-overlay.component';
 import { View3dHandoverComponent } from '../../features/home/ui/view-3d-hint/view-3d-handover.component';
+import { ScreenNoticeComponent } from '../../shared/components/overlays/screen-notice/screen-notice.component';
 import { Home3dOverlayService } from '../../features/home/services/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../shared/lib/time/game-clock';
@@ -117,6 +118,7 @@ import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon
         PondOverlayComponent,
         Home3dOverlayComponent,
         View3dHandoverComponent,
+        ScreenNoticeComponent,
         Home3dWalkHostComponent,
         Camp3dWalkHostComponent,
         Colosseum3dHostComponent,

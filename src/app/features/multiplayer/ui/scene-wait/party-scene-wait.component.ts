@@ -38,7 +38,7 @@ export const SCENE_WAIT_PAD_BUTTON = LibGamepadButton.Y;
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (wait.notice(); as notice) {
-        <div class="notice" role="status" data-testid="party-scene-wait">
+        <div class="notice" role="status" data-testid="party-scene-wait" data-screen-notice-avoid>
             <span class="text">{{ message() }}</span>
             @if (notice.canLeave) {
             <button type="button" libGameBtn variant="secondary" class="action" (click)="wait.leaveToTown()">

@@ -92,7 +92,7 @@ export type PondPanel = 'log' | 'rods';
     ],
     template: `
         <app-full-view class="pond" labelledBy="pond-title" (dismiss)="onDismiss()">
-            <div class="bar pmd-hud-panel">
+            <div class="bar pmd-hud-panel" data-screen-notice-avoid>
                 <div class="bar-info">
                     <h2 id="pond-title" class="title">{{ t('story.fishing.ui.title') }}</h2>
                     <p class="tickets" role="status">
@@ -151,6 +151,7 @@ export type PondPanel = 'log' | 'rods';
                     #logPanel
                     id="pond-panel-log"
                     class="side-panel"
+                    data-screen-notice-avoid
                     role="dialog"
                     aria-labelledby="pond-panel-log-title"
                     scroll="child"
@@ -196,6 +197,7 @@ export type PondPanel = 'log' | 'rods';
                     #rodsPanel
                     id="pond-panel-rods"
                     class="side-panel"
+                    data-screen-notice-avoid
                     role="dialog"
                     aria-labelledby="pond-panel-rods-title"
                     scroll="child"

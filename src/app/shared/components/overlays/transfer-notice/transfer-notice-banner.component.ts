@@ -37,7 +37,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (notices.notice(); as notice) {
-        <div class="banner" role="status" data-nosnippet>
+        <div class="banner" role="status" data-nosnippet data-screen-notice-avoid>
             <span class="text">{{ t(notice.key, notice.params) }}</span>
             @if (notice.action === 'sign-in') {
             <button type="button" libGameBtn class="action" (click)="signIn()">

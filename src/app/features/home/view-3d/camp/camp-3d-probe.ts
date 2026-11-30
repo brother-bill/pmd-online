@@ -2,7 +2,7 @@ import type { ElementRef, Signal } from '@angular/core';
 import * as THREE from 'three';
 
 import type { GraphicsAutoRun } from '../../../../core/services/graphics/graphics-auto-run';
-import type { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import type { GraphicsSettingsService, GraphicsStepDown } from '../../../../core/services/graphics/graphics-settings.service';
 import type { SceneService } from '../../../../core/services/scene/scene.service';
 import type { Camp3dWalkService, PlotFacts } from '../../services/camp-3d-walk.service';
 import type { HomeEditorStore } from '../../services/home-editor.store';
@@ -46,6 +46,7 @@ export interface CampProbeView {
     readonly toolbar: Pick<HomePieceToolbarService, 'anchor'>;
     readonly interrupted: boolean;
     readonly autoRun: Pick<GraphicsAutoRun, 'stop' | 'begin'>;
+    onAutoStepDown(step: GraphicsStepDown): void;
     readonly canvas: Signal<ElementRef<HTMLCanvasElement>>;
     canvasRect(): DOMRect;
     readonly scenes: Pick<SceneService, 'getCurrentScene'>;
@@ -189,6 +190,12 @@ export function installCampProbe(view: CampProbeView): () => void {
          * High preset, Light the Low one. The phone probe benches both in one boot.
          */
         setQuality: (mode: GraphicsQuality | 'auto') => view['graphics'].setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
+        /**
+         * Auto's step down to `preset`, told as on a device's first (the
+         * view's own `onAutoStepDown`): the screen notice's e2e forces it
+         * rather than waiting out a slow GPU's watch (owner 2026-11-30).
+         */
+        stepDown: (preset: GraphicsStepDown['preset']) => view['onAutoStepDown']({ preset, tell: true }),
         /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
         setPreset: (preset: GraphicsChoicePreset | 'auto') => view['graphics'].setMode(preset),
         /** doc 79's look switches over this camp (`camp-3d-probe.ts`, a dynamic import no player fetches); null with no scene. */

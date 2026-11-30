@@ -137,6 +137,13 @@
      2D view never shows in between (owner playtest 2026-11-29). Over the
      full view, which comes up under it. Renders nothing between swaps. -->
 <app-view-3d-handover></app-view-3d-handover>
+<!-- The one short notice (ScreenNoticeService; owner 2026-11-30: Auto's
+     step-down line sat under the chat). Screen space, over the full views it
+     can come from, and placed clear of the chat, the dock, the deck and the
+     banners rather than over them (screen-notice-placement.ts). -->
+@if (uiOverlayReady()) {
+    <app-screen-notice></app-screen-notice>
+}
 <!-- The Dev tools hub (F3): every scene, behind the developer gate (renders
      nothing otherwise). A canvas sibling, not inside the HUD overlay, whose
      host is a stacking context at --pmd-z-hud: in there the chat log (45)

@@ -1394,6 +1394,22 @@ export const BALANCE = {
     },
 
     /**
+     * A screen notice (`ScreenNoticeService`, owner 2026-11-30: Auto's
+     * step-down line sat under the chat). One at a time, placed clear of
+     * everything that wears `data-screen-notice-avoid`.
+     */
+    screenNotice: {
+        /**
+         * How long a notice stays up on its own. The count stops while the
+         * pointer is over it, focus is in it or a dialog is open (WCAG 2.2.1),
+         * and starts again in full when all three have gone.
+         */
+        showMs: 10_000,
+        /** The gap, real CSS px, from the safe screen edges and from every box it avoids. */
+        marginPx: 12,
+    },
+
+    /**
      * The player counter (#3524): the heartbeat that says "I am playing",
      * the "1,234 rescue teams · 37 players online" counts on the title and
      * in the Zosma row, and the square's "37 online" badge

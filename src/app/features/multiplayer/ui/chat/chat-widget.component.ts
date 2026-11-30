@@ -259,6 +259,7 @@ const LOG_STICK_EPSILON_PX = 24;
         <section
             #panelBox
             class="chat-panel"
+            data-screen-notice-avoid
             [class.in-dock]="inDock"
             [class.with-keyboard]="keyboardOpen()"
             [class.resting]="!chat.panelOpen()"
@@ -440,7 +441,7 @@ const LOG_STICK_EPSILON_PX = 24;
                      field's accessible name (pillLabel), the one place a
                      player who cannot see it gets it. -->
                 @if (!chat.panelOpen() && chat.unread() > 0) {
-                <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
+                <span class="unread" aria-hidden="true" data-screen-notice-avoid>{{ chat.unread() }}</span>
                 }
                 <!-- Where the close button was (owner playtest 2026-11-14):
                      the chat's help, behind an info icon. The corner arrow
@@ -477,6 +478,7 @@ const LOG_STICK_EPSILON_PX = 24;
             <div
                 #helpBox
                 class="chat-help"
+                data-screen-notice-avoid
                 role="dialog"
                 tabindex="-1"
                 data-lib-focus-target
@@ -530,7 +532,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 (click)="openPanel()">
                 <app-hud-icon name="chat" />
                 @if (chat.unread() > 0) {
-                <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
+                <span class="unread" aria-hidden="true" data-screen-notice-avoid>{{ chat.unread() }}</span>
                 }
             </button>
             } @else {

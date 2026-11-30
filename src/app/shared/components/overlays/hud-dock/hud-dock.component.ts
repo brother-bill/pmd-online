@@ -125,14 +125,14 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
     },
     template: `
         @for (item of dock.endItems(); track item.id) {
-        <div class="hud-dock-item"><ng-container [ngTemplateOutlet]="item.template" /></div>
+        <div class="hud-dock-item" data-screen-notice-avoid><ng-container [ngTemplateOutlet]="item.template" /></div>
         }
         <!-- The bottom-left corner (doc 69 §3 [F]): out of the row above,
              so the right corner's reach is its own. -->
         @if (dock.startItems().length > 0) {
         <div class="hud-dock-start" #startLane>
             @for (item of dock.startItems(); track item.id) {
-            <div class="hud-dock-item"><ng-container [ngTemplateOutlet]="item.template" /></div>
+            <div class="hud-dock-item" data-screen-notice-avoid><ng-container [ngTemplateOutlet]="item.template" /></div>
             }
         </div>
         }
