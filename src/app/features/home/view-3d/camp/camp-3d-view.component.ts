@@ -105,7 +105,7 @@ import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
-import { View3dHandoverService, reportNextFrame, withinMs } from '../../services/view-3d-handover.service';
+import { View3dHandoverService, reportNextFrame } from '../../services/view-3d-handover.service';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -861,6 +861,8 @@ export class Camp3dViewComponent implements OnInit {
                 },
                 framed: () => this.framed(),
                 reducedMotion: this.ui.reduceMotion(),
+                // The first frame waits for what the player stands on and walks into; the set dressing streams in after.
+                staged: true,
                 // Auto guesses from the new context's GPU before the camp is
                 // built, so its first frame, its models' tier and its post
                 // chain are the guess's: on a software rasteriser, Low's.
@@ -925,18 +927,25 @@ export class Camp3dViewComponent implements OnInit {
             // scene follows the cursor at the editor's distance from here.
             scene.setCursor(this.cursorState());
             scene.setHighlight(this.highlighted());
-            // Its first frame worth showing, on walk mode's terms (the house
-            // and the yard's models in, the yard within the limit, and one
-            // more frame drawn), for a Decorate swap's held picture or the
-            // arrival's curtain (`View3dHandoverService`).
-            const ready = Promise.all([withinMs(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs), scene.houseSettled()]);
-            void reportNextFrame(this.overlay, ready, scene, () => !this.destroyed && this.scene === scene);
+            // Its first frame worth showing, on walk mode's terms (the reveal's
+            // required set, `Camp3dScene.revealReady`, and one more frame
+            // drawn), for a Decorate swap's held picture or the arrival's
+            // curtain (`View3dHandoverService`).
+            const ready = scene.revealReady(HOME_3D_WALK.firstFrameSettleMs);
+            void reportNextFrame(this.overlay, ready, scene, () => !this.destroyed && this.scene === scene).then(() => scene.revealShown());
         } else {
             // The first frame counts as drawn (the door's curtain lifts) once the
-            // house and the yard have their models, never on their 2D-art stand-ins.
-            // The yard waits within the limit; the house is waited for whatever it
-            // takes, as a curtain lifting before it shows a camp with no house.
-            this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs, scene.houseSettled());
+            // reveal's required set is in (`Camp3dScene.revealReady`): the house
+            // and the yard with their models, never their 2D-art stand-ins, the
+            // leader's sprite and the programs compiled. The yard and the leader
+            // wait within the limit; the house is waited for whatever it takes,
+            // as a curtain lifting before it shows a camp with no house. The
+            // lawn, the wild flowers and the landscaping stream in after it.
+            this.walk.holdFirstFrame(Promise.resolve(), 0, scene.revealReady(HOME_3D_WALK.firstFrameSettleMs));
+            // The set dressing streams in once the curtain is off the reveal.
+            void this.walk.whenDrawn().then(() => {
+                if (this.scene === scene) scene.revealShown();
+            });
         }
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every
