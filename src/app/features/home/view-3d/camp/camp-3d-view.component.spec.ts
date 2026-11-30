@@ -67,14 +67,14 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(typeof options.models?.manifest).toBe('function');
             expect(options.models?.prefetched).toBeDefined();
             expect(rig.scene().start).toHaveBeenCalledOnce();
-            // The first frame counts as drawn only once the house and the yard
-            // have their models (owner 2026-11-05: no 2D-art house before the 3D one).
-            // The yard within the limit, the house with no limit of its own: a
-            // curtain lifted with the house still out shows a camp with no house.
-            expect(rig.scene().propsSettled).toHaveBeenCalledOnce();
-            expect(rig.scene().houseSettled).toHaveBeenCalledOnce();
+            // The first frame counts as drawn only once the reveal's required set
+            // is in (`Camp3dScene.revealReady`: the house with no limit of its own,
+            // the yard and the leader within the limit, the programs compiled),
+            // and the scene is built staged, the set dressing streaming in after.
+            expect(options.staged).toBe(true);
+            expect(rig.scene().revealReady).toHaveBeenCalledExactlyOnceWith(HOME_3D_WALK.firstFrameSettleMs);
             expect(rig.holdFirstFrame).toHaveBeenCalledExactlyOnceWith(
-                rig.scene().propsSettled.mock.results[0]?.value, HOME_3D_WALK.firstFrameSettleMs, rig.scene().houseSettled.mock.results[0]?.value);
+                expect.any(Promise), 0, rig.scene().revealReady.mock.results[0]?.value);
             expect(rig.holdFirstFrame.mock.invocationCallOrder[0]).toBeLessThan(rig.scene().start.mock.invocationCallOrder[0]);
             // Phaser keeps stepping, headless; its canvas is hidden, never destroyed.
             expect(rig.game.loop.callback).not.toBe(rig.ownStep);

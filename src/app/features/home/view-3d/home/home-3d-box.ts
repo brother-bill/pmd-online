@@ -165,7 +165,8 @@ export function home3dBoxPixels(texture: THREE.Texture): RgbaImage {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const context = canvas.getContext('2d');
+    // A CPU canvas: reading back a GPU one waits for the frames queued ahead of it.
+    const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('2D canvas is unavailable');
     context.imageSmoothingEnabled = false;
     context.drawImage(image, 0, 0);

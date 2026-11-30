@@ -42,9 +42,8 @@ import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
-import { CampOpening, type CampOpeningInput } from '../../lib/camp-opening-shot';
 import type { Home3dActorReach } from '../home/home-3d-actors';
-import { armInterval, clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
+import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import type { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
 import type * as Camp3dEditorChunk from './camp-3d-editor';
@@ -61,9 +60,10 @@ import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOpti
 import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
-import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
+import { cardRimUniforms, foliageUniforms, LAWN_GROWN } from './camp-3d-materials';
+import { campGrowRadius, CampRevealGate, settledWithin } from '../../lib/camp-reveal';
 import type { CampPost } from './camp-3d-post';
-import { Camp3dProps, camp3dHouseUpright, type Camp3dPropsCounts } from './camp-3d-props';
+import { Camp3dProps, type Camp3dModelSource, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts, type SceneryPlacement } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
@@ -133,6 +133,13 @@ export interface Camp3dSceneOptions {
      * key, that sheet plays nothing and raises nothing.
      */
     readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
+    /**
+     * Stage the arrival (owner 2026-11-30, `CAMP_REVEAL`): the loop starts
+     * once the scene's programs are compiled, and the lawn, the wild flowers
+     * and the landscaping's models are asked for only once the first frame
+     * worth showing (`revealReady`) is drawn. Absent, everything at once.
+     */
+    readonly staged?: boolean;
 }
 
 /** What the yard's effects draw now (`Camp3dScene.effects`): for a spec and the probe. */
@@ -436,8 +443,33 @@ export class Camp3dScene {
     private walkDistance: number | null = null;
     /** The editor's cursor stands where a pointer put it, and the camera holds still (`setCursor`'s `holdFollow`). */
     private followHeld = false;
-    /** The opening shot on the leader and the home's front (owner 2026-11-24): cut to on the first drawn frame, handed back at the first step. */
-    private readonly opening: CampOpening<Camp3dActor>;
+    /**
+     * The camera has been stood on the leader (`StageSetCamera.settleOn`):
+     * on the first drawn frame that has one, so that frame is already the
+     * follow's framing, at the follow's distance (owner 2026-11-30: the
+     * camp opened on the middle of the plot and only closed in on the
+     * leader at its first step).
+     */
+    private cameraOnLeader = false;
+    /** Opens once the reveal is drawn (`CAMP_REVEAL.deferred`); open from the start unstaged. */
+    private readonly staging: CampRevealGate;
+    /** `revealReady`'s answer, asked once. */
+    private reveal: Promise<void> | null = null;
+    /** The frame count at which the deferred half opens, once the required set is in; null before. */
+    private openAtFrame: number | null = null;
+    /** The deferred half's backstop (`CAMP_3D.reveal.openMs`). */
+    private openTimer: ReturnType<typeof setTimeout> | null = null;
+    /** The leader's sprite stands: resolved on the first draw that has its billboard, or at once for a source with no walker. */
+    private leaderIn: () => void = () => undefined;
+    private readonly leaderShown: Promise<void>;
+    /** When the lawn's grow began (ms, the draw clock), -1 until its first draw; null while nothing grows. */
+    private growFrom: number | null = null;
+    /** How far the ring must travel to pass every plant (`campGrowRadius`). */
+    private growReach = 0;
+    /** The model library, each model compiled (`precompile`) before it is handed on to stand, so its arrival draws without a hitch. */
+    private readonly compiledModels: Camp3dModelSource = {
+        load: (id, placeholder) => this.models.load(id, placeholder).then(model => (model === placeholder ? model : this.precompile(model).then(() => model))),
+    };
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -450,6 +482,9 @@ export class Camp3dScene {
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
+        this.staging = new CampRevealGate(!options.staged);
+        // The docked editor's source draws no walker: nobody to wait for.
+        this.leaderShown = options.source.garden ? Promise.resolve() : new Promise<void>(resolve => (this.leaderIn = resolve));
         this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
         this.frameCap.setFps(this.limits.fpsCap);
         this.field = options.field;
@@ -530,9 +565,13 @@ export class Camp3dScene {
             const blades = biome.grass.blades;
             // Where the camp's row is on, the blades' chunk asks for the ground cover's
             // beside them (`campLawn`), on their ground reading.
+            // Staged, the chunk is fetched now but the lawn built only after the reveal, compiled, then grown in.
             this.grass = new CampLazyLawn(blades
-                ? () => this.loadBladeGrass().then(chunk => chunk.campLawn(this.world, this.uniforms, {
+                ? () => Promise.all([this.loadBladeGrass(), this.staging.opened]).then(([chunk]) => chunk.campLawn(this.world, this.uniforms, {
                     seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
+                })).then(lawn => this.precompile(lawn.group).then(() => {
+                    this.growLawn();
+                    return lawn;
                 }))
                 : null);
             built.push(this.grass);
@@ -541,7 +580,7 @@ export class Camp3dScene {
             // model at its phone tier, asked for the first time a setting shows them.
             const wild = biome.cover.wildFlowers;
             this.wildFlowers = wild
-                ? new CampLazyWildFlowers(() => this.loadWildFlowers().then(chunk => new chunk.CampWildFlowers(
+                ? new CampLazyWildFlowers(() => Promise.all([this.loadWildFlowers(), this.staging.opened]).then(([chunk]) => new chunk.CampWildFlowers(
                     chunk.scatterWildFlowers(this.world, wild, {
                         seed: this.facts.terrainId,
                         keepOut,
@@ -578,7 +617,8 @@ export class Camp3dScene {
             // The authored landscaping: nothing drawn, nothing asked for, until a slot ships.
             this.scenery = new CampScenery(
                 sceneryPlacements,
-                this.models,
+                // Set dressing: asked for after the reveal, each model compiled before it stands.
+                { load: (id, placeholder) => this.staging.opened.then(() => this.compiledModels.load(id, placeholder)) },
                 () => {
                     this.updateFalls();
                     this.foliage.setKeepOut(this.scenery.keepOut());
@@ -590,7 +630,6 @@ export class Camp3dScene {
             this.scene.add(this.scenery.group);
 
             this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot(), config: CAMP_3D.camera });
-            this.opening = new CampOpening(this.stageCamera, { armInterval, insideAnyBound }, () => this.openingInput());
             this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
             this.applyGraphics();
         } catch (error) {
@@ -632,10 +671,167 @@ export class Camp3dScene {
     }
 
 
+    /**
+     * Start the loop. Staged, once the programs the scene holds are compiled
+     * (`precompile`): the first frame then links nothing on the main thread.
+     * The deferred half's backstop is armed here.
+     */
     start(): void {
-        if (this.raf || this.disposed) return;
-        this.lastMs = performance.now();
-        this.raf = requestAnimationFrame(this.frame);
+        if (this.raf || this.disposed || this.starting) return;
+        const begin = () => {
+            this.starting = false;
+            if (this.raf || this.disposed) return;
+            this.lastMs = performance.now();
+            this.raf = requestAnimationFrame(this.frame);
+        };
+        if (this.staging.isOpen) return begin();
+        this.starting = true;
+        this.openTimer ??= setTimeout(() => this.staging.open(), CAMP_3D.reveal.openMs);
+        // Once the reveal is drawn, every program again: what stood past the frame's edges, so a zoom or a turn links
+        // nothing; then their pictures, one a drawn frame, so a zoom or a turn uploads nothing either.
+        void this.staging.opened.then(() => this.precompile(this.scene)).then(() => this.queueUploads());
+        void this.precompile(this.scene).then(begin);
+    }
+
+    /** Staged, the loop waits on its first precompile. */
+    private starting = false;
+
+    /**
+     * The first frame worth showing (`CAMP_REVEAL.required`): the house's
+     * model's answer, the yard's and the leader's sprite within `limitMs`,
+     * the Cliff's clouds, then every program the scene holds compiled. A few
+     * drawn frames later (`CAMP_3D.reveal.afterFrames`) the deferred half is
+     * asked for. Asked once; never rejects.
+     */
+    revealReady(limitMs: number): Promise<void> {
+        this.reveal ??= Promise.all([
+            settledWithin(Promise.all([this.props.settled(), this.leaderShown]), limitMs),
+            this.props.houseSettled(),
+            this.cloudsLoading,
+        ]).then(() => this.precompile(this.scene)).then(() => {
+            this.openAtFrame = this.frames + CAMP_3D.reveal.afterFrames;
+        });
+        return this.reveal;
+    }
+
+    /** Has the deferred half been asked for? For a spec and the probe. */
+    get revealed(): boolean {
+        return this.staging.isOpen;
+    }
+
+    /**
+     * Compile `object`'s programs against this scene's lights (`compile`,
+     * the whole scene as `drawnPart`), and wait for them to link off the
+     * main thread where the GPU can (KHR_parallel_shader_compile), within
+     * `CAMP_3D.reveal.compileMs`. Never rejects.
+     */
+    private precompile(object: THREE.Object3D): Promise<void> {
+        const renderer = this.renderer;
+        if (this.disposed || typeof renderer.compile !== 'function') return Promise.resolve();
+        // A program drawn into the post chain's buffer is not the canvas's (no
+        // curve, linear out): compiled against a target, as it is drawn, while
+        // a setting asks for the chain.
+        const throughPost = this.graphics.ambientOcclusion || this.graphics.bloom;
+        const drawing = renderer.getRenderTarget();
+        let waiting: THREE.Material[];
+        try {
+            if (throughPost) renderer.setRenderTarget(this.compileTarget ??= new THREE.WebGLRenderTarget(1, 1));
+            waiting = [...renderer.compile(object === this.scene ? this.drawnPart : object, this.camera, this.scene)];
+        } catch {
+            return Promise.resolve();
+        } finally {
+            if (throughPost) renderer.setRenderTarget(drawing);
+        }
+        // `compileAsync`'s wait, asked a few ms a tick (`isReady` is
+        // KHR_parallel_shader_compile's): where a GPU answers only once a
+        // program is linked (a software rasterizer), one tick holds the page
+        // for one program, not for every program queued.
+        return new Promise<void>(resolve => {
+            const until = performance.now() + CAMP_3D.reveal.compileMs;
+            const poll = () => {
+                const from = performance.now();
+                while (waiting.length && performance.now() - from < 4) {
+                    const program = (renderer.properties.get(waiting[0]) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+                    if (program && !program.isReady()) break;
+                    waiting.shift();
+                }
+                if (!waiting.length || this.disposed || performance.now() >= until) resolve();
+                else setTimeout(poll, 10);
+            };
+            poll();
+        });
+    }
+
+    /**
+     * The pictures the drawn materials hold, handed to the GPU one a drawn
+     * frame after the reveal (`initTexture`): three uploads a texture the
+     * first time something drawn samples it, so the pond's maps waited for
+     * the first zoom out to show the pond.
+     */
+    private uploads: THREE.Texture[] = [];
+
+    private queueUploads(): void {
+        if (this.disposed || typeof this.renderer.initTexture !== 'function') return;
+        const seen = new Set<THREE.Texture>();
+        const take = (value: unknown) => {
+            const texture = value as THREE.Texture | null;
+            if (!texture?.isTexture || seen.has(texture) || (texture as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) return;
+            seen.add(texture);
+            this.uploads.push(texture);
+        };
+        this.scene.traverseVisible(object => {
+            const material = (object as THREE.Mesh).material;
+            for (const m of Array.isArray(material) ? material : material ? [material] : []) {
+                for (const value of Object.values(m)) take(value);
+                for (const uniform of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) take(uniform?.value);
+            }
+        });
+    }
+
+    /** One queued picture to the GPU, if its image is in (an image still loading uploads on its own when it lands). */
+    private uploadNext(): void {
+        const texture = this.uploads.pop();
+        const image = texture?.image as { complete?: boolean } | null | undefined;
+        if (!texture || texture.version === 0 || !image || image.complete === false) return;
+        this.renderer.initTexture(texture);
+    }
+
+    /** The buffer `precompile` binds for a program the post chain draws. */
+    private compileTarget: THREE.WebGLRenderTarget | null = null;
+
+    /**
+     * The scene as `precompile` walks it: what is drawn, wherever the lens
+     * points, never a hidden variant no setting shows (compiling those cost
+     * more than the reveal saved). Its lights are the scene's own, taken once
+     * as `compile`'s target, so it lists none of its own.
+     */
+    private readonly drawnPart = {
+        traverse: (visit: (object: THREE.Object3D) => void) => this.scene.traverseVisible(visit),
+        traverseVisible: () => undefined,
+    } as unknown as THREE.Object3D;
+
+    /** The lawn landed: it grows in from the leader outwards (`uGrow`), or stands whole at once under reduced motion. */
+    private growLawn(): void {
+        const grow = this.uniforms.uGrow.value;
+        if (this.reducedMotion || this.disposed) {
+            grow.z = LAWN_GROWN;
+            this.growFrom = null;
+            return;
+        }
+        const { x, z } = this.stageCamera.pivot;
+        const { centre } = this.world;
+        this.growReach = CAMP_3D.grass.reach + Math.hypot(x - centre.x, z - centre.z) + CAMP_3D.reveal.growBand;
+        grow.set(x, z, 0, CAMP_3D.reveal.growBand);
+        this.growFrom = -1;
+    }
+
+    /** One draw of the lawn's grow: the ring out from where it started, whole once it has passed every plant. */
+    private stepGrow(nowMs: number): void {
+        if (this.growFrom === null) return;
+        if (this.growFrom < 0) this.growFrom = nowMs;
+        const radius = this.reducedMotion ? null : campGrowRadius(nowMs - this.growFrom, CAMP_3D.reveal.growMs, this.growReach);
+        this.uniforms.uGrow.value.z = radius ?? LAWN_GROWN;
+        if (radius === null) this.growFrom = null;
     }
 
     /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
@@ -740,6 +936,8 @@ export class Camp3dScene {
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
         this.stageCamera.setReducedMotion(on);
+        // A lawn growing in stands whole at once.
+        if (on && this.growFrom !== null) this.stepGrow(0);
         // A watered bed's sparkle goes under Reduce Motion; its wet soil stays.
         this.garden.setReducedMotion(on);
     }
@@ -1031,6 +1229,7 @@ export class Camp3dScene {
         this.disposed = true;
         cancelAnimationFrame(this.raf);
         this.raf = 0;
+        if (this.openTimer !== null) clearTimeout(this.openTimer);
         for (const [timer, sample] of this.benches) {
             clearTimeout(timer);
             sample.resolve(null);
@@ -1064,6 +1263,7 @@ export class Camp3dScene {
         this.look.dispose();
         this.post?.dispose();
         this.post = null;
+        this.compileTarget?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
         this.renderer.dispose();
@@ -1195,7 +1395,7 @@ export class Camp3dScene {
             sheets: this.options.sheets,
             gardenDay,
             defs: this.options.defs,
-            models: this.models,
+            models: this.compiledModels,
             rim: this.cardRim,
             restood: ({ fires }) => this.restood(fires),
             vfx: () => this.loadVfx(),
@@ -1528,14 +1728,6 @@ export class Camp3dScene {
         if (this.editor?.active) this.fitEditor();
     }
 
-    /** What the opening shot is worked out from (`CampOpening`), or null for none: no home, the editor up. */
-    private openingInput(): CampOpeningInput | null {
-        const house = this.facts.house;
-        return house && !this.editor?.active
-            ? { house, upright: camp3dHouseUpright(house, this.field), aspect: this.camera.aspect * (1 - this.inset), world: this.world, bounds: this.lensBounds }
-            : null;
-    }
-
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
     private startPivot(): StageSetPoint {
         const leader = camp3dActors(this.field, this.options.source.frame())[0];
@@ -1648,7 +1840,11 @@ export class Camp3dScene {
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
-        if (leader) this.opening.step(leader);
+        // The first frame with a leader stands the camera on it, unless the editor or a story already has the camera.
+        if (leader && !this.cameraOnLeader) {
+            this.cameraOnLeader = true;
+            if (!this.editor?.active && !this.stageCamera.inCinematic) this.stageCamera.settleOn(leader.anchor);
+        }
         // The editor's cursor, while it is up, is what the camera follows,
         // and nothing while a pointer put it there (`setCursor`'s hold).
         const pose = this.stageCamera.step(dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
@@ -1690,6 +1886,8 @@ export class Camp3dScene {
         effects?.emotes.sync(frame?.effects);
         effects?.emotes.step(nowMs);
         this.actors.sync(actors, this.mountActor, nowMs);
+        if (leader && this.actors.billboards().some(entry => entry.id === leader.id)) this.leaderIn();
+        this.stepGrow(nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
         // The pieces nearest the pivot take the pool (or glow), before the
@@ -1699,9 +1897,15 @@ export class Camp3dScene {
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
         this.redraw(dt);
+        this.uploadNext();
         this.frames += 1;
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();
+        // The reveal is on screen: the deferred half, and every program again (the forest past the frame's edges too).
+        if (this.openAtFrame !== null && this.frames >= this.openAtFrame) {
+            this.openAtFrame = null;
+            this.staging.open();
+        }
         if (this.benches.size > 0) {
             const heap = heapBytes();
             for (const sample of this.benches.values()) {
@@ -1721,7 +1925,6 @@ export class Camp3dScene {
     private refreshLensBounds(): void {
         const scenery = this.scenery.bounds();
         this.lensBounds = scenery.length ? [...this.foliage.solidBounds, ...scenery] : this.foliage.solidBounds;
-        this.opening.reframe();
     }
 
     private keepLensClear(dt: number): void {
@@ -1741,8 +1944,7 @@ export class Camp3dScene {
             this.camera.position.sub(this.pivot).multiplyScalar(this.arm).add(this.pivot);
             this.camera.updateMatrixWorld();
         }
-        // The opening shot is of the home: a plant between the lens and its door fades, as one before the leader does.
-        this.uniforms.uFocus.value.copy(this.opening.focus ?? this.pivot);
+        this.uniforms.uFocus.value.copy(this.pivot);
         this.uniforms.uFadeOn.value = 1;
     }
 

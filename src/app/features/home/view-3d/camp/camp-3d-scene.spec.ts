@@ -34,7 +34,7 @@ import * as Camp3dVfxChunk from './camp-3d-vfx';
 import * as Camp3dFallsChunk from './camp-3d-falls';
 import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import * as Camp3dCloudsChunk from './camp-3d-clouds';
-import type { CardRimUniforms } from './camp-3d-materials';
+import { LAWN_GROWN, type CardRimUniforms } from './camp-3d-materials';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
@@ -446,15 +446,9 @@ describe('Camp3dScene — on the heightfield', () => {
         scene.dispose();
     });
 
-    it('orbits a pivot at the ground\'s height under the leader, once the opening shot hands back at its first step', async () => {
-        // The fixture's house stands out of the start framing round the leader, so the camp opens on it.
-        let x = 26;
-        const { scene, options } = build({ frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
-        await run(scene, 1);
-        expect(scene.stageCamera.inOpening).toBe(true);
-        x = 28;
+    it('orbits a pivot at the ground\'s height under the leader', async () => {
+        const { scene, options } = build();
         await run(scene, 3);
-        expect(scene.stageCamera.inOpening).toBe(false);
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
         const feet = field.toWorld(28, 300);
@@ -471,36 +465,308 @@ describe('Camp3dScene — on the heightfield', () => {
     });
 });
 
-describe('Camp3dScene — the opening shot (owner 2026-11-24: the camp opens on the home, door to the camera)', () => {
-    it('opens on the leader and the home\'s front together, wider than the start, and holds while the leader stands', async () => {
-        const { scene, options } = build();
-        await run(scene, 3);
+/**
+ * The first frame's camera (owner 2026-11-30: "the camera doesn't zoom in on
+ * the pokemon until they start moving, it centered on the middle of the
+ * room"). With motion on, so nothing is snapped by reduced motion: the
+ * first drawn frame is framed on the leader at the follow's distance, and
+ * the first step moves nothing.
+ */
+describe('Camp3dScene — the first frame is framed on the leader', () => {
+    /** The pose and pivot the last draw used: the scene's camera, read back through its stage camera. */
+    function drawn(scene: Camp3dScene) {
         const camera = scene.stageCamera;
-        expect(camera.inOpening).toBe(true);
-        expect(camera.step(0, null).dist).toBeGreaterThan(CAMP_3D.camera.startDistance);
-        expect(camera.step(0, null).dist).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
-        // Between the leader and the house, not on the leader.
+        return { pivot: { ...camera.pivot }, dist: camera.step(0, null).dist, az: camera.azimuth };
+    }
+
+    it('on the first drawn frame: the pivot on the leader\'s feet, at the start distance, at the start stop', async () => {
+        // The fixture's house stands far from the leader, out of the start framing: this used to open wide on both.
+        const { scene, options } = build({ reducedMotion: false });
+        await run(scene, 1);
         const feet = options.field.toWorld(28, 300);
-        const door = options.field.toWorld(144, 136);
-        expect(camera.pivot.x).toBeGreaterThan(feet.x);
-        expect(camera.pivot.x).toBeLessThan(door.x + 2);
+        const first = drawn(scene);
+        expect(first.pivot.x).toBeCloseTo(feet.x, 9);
+        expect(first.pivot.z).toBeCloseTo(feet.z, 9);
+        expect(first.dist).toBe(CAMP_3D.camera.startDistance);
+        expect(first.az).toBe(CAMP_3D.camera.startAzimuth);
         scene.dispose();
     });
 
-    it('has no cut where there is no home to show', async () => {
-        const { scene } = build({ source: { facts: () => ({ ...facts(), house: null }), frame: plotFrame } });
-        await run(scene, 3);
-        expect(scene.stageCamera.inOpening).toBe(false);
-        scene.dispose();
-    });
-
-    it('hands back to the follow on a zoom, as on a step', async () => {
-        const { scene } = build();
+    it('takes the first step without a jump: a step inside the dead zone moves neither the pivot nor the distance', async () => {
+        let x = 26;
+        const { scene } = build({ reducedMotion: false, frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
         await run(scene, 2);
-        const shot = scene.stageCamera.step(0, null).dist;
-        scene.stageCamera.zoomStep(1);
-        expect(scene.stageCamera.inOpening).toBe(false);
-        expect(scene.stageCamera.goal.dist).toBeCloseTo(Math.min(CAMP_3D.camera.maxDistance, shot + CAMP_3D.camera.zoomPerPress), 9);
+        const before = drawn(scene);
+        x = 28;
+        tick!(16 * 3);
+        tick!(16 * 4);
+        const after = drawn(scene);
+        expect(after.pivot).toEqual(before.pivot);
+        expect(after.dist).toBe(before.dist);
+        scene.dispose();
+    });
+
+    it('a leader that arrives after the first frame (a reload, a second player\'s join) is cut to, not eased to', async () => {
+        let frame: PlotFrame | null = null;
+        const { scene, options } = build({ reducedMotion: false, frame: () => frame });
+        await run(scene, 2);
+        frame = { ...plotFrame(), leader: { ...plotFrame().leader, x: 200, y: 280 } };
+        tick!(16 * 3);
+        const feet = options.field.toWorld(200, 280);
+        const first = drawn(scene);
+        expect(first.pivot.x).toBeCloseTo(feet.x, 9);
+        expect(first.pivot.z).toBeCloseTo(feet.z, 9);
+        expect(first.dist).toBe(CAMP_3D.camera.startDistance);
+        scene.dispose();
+    });
+
+    it('a resumed framing (Decorate\'s return) keeps its stop and distance; the cut moves only the pivot', async () => {
+        const { scene, options } = build({ reducedMotion: false });
+        scene.stageCamera.setReducedMotion(true);
+        scene.stageCamera.turn(1);
+        scene.stageCamera.zoomTo(11);
+        scene.stageCamera.setReducedMotion(false);
+        await run(scene, 1);
+        const feet = options.field.toWorld(28, 300);
+        const first = drawn(scene);
+        expect(first.pivot.x).toBeCloseTo(feet.x, 9);
+        expect(first.dist).toBe(11);
+        expect(first.az).toBe(CAMP_3D.camera.stops[2]);
+        scene.dispose();
+    });
+});
+
+/**
+ * The staged reveal (owner 2026-11-30, `CAMP_REVEAL`): the first frame waits
+ * for what the player stands on, walks into and is lit by, and the set
+ * dressing streams in after it.
+ */
+describe('Camp3dScene — the staged reveal', () => {
+    /** A fake GPU's `compileAsync`: each call held until a spec lets it go, or answered at once. */
+    function compiles(scene: Camp3dScene, held = false) {
+        const calls: { object: THREE.Object3D; target: THREE.WebGLRenderTarget | null; ready: boolean; release: () => void }[] = [];
+        const renderer = (scene as unknown as { renderer: THREE.WebGLRenderer }).renderer;
+        // The bound target, as a real renderer keeps it: what a program is compiled for.
+        let bound: THREE.WebGLRenderTarget | null = null;
+        renderer.getRenderTarget = () => bound;
+        renderer.setRenderTarget = target => { bound = target as THREE.WebGLRenderTarget | null; };
+        // Each call's one material, whose program is linked once the spec releases it.
+        const programs = new Map<THREE.Material, { ready: boolean }>();
+        const compile = vi.fn((object: THREE.Object3D) => {
+            const call = { object, target: bound, ready: !held, release: () => { call.ready = true; } };
+            calls.push(call);
+            const material = new THREE.MeshBasicMaterial();
+            programs.set(material, call);
+            return new Set<THREE.Material>([material]);
+        });
+        renderer.compile = compile as unknown as THREE.WebGLRenderer['compile'];
+        (renderer as unknown as { properties: unknown }).properties = {
+            get: (material: THREE.Material) => ({ currentProgram: { isReady: () => programs.get(material)?.ready ?? true } }),
+        };
+        return { calls, compile, bound: () => bound };
+    }
+
+    /** What a whole-scene precompile walks: the scene's drawn part (`Camp3dScene.drawnPart`). */
+    const drawnPart = (scene: Camp3dScene) => (scene as unknown as { drawnPart: THREE.Object3D }).drawnPart;
+
+    it('compiles only what the scene draws, wherever the lens points: not a hidden variant', () => {
+        const { scene, three } = build({ staged: true });
+        const shown: THREE.Object3D[] = [];
+        drawnPart(scene).traverse(object => shown.push(object));
+        const hidden = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+        hidden.visible = false;
+        three.add(hidden);
+        const after: THREE.Object3D[] = [];
+        drawnPart(scene).traverse(object => after.push(object));
+        expect(after).toEqual(shown);
+        expect(shown.every(object => object.visible)).toBe(true);
+        expect(shown[0]).toBe(three);
+        // It lists no lights of its own: the target scene's are taken once.
+        const lights: THREE.Object3D[] = [];
+        drawnPart(scene).traverseVisible(object => lights.push(object));
+        expect(lights).toEqual([]);
+        scene.dispose();
+    });
+
+    it('compiles a program as it will be drawn: into a buffer under the post chain, to the canvas on Low', async () => {
+        for (const [quality, throughPost] of [['full', true], ['light', false]] as const) {
+            const { scene } = build({ staged: true, graphics: graphicsForQuality(quality) });
+            const gpu = compiles(scene);
+            await runStaged(scene, 1);
+            const first = gpu.calls.find(call => call.object === drawnPart(scene))!;
+            expect(first.target !== null, quality).toBe(throughPost);
+            // …and the canvas is bound again after.
+            expect(gpu.bound(), quality).toBeNull();
+            scene.dispose();
+        }
+    });
+
+    /** `run` for a staged scene: its loop waits on the first precompile. */
+    async function runStaged(scene: Camp3dScene, frames: number): Promise<void> {
+        scene.start();
+        await settle();
+        await settle();
+        for (let n = 1; n <= frames; n++) {
+            tick!(16 * n);
+            await settle();
+        }
+    }
+
+    it('starts its loop only once the scene\'s programs are compiled', async () => {
+        const { scene } = build({ staged: true });
+        const { calls } = compiles(scene, true);
+        scene.start();
+        await settle();
+        expect(raf).not.toHaveBeenCalled();
+        expect(calls.map(call => call.object)).toEqual([drawnPart(scene)]);
+        calls[0].release();
+        await vi.waitFor(() => expect(raf).toHaveBeenCalledOnce());
+        scene.dispose();
+    });
+
+    it('the required set: the house, the yard and the leader\'s sprite, then every program; not the lawn, the flowers or the landscaping', async () => {
+        const held: (() => void)[] = [];
+        const landSheet = () => held.splice(0).forEach(land => land());
+        const { scene } = build({ staged: true, graphics: graphicsForQuality('full'), reducedMotion: false });
+        const sprites = (scene as unknown as { sprites: { load(): Promise<unknown> } }).sprites;
+        vi.spyOn(sprites, 'load').mockImplementation(() => new Promise(resolve => held.push(() => resolve(sheet()))));
+        const { calls } = compiles(scene);
+        let ready = false;
+        void scene.revealReady(60_000).then(() => { ready = true; });
+        await runStaged(scene, 1);
+        await scene.propsSettled();
+        await scene.houseSettled();
+        for (let n = 2; n < 6; n++) {
+            tick!(16 * n);
+            await settle();
+        }
+        // The house and the yard are in; the leader's sprite is not, so neither is the reveal.
+        expect(ready).toBe(false);
+        landSheet();
+        let n = 6;
+        await vi.waitFor(async () => {
+            tick!(16 * n++);
+            await settle();
+            expect(ready).toBe(true);
+        });
+        // The programs were compiled for the whole scene before it counted as ready.
+        expect(calls.filter(call => call.object === drawnPart(scene))).toHaveLength(2);
+        // Nothing deferred has been built yet: no blades, no flowers.
+        expect(scene.revealed).toBe(false);
+        expect(scene.counts().grass).toBe(0);
+        expect(scene.counts().wildFlowers).toBe(0);
+        scene.dispose();
+    });
+
+    it('asks for the deferred half a few drawn frames after the required set, in its order: every program, then the lawn', async () => {
+        const { scene, three } = build({ staged: true, graphics: graphicsForQuality('full'), reducedMotion: false });
+        const { calls } = compiles(scene);
+        await runStaged(scene, 2);
+        await scene.revealReady(60_000);
+        const before = calls.length;
+        for (let n = 0; n < CAMP_3D.reveal.afterFrames - 1; n++) tick!(16 * (3 + n));
+        expect(scene.revealed).toBe(false);
+        tick!(16 * (3 + CAMP_3D.reveal.afterFrames));
+        expect(scene.revealed).toBe(true);
+        await scene.grassSettled();
+        // After the reveal: the whole scene again first, then the lawn's own group, compiled before it stands.
+        const after = calls.slice(before).map(call => call.object);
+        expect(after[0]).toBe(drawnPart(scene));
+        const lawn = three.getObjectByName('camp-3d-grass')!;
+        expect(after.some(object => object.name === 'camp-3d-grass' && object !== lawn)).toBe(true);
+        expect(scene.counts().grass).toBeGreaterThan(0);
+        scene.dispose();
+    });
+
+    it('after the reveal, hands the drawn materials\' pictures to the GPU one a drawn frame, never a hidden one\'s', async () => {
+        const { scene, three } = build({ staged: true, graphics: graphicsForQuality('light') });
+        compiles(scene);
+        const renderer = (scene as unknown as { renderer: THREE.WebGLRenderer }).renderer;
+        const initTexture = vi.fn<(texture: THREE.Texture) => void>();
+        renderer.initTexture = initTexture;
+        const picture = (name: string) => {
+            const texture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+            texture.name = name;
+            texture.needsUpdate = true;
+            return texture;
+        };
+        const shown = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: picture('shown') }));
+        const hidden = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: picture('hidden') }));
+        hidden.visible = false;
+        three.add(shown, hidden);
+        await runStaged(scene, 2);
+        await scene.revealReady(60_000);
+        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        await settle();
+        await settle();
+        expect(initTexture).not.toHaveBeenCalled();
+        let frame = 10;
+        for (let n = 0; n < 400 && !initTexture.mock.calls.some(([t]) => t.name === 'shown'); n++) {
+            const before = initTexture.mock.calls.length;
+            tick!(16 * frame++);
+            expect(initTexture.mock.calls.length - before).toBeLessThanOrEqual(1);
+        }
+        expect(initTexture.mock.calls.some(([t]) => t.name === 'shown')).toBe(true);
+        expect(initTexture.mock.calls.some(([t]) => t.name === 'hidden')).toBe(false);
+        scene.dispose();
+    });
+
+    it('grows the lawn in from the leader outwards, nearer first, and whole once the ring has passed', async () => {
+        const { scene } = build({ staged: true, graphics: graphicsForQuality('full'), reducedMotion: false });
+        compiles(scene);
+        await runStaged(scene, 2);
+        await scene.revealReady(60_000);
+        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        await scene.grassSettled();
+        const grow = (scene as unknown as { uniforms: { uGrow: { value: THREE.Vector4 } } }).uniforms.uGrow.value;
+        const pivot = scene.stageCamera.pivot;
+        expect([grow.x, grow.y, grow.z, grow.w]).toEqual([pivot.x, pivot.z, 0, CAMP_3D.reveal.growBand]);
+        const radii: number[] = [];
+        for (let ms = 1000; ms <= 1000 + CAMP_3D.reveal.growMs; ms += 150) {
+            tick!(ms);
+            radii.push(grow.z);
+        }
+        expect(radii.slice(0, -1).every((r, i) => i === 0 || r > radii[i - 1])).toBe(true);
+        tick!(2000 + CAMP_3D.reveal.growMs);
+        expect(grow.z).toBe(LAWN_GROWN);
+        scene.dispose();
+    });
+
+    it('under reduced motion the lawn stands whole the moment it lands, with no grow', async () => {
+        const { scene } = build({ staged: true, graphics: graphicsForQuality('full'), reducedMotion: true });
+        compiles(scene);
+        await runStaged(scene, 2);
+        await scene.revealReady(60_000);
+        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        await scene.grassSettled();
+        const grow = (scene as unknown as { uniforms: { uGrow: { value: THREE.Vector4 } } }).uniforms.uGrow.value;
+        expect(grow.z).toBe(LAWN_GROWN);
+        scene.dispose();
+    });
+
+    it('asks for no landscaping model before the reveal, and each one after it', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const sceneryKinds = CAMP_SCENERY_KINDS.forest.map(kind => sceneryModelId(kind));
+        const { scene } = build({
+            staged: true, graphics: graphicsForQuality('full'),
+            models: { registry: registryWith(...sceneryKinds), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        compiles(scene);
+        await runStaged(scene, 2);
+        await scene.revealReady(60_000);
+        await settle();
+        expect(scene.counts().scenery.models).toBe(0);
+        expect(fetch).not.toHaveBeenCalled();
+        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        await vi.waitFor(() => expect(scene.counts().scenery.models).toBeGreaterThan(0));
+        scene.dispose();
+    });
+
+    it('unstaged (a spec\'s, the default), nothing waits', async () => {
+        const { scene } = build({ graphics: graphicsForQuality('full') });
+        expect(scene.revealed).toBe(true);
+        await scene.grassSettled();
+        expect(scene.counts().grass).toBeGreaterThan(0);
         scene.dispose();
     });
 });

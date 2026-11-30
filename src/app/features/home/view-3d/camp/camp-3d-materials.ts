@@ -52,7 +52,17 @@ export interface FoliageUniforms {
     readonly uFocus: THREE.IUniform<THREE.Vector3>;
     /** 1 fades what crowds the lens or hides the focus; 0 draws every plant whole. */
     readonly uFadeOn: THREE.IUniform<number>;
+    /**
+     * The lawn growing in after the reveal (`Camp3dScene`'s staging): x and
+     * y are the ground point it grows out from (world x, z), z how far it
+     * has grown, w the band over which a plant rises from nothing to whole.
+     * A plant past z + w is not drawn; the default stands everything whole.
+     */
+    readonly uGrow: THREE.IUniform<THREE.Vector4>;
 }
+
+/** `uGrow` with everything grown: what a scene draws until its lawn lands, and from then once the ring has passed. */
+export const LAWN_GROWN = 1e9;
 
 export function foliageUniforms(): FoliageUniforms {
     return {
@@ -61,6 +71,7 @@ export function foliageUniforms(): FoliageUniforms {
         uRim: { value: new THREE.Color(0xffc890) },
         uFocus: { value: new THREE.Vector3() },
         uFadeOn: { value: 0 },
+        uGrow: { value: new THREE.Vector4(0, 0, LAWN_GROWN, 1) },
     };
 }
 
