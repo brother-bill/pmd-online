@@ -38,6 +38,7 @@ import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
+import { ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import {
@@ -60,6 +61,8 @@ import {
 } from '../../../../../shared/lib/items/storage-pools';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { NgTemplateOutlet } from '@angular/common';
+import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { STORAGE_DIALOG } from '../../../../../core/dialogs/storage.dialog';
 import type { StorageScope } from '../../../../../core/dialogs/storage.dialog';
 import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
@@ -265,6 +268,7 @@ function cellKey(cell: StorageCell): string {
     // handler checks where the key was pressed.
     host: { '(keydown)': 'onMovesKeydown($event)' },
     imports: [LibGameButtonDirective, 
+        NgTemplateOutlet,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         Grid,
@@ -282,11 +286,20 @@ function cellKey(cell: StorageCell): string {
         PmdItemShelfComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+        <app-pmd-dialog-frame
+            [label]="title"
+            size="full"
+            scroll="none"
+            [class.short]="short()"
+            [quietFooter]="short() && !notice()">
+            <!-- On a short screen (a phone held sideways) the title is a
+                 reader's only: the dialog is named by it either way, and its
+                 row is a row of tiles (ticket 5245). -->
+            <h2 class="title" pmdDialogHeader [class.sr-only]="short()">{{ title }}</h2>
 
             <!-- Tabs stay in chrome; the full-width filter lives in the
-                 body so the chrome height cap cannot clip it. -->
+                 body so the chrome height cap cannot clip it. On a short
+                 screen the filter is beside the tabs instead, in their row. -->
             <div class="head-row" pmdDialogHeader>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
@@ -295,11 +308,14 @@ function cellKey(cell: StorageCell): string {
                 [selected]="side()"
                 (selectedChange)="selectSide($event)"
                 [ariaLabel]="t('story.storage.lists')" />
+            @if (short() && filterShown()) {
+            <ng-container [ngTemplateOutlet]="filter" />
+            }
             </div>
 
             <!-- Native select supports keyboard, pad and touch; home subsets
                  filter the same home-pool rows, never Kangaskhan's rows. -->
-            @if (!pokemonSide() && kinds.length > 1) {
+            <ng-template #filter>
             <label class="filter">
                 <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
                 <select
@@ -311,6 +327,9 @@ function cellKey(cell: StorageCell): string {
                     }
                 </select>
             </label>
+            </ng-template>
+            @if (!short() && filterShown()) {
+            <ng-container [ngTemplateOutlet]="filter" />
             }
 
             <!-- One panel at a time, and REBUILT per side: the loop plus the
@@ -334,6 +353,7 @@ function cellKey(cell: StorageCell): string {
                      shows its numbers and is READ as a sentence: the short
                      form is aria-hidden and the long one is screen-reader
                      only, so neither is announced twice. -->
+                <ng-template #section>
                 @if (tab === 'bag') {
                 <h3 class="section">
                     <span class="usage">
@@ -341,12 +361,6 @@ function cellKey(cell: StorageCell): string {
                         <span class="sr-only">{{ t('capacity.aria.bag', bagFill()) }}</span>
                     </span>
                 </h3>
-                <!-- The home chest lists only what it takes. Anything else
-                     in the bag is not hidden without a word: one line says
-                     where it goes instead. -->
-                @if (bagElsewhere()) {
-                <p class="elsewhere" role="note">{{ t('story.storage.home.awayNote') }}</p>
-                }
                 } @else {
                 <!-- Only the limits the filter is showing: crafting can
                      use both pools, furniture uses home storage,
@@ -364,6 +378,18 @@ function cellKey(cell: StorageCell): string {
                     </span>
                     }
                 </h3>
+                }
+                </ng-template>
+                <!-- Over the shelf; on a short screen in the shelf's foot
+                     row instead, beside the page rail (below). -->
+                @if (!short()) {
+                <ng-container [ngTemplateOutlet]="section" />
+                }
+                <!-- The home chest lists only what it takes. Anything else
+                     in the bag is not hidden without a word: one line says
+                     where it goes instead. -->
+                @if (tab === 'bag' && bagElsewhere()) {
+                <p class="elsewhere" role="note">{{ t('story.storage.home.awayNote') }}</p>
                 }
                 <!-- The shelf and its detail pane: the ONE item-shelf layout
                      this counter shares with the Kecleon shop
@@ -392,6 +418,7 @@ function cellKey(cell: StorageCell): string {
                     #grid="appPmdIconGrid"
                     [appPmdIconGrid]="cells()"
                     [appPmdItemTileFit]="cells().length"
+                    [appPmdItemTileHeight]="short() ? shortTileHeight : tileHeight"
                     [appPmdHoverDetail]="hoverDetail()"
                     [hoverDetailPreview]="false"
                     [ariaLabel]="t(tab === 'bag' ? 'story.storage.bag' : 'story.storage.vault')">
@@ -439,7 +466,21 @@ function cellKey(cell: StorageCell): string {
                     </li>
                     }
                 </ul>
-                <app-pmd-cursor-rail [list]="grid" />
+                <!-- The page rail. On a short screen (a phone held
+                     sideways, ticket 5245) it shares ONE row with the
+                     counters and the bag's unpack button, which take a row
+                     each above and below the shelf on a tall one: three
+                     rows of chrome were the list's three rows of tiles.
+                     Elsewhere this wrapper draws no box (display: contents). -->
+                <div class="shelf-foot" [class.row]="short()">
+                    @if (short()) {
+                    <ng-container [ngTemplateOutlet]="section" />
+                    }
+                    <app-pmd-cursor-rail [list]="grid" />
+                    @if (short() && tab === 'bag') {
+                    <ng-container [ngTemplateOutlet]="depositBag" />
+                    }
+                </div>
 
                 <!-- The pane's large icon and its moves: projected, so the
                      slot elements stay outside every @if (a node in a
@@ -530,20 +571,24 @@ function cellKey(cell: StorageCell): string {
                      grid. Close is the frame's X (#3392), and an item's
                      details are the pane's beside the shelf, so only the
                      bag's tab has a row here: its unpack button. -->
-                @if (side() === 'bag') {
+                @if (side() === 'bag' && !short()) {
                 <div class="foot-row">
-                    <!-- Unpack the bag in one go (owner playtest 2026-09-27).
-                         In the footer, because every row of chrome above the
-                         grid is a row of tiles fewer. -->
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="deposit-bag"
-                        [disabled]="bagLoose() <= 0"
-                        (click)="depositWholeBag()">
-                        {{ t(voice.bulkButton) }}
-                    </button>
+                    <ng-container [ngTemplateOutlet]="depositBag" />
                 </div>
                 }
+                <!-- Unpack the bag in one go (owner playtest 2026-09-27).
+                     In the footer, because every row of chrome above the
+                     grid is a row of tiles fewer; on a short screen in the
+                     shelf's foot row, which has no footer band to pay for. -->
+                <ng-template #depositBag>
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="deposit-bag"
+                    [disabled]="bagLoose() <= 0"
+                    (click)="depositWholeBag()">
+                    {{ t(voice.bulkButton) }}
+                </button>
+                </ng-template>
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
@@ -821,6 +866,70 @@ function cellKey(cell: StorageCell): string {
                 opacity: 0.7;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
+
+            /* The page rail's wrapper: no box of its own, so on a tall screen
+               the rail is the shelf's child exactly as before. */
+            .shelf-foot {
+                display: contents;
+            }
+
+            /* A short screen (a phone held sideways, ticket 5245). Measured
+               at 844x390 on an iPhone 13 Pro's safe area: the title, the
+               tabs, the filter, the counters, the rail and the footer band
+               left the shelf 34 px, under one row of 60 px tiles. Folded
+               into two rows (the tabs with the filter, the rail with the
+               counters and the unpack button) the shelf holds three rows,
+               and nothing of the frame moves outside the safe area (the
+               dialog gutter, styles.scss, already keeps it there). */
+            app-pmd-dialog-frame.short .head-row {
+                flex-wrap: nowrap;
+                margin-bottom: 0;
+            }
+
+            app-pmd-dialog-frame.short .head-row .filter {
+                flex: 0 1 auto;
+                margin-bottom: 0;
+            }
+
+            app-pmd-dialog-frame.short .filter-input {
+                width: auto;
+                min-width: 8em;
+            }
+
+            .shelf-foot.row {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-4);
+                flex: 0 0 auto;
+                min-width: 0;
+            }
+
+            /* The counters take what the rail and the button leave, and
+               wrap inside it rather than widen the row. */
+            .shelf-foot.row .section {
+                flex: 1 1 0;
+                min-width: 0;
+                margin: 0;
+                line-height: 1.2;
+            }
+
+            .shelf-foot.row app-pmd-cursor-rail {
+                flex: 0 1 auto;
+                min-width: 0;
+            }
+
+            /* The quantity is a focus stop of its own (a spinbutton): on a
+               touch screen a finger's 44 real px, as the lib's coarse-pointer
+               floor makes the minus and plus beside it. */
+            @media (hover: none) and (pointer: coarse) {
+                .qty-value {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    box-sizing: border-box;
+                    min-height: calc(44 * var(--ui-real-px, 1px));
+                }
+            }
         `,
     ],
 })
@@ -890,6 +999,19 @@ export class StorageDialogComponent {
     protected readonly kinds: readonly StorageKind[] =
         this.scope === 'home' ? ['base', 'crafting', 'furniture'] : ['all', 'dungeon', 'held', 'crafting', 'furniture'];
     protected readonly kind = signal<StorageKind>(this.kinds[0]);
+    /** The kind filter: an item tab with more than one kind to pick. */
+    protected readonly filterShown = computed(() => !this.pokemonSide() && this.kinds.length > 1);
+    /**
+     * A short screen, a phone held sideways (`UI_SHORT_SCREEN_QUERY`; ticket
+     * 5245, an iPhone 13 Pro at 844x390, about 844x300 with Safari's tab
+     * bar): the chrome over and under the shelf folds into two rows, the
+     * tabs with the filter and the page rail with the counters and the
+     * bag's unpack button, so the shelf keeps its rows of tiles. Live.
+     */
+    protected readonly short = inject(PmdPointerMediaService).shortScreen;
+    /** The tiles' height, and on a short screen the one with no air (`ITEM_TILE_SHORT_HEIGHT`). */
+    protected readonly tileHeight = ITEM_TILE_HEIGHT;
+    protected readonly shortTileHeight = ITEM_TILE_SHORT_HEIGHT;
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;

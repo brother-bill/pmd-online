@@ -29,15 +29,25 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   dialog it opens stands over the sheet, the bar and the toolbar, fits the
  *   screen, and closes by touch and by Escape with focus back on Controls;
  * - decorating in 2D on its side, the browser is the side sheet too, and the
- *   deck's R and face buttons step aside for it.
+ *   deck's R and face buttons step aside for it;
+ * - decorating in 2D held upright (ticket 5245), the browser is a sheet in
+ *   the band under the canvas, clear of L / START / R and on top of the
+ *   stick and the face buttons, every control 44 px, every tile 64 px and
+ *   no text under 12 px; the keyboard's focus stays on screen and ringed;
+ * - Kangaskhan Storage on its side (ticket 5245): the dialog inside the safe
+ *   area, every control 44 px, and its list at least three rows of tiles at
+ *   844x390 (two at 844x300); the keyboard's focus stays visible there too.
  *
  * The arithmetic is unit specs': the chat's side panel and icon
  * (`chat-widget.component.spec.ts`), the side and bottom sheets and the full
  * view's safe area (`home-3d-overlay.component.spec.ts`), the sheet query
  * (`view-3d-phone.spec.ts`), the deck stepping aside
  * (`touch-deck-yield.service.spec.ts`) and the stacking scale
- * (`ui-scale.config.spec.ts`). Two pictures: landscape idle, landscape
- * decorating.
+ * (`ui-scale.config.spec.ts`); the upright 2D sheet's gate and sizes
+ * (`home-editor.component.spec.ts`) and storage's short layout
+ * (`storage-dialog.component.spec.ts`, `item-tile-fit.spec.ts`). Four
+ * pictures: landscape idle, landscape decorating, upright 2D decorating and
+ * storage at 844x390.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -412,6 +422,244 @@ test('decorating in 2D on its side: the browser is a side sheet, and the deck\'s
         await expect(sheet).toBeHidden();
         await expect(page.locator('app-touch-controls').getByRole('button', { name: /^A button/ })).toBeVisible();
     } finally {
+        await phoneOff(page, cdp, restore);
+    }
+});
+
+/**
+ * What the keyboard's focus looks like where it is: on screen, inside `root`,
+ * and ringed (the game focus ring is an outline, ngx-ui's game-focus).
+ */
+async function focusShown(page: Page, root: string): Promise<{ inside: boolean; onScreen: boolean; ringed: boolean; name: string }> {
+    return page.evaluate(sel => {
+        const el = document.activeElement as HTMLElement | null;
+        const host = document.querySelector(sel);
+        if (!el || !host) return { inside: false, onScreen: false, ringed: false, name: String(el?.tagName) };
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        const ringed = (cs.outlineStyle !== 'none' && Number.parseFloat(cs.outlineWidth) >= 2) || cs.boxShadow !== 'none';
+        return {
+            inside: host.contains(el),
+            onScreen: r.width > 0 && r.height > 0 && r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
+            ringed,
+            name: (el.getAttribute('aria-label') || el.innerText || el.className).trim().replace(/\s+/g, ' ').slice(0, 30),
+        };
+    }, root);
+}
+
+/**
+ * Every visible control under `root` (buttons, tabs, selects, the quantity
+ * spinbutton) as boxes, and the smallest text drawn there in CSS px: the used
+ * font size times what the zoom or transform above `root` does to it (read
+ * off `root`'s own box, which is large enough that layout rounding is lost).
+ */
+function readSurface(page: Page, root: string): Promise<{ controls: Box[]; minText: number; minTextWhat: string }> {
+    return page.evaluate(sel => {
+        const controls: { name: string; x: number; y: number; w: number; h: number }[] = [];
+        const shown = (el: Element) => {
+            for (let n: Element | null = el; n; n = n.parentElement) {
+                const cs = getComputedStyle(n);
+                if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
+            }
+            return true;
+        };
+        let minText = Infinity;
+        let minTextWhat = '';
+        for (const host of document.querySelectorAll<HTMLElement>(sel)) {
+            const scale = host.offsetHeight > 0 ? host.getBoundingClientRect().height / host.offsetHeight : 1;
+            for (const el of host.querySelectorAll('button, select, input, [role="tab"], [role="spinbutton"]')) {
+                const r = el.getBoundingClientRect();
+                if (r.width < 1 || r.height < 1 || !shown(el) || el.closest('.sr-only')) continue;
+                const name = (el.getAttribute('aria-label') || (el as HTMLElement).innerText || el.className).trim().replace(/\s+/g, ' ').slice(0, 40);
+                controls.push({ name: `"${name}"`, x: r.x, y: r.y, w: r.width, h: r.height });
+            }
+            const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+                const text = n.textContent?.trim();
+                const el = n.parentElement;
+                if (!text || !el || el.closest('.sr-only, [hidden]') || !shown(el)) continue;
+                const range = document.createRange();
+                range.selectNodeContents(n);
+                const box = range.getBoundingClientRect();
+                if (box.width < 1 || box.height < 1) continue;
+                const px = Number.parseFloat(getComputedStyle(el).fontSize) * scale;
+                if (px < minText) {
+                    minText = px;
+                    minTextWhat = text.slice(0, 30);
+                }
+            }
+        }
+        return { controls, minText, minTextWhat };
+    }, root);
+}
+
+test('decorating in 2D held upright: the browser is a sheet under the canvas, every control and tile a finger\'s, focus on screen', async ({ game }, testInfo) => {
+    const { page } = game;
+    await game.skipWithoutAssets(['objects/Chair_Wood.None.png']);
+    const restore = page.viewportSize();
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await phoneAtCamp(page, cdp);
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            for (const id of ['chair_wood', 'table', 'bed', 'bookshelf', 'lamp', 'crate']) await api.addToBag(id, 1);
+        });
+        await setShape(page, cdp, UPRIGHT);
+        await decorateTheCabin(page, cdp, '2d');
+        const root = '.cdk-overlay-container .palette-frame.band-sheet';
+        const sheet = page.locator('.cdk-overlay-container .palette-frame.band-sheet');
+        await expect(sheet, 'the 2D browser is the band sheet, out of the canvas strip').toBeVisible();
+        await expect(page.locator('app-ui-overlay .palette-frame')).toHaveCount(0);
+        // A finger's tap on the room's line, which is no control: the input
+        // device is touch from here, as the phone's is, so no key cue is drawn
+        // (and the header row, its cues gone, settles to its touch width).
+        await tap(cdp, sheet.locator('.status'));
+        await settled(page);
+        await expect(sheet).not.toHaveClass(/bag-shut/);
+        const s = (await sheet.boundingBox())!;
+        const { insets, width, height } = UPRIGHT;
+        // Under the deck's shoulder row, inside the safe area.
+        const shoulder = await page.locator('app-touch-controls').getByRole('button', { name: /^(L|R|Start) button/ }).evaluateAll(els => Math.max(...els.map(el => el.getBoundingClientRect().bottom)));
+        expect(s.y, 'the sheet keeps L / START / R uncovered').toBeGreaterThanOrEqual(shoulder - 0.5);
+        expect(s.x).toBeGreaterThanOrEqual(insets.left - 0.5);
+        expect(s.x + s.width).toBeLessThanOrEqual(width - insets.right + 0.5);
+        expect(s.y + s.height, 'the sheet stops at the home indicator').toBeLessThanOrEqual(height - insets.bottom + 0.5);
+        expect(s.y + s.height, 'and runs down to it').toBeGreaterThanOrEqual(height - insets.bottom - 2);
+        // On top of the stick and the face buttons it covers: a tap there is the sheet's.
+        const onTop = await page.evaluate(() => {
+            const a = document.querySelector('app-touch-controls [aria-label^="A button"]')!.getBoundingClientRect();
+            return !!document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2)?.closest('.palette-frame');
+        });
+        expect(onTop, 'the sheet is over the face buttons').toBe(true);
+        const surface = await readSurface(page, root);
+        expect(surface.controls.length, 'the sheet has its controls').toBeGreaterThan(8);
+        expect(faults(surface.controls, UPRIGHT).filter(f => !f.includes('overlaps')), 'every control in the 2D sheet').toEqual([]);
+        expect(faults(surface.controls, UPRIGHT, { size: false }), 'no two controls overlap').toEqual([]);
+        expect(surface.minText, `the smallest text in the sheet ("${surface.minTextWhat}")`).toBeGreaterThanOrEqual(12 - 0.05);
+        const tiles = await sheet.locator('.row-button').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
+        expect(tiles.length, 'the list shows at least three tiles').toBeGreaterThanOrEqual(3);
+        for (const h of tiles) expect(h, 'a 2D tile is 64 px').toBeGreaterThanOrEqual(64 - 0.5);
+        await testInfo.attach('upright-decorating-2d', { body: await page.screenshot(), contentType: 'image/png' });
+
+        // The keyboard walk: Tab from the tab strip through the sheet, the
+        // focus always inside it, on screen and ringed.
+        await sheet.getByRole('tab', { name: /Furniture/ }).focus();
+        for (let i = 0; i < 6; i++) {
+            const at = await focusShown(page, '.cdk-overlay-container .palette-frame.band-sheet');
+            expect(at.inside && at.onScreen && at.ringed, `focus at step ${i} ("${at.name}") is in the sheet, on screen and ringed`).toBe(true);
+            await page.keyboard.press('Tab');
+            if (!(await focusShown(page, '.cdk-overlay-container .palette-frame.band-sheet')).inside) break;
+        }
+
+        // A piece taken: the Bag shuts to the header row, content-sized under
+        // the shoulder row, and the stick and the face buttons are free again.
+        // (The keys made the device a keyboard again: a touch on the room's
+        // line first, so the cues the keys brought back go before the tap;
+        // the walk may have moved the strip on, so Furniture again.)
+        await tap(cdp, sheet.locator('.status'));
+        await settled(page);
+        await tap(cdp, sheet.getByRole('tab', { name: /Furniture/ }));
+        await expect(sheet.getByRole('tab', { name: /Furniture/ })).toHaveAttribute('aria-selected', 'true');
+        await tap(cdp, sheet.locator('.row-button').first());
+        await expect(sheet).toHaveClass(/bag-shut/);
+        const shut = (await sheet.boundingBox())!;
+        const a = (await page.locator('app-touch-controls').getByRole('button', { name: /^A button/ }).boundingBox())!;
+        expect(shut.y + shut.height, 'the shut Bag stands clear of the face buttons').toBeLessThanOrEqual(a.y);
+        const header = await readSurface(page, '.cdk-overlay-container .palette-frame.band-sheet');
+        expect(faults(header.controls, UPRIGHT), 'the shut Bag\'s header row').toEqual([]);
+    } finally {
+        await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close()).catch(() => undefined);
+        await phoneOff(page, cdp, restore);
+    }
+    // A desktop is untouched: the panel is back over the canvas, no sheet.
+    await expect(async () => {
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
+    }).toPass({ timeout: 30_000 });
+    await expect(page.locator('app-ui-overlay app-home-editor .palette-frame')).toBeVisible();
+    await expect(page.locator('.cdk-overlay-container .palette-frame')).toHaveCount(0);
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close());
+});
+
+test('Kangaskhan Storage on its side: inside the safe area, 44 px controls, three rows of tiles at 844x390, focus on screen', async ({ game }, testInfo) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    const restore = page.viewportSize();
+    const cdp = await page.context().newCDPSession(page);
+    const dialog = page.getByRole('dialog', { name: 'Kangaskhan Storage' });
+    const root = 'app-storage-dialog';
+    try {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            for (const id of ['oran_berry', 'pecha_berry', 'big_apple', 'reviver_seed', 'escape_orb', 'blast_seed', 'sleep_seed', 'heal_seed']) await api.addToBag(id, 2);
+        });
+        /** The shelf's rows wholly inside its window, once the window has settled. */
+        const rowsShown = async (): Promise<number> => {
+            const grid = dialog.locator('[data-pmd-icon-window]:visible');
+            await expect(grid.locator('.pmd-item-tile').first()).toBeVisible();
+            let rows = 0;
+            let last = '';
+            await expect.poll(async () => {
+                await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+                const read = await grid.evaluate(el => {
+                    const box = el.getBoundingClientRect();
+                    const whole = [...el.querySelectorAll('.grid-row')].filter(row => {
+                        const r = row.getBoundingClientRect();
+                        return r.height > 0 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+                    }).length;
+                    return { whole, window: el.getAttribute('data-pmd-icon-window'), cols: el.getAttribute('data-pmd-tile-cols') };
+                });
+                rows = read.whole;
+                const now = JSON.stringify(read);
+                const same = now === last && read.cols !== null && Number(read.window?.split('x')[0]) === Number(read.cols);
+                last = now;
+                return same;
+            }, { message: 'the shelf settles', timeout: 30_000 }).toBe(true);
+            return rows;
+        };
+        for (const shape of SIDEWAYS) {
+            await setShape(page, cdp, shape);
+            await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
+            await expect(dialog).toBeVisible();
+            // A finger's tap: the input device is touch from here.
+            await tap(cdp, dialog.getByRole('tab', { name: 'Your bag' }));
+            const bagRows = await rowsShown();
+            const surface = await readSurface(page, root);
+            const pane = (await page.locator('.cdk-overlay-pane:has(app-storage-dialog)').boundingBox())!;
+            const { insets, width, height } = shape;
+            expect(pane.x, `the dialog's left at ${shape.name}`).toBeGreaterThanOrEqual(insets.left - 0.5);
+            expect(pane.x + pane.width, `the dialog's right at ${shape.name}`).toBeLessThanOrEqual(width - insets.right + 0.5);
+            expect(pane.y + pane.height, `the dialog's bottom at ${shape.name}`).toBeLessThanOrEqual(height - insets.bottom + 0.5);
+            expect(faults(surface.controls, shape), `storage's controls at ${shape.name}`).toEqual([]);
+            const want = shape.height >= 390 ? 3 : 2;
+            expect(bagRows, `rows of tiles on the bag's shelf at ${shape.name}`).toBeGreaterThanOrEqual(want);
+            const tile = (await dialog.locator('.pmd-item-tile').first().boundingBox())!;
+            expect(tile.height, `a tile is a finger's at ${shape.name}`).toBeGreaterThanOrEqual(44 - 0.5);
+            testInfo.annotations.push({ type: 'storage rows', description: `${shape.name}: ${bagRows} rows of tiles on the bag's shelf` });
+            if (shape === SIDEWAYS[0]) {
+                await testInfo.attach('storage-844x390', { body: await page.screenshot(), contentType: 'image/png' });
+                // The bag into storage by touch, and the other shelf holds as many rows.
+                await tap(cdp, dialog.getByRole('button', { name: /whole bag/i }));
+                await tap(cdp, dialog.getByRole('tab', { name: 'In storage' }));
+                expect(await rowsShown(), `rows on the storage shelf at ${shape.name}`).toBeGreaterThanOrEqual(want);
+                expect(faults((await readSurface(page, root)).controls, shape), `the storage tab's controls at ${shape.name}`).toEqual([]);
+                await tap(cdp, dialog.getByRole('tab', { name: 'Your bag' }));
+            }
+            if (shape === SIDEWAYS[2]) {
+                // The keyboard walk: Tab round the dialog, the focus always
+                // inside it, on screen and ringed.
+                await dialog.getByRole('tab', { name: 'Your bag' }).focus();
+                for (let i = 0; i < 12; i++) {
+                    const at = await focusShown(page, '.cdk-overlay-pane:has(app-storage-dialog)');
+                    expect(at.inside && at.onScreen && at.ringed, `focus at step ${i} ("${at.name}") at ${shape.name}`).toBe(true);
+                    await page.keyboard.press('Tab');
+                }
+            }
+            await page.keyboard.press('Escape');
+            await expect(dialog).toHaveCount(0);
+        }
+    } finally {
+        await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs()).catch(() => undefined);
         await phoneOff(page, cdp, restore);
     }
 });

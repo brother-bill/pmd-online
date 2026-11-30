@@ -57,6 +57,8 @@ import { HomePieceToolbarComponent } from './piece-toolbar/home-piece-toolbar.co
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 
 /** The Bag drawer's tabs (#4474 part 3), in the strip's order: Furniture, Sets, Wall & floor. */
 type BagTab = 'palette' | 'sets' | 'swatches';
@@ -196,6 +198,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         AutoScrollOverflowDirective,
         HudDockItemDirective,
         HomePieceToolbarComponent,
+        PmdBandSheetDirective,
     ],
     template: `
         <!-- The house's two actions, for keyboard, pad and touch. Each is an
@@ -243,9 +246,16 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         }
         @if (store.open()) {
         <div class="editor-root">
+            <!-- In place over the canvas, or, on a phone held upright, a
+                 sheet in the band under the canvas (bandSheet): the 16:9
+                 strip left the Bag a 218x121 px corner with 24 px buttons
+                 and 10 px text (ticket 5245). -->
+            <ng-template [appPmdBandSheet]="bandSheet()">
             <app-pmd-dialog-frame
+                #paletteFrame
                 class="palette-frame"
                 [class.bag-shut]="!store.bagOpen()"
+                [class.band-sheet]="bandSheet()"
                 role="region"
                 [attr.aria-label]="editorTitle()"
                 scroll="none">
@@ -650,6 +660,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     }
                 </div>
             </app-pmd-dialog-frame>
+            </ng-template>
 
             @if (!docked()) {
             <!-- The 2D room's description, for a reader only: where the
@@ -778,6 +789,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 #{$host} .hint-dismiss {
                     min-width: calc(44px / var(--ui-scale, 1));
                     min-height: calc(44px / var(--ui-scale, 1));
+                    font-size: calc(14px / var(--ui-scale, 1));
                 }
                 /* The list's page chevrons: the rail's own floor. */
                 #{$host} app-pmd-cursor-rail {
@@ -1084,6 +1096,49 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     white-space: nowrap;
                 }
             }
+
+            /* A phone held upright (ticket 5245, the iPhone 13 Pro's
+               390x844): the 2D panel is a SHEET in the band under the
+               canvas, out of the design box (PmdBandSheetDirective, the hub
+               menu's recipe in pmd-menu-panel.scss). Over the 16:9 strip it
+               was a 218x121 px corner with 24.5 px buttons and tabs, 29 px
+               rows and 10 px text. Here it runs from under the deck's L /
+               START / R row (which stays uncovered: START is the menu) to
+               the home indicator, inside the safe area, with the docked
+               sheets' finger's targets (finger-sheet: 44 px controls,
+               64 px tiles, no text under 12 px). The Bag shut (a piece in
+               hand), it is the header row alone, content-sized at that same
+               top, so the stick and the face buttons below stay free to
+               carry the piece.
+
+               SCREEN space with no transform: --ui-scale is 1 here, so every
+               calc(N / var(--ui-scale)) above and in finger-sheet means N
+               real px, and the font scale is the magnification itself,
+               floored at 1, as the hub menu's sheet sets it. The dialog
+               frame's chrome caps are a share of the design box over the
+               canvas; the sheet's height is the band's, so they are off. */
+            .palette-frame.band-sheet {
+                --ui-scale: 1;
+                --ui-font-scale: max(1, var(--ui-magnification, 1));
+                --pmd-dialog-chrome-max: none;
+                /* Opaque: it stands over the deck's stick and face buttons
+                   (the hub menu's sheet's flat fill). */
+                --pmd-dialog-frame-bg: var(--pmd-panel-bg, #0b1633);
+                position: fixed;
+                top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+                right: env(safe-area-inset-right, 0px);
+                bottom: env(safe-area-inset-bottom, 0px);
+                left: env(safe-area-inset-left, 0px);
+                width: auto;
+                /* A tablet held upright: a 768px band needs no 768px sheet. */
+                max-width: 640px;
+                max-height: none;
+                margin: 0 auto;
+            }
+            .palette-frame.band-sheet.bag-shut {
+                bottom: auto;
+            }
+            @include finger-sheet('.palette-frame.band-sheet');
 
             /* The strip's own custom property: its default 12px label is
                sized for a dialog, and this header is capped and shares its
@@ -1591,6 +1646,7 @@ export class HomeEditorComponent {
     /** A phone on its side: the 2D Bag is the right-edge side sheet (the landscape pass, 2026-11-30). */
     private readonly phoneShape = inject(View3dPhoneService);
     private readonly deckYield = inject(TouchDeckYieldService);
+    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
     /** Per copy: the 2D editor and the docked one are in the DOM together. */
     protected readonly legendId = `home-editor-legend-${++legendIds}`;
     protected readonly VIEW_3D_BLOCK_KEYS = VIEW_3D_BLOCK_KEYS;
@@ -1604,6 +1660,17 @@ export class HomeEditorComponent {
      * store's, so nothing is handed over.
      */
     readonly docked = input(false);
+
+    /**
+     * A phone held upright, the 2D editor (ticket 5245): the panel is a sheet
+     * in the band under the canvas (`PmdBandSheetDirective`), the docked 3D
+     * sheets' finger's targets on it, rather than a corner of the 16:9 strip.
+     * Never the docked copy (the full view is its band), and never under the
+     * 3D view, which the sheet would stand over.
+     */
+    protected readonly bandSheet = computed(
+        () => !this.docked() && this.portraitTouch() && !this.home3d.isOpen(),
+    );
     private readonly destroyRef = inject(DestroyRef);
 
     /** Whether a walking 3D view's phone row holds Decorate and Residents (`holdsHud`). */
@@ -1662,6 +1729,8 @@ export class HomeEditorComponent {
     private readonly roomFocus = viewChild<ElementRef<HTMLElement>>('roomFocus');
     /** The header's Bag button: an opening it made leaves focus on it. */
     private readonly bagButton = viewChild<ElementRef<HTMLButtonElement>>('bagButton');
+    /** The panel, wherever it is drawn: in place, or the band sheet's pane. */
+    private readonly paletteFrame = viewChild('paletteFrame', { read: ElementRef<HTMLElement> });
     /** The dock's Decorate button: rendered by the HUD dock, still this view's. */
     private readonly decorateButton = viewChild<ElementRef<HTMLButtonElement>>('decorateButton');
     /**
@@ -2064,8 +2133,13 @@ export class HomeEditorComponent {
         // LT/RT page the palette that is showing, with focus on a tab, on
         // <body> after the open, or in the list (`PageOwnerService`). Docked,
         // the full view's claim is the pane already and says the same.
+        // A getter: the band sheet (a phone held upright) draws the panel
+        // outside this host, and its lists are the ones to page there.
+        const surface = () => this.surface();
         const unpage = this.pageOwners.holdOverlay({
-            element: this.host.nativeElement,
+            get element() {
+                return surface();
+            },
             live: () => this.store.open() && this.inputLive(),
         });
 
@@ -2660,8 +2734,16 @@ export class HomeEditorComponent {
         return !!button && button === this.host.nativeElement.ownerDocument.activeElement;
     }
 
+    /**
+     * Where this copy's panel is: the host, or the band sheet's frame, which
+     * is drawn in the CDK overlay container rather than under the host.
+     */
+    private surface(): HTMLElement {
+        return (this.bandSheet() ? this.paletteFrame()?.nativeElement : null) ?? this.host.nativeElement;
+    }
+
     private stripHoldsFocus(): boolean {
-        const strip = this.host.nativeElement.querySelector('[role="tablist"]');
+        const strip = this.surface().querySelector('[role="tablist"]');
         return !!strip && strip.contains(this.host.nativeElement.ownerDocument.activeElement);
     }
 

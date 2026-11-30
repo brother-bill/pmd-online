@@ -38,6 +38,16 @@ export const ITEM_TILE_MIN_WIDTH = 140;
 export const ITEM_TILE_HEIGHT = 46;
 
 /**
+ * The tile's height where height is what runs out, a phone held sideways
+ * (Kangaskhan Storage, ticket 5245): the name and the line under it beside
+ * the 32px art, with the ring's clearance and the border, and no air. At a
+ * phone's magnification it is still more than a finger's 44 CSS px. Opt-in
+ * (`appPmdItemTileHeight`): at 844x300 it is two rows of tiles where 46 is
+ * one.
+ */
+export const ITEM_TILE_SHORT_HEIGHT = 40;
+
+/**
  * The gap between tiles, as an UPPER bound: the CSS gap is
  * `--ui-space-2` (4px times `--ui-chrome`, which is at most 1), so a fit
  * counted with 4 never overflows a box laid out with less.
@@ -82,11 +92,12 @@ export function itemTileFit(
     box: { width: number; height: number },
     count: number,
     maxColumns: number = BALANCE.iconGridMaxColumns,
+    tileHeight: number = ITEM_TILE_HEIGHT,
 ): ItemTileFit | null {
     if (count <= 0 || box.width <= 0 || box.height <= 0) return null;
     const fits = Math.floor((box.width + ITEM_TILE_GAP) / (ITEM_TILE_MIN_WIDTH + ITEM_TILE_GAP));
     const cols = Math.max(1, Math.min(fits, Math.floor(maxColumns)));
     const width = Math.max(1, Math.floor((box.width - ITEM_TILE_GAP * (cols - 1)) / cols) - 1);
-    const rows = Math.max(1, Math.floor((box.height + ITEM_TILE_GAP) / (ITEM_TILE_HEIGHT + ITEM_TILE_GAP)));
-    return { cols, width, height: ITEM_TILE_HEIGHT, rows };
+    const rows = Math.max(1, Math.floor((box.height + ITEM_TILE_GAP) / (tileHeight + ITEM_TILE_GAP)));
+    return { cols, width, height: tileHeight, rows };
 }

@@ -37,7 +37,7 @@ import { remeasureWhenLayoutSettles } from '../dialog/pmd-dialog-frame/layout-se
     host: {
         class: 'pmd-item-tiles',
         '[style.--pmd-tile-w.px]': 'fit()?.width ?? null',
-        '[style.--pmd-tile-h.px]': 'tileHeight',
+        '[style.--pmd-tile-h.px]': 'tileHeight()',
         '[attr.data-pmd-tile-cols]': 'fit()?.cols ?? null',
     },
 })
@@ -45,7 +45,11 @@ export class PmdItemTileFitDirective {
     /** How many items the whole list holds (not the page). */
     readonly count = input.required<number>({ alias: 'appPmdItemTileFit' });
 
-    protected readonly tileHeight = ITEM_TILE_HEIGHT;
+    /**
+     * The tile height in authored px: `ITEM_TILE_HEIGHT`, or
+     * `ITEM_TILE_SHORT_HEIGHT` where the consumer's screen is short.
+     */
+    readonly tileHeight = input(ITEM_TILE_HEIGHT, { alias: 'appPmdItemTileHeight' });
 
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly box = signal<{ width: number; height: number } | null>(null);
@@ -53,7 +57,7 @@ export class PmdItemTileFitDirective {
     /** The tile layout, null until measured. */
     readonly fit = computed<ItemTileFit | null>(() => {
         const box = this.box();
-        return box ? itemTileFit(box, this.count()) : null;
+        return box ? itemTileFit(box, this.count(), undefined, this.tileHeight()) : null;
     });
 
     constructor() {
