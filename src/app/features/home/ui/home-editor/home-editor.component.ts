@@ -209,7 +209,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
              aria-disabled, and a press says why beside it. -->
         @if (decorateShown() && (!hudPanel.holdsHud() || doorNotice())) {
         <ng-template appHudDockItem [dockOrder]="20">
-            <!-- Not while the 3D camp's compact touch panel draws Decorate as
+            <!-- Not while a walking 3D view's phone row draws Decorate as
                  an icon (owner 2026-11-23, View3dHudPanelService):
                  then only a refused press's line docks here. -->
             @if (!hudPanel.holdsHud()) {
@@ -226,8 +226,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             }
         </ng-template>
         }
-        <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there. -->
-        @if (store.insideHouse() && !store.open() && !docked() && !store.plotTarget()) {
+        <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there.
+             Not while the 3D house's phone row draws Residents as an icon
+             (owner 2026-11-30, View3dHudPanelService). -->
+        @if (store.insideHouse() && !store.open() && !docked() && !store.plotTarget() && !hudPanel.holdsHud()) {
         <ng-template appHudDockItem [dockOrder]="21">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
         </ng-template>
@@ -688,12 +690,67 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             }
 
             /* No chat pill floats over the full view, so the palette may
-               run to the bottom of the island. */
+               run to the bottom of the island, less the home indicator's
+               inset on a phone (the overlay's --home3d-editor-safe-bottom). */
             :host(.docked) .palette-frame {
                 top: var(--home3d-editor-gutter, 16px);
                 right: var(--home3d-editor-gutter, 16px);
-                bottom: var(--home3d-editor-gutter, 16px);
+                bottom: calc(var(--home3d-editor-gutter, 16px) + var(--home3d-editor-safe-bottom, 0px));
                 width: var(--home3d-editor-width, min(560px, calc(var(--ui-box-w, 1920px) - 32px)));
+            }
+
+            /* THE PHONE SHEET (owner 2026-11-30, an iPhone 13 Pro held
+               upright: the browser was "way too tiny and doesn't take up the
+               available space"). Under 600 CSS px the overlay gives the
+               docked editor the bottom half of the screen
+               (home-3d-overlay.component.ts), and in it every target is a
+               finger's: the Bag's rows are tiles at least 64 CSS px tall
+               with a 48 px picture and 14 px names, the tabs and the header's
+               buttons 44 px, the meta lines 12 px. Real px in this island
+               are design px times --ui-scale (the full view's
+               magnification over the island's 1 / font scale), so each is
+               divided by it, as the 24.5px targets below are. The list still
+               pages (doc 29: a retro list has no scrollbar), and its rail's
+               chevrons and the d-pad turn its pages. */
+            @media (max-width: 600px) {
+                :host(.docked) .palette-frame {
+                    max-width: none;
+                    border-bottom-left-radius: 0;
+                    border-bottom-right-radius: 0;
+                }
+                :host(.docked) :is(.announce, .controls-hint) {
+                    min-height: calc(16px / var(--ui-scale, 1));
+                    font-size: calc(12px / var(--ui-scale, 1));
+                }
+                :host(.docked) .row {
+                    margin-bottom: calc(4px / var(--ui-scale, 1));
+                }
+                :host(.docked) .row-button {
+                    min-height: calc(64px / var(--ui-scale, 1));
+                    gap: calc(10px / var(--ui-scale, 1));
+                    padding: calc(6px / var(--ui-scale, 1)) calc(10px / var(--ui-scale, 1));
+                    font-size: calc(14px / var(--ui-scale, 1));
+                }
+                :host(.docked) .thumb {
+                    width: calc(48px / var(--ui-scale, 1));
+                    height: calc(48px / var(--ui-scale, 1));
+                }
+                :host(.docked) :is(.row-layer, .row-count, .row-pending, .row-held, .row-set, .row-set-detail, .row-action),
+                :host(.docked) :is(.status, .palette-note, .row.empty) {
+                    font-size: calc(12px / var(--ui-scale, 1));
+                }
+                :host(.docked) .tabs {
+                    --pmd-tab-font-size: calc(14px / var(--ui-scale, 1));
+                    --pmd-tab-min-height: calc(44px / var(--ui-scale, 1));
+                }
+                :host(.docked) .header-row {
+                    gap: calc(6px / var(--ui-scale, 1));
+                }
+                :host(.docked) .header-row .lib-game-btn {
+                    min-width: calc(44px / var(--ui-scale, 1));
+                    min-height: calc(44px / var(--ui-scale, 1));
+                    font-size: calc(14px / var(--ui-scale, 1));
+                }
             }
 
             /* The Bag shut, docked (#4474 part 3): the header row alone, at
@@ -1451,7 +1508,7 @@ export class HomeEditorComponent {
     readonly docked = input(false);
     private readonly destroyRef = inject(DestroyRef);
 
-    /** Whether the 3D camp's touch panel holds Decorate (`holdsHud`). */
+    /** Whether a walking 3D view's phone row holds Decorate and Residents (`holdsHud`). */
     protected readonly hudPanel = inject(View3dHudPanelService);
     /** The dock's Decorate: the 2D copy draws it whenever the entry is not hidden (`store.entry()`). */
     protected readonly decorateShown = computed(() => !this.docked() && this.store.entry().kind !== 'hidden');
@@ -1855,6 +1912,15 @@ export class HomeEditorComponent {
             if (this.store.heldFurnitureId() === null || this.store.saving()) return;
             untracked(() => this.store.putBackHiddenIn3d());
         });
+
+        // The 3D house's phone row pressed Residents (owner 2026-11-30): the
+        // dock's own button, by the dock's rule. The docked copy is the 3D
+        // editor's, never up while the house is walked.
+        this.hudPanel.residentsRequests
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+                if (!this.docked() && this.store.insideHouse() && !this.store.open() && !this.store.plotTarget()) this.openResidents();
+            });
 
         this.gamepad
             .buttonEvents()

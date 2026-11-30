@@ -11,7 +11,7 @@ import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } fr
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
-import { PANEL_DECORATE, PANEL_TO_2D } from './camp-3d-view.component';
+import { PANEL_DECORATE, PANEL_TO_2D } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 
 /**

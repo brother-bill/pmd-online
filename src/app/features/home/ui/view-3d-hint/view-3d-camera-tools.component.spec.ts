@@ -7,7 +7,7 @@ import { pressActivationKey } from '@singularity/ngx-ui';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { APP_ROOT } from '../../../../../testing/ui-font-metrics';
-import { VIEW_3D_TOUCH_PANEL, View3dCameraToolsComponent, view3dTouchPanelSize, type View3dCameraTool } from './view-3d-camera-tools.component';
+import { VIEW_3D_PHONE_ROW, View3dCameraToolsComponent, view3dPhoneRowSize, view3dToolSegments, type View3dCameraTool } from './view-3d-camera-tools.component';
 
 const TOOLS: readonly View3dCameraTool[] = [
     { command: 'turnLeft', icon: 'rotate_left', name: 'Turn left', shortcut: ',' },
@@ -96,21 +96,30 @@ describe('View3dCameraToolsComponent', () => {
         });
     });
 
-    describe('the touch panel (owner 2026-11-23: icons only, smaller boxes)', () => {
-        /** The camp's touch panel as it builds it: the five camera icons, then Decorate (refused here) and "2D view". */
+    describe('the phone row (owner 2026-11-23, then 2026-11-30: icons only, ONE row that scrolls sideways)', () => {
+        /** The camp's phone row as it builds it: the five camera icons (zoom one group), then Decorate (refused here) and "2D view". */
         const PANEL: readonly View3dCameraTool[] = [
             { command: 'turnLeft', icon: 'rotate_left', name: 'Turn left', shortcut: ',' },
             { command: 'turnRight', icon: 'rotate_right', name: 'Turn right', shortcut: '.' },
-            { command: 'zoomIn', icon: 'zoom_in', name: 'Zoom in', shortcut: '=' },
-            { command: 'zoomOut', icon: 'zoom_out', name: 'Zoom out', shortcut: '-' },
+            { command: 'zoomIn', icon: 'zoom_in', name: 'Zoom in', shortcut: '=', group: 'Zoom' },
+            { command: 'zoomOut', icon: 'zoom_out', name: 'Zoom out', shortcut: '-', group: 'Zoom' },
             { command: 'recentre', icon: 'recenter', name: 'Recenter camera', shortcut: 'C', labelled: false },
             { command: 'decorate', icon: 'edit', name: 'Decorate', shortcut: 'F', refused: true, describedBy: 'why-not' },
             { command: 'to2d', icon: '2d', name: '2D view', shortcut: 'J' },
         ];
+        /** The house's walking row: zoom, recenter, Residents, Decorate and "2D view". */
+        const HOUSE: readonly View3dCameraTool[] = [
+            { command: 'zoomIn', icon: 'zoom_in', name: 'Zoom in', group: 'Zoom' },
+            { command: 'zoomOut', icon: 'zoom_out', name: 'Zoom out', group: 'Zoom' },
+            { command: 'recentre', icon: 'recenter', name: 'Recenter camera' },
+            { command: 'residents', icon: 'group', name: 'Residents' },
+            { command: 'decorate', icon: 'edit', name: 'Decorate' },
+            { command: 'to2d', icon: '2d', name: '2D view' },
+        ];
 
         @Component({
             imports: [View3dCameraToolsComponent],
-            template: `<app-view-3d-camera-tools label="Camera" [tools]="tools()" [panel]="panel()" (pressed)="pressed.push($event)" />`,
+            template: `<app-view-3d-camera-tools label="Camera" [tools]="tools()" [panel]="panel()" scrollBackLabel="Back" scrollOnLabel="On" (pressed)="pressed.push($event)" />`,
         })
         class PanelHost {
             readonly tools = signal<readonly View3dCameraTool[]>(PANEL);
@@ -125,7 +134,7 @@ describe('View3dCameraToolsComponent', () => {
             const el = fixture.nativeElement as HTMLElement;
             document.body.append(el);
             const group = el.querySelector<HTMLElement>('app-view-3d-camera-tools')!;
-            const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('button')];
+            const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('button[data-command]')];
             return { fixture, el, group, buttons, host: fixture.componentInstance };
         }
 
@@ -152,7 +161,38 @@ describe('View3dCameraToolsComponent', () => {
             const { buttons } = renderPanel(tools);
             const recentre = buttons().find(button => button.dataset['command'] === 'recentre')!;
             expect(recentre.getAttribute('aria-label')).toBe('Recenter camera');
+            expect(recentre.getAttribute('title')).toBe('Recenter camera');
             expect(recentre.textContent?.trim()).toBe('');
+        });
+
+        it('is ngx-ui\'s scroll strip: one row, every button inside it, zoom in and out one named group', () => {
+            const { el, buttons } = renderPanel();
+            const strip = el.querySelector('lib-game-scroll-strip')!;
+            expect(strip).not.toBeNull();
+            expect(buttons().every(button => strip.contains(button))).toBe(true);
+            const zoom = el.querySelector<HTMLElement>('.tool-group')!;
+            expect(zoom.getAttribute('role')).toBe('group');
+            expect(zoom.getAttribute('aria-label')).toBe('Zoom');
+            expect([...zoom.querySelectorAll('button')].map(button => button.dataset['command'])).toEqual(['zoomIn', 'zoomOut']);
+            // Only the zoom pair is grouped: every other button is a segment of its own.
+            expect(el.querySelectorAll('.tool-group')).toHaveLength(1);
+            expect(el.querySelectorAll('.segment')).toHaveLength(6);
+            // The strip's arrows are a pointer's shortcut, out of the tab order and hidden from a reader.
+            for (const arrow of el.querySelectorAll<HTMLButtonElement>('.lib-game-scroll-strip__arrow')) {
+                expect(arrow.getAttribute('tabindex')).toBe('-1');
+                expect(arrow.getAttribute('aria-hidden')).toBe('true');
+            }
+            expect(el.querySelector('.lib-game-scroll-strip__arrow--prev')?.getAttribute('title')).toBe('Back');
+        });
+
+        it('every button is its own tab stop, in reading order, so Tab and the pad\'s walk reach each one', () => {
+            const { buttons } = renderPanel(HOUSE);
+            expect(buttons().map(button => button.dataset['command'])).toEqual(HOUSE.map(tool => tool.command));
+            for (const button of buttons()) {
+                expect(button.tabIndex).toBe(0);
+                button.focus();
+                expect(document.activeElement).toBe(button);
+            }
         });
 
         it('a refused button stays pressable and focusable: aria-disabled, described by its reason, and the press still reaches the host', () => {
@@ -170,7 +210,7 @@ describe('View3dCameraToolsComponent', () => {
             expect(buttons().filter(button => button.hasAttribute('aria-disabled'))).toEqual([decorate]);
         });
 
-        it('Enter and Space both press a panel button', () => {
+        it('Enter and Space both press a row button', () => {
             const { buttons, host } = renderPanel();
             const to2d = buttons().find(button => button.dataset['command'] === 'to2d')!;
             pressActivationKey(to2d, 'Enter');
@@ -178,23 +218,23 @@ describe('View3dCameraToolsComponent', () => {
             expect(host.pressed).toEqual(['to2d', 'to2d']);
         });
 
-        it('sizes its boxes from VIEW_3D_TOUCH_PANEL: 28px, over 2.5.8\'s 24px, two columns, 4px apart', () => {
+        it('publishes its count and runs, for its natural width (view3dPhoneRowSize)', () => {
             const { group } = renderPanel();
-            expect(VIEW_3D_TOUCH_PANEL.toolPx).toBeGreaterThanOrEqual(24);
-            expect(VIEW_3D_TOUCH_PANEL.toolPx).toBeLessThan(32);
-            expect(VIEW_3D_TOUCH_PANEL.gapPx).toBeGreaterThanOrEqual(4);
-            expect(group.style.getPropertyValue('--view3d-panel-tool')).toBe(`${VIEW_3D_TOUCH_PANEL.toolPx}px`);
-            expect(group.style.getPropertyValue('--view3d-panel-gap')).toBe(`${VIEW_3D_TOUCH_PANEL.gapPx}px`);
-            expect(group.style.getPropertyValue('--view3d-panel-pad')).toBe(`${VIEW_3D_TOUCH_PANEL.padPx}px`);
-            expect(group.style.getPropertyValue('--view3d-panel-columns')).toBe(String(VIEW_3D_TOUCH_PANEL.columns));
-            // The glyph keeps its size; the box is the floor, not glyph plus a fat padding.
+            expect(group.style.getPropertyValue('--view3d-row-tools')).toBe(String(PANEL.length));
+            expect(group.style.getPropertyValue('--view3d-row-segments')).toBe('6');
             const css = readFileSync(join(APP_ROOT, 'src/app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts'), 'utf8');
-            expect(css).toMatch(/:host\(\.touch-panel\)[^}]*display:\s*grid/);
-            expect(css).toMatch(/\.touch-panel\)\s*\.tool\s*\{[^}]*min-width:\s*max\(var\(--view3d-panel-tool,\s*28px\),\s*1\.5em\)/);
+            // The box is the 44 px tap target, through the host's real px; the glyph keeps its 1.2em.
+            expect(css).toMatch(/--view3d-row-tool:\s*calc\(44 \* var\(--view3d-px, 1px\)\)/);
+            expect(css).toMatch(/:host\(\.touch-panel\)\s*\.tool\s*\{[^}]*min-height:\s*var\(--view3d-row-tool\)/);
             expect(css).toMatch(/\.tool\s+lib-icon\s*\{[^}]*font-size:\s*1\.2em/);
+            // Its width is its buttons' arithmetic, capped by its box: a row too long scrolls, it never wraps.
+            expect(css).toMatch(/:host\(\.touch-panel\)\s*\{[^}]*max-width:\s*100%[^}]*width:\s*calc\(var\(--view3d-row-tools/);
+            expect(css).not.toMatch(/:host\(\.touch-panel\)[^}]*(display:\s*grid|flex-wrap:\s*wrap)/);
+            // A scroll comes to rest on a segment.
+            expect(css).toMatch(/\.segment\s*\{[^}]*scroll-snap-align:\s*start/);
         });
 
-        it('off the panel, nothing of it: the strip keeps Recenter\'s words and no panel sizes', () => {
+        it('off the row, nothing of it: the strip keeps Recenter\'s words, no scroll strip and no row sizes', () => {
             const fixture = TestBed.createComponent(PanelHost);
             fixture.componentInstance.panel.set(false);
             fixture.componentInstance.tools.set(PANEL.map(tool => (tool.command === 'recentre' ? { ...tool, labelled: true } : tool)));
@@ -202,38 +242,58 @@ describe('View3dCameraToolsComponent', () => {
             const el = fixture.nativeElement as HTMLElement;
             const group = el.querySelector<HTMLElement>('app-view-3d-camera-tools')!;
             expect(group.classList).not.toContain('touch-panel');
-            expect(group.style.getPropertyValue('--view3d-panel-tool')).toBe('');
+            expect(group.style.getPropertyValue('--view3d-row-tools')).toBe('');
+            expect(el.querySelector('lib-game-scroll-strip')).toBeNull();
+            expect(el.querySelector('.tool-group')).toBeNull();
             const recentre = el.querySelector<HTMLButtonElement>('button[data-command="recentre"]')!;
             expect(recentre.querySelector('.label')?.textContent).toBe('Recenter camera');
             expect(recentre.getAttribute('aria-label')).toBeNull();
         });
+    });
+
+    describe('the phone row\'s layout rules (VIEW_3D_PHONE_ROW)', () => {
+        it('groups neighbors with the same name and nothing else', () => {
+            const segments = view3dToolSegments([
+                { command: 'a', icon: 'zoom_in', name: 'A', group: 'Zoom' },
+                { command: 'b', icon: 'zoom_out', name: 'B', group: 'Zoom' },
+                { command: 'c', icon: 'recenter', name: 'C' },
+                { command: 'd', icon: 'edit', name: 'D', group: 'Zoom' },
+            ]);
+            expect(segments.map(segment => [segment.group, segment.tools.map(tool => tool.command)])).toEqual([
+                ['Zoom', ['a', 'b']], [null, ['c']], ['Zoom', ['d']],
+            ]);
+        });
+
+        it('every button is a 44 px finger target (2.5.5), whatever the count', () => {
+            expect(VIEW_3D_PHONE_ROW.toolPx).toBeGreaterThanOrEqual(44);
+            for (const count of [1, 3, 6, 7, 12]) {
+                // One row high: the button and the frame, never a second row.
+                expect(view3dPhoneRowSize(count).h).toBe(VIEW_3D_PHONE_ROW.toolPx + 2 * (VIEW_3D_PHONE_ROW.padPx + VIEW_3D_PHONE_ROW.borderPx));
+            }
+            expect(view3dPhoneRowSize(7, 6)).toEqual({ w: 7 * 44 + 5 * 4 + 8, h: 52 });
+        });
 
         /**
-         * The panel on the two phone shapes the owner checked, held upright
-         * (390x844: the plot's canvas is the strip at the top, 390x180 as measured in the e2e build,
-         * with the chat docked under it) and on its side (844x390: the canvas
-         * fills the screen, the dock's row top right, the deck's stick bottom
-         * left). It stands at the view's 0.4em inset off the top left. The
-         * walker is the middle of the canvas, and the prompt and the chat
-         * bubbles stand over it or what it faces, in the middle third.
+         * The three phone widths the ticket names, held upright: the row
+         * stands at the view's inset off the top left (0.4em of the camp's
+         * 12 px x 1.3 font floor each side, rounded up), and is ONE row at
+         * each. Where its buttons are wider than the view it is the view's
+         * width and scrolls; its height never changes.
          */
-        it.each([
-            { shape: '390x844', canvas: { w: 390, h: 180 }, dockInCanvas: false },
-            { shape: '844x390', canvas: { w: 844, h: 390 }, dockInCanvas: true },
-        ])('at $shape the seven-button panel fits the corner, clear of the walker, the prompt, the dock and the stick', ({ canvas, dockInCanvas }) => {
-            const size = view3dTouchPanelSize(PANEL.length);
-            // Two columns of four rows (the last row one): 2 x 28 + 4 + 2 x (3 + 1), 4 x 28 + 3 x 4 + 8.
-            expect(size).toEqual({ w: 68, h: 132 });
-            // The view's 0.4em inset at its 12px font floor times the 1.3 magnification floor, rounded up.
+        it.each([320, 390, 430])('at %d px wide the camp\'s seven and the house\'s six are one 52 px row, scrolling only past the view', width => {
             const inset = Math.ceil(0.4 * 12 * 1.3);
-            const panel = { left: inset, top: inset, right: inset + size.w, bottom: inset + size.h };
-            expect(panel.bottom, 'inside the canvas').toBeLessThan(canvas.h);
-            expect(panel.right, 'clear of the middle third: the walker, the prompt, the bubbles').toBeLessThan(canvas.w / 3);
-            if (dockInCanvas) {
-                // The landscape dock is a row along the top right; the deck's stick sits in the lower half, bottom left.
-                expect(panel.right).toBeLessThan(canvas.w / 2);
-                expect(panel.bottom).toBeLessThan(canvas.h / 2);
+            const room = width - 2 * inset;
+            for (const [count, segments] of [[7, 6], [6, 5]] as const) {
+                const natural = view3dPhoneRowSize(count, segments);
+                const drawn = Math.min(natural.w, room);
+                expect(natural.h, `${count} buttons at ${width}`).toBe(52);
+                expect(drawn).toBeLessThanOrEqual(room);
+                const scrolls = natural.w > room;
+                // The house's six fit every width; the camp's seven scroll only at 320.
+                expect(scrolls, `${count} buttons at ${width}`).toBe(count === 7 && width === 320);
             }
+            // Under half of the camp's canvas, the 16:9 strip a phone held upright gives it (219 px tall at 390).
+            expect(52 + inset).toBeLessThan((width * 9) / 16 / 2);
         });
     });
 });

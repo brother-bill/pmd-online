@@ -12,7 +12,7 @@ import {
 } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import type { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
-import type { View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
+import { VIEW_3D_ZOOM_GROUP_KEY, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { Home3dPointerGestures, home3dCameraKeyGate, type Home3dPointerIntents } from '../home/home-3d-input';
 
 /** What a camp camera binding does: a stop turn, a held zoom, or a recentre. */
@@ -62,6 +62,9 @@ export const CAMP_3D_CAMERA_BUTTONS: readonly Camp3dCameraButton[] = [
     { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
 ];
 
+/** Zoom in and out: the phone row's one segmented control (`View3dCameraTool.group`). */
+const ZOOM_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['zoomIn', 'zoomOut']);
+
 /** The camera buttons the lake draws on a touch device (`turnsOnly`). */
 export const CAMP_3D_TOUCH_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['turnLeft', 'turnRight']);
 
@@ -81,8 +84,8 @@ export function ariaKeyShortcut(token: string): string {
 /**
  * The camera strip's buttons (`View3dCameraToolsComponent`), named, each
  * with the first key bound to it: the five, Recenter labelled, or the five
- * as icons alone (`iconOnly`, the camp's touch panel), or the turns alone
- * (`turnsOnly`, the lake on a touch device).
+ * as icons alone with zoom in and out one group (`iconOnly`, the phone
+ * row), or the turns alone (`turnsOnly`, the lake on a touch device).
  */
 export function camp3dCameraTools(options: {
     readonly turnsOnly?: boolean;
@@ -98,6 +101,8 @@ export function camp3dCameraTools(options: {
             name: options.name(button.key),
             shortcut: key ? ariaKeyShortcut(key) : null,
             labelled: button.command === 'recentre' && !options.iconOnly,
+            // The phone row draws zoom in and out as one control (owner 2026-11-30).
+            group: options.iconOnly && ZOOM_COMMANDS.has(button.command) ? options.name(VIEW_3D_ZOOM_GROUP_KEY) : null,
         };
     });
 }

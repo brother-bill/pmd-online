@@ -287,23 +287,39 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 z-index: 3;
                 pointer-events: none;
             }
-            /* A phone has room below the scene, not beside it. Give the
-               existing palette its own definite box; it never covers the
-               canvas and its auto-sized list still measures real space. */
+            /* A phone has room below the scene, not beside it: the docked
+               editor is a BOTTOM SHEET there (owner 2026-11-30, an iPhone 13
+               Pro held upright: the browser "should take up the bottom half
+               of the screen"). Half the SCREEN's height, full width, under
+               the room rather than over it, so the 3D view keeps the top half
+               and frames the room in it (its canvas is that box: nothing it
+               draws, the edited spot included, is under the sheet). The
+               screen's height inside this zoomed surface is 100dvh times the
+               zoom's inverse. The home indicator's inset is the sheet's own
+               bottom padding, restated in the island's px (env() is scaled by
+               the zoom like any length; the island's px are --ui-scale CSS
+               px). The sheet's rows, tabs and buttons take a finger's size
+               (home-editor.component.ts, THE PHONE SHEET). Shut, the Bag is
+               the sheet's peek: the header row alone over the room's bottom
+               edge, its Bag button the way back up (aria-expanded).
+               VIEW_3D_PHONE_MAX_WIDTH_PX is this number (view-3d-phone.spec.ts). */
             @media (max-width: 600px) {
                 .room.bag-open { --home3d-dock-inset: 0px; }
                 .room.bag-open .editor-dock {
                     position: relative;
                     inset: auto;
-                    flex: 0 0 42%;
-                    min-height: calc(220px * var(--ui-dialog-zoom-inv, 1));
-                    --home3d-editor-gutter: 8px;
-                    --home3d-editor-width: calc(100% - 16px);
+                    flex: 0 0 calc(50dvh * var(--ui-dialog-zoom-inv, 1));
+                    min-height: 0;
+                    --home3d-editor-gutter: 0px;
+                    --home3d-editor-width: 100%;
+                }
+                .room .editor-dock {
+                    --home3d-editor-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
                 }
                 /* The palette is below the room here: the bar stays above it
-                   (the dock's own basis and floor, restated). */
+                   (the sheet's height, restated). */
                 .room.bag-open > app-home-piece-toolbar {
-                    bottom: max(42%, calc(220px * var(--ui-dialog-zoom-inv, 1)));
+                    bottom: calc(50dvh * var(--ui-dialog-zoom-inv, 1));
                 }
                 /* The Bag shut takes no room below the scene: the header row
                    floats over the room's bottom edge, full width. */

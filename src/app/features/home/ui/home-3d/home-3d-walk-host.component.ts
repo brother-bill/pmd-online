@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
@@ -43,10 +44,14 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
                  Named "2D view" alone; the key or pad button in front of it
                  is a hint, and aria-keyshortcuts says the key. The camp's
                  host draws the same switch (app-view-3d-toggle). -->
-            <ng-template appHudDockItem [dockOrder]="10">
-                <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
-                    [shortcut]="to2dShortcut()" (toggled)="walk.to2d()" />
-            </ng-template>
+            @if (!hudPanel.holdsHud()) {
+                <!-- Not while the view's phone row holds it as an icon
+                     (owner 2026-11-30, View3dHudPanelService). -->
+                <ng-template appHudDockItem [dockOrder]="10">
+                    <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
+                        [shortcut]="to2dShortcut()" (toggled)="walk.to2d()" />
+                </ng-template>
+            }
         }
         @if (walk.interrupted()) {
             <app-view-3d-fallback-notice (dismissed)="walk.dismissInterruption()" />
@@ -68,6 +73,8 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
 })
 export class Home3dWalkHostComponent {
     protected readonly walk = inject(Home3dWalkService);
+    /** Whether the view's phone row holds "2D view" (`holdsHud`). */
+    protected readonly hudPanel = inject(View3dHudPanelService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
