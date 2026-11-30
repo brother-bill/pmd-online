@@ -912,7 +912,8 @@ export class EnemyAI {
      * Only the first partner to ask gets the tile (the next one finds it
      * claimed and keeps the old rule), only as one legal step, and only with
      * nothing to fight: every caller with a foe in sight still goes through
-     * `holdStation`. "Wait there" (`roam` off) does not move at all.
+     * `holdStation`. "Wait there" (`roam` off) does not move at all. A tile
+     * with a trap on it is never trailed onto.
      */
     private static trailLeader(
         entity: DungeonEntity,
@@ -925,6 +926,11 @@ export class EnemyAI {
         if (!tile) return null;
         const from = entity.position;
         if (chebyshev(from, tile) !== 1) return null;
+        // A sprung trap stays armed and a partner trips it too
+        // (`TileInteractionHandler.checkTrapTile`). The leader's tile is the
+        // one tile on the floor known to hold one when he has just set it
+        // off, so nobody trails onto a trap: that step is the old rule's.
+        if (context.hasTrapAt?.(tile)) return null;
         if (!moveWalkable(tile) || !context.canMoveTo(entity, tile)) return null;
         if (!movementCornersClear(from, tile, movementWallBlocker(entity, context))) return null;
         return {
