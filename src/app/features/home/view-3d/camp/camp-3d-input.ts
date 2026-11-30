@@ -48,9 +48,10 @@ export interface Camp3dCameraButton {
  * last, with its words on a wide screen. The lake on a touch device draws
  * only the turns (`CAMP_3D_TOUCH_COMMANDS`): zoom is a pinch, or the touch
  * deck's L and R (the pad's LT and RT, a single-pointer way in, 2.5.1), and
- * the recentre is dropped (owner 2026-11-06). The camp's touch panel draws
+ * the recentre is dropped (owner 2026-11-06). The camp's phone row draws
  * all five again, as icons (owner 2026-11-23: rotate, zoom and recenter in
- * one compact panel with Decorate and the 2D switch). Keys and the pad keep
+ * one panel with Decorate and the 2D switch; 2026-11-30: one row that
+ * scrolls sideways, zoom in and out one control). Keys and the pad keep
  * every command everywhere. The camp's strip and the lake's (Whiscash
  * Pond) are this one list, so the two cannot drift.
  */

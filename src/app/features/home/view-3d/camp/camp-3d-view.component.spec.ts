@@ -375,7 +375,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             return event;
         };
 
-        it('walking, draws one compact panel of icons: the camera\'s five, Decorate and "2D view", no fold toggle, and the pinch hint (owner 2026-11-23)', async () => {
+        it('walking, draws one row of icons: the camera\'s five, Decorate and "2D view", no fold toggle, and the pinch hint (owner 2026-11-23, 2026-11-30)', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const panel = rig.el.querySelector<HTMLElement>('app-view-3d-camera-tools')!;
@@ -406,7 +406,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
-        it('the panel\'s buttons do what they say: zoom, recenter, Decorate and "2D view"', async () => {
+        it('the row\'s buttons do what they say: zoom, recenter, Decorate and "2D view"', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const press = (command: string) => rig!.el.querySelector<HTMLButtonElement>(`.stage-tools button[data-command="${command}"]`)!.click();
