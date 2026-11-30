@@ -42,7 +42,7 @@ import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
-import { CampCompileQueue } from '../../lib/camp-compile-queue';
+import { CampCompileQueue } from './camp-compile-queue';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import type { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
