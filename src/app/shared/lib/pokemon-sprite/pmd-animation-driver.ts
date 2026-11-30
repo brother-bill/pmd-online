@@ -416,6 +416,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         }
     }
 
+    /** The walk loops `playWalk` last started, so a turn can carry the cycle on (`playWalkCycle`). */
+    private walkKey: string | null = null;
+    private walkShadowKey: string | null = null;
+
     playWalk(direction: Direction8, fast: boolean | number = false): void {
         if (!this.spritesAlive()) return;
         const manager = this.live();
@@ -429,16 +433,47 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             // Don't restart if already playing the same walk direction
             if (this.sprite.anims.currentAnim?.key !== ak || !this.sprite.anims.isPlaying) {
-                this.sprite.play({ key: ak, repeat: -1 }, true);
+                this.playWalkCycle(this.sprite, ak, this.walkKey);
             }
             this.sprite.anims.timeScale = timeScale;
+            this.walkKey = ak;
         }
         this.playShadow(sk, () => {
             if (this.shadow.anims.currentAnim?.key !== sk || !this.shadow.anims.isPlaying) {
-                this.shadow.play({ key: sk, repeat: -1 }, true);
+                this.playWalkCycle(this.shadow, sk, this.walkShadowKey);
             }
             this.shadow.anims.timeScale = timeScale;
+            this.walkShadowKey = sk;
         });
+    }
+
+    /**
+     * Start a walk loop, and when the sprite is already walking another way,
+     * carry the cycle over: same pose, same time left on it.
+     *
+     * A walk sheet is one cycle drawn eight times, a row a direction, so a
+     * turn only changes the row. Starting the new row at its first pose
+     * instead put the walker back on pose 0 at every corner, and held that
+     * pose for up to twice its length when the turn came just after the
+     * cycle had wrapped: a walker that hitched each time it turned (owner
+     * report 2026-11-30, most visible on a partner trailing the leader round
+     * a corner, on the four-pose walks: Machop, Riolu, Charmander).
+     */
+    private playWalkCycle(target: GameObjects.Sprite, key: string, walking: string | null): void {
+        const state = target.anims;
+        const fromKey = state.currentAnim?.key;
+        const from = fromKey && fromKey === walking && fromKey !== key ? this.scene.anims.get(fromKey) : undefined;
+        const to = this.scene.anims.get(key);
+        const index = from?.frames && state.currentFrame ? from.frames.indexOf(state.currentFrame) : -1;
+        const carries = state.isPlaying && index >= 0 && !!to?.frames && to.frames.length === from!.frames.length;
+        if (!carries) {
+            target.play({ key, repeat: -1 }, true);
+            return;
+        }
+        const { accumulator, nextTick } = state;
+        target.play({ key, repeat: -1, startFrame: index }, true);
+        state.accumulator = accumulator;
+        state.nextTick = nextTick;
     }
 
     setIdle(direction: Direction8): void {

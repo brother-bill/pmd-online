@@ -429,3 +429,51 @@ describe('PMDAnimationDriver.shownAnimation (gaps 5 and 12 of the 2026-11-18 par
         expect(driver.shownAnimation).toBeNull();
     });
 });
+
+/**
+ * A walk sheet is one cycle drawn in eight rows, so a turn changes the row
+ * and nothing else. Starting the new row at pose 0 put a walker back on its
+ * first pose at every corner (owner report 2026-11-30).
+ */
+describe('PMDAnimationDriver.playWalk across a turn', () => {
+    /** Walking down, part-way through pose `index`. */
+    async function walking(index: number) {
+        const ctx = await setup();
+        ctx.driver.playWalk('down');
+        for (const target of [ctx.sprite, ctx.shadow]) {
+            const anim = ctx.fake.scene.anims.get(target.anims.currentAnim!.key)!;
+            Object.assign(target.anims, { currentFrame: anim.frames[index], accumulator: 70, nextTick: 133, isPlaying: true });
+        }
+        return ctx;
+    }
+    const lastPlay = (target: GameObjects.Sprite) => vi.mocked(target.play).mock.calls.at(-1)![0] as Types.Animations.PlayAnimationConfig;
+
+    it('carries the pose and the time left on it into the new direction, body and shadow', async () => {
+        const { driver, sprite, shadow } = await walking(2);
+        driver.playWalk('right');
+        for (const target of [sprite, shadow]) {
+            expect(lastPlay(target)).toMatchObject({ repeat: -1, startFrame: 2 });
+            expect(target.anims.currentAnim!.key).toContain('_right');
+            expect(target.anims.accumulator).toBe(70);
+            expect(target.anims.nextTick).toBe(133);
+        }
+    });
+
+    it('does not restart a walk that keeps its direction', async () => {
+        const { driver, sprite } = await walking(2);
+        const plays = vi.mocked(sprite.play).mock.calls.length;
+        driver.playWalk('down');
+        expect(vi.mocked(sprite.play).mock.calls.length).toBe(plays);
+    });
+
+    it('starts from the first pose out of an idle, and out of any other animation', async () => {
+        const { driver, sprite } = await walking(2);
+        driver.setIdle('down');
+        driver.playWalk('right');
+        expect(lastPlay(sprite).startFrame).toBeUndefined();
+        Object.assign(sprite.anims, { currentFrame: null });
+        driver.playNamed('Attack', 'right');
+        driver.playWalk('up');
+        expect(lastPlay(sprite).startFrame).toBeUndefined();
+    });
+});
