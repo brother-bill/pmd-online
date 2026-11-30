@@ -86,6 +86,47 @@ async function leaveForTheSquare(page: Page): Promise<void> {
     await waitForPlayerControl(page);
 }
 
+/**
+ * Has this worker already arrived on the camp in 3D with its house's model
+ * let in (`firstArrival`)? Module state on purpose: it is the worker's disk
+ * mirror and the page's loaded chunks it stands for, not the save.
+ */
+let houseBroughtIn = false;
+
+/**
+ * A first arrival on the Snow camp in 3D, from the square: it waits for the
+ * house's model to stand, then walks home by the road. After it the model's
+ * file is on this worker's disk mirror (`asset-mirror-core.ts`), and the 3D
+ * view's chunks are loaded in the page.
+ */
+async function firstArrival(page: Page): Promise<void> {
+    await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
+    await arriveOnSnow(page);
+    await campDrawing(page);
+    await page.waitForFunction(() => {
+        const counts = (window as any).__pmdTestApi.camp3d?.state()?.counts;
+        return !!counts?.house && !counts.houseHeld;
+    }, undefined, { timeout: 60_000 });
+    await leaveForTheSquare(page);
+    houseBroughtIn = true;
+}
+
+// The first arrival is a test of its own, not the curtain test's first
+// half. Together the two arrivals and the walk between them needed more
+// than one 90s test clock on a busy box (2026-11-30: fourteen busy loops
+// and a unit run beside the suite on its four CPUs, each CDP round trip
+// about a second). The cold first arrival took ~55s of that, the walk
+// home ~10s and the arrival under test ~25s, every wait answering on its
+// state and the curtain lifting onto the house, and the test still ran
+// out of time on its last read.
+test('a capable device with nothing chosen arrives on the camp in 3D, and the default is not stored as a choice', async ({ game }) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await firstArrival(page);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '3d' });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBeNull();
+});
+
 test('a capable device with nothing chosen arrives on the camp in 3D, its house standing when the curtain lifts', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets();
@@ -95,21 +136,13 @@ test('a capable device with nothing chosen arrives on the camp in 3D, its house 
     // run 45897801567 it lifted at 2.5s or at the door's 6s, and under load
     // it lifted onto a camp with the house still held out. The CDN's first
     // fetch of the file on a CI runner is still not this test's subject
-    // (nightly run 45476858159), so one arrival goes first, with its house's
-    // model let in, and the walk home: the file is then on this worker's
-    // disk mirror (`asset-mirror-core.ts`). The arrival under test is a
-    // fresh view, which fetches and builds the model again and has to hold
-    // the curtain until it stands.
+    // (nightly run 45476858159), so the test before this one arrives first,
+    // with its house's model let in, and walks home. Run on its own (a
+    // `--grep`), this test makes that arrival itself. The arrival under test
+    // is a fresh view, which fetches and builds the model again and has to
+    // hold the curtain until it stands.
+    if (!houseBroughtIn) await firstArrival(page);
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
-    await arriveOnSnow(page);
-    await campDrawing(page);
-    await page.waitForFunction(() => {
-        const counts = (window as any).__pmdTestApi.camp3d?.state()?.counts;
-        return !!counts?.house && !counts.houseHeld;
-    }, undefined, { timeout: 60_000 });
-    await leaveForTheSquare(page);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '3d' });
-    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBeNull();
 
     // Every animation frame from the press to the camp: what the curtain
     // showed and what was under it. The moment it first stops covering the
