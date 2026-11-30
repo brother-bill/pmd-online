@@ -6661,8 +6661,19 @@ export class TurnEngine implements TurnEngineContext {
      * an item, or an MP world tick is driving the round — there is nothing to
      * match, and a step is one orthogonal tile at the shared pace.
      */
-    /** The leader's step in flight, for `followerWalkPlan` (grid-walk.ts); null when he is not stepping. */
+    /**
+     * The leader's step in flight, for `followerWalkPlan` (grid-walk.ts); null
+     * when he is not stepping.
+     *
+     * Always null on a co-op floor. There nothing walks WITH the leader's
+     * step: partners and enemies move on the shared world round, and every
+     * other walk is a replay of a step the floor host ordered
+     * (`queueReplicatedMoveAnim`), arriving whenever the network delivers it.
+     * Entering one of those partway through a step the local leader happens
+     * to be taking would jump a body that was never part of that step.
+     */
     leaderStep(): LeaderStep | null {
+        if (this.mpRoundMode?.()) return null;
         return this.playerAdapter.currentStep?.() ?? null;
     }
 
