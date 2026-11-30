@@ -74,15 +74,13 @@ export const CDN_ROOTS: readonly string[] = [
  * Keys the client asks for that the CDN does not carry yet, each waiting on
  * an upload only the owner can run (a production write). Emptied on
  * 2026-11-28, when the owner uploaded art pass 2 (the region paintings, the
- * type-icon strip, the story props and the BackLanes tileset). Never add to
+ * type-icon strip, the story props and the BackLanes tileset), and again on
+ * 2026-11-30, when the owner uploaded the summit's painting
+ * (`feature/story/vast-ice-summit.png`). Never add to
  * this for convenience: a new key is uploaded first. Remove a key once it
  * answers 200 (the audit says which) and `--write` records it.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    // Owner-picked 2026-11-29, committed under docs/reference/story-backdrops/staging/;
-    // until it answers, the summit draws the Observatory (`STORY_BACKDROP_STAND_INS`).
-    'feature/story/vast-ice-summit.png': 'the summit of Vast Ice Mountain (A3-7d, A3-7e)',
-};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on
