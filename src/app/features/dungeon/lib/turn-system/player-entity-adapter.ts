@@ -101,6 +101,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.remainingStepDurationMs();
     }
 
+    /** The leader's landing frame drawn past his tile, or null (`DungeonPlayer.landingOvershoot`). */
+    landingOvershoot(): { carryMs: number; tile: { x: number; y: number } } | null {
+        return this.player.landingOvershoot?.() ?? null;
+    }
+
     /** The step the leader is in, or null — followers enter and time their walk from it. */
     currentStep(): { elapsedMs: number; totalMs: number; from?: { x: number; y: number } } | null {
         return this.player.currentStep?.() ?? null;

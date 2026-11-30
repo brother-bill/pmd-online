@@ -419,7 +419,7 @@ describe('a trailing partner is drawn in step with the leader across a landing',
     const PER_FRAME = (TILE * FRAME) / STEP;
 
     /** The partner on (1,1) has trailed the leader onto (2,1) and landed; he now stands on (3,1). */
-    async function landed(over: Partial<TurnEngineContext> = {}) {
+    async function landed(over: Partial<TurnEngineContext> = {}, carryMs = 0) {
         const stub = stubScene();
         const { ally, sprites, playWalk } = makeWalker(stub.scene);
         let step: { elapsedMs: number; totalMs: number; from?: { x: number; y: number } } | null = null;
@@ -430,12 +430,20 @@ describe('a trailing partner is drawn in step with the leader across a landing',
             ...over,
         });
         const done = ally.executeAction({ type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } }, context);
-        for (let i = 0; i < 15; i++) stub.tick(FRAME);
+        let overshoot: { carryMs: number; tile: { x: number; y: number } } | null = null;
+        (context as { leaderOvershoot?: () => typeof overshoot }).leaderOvershoot ??= () => overshoot;
+        for (let i = 0; i < 15; i++) {
+            // The leader lands in the same frame, with `carryMs` of it left over.
+            if (i === 14 && carryMs > 0) overshoot = { carryMs, tile: { x: 3, y: 1 } };
+            stub.tick(FRAME);
+            stub.post();
+        }
         await done;
-        expect(sprites[0].x).toBeCloseTo(tileToWorld(2), 6);
+        overshoot = null;
+        if (!carryMs) expect(sprites[0].x).toBeCloseTo(tileToWorld(2), 6);
         /** The frame in which the leader reads the held direction and walks the first frame of his next step. */
         const leaderStepsOff = (from = { x: 3, y: 1 }) => {
-            step = { elapsedMs: FRAME, totalMs: STEP, from };
+            step = { elapsedMs: FRAME + carryMs, totalMs: STEP, from };
             stub.tick(FRAME);
             stub.post();
         };
@@ -501,6 +509,37 @@ describe('a trailing partner is drawn in step with the leader across a landing',
         stub.post();
         leaderStepsOff();
         expect(sprites[0].x).toBe(tileToWorld(2));
+    });
+
+    it('is drawn past its tile on the landing frame by what the leader’s frame had left, and carries on from there', async () => {
+        // Out of phase with the frames: 7ms of the landing frame are left over.
+        const carry = 7;
+        const { stub, ally, sprites, context, leaderStepsOff, setStep } = await landed({}, carry);
+        const perMs = TILE / STEP;
+        // The landing frame, as drawn.
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo(carry * perMs, 6);
+        expect(sprites[1].x).toBe(sprites[0].x);
+        // The frame the leader steps off: one more frame of travel, no jump.
+        leaderStepsOff();
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo((carry + FRAME) * perMs, 6);
+        // The round's walk takes over at the same point.
+        const done = ally.executeAction({ type: 'move', direction: 'right', targetPosition: { x: 3, y: 1 } }, context);
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo((carry + FRAME) * perMs, 6);
+        setStep({ elapsedMs: carry + 2 * FRAME, totalMs: STEP, from: { x: 3, y: 1 } });
+        stub.tick(FRAME);
+        stub.post();
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo((carry + 2 * FRAME) * perMs, 6);
+        stub.run();
+        await done;
+    });
+
+    it('is back on its tile when the leader overshot and then did not step', async () => {
+        const { stub, sprites } = await landed({}, 7);
+        expect(sprites[0].x).toBeGreaterThan(tileToWorld(2));
+        stub.tick(FRAME);
+        stub.post();
+        expect(sprites[0].x).toBe(tileToWorld(2));
+        expect(sprites[1].x).toBe(tileToWorld(2));
     });
 
     it('does not coast onto a trap, off a co-op floor’s shared round, or after a walk that was not a trail', async () => {

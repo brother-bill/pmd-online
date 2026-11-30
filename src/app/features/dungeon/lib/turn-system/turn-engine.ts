@@ -6693,6 +6693,12 @@ export class TurnEngine implements TurnEngineContext {
         return this.playerAdapter.currentStep?.() ?? null;
     }
 
+    /** The leader's landing frame drawn past his tile, for the partner landing with him. Null on a co-op floor, as `leaderStep` is. */
+    leaderOvershoot(): { carryMs: number; tile: GridPosition } | null {
+        if (this.mpRoundMode?.()) return null;
+        return this.playerAdapter.landingOvershoot?.() ?? null;
+    }
+
     stepDurationMs(): number {
         const running = this.isRunning();
         const remaining = this.playerAdapter.remainingStepDurationMs?.() ?? 0;
@@ -7155,6 +7161,7 @@ export class TurnEngine implements TurnEngineContext {
             isRunning: () => this.isRunning(),
             stepDurationMs: () => this.stepDurationMs(),
             leaderStep: () => this.leaderStep(),
+            leaderOvershoot: () => this.leaderOvershoot(),
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
             getDungeonId: () => this.getDungeonId(),
