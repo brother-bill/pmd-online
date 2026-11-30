@@ -160,6 +160,31 @@ export function publishDockRoom(root: HTMLElement, room: number | null): void {
     else root.style.removeProperty(DOCK_ROOM_VAR);
 }
 
+/** The custom property `endBand` is published as, on `:root`. */
+export const END_BAND_VAR = '--pmd-touch-end-band';
+
+/**
+ * How far in from the screen's right edge the landscape deck's END column
+ * (R over the face diamond) reaches, plus `TOUCH_DECK_BAND.gap`, px; null
+ * upright or with neither drawn. The HUD dock stands left of it on a phone
+ * on its side off a floor (hud-dock.component.ts): on an 844x300 screen R
+ * is at the top of the column, where the dock's corner was.
+ */
+export function endBand(deck: TouchDeckControls): number | null {
+    if (deck.orientation !== 'landscape') return null;
+    const column = present([deck.shoulderR, deck.faces]);
+    if (column.length === 0) return null;
+    return Math.max(0, deck.viewport.width - Math.min(...column.map(r => r.left)) + TOUCH_DECK_BAND.gap);
+}
+
+/** Write `band` onto `root` as `END_BAND_VAR` (null clears it), only when it changed. */
+export function publishEndBand(root: HTMLElement, band: number | null): void {
+    const value = band === null ? '' : `${Math.ceil(band)}px`;
+    if (root.style.getPropertyValue(END_BAND_VAR) === value) return;
+    if (value) root.style.setProperty(END_BAND_VAR, value);
+    else root.style.removeProperty(END_BAND_VAR);
+}
+
 /** Write `insets` onto `root` (null clears them). Only what changed is written. */
 export function publishStoryInsets(root: HTMLElement, insets: StoryInsets | null): void {
     for (const edge of Object.keys(STORY_INSET_VARS) as (keyof StoryInsets)[]) {

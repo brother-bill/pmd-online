@@ -379,6 +379,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - Bottom left, clear of the HUD dock (bottom right) and the camera buttons
      *   (top left).
      *
+     * - Walking, the corner and the notice stand inside the screen's safe area
+     *   (`--view3d-safe-*`, the notch and the home indicator, which the walk
+     *   host publishes; unset in the editor's full view, which pads itself).
+     *
      * - Editing, the view sits in the docked editor's zoomed full view (screen
      *   space, zoomed): real px through the zoom's inverse, as the room's editor
      *   view authors them, and a container, so a dock inset the overlay
@@ -393,9 +397,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     styles: [`
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
-        .stage-corner { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
-        .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; align-items: flex-start; --view3d-tool-min: 32px; }
-        .stage-corner.row { top: 0.4em; left: 0.4em; max-width: calc(100% - 0.8em); align-items: flex-start; }
+        .stage-corner { position: absolute; top: calc(0.65em + var(--view3d-safe-top, 0px)); left: calc(0.65em + var(--view3d-safe-left, 0px)); z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
+        .stage-corner:is(.touch, .row) { top: calc(0.4em + var(--view3d-safe-top, 0px)); left: calc(0.4em + var(--view3d-safe-left, 0px)); align-items: flex-start; }
+        .stage-corner.touch { max-width: none; --view3d-tool-min: 32px; }
+        .stage-corner.row { max-width: calc(100% - 0.8em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); }
         /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
         .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
         .chat-bubble { display: block; padding: 0.3em 0.65em; color: #1d1f3e; overflow-wrap: anywhere; text-align: center; }
@@ -403,7 +408,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .emote-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 1.6em; line-height: 1; text-shadow: 0.08em 0 #20242c, -0.08em 0 #20242c, 0 0.08em #20242c, 0 -0.08em #20242c; }
         .screen-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #000; }
         .status { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #fff; pointer-events: none; }
-        .graphics-notice { position: absolute; left: 0.65em; bottom: 0.65em; z-index: 3; max-width: 45%; display: none; align-items: center; gap: 0.6em; padding: 0.5em 0.8em; background: var(--pmd-panel-bg); border: var(--hud-panel-border); color: #fff; }
+        .graphics-notice { position: absolute; left: calc(0.65em + var(--view3d-safe-left, 0px)); bottom: calc(0.65em + var(--view3d-safe-bottom, 0px)); z-index: 3; max-width: 45%; display: none; align-items: center; gap: 0.6em; padding: 0.5em 0.8em; background: var(--pmd-panel-bg); border: var(--hud-panel-border); color: #fff; }
         .graphics-notice.shown { display: flex; }
         .graphics-notice p { margin: 0; }
         .graphics-notice .lib-game-btn { flex: none; min-width: max(44px, 2.2em); min-height: max(44px, 2.2em); }

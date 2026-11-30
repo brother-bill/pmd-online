@@ -1308,7 +1308,8 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         // phone the list was handed a zero box and rendered no rows at all.
         const panel = rule('.palette-frame');
         expect(panel).toMatch(/position:\s*absolute/);
-        expect(panel).toMatch(/top:\s*16px/);
+        // 16 design px under the status bar or the notch (the landscape pass, 2026-11-30).
+        expect(panel).toMatch(/top:\s*calc\(16px \+ env\(safe-area-inset-top, 0px\) \/ var\(--ui-scale, 1\)\)/);
         // The value of `bottom` is the HUD dock's business (below); that it
         // is SET at all, to a length, is what makes the height a used one.
         expect(panel).toMatch(/bottom:\s*(\d+px|calc\()/);
@@ -1419,7 +1420,7 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         );
         expect(landscape, 'no touch landscape rule').not.toBeNull();
         expect(landscape![1]).toMatch(new RegExp(`top:\\s*${reserve.source}`));
-        expect(landscape![1]).toMatch(/bottom:\s*16px/);
+        expect(landscape![1]).toMatch(/bottom:\s*calc\(16px \+ env\(safe-area-inset-bottom, 0px\) \/ var\(--ui-scale, 1\)\)/);
     });
 
     it('lets the dock buttons take the dock root\'s font (owner playtest 2026-10-27)', () => {

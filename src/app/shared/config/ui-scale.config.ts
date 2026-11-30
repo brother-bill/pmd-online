@@ -404,9 +404,10 @@ export const UI_PHONE_LAYOUT_QUERY =
  * away here (the dojo's intro behind an info tip, the bulletin board's
  * notices behind a disclosure: hub UI audit 2026-11-06, where an 844x390
  * phone showed one ladder row and one posting). A phone held upright is not
- * short, and keeps the prose. The resting chat rests as one row here on a
- * touch screen (operator 2026-11-23: on an 844x390 phone its two-row panel
- * covered the camp).
+ * short, and keeps the prose. Off a floor on a touch screen the chat rests
+ * here as its icon and opens as a full-height side panel (the landscape
+ * pass, owner 2026-11-30: its one-row composer left the transcript no
+ * height at 844x300).
  */
 export const UI_SHORT_SCREEN_QUERY = `(max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`;
 

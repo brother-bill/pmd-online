@@ -88,6 +88,18 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
                 zoom: var(--ui-magnification, 3);
                 display: flex;
                 flex-direction: column;
+                /* The surface covers the whole screen, notch and home
+                   indicator included (owner 2026-11-30, an iPhone 13 Pro on
+                   its side: the notch covered Done and the decorate browser),
+                   so its content stands inside the safe area. env() is a
+                   device length that the zoom multiplies like any other, so
+                   it is restated through the zoom's inverse. The background
+                   still runs edge to edge. */
+                box-sizing: border-box;
+                padding: calc(env(safe-area-inset-top, 0px) * var(--ui-dialog-zoom-inv, 1))
+                    calc(env(safe-area-inset-right, 0px) * var(--ui-dialog-zoom-inv, 1))
+                    calc(env(safe-area-inset-bottom, 0px) * var(--ui-dialog-zoom-inv, 1))
+                    calc(env(safe-area-inset-left, 0px) * var(--ui-dialog-zoom-inv, 1));
                 background: var(--full-view-bg, #0b1422);
                 color: #fff;
                 /* The game's font for everything on the surface (owner

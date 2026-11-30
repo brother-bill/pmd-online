@@ -3,6 +3,7 @@ import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
+import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     canvasTouchesClaimed,
@@ -12,7 +13,7 @@ import {
 } from '../../../../shared/lib/input/virtual-pad';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
-import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from './touch-deck-band';
+import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -57,6 +58,7 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
         <div
             #deck
             class="deck"
+            [class.end-yielded]="deckYield.endYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
             <div class="top-row">
@@ -446,12 +448,23 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
                     min-width: 84px;
                     font-size: max(10px, calc(10px * var(--ui-magnification, 3)));
                 }
+
+                /* A sheet docked to the right edge holds R and the diamond
+                   aside while it is up (TouchDeckYieldService: the 2D
+                   decorate browser's side sheet, 2026-11-30), so they never
+                   paint over its tiles or take its taps. Hidden, not faded:
+                   out of the touch, the tab order and the reading. */
+                .deck.end-yielded :is(.shoulder-r, .diamond) {
+                    visibility: hidden;
+                }
             }
         `,
     ],
 })
 export class TouchControlsComponent {
     protected readonly reports = inject(IssueReportInputService);
+    /** A right-edge sheet holding R and the face buttons aside (landscape only). */
+    protected readonly deckYield = inject(TouchDeckYieldService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
@@ -555,6 +568,7 @@ export class TouchControlsComponent {
         this.destroyRef.onDestroy(() => {
             publishStoryInsets(root, null);
             publishDockRoom(root, null);
+            publishEndBand(root, null);
         });
     }
 
@@ -595,6 +609,7 @@ export class TouchControlsComponent {
         // Only the dock's TOP edge is read, so the chat panel growing to
         // this cap cannot feed back into it.
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
+        publishEndBand(root, deck ? endBand(deck) : null);
     }
 
     protected press(event: PointerEvent, button: number): void {

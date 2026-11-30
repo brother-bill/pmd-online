@@ -2119,7 +2119,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'view-handover', 'connection', 'dev-tools', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'touch-deck', 'side-panel', 'wheel', 'banner', 'full-view', 'view-handover', 'connection', 'dev-tools', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));
@@ -2147,6 +2147,17 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         expect(banner).toMatch(/--lib-connection-health-banner-z:\s*var\(--pmd-z-connection\);/);
         expect(z('connection')).toBeGreaterThan(z('full-view'));
         expect(z('connection')).toBeLessThan(z('dev-tools'));
+    });
+
+    it('puts a phone-on-its-side side panel over the deck and under every popup (the landscape pass, 2026-11-30)', () => {
+        // The chat's composer on a phone held sideways covers the deck's face
+        // buttons while the player talks; a wheel, a banner, a full view and
+        // every dialog (CDK, 1000) still stack over it.
+        const chat = read('src/app/features/multiplayer/ui/chat/chat-widget.component.ts');
+        expect(chat).toMatch(/\.chat-panel\.side-panel\.with-keyboard \{[^}]*z-index: var\(--pmd-z-side-panel\);/);
+        expect(z('side-panel')).toBeGreaterThan(z('touch-deck'));
+        expect(z('side-panel')).toBeLessThan(z('wheel'));
+        expect(z('side-panel')).toBeLessThan(z('full-view'));
     });
 
     it('puts the hub clock on the bottom layer: every other piece of UI paints over it', () => {
