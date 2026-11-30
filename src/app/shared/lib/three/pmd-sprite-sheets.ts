@@ -319,13 +319,28 @@ function defaultLoadImage(url: string): Promise<SheetImage> {
     });
 }
 
-/**
- * A rect's pixels through a CPU canvas (`willReadFrequently`): a default 2D
- * canvas is the GPU's, and reading it back waits for every frame the GPU
- * still has queued. Under the camp's first frames that wait was 15.7 s of a
- * 30 s High arrival (SwiftShader, 2026-11-30), the leader's sheet among them.
- */
 function defaultReadPixels(image: SheetImage, rect: FrameRect): RgbaBlock | null {
+    const canvas = document.createElement('canvas');
+    canvas.width = rect.w;
+    canvas.height = rect.h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(image as CanvasImageSource, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+    return { data: ctx.getImageData(0, 0, rect.w, rect.h).data, w: rect.w, h: rect.h };
+}
+
+/**
+ * `readPixels` through a CPU canvas (`willReadFrequently`), for a view whose
+ * first frames are what a readback would wait on. A default 2D canvas is the
+ * GPU's, and reading it back waits for every frame the GPU still has queued:
+ * under the 3D camp's first frames that wait was 15.7 s of a 30 s High
+ * arrival (SwiftShader, 2026-11-30), the leader's sheet among them. The
+ * camp passes it (`Camp3dScene`). It is not the default because the home
+ * room's chunk, which carries this file, sits within bytes of its cap
+ * (`home-3d-chunk.spec.ts`), and an export nothing there imports is left out
+ * of that chunk.
+ */
+export function readPixelsOnCpu(image: SheetImage, rect: FrameRect): RgbaBlock | null {
     const canvas = document.createElement('canvas');
     canvas.width = rect.w;
     canvas.height = rect.h;

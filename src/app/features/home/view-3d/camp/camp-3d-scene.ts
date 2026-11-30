@@ -28,7 +28,7 @@ import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-texture
 import { ActorSteadyScale, type ActorScaleEaseConfig } from '../../../../shared/lib/three/pmd-actor-scale';
 import { aimBillboardRim, PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
-import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
+import { PmdSpriteSheets, readPixelsOnCpu, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { particleSheetPath } from '../../../../shared/lib/three/particle-sheet-path';
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
@@ -494,7 +494,8 @@ export class Camp3dScene {
         this.facts = options.source.facts();
         this.yardSquare = campYardSquareOf(this.facts);
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
-        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
+        // A CPU canvas for the sheets' readback: a GPU one waits on the frames queued ahead of it.
+        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl, readPixels: readPixelsOnCpu });
         this.renderer = this.createRenderer(canvas);
         // The settings, once the context can say which GPU it runs on.
         const graphics = options.graphics;
