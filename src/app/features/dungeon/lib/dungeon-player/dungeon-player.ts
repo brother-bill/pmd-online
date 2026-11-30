@@ -18,7 +18,9 @@ import { KeyTapLatch } from '../../../../shared/lib/input/key-tap-latch';
 import { DIRECTION_OFFSETS, angleToDir8, manhattan, pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import {
     MOVE_TWEEN_GRACE_MS,
+    WALK_LANDING_SLACK_PX,
     clampStepDurationMs,
+    defaultStepDurationMs,
     gridWalkSpeedPxPerSec,
     maxCatchUpStepPx,
     walkDurationMs,
@@ -426,6 +428,7 @@ export class DungeonPlayer {
                         pos.y - this.currentGridPosition.y,
                     );
                     this.startWalkAnimation();
+                    this.walkFirstFrame();
                 }),
             ),
             // Game update subscription
@@ -436,6 +439,7 @@ export class DungeonPlayer {
                     // previous frame's whether it read them or not. A frame
                     // that bails below must not leak a tap into the next.
                     this.keyTaps.beginFrame();
+                    this.frameDeltaMs = delta;
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
 
                     // Gamepad buttons: Y = rotation lock (+ target cycle),
@@ -596,6 +600,52 @@ export class DungeonPlayer {
         });
     }
 
+    /**
+     * How long the leader has been walking the step he is in, and how much of
+     * the last frame's travel his previous step had no tile left to spend.
+     *
+     * The carry is what makes a held direction ONE motion across tiles. A step
+     * lands partway through a frame; throwing the rest of that frame away, and
+     * then starting the next step a frame after the prompt reopens, is a hold
+     * of two frames on every tile (grid-walk.ts, 2026-11-30). It is only
+     * spent by a step that starts on the very next frame — anything later is
+     * a new walk from a standstill, not a continuation.
+     */
+    private stepClockMs = 0;
+    private stepCarryMs = 0;
+    private stepCarryFrame = -1;
+    /** This frame's delta, for the step an input starts mid-update. */
+    private frameDeltaMs = 0;
+
+    /**
+     * The step the leader is in, for followers (`followerWalkPlan`): how long
+     * he has walked it and how long it takes in all. Null when he is not
+     * stepping.
+     */
+    public currentStep(): { elapsedMs: number; totalMs: number } | null {
+        if (!this.isMoving || !this.targetGridPosition || !this.sprite?.scene) return null;
+        return { elapsedMs: this.stepClockMs, totalMs: this.stepClockMs + this.remainingStepDurationMs() };
+    }
+
+    /** The game loop's frame counter, or null once the scene is gone. */
+    public frameNumber(): number | null {
+        return this.scene?.game?.loop?.frame ?? null;
+    }
+
+    /**
+     * Walk the first frame of a step in the frame its input arrived, plus
+     * whatever the previous step overshot its tile by when this one follows
+     * it directly. Capped at half a tile so a long frame cannot land the step
+     * before the engine has heard it was taken.
+     */
+    private walkFirstFrame(): void {
+        const frame = this.frameNumber();
+        const chained = frame !== null && frame - this.stepCarryFrame === 1;
+        const first = this.frameDeltaMs + (chained ? this.stepCarryMs : 0);
+        this.stepCarryMs = 0;
+        this.updateMovement(Math.min(first, defaultStepDurationMs(this.isRunHeld) / 2));
+    }
+
     private updateMovement(delta: number) {
         if (!this.targetGridPosition) return;
 
@@ -614,8 +664,13 @@ export class DungeonPlayer {
         const dy = targetWorldY - this.sprite.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
 
-        if (distance <= moveDistance) {
-            // We would overshoot => just clamp to final position
+        this.stepClockMs += delta;
+
+        if (distance <= moveDistance + WALK_LANDING_SLACK_PX) {
+            // We would overshoot => clamp to the tile, and bank the overshoot
+            // for a step that follows on the next frame (`walkFirstFrame`).
+            this.stepCarryMs = (Math.max(0, moveDistance - distance) / gridWalkSpeedPxPerSec(this.isRunHeld)) * 1000;
+            this.stepCarryFrame = this.frameNumber() ?? -1;
             this.sprite.setPosition(targetWorldX, targetWorldY);
             this.shadow.setPosition(targetWorldX, targetWorldY);
             this.currentGridPosition = { ...this.targetGridPosition };
@@ -1432,6 +1487,7 @@ export class DungeonPlayer {
         };
         this.isMoving = true;
         this.hasArrivedAtTile = false;
+        this.stepClockMs = 0;
         // Moving invalidates the target cycle — next Z faces the nearest enemy again
         this.targetCycleIndex = 0;
 

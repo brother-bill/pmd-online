@@ -38,10 +38,8 @@ import { BACKDROP_UNDER_CAST_DEPTH, STORY_LIGHT_DEPTH, type HeldBlack } from '..
  *
  * Until 2026-11-29 the summit drew the Observatory's camp, and the banks
  * stood tall (from row 82, at 0.9) to hide its tents and hut, with a mound
- * over its fire. The summit's own painting has none of those (and while it
- * waits on the CDN the Observatory stands in uncovered,
- * `STORY_BACKDROP_STAND_INS`), so the mound went and the banks came down to
- * the ground.
+ * over its fire. The summit's own painting has none of those, so the mound
+ * went and the banks came down to the ground.
  *
  * Under reduced motion the skies are still sheets (the floor's rule), the
  * overcast does not breathe and a gust does nothing. With no sky loader (a

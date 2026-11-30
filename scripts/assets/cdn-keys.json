@@ -1,5 +1,5 @@
 {
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-11-30",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
@@ -47,6 +47,7 @@
     "feature/story/pond-morning.png",
     "feature/story/saltlight-dusk.png",
     "feature/story/sealed-coast-clash.png",
+    "feature/story/vast-ice-summit.png",
     "feature/ui/wordmark.png",
     "feature/ui/wordmark@2x.png",
     "feature/world-map/backdrop.png",

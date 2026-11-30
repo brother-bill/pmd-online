@@ -10,6 +10,7 @@ import type { CombatResult } from './combat-resolver';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
+import type { LeaderStep } from '../grid-walk';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -566,6 +567,20 @@ export interface TurnEngineContext {
      * together instead of darting ahead and waiting (see grid-walk.ts).
      */
     stepDurationMs?(): number;
+    /**
+     * The step the leader is walking right now — how long he has been in it
+     * and how long it takes in all — or null when he is not stepping. A
+     * follower's walk is entered at that point and lasts that long, so the
+     * party lands in one frame (`followerWalkPlan`, grid-walk.ts).
+     */
+    leaderStep?(): LeaderStep | null;
+    /**
+     * The tile the leader walked off this round, or null when he did not
+     * walk (or on a co-op floor, where partners move on the shared world
+     * round and not in his). A partner with nothing to fight steps onto it
+     * (`EnemyAI.trailLeader`).
+     */
+    leaderVacatedTile?(): GridPosition | null;
     /** Get the room index for a tile (0xFF = hallway, other = room id) */
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */

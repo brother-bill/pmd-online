@@ -101,6 +101,16 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.remainingStepDurationMs();
     }
 
+    /** The step the leader is in, or null — followers enter and time their walk from it. */
+    currentStep(): { elapsedMs: number; totalMs: number } | null {
+        return this.player.currentStep?.() ?? null;
+    }
+
+    /** The scene's frame counter — lets the engine tell a round that spanned a frame from one that did not. */
+    frameNumber(): number | null {
+        return this.player.frameNumber?.() ?? null;
+    }
+
     /** Warp: grid + sprite + camera together (see DungeonPlayer.warpTo). */
     warpTo(pos: GridPosition): void {
         this.player.warpTo(pos.x, pos.y);

@@ -1339,9 +1339,9 @@ Still owed (everything below is staged on the square or over a painting):
   2026-11-29 that was the `sky-of-wells` painting, wells hanging in gray
   cloud with no ground, which the owner read as "floating buildings". The
   summit has its own painting since then, `vast-ice-summit` (the owner's
-  pick: a snow ledge over a sea of cloud, rocks at both sides), and until
-  the owner uploads it to the CDN the Observatory's snowfield stands in
-  under the same marks (`STORY_BACKDROP_STAND_INS`). A3-7e plays on the next square entry
+  pick: a snow ledge over a sea of cloud, rocks at both sides), on the CDN
+  since 2026-11-30 (the Observatory's snowfield stood in for it until the
+  upload). A3-7e plays on the next square entry
   in a drawn blizzard (`summit-blizzard.ts`). "Silenced mid-sentence" (item
   14) is approximated: Alakazam's unfinished line ("…how I feel about") is
   shown again under the ▯▯▯ nameplate, the gray takes him from the feet up
