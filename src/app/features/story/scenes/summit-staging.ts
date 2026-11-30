@@ -32,13 +32,13 @@
  * for this scene's three-line opening, and row 136 at 2560x1440. Every row
  * lower puts more of the pair behind it.
  *
- * Until the CDN serves the painting, the Observatory's snowfield stands in
- * (`STORY_BACKDROP_STAND_INS`), on the same marks: both land on its snow
- * too, in front of its third tent.
+ * The CDN serves it since 2026-11-30. A load that fails leaves plain black,
+ * as for every story painting (`overBackdrop`).
  *
  * Before 2026-11-29 the summit drew `sky-of-wells` (owner playtest: "doesnt
  * seem like a snowfield or a mountain, i just see floating buildings"), then
- * the Observatory alone for a day.
+ * the Observatory alone for a day, and the Observatory again as a stand-in
+ * until the painting was uploaded.
  *
  * Points are typed in place, not as `story-staging.ts`'s `BackdropPoint`:
  * the Keeper scenes import this file, and that import would close a type
@@ -53,6 +53,6 @@ export const SUMMIT_STAGING = {
 /**
  * The painting the summit's scenes draw (a `STORY_BACKDROPS` name, typed in
  * place for the cycle above; `story-backdrops.spec.ts` holds it to the
- * table, and its stand-in to `observatory`).
+ * table).
  */
 export const SUMMIT_BACKDROP = 'vast-ice-summit' as const;

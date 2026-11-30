@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { BackdropPoint } from '../../../story/scenes/story-staging';
-import { STORY_BACKDROPS, STORY_BACKDROP_STAND_INS, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
+import { STORY_BACKDROPS, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import { ACT1_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { ACT2_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act2';
 import { ACT3_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act3';
@@ -77,8 +77,7 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [158, 53, 28],
         [130, 29, 18],
     ],
-    // The camp's snow, lit and in the tents' shade (A3-7c's team, and the
-    // summit's two while it stands in for the summit, `STORY_BACKDROP_STAND_INS`).
+    // The camp's snow, lit and in the tents' shade (A3-7c's team).
     observatory: [
         [241, 251, 254],
         [228, 246, 253],
@@ -301,21 +300,8 @@ function pixel(image: RgbaImage, at: BackdropPoint): Rgb {
 const inPalette = (rgb: Rgb, palette: readonly Rgb[] | undefined) =>
     (palette ?? []).some(color => color[0] === rgb[0] && color[1] === rgb[1] && color[2] === rgb[2]);
 
-/**
- * A painting that waits on the CDN is drawn over its stand-in under the same
- * marks (`STORY_BACKDROP_STAND_INS`), so each of its points is checked on the
- * stand-in as well.
- */
-function onStandIns(anchors: readonly Anchor[]): Anchor[] {
-    return anchors.flatMap(anchor => {
-        const standIn = STORY_BACKDROP_STAND_INS[anchor.backdrop];
-        return standIn ? [{ ...anchor, what: `${anchor.what} (on ${standIn}, its stand-in)`, backdrop: standIn }] : [];
-    });
-}
-
 describe('story backdrop anchors', () => {
-    const own = [...SQUARE_ANCHORS, ...PAINTING_CAST_ANCHORS, ...keeperAnchors()];
-    const anchors = [...own, ...onStandIns(own)];
+    const anchors = [...SQUARE_ANCHORS, ...PAINTING_CAST_ANCHORS, ...keeperAnchors()];
 
     it('finds every staged point, the Keeper cameos included', () => {
         expect(anchors.map(anchor => anchor.what)).toEqual(
@@ -331,8 +317,6 @@ describe('story backdrop anchors', () => {
                 'A3-2a The Hour Before: palkia',
                 'A3-4a Nib: nameless',
                 'A4-7a Names: ampharos',
-                'The map: Alakazam in the snow (on observatory, its stand-in)',
-                'KYUREM_FIRST Tyranitar cameo (start) (on observatory, its stand-in)',
             ]),
         );
     });

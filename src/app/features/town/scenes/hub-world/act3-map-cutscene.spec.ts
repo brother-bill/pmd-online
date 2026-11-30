@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { STORY_BACKDROP_STAND_INS, backdropTextureKey } from '../../../story/scenes/story-backdrops';
+import { backdropTextureKey } from '../../../story/scenes/story-backdrops';
 import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
 import { SUMMIT_BLIZZARD } from './summit-blizzard';
 import { GRAYPATCH_WASH_COLOR } from '../../../story/lib/graypatch-wash';
@@ -90,10 +90,10 @@ interface GraySnapshot {
     rows: number;
 }
 
-function context(opts: { still?: boolean; painting?: boolean | 'stand-in'; map?: StoryMapStage } = {}) {
+function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStage } = {}) {
     const { still = false, painting: paintingLoaded = true } = opts;
-    // The painting the CDN answers for: the summit's own, its stand-in (the summit's 404s), or none.
-    const servedKey = paintingLoaded === 'stand-in' ? backdropTextureKey(STORY_BACKDROP_STAND_INS[SUMMIT_BACKDROP]!) : backdropTextureKey(SUMMIT_BACKDROP);
+    // Whether the CDN answers for the summit's painting (cached) or 404s.
+    const servedKey = backdropTextureKey(SUMMIT_BACKDROP);
     const cast: Cast[] = [];
     const removed: string[] = [];
     const log: string[] = [];
@@ -398,14 +398,6 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(tyranitar.walks).toEqual([]);
         expect(marks.get(`${LINE}.walk.1`)?.['Tyranitar']).toMatchObject({ at: S.tyranitar, alpha: 0, facing: 'right' });
         expect(log.slice(-4)).toEqual([`${LINE}.walk.1`, 'lift', 'restoreTheme', 'restoreCamera']);
-    });
-
-    it('while the summit\'s painting is not on the CDN, plays on the Observatory\'s snow, the pair on the same marks', async () => {
-        const { ctx, scene, marks } = context({ painting: 'stand-in' });
-        await playMap(ctx);
-        expect(scene.add.image).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey('observatory'));
-        expect(scene.add.image).not.toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey(SUMMIT_BACKDROP));
-        expect(marks.get(`${LINE}.open.1`)).toMatchObject({ Alakazam: { at: S.alakazam }, Tyranitar: { at: S.tyranitar } });
     });
 
     it('on plain black stages nobody, loads nothing and says every line', async () => {
