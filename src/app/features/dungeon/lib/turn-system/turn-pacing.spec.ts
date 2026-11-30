@@ -149,3 +149,36 @@ describe('turn pacing: the round-end frame yield', () => {
         expect(spanned(makeEngine(() => 100), null)).toBe(false);
     });
 });
+
+/**
+ * The step followers join (`leaderStep`, grid-walk.ts `followerWalkPlan`).
+ *
+ * Alone, a partner or an enemy walks on the leader's step so that they land
+ * in one frame. On a co-op floor nothing walks with it: partners and enemies
+ * move on the shared world round and every other walk replays a step the
+ * floor host ordered, so they keep the timing they always had there.
+ */
+describe('turn pacing: the step followers join', () => {
+    const walking = (): TurnEngine => {
+        const engine = makeEngine();
+        (engine as never as { playerAdapter: { currentStep(): unknown } }).playerAdapter.currentStep = () => ({
+            elapsedMs: 40,
+            totalMs: 250,
+        });
+        return engine;
+    };
+
+    it('is the leader\'s step when playing alone', () => {
+        expect(walking().leaderStep()).toEqual({ elapsedMs: 40, totalMs: 250 });
+    });
+
+    it('is nothing on a co-op floor', () => {
+        const engine = walking();
+        engine.mpRoundMode = () => true;
+        expect(engine.leaderStep()).toBeNull();
+    });
+
+    it('is nothing while the leader stands still', () => {
+        expect(makeEngine().leaderStep()).toBeNull();
+    });
+});
