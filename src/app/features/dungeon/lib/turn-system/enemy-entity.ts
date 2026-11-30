@@ -128,6 +128,10 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     async executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void> {
+        // Whatever this turn is, it starts from the tile, not from where a
+        // coast drew the sprite (`coastBehindLeader`). A walk the coast
+        // foresaw re-enters at the same point through its head start.
+        this.endCoast(true);
         switch (action.type) {
             case 'move':
                 await this.executeMove(action, engine);
@@ -152,6 +156,7 @@ export class EnemyEntity implements DungeonEntity {
         const worldX = tileToWorld(pos.x);
         const worldY = tileToWorld(pos.y);
         this.cancelWalk?.();
+        this.endCoast(false);
         this.scene.tweens.killTweensOf(this.sprite);
         this.scene.tweens.killTweensOf(this.shadow);
         this.sprite.setPosition(worldX, worldY);
@@ -222,7 +227,92 @@ export class EnemyEntity implements DungeonEntity {
         // Don't setIdle when it lands — the walk animation continues between
         // tiles for smooth multi-tile movement. Idle is set when the enemy
         // attacks, waits, or is destroyed.
+        const vacated = engine.leaderVacatedTile?.();
+        const trailed = !!vacated && vacated.x === action.targetPosition.x && vacated.y === action.targetPosition.y;
         await this.runWalk(targetWorldX, targetWorldY, durationMs, headStartMs);
+        if (trailed && this.sprite?.scene) this.coastBehindLeader(action.targetPosition, engine);
+    }
+
+    /** The coast in progress: where the sprite stood on its tile, and how to stop watching. */
+    private coast: { originX: number; originY: number; drawn: boolean; stop: () => void } | null = null;
+
+    /**
+     * Draw the first frame of the next trailing step in the frame the leader
+     * starts his.
+     *
+     * A held direction is one motion for the leader: he lands, the prompt
+     * reopens, and his next step walks its first frame in the update that
+     * read the input. The partner's next step is decided by the round that
+     * input starts, and the round is asynchronous: it reaches `executeMove`
+     * after that frame has been drawn. So on the first frame of every tile
+     * the leader was drawn one frame into his step and the partner still on
+     * its tile, 1.6px behind, and the head start put it right a frame later:
+     * a hitch on every tile the partner arrived on (owner report 2026-11-30,
+     * measured from the rendered frames: 1 frame in 15, every species).
+     *
+     * A partner that has just trailed the leader will trail him again unless
+     * something has changed, and the tile it would step onto is the one he is
+     * stepping off (`LeaderStep.from`). So for the one frame the round needs,
+     * the sprite is drawn where that walk's head start is about to enter it
+     * (`followerWalkPlan`, the same arithmetic). `executeAction` then puts it
+     * back on its tile and the real walk starts from there: the same point
+     * when the guess was right, and one frame of 1.6px to undo when the AI
+     * chose something else. A coast nothing claimed by the next frame is
+     * undone there.
+     *
+     * Solo floors only: on a co-op floor `leaderStep()` is null and partners
+     * move on the shared world round.
+     */
+    private coastBehindLeader(tile: GridPosition, engine: TurnEngineContext): void {
+        this.endCoast(true);
+        const events = this.scene.events;
+        if (!events?.on) return;
+        const coast = {
+            originX: this.sprite.x,
+            originY: this.sprite.y,
+            drawn: false,
+            stop: () => events.off?.('postupdate', onPostUpdate),
+        };
+        // `postupdate`: after the scene's own update, where the leader reads
+        // his input and walks the first frame of his step.
+        const onPostUpdate = () => {
+            if (this.coast !== coast) return void coast.stop();
+            // Only the frame straight after the landing is a continuation,
+            // and a coast is only ever one frame long.
+            if (coast.drawn || !this.sprite?.scene || !this.shadow?.scene) return void this.endCoast(true);
+            const step = engine.leaderStep?.() ?? null;
+            const to = step?.from;
+            if (!step || !to || step.totalMs <= 0) return void this.endCoast(false);
+            const dx = to.x - tile.x;
+            const dy = to.y - tile.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || engine.hasTrapAt?.(to)) return void this.endCoast(false);
+            const fast = engine.isRunning?.() ?? false;
+            const targetX = tileToWorld(to.x);
+            const targetY = tileToWorld(to.y);
+            const stepPx = Math.hypot(targetX - coast.originX, targetY - coast.originY);
+            const { durationMs, headStartMs } = followerWalkPlan(stepPx, fast, step);
+            const k = Math.min(1, headStartMs / durationMs);
+            const x = coast.originX + (targetX - coast.originX) * k;
+            const y = coast.originY + (targetY - coast.originY) * k;
+            this.sprite.setPosition(x, y);
+            this.shadow.setPosition(x, y);
+            this.animationDriver.playWalk(deltaToDir(dx, dy), fast);
+            coast.drawn = true;
+        };
+        this.coast = coast;
+        events.on('postupdate', onPostUpdate);
+    }
+
+    /** Stop coasting, and with `settle` put the sprite back on the tile it coasted from. */
+    private endCoast(settle: boolean): void {
+        const coast = this.coast;
+        if (!coast) return;
+        this.coast = null;
+        coast.stop();
+        if (settle && coast.drawn && this.sprite?.scene && this.shadow?.scene) {
+            this.sprite.setPosition(coast.originX, coast.originY);
+            this.shadow.setPosition(coast.originX, coast.originY);
+        }
     }
 
     /** Stops the walk in flight, if any, without moving the sprite. */
@@ -601,6 +691,7 @@ export class EnemyEntity implements DungeonEntity {
 
     destroy(): void {
         this.cancelWalk?.();
+        this.endCoast(false);
         this.clearPendingIdle();
         this.badges?.destroy();
         this.badges = undefined;

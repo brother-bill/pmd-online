@@ -102,7 +102,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /** The step the leader is in, or null — followers enter and time their walk from it. */
-    currentStep(): { elapsedMs: number; totalMs: number } | null {
+    currentStep(): { elapsedMs: number; totalMs: number; from?: { x: number; y: number } } | null {
         return this.player.currentStep?.() ?? null;
     }
 
