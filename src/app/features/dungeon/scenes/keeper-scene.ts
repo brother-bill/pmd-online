@@ -15,6 +15,7 @@ import { BACKDROP_UNDER_CAST_DEPTH, overBlack, type BackdropPoint, type HeldBlac
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { legendRingFrame, playLegendRings } from '../../../shared/lib/cutscene-stage/legend-rings';
+import { hideSilhouette, showSilhouette } from '../../../shared/lib/cutscene-stage/silhouette';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { lightKeeperFire, type KeeperFire, type KeeperFireArtLoader } from './keeper-fire';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -152,6 +153,14 @@ export interface KeeperCastMember {
     guest?: string;
     /** A voice with no body on this floor at all, and why (never staged). */
     offstage?: string;
+    /**
+     * Staged as a shadow, never as itself (owner 2026-11-29: the buyer
+     * glimpsed before the Chasm): its sprite tinted black with no ground
+     * shadow, faded in where it stands rather than dashing in, with no
+     * arrival cue (`showSilhouette`). It never speaks: a silhouette is a
+     * thing a hero sees, and the line that says so is theirs.
+     */
+    silhouette?: true;
 }
 
 /**
@@ -628,6 +637,11 @@ export class KeeperStage {
             return;
         }
         this.actors.set(id, actor);
+        if (member.silhouette) {
+            // A shape in the dark: it fades in where it is, with no dash, rumble or reveal.
+            await bounded(showSilhouette(this.ctx.scene.tweens, actor.sprite, { still: motionReduced(this.ctx), groundShadow: actor.shadow }));
+            return;
+        }
         if (!dash) return;
         // In from the side it stands on, fast, the swift mood's entrance.
         const fromX = actor.sprite.x + Math.sign(member.offset.x || 1) * 48;
@@ -681,6 +695,11 @@ export class KeeperStage {
         if (!actor) return;
         this.actors.delete(id);
         this.facings.delete(id);
+        if (this.spec.cast?.find(candidate => candidate.id === id)?.silhouette) {
+            await bounded(hideSilhouette(this.ctx.scene.tweens, actor.sprite, { still: motionReduced(this.ctx) }));
+            actor.destroy();
+            return;
+        }
         await bounded(
             new Promise<void>(resolve => {
                 this.ctx.scene.tweens.add({

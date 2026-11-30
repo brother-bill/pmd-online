@@ -188,7 +188,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act3.square-skips': {
         kind: 'track',
         track: STORY_SCORE_BGM.sawSomethingAgain,
-        why: 'The day cycle stutters and the shops slide: "thought provoking and spooky dialogue ambience".',
+        why: 'The day cycle stutters and the brothers swap counters: "thought provoking and spooky dialogue ambience".',
     },
     'act3.briefing': {
         kind: 'scene',

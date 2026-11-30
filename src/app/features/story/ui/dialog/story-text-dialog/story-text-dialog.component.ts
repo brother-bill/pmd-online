@@ -107,7 +107,8 @@ export interface StoryChoice {
  * One dialogue box. Plain strings still work (no portrait). The text may
  * carry the box's inline markup (`story-markup.ts`): `[item]...[/item]` in
  * the special-item color, `[key]...[/key]` for a key term of the plot
- * (colored and underlined), and a newline for a line break.
+ * (colored and underlined), `[buyer]...[/buyer]` for the buyer (its own
+ * color, double underlined), and a newline for a line break.
  */
 export interface StoryLine {
     text: string;
@@ -367,6 +368,11 @@ export type StoryTextResult = Record<string, string>;
                                          "highlighted" to assistive tech too, and drawn in
                                          its color AND underlined, never color alone. -->
                                     <mark class="key-term">{{ part.text }}</mark>
+                                } @else if (part.mark === 'buyer') {
+                                    <!-- The buyer (story-markup.ts): a mark as well, in a
+                                         color of its own and double underlined, so it
+                                         reads apart from a key term without color too. -->
+                                    <mark class="buyer-term">{{ part.text }}</mark>
                                 } @else {
                                     <span>{{ part.text }}</span>
                                 }
@@ -750,6 +756,19 @@ export type StoryTextResult = Record<string, string>;
                 text-underline-offset: 0.18em;
             }
 
+            /* The buyer, every time a plot line names it (owner 2026-11-29):
+               one color for it alone, AA on the panel like the key term, and
+               a DOUBLE underline, so it differs from a key term's single one
+               for a player who cannot tell the two colors apart (1.4.1). Not
+               bold, for the sizer's sake, as above. */
+            .buyer-term {
+                color: var(--pmd-buyer);
+                background: none;
+                text-decoration: underline double;
+                text-decoration-thickness: 0.06em;
+                text-underline-offset: 0.16em;
+            }
+
             /* A real control, not decoration: it is the one tab stop while no
                choice is showing, so pad A, a screen reader and Tab all reach
                the same "read on" affordance. Padding is deliberately NOT
@@ -992,7 +1011,7 @@ export class StoryTextDialogComponent {
         () => this.currentChoice() !== null && this.typingDone(),
     );
 
-    /** The line's plain, item and key-term runs (`story-markup.ts`), tags taken out. */
+    /** The line's plain, item, key-term and buyer runs (`story-markup.ts`), tags taken out. */
     private readonly fullParts = computed(() => parseStoryMarkup(this.currentLine().text));
 
     /** The whole line with its markup tags taken out: the slot's sizer, and what the typewriter counts. */

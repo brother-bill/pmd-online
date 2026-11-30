@@ -75,6 +75,8 @@ const REVELATION: KeeperBeat[] = [
     k(`${C}.rev.1`),
     // R60: the buyer has a name, and a place at the end of the map.
     k(`${C}.rev.2`, 'Sad'),
+    // Owner 2026-11-29 (report §6 change 5): how a forgotten king knows the name.
+    k(`${C}.rev.know`),
     k(`${C}.rev.2b`, 'Sad'),
     k(`${C}.rev.3`),
     partner(`${C}.rev.4`, 'Determined'),
@@ -87,6 +89,10 @@ const REVELATION: KeeperBeat[] = [
     partner(`${C}.rev.5d`, 'Crying'),
     { pause: 2000 },
     k(`${C}.rev.6`, 'Sad'),
+    // Story consistency report 2026-11-29, §8: the rule the Return is built
+    // on, from the king a carrot called back, and the Partner keeping it.
+    k(`${C}.rev.6b`),
+    partner(`${C}.rev.6c`, 'Teary-Eyed'),
     narrator(`${C}.rev.7`),
     // The descent's "there is more" (doc 68 §3.9): 59F, the story walked 20.
     k(`${C}.rev.8`),

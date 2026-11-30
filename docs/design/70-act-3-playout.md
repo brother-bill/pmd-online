@@ -174,23 +174,31 @@ Kyurem; optional Phione, Regigigas, Shaymin. Voice sheets in §13.
 **A3-0a, "The square skips"** (E, trimmable, the square, the first visit
 after Act 2's epilogue). The day cycle stutters: dusk to dawn in seconds,
 then back to the right hour, three times in a minute. A festival lantern left
-on Whiscash's pond lights and goes out by itself. Then the tiles slide: for
-four seconds the two Kecleon shops stand side by side.
+on Whiscash's pond lights and goes out by itself. Then the tiles slide, a
+tail's width: the Kecleon brothers, who have always kept the two counters
+of one stall side by side, are each behind the OTHER's counter. Space skips
+(the counters) and so does time (a sentence answered before it is said):
+Palkia and Dialga pulling, as A3-2a explains.
 
-> **Kecleon (green):** Eighty. …Eighty.
-> **Kecleon (purple):** A price is a decision. …Why are you next to me?
-> **Kecleon (green):** Why are YOU next to ME?
-> _(the square slides back)_
-> **Kecleon (green):** …That was nice. Don't tell him I said that.
+> **Kecleon (green, at the TMs):** Eighty. …These are TMs. Why am I pricing a TM?
+> **Kecleon (purple, at the provisions):** A price is a decision. In a moment you'll say "Get off my side."
+> **Kecleon (green):** Get off my si… I haven't SAID that yet!
+> **Kecleon (purple):** …I know. I heard it anyway.
+> _(the square slides back; each brother is behind his own counter again, and both count the till)_
+> **Kecleon (green):** …His side gets the morning sun. Don't tell him I said that.
 
 *If `kecleon-messages` was carried both ways in Act 2* (the dinner happened),
-the purple one calls across the square instead: "Same time Thursday?" Green:
-"If the square holds still."
+the purple one says sideways to his brother instead: "Same time Thursday?"
+Green: "If the square holds still."
+
+(Owner playtest 2026-11-29: the first draft had the brothers "suddenly"
+side by side, which is where they have always stood.)
 
 > **Persian:** Interest accrued on a day that didn't happen. I'm keeping it. …Yes. I thought of that myself.
 
 Staging: the day/night grade driven by a scripted clock for 60 seconds (§14
-item 3), one `shake`, the two shop stations offset and returned. The
+item 3), one `shake`, the two keepers swapped between their counters and
+returned, each change one flicker of the night grade. The
 stutter keeps happening, rarely and briefly, until A3-2a (one stutter per
 square visit at most, never during a scene).
 
@@ -1035,7 +1043,7 @@ the square."
 
 | Who | What changes, and the line that carries it |
 |---|---|
-| **Kecleon brothers** | The four seconds side by side (A3-0a). Later: "Eighty. …He'd say seventy-five. I'd let him, today." |
+| **Kecleon brothers** | The skip that swapped their counters (A3-0a). Later: "Eighty. …He'd say seventy-five. I'd let him, today." |
 | **Zangoose** | Keeps the post (A3-3a on). "One, two… three. Sorry. Three." |
 | **Magnemite** | The file grows, then is reclassified: "BZZT. File reclassified: Team Rascal, VOLUNTEERS. This is irregular. BZZT." |
 | **Kangaskhan** | Guards the third shelf of the stash. "Mm." |
@@ -1166,7 +1174,7 @@ _Tee-hee._, Azelf's _Hah._, Mewtwo's _…_, Chime's chime).
    telescope that sweeps for the Riven Hours' neighbor.
 3. **Square time stutter**: a scripted override of the day/night clock for a
    few seconds (the grade jumps), a lantern prop that toggles, and a
-   two-station position swap (the Kecleon shops) with a shake. Turned off
+   two-station position swap (the Kecleon counters) with a shake. Turned off
    by `act3.offer`.
 4. **The door of dusk** (A3-2a): a lit doorway prop over the arena, through
    which a still painting of the Partner's town at dusk is seen (the same
@@ -1238,9 +1246,11 @@ pass:
   art pass (`HalfturnScene`, doc 68 §3.2); moving the beat's home onto it
   is still owed.
 - **Square stutter** (item 3): A3-0a plays a scripted tint flicker and two
-  shakes. The two Kecleon stations are NOT moved (a "?" and a "!" over them
-  instead), the pond lantern is narrated, and the rare repeat stutter until
-  A3-2a is not built.
+  shakes. The two Kecleon keepers swap counters for the brothers' lines
+  (2026-11-29: twins on each other's posts, the stations' own keepers
+  hidden, one night flicker each way, `SKIPS_SWAP` in
+  `act3-square-cutscenes.ts`), the pond lantern is narrated, and the rare
+  repeat stutter until A3-2a is not built.
 - **Door of dusk** (item 4) and the summit set: A3-2a plays over the
   `door-of-dusk` painting (the door is painted in) with an amber flare; no
   walkable summit set. No Palkia arrival animation; the evening song cue
@@ -1673,8 +1683,8 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 
 - `act3.skips.open.1`: The light over the square jumps. Dusk. Dawn. Dusk. Then the right hour again, as if nothing happened.
 - `act3.skips.open.2`: A festival lantern left on Whiscash's pond lights by itself, and goes out.
-- `act3.skips.side.0`: Then the tiles slide. For four seconds, the two Kecleon shops stand side by side.
-- `act3.skips.back.1`: The square slides back.
+- `act3.skips.side.0`: Then the tiles slide, a tail's width. When they settle, each Kecleon brother is behind the other's counter, and neither of them moved.
+- `act3.skips.back.1`: The square slides back. Each brother is behind his own counter again. Both of them count the till.
 
 **A3-0b, the Refrain**
 

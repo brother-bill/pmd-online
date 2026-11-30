@@ -205,6 +205,9 @@ export const JIRACHI_WEEK_LINES = {
             c('story.act2.jirachi.day3.3', 'Happy'),
             c('story.act2.jirachi.day3.4'),
             p('story.act2.jirachi.day3.5'),
+            // Owner 2026-11-29: the buyer's work felt before it is named. Chime
+            // carries its sweet smell (A3-3d: "it gave me something sweet").
+            p('story.act2.jirachi.day3.6', 'Worried'),
         ],
     },
     day5: [
@@ -491,7 +494,7 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
 
 // ─── day 2: Kecleon's wish ───
 
-/** Green Kecleon wishes his brother's shop would close. Jirachi says no. */
+/** Green Kecleon wishes his brother's half of the stall would close. Jirachi says no. */
 async function playDay2(ctx: JirachiWeekContext): Promise<void> {
     ctx.setStationNpcVisible(KECLEON_STATION, false);
     try {

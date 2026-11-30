@@ -11,6 +11,7 @@ import {
     type KeeperBeat,
     type KeeperBlock,
     type KeeperCondition,
+    type KeeperLine,
     type KeeperSceneSpec,
 } from './keeper-scene';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
@@ -18,6 +19,7 @@ import {
     ACT3_KEEPER_SCENES,
     ACT3_STAGING,
     ARCEUS_FIRST,
+    BUYER_SHADOW_CAST,
     CHIME_BELL,
     CHIME_VERDICT_CHOICE_ID,
     CORSOLA_BOUND,
@@ -88,6 +90,35 @@ describe("Act 3's Keeper scenes (doc 70 §4, §6)", () => {
         expect(keysOf(CHIME_BELL.after as KeeperBeat[])).toEqual(['story.act3.chime.bell.after.1']);
         // "I thought it wanted to listen to them" kept exactly (doc 70 §17 Q3).
         expect(enNode('story.act3.chime.bell.intro.10')).toContain('I thought it wanted to listen to them.');
+    });
+});
+
+describe('The buyer at the end of Chime\'s chain (owner 2026-11-29, report §6 change 3)', () => {
+    it('stages a Pecharunt shadow, never itself, and gives it no line', () => {
+        expect(CHIME_BELL.cast).toEqual([BUYER_SHADOW_CAST]);
+        expect(BUYER_SHADOW_CAST).toMatchObject({ species: 'Pecharunt', dexNo: 1025, silhouette: true });
+        expect(keeperSceneKeys(CHIME_BELL).some(key => key.includes('pecharunt'))).toBe(false);
+        const said = (block: KeeperBlock) => (block as KeeperBeat[]).filter(entry => !isKeeperDirection(entry)) as KeeperLine[];
+        expect([CHIME_BELL.intro, CHIME_BELL.outro, CHIME_BELL.after ?? []].flatMap(said).some(line => line.who === `cast:${BUYER_SHADOW_CAST.id}`)).toBe(false);
+    });
+
+    it('shows the shape as Chime is drawn up, giggles after Chime is gone, and the hero saw it', () => {
+        const outro = CHIME_BELL.outro as KeeperBeat[];
+        const at = (match: (entry: KeeperBeat) => boolean) => outro.findIndex(match);
+        const drawnUp = at(entry => 'key' in entry && entry.key === 'story.act3.chime.bell.outro.0');
+        const enters = at(entry => 'enter' in entry && entry.enter === 'shadow');
+        const chimeGone = at(entry => 'leave' in entry && entry.leave === 'keeper');
+        const giggle = at(entry => 'key' in entry && entry.key === 'story.act3.chime.bell.outro.giggle');
+        const goes = at(entry => 'leave' in entry && entry.leave === 'shadow');
+        const saw = at(entry => 'key' in entry && entry.key === 'story.act3.chime.bell.outro.shape');
+        expect(enters).toBe(drawnUp + 1);
+        expect(chimeGone).toBeGreaterThan(enters);
+        expect(giggle).toBe(chimeGone + 1);
+        expect(goes).toBe(giggle + 1);
+        expect(saw).toBeGreaterThan(goes);
+        expect(outro[giggle]).toEqual({ who: 'narrator', key: 'story.act3.chime.bell.outro.giggle' });
+        expect(outro[saw]).toMatchObject({ who: 'hero', thought: true });
+        expect(enNode('story.act3.chime.bell.outro.giggle')).toBe('Ehehe~.');
     });
 });
 
@@ -288,21 +319,22 @@ describe('The three mochi-bound, staged on a live floor (doc 70 §8.1)', () => {
     const slug = (name: string) => name.toLowerCase();
     const directions = (block: KeeperBlock) => block.filter(entry => isKeeperDirection(entry));
 
-    it('says the same five lines as before, in the same order (Corsola, the first, says more)', () => {
+    it('says the same five lines as before, in the same order, with the giggle after the chain snaps (Corsola, the first, says more)', () => {
         // Owner playtest 2026-11-29 (point 62: "what was that scene all about"):
         // Corsola is asked where the shells go and says what happened to it,
         // its old five lines still in their order among the new.
         const corsola = 'story.act3.mochi.corsola';
         expect(keysOf(CORSOLA_BOUND.intro as KeeperBeat[])).toEqual([0, 1, 2, 3, 4, 5, 6].map(n => `${corsola}.bound.${n}`));
-        expect(keysOf(CORSOLA_BOUND.outro as KeeperBeat[])).toEqual([0, 3, 4, 5, 6, 1, 7, 2].map(n => `${corsola}.freed.${n}`));
+        // Owner 2026-11-29: the buyer's giggle down the snapped chain, and a hero's line on it, right after it snaps.
+        expect(keysOf(CORSOLA_BOUND.outro as KeeperBeat[])).toEqual([0, 'giggle', 'shiver', 3, 4, 5, 6, 1, 7, 2].map(n => `${corsola}.freed.${n}`));
         expect(CORSOLA_BOUND.challenge).toEqual([]);
         for (const [name, spec] of Object.entries(BOUND)) {
             if (spec === CORSOLA_BOUND) continue;
             const at = `story.act3.mochi.${slug(name)}`;
             expect(keysOf(spec.intro as KeeperBeat[]), name).toEqual([`${at}.bound.0`, `${at}.bound.1`]);
-            expect(keysOf(spec.outro as KeeperBeat[]), name).toEqual([`${at}.freed.0`, `${at}.freed.1`, `${at}.freed.2`]);
+            expect(keysOf(spec.outro as KeeperBeat[]), name).toEqual([`${at}.freed.0`, `${at}.freed.giggle`, `${at}.freed.guess`, `${at}.freed.1`, `${at}.freed.2`]);
             expect(spec.challenge, name).toEqual([]);
-            expect(keeperSceneKeys(spec), name).toHaveLength(5);
+            expect(keeperSceneKeys(spec), name).toHaveLength(7);
         }
         expect(WINGULL_BOUND.keeperName).toBe('Wingull');
     });

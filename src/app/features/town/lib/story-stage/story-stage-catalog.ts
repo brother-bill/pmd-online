@@ -88,15 +88,14 @@ export function storyBeatEffects(): Record<string, StoryBeatEffects> {
 }
 
 /**
- * Beats the square plays straight on from another beat's scene, in the same
- * sitting: `hub-world.scene.ts`'s `act4.three-seats` case plays the Return
- * right after Three seats when it is due (the credits' mid- and post-credits
- * scenes).
+ * The square plays the Return (A4-6c) straight on from Three seats when it
+ * is due (`hub-world.scene.ts`'s `act4.three-seats` case), but it is NOT a
+ * sitting here: since the story consistency report (2026-11-29, §8.3) the
+ * Return is a point of its own on the line and in the Team Log, so it can
+ * be found, jumped to and replayed by itself. On a parked save (this line's
+ * slot, a ledger replay) the square plays Three seats alone, so a point's
+ * Play still plays only its point.
  */
-const SQUARE_SITTINGS: Readonly<Record<string, readonly string[]>> = {
-    'act4.three-seats': ['act4.return'],
-};
-
 /**
  * The camp welcome (`home.arrival`) is the first arrival's second scene
  * (`PlotScene.playHomeStory`): it plays straight on from the family's
@@ -115,12 +114,12 @@ const HOME_SITTINGS: Readonly<Record<string, readonly string[]>> = {
 /**
  * Every beat whose scene plays other beats in the same sitting, keyed by the
  * host beat, for `buildStoryTimeline`: a story boss's `alsoPlays`
- * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell), the square's
- * chained scenes and the plot's welcome. Each sitting is one point on the
+ * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell) and the plot's
+ * welcome. Each sitting is one point on the
  * line (R62).
  */
 export function storySittings(): Record<string, readonly string[]> {
-    const out: Record<string, readonly string[]> = { ...SQUARE_SITTINGS, ...HOME_SITTINGS };
+    const out: Record<string, readonly string[]> = { ...HOME_SITTINGS };
     for (const encounter of Object.values(BOSS_ENCOUNTERS)) {
         const story = encounter.story;
         if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;

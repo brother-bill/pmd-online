@@ -159,7 +159,7 @@ import {
     ACT3_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
-import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES } from '../../scenes/hub-world/act4-square-cutscenes';
+import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
 import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../scenes/district/act4-festival-cutscene';
 import {
     CALYREX_FIRST,
@@ -449,7 +449,11 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
         };
     }
     if (isKeeperStagingDirection(entry)) return stage(keeperStaging(spec, entry, keeper));
-    const name = keeperActorName(spec, 'enter' in entry ? entry.enter : entry.leave, keeper);
+    const id = 'enter' in entry ? entry.enter : entry.leave;
+    const name = keeperActorName(spec, id, keeper);
+    // A shadow (KeeperCastMember.silhouette) is seen, not met: it shows and fades.
+    const shadow = spec.cast?.find(member => member.id === id && member.silhouette);
+    if (shadow) return stage('enter' in entry ? `${name} shows in the dark (the ${shadow.species} sprite, tinted black).` : `${name} fades.`);
     return stage('enter' in entry ? `${name} arrives.` : `${name} is gone.`);
 }
 
@@ -1974,7 +1978,7 @@ const ACT2: ScriptSection = {
             where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save that has opened the trade post (square.post-intro, standing in for the Kecleon board quest), and never once A3-0a has played.',
             beatId: KECLEON_DINNER_BEAT,
             entries: [
-                stage('Dusk. The camera on the green Kecleon shop; one table between the two shops.'),
+                stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."),
                 ...table(ACT2_DINNER_LINES.open, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.table, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.meal, ACT2_DINNER_CAST),
@@ -2046,9 +2050,9 @@ const ACT3: ScriptSection = {
             entries: [
                 stage('The light stutters: dusk, dawn, night, then the right hour (a scripted grade). A shake.'),
                 ...t3(A3.skips.open),
-                stage('A "?" over the green Kecleon, a "!" over the purple one.'),
+                stage("A pan to the brothers' stall. A flicker of night: each Kecleon brother now stands behind the other's counter, green at the TMs, purple at the provisions. A \"?\" over the green one, a \"!\" over the purple one; they turn to each other."),
                 ...t3(A3.skips.side),
-                stage('Another shake.'),
+                stage('Another shake, and a flicker: each brother is back behind his own counter.'),
                 ...t3(A3.skips.back),
                 when('after the Kecleon dinner (A2-5e; stands in for kecleon-messages)', t3(A3.skips.dinner), t3(A3.skips.alone)),
                 ...t3(A3.skips.persian),
@@ -2157,6 +2161,8 @@ const ACT3: ScriptSection = {
                 ...t3(A3.emptyPost.nib),
                 when('if the team reported Team Rascal (rascal-report = report)', t3(A3.emptyPost.report), t3(A3.emptyPost.let)),
                 ...t3(A3.emptyPost.bell),
+                stage('The hero looks down at the slip box: "?".'),
+                ...t3(A3.emptyPost.wrapper),
                 stage('Zangoose stays behind the counter.'),
             ],
         },
@@ -2230,6 +2236,10 @@ const ACT3: ScriptSection = {
             entries: [
                 stage('Black, a graypatch gray through it.'),
                 ...t3(A3.nib.open),
+                stage('Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black).'),
+                ...t3(A3.nib.shadow.slice(0, 1)),
+                stage('The shadow fades; "!" over the hero.'),
+                ...t3(A3.nib.shadow.slice(1)),
                 ...t3(A3.nib.shelf),
                 ...t3(A3.nib.taken),
                 ...t3(A3.nib.sit),
@@ -2410,7 +2420,7 @@ const A4 = ACT4_SQUARE_LINES;
 /** `ACT4_SQUARE_VOICES`, named as the box names them: the "?" face and this name. */
 const A4_VOICE_NAMES: Readonly<Record<keyof typeof ACT4_SQUARE_VOICES, string>> = { everyone: 'Everyone' };
 const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
-    table(lines, ACT4_SQUARE_CAST).map(line =>
+    table(lines, { ...ACT4_SQUARE_CAST, ...ACT4_RETURN_VOICE_CAST }).map(line =>
         Object.hasOwn(A4_VOICE_NAMES, line.speaker)
             ? {
                   ...line,
@@ -2463,6 +2473,8 @@ const ACT4: ScriptSection = {
                 ...t4(A4.harrowfield.carrot.slice(0, -1)),
                 stage('A sparkle off the stone, then over the Partner: the carrot goes in the bag.'),
                 ...t4(A4.harrowfield.carrot.slice(-1)),
+                stage('A sparkle off the stone, a purple glint; "!" over the hero.'),
+                ...t4(A4.harrowfield.link),
                 stage('Skwovet turns to the pair.'),
                 ...t4(A4.harrowfield.village.slice(0, 2)),
                 stage('The camera takes in Applin by the fence; the pair turn to it.'),
@@ -2659,7 +2671,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-three-seats',
             title: 'Three seats',
-            where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). The Return follows straight on when it is due.',
+            where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.',
             beatId: 'act4.three-seats',
             entries: withStoryMap([
                 stage('Black.'),
@@ -2673,21 +2685,30 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-return',
             title: 'The Return',
-            where: 'The Old Well at dusk, then the hill (A4-6c, key scene, personal). Then the act card.',
+            where: 'The Old Well at dusk, then the hill (A4-6c, key scene, personal; return-crossing is this client\'s own). Then the act card.',
             beatId: 'act4.return',
             entries: [
-                stage('Dusk tint.'),
+                stage('Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well.'),
                 ...t4(A4.return.open),
+                stage('The Partner looks down into the well. Each voice is its speaker\'s, by name and face.'),
                 ...t4(A4.return.voices),
                 when('raikou-wait = forever', t4(A4.return.raikouWaiting), t4(A4.return.raikouRunning)),
                 ...t4(A4.return.voicesEnd),
                 ...t4(A4.return.narration),
                 ...t4(A4.return.why),
-                stage("Black: the hero's side of the crossing."),
+                stage("Black: the hero's side of the crossing, the hero's silhouette in a lamp-lit kitchen."),
                 ...t4(A4.return.across),
-                stage('The black lifts.'),
-                stage('The bell rings (the sound before the sprite). "A Wish for Peace".'),
+                choice(RETURN_CROSSING_CHOICE.id, RETURN_CROSSING_CHOICE.prompt, {
+                    go: t4(A4.return.go),
+                    look: t4(A4.return.look),
+                    wait: t4(A4.return.wait),
+                }),
+                ...t4(A4.return.leave),
+                stage('The black lifts on the well.'),
+                stage('The bell rings (the sound before the sprite). "A Wish for Peace". The Partner turns round.'),
                 ...t4(A4.return.bell),
+                stage('The hero comes down the hill path to the well, the bell ringing in their paw.'),
+                ...t4(A4.return.arrive),
                 stage('Black: the hill. A tail flame on the ridge (a flare).'),
                 ...t4(A4.return.hill),
                 stage('The Partner turns to the hero.'),

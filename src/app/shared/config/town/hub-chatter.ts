@@ -587,7 +587,7 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
     },
 
     // ── Act 3 (doc 70 §10.2): the square through Movements 0 to 3 ──
-    // The brothers, after four seconds side by side (A3-0a).
+    // The brothers, back at their own counters after the skip swapped them (A3-0a).
     {
         id: 'act3-kecleon-seventy-five',
         speakers: ['shop'],

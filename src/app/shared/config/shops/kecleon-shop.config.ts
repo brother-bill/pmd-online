@@ -18,7 +18,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
 import { ITEM_REGISTRY } from '../item-registry';
-import { SHOP_PRICING } from './shop.config';
+import { SHOP_PRICING, stockQty } from './shop.config';
 import { hash32, shuffleInPlace } from '../../lib/util/rng';
 import type { SpriteVariant } from '../../lib/sprites/sprite-variant';
 
@@ -107,12 +107,18 @@ function shopCandidates(): { key: string; weight: number }[] {
             if (item.category === 'material' || item.category === 'tool') return false;
             return item.category !== 'tm' && item.category !== 'furniture';
         })
-        .map(([key, pricing]) => ({ key, weight: pricing.shopWeight }));
+        // `stallWeight` when the row has one: a permanent upgrade is far
+        // rarer on a floor than at the square (Farsight Specs, owner
+        // playtest 2026-11-29). A row weighted 0 here never reaches a floor.
+        .map(([key, pricing]) => ({ key, weight: ITEM_REGISTRY[key].stallWeight ?? pricing.shopWeight }))
+        .filter(candidate => candidate.weight > 0);
 }
 
 /**
  * This floor's shelf: 4–8 distinct wares, weighted by the registry's own
- * `shopWeight` so a stall stocks what a shop would stock.
+ * `shopWeight` so a stall stocks what a shop would stock, or by its
+ * `stallWeight` where a row is meant to be rarer on a floor, and never more
+ * of one ware than its `maxPerStock`.
  *
  * @param floorSeed - `DungeonRunService.floorSeed(floor)` (the layout seed)
  * @param dungeonLevel - DL, the depth axis the markup rides
@@ -135,7 +141,7 @@ export function dungeonShopStock(floorSeed: number, dungeonLevel: number): Dunge
             if (roll > 0) continue;
             picked.add(candidate.key);
             const item = ITEM_REGISTRY[candidate.key];
-            const count = item.category === 'throwable' ? 3 + Math.floor(rng() * 3) : 1;
+            const count = stockQty(item.id, item.category === 'throwable' ? 3 + Math.floor(rng() * 3) : 1);
             stock.push({
                 itemKey: item.id,
                 name: item.name,

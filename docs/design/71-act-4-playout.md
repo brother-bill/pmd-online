@@ -2172,3 +2172,104 @@ effect drawn over whichever Partner walks, never a per-species sprite.
   (the café and the grief talk), and Calyrex's lines name only those two,
   so a save that skipped the optional Kecleon dinner hears nothing it did
   not see.
+
+## §24 The Return, seen and earned (2026-11-29)
+
+The owner, after reading the story consistency report
+(`story-consistency-2026-11-29.md`): "A reunion fix is good too." Earlier:
+"im also unsure how the hero player reunites with their partner pokemon
+after they split up". This builds the report's §8.3 and its §6 change 2 on
+top of §23, which had already given Uxie the reunion's cause at the well and
+the hero's kitchen on a blank stage.
+
+### What changed
+
+1. **Its own point.** The Return (A4-6c) is a point of its own in the story
+   browser and on the line, no longer folded into Three seats' sitting
+   (`story-stage-catalog.ts` drops the square's sitting). The Team Log
+   already listed it; its stage replay now goes to its own point instead of
+   replaying Three seats first. A player still gets the two straight on, as
+   the credits' mid- and post-credits scenes; on a parked save (the story
+   browser's slot, a Team Log replay) the square plays Three seats alone, so
+   each point's Play plays its point.
+2. **The rule, planted twice before it is used.** Remembering holds a thing
+   here, and can call it back:
+   - Act 3, A3-2a "The Hour Before": Dialga already says "A thing cannot finish
+     leaving while it is held", and the hero now notices it, as a thought
+     (`story.act3.offer.11a`).
+   - Act 4, A4-1b Calyrex, before the parting: the king a carrot called back
+     says it ("A thing that is still remembered is not finished"), and the
+     Partner keeps it (`calyrex.first.rev.6b`, `.6c`).
+3. **The hero's side, with a choice.** In the kitchen (§23), after "You stand
+   in the kitchen for a long time", the hero chooses (`return-crossing`:
+   `go`, `look`, `wait`). Every answer goes back, and only its own line
+   follows; the Team Log reads the answer back. The cost is settled out loud
+   at the well, by Uxie, whose rule it is (`return.why.1b`): the first time,
+   the hero's memories paid for the crossing, because nobody here was
+   holding on to them yet; this time the holding pays. The hero keeps every
+   memory, and only the place they leave lets go of them, which the kitchen
+   then says (`return.across.3`).
+4. **Staged at the well.** `playReturn` stages the square
+   (`RETURN_WELL_STAGING`): the square fades out and the walker is hidden
+   before the first line, for the whole scene; the camera is on the Old
+   Well, with the Partner alone on its rim (`OLD_WELL_MARKS.partnerSeat`).
+   The Partner looks into the well for the voices and for Uxie. Each voice
+   is its speaker's, by name and face (`ACT4_RETURN_VOICE_CAST` beside the
+   square's own cast; their portraits warm for this scene only,
+   `ACT4_RETURN_DEX_NOS`). After the kitchen the bell is heard first (doc 13
+   §9), the Partner turns round with a "!", and then the hero comes down
+   the hill path to the well, faded in, with a ♪ for the bell ringing in
+   their paw (`return.bell.2`). Then the hill, as before. The score was
+   already from the first line (§23, #2060).
+
+### Lines, old and new
+
+| Scene | Key | Old | New |
+|---|---|---|---|
+| A3-2a The Hour Before (hero, thought) | `story.act3.offer.11a` | (none) | "(Not a Keeper. Just {{partner}}, every evening, not stopping. …So a thing that is still remembered isn't finished. Not even from far away.)" |
+| A4-1b Calyrex | `story.act4.calyrex.first.rev.6b` | (none) | "(a rustle, kinder) Then here is a second helping, for the sum. Gone home is not gone. A thing that is still remembered is not finished. We were nearly finished, in this orchard, until somebody remembered our word." |
+| A4-1b Calyrex (Partner) | `story.act4.calyrex.first.rev.6c` | (none) | "(the bell held tight) …Not finished. Not while somebody keeps remembering." |
+| A4-6c The Return (Uxie) | `story.act4.return.why.1b` | (none) | "And the toll. The first time, their memories paid for the crossing: nobody on this side was holding on to them yet. This time the holding pays. They keep every memory. Only the place they leave lets go of them." |
+| A4-6c (the choice) | `story.act4.return.across.ask` | (none) | "The bell is still warm in your paw." Options: "Go back." / "(Look around the kitchen once more.)" / "(Wait one more day.)" |
+| A4-6c | `story.act4.return.across.reply.go` | (none) | "They are still telling it, all of them, every evening. You are not making them wait another day." |
+| A4-6c | `story.act4.return.across.reply.look` | (none) | "You look at each of them once, properly: the cup, the coat on the hook, the chair. Then you put the cup away." |
+| A4-6c | `story.act4.return.across.reply.wait` | (none) | "You wait one more day. At dusk the bell rings in your paw again, a little louder, as if somebody had leaned further over a well." |
+| A4-6c | `story.act4.return.bell.2` | (none) | "You come down the hill path into the square, the bell still ringing in your paw." |
+| A4-6c | `story.act4.return.hill.1` | "The hill above town. You are there, the bell in your paw. You sit down together, where you sat once before." | "The hill above town. The two of you, and the bell in your paw. You sit down together, where you sat once before." |
+| A4-6c (the voices) | `story.act4.return.voice.1` to `.13`, Raikou's two | said by the narrator | the same words, each said by its speaker: Whiscash, Kecleon, Magnemite, Lapras, Hoothoot, Pachirisu, Sableye, Chime, Miltank, Lugia, Raikou, Okidogi, Ogerpon, Jirachi |
+
+Every other line of the Return, §22 and §23 included, is kept as it was.
+es and ja do not carry these scenes yet, so no key moved there.
+
+### Behavior (decided)
+
+- **The Act 4 plant is Calyrex's**, not Uxie's in the Chasm as the report
+  proposed: Uxie's line at the well says it held its rule back on purpose
+  ("a story told to pull never holds"), and §23 keeps that. Calyrex is the
+  one who would know: a king who was fading because nobody left him
+  carrots, and whose word came back when somebody remembered it. The line
+  names no carrot, so a save that skipped Harrowfield hears nothing it did
+  not see.
+- **The rule's two halves.** What Dialga and Calyrex plant is that a thing
+  still remembered is not finished. What Uxie held back is the rest: a whole
+  town telling it pulls someone back across, and pays for the crossing.
+- **The choice is a tone choice**, as the other vows: three ways to go, no
+  way to stay. The kitchen's lamp still goes out on every answer.
+- **The kitchen stays all narration**, the answers too. A line spoken or
+  thought by the hero there is framed by talk staging on the silhouette,
+  which is pinned to the screen, and that moved the camera off the well
+  behind the black (seen in a browser). The scene also sets the camera
+  back on the well before the kitchen lifts.
+- **The hero walks in from the hill's side**, at most 90 px from the well:
+  on the live square the hill rises just north-west of the well, so the
+  hero comes down from the hill itself; on the shipped square it is far
+  off, so the walk starts that far along the way. Both are held to the
+  ground by `act4-return-cutscene.spec.ts`.
+- **One sitting for a player, two points on a parked save.** Splitting the
+  sitting for players would leave them on the square between the mid- and
+  post-credits scenes, so only the story browser's slot and the Team Log's
+  replay play Three seats alone.
+- **A save already past the Return** changes nothing: it is recorded and
+  never plays again. Its `return-crossing` is unrecorded, so the Team Log's
+  replay shows the three answers ("The answers: …"), and a stage replay
+  asks it on the throwaway save.
