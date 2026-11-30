@@ -1,3 +1,4 @@
+import type { JointBody } from '../../../../shared/lib/sprites/body-joints';
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
@@ -346,6 +347,17 @@ export class EnemyEntity implements DungeonEntity {
      */
     cinematicTarget(): { readonly x: number; readonly y: number; readonly displayHeight: number } | null {
         return this.sprite?.scene ? this.sprite : null;
+    }
+
+    /**
+     * Cutscene: the body's sprite and its joint dots, for an effect bound to
+     * its hands or neck (Pecharunt's chains, `keeper-chains.ts`); null once
+     * it is gone.
+     */
+    cinematicJoints(): JointBody | null {
+        if (!this.sprite?.scene) return null;
+        const driver = this.animationDriver;
+        return { sprite: this.sprite, offsets: (animation, texture) => driver.frameOffsets?.(animation, texture) };
     }
 
     /** Cutscene: face a direction without moving. */

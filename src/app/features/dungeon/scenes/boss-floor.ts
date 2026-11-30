@@ -1531,6 +1531,7 @@ export class BossFloor {
             },
             playOnce: (name, fallback, maxMs) => ally.cinematicPlayOnce(name, fallback, maxMs),
             preloadAnimations: names => ally.preloadAnimations(names),
+            joints: () => (typeof ally.cinematicJoints === 'function' ? ally.cinematicJoints() : null),
         };
     }
 

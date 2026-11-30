@@ -199,3 +199,65 @@ describe('Act 4 story pass, 2026-11-29: the hero thinks before they answer (doc 
         ]);
     });
 });
+
+describe("Pecharunt's chains (keeper-chains.ts, owner 2026-11-29: on the hands' joint points, any species)", () => {
+    type Chains = Extract<KeeperBeat, { chains: string }>;
+    const isChains = (entry: KeeperBeat): entry is Chains => isKeeperDirection(entry) && 'chains' in entry;
+    /** A block's beats as one list of words: a line by its key's last parts, a chain by what it does. */
+    const words = (beats: readonly KeeperBeat[]): string[] =>
+        beats.flatMap(entry => {
+            if (isChains(entry)) return [`chains:${entry.chains}:${entry.state ?? 'bind'}${entry.joint ? `:${entry.joint}` : ''}`];
+            if (isKeeperDirection(entry)) return 'walk' in entry ? [`walk:${entry.walk}`] : 'anim' in entry ? [`anim:${entry.anim}:${entry.name}`] : 'leave' in entry ? [`leave:${entry.leave}`] : [];
+            return [entry.key.split('.').slice(-2).join('.')];
+        });
+    /** `after` comes right after `before` in `list` (directions between them that are not chains are allowed). */
+    const follows = (list: string[], before: string, after: string) => {
+        const at = list.indexOf(before);
+        expect(at, before).toBeGreaterThanOrEqual(0);
+        expect(list.slice(at + 1).find(word => word.startsWith('chains:') || !word.includes(':')), `${before} → ${after}`).toBe(after);
+    };
+    const scene = (key: string) => ACT4_KEEPER_SCENES[key as keyof typeof ACT4_KEEPER_SCENES] as KeeperSceneSpec;
+
+    it('binds the Partner after the chains turn for them, bites on the Hurt, loosens a link and bites again, and lets go at the unbinding', () => {
+        const outro = words(resolveKeeperBlock(scene('PECHARUNT_FIRST').outro, () => true));
+        follows(outro, 'phase2.0', 'chains:partner:bind');
+        expect(outro.indexOf('walk:partner')).toBe(outro.indexOf('chains:partner:bind') + 1);
+        follows(outro, 'phase2.3', 'chains:partner:taut');
+        expect(outro.indexOf('anim:partner:Hurt')).toBe(outro.indexOf('chains:partner:taut') + 1);
+        expect(outro.slice(outro.indexOf('chains:all:loosened'), outro.indexOf('chains:all:loosened') + 3)).toEqual(['chains:all:loosened', 'shake.0', 'chains:all:taut']);
+        follows(outro, 'unbind.0', 'chains:all:slack');
+        expect(outro.indexOf('chains:all:release')).toBe(outro.indexOf('unbind.3') - 1);
+    });
+
+    it('holds the Loyal Three by the neck from Pecharunt, in its intro and as its outro comes back', () => {
+        const intro = words(resolveKeeperBlock(scene('PECHARUNT_FIRST').intro, () => true));
+        const outro = words(resolveKeeperBlock(scene('PECHARUNT_FIRST').outro, () => true));
+        for (const who of ['okidogi', 'munkidori', 'fezandipiti']) {
+            expect(intro).toContain(`chains:${who}:bind:neck`);
+            expect(outro.indexOf(`chains:${who}:bind:neck`)).toBeLessThan(outro.indexOf('waves.0'));
+        }
+    });
+
+    it("chains each Loyal Three's neck up the path: held, it breaks before the snap, re-forms at the line, bites and pulls it off", () => {
+        for (const [key, reforms] of [['OKIDOGI_FIRST', 'snap.4'], ['MUNKIDORI_FIRST', 'snap.4'], ['FEZANDIPITI_FIRST', 'snap.3']] as const) {
+            const spec = scene(key);
+            expect(words(resolveKeeperBlock(spec.intro, () => true))[0]).toBe('chains:keeper:bind:neck');
+            const outro = words(resolveKeeperBlock(spec.outro, () => true));
+            expect(outro.slice(0, 4)).toEqual(['chains:keeper:bind:neck', 'chains:keeper:taut', 'chains:keeper:release', 'snap.0']);
+            expect(outro[outro.indexOf(reforms) - 1]).toBe('chains:keeper:bind:neck');
+            for (const option of ['kind', 'silent']) {
+                const reply = words(spec.outroChoice!.replies[option]);
+                expect(reply.slice(-4)).toEqual(['chains:keeper:taut', 'first.pulled', 'walk:keeper', 'leave:keeper']);
+            }
+        }
+    });
+
+    it('names only states the rig knows, in every Act 4 scene', () => {
+        for (const spec of Object.values(ACT4_KEEPER_SCENES)) {
+            for (const entry of keeperSceneBeats(spec as KeeperSceneSpec)) {
+                if (!isChains(entry)) continue;
+                expect(['slack', 'taut', 'loosened', 'release', undefined]).toContain(entry.state);
+            }
+        }
+    });
+});

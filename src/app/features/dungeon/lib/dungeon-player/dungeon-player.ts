@@ -9,6 +9,7 @@ import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
+import type { JointBody } from '../../../../shared/lib/sprites/body-joints';
 import type { ConfusionRedirect, EntityAction, SwingGate } from '../turn-system/entity-types';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -1776,6 +1777,16 @@ export class DungeonPlayer {
         this.shadow.setPosition(worldX, worldY);
         this.currentGridPosition = { x: targetX, y: targetY };
         this.setIdleFrame();
+    }
+
+    /**
+     * Cutscene: the leader's sprite and joint dots, for an effect bound to
+     * its hands (Pecharunt's chains, `keeper-chains.ts`); null with no
+     * sprite. The driver is read on each call: `swapVisual` can replace it.
+     */
+    public cinematicJoints(): JointBody | null {
+        if (!this.sprite?.scene) return null;
+        return { sprite: this.sprite, offsets: (animation, texture) => this.animationDriver?.frameOffsets?.(animation, texture) };
     }
 
     /**

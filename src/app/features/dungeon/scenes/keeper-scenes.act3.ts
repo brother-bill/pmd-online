@@ -215,6 +215,8 @@ export const CHIME_BELL: KeeperSceneSpec = {
     keeperName: 'Chime',
     intro: [
         narrator('story.act3.chime.bell.intro.0'),
+        // The chain of light runs from Chime up into the dark (`keeper-chains.ts`).
+        { chains: 'keeper', from: 'up' },
         narrator('story.act3.chime.bell.intro.0b'),
         k('story.act3.chime.bell.intro.1', 'Worried'),
         // #5072 R63: the betrayal named first, and Chime owns it.
@@ -242,8 +244,11 @@ export const CHIME_BELL: KeeperSceneSpec = {
         k('story.act3.chime.bell.intro.11b', 'Crying'),
     ],
     // The chain tightens; the voice goes flat.
-    challenge: [k('story.act3.chime.bell.challenge.1')],
+    challenge: [{ chains: 'keeper', state: 'taut' }, k('story.act3.chime.bell.challenge.1')],
     outro: [
+        // Still on its chain as the room comes back; it pulls taut and draws Chime up.
+        { chains: 'keeper', from: 'up', reach: false },
+        { chains: 'keeper', state: 'taut' },
         narrator('story.act3.chime.bell.outro.0'),
         k('story.act3.chime.bell.outro.1', 'Sad'),
         k('story.act3.chime.bell.outro.2', 'Worried'),

@@ -1,5 +1,5 @@
 import type { BossEncounterContext, CutsceneActor, CutsceneBody } from './boss-cutscene';
-import { cutsceneActorBody, endStaging, heroBody, newStagingState, playStagingDirection, type StagingHost } from './floor-staging';
+import { cutsceneActorBody, endStaging, heroBody, keeperBody, newStagingState, playStagingDirection, type StagingBodies, type StagingHost } from './floor-staging';
 import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './floor-staging';
 
 /** The runner's staging contract lives with its one executor (`floor-staging.ts`); re-exported for every spec and scene that reads it here. */
@@ -17,6 +17,9 @@ import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/poke
 import { legendRingFrame, playLegendRings } from '../../../shared/lib/cutscene-stage/legend-rings';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { lightKeeperFire, type KeeperFire, type KeeperFireArtLoader } from './keeper-fire';
+import { KeeperChains, type KeeperChainAnchor, type KeeperChainState } from './keeper-chains';
+import type { BodyJoint } from '../../../shared/lib/sprites/body-joints';
+import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { Direction8 } from '../../../shared/types/grid';
 import { MemoryShades, type KeeperShadeDirection, type KeeperSilhouette } from './keeper-memory';
@@ -182,6 +185,7 @@ export type KeeperDirection =
     | { prompt: string }
     | KeeperCueDirection
     | KeeperFireDirection
+    | KeeperChainsDirection
     | KeeperStagingDirection;
 
 /**
@@ -199,13 +203,55 @@ export interface KeeperFireDirection {
     at?: { x: number; y: number };
 }
 
+/**
+ * Pecharunt's chains on the Keeper's stage (`keeper-chains.ts`, doc 71
+ * A4-5c): thin chains of purple light bound to a body's hand points (or its
+ * neck, the Loyal Three's), read off its sprite's joint dots every frame,
+ * so they hold any species through a walk, a Hurt and every facing.
+ *
+ * - `{ chains: id, from }` binds `id` (`partner`, `hero`, `keeper`, a cast
+ *   id) from `from`: another body's hands (`keeper` by default: Pecharunt
+ *   holds them), or a direction (`up`, …), a point just out of sight that
+ *   way ("a chain of light runs from Chime up into the dark"). `joint`
+ *   picks the neck, and `reach: false` has it there already rather than
+ *   reaching out link by link. One bound again is taken off first.
+ * - `{ chains: id, state }` eases what is bound: `taut` (the bite),
+ *   `slack`, `loosened` (slack by one link: Pecharunt's hands opening, a
+ *   little), or `release` (the links fall and fade). `chains: 'all'` moves
+ *   every chain on the stage at once. A state on a body not yet bound binds
+ *   it in that state (from the Keeper), except a release.
+ *
+ * Like the fire, the chains are the stage's: they hold through every later
+ * block of that half of the scene until released, or the stage comes down,
+ * or the body they bind leaves. A body that is not on stage is skipped. A
+ * floor encounter's runner drops the direction (its floor is live).
+ */
+export interface KeeperChainsDirection {
+    chains: KeeperActorId | 'all';
+    state?: KeeperChainState;
+    from?: KeeperActorId | Direction8;
+    joint?: BodyJoint;
+    reach?: false;
+}
+
+/** Is a chain's `from` a direction (out of sight) rather than a body? */
+export function isChainDirection(from: KeeperChainsDirection['from']): from is Direction8 {
+    return (DIR_ORDER as readonly string[]).includes(from ?? '');
+}
+
+/** Does a `{ chains }` direction bind (rather than only move what is bound)? */
+export function chainsDirectionBinds(entry: KeeperChainsDirection, bound: boolean): boolean {
+    if (entry.chains === 'all' || entry.state === 'release') return false;
+    return entry.from !== undefined || entry.joint !== undefined || !bound;
+}
+
 /** Where a fire is lit when its direction does not say: one tile in front of the Keeper. */
 export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 
 /** The keys `isKeeperDirection` reads a direction by, one per kind. */
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
-    'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'rings', 'fire',
+    'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'rings', 'fire', 'chains',
     'silhouette', 'shade', 'ascend',
 ] as const;
 
@@ -591,6 +637,8 @@ export class KeeperStage {
     private readonly facings = new Map<string, Direction8>();
     /** The stage's fire (`{ fire }`), burning or gone to its cold ring; it comes down with the stage. */
     private fire: KeeperFire | null = null;
+    /** The stage's chains (`{ chains }`), made on the first; they come down with the stage. */
+    private chainRig: KeeperChains | null = null;
     private destroyed = false;
 
     constructor(
@@ -718,6 +766,37 @@ export class KeeperStage {
         await this.fire?.out();
     }
 
+    /** The stage's chains, for a spec; null before the first `{ chains }`. */
+    get chains(): KeeperChains | null {
+        return this.chainRig;
+    }
+
+    /**
+     * Play a `{ chains }` direction on the bodies `bodies` names, and wait
+     * while the chain reaches, bites, eases or falls. A body (or a body
+     * anchor) that is not on stage is skipped.
+     */
+    async playChains(entry: KeeperChainsDirection, bodies: StagingBodies): Promise<void> {
+        if (this.destroyed) return;
+        this.chainRig ??= new KeeperChains(this.ctx.scene, { reducedMotion: () => motionReduced(this.ctx) });
+        const rig = this.chainRig;
+        let ms = 0;
+        if (chainsDirectionBinds(entry, rig.bound(entry.chains))) {
+            const target = keeperBody(bodies, entry.chains)?.joints?.() ?? null;
+            const from = entry.from ?? 'keeper';
+            let anchor: KeeperChainAnchor | null = null;
+            if (isChainDirection(from)) anchor = { offView: from };
+            else {
+                const body = keeperBody(bodies, from)?.joints?.() ?? null;
+                anchor = body ? { body } : null;
+            }
+            if (!target || !anchor) return;
+            const state = entry.state && entry.state !== 'release' ? entry.state : 'slack';
+            ms = rig.bind(entry.chains, target, anchor, { joint: entry.joint, state, reach: entry.reach !== false });
+        } else if (entry.state) ms = rig.set(entry.chains, entry.state);
+        if (ms > 0) await bounded(this.ctx.director.wait(ms));
+    }
+
     destroy(): void {
         this.destroyed = true;
         for (const actor of this.actors.values()) actor.destroy();
@@ -725,6 +804,8 @@ export class KeeperStage {
         this.facings.clear();
         this.fire?.destroy();
         this.fire = null;
+        this.chainRig?.destroy();
+        this.chainRig = null;
     }
 }
 
@@ -808,6 +889,7 @@ async function sayBeats(
             }
             await flush();
             if (isKeeperStagingDirection(entry)) await playStagingDirection(host, entry, staging);
+            else if ('chains' in entry) await stage?.playChains(entry, host.bodies);
             else if ('fire' in entry) {
                 if (entry.fire === 'lit') await bounded(stage?.lightFire(entry.at ?? KEEPER_FIRE_OFFSET) ?? Promise.resolve());
                 else await bounded(stage?.putOutFire() ?? Promise.resolve());

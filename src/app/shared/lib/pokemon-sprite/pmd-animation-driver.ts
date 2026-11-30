@@ -5,7 +5,7 @@ import type { GameObjects, Scene } from 'phaser';
 import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../config/accessories.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
-import type { AccessoryDefinition } from '../sprites/accessory-pose';
+import type { AccessoryDefinition, OffsetData } from '../sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
 import {
@@ -92,6 +92,13 @@ export interface IDungeonAnimationDriver {
      * load, never throws. Optional because a test double does not need it.
      */
     preloadAnimations?(names: readonly string[]): Promise<void>;
+    /**
+     * The joint dots (SpriteCollab's `Offsets`) of the atlas a body shows,
+     * `textureKey` the displayed texture's key, so a coat mid-swap still
+     * matches the frame on screen (`body-joints.ts`). Optional because a
+     * test double does not need it; absent, a body reads as its center.
+     */
+    frameOffsets?(animName: string, textureKey: string): OffsetData | undefined;
     /** The 4-digit sprite id, for the portrait reaction's fetch. */
     readonly spriteId?: string;
     /**
@@ -801,6 +808,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     getOffsets(animName: string): any {
         return this.live()?.getOffsetData(animName);
+    }
+
+    frameOffsets(animName: string, textureKey: string): OffsetData | undefined {
+        return this.manager?.getFrameOffsetData(animName, textureKey);
     }
 
     getWalkFrameCount(): number {

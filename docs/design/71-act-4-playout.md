@@ -1370,8 +1370,9 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       crossroads stone (A4-0a plays with portraits only).
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
       with us" to "Yes. Come."
-    - **The chain overlay and palette swap** (item 6): the snap is narrated
-      (`story.act4.<friend>.first.snap.0` and `.snap.4`).
+    - **The palette swap** (item 6): the voice change is in the words. The
+      chain itself is drawn since 2026-11-30 ("The chains", §23): it glows
+      taut, breaks, re-forms link by link and pulls the friend away.
     - **Ogerpon's Hiding floor** (item 7): narrated (`hide.0`, `hide.1`)
       before the fight on an ordinary Keeper floor.
     - **The three masks, the Stellar Lamp and Enamorus's ribbon as key
@@ -2061,9 +2062,12 @@ alone.
      a threat ("If you don't come? I'll take it all back") (`shake.3`), the
      Partner promises like Alakazam with his forms (`phase2.9`), and it
      takes three tries to open its hands (`unbind.0`).
-   - **The chains walk.** Staged with what exists: the Partner's own walk
-     one tile toward Pecharunt, then a Hurt as the chains bite. The art brief
-     for a chained walk is below; no placeholder art ships.
+   - **The chains walk.** The chains are drawn in code on the Partner's own
+     hand points, whatever species the Partner is (owner 2026-11-29: "it
+     should just be linked to their hands based on the body joint points we
+     have for all pokemon"). They reach out from Pecharunt's hands, follow the
+     Partner's walk one tile toward Pecharunt, and bite on the Hurt. No art
+     is made or requested for them; see "The chains" below.
    - **Camera shake** is ticket "Dungeon clouds and camera shake" and is not
      touched here.
 5. **The parting** (A4-5d). The order is now:
@@ -2120,37 +2124,54 @@ alone.
 | `act4-pecharunt`, `act4-unbinding`, `act4-farewell` | Pecharunt…, The unbinding, The farewell | First sight; Phase 2 rewritten; the mochi explained; the parting as a light; the results heading |
 | `act4-return` | The Return | Uxie's rule said; the kitchen, staged |
 
-### Art brief: the Partner walking into the chains (for PixelLab)
+### The chains (2026-11-30)
 
-The Partner is one of the starter species, so the chains are an overlay
-effect drawn over whichever Partner walks, never a per-species sprite.
+The chains are an effect drawn in code, never a sprite. The Partner can be any
+species, so the chains bind to the body joint points every sprite already
+carries. No art is made or requested for them. The art brief that stood here
+(an overlay strip, `effects/chain-bind-walk.png`) is withdrawn.
 
-- **Asset:** `effects/chain-bind-walk.png`, a strip sheet with a JSON frame
-  map beside it in the same layout as the other effect strips.
-- **Frame size:** 48 by 48 px, transparent background. Anchor: the body's
-  feet at (24, 38), the same point a PMD walk frame stands on, so the
-  overlay sits on any species with the body's own offset.
-- **Directions:** 8 (down, down-right, right, up-right, up, up-left, left,
-  down-left). Draw 5 (down, down-right, right, up-right, up); the other 3
-  are horizontal mirrors.
-- **Frames per direction:** 4, a walk loop at 8 fps (matching a PMD Walk's
-  rate), plus 1 "taut" frame per direction for the Hurt beat, where the
-  loops pull tight.
-- **Look:** two or three loops of thin chain made of purple light, wound
-  round the body's middle and forelimbs. Use the chain color the narration
-  gives (faint purple light: about #b26cff core, #5a2a8a edge, 1 px
-  highlight #e6ccff), with a soft 1 px outer glow and no hard black
-  outline. Each loop's slack rises and falls one pixel against the walk's
-  bob. One chain end leaves each frame toward the direction of travel
-  (screen-edge exit at the frame border), which the code joins to Pecharunt
-  with a drawn line.
-- **Palette:** at most 8 colors, from the purple range above plus
-  transparency.
-- **Wiring once it exists:** a `{ chains: 'partner' }` Keeper direction that
-  lays the overlay on the Partner's walk for the `{ walk: 'partner' }`
-  before `phase2.offer` and switches to the taut frame on the Hurt; the
-  direction and its loader follow `keeper-fire.ts`'s pattern (an asset that
-  may be missing leaves the walk alone).
+- **The joint points.** SpriteCollab's `Offsets` sheet, shipped beside every
+  animation as `<Anim>-Offsets-Data.json`. For each direction and frame it
+  holds the four dots PMD itself uses to hold an item or place an effect: red
+  for the left hand, blue for the right, black for the head and green for the
+  body. The wardrobe already reads them (`accessory-pose.ts`). The game loads
+  them with each atlas (`PokemonSpriteManager.getFrameOffsetData`), and
+  `body-joints.ts` reads them off the sprite on screen every frame. So a chain
+  follows its body through a walk, a Hurt and all eight facings, whatever the
+  species. A frame with no hand dot falls back to the body dot, and a frame
+  with no body dot falls back to its center.
+- **Who falls back.** A sweep of the CDN (`pnpm run sync:sprite-joints`,
+  `sprite-joint-coverage.ts`) found hand dots on every species' Idle, Walk
+  and Hurt sheets. Six species miss them on some frames only. Poipole's
+  frames without them have a body dot. Diglett, Dugtrio, Sandygast,
+  Solgaleo and Wiglett have frames with no dot at all (Diglett's whole Walk),
+  which bind to the frame's center. The 45 species with no sprite stand as
+  the Substitute, which has its hand dots. `body-joints.spec.ts` lists them
+  by name.
+- **The look.** Thin links of purple light (core #b26cff, edge #5a2a8a, a
+  1 px highlight #e6ccff, a soft glow under them, no black outline). Links
+  alternate face-on and edge-on along a sagging curve.
+- **The states,** each a `{ chains }` direction (`keeper-scene.ts`). `slack`
+  sags and breathes. `taut` is the bite: pulled straight, the glow brighter.
+  `loosened` is slack by one more link, when Pecharunt's hands open a little.
+  `release` lets the links fall and fade. A new chain reaches out link by
+  link. Under Reduce motion the chains are still: no reach, no sway, and a
+  release only fades.
+- **Where they play.** Pecharunt holds the Loyal Three by the neck from its
+  intro on. In Phase 2 the chains come for the Partner's hands (after
+  `phase2.0`) and follow the walk in. They bite on the Hurt (`phase2.3`), go
+  slack by one link and bite again (`shake.0`), go slack when its hands open
+  for good (`unbind.1`) and fall away (`unbind.3`). The Loyal Three's own
+  scenes chain each friend's neck to a point up the path, out of sight. The
+  chain glows taut and breaks for the snap, re-forms link by link (`snap.4`,
+  Fezandipiti's `snap.3`), and pulls the friend off after the choice
+  (`pulled`). Chime's chain runs up into the dark under the waystation bell
+  (Act 3) and pulls taut for the challenge and the outro.
+- **Not drawn yet.** The mochi-bound of Act 3 (Corsola, Wingull,
+  Pachirisu) are floor encounters on a live floor, and that runner plays
+  only the staging directions, so their chains are still told. There is no
+  3D dungeon view to draw them in.
 
 ### Behavior (decided)
 

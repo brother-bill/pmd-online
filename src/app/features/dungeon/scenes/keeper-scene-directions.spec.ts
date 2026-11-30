@@ -665,3 +665,103 @@ describe('keeperSceneMusic', () => {
         expect(keeperSceneMusic('unseen', null)).toEqual({ walkIn: null, firstLine: 'floor' });
     });
 });
+
+describe('{ chains } (Pecharunt\'s chains, keeper-chains.ts)', () => {
+    /** A sprite with what a joint read needs, standing at `x, y`. */
+    function jointSprite(x: number, y: number) {
+        return {
+            active: true, visible: true, x, y, width: 40, height: 56, displayOriginX: 20, displayOriginY: 28,
+            scaleX: 1, scaleY: 1, rotation: 0, flipX: false, flipY: false, depth: 3, alpha: 1,
+            frame: { name: 'Walk-Anim_000_000.png' }, texture: { key: 'Walk_Anim_0133_0000' },
+        };
+    }
+
+    /** A scene that can draw chains: Graphics it counts, a `postupdate` it can fire, a camera view. */
+    function chainScene(h: ReturnType<typeof harness>) {
+        const graphics: { calls: number; destroyed: boolean }[] = [];
+        const listeners = new Set<() => void>();
+        const scene = h.ctx.scene as unknown as Record<string, unknown>;
+        scene['add'] = {
+            graphics: () => {
+                const g: Record<string, unknown> & { calls: number; destroyed: boolean } = { calls: 0, destroyed: false, active: true, depth: 0 };
+                for (const name of ['clear', 'lineStyle', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'strokePath', 'lineBetween', 'fillStyle', 'fillRect', 'setVisible', 'setDepth']) {
+                    g[name] = () => ((g.calls += 1), g);
+                }
+                g['destroy'] = () => ((g.destroyed = true), (g['active'] = false));
+                graphics.push(g);
+                return g;
+            },
+        };
+        scene['events'] = { on: (_e: string, fn: () => void) => listeners.add(fn), once: () => undefined, off: (_e: string, fn: () => void) => listeners.delete(fn) };
+        scene['time'] = { now: 0 };
+        Object.assign(h.camera, { worldView: { x: 0, y: 0, width: 480, height: 270 } });
+        return { graphics, listeners };
+    }
+
+    /** The Partner as a body whose hands can be read (any species: the dots are its own). */
+    function chainedPartner() {
+        const body = fakePartner();
+        const sprite = jointSprite(tileToWorld(4), tileToWorld(5));
+        const offsets = [{ direction: 0, frames: [{ red: [{ x: 12, y: 30 }], blue: [{ x: 28, y: 30 }], green: [{ x: 20, y: 30 }] }] }];
+        return Object.assign(body, { joints: () => ({ sprite, offsets: () => offsets }) });
+    }
+
+    it('binds the Partner from the Keeper\'s hands, bites, and lets go, waiting on each, then goes with the stage', async () => {
+        const h = harness({ partner: chainedPartner() });
+        Object.assign(h.keeper.sprite, jointSprite(tileToWorld(BOSS_TILE.x), tileToWorld(BOSS_TILE.y)));
+        const { graphics, listeners } = chainScene(h);
+        const waits: number[] = [];
+        // Each wait is that much of the scene's clock, a frame drawn at its end.
+        const time = (h.ctx.scene as unknown as { time: { now: number } }).time;
+        (h.director as unknown as { wait: ReturnType<typeof vi.fn> }).wait.mockImplementation(async (ms: number) => {
+            waits.push(ms);
+            time.now += ms;
+            for (const frame of [...listeners]) frame();
+        });
+        await playKeeperIntro(h.ctx, spec([
+            { chains: 'partner' },
+            line('a'),
+            { chains: 'partner', state: 'taut' },
+            line('b'),
+            { chains: 'all', state: 'loosened' },
+            { chains: 'all', state: 'release' },
+            line('c'),
+        ]));
+        expect(h.batches.flat()).toEqual(['a', 'b', 'c']);
+        const T = BALANCE.keeperChains;
+        expect(waits).toEqual(expect.arrayContaining([T.reachMs, T.biteMs, T.loosenMs, T.release.ms]));
+        expect(waits.indexOf(T.reachMs)).toBeLessThan(waits.indexOf(T.biteMs));
+        expect(waits.indexOf(T.biteMs)).toBeLessThan(waits.indexOf(T.release.ms));
+        // Drawn, then taken down with the stage at the intro's end.
+        expect(graphics).toHaveLength(1);
+        expect(graphics[0].calls).toBeGreaterThan(20);
+        expect(graphics[0].destroyed).toBe(true);
+        expect(listeners.size).toBe(0);
+    });
+
+    it('binds out of sight in a direction, and to the neck, with no Keeper body needed', async () => {
+        const h = harness();
+        Object.assign(h.keeper.sprite, jointSprite(tileToWorld(BOSS_TILE.x), tileToWorld(BOSS_TILE.y)));
+        const { graphics } = chainScene(h);
+        await playKeeperIntro(h.ctx, spec([{ chains: 'keeper', from: 'up', joint: 'neck', reach: false }, line('a')]));
+        expect(graphics).toHaveLength(1);
+        expect(h.director.wait).not.toHaveBeenCalledWith(BALANCE.keeperChains.reachMs);
+    });
+
+    it('skips a body that is not on stage (a co-op run fields no Partner) and says the scene anyway', async () => {
+        const h = harness({ partner: null });
+        const { graphics } = chainScene(h);
+        await playKeeperIntro(h.ctx, spec([{ chains: 'partner' }, line('a'), { chains: 'partner', state: 'taut' }, line('b')]));
+        expect(h.batches).toEqual([['a'], ['b']]);
+        expect(graphics).toHaveLength(0);
+    });
+
+    it('is a stage direction: no key, no box, and a scene with no way to draw still says its lines', async () => {
+        expect(isKeeperDirection({ chains: 'partner' })).toBe(true);
+        expect(isKeeperStagingDirection({ chains: 'partner' })).toBe(false);
+        expect(keeperSceneKeys(spec([{ chains: 'partner' }, line('a'), { chains: 'all', state: 'release' }]))).toEqual(['a']);
+        const { ctx, batches } = harness({ partner: chainedPartner() });
+        await playKeeperIntro(ctx, spec([{ chains: 'partner' }, line('a'), { chains: 'partner', state: 'release' }, line('b')]));
+        expect(batches).toEqual([['a'], ['b']]);
+    });
+});

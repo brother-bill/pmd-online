@@ -43,7 +43,7 @@ import type {
     KeeperSilhouette,
     KeeperStagingDirection,
 } from '../../../dungeon/scenes/keeper-scene';
-import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
+import { isChainDirection, isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember, type KeeperChainsDirection } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
 import type { PortraitCoat } from '../../../../shared/lib/portraits/portrait-face';
 import type { LegendRingLook } from '../../../../shared/lib/cutscene-stage/legend-rings';
@@ -435,6 +435,7 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if ('white' in entry) return stage(entry.white ? 'The light goes white.' : 'The light comes back.');
     if ('music' in entry) return stage(entry.music ? `Music: ${entry.music.split('/').pop()}.` : 'The music fades out.');
     if ('sfx' in entry) return stage(`Sound: ${entry.sfx}.`);
+    if ('chains' in entry) return stage(keeperChainsWords(spec, entry, keeper));
     if ('fire' in entry) {
         if (entry.fire === 'out') return stage('The fire dies down to a cold ring of ash.');
         const at = entry.at ?? KEEPER_FIRE_OFFSET;
@@ -451,6 +452,25 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if (isKeeperStagingDirection(entry)) return stage(keeperStaging(spec, entry, keeper));
     const name = keeperActorName(spec, 'enter' in entry ? entry.enter : entry.leave, keeper);
     return stage('enter' in entry ? `${name} arrives.` : `${name} is gone.`);
+}
+
+/** A `{ chains }` (`keeper-chains.ts`) as the stage direction a reader sees. */
+function keeperChainsWords(spec: KeeperSceneSpec, entry: KeeperChainsDirection, keeper: string): string {
+    // Mid-sentence: "the Partner", not "The Partner".
+    const name = (id: string) => keeperActorName(spec, id, keeper).replace(/^The /, 'the ');
+    const who = entry.chains === 'all' ? 'every chain' : `the chain on ${name(entry.chains)}`;
+    if (entry.state === 'release') return `${who[0].toUpperCase()}${who.slice(1)} lets go: the links fall and fade.`;
+    if (entry.chains !== 'all' && (entry.from !== undefined || entry.joint !== undefined || !entry.state)) {
+        const from = entry.from ?? 'keeper';
+        const source = isChainDirection(from) ? `out of sight (${from})` : name(from);
+        const part = entry.joint === 'neck' ? 'neck' : 'hands';
+        const how = entry.reach === false ? 'already there' : 'reaching out link by link';
+        const state = entry.state && entry.state !== 'slack' ? `, ${entry.state}` : '';
+        return `Chains of purple light from ${source} to ${name(entry.chains)}'s ${part}, ${how}${state}.`;
+    }
+    const words = { slack: 'goes slack', taut: 'pulls taut and bites', loosened: 'goes slack by one link' } as const;
+    const state = entry.state ?? 'slack';
+    return `${who[0].toUpperCase()}${who.slice(1)} ${words[state]}.`;
 }
 
 /** A `{ silhouette }` (`keeper-memory.ts`) as the stage direction a reader sees. */
