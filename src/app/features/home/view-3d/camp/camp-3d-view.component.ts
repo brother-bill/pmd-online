@@ -45,7 +45,6 @@ import { keyName } from '../../../../shared/lib/controls-labels/controls-labels'
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { PANEL_DECORATE, PANEL_TO_2D, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
-import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { CAMP_3D } from '../../config/camp-3d.config';
@@ -145,8 +144,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_DOWN,
     INPUT_ACTIONS.HOME_RIGHT,
 ];
-
-let decorateReasonIds = 0;
 
 /**
  * The camp's 3D view (ticket #3303, B3D-10): the outdoor plot drawn by
@@ -253,7 +250,7 @@ let decorateReasonIds = 0;
      *   it is the one-row panel: the five camera icons, then Decorate and "2D
      *   view" as icons too (`view3dHudTools`), which the dock then leaves out
      *   (`View3dHudPanelService`); a refused Decorate is described by its
-     *   reason, the sr-only line beside it. Editing on touch, the turns behind
+     *   reason, an sr-only line the toolbar draws. Editing on touch, the turns behind
      *   their fold toggle; editing in a narrow window, the camera's five icons
      *   in the row; a desktop, the full strip.
      *
@@ -295,12 +292,8 @@ let decorateReasonIds = 0;
         <div class="stage-corner" [class.touch]="touchDevice()" [class.row]="phoneRow()">
             <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
                 [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phoneRow()"
-                [scrollBackLabel]="t('scroll_strip.back')" [scrollOnLabel]="t('scroll_strip.on')"
                 [collapsible]="touchEditing()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
                 [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
-            @if (touchPanel() && decorateReason(); as reason) {
-                <span class="sr-only" [id]="decorateReasonId">{{ reason }}</span>
-            }
             @if (touchDevice()) {
                 <app-view-3d-pinch-hint />
             }
@@ -587,12 +580,6 @@ export class Camp3dViewComponent implements OnInit {
         return panel ? [...camera, ...this.panelHudTools()] : camera;
     });
 
-    /** Why Decorate does not open here, for the refused icon's description; empty where it opens. */
-    protected readonly decorateReason = computed(() => {
-        const entry = this.editor.entry();
-        return entry.kind === 'blocked' ? this.t(DECORATE_BLOCK_KEYS[entry.block], { team: this.editor.plotTarget()?.hostName ?? '' }) : '';
-    });
-    protected readonly decorateReasonId = `camp3d-decorate-reason-${++decorateReasonIds}`;
 
     /**
      * Decorate (where the house editor's entry shows it at all: refused,
@@ -603,9 +590,9 @@ export class Camp3dViewComponent implements OnInit {
     private panelHudTools(): View3dCameraTool[] {
         return view3dHudTools({
             residents: false,
-            decorate: this.editor.entry().kind,
-            decorateReasonId: this.decorateReasonId,
-            name: key => this.t(key),
+            decorate: this.editor.entry(),
+            team: this.editor.plotTarget()?.hostName ?? '',
+            name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
                 return key ? ariaKeyShortcut(key) : null;

@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
-import { afterEach, describe, expect, it } from 'vitest';
+import { TranslationService } from '@singularity/ngx-utils';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { APP_ROOT } from '../../../../../testing/ui-font-metrics';
 import { VIEW_3D_PHONE_ROW, View3dCameraToolsComponent, view3dPhoneRowSize, view3dToolSegments, type View3dCameraTool } from './view-3d-camera-tools.component';
@@ -38,6 +39,8 @@ function render(collapsible: boolean) {
 }
 
 describe('View3dCameraToolsComponent', () => {
+    // No pack loaded: every key comes back as itself, and the strip's arrows keep their own words.
+    beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }] }));
     afterEach(() => {
         document.body.replaceChildren();
         TestBed.resetTestingModule();
@@ -193,6 +196,15 @@ describe('View3dCameraToolsComponent', () => {
                 button.focus();
                 expect(document.activeElement).toBe(button);
             }
+        });
+
+        it('draws a refused button\'s reason itself, an sr-only line it is described by', () => {
+            const tools = PANEL.map(tool => (tool.command === 'decorate' ? { ...tool, describedBy: null, reason: 'There is no room in a tent.' } : tool));
+            const { buttons } = renderPanel(tools);
+            const decorate = buttons().find(button => button.dataset['command'] === 'decorate')!;
+            const line = document.getElementById(decorate.getAttribute('aria-describedby')!)!;
+            expect(line.textContent).toBe('There is no room in a tent.');
+            expect(line.classList).toContain('sr-only');
         });
 
         it('a refused button stays pressable and focusable: aria-disabled, described by its reason, and the press still reaches the host', () => {

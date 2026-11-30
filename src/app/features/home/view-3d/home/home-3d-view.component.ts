@@ -42,7 +42,6 @@ import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../.
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../../../shared/config/home/home-style.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -126,8 +125,6 @@ function ariaKey(token: string): string {
         .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
         .join('+');
 }
-
-let decorateReasonIds = 0;
 
 /** A chat line floated over its speaker, split into runs for the ink rule. */
 interface ChatChip {
@@ -224,11 +221,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
     host: { '[class.walk-view]': 'walk()' },
     template: `
         <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-            [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phone()"
-            [scrollBackLabel]="t('scroll_strip.back')" [scrollOnLabel]="t('scroll_strip.on')" />
-        @if (holdsHud() && decorateReason(); as reason) {
-            <span class="sr-only" [id]="decorateReasonId">{{ reason }}</span>
-        }
+            [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phone()" />
         <div class="stage">
             <canvas
                 #canvas
@@ -443,12 +436,6 @@ export class Home3dViewComponent {
     private readonly hudPanel = inject(View3dHudPanelService);
     /** Walking on a phone: the row holds the house's HUD buttons, and the dock leaves its own out. */
     protected readonly holdsHud = computed(() => this.walk() && this.phone());
-    /** Why Decorate does not open here, for the refused icon's description (an sr-only line beside the row); empty where it opens. */
-    protected readonly decorateReason = computed(() => {
-        const entry = this.editor.entry();
-        return entry.kind === 'blocked' ? this.t(DECORATE_BLOCK_KEYS[entry.block], { team: this.editor.plotTarget()?.hostName ?? '' }) : '';
-    });
-    protected readonly decorateReasonId = `home3d-decorate-reason-${++decorateReasonIds}`;
     /**
      * The camera buttons, named, with the key each stands for (the camp's
      * strip, `View3dCameraToolsComponent`): Recenter with its words on a
@@ -473,9 +460,9 @@ export class Home3dViewComponent {
         return [...camera, ...view3dHudTools({
             // A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there.
             residents: this.editor.insideHouse() && !this.editor.plotTarget(),
-            decorate: this.editor.entry().kind,
-            decorateReasonId: this.decorateReasonId,
-            name: key => this.t(key),
+            decorate: this.editor.entry(),
+            team: this.editor.plotTarget()?.hostName ?? '',
+            name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
                 return key ? ariaKey(key) : null;

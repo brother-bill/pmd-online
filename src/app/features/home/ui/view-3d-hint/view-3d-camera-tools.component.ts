@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, type LibIconName } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 
 let nextToolsId = 0;
 
@@ -22,6 +23,11 @@ export interface View3dCameraTool {
     readonly refused?: boolean;
     /** The id of the line that says why it is refused, for `aria-describedby`. */
     readonly describedBy?: string | null;
+    /**
+     * Why it is refused, in words: the toolbar draws it as an sr-only line
+     * and describes the button by it, so a host needs no line of its own.
+     */
+    readonly reason?: string | null;
     /**
      * The name of the control this button is one half of ("Zoom"): on the
      * phone row, neighbors with the same name share one frame, a named
@@ -154,7 +160,7 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
                 [attr.title]="tool.name"
                 [attr.aria-keyshortcuts]="tool.shortcut || null"
                 [attr.aria-disabled]="tool.refused ? 'true' : null"
-                [attr.aria-describedby]="tool.refused ? (tool.describedBy || null) : null"
+                [attr.aria-describedby]="tool.refused ? (tool.reason ? reasonId(tool) : (tool.describedBy || null)) : null"
                 (click)="pressed.emit(tool.command)">
                 <lib-icon [name]="tool.icon" />
                 @if (tool.labelled && !panel()) {
@@ -196,6 +202,11 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
                 <ng-container *ngTemplateOutlet="toolButton; context: { $implicit: tool }" />
             }
             </div>
+        }
+        @for (tool of tools(); track tool.command) {
+            @if (tool.refused && tool.reason) {
+                <span class="sr-only" [id]="reasonId(tool)">{{ tool.reason }}</span>
+            }
         }
     `,
     styles: [`
@@ -271,9 +282,10 @@ export class View3dCameraToolsComponent {
     readonly toggleLabel = input('');
     /** The phone row: icons alone, one row of 44 px boxes that scrolls sideways when it does not fit. */
     readonly panel = input(false);
+    private readonly trans = inject(TranslationService, { optional: true });
     /** The phone row's paging arrows' tooltips (the arrows are hidden from assistive tech: focus already scrolls the row). */
-    readonly scrollBackLabel = input('Scroll back');
-    readonly scrollOnLabel = input('Scroll on');
+    readonly scrollBackLabel = input(this.word('scroll_strip.back', 'Scroll back'));
+    readonly scrollOnLabel = input(this.word('scroll_strip.on', 'Scroll on'));
     /** The phone row's runs: zoom in and out as one. */
     protected readonly segments = computed(() => view3dToolSegments(this.tools()));
     /** Folded to the toggle alone; only read while `collapsible`. */
@@ -282,4 +294,15 @@ export class View3dCameraToolsComponent {
     protected readonly toolsId = `view3d-tools-${nextToolsId++}`;
     /** A button's command, once per press. */
     readonly pressed = output<string>();
+
+    /** The id of a refused button's reason line. */
+    protected reasonId(tool: View3dCameraTool): string {
+        return `${this.toolsId}-${tool.command}-why`;
+    }
+
+    /** The pack's words for `key`, or the strip's own where no pack is loaded. */
+    private word(key: string, fallback: string): string {
+        const value = this.trans?.instant(key);
+        return typeof value === 'string' && value !== key ? value : fallback;
+    }
 }
