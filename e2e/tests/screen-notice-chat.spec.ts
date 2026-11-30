@@ -113,6 +113,9 @@ test('the step-down notice never sits under or over the open chat', async ({ gam
     // composer has focus, so its own Escape is first to close the chat.
     await page.keyboard.press('Escape');
     await expect(chat).toBeHidden();
+    // Closing hands focus back to the game a task later; until then the
+    // composer still has it, and Escape in a text field is the field's.
+    await expect(page.locator('.talk-input')).not.toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-screen-notice]')).toHaveCount(0);
     await expect(page.locator('app-screen-notice [role="status"]')).toHaveText('');
