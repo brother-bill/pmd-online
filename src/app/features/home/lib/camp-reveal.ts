@@ -33,12 +33,14 @@ export const CAMP_REVEAL = {
         'leader',
         // The Cliff's cloud sea: the fall never reads as ending on bare ground.
         'clouds',
-        // Every program the scene holds by then, compiled off the main thread where the GPU can.
+        // What the first frame draws (its lens on the leader), compiled and linked first where the
+        // context links off the main thread (KHR_parallel_shader_compile); nothing ahead elsewhere.
         'programs',
     ],
     /** Asked for only once the first frame is drawn, in this order. */
     deferred: [
-        // Every program again, the forest beyond the frame's edges among them: a zoom or a turn compiles nothing.
+        // The rest of what is drawn, one program a drawn frame, where the context links off the main
+        // thread; on every context, what a zoom or a turn is about to draw goes first.
         'programs',
         // The blade lawn and its ground cover: built, compiled, then grown in from the leader outwards.
         'lawn',
