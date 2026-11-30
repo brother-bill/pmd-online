@@ -775,39 +775,6 @@ describe('Camp3dScene — the staged reveal', () => {
         scene.dispose();
     });
 
-    it('after the reveal, hands the drawn materials\' pictures to the GPU one a drawn frame, never a hidden one\'s', async () => {
-        const { scene, three } = build({ staged: true, graphics: graphicsForQuality('light') });
-        compiles(scene);
-        const renderer = (scene as unknown as { renderer: THREE.WebGLRenderer }).renderer;
-        const initTexture = vi.fn<(texture: THREE.Texture) => void>();
-        renderer.initTexture = initTexture;
-        const picture = (name: string) => {
-            const texture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-            texture.name = name;
-            texture.needsUpdate = true;
-            return texture;
-        };
-        const shown = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: picture('shown') }));
-        const hidden = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: picture('hidden') }));
-        hidden.visible = false;
-        three.add(shown, hidden);
-        await runStaged(scene, 2);
-        await scene.revealReady(60_000);
-        openDeferred(scene);
-        await settle();
-        await settle();
-        expect(initTexture).not.toHaveBeenCalled();
-        let frame = 10;
-        for (let n = 0; n < 400 && !initTexture.mock.calls.some(([t]) => t.name === 'shown'); n++) {
-            const before = initTexture.mock.calls.length;
-            tick!(16 * frame++);
-            expect(initTexture.mock.calls.length - before).toBeLessThanOrEqual(1);
-        }
-        expect(initTexture.mock.calls.some(([t]) => t.name === 'shown')).toBe(true);
-        expect(initTexture.mock.calls.some(([t]) => t.name === 'hidden')).toBe(false);
-        scene.dispose();
-    });
-
     it('grows the lawn in from the leader outwards, nearer first, and whole once the ring has passed', async () => {
         const { scene } = build({ staged: true, graphics: graphicsForQuality('full'), reducedMotion: false });
         compiles(scene);

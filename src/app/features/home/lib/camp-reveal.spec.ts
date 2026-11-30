@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CAMP_REVEAL, campGrowRadius, campGrowShare, CampRevealGate, settledWithin } from './camp-reveal';
+import { CAMP_3D } from '../config/camp-3d.config';
+import { CAMP_REVEAL, campGrowRadius, campGrowShare, CampLawnGrow, CampRevealGate, settledWithin } from './camp-reveal';
 
 describe('CAMP_REVEAL: what the first frame waits for, and what streams in after it (owner 2026-11-30)', () => {
     it('waits for what the player stands on, walks into and is lit by, and the leader', () => {
@@ -66,6 +67,66 @@ describe('CampRevealGate', () => {
         const gate = new CampRevealGate(true);
         expect(gate.isOpen).toBe(true);
         await expect(gate.opened).resolves.toBeUndefined();
+    });
+
+    it('opens once the reveal has been on screen for its drawn frames and its ms, both, never before', () => {
+        const { afterFrames, afterMs } = CAMP_3D.reveal;
+        const gate = new CampRevealGate();
+        gate.drawn(100, 1e6);
+        expect(gate.isOpen).toBe(false);
+        gate.shown(10, 1000);
+        // A second word changes nothing: the first one's clock stands.
+        gate.shown(50, 5000);
+        gate.drawn(10 + afterFrames - 1, 1000 + afterMs);
+        expect(gate.isOpen).toBe(false);
+        gate.drawn(10 + afterFrames, 1000 + afterMs - 1);
+        expect(gate.isOpen).toBe(false);
+        gate.drawn(10 + afterFrames, 1000 + afterMs);
+        expect(gate.isOpen).toBe(true);
+    });
+
+    it('opens at its backstop whatever the reveal is doing, and not once let go of', () => {
+        vi.useFakeTimers();
+        try {
+            const gate = new CampRevealGate();
+            gate.backstop();
+            gate.backstop();
+            vi.advanceTimersByTime(CAMP_3D.reveal.openMs - 1);
+            expect(gate.isOpen).toBe(false);
+            vi.advanceTimersByTime(1);
+            expect(gate.isOpen).toBe(true);
+            const gone = new CampRevealGate();
+            gone.backstop();
+            gone.dispose();
+            vi.advanceTimersByTime(CAMP_3D.reveal.openMs);
+            expect(gone.isOpen).toBe(false);
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
+describe('CampLawnGrow', () => {
+    it('starts on its first draw, travels out to its reach, then is over', () => {
+        const grow = new CampLawnGrow();
+        expect([grow.growing, grow.step(0, false)]).toEqual([false, null]);
+        grow.begin(40);
+        expect(grow.growing).toBe(true);
+        // The first draw is the grow's start, whenever it falls.
+        expect(grow.step(5000, false)).toBe(0);
+        const half = grow.step(5000 + CAMP_3D.reveal.growMs / 2, false)!;
+        expect(half).toBeGreaterThan(20);
+        expect(half).toBeLessThan(40);
+        expect(grow.step(5000 + CAMP_3D.reveal.growMs, false)).toBeNull();
+        expect(grow.growing).toBe(false);
+    });
+
+    it('under reduced motion is over at once, whole', () => {
+        const grow = new CampLawnGrow();
+        grow.begin(40);
+        expect(grow.step(0, true)).toBeNull();
+        expect(grow.growing).toBe(false);
     });
 });
 

@@ -319,11 +319,11 @@ function defaultLoadImage(url: string): Promise<SheetImage> {
     });
 }
 
-function defaultReadPixels(image: SheetImage, rect: FrameRect): RgbaBlock | null {
+function defaultReadPixels(image: SheetImage, rect: FrameRect, settings?: CanvasRenderingContext2DSettings): RgbaBlock | null {
     const canvas = document.createElement('canvas');
     canvas.width = rect.w;
     canvas.height = rect.h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', settings);
     if (!ctx) return null;
     ctx.drawImage(image as CanvasImageSource, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
     return { data: ctx.getImageData(0, 0, rect.w, rect.h).data, w: rect.w, h: rect.h };
@@ -340,12 +340,4 @@ function defaultReadPixels(image: SheetImage, rect: FrameRect): RgbaBlock | null
  * (`home-3d-chunk.spec.ts`), and an export nothing there imports is left out
  * of that chunk.
  */
-export function readPixelsOnCpu(image: SheetImage, rect: FrameRect): RgbaBlock | null {
-    const canvas = document.createElement('canvas');
-    canvas.width = rect.w;
-    canvas.height = rect.h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(image as CanvasImageSource, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
-    return { data: ctx.getImageData(0, 0, rect.w, rect.h).data, w: rect.w, h: rect.h };
-}
+export const readPixelsOnCpu = (image: SheetImage, rect: FrameRect): RgbaBlock | null => defaultReadPixels(image, rect, { willReadFrequently: true });

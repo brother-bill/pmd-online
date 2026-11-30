@@ -3,8 +3,8 @@ import type * as THREE from 'three';
 /*
  * When the camp asks the GPU for its programs (2026-11-30, the operator's
  * review of the staged reveal). No three.js values: the scene hands in what
- * talks to its renderer, and this keeps the order. Outside the folders the
- * camp chunk's cap measures (`camp-3d-chunk.spec.ts`), as `camp-reveal.ts`.
+ * talks to its renderer, and this keeps the order. It holds three's types,
+ * so it lives with the lazy camp view (#2085), inside the camp chunk's cap.
  *
  * - **Ahead of a frame only where the context links off the main thread**
  *   (KHR_parallel_shader_compile, `CampCompileGpu.parallel`). Without it a
@@ -57,8 +57,13 @@ export class CampCompileQueue {
      * not already given to another arrival; else at once.
      */
     arrive(object: THREE.Object3D, live: () => boolean = () => true): Promise<void> {
-        if (this.gpu.parallel()) return this.ahead([object], true, live);
+        if (this.parallel) return this.ahead([object], true, live);
         return this.spread() ? new Promise<void>(resolve => this.slots.push(resolve)) : Promise.resolve();
+    }
+
+    /** What is left to ask for, in order: for a spec. */
+    get queued(): readonly THREE.Object3D[] {
+        return this.pending;
     }
 
     /** Has every material `object` draws with a program asked for yet? */
@@ -66,9 +71,9 @@ export class CampCompileQueue {
         return materialsOf(object).every(material => !!this.gpu.program(material));
     }
 
-    /** What is left to ask for, in order: for a spec and the probe. */
-    get queued(): readonly THREE.Object3D[] {
-        return this.pending;
+    /** Can this context link a program off the main thread (`CampCompileGpu.parallel`)? */
+    get parallel(): boolean {
+        return this.gpu.parallel();
     }
 
     /**
@@ -79,7 +84,7 @@ export class CampCompileQueue {
      * Never rejects.
      */
     ahead(objects: readonly THREE.Object3D[], whole = false, live: () => boolean = () => true): Promise<void> {
-        if (!this.gpu.parallel()) return Promise.resolve();
+        if (!this.parallel) return Promise.resolve();
         const waiting = [...this.gpu.compile(objects, whole)];
         return new Promise<void>(resolve => {
             const until = performance.now() + this.limitMs;
@@ -106,7 +111,7 @@ export class CampCompileQueue {
 
     /** After the reveal: the rest of what is drawn, behind anything already queued. Only where the context links off the main thread. */
     queue(objects: readonly THREE.Object3D[]): void {
-        if (!this.gpu.parallel()) return;
+        if (!this.parallel) return;
         const fresh = this.unasked(objects).filter(object => !this.pending.includes(object));
         this.pending = [...this.pending, ...fresh];
     }
@@ -126,41 +131,5 @@ export class CampCompileQueue {
             this.gpu.compile([next], false);
             return;
         }
-    }
-}
-
-/**
- * The pictures the drawn materials hold, handed to the GPU one a drawn frame
- * after the reveal (the scene's `initTexture`): three uploads a texture the
- * first time something drawn samples it, so the pond's maps waited for the
- * first zoom out. A hidden variant's are never queued, and an image still
- * loading uploads on its own when it lands.
- */
-export class CampUploadQueue {
-    private pending: THREE.Texture[] = [];
-
-    /** Queue every picture `root`'s drawn materials hold (`traverseVisible`): their maps and their shader uniforms. */
-    collect(root: THREE.Object3D): void {
-        const seen = new Set<THREE.Texture>(this.pending);
-        const take = (value: unknown) => {
-            const texture = value as (THREE.Texture & { isRenderTargetTexture?: boolean }) | null;
-            if (!texture?.isTexture || seen.has(texture) || texture.isRenderTargetTexture) return;
-            seen.add(texture);
-            this.pending.push(texture);
-        };
-        root.traverseVisible(object => {
-            const material = (object as THREE.Mesh).material;
-            for (const m of Array.isArray(material) ? material : material ? [material] : []) {
-                for (const value of Object.values(m)) take(value);
-                for (const uniform of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) take(uniform?.value);
-            }
-        });
-    }
-
-    /** One queued picture to `upload`, if its image is in. */
-    next(upload: (texture: THREE.Texture) => void): void {
-        const texture = this.pending.pop();
-        const image = texture?.image as { complete?: boolean } | null | undefined;
-        if (texture && texture.version > 0 && image && image.complete !== false) upload(texture);
     }
 }

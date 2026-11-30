@@ -13,6 +13,8 @@
  * second is asked for, built or shown only once the reveal is drawn.
  */
 
+import { CAMP_3D } from '../config/camp-3d.config';
+
 /**
  * The two halves of a camp's arrival, by what the player stands on, walks
  * into or is lit by (the first frame waits for it) and what is set dressing
@@ -65,14 +67,25 @@ export function settledWithin(promise: Promise<unknown>, ms: number): Promise<bo
 }
 
 /**
- * A gate opened once: `opened` resolves at the first `open()`, and never
- * before. Built open (`open` true) it has already resolved: a scene built
- * unstaged (a spec's, the default) asks for everything at once, as before.
+ * The gate the deferred half waits on (`CAMP_REVEAL.deferred`), opened once:
+ * `opened` resolves at the first `open()`, and never before. Built open
+ * (`open` true) it has already resolved: a scene built unstaged (a spec's,
+ * the default) asks for everything at once, as before.
+ *
+ * It also keeps the scene's clock for it (`CAMP_3D.reveal`): told the
+ * reveal is on screen (`shown`), it opens `afterFrames` drawn frames and
+ * `afterMs` later (`drawn`), so what the deferred half builds never lands
+ * under the curtain's fade; and its backstop (`backstop`, `openMs`) opens it
+ * whatever the reveal is doing.
  */
 export class CampRevealGate {
     readonly opened: Promise<void>;
     private release: () => void = () => undefined;
     private done: boolean;
+    /** The drawn frame, and the ms on the draw clock, from which `drawn` opens; null until `shown`. */
+    private atFrame: number | null = null;
+    private atMs = 0;
+    private timer: ReturnType<typeof setTimeout> | null = null;
 
     constructor(open = false) {
         this.done = open;
@@ -86,7 +99,61 @@ export class CampRevealGate {
     open(): void {
         if (this.done) return;
         this.done = true;
+        this.dispose();
         this.release();
+    }
+
+    /** Open `CAMP_3D.reveal.openMs` from now at the latest. Once. */
+    backstop(): void {
+        if (!this.done) this.timer ??= setTimeout(() => this.open(), CAMP_3D.reveal.openMs);
+    }
+
+    /** The reveal is on screen as of drawn frame `frame`, at `nowMs`: open after `afterFrames` more and `afterMs`. Once. */
+    shown(frame: number, nowMs: number): void {
+        if (this.done || this.atFrame !== null) return;
+        this.atFrame = frame + CAMP_3D.reveal.afterFrames;
+        this.atMs = nowMs + CAMP_3D.reveal.afterMs;
+    }
+
+    /** Frame `frame` was drawn at `nowMs`: open if the reveal has been on screen long enough. */
+    drawn(frame: number, nowMs: number): void {
+        if (this.atFrame !== null && frame >= this.atFrame && nowMs >= this.atMs) this.open();
+    }
+
+    /** Let go of the backstop (the scene went). */
+    dispose(): void {
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = null;
+    }
+}
+
+/**
+ * The lawn's grow clock (`CAMP_3D.reveal.growMs`): begun when the lawn lands,
+ * started on its first draw, and over once the ring has passed every plant
+ * (`campGrowRadius`). Reduced motion ends it at once, whole.
+ */
+export class CampLawnGrow {
+    /** When the grow began (ms, the draw clock), -1 until its first draw; null while nothing grows. */
+    private from: number | null = null;
+    private reach = 0;
+
+    get growing(): boolean {
+        return this.from !== null;
+    }
+
+    /** The lawn landed: grow out to `reach` world units, from the next draw. */
+    begin(reach: number): void {
+        this.reach = reach;
+        this.from = -1;
+    }
+
+    /** How far the lawn has grown at `nowMs`, or null: whole, and the grow is over. */
+    step(nowMs: number, reducedMotion: boolean): number | null {
+        if (this.from === null) return null;
+        if (this.from < 0) this.from = nowMs;
+        const radius = reducedMotion ? null : campGrowRadius(nowMs - this.from, CAMP_3D.reveal.growMs, this.reach);
+        if (radius === null) this.from = null;
+        return radius;
     }
 }
 

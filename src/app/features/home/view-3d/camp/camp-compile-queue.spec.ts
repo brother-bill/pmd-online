@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CampCompileQueue, CampUploadQueue, type CampCompileGpu } from './camp-compile-queue';
+import { CampCompileQueue, type CampCompileGpu } from './camp-compile-queue';
 
 /** A fake GPU: a material has a program once compiled, linked once `link` says so. */
 function gpu(parallel: boolean) {
@@ -111,31 +111,5 @@ describe('CampCompileQueue', () => {
         gone.removeFromParent();
         queue.step();
         expect(fake.compile).toHaveBeenCalledExactlyOnceWith([pond], false);
-    });
-});
-
-describe('CampUploadQueue', () => {
-    it('hands one drawn picture a step to the GPU, never a hidden one\'s or one still loading', () => {
-        const texture = (name: string, image: unknown = { complete: true }) => {
-            const t = new THREE.Texture(image as HTMLImageElement);
-            t.name = name;
-            t.needsUpdate = true;
-            return t;
-        };
-        const root = new THREE.Scene();
-        const shown = mesh(new THREE.MeshBasicMaterial({ map: texture('shown') }));
-        const loading = mesh(new THREE.MeshBasicMaterial({ map: texture('loading', { complete: false }) }));
-        const hidden = mesh(new THREE.MeshBasicMaterial({ map: texture('hidden') }));
-        hidden.visible = false;
-        root.add(shown, loading, hidden);
-        const queue = new CampUploadQueue();
-        queue.collect(root);
-        const upload = vi.fn<(t: THREE.Texture) => void>();
-        for (let n = 0; n < 4; n++) {
-            const before = upload.mock.calls.length;
-            queue.next(upload);
-            expect(upload.mock.calls.length - before).toBeLessThanOrEqual(1);
-        }
-        expect(upload.mock.calls.map(([t]) => t.name)).toEqual(['shown']);
     });
 });
