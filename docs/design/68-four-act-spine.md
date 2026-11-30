@@ -154,7 +154,7 @@ other well from where they are, which is the thesis at its most ordinary.
 
 | Act | The pair | How it ends |
 |---|---|---|
-| 1 | **The Kecleon brothers** (the green and purple shops, already in the square): they fell out over how to run the family shop and split it in two. Played for laughs in Act 1. | Act 2: a board notice and a small scene. Neither will cross the square first; the team carries a message both ways. They do not merge the shops. Green Kecleon starts stocking one item "my brother is better at" and sends customers over. |
+| 1 | **The Kecleon brothers** (the green and purple counters, side by side in one stall in the square): they fell out over how to run the family shop and split it in two, down the middle of the same stall. Played for laughs in Act 1. | Act 2: a board notice and a small scene. Neither will speak first, a tail's length apart; the team carries a message both ways. They do not merge the shops. Green Kecleon starts stocking one item "my brother is better at" and sends customers over. |
 | 2 | **Lanturn and Ampharos**, who kept the guild's first lamp together, once, and were mates. They separated years ago; Ampharos runs the guild, Lanturn the lighthouse, and Ampharos "writes letters instead of visiting." | Act 2 epilogue: Ampharos visits Saltlight. They do not get back together. Ampharos lights the lighthouse with Lanturn for one night, says thank you for the years, and goes home. The lighthouse stays lit after that. |
 | 2 | **Kyogre and Groudon** as an old, loud separation: two who shared a shore and now only argue. | Rayquaza does not make them make up. "Live apart if you must. Stop drowning the sand to make a point." They agree to a shore, which is a border, not a reunion. |
 | 3 | **Team Alakazam**: Charizard and Alakazam disagree about the map to the Silent Chasm (Charizard: "Not you. Send someone else."). Charizard leaves the team before the loss. | After Alakazam is Silenced, Charizard does not come back to the team; Tyranitar does. Charizard's last *words* are a letter on the board, kind and unfixable (doc 70 §10.1); its last *sight* is at a distance at the return, a tail flame on the far ridge that does not come closer (doc 71 A4-6c). |
@@ -1011,7 +1011,7 @@ gets woven in.
 | Day | Scene (the square, first visit that day) | What it plants |
 |---|---|---|
 | 1 | A2-0c, "A star that yawned" (§2.2). | "You smell like a wish." |
-| 2 | **Kecleon's wish.** Green Kecleon wishes his brother's shop would close. Jirachi: "_Fwaah._ No. That's a mean one. Try again." Kecleon, after a long time: "…I wish he'd come for dinner." Jirachi: "Too big. Doors that size, you open yourself." Opens the Kecleon brothers' arc (§1, second mirror). | Jirachi refuses big wishes, and says why. |
+| 2 | **Kecleon's wish.** Green Kecleon wishes his brother's half of the stall would close. Jirachi: "_Fwaah._ No. That's a mean one. Try again." Kecleon, after a long time: "…I wish he'd come for dinner." Jirachi: "Too big. Doors that size, you open yourself." Opens the Kecleon brothers' arc (§1, second mirror). | Jirachi refuses big wishes, and says why. |
 | 3 | **Chime and the star.** Chime leaves the party post for a minute to see the famous star. Jirachi wakes, looks at Chime, pulls a face, and goes back to sleep without a word. Chime laughs it off. | The first clue that a child can see what grown-ups can't (§1.1). |
 | 4 | **The Lantern Festival** (A2-4b, below), the evening of day 4. | The blank lantern. |
 | 5 | **Whiscash's wish.** Whiscash wishes to remember the name of a friend from his youth. Jirachi gives him the first letter only. "The rest is yours. You'll get there." Whiscash spends the day muttering names that start with M. | Memory can come back, a piece at a time. |
@@ -1183,8 +1183,8 @@ lengthened the scene, §2.7b);
   All of them. Even the loud ones." Lanturn: "…Write me a letter about it."
   The lighthouse burns all night for the first time, and every night after.
 - **The Kecleon brothers' dinner**, if the team carried both messages
-  (board quest): one table, two shops, no apology. Green Kecleon sends a
-  customer across the square.
+  (board quest): one table, two counters, no apology. Green Kecleon sends a
+  customer one counter over.
 - Persian files the Old Well's water rights under W.
 
 ### §2.7a As built: the lines Movements 3 to 5 speak (2026-11-03)
@@ -1559,9 +1559,9 @@ to the voice sheets. The Kecleon dinner pays off Jirachi's day 2.
 - `act2.epilogue.dinner.kecleon.3`: You still overthink the TMs.
 - `act2.epilogue.dinner.kecleon.4`: A TM? Go to my brother. He's better at those. …Better.
 - `act2.epilogue.dinner.meal.1`: They eat. They argue about Oran Berries for the whole meal, quietly, which the square has never heard before.
-- `act2.epilogue.dinner.morning.1`: Next morning, both shops open. A customer asks the green Kecleon for a TM, and he points across the square, out loud.
-- `act2.epilogue.dinner.open.1`: Dusk in the square. Between the two shops, where the queue usually forms, somebody has put out one table and two chairs.
-- `act2.epilogue.dinner.partner.1`: (watching the two shops) Jirachi was right. Doors that size, you open yourself.
+- `act2.epilogue.dinner.morning.1`: Next morning, both counters open. A customer asks the green Kecleon for a TM, and he points one counter over, out loud.
+- `act2.epilogue.dinner.open.1`: Dusk in the square. In front of the brothers' stall, where the queue usually forms, somebody has put out one table and two chairs.
+- `act2.epilogue.dinner.partner.1`: (watching the two counters) Jirachi was right. Doors that size, you open yourself.
 - `act2.epilogue.dinner.persian.1`: And the Old Well's water rights. Filed under W. …Yes. I thought of that myself.
 - `act2.epilogue.dinner.tmshop.1`: A table is a decision. I'm sitting down. That is not an apology.
 - `act2.epilogue.dinner.tmshop.2`: You still undersell the berries.
@@ -1584,7 +1584,7 @@ to the voice sheets. The Kecleon dinner pays off Jirachi's day 2.
 *The epilogue on the Story page, and the square's nudge*
 
 - `campaign.act2-epilogue.name`: The Toll: Epilogue
-- `campaign.act2-epilogue.blurb`: After the well, the town gets on with things. Two shops, one table, one lighthouse.
+- `campaign.act2-epilogue.blurb`: After the well, the town gets on with things. Two counters, one table, one lighthouse.
 - `campaign.nudge.saltlight-epilogue`: Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.
 
 ### §2.7b The owner's Act 2 dialogue notes (#5072 R46 to R52, 2026-11-29)

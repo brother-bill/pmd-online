@@ -667,6 +667,26 @@ describe('story box key terms (#5072 R32)', () => {
         }
     });
 
+    it('draws the buyer in --pmd-buyer, double underlined: apart from a key term without color too (owner 2026-11-29)', () => {
+        const buyer = rule('.buyer-term');
+        expect(buyer).toMatch(/color: var\(--pmd-buyer\);/);
+        expect(buyer).toMatch(/text-decoration: underline double;/);
+        expect(buyer).not.toMatch(/font-weight/);
+        expect(rule('.key-term')).not.toMatch(/double/);
+        expect(BOX).toContain('<mark class="buyer-term">{{ part.text }}</mark>');
+        expect(token('pmd-buyer').toLowerCase()).not.toBe(token('pmd-key-term').toLowerCase());
+    });
+
+    it('holds --pmd-buyer to 4.5:1 on the box panel over a white and a black scene', () => {
+        const fill = /--pmd-dialog-frame-bg: rgba\(([^)]+)\);/.exec(rule('.story-box'))?.[1].split(',').map(Number);
+        expect(fill, 'the story box names its panel fill').toHaveLength(4);
+        const [r, g, b, a] = fill!;
+        for (const scene of [0, 255]) {
+            const panel = [r, g, b].map(channel => channel * a + scene * (1 - a)) as Rgb;
+            expect(contrast(rgb(token('pmd-buyer')), panel), `over a scene of ${scene}`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
     it('keeps a newline on the typed line and its sizer', () => {
         expect(rule('.story-line')).toMatch(/white-space: pre-line;/);
         expect(BOX).toMatch(/<p class="story-line">/);

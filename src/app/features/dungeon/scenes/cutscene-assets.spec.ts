@@ -118,6 +118,51 @@ describe('KeeperStage.stagePresent', () => {
     });
 });
 
+describe('KeeperStage: a silhouette cast member (the buyer\'s shadow, owner 2026-11-29)', () => {
+    function shadowStage() {
+        const sprite = { x: 100, y: 80, active: true, setTint: vi.fn().mockReturnThis(), setAlpha: vi.fn().mockReturnThis() };
+        const shadow = { x: 100, setVisible: vi.fn().mockReturnThis() };
+        const actor = { sprite, shadow, destroy: vi.fn() };
+        const tweens = { add: vi.fn((config: { onComplete?: () => void }) => config.onComplete?.()) };
+        const rumble = vi.fn();
+        const ctx = {
+            bossTile: { x: 5, y: 5 },
+            spawn: vi.fn(async () => actor),
+            isActive: () => true,
+            reducedMotion: () => false,
+            scene: { tweens },
+            director: { rumble },
+        } as unknown as BossEncounterContext;
+        const spec = {
+            mood: 'calm', intro: [], challenge: [], outro: [],
+            cast: [{ id: 'shadow', species: 'Pecharunt', dexNo: 1025, offset: { x: 0, y: -1 }, silhouette: true }],
+        } as unknown as KeeperSceneSpec;
+        return { stage: new KeeperStage(ctx, spec), ctx, actor, sprite, shadow, tweens, rumble };
+    }
+
+    it('enters as its own sprite tinted black, faded in where it stands: no ground shadow, dash or rumble', async () => {
+        const { stage, ctx, sprite, shadow, tweens, rumble } = shadowStage();
+        await stage.enter('shadow');
+        expect(ctx.spawn).toHaveBeenCalledWith('Pecharunt', { x: 5, y: 4 });
+        expect(sprite.setTint).toHaveBeenCalledWith(0x000000);
+        expect(shadow.setVisible).toHaveBeenCalledWith(false);
+        expect(sprite.x).toBe(100);
+        expect(tweens.add).toHaveBeenCalledTimes(1);
+        expect(tweens.add.mock.calls[0][0]).toMatchObject({ targets: sprite, alpha: BALANCE.storySilhouette.alpha, duration: BALANCE.storySilhouette.fadeInMs });
+        expect(rumble).not.toHaveBeenCalled();
+        expect(stage.positionOf('shadow')).toEqual({ x: 100, y: 80 });
+    });
+
+    it('fades out on { leave } and is destroyed', async () => {
+        const { stage, actor, tweens } = shadowStage();
+        await stage.enter('shadow');
+        await stage.leave('shadow');
+        expect(tweens.add.mock.calls.at(-1)![0]).toMatchObject({ alpha: 0, duration: BALANCE.storySilhouette.fadeOutMs });
+        expect(actor.destroy).toHaveBeenCalledTimes(1);
+        expect(stage.positionOf('shadow')).toBeNull();
+    });
+});
+
 /** The scene's own entry points over a stand-in (`boss-spawn-lifecycle.spec.ts`'s pattern). */
 function sceneHarness(fields: Record<string, unknown>) {
     return Object.assign(Object.create(DungeonScene.prototype) as object, {

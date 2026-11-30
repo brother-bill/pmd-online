@@ -1,4 +1,4 @@
-import type { KeeperBeat, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import type { KeeperBeat, KeeperCastMember, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
 import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../story/scenes/summit-staging';
 
@@ -210,9 +210,26 @@ export const CHIME_VERDICT_OPTIONS = ['forgive', 'blame', 'silent'] as const;
  * the Northern Range line when that run had Chime along, the Sky Tower line
  * when that one did, and a line of its own when neither.
  */
+/**
+ * The buyer at the end of the chain (owner 2026-11-29, report §6 change 3):
+ * a peach-shaped shadow a tile above Chime (the arena's top row), in the dark over the bell,
+ * shown as Chime is drawn up and gone with the giggle. Pecharunt's own
+ * sprite tinted black (`KeeperCastMember.silhouette`), so the shape is the
+ * one the team meets at the bottom of the Chasm. It never speaks.
+ */
+export const BUYER_SHADOW_CAST: KeeperCastMember = {
+    id: 'shadow',
+    species: 'Pecharunt',
+    dexNo: 1025,
+    name: 'A peach-shaped shadow',
+    offset: { x: 0, y: -1 },
+    silhouette: true,
+};
+
 export const CHIME_BELL: KeeperSceneSpec = {
     mood: 'solemn',
     keeperName: 'Chime',
+    cast: [BUYER_SHADOW_CAST],
     intro: [
         narrator('story.act3.chime.bell.intro.0'),
         // The chain of light runs from Chime up into the dark (`keeper-chains.ts`).
@@ -250,11 +267,19 @@ export const CHIME_BELL: KeeperSceneSpec = {
         { chains: 'keeper', from: 'up', reach: false },
         { chains: 'keeper', state: 'taut' },
         narrator('story.act3.chime.bell.outro.0'),
+        // Owner 2026-11-29: the buyer on screen before the Chasm, with no
+        // dialogue. Its shape shows at the chain's end while Chime is drawn up.
+        { enter: BUYER_SHADOW_CAST.id },
         k('story.act3.chime.bell.outro.1', 'Sad'),
         k('story.act3.chime.bell.outro.2', 'Worried'),
         k('story.act3.chime.bell.outro.2b', 'Crying'),
         k('story.act3.chime.bell.outro.3', 'Sad'),
         { leave: 'keeper' },
+        // The giggle: a line nobody's nameplate is on, and the shape is gone.
+        narrator('story.act3.chime.bell.outro.giggle'),
+        { leave: BUYER_SHADOW_CAST.id },
+        { emote: 'hero', glyph: '!' },
+        heroThinks('story.act3.chime.bell.outro.shape', 'Doubtful'),
         narrator('story.act3.chime.bell.outro.4'),
     ],
     outroChoice: {
@@ -707,13 +732,28 @@ function mochiBoundIntro(seen: KeeperLine, says: KeeperLine, asleep: KeeperBeat[
     ];
 }
 
-/** The freed outro on the stand-in: it comes to (`wake`, then `glyph`), turns to the hero, speaks, and walks home. */
-function mochiFreedOutro(lines: { snaps: KeeperLine; says: KeeperLine; home: KeeperLine }, wake: KeeperBeat, glyph: string): KeeperBeat[] {
+/**
+ * The giggle down a snapped chain (owner 2026-11-29: "the giggle again on
+ * each mochi-bound floor"): the narrator's unattributed "Ehehe~", then a
+ * hero's one line on it, a shiver or a guess. A '…' rises over whoever
+ * says it.
+ */
+function chainGiggle(giggle: KeeperLine, remark: KeeperLine): KeeperBeat[] {
+    return [giggle, { emote: remark.who === 'partner' ? 'partner' : 'hero', glyph: '…' }, remark];
+}
+
+/** The freed outro on the stand-in: it comes to (`wake`, then `glyph`), the giggle down the chain, it turns to the hero, speaks, and walks home. */
+function mochiFreedOutro(
+    lines: { snaps: KeeperLine; giggle: KeeperLine; remark: KeeperLine; says: KeeperLine; home: KeeperLine },
+    wake: KeeperBeat,
+    glyph: string,
+): KeeperBeat[] {
     return [
         ...LEADS_FACE_KEEPER,
         lines.snaps,
         wake,
         { emote: 'keeper', glyph },
+        ...chainGiggle(lines.giggle, lines.remark),
         { face: 'keeper', to: 'hero' },
         lines.says,
         lines.home,
@@ -751,6 +791,8 @@ export const CORSOLA_BOUND: KeeperSceneSpec = {
         narrator('story.act3.mochi.corsola.freed.0'),
         { anim: 'keeper', name: 'Nod', fallback: 'Idle' },
         { emote: 'keeper', glyph: '?' },
+        // Owner 2026-11-29: the first time the team hears the buyer laugh.
+        ...chainGiggle(narrator('story.act3.mochi.corsola.freed.giggle'), partner('story.act3.mochi.corsola.freed.shiver', 'Worried')),
         partner('story.act3.mochi.corsola.freed.3', 'Worried'),
         { face: 'keeper', to: 'partner' },
         k('story.act3.mochi.corsola.freed.4', 'Sad'),
@@ -776,6 +818,8 @@ export const WINGULL_BOUND: KeeperSceneSpec = {
     outro: mochiFreedOutro(
         {
             snaps: narrator('story.act3.mochi.wingull.freed.0'),
+            giggle: narrator('story.act3.mochi.wingull.freed.giggle'),
+            remark: heroThinks('story.act3.mochi.wingull.freed.guess', 'Doubtful'),
             says: k('story.act3.mochi.wingull.freed.1', 'Surprised'),
             home: narrator('story.act3.mochi.wingull.freed.2'),
         },
@@ -791,6 +835,8 @@ export const PACHIRISU_BOUND: KeeperSceneSpec = {
     outro: mochiFreedOutro(
         {
             snaps: narrator('story.act3.mochi.pachirisu.freed.0'),
+            giggle: narrator('story.act3.mochi.pachirisu.freed.giggle'),
+            remark: partner('story.act3.mochi.pachirisu.freed.guess', 'Worried'),
             says: k('story.act3.mochi.pachirisu.freed.1', 'Surprised'),
             home: narrator('story.act3.mochi.pachirisu.freed.2'),
         },

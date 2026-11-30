@@ -1611,7 +1611,7 @@
             },
             "act2-epilogue": {
                 "name": "The Toll: Epilogue",
-                "blurb": "After the well, the town gets on with things. Two shops, one table, one lighthouse."
+                "blurb": "After the well, the town gets on with things. Two counters, one table, one lighthouse."
             },
             "act3": {
                 "name": "Not Chosen. Called.",
@@ -2287,7 +2287,7 @@
                     "sit-closer": "…Yeah. Okay. This is better."
                 },
                 "close": {
-                    "1": "I've decided this bell will ring again. And I haven't forgotten my promise about your memories.",
+                    "1": "I've decided [key]this bell[/key] will ring again. And I haven't forgotten my promise about your memories.",
                     "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
                 },
                 "intro": {
@@ -2559,7 +2559,7 @@
                 "day2": {
                     "1": "So it's true. A wishing star, on my square, for free. Free! Do you take requests?",
                     "2": "Fwaah… small ones. What's yours?",
-                    "3": "I wish my brother's shop would close.",
+                    "3": "I wish my brother's half of the stall would close.",
                     "4": "Fwaah. No. That's a mean one. Try again.",
                     "5": "…I wish he'd come for dinner.",
                     "6": "Too big. Doors that size, you open yourself.",
@@ -2571,7 +2571,8 @@
                     "2": "Hello, little star. I keep the roll call, you know. Everyone who goes underground, I write down. I'll write you down too. Just so nobody loses you.",
                     "3": "(a soft chime) Ha! Well. Stars have opinions about everybody. I'll take it as a compliment.",
                     "4": "Well! Back to the post. The slips don't sort themselves.",
-                    "5": "Huh. I didn't know Chime could ring."
+                    "5": "Huh. I didn't know Chime could ring.",
+                    "6": "…Do you smell that? Something sweet. Like peaches. It went off with Chime."
                 },
                 "day5": {
                     "1": "Ho ho. I climbed the hill. Do not tell the pond.",
@@ -2720,8 +2721,8 @@
                     "seen": {
                         "1": "The small one, a Shuppet, has not taken its eyes off you the whole way across.",
                         "2": "…They're watching, boss.",
-                        "3": "Course they are. The buyer said it'd be a good one. Something people would miss.",
-                        "4": "That's Latias's Soul Dew! Give it back!",
+                        "3": "Course they are. [buyer]The buyer[/buyer] said it'd be a good one. Something people would miss.",
+                        "4": "That's Latias's [key]Soul Dew[/key]! Give it back!",
                         "5": "Kekeke! Team Rascal doesn't give things BACK. Lanes, lads!"
                     },
                     "chime": {
@@ -2779,7 +2780,7 @@
                         "2": "Sorry in advance!"
                     },
                     "outro": {
-                        "1": "Ow. Ow ow ow. Okay. You're better than the buyer said.",
+                        "1": "Ow. Ow ow ow. Okay. You're better than [buyer]the buyer[/buyer] said.",
                         "2": "Sorry. Sorry for all of it. Are you okay?",
                         "3": "Kekeke… but we're still leaving. Smoke!",
                         "4": "A puff of black smoke. When it clears, Sableye and Zangoose are gone, and so is the Soul Dew.",
@@ -3039,7 +3040,7 @@
             "epilogue": {
                 "dinner": {
                     "open": {
-                        "1": "Dusk in the square. Between the two shops, where the queue usually forms, somebody has put out one table and two chairs."
+                        "1": "Dusk in the square. In front of the brothers' stall, where the queue usually forms, somebody has put out one table and two chairs."
                     },
                     "kecleon": {
                         "1": "Dinner. Eighty… no. Free. …Free.",
@@ -3057,13 +3058,13 @@
                         "3": "There. Again. That's twice now. I'm keeping count."
                     },
                     "morning": {
-                        "1": "Next morning, both shops open. A customer asks the green Kecleon for a TM, and he points across the square, out loud."
+                        "1": "Next morning, both counters open. A customer asks the green Kecleon for a TM, and he points one counter over, out loud."
                     },
                     "persian": {
                         "1": "And the Old Well's water rights. Filed under W. …Yes. I thought of that myself."
                     },
                     "partner": {
-                        "1": "(watching the two shops) Jirachi was right. Doors that size, you open yourself."
+                        "1": "(watching the two counters) Jirachi was right. Doors that size, you open yourself."
                     }
                 },
                 "saltlight": {
@@ -3322,7 +3323,7 @@
                 },
                 "name": "The Trade Post",
                 "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty. …Eighty! When it comes back, I'll run it. Signed, Kecleon",
-                "open": "The trade post's shutters are up. Kecleon is already arguing about margins.",
+                "open": "The trade post's shutters are up. The Kecleon brothers are already arguing about margins.",
                 "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
                 "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
                 "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. Signed, Kecleon"
@@ -13942,16 +13943,17 @@
                     "2": "A festival lantern left on Whiscash's pond lights by itself, and goes out."
                 },
                 "side": {
-                    "0": "Then the tiles slide. For four seconds, the two Kecleon shops stand side by side.",
-                    "1": "Eighty. …Eighty.",
-                    "2": "A price is a decision. …Why are you next to me?",
-                    "3": "Why are YOU next to ME?"
+                    "0": "Then the tiles slide, a tail's width. When they settle, each Kecleon brother is behind the other's counter, and neither of them moved.",
+                    "1": "Eighty. …These are TMs. Why am I pricing a TM?",
+                    "2": "A price is a decision. In a moment you'll say \"Get off my side.\"",
+                    "3": "Get off my si… I haven't SAID that yet!",
+                    "4": "…I know. I heard it anyway."
                 },
                 "back": {
-                    "1": "The square slides back."
+                    "1": "The square slides back. Each brother is behind his own counter again. Both of them count the till."
                 },
                 "alone": {
-                    "1": "…That was nice. Don't tell him I said that."
+                    "1": "…His side gets the morning sun. Don't tell him I said that."
                 },
                 "dinner": {
                     "1": "Same time Thursday?",
@@ -14016,7 +14018,7 @@
                 "5": "…That's the lane.",
                 "6": "That's the lane behind the bakery. Third house. The blue step. That's… that's the blue step.",
                 "7": "…Huh. It IS a step.",
-                "8": "(very quietly) …Then it is yours. Evensong. Its hour stopped at dusk, at fourteen past six exactly, and I have never once been able to wind it.",
+                "8": "(very quietly) …Then it is yours. [key]Evensong[/key]. Its hour stopped at dusk, at fourteen past six exactly, and I have never once been able to wind it.",
                 "9": "Why is it still here? Everything else that goes quiet just… goes.",
                 "10": "It's the wrong shape for forgetting. I said.",
                 "11": "Because someone will not stop remembering it. A thing cannot finish leaving while it is held. Not by a Keeper. By a child on a beach, every evening, with a bell.",
@@ -14035,6 +14037,7 @@
                 "24": "We hold it. Together, for once: my hour in your room. Fourteen past six, kept, until someone comes back for it properly. (a gear catches) …I am good at holding.",
                 "25": "You're good at shelves.",
                 "26": "It is the same thing.",
+                "11a": "(Not a Keeper. Just {{partner}}, every evening, not stopping. …So a thing that is still remembered isn't finished. Not even from far away.)",
                 "open": {
                     "1": "The top of Temporal Tower, at dusk, beside the empty shelf that would not stop rattling. Dialga is there. Then the air folds, and Palkia is there too. Each of them holds a glow: Dialga a stopped clock face of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the air."
                 },
@@ -14135,10 +14138,14 @@
                 "7b": "Chime wasn't fixing it. Chime was taking it to somebody. Somebody bad. We took it off Chime first.",
                 "7c": "…No. Chime promised. By morning, it said. It said it would count it back to me itself.",
                 "7d": "Taking it to who?",
-                "7e": "The buyer. The one Sableye used to steal for. Chime's been telling it things for years. Whose house is empty. Who's gone underground. Everything on the slips.",
+                "7e": "[buyer]The buyer[/buyer]. The one Sableye used to steal for. Chime's been telling it things for years. Whose house is empty. Who's gone underground. Everything on the slips.",
                 "7f": "Did you hear? My slip! I handed Chime my slip every single time!",
                 "7g": "BZZT. Slips handed to Chime: all of them. Suspect revised. BZZT.",
-                "7h": "(The day of the heist, Chime knew it was the Soul Dew before anyone said a word. I thought it had heard the shouting.)"
+                "7h": "(The day of the heist, Chime knew it was the Soul Dew before anyone said a word. I thought it had heard the shouting.)",
+                "wrapper": {
+                    "1": "Under the slip box, where Chime always hung, there is a little paper wrapper: purple, sticky, and still sweet.",
+                    "2": "(A sweet. Corsola said the kind voice gave it one, pink and soft. …Who brings sweets to Chime?)"
+                }
             },
             "stash": {
                 "1": "Kekeke. Don't touch anything. Everything in here is somebody's. That's the point.",
@@ -14149,14 +14156,14 @@
                 "6": "Five.",
                 "7": "Why steal things you can't sell?",
                 "8": "Kekeke. Sit down. Not on that. That's Persian's.",
-                "9": "First job, years back. The buyer wanted a music box. Paid in mochi. We ate the money. Well. Zangoose ate the money.",
+                "9": "First job, years back. [buyer]The buyer[/buyer] wanted a music box. Paid in mochi. We ate the money. Well. Zangoose ate the money.",
                 "10": "It was a really good mochi.",
                 "11": "Week later I go back for a look. Old dear who owned the box is sitting on her own step. Doesn't know her street. Nobody on the street knows HER.",
-                "12": "Whatever the buyer buys goes quiet. And everyone who'd miss it forgets they would.",
+                "12": "Whatever [buyer]the buyer[/buyer] buys goes quiet. And everyone who'd miss it forgets they would.",
                 "13": "(quietly) So we started stealing first.",
-                "14": "Every job, we nicked it the night before. The buyer hasn't had a single thing off us since. Not one.",
+                "14": "Every job, we nicked it the night before. [buyer]The buyer[/buyer] hasn't had a single thing off us since. Not one.",
                 "15": "How did you know what it wanted?",
-                "16": "Same way the buyer did. The slips. Who's underground, whose house is empty, whose keepsake is on the shelf with nobody home. You hand Chime your slip, Chime knows. …Chime belongs to the buyer. Longer than we've been thieves.",
+                "16": "Same way [buyer]the buyer[/buyer] did. The slips. Who's underground, whose house is empty, whose keepsake is on the shelf with nobody home. You hand Chime your slip, Chime knows. …Chime belongs to [buyer]the buyer[/buyer]. Longer than we've been thieves.",
                 "17": "Chime was KIND to us.",
                 "18": "Yeah. That's the bit that makes me want to bite something.",
                 "19": "We're thieves. We're not monsters. There's a difference, and it's a really important one to us.",
@@ -14220,9 +14227,9 @@
                 },
                 "why": {
                     "1": "He left it with me when he flew north. \"Hold this till I'm back,\" he said. So I'd have something of his to hold that wasn't worry.",
-                    "2": "But why would the buyer want it? It isn't worth anything to anyone but you two.",
+                    "2": "But why would [buyer]the buyer[/buyer] want it? It isn't worth anything to anyone but you two.",
                     "3": "That is what it's worth. A thing someone holds on to has a hold of its own. Take the thing, and the holding goes with it.",
-                    "4": "Sableye said whatever the buyer buys goes quiet. And everyone who'd miss it forgets they would.",
+                    "4": "Sableye said whatever [buyer]the buyer[/buyer] buys goes quiet. And everyone who'd miss it forgets they would.",
                     "5": "Then if Team Rascal hadn't stolen it first… I'd have stopped missing him. While he was still up on that mountain.",
                     "6": "And I'd have come home to a sister pouring one cup. Not knowing she had ever poured two.",
                     "7": "(Team Rascal saved that, and nobody knew. We chased them across the whole town for it.)",
@@ -14241,7 +14248,7 @@
                     "intro": {
                         "0": "The waystation at night. Bronzong's bell hangs silent. Chime hangs beneath it, listening up into the bell's mouth.",
                         "1": "(a soft chime) …One, two. You came as two. Good.",
-                        "2": "I trusted you with it. You were taking it to the buyer. I want to know why.",
+                        "2": "I trusted you with it. You were taking it to [buyer]the buyer[/buyer]. I want to know why.",
                         "3": "(chime) …Yes. I was. I got it halfway up the Steps before Sableye took it off me. (chime) And I was relieved. Isn't that awful? I was so relieved.",
                         "5": "Who are you working for?",
                         "6": "I don't work for it. I… belong to it. There's a difference. …No. There isn't.",
@@ -14267,7 +14274,9 @@
                         "2": "Zangoose has the slips? Good. Zangoose counts badly, but honestly.",
                         "3": "Tell everyone I'm sorry. Tell them by name. I can't. I don't have the list any more.",
                         "4": "Chime is gone. Bronzong's bell rings once by itself, in the wind. {{partner}} holds their own bell and does not look up.",
-                        "2b": "(to {{partner}}) The little one on the step. I'm sorriest for that. Wherever it takes me, I'll be sorry for that."
+                        "2b": "(to {{partner}}) The little one on the step. I'm sorriest for that. Wherever it takes me, I'll be sorry for that.",
+                        "giggle": "Ehehe~.",
+                        "shape": "(At the top of the chain, for one second: something round, like a peach, sitting on the dark. The laugh from the rift. …Then only dark.)"
                     },
                     "verdict": {
                         "ask": "Chime…",
@@ -14295,7 +14304,7 @@
                 "3c": "(I reach for the name over its words, the one I've read a hundred times, and there's nothing there. Not forgotten, like a word. Gone, like a stair that isn't.)",
                 "open": {
                     "1": "In the night, while Chime was being drawn up into the dark above the waystation bell, something reached for the stash behind the mill. A [key]graypatch[/key] bloomed between the shelves. Nib stayed in it alone, reading every label out loud, so none of them would go.",
-                    "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf, and over its head, where a name should be, there is nothing at all."
+                    "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf, and over its head, where [key]a name[/key] should be, there is nothing at all."
                 },
                 "sit": {
                     "1": "{{partner}} sits down on the floor next to the shelf, and says nothing, which is the right thing."
@@ -14320,8 +14329,12 @@
                 "taken": {
                     "1": "(very quietly) Sorry. It's like the old dear on Canal Street. I know it's ours. I KNOW I know it. It just isn't there.",
                     "2": "It couldn't get the stash. The kid wouldn't let it. So it took the one thing in here with no label on it.",
-                    "3": "It's the buyer. It took a name, the way it took Evensong.",
+                    "3": "It's [buyer]the buyer[/buyer]. It took a name, the way it took Evensong.",
                     "4": "It's okay. I've still got everybody else's. Look. They're all still on the shelves."
+                },
+                "shadow": {
+                    "1": "Ehehe~.",
+                    "2": "(Between the far shelves, in the gray: the same round shape as at the top of Chime's chain. Then only shelves. …It was here last night.)"
                 }
             },
             "dragon": {
@@ -14519,8 +14532,8 @@
                     "2": "He paid every season, on the first morning, in person. This season, somebody else tried to pay it for him.",
                     "3": "Persian sets a small round sweet on the counter, wrapped in purple paper. The wrapper glows, faintly: the same purple as the chains on Corsola, Wingull and Pachirisu.",
                     "4": "It was on my counter this morning, with a note. \"For the team's fees. I keep what I'm given.\" No name.",
-                    "5": "That's a mochi. That's the buyer's mochi.",
-                    "6": "So the buyer was here? In town?",
+                    "5": "That's a mochi. That's [buyer]the buyer's[/buyer] mochi.",
+                    "6": "So [buyer]the buyer[/buyer] was here? In town?",
                     "7": "No. It never comes in. It sends things, and the things wait for you. You don't pay a team's dues unless you think the team is yours. Whoever sent this thinks Team Alakazam belongs to it now.",
                     "8": "He doesn't belong to anybody. Not even to us. He's his own.",
                     "9": "I don't take mochi. Mochi money is a debt you pay with yourself. Who sends it, I won't guess at my counter: guessing is how a bank gets robbed. The old harvest king in the apple woods kept this country's accounts before anybody kept mine. If anyone remembers who deals in mochi, he does.",
@@ -14548,8 +14561,10 @@
                         "3": "Corsola, are you all right? What was that? Who were you taking them to?",
                         "4": "…I don't remember a face. A voice, a very kind one. It said I'd never be lonely again, and it gave me a little sweet. Pink. Soft.",
                         "5": "After that, all I wanted was to do what it said. It felt nice. It felt like nothing at all.",
-                        "6": "(A sweet, and then you do what it says. Team Rascal's buyer wanted things people would miss. Shells are what Corsola loves most. Is this how the buyer gets what it wants?)",
-                        "7": "Something at the bottom of all this wants things. Let's keep going, and keep our eyes open."
+                        "6": "(A sweet, and then you do what it says. Team Rascal's [buyer]buyer[/buyer] wanted things people would miss. Shells are what Corsola loves most. Is this how [buyer]the buyer[/buyer] gets what it wants?)",
+                        "7": "Something at the bottom of all this wants things. Let's keep going, and keep our eyes open.",
+                        "giggle": "Ehehe~.",
+                        "shiver": "(shivering) …Did you hear that? Down where the chain went. Somebody laughed."
                     }
                 },
                 "wingull": {
@@ -14560,7 +14575,9 @@
                     "freed": {
                         "0": "The chain of light snaps. Wingull wakes up mid-flap and lands in a heap.",
                         "1": "Where's my twin? Is my twin ALSO in a dream? …Oh. Good. I'd hate to miss gossip.",
-                        "2": "{{partner}} shares an Oran Berry with it. Wingull flies home to Saltlight to tell its twin everything, twice."
+                        "2": "{{partner}} shares an Oran Berry with it. Wingull flies home to Saltlight to tell its twin everything, twice.",
+                        "giggle": "Ehehe~.",
+                        "guess": "(That laugh again, down the snapped chain. Every time we break one, it laughs. Like it has plenty more.)"
                     }
                 },
                 "pachirisu": {
@@ -14571,7 +14588,9 @@
                     "freed": {
                         "0": "The chain of light snaps. Pachirisu sits down hard and looks around.",
                         "1": "Did you hear? I was GONE. Nobody told me! I'd have wanted to know!",
-                        "2": "{{partner}} shares an Oran Berry with it. Pachirisu runs home to the square, already telling everyone on the way."
+                        "2": "{{partner}} shares an Oran Berry with it. Pachirisu runs home to the square, already telling everyone on the way.",
+                        "giggle": "Ehehe~.",
+                        "guess": "It laughs every time. …I don't think it minds losing them. I think it's counting."
                     }
                 }
             },
@@ -14644,7 +14663,7 @@
                     "0": "Tyranitar turns the spoon over in his claw, and says nothing for a long time.",
                     "1": "…",
                     "2": "Okay. I'm going to say it out loud, so it's real.",
-                    "3": "Everything the buyer took went somewhere. Evensong. {{nib}}'s name. Kyurem's song. And Alakazam.",
+                    "3": "Everything [buyer]the buyer[/buyer] took went somewhere. Evensong. {{nib}}'s name. Kyurem's song. And Alakazam.",
                     "4": "This road goes where they all went: the Silent Chasm, at the edge of the world. We follow it down, and we bring them back up.",
                     "5": "Bring him back.",
                     "6": "We will."
@@ -14663,7 +14682,11 @@
                 "open": {
                     "1": "Harrowfield, a harvest village at the edge of Apple Woods. Wind in the barley, a cart, cows somewhere. By the road there is an old stone, and Miltank beside it with a carrot."
                 },
-                "2b": "A carrot for nobody, at the edge of Apple Woods. Alakazam's map marks a king in those woods. A king nobody remembers."
+                "2b": "A carrot for nobody, at the edge of Apple Woods. Alakazam's map marks a king in those woods. A king nobody remembers.",
+                "link": {
+                    "1": "Something purple glints in the grass by the stone: one link of chain, joined to nothing. When {{partner}} reaches for it, it fades like breath off glass.",
+                    "2": "(The same purple as the light on Corsola, and on Chime. Whatever holds the other end of those chains has been here too.)"
+                }
             },
             "hold-it": {
                 "1": "Here. Take it.",
@@ -14703,9 +14726,9 @@
                 "5": "You're nervous. It's fine. Everyone who reads this board is nervous.",
                 "6": "Three masked bullies hold the Paths. They take a toll. The toll is always something you'd miss.",
                 "7": "(feeling something from the hero) …You've been somewhere sad. Recently. Be careful on the Paths. They can smell it.",
-                "8": "The three answer to the one at the bottom of the Silent Chasm. Pecharunt. Your town calls it the buyer, I think.",
+                "8": "The three answer to the one at the bottom of the Silent Chasm. Pecharunt. Your town calls it [buyer]the buyer[/buyer], I think.",
                 "9": "It fed them sweets, a long time ago. Mochi.",
-                "10": "Chime belonged to the buyer too. Sableye said so. …Was it a mochi?",
+                "10": "Chime belonged to [buyer]the buyer[/buyer] too. Sableye said so. …Was it a mochi?",
                 "11": "Probably. It's always a mochi.",
                 "12": "Rock Path, Side Path, Forest Path: one of them on each, in any order. Get past all three, and the way to the Chasm opens up.",
                 "open": {
@@ -14714,6 +14737,7 @@
                 "letter": {
                     "1": "A letter from Ampharos is pinned to the post: \"…I'll get there. Light it if you pass. I meant to come myself. I write letters instead. Lanturn says I should stop doing that.\""
                 },
+                "8b": "Sorry. I feel what people are afraid of. Everyone who comes back up the Paths is afraid of the same name.",
                 "9b": "A Pecharunt mochi tastes like never being lonely again. Whoever eats one stops wanting anything for themselves. They only want to stay near Pecharunt and do what it asks.",
                 "9c": "That wanting is the chain. You've seen it: a thin line of purple light, from the one who ate to the one who gave.",
                 "9d": "So it's a bribe. Pay them in sweets, and they work for you.",
@@ -14817,18 +14841,21 @@
                     },
                     "rev": {
                         "1": "(a long rustle) …The lake one. The one with the shelves. It told you the rule? The ties and the place go home together.",
-                        "2": "Dinner is over, so we will say the name we would not. The one your town calls the buyer, who sends the purple mochi, is Pecharunt. It sits at the bottom of the Silent Chasm, at the end of your map, and keeps everything it takes on chains.",
+                        "2": "Dinner is over, so we will say the name we would not. The one your town calls [buyer]the buyer[/buyer], who sends the purple mochi, is Pecharunt. It sits at the bottom of the Silent Chasm, at the end of your map, and keeps everything it takes on chains.",
                         "3": "We would rather not finish that sentence at dinner.",
                         "4": "Then I'll finish it. Then you go home.",
                         "5": "(the bell in their paw) …I knew. Uxie said. I just didn't… I didn't KNOW.",
                         "6": "We are sorry. Remembering is what a harvest king has left to give. We hand it out with the pie.",
                         "7": "The steeds, for once, both lower their heads and say nothing.",
                         "8": "The orchard goes down another thirty-nine floors. We planted them in a hurry, a long time ago. Come back and eat there, one day.",
+                        "6b": "(a rustle, kinder) Then here is a second helping, for the sum. Gone home is not gone. A thing that is still remembered is not finished. We were nearly finished, in this orchard, until somebody remembered our word.",
+                        "6c": "(the bell held tight) …Not finished. Not while somebody keeps remembering.",
                         "2b": "When it opens its hands, everything it holds goes home. Your memories with them. And then…",
                         "5b": "If we bring everyone back, you go back too. Back across the dark, to your world. To your kitchen. And you won't be here.",
                         "5c": "…",
                         "5d": "…",
-                        "5e": "{{partner}} looks at the bell, then at you, then at the bell. You can see {{partner}} doing the sum, and hating the answer, and doing it again in case it comes out different."
+                        "5e": "{{partner}} looks at the bell, then at you, then at the bell. You can see {{partner}} doing the sum, and hating the answer, and doing it again in case it comes out different.",
+                        "know": "(the leaves very still) We know its name because the three masked ones ate at our table once, before the sweets. They told us whose sweets they were. They never came back for pie."
                     },
                     "reward": "Calyrex wraps the rest of the pie in a leaf for the road. Something glints under it… (1,000 Poké)",
                     "mochi": {
@@ -15490,7 +15517,7 @@
                 "5": "I'm not. I'm counting. (a soft chime) …I'm helping a little.",
                 "6": "(turning to the empty hook) That hook is for your bell. I was going to hang it there myself. (a soft chime) …I'm sorry. I'll keep saying it until somebody counts it.",
                 "7": "(quietly) …That's one.",
-                "8": "Kyurem's song. Alakazam's pen. Evensong's sign. Everything the buyer took ends up down here.",
+                "8": "Kyurem's song. Alakazam's pen. Evensong's sign. Everything [buyer]the buyer[/buyer] took ends up down here.",
                 "9": "Twenty more floors. It's at the bottom. It always is.",
                 "voice": {
                     "0": "From far below, up the stairs, comes a giggle: \"Ehehe~. Twenty more. I can hear you remembering, all the way down here. It's SO loud.\"",
@@ -15513,9 +15540,9 @@
                         "10": "I hear everything people forget. It's very noisy, being me.",
                         "11": "And YOU. The old clock offered you home! The whole town! And you shut the door! Who shuts the DOOR?",
                         "12": "(The shell pops open again.) Chains rattle in the dark, and three friends are dragged up on them: Okidogi, Munkidori, Fezandipiti, bound again.",
-                        "4b": "You're the buyer. You took Evensong. You took {{nib}}'s name. You took Alakazam.",
+                        "4b": "You're [buyer]the buyer[/buyer]. You took Evensong. You took {{nib}}'s name. You took Alakazam.",
                         "4c": "Took? I KEPT them. Somebody has to keep things. Ehehe~.",
-                        "1b": "(very quietly) That's it? That's the buyer? It's… small.",
+                        "1b": "(very quietly) That's it? That's [buyer]the buyer[/buyer]? It's… small.",
                         "1c": "(I know that giggle. The hill, the night of the bell. The stairs at the Lost and Found. It's been listening to us the whole way down.)"
                     },
                     "refusal": {
@@ -15593,7 +15620,7 @@
                         "3": "A music box. A mountain's song. A spoon-shaped light. A little one's name. A front door with a blue step. Three friends, falling gently out of their chains and landing in a heap.",
                         "4": "…There you two are.",
                         "5": "A Chimecho, dropping to the floor, free. A town.",
-                        "6": "Everything the buyer ever took is going home. Evensong, and its tower. {{nib}}'s name. Kyurem's song, back to its mountain. And far above, in the snow where he went gray, Alakazam opens his eyes.",
+                        "6": "Everything [buyer]the buyer[/buyer] ever took is going home. Evensong, and its tower. {{nib}}'s name. Kyurem's song, back to its mountain. And far above, in the snow where he went gray, Alakazam opens his eyes.",
                         "4b": "Ki-ki. Big one. I still know the bush by the river. You get told first. Always first.",
                         "4c": "And I'm sorry about the sweets. I was the one who held them out. There. I said it myself. …You can look at me now."
                     },
@@ -15772,10 +15799,11 @@
                     "4": "A whole world's worth of remembering, calling you back across the dark."
                 },
                 "bell": {
-                    "1": "A ring, from the hill path. At the well, {{partner}} turns round."
+                    "1": "A ring, from the hill path. At the well, {{partner}} turns round.",
+                    "2": "You come down the hill path into the square, the bell still ringing in your paw."
                 },
                 "hill": {
-                    "1": "The hill above town. You are there, the bell in your paw. You sit down together, where you sat once before.",
+                    "1": "The hill above town. The two of you, and the bell in your paw. You sit down together, where you sat once before.",
                     "2": "Far off on the ridge behind the town, a tail flame rises into the dusk, circles once, and is gone."
                 },
                 "vow": {
@@ -15796,7 +15824,8 @@
                     "0": "Among the voices, one is small and precise, and very close.",
                     "1": "Mm. Shelf four, rule two. A place holds on to whoever it remembers. One story is a thread. A whole town telling it for a hundred days is a rope.",
                     "2": "I didn't tell you that in the Chasm. If I had, you'd have told it to pull them back, and a story told to pull never holds. It had to be told for its own sake.",
-                    "3": "(to the well, shaking) …You could have SAID."
+                    "3": "(to the well, shaking) …You could have SAID.",
+                    "1b": "And the toll. The first time, their memories paid for the crossing: nobody on this side was holding on to them yet. This time the holding pays. They keep every memory. Only the place they leave lets go of them."
                 },
                 "across": {
                     "1": "Far away, in a kitchen with the lamp still on, you feel it: a pull, like a paw on your sleeve.",
@@ -15804,7 +15833,18 @@
                     "3": "You know what it costs this time. Crossing takes the ties to the place you leave. If you go, this kitchen lets go of you: the cup, the coat on the hook, the chair. You will remember all of it. It will stop remembering you.",
                     "4": "You stand in the kitchen for a long time.",
                     "5": "Then you turn off the lamp. For the first time.",
-                    "6": "And you go back across the dark, the right way up, toward everybody who kept telling it."
+                    "6": "And you go back across the dark, the right way up, toward everybody who kept telling it.",
+                    "ask": "The bell is still warm in your paw.",
+                    "ask-opt": {
+                        "go": "Go back.",
+                        "look": "(Look around the kitchen once more.)",
+                        "wait": "(Wait one more day.)"
+                    },
+                    "reply": {
+                        "go": "They are still telling it, all of them, every evening. You are not making them wait another day.",
+                        "look": "You look at each of them once, properly: the cup, the coat on the hook, the chair. Then you put the cup away.",
+                        "wait": "You wait one more day. At dusk the bell rings in your paw again, a little louder, as if somebody had leaned further over a well."
+                    }
                 }
             },
             "names": {
@@ -15817,7 +15857,7 @@
                 "7": "Sorry. Nib. Sorry. Nib.",
                 "open": {
                     "1": "The guild hall. Ampharos has a list of every name that came home.",
-                    "2": "The buyer took Nib's name in a graypatch, while Nib was guarding Team Rascal's stash. It came home with everything else."
+                    "2": "[buyer]The buyer[/buyer] took Nib's name in a graypatch, while Nib was guarding Team Rascal's stash. It came home with everything else."
                 },
                 "4b": "…"
             },
@@ -15831,7 +15871,7 @@
                 "7": "(at its post) One, two, three, four. Good.",
                 "open": {
                     "1": "Chime comes back across the square, slowly, holding a small bell of its own.",
-                    "2": "Chime belonged to the buyer for years. When Pecharunt opened its hands, Chime came free with everyone else."
+                    "2": "Chime belonged to [buyer]the buyer[/buyer] for years. When Pecharunt opened its hands, Chime came free with everyone else."
                 },
                 "forgive": {
                     "1": "Somebody told me you didn't know what you were doing. I didn't believe them. I'm trying to.",

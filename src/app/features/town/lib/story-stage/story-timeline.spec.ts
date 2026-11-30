@@ -322,8 +322,8 @@ describe('the shipped story line', () => {
         // Act 4 opens on Two seats, after Charizard's letter and the charter, and ends on the return, then its epilogue.
         const twoSeats = ids.indexOf('beat:act4.two-seats');
         expect(twoSeats).toBeGreaterThan(ids.indexOf('beat:act3.epilogue.charter'));
-        // The Return plays in Three seats' sitting, so it is recorded on that point.
-        const ret = timeline.steps.findIndex(step => step.adds.beats.includes('act4.return'));
+        // The Return is a point of its own (report §8.3), and the act's last.
+        const ret = ids.indexOf('beat:act4.return');
         expect(ret).toBeGreaterThan(twoSeats);
         expect(ids.slice(ret + 1).filter(id => id.startsWith('beat:') && !id.startsWith('beat:epilogue.'))).toEqual([]);
     });
@@ -366,9 +366,9 @@ describe('the shipped story line', () => {
         });
     });
 
-    it('gives each sitting one point: Pecharunt with the unbinding and the farewell, Three seats with the Return (R62)', () => {
+    it('gives each sitting one point: Pecharunt with the unbinding and the farewell (R62); Three seats and the Return a point each', () => {
         const ids = timeline.steps.map(stepId);
-        for (const folded of ['act4.unbinding', 'act4.farewell', 'act4.return']) expect(ids).not.toContain(`beat:${folded}`);
+        for (const folded of ['act4.unbinding', 'act4.farewell']) expect(ids).not.toContain(`beat:${folded}`);
         const pecharunt = ids.indexOf('beat:act4.pecharunt');
         const host = timeline.steps[pecharunt];
         expect(host.kind === 'beat' && host.alsoPlays).toEqual(['act4.unbinding', 'act4.farewell']);
@@ -376,9 +376,13 @@ describe('the shipped story line', () => {
         expect(host.adds.clears).toEqual(['silent-chasm']);
         const seats = timeline.steps[pecharunt + 1];
         expect(stepId(seats)).toBe('beat:act4.three-seats');
-        expect(seats.kind === 'beat' && seats.alsoPlays).toEqual(['act4.return']);
-        expect(seats.adds.beats).toEqual(['act4.three-seats', 'act4.return', 'act4.complete']);
-        expect(stepId(timeline.steps[pecharunt + 2])).toBe('beat:epilogue.names');
+        expect(seats.kind === 'beat' && seats.alsoPlays).toBeFalsy();
+        expect(seats.adds.beats).toEqual(['act4.three-seats']);
+        // Story consistency report 2026-11-29, §8.3: the Return is found, jumped to and replayed by itself.
+        const ret = timeline.steps[pecharunt + 2];
+        expect(stepId(ret)).toBe('beat:act4.return');
+        expect(ret.adds.beats).toEqual(['act4.return', 'act4.complete']);
+        expect(stepId(timeline.steps[pecharunt + 3])).toBe('beat:epilogue.names');
     });
 
     it('never puts a beat on the line as its own point when a sitting already played it (no Play replays the point before)', () => {

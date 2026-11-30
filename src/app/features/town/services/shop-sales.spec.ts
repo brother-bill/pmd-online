@@ -88,6 +88,31 @@ describe('shop sales ledger', () => {
         expect(shelf).toEqual([entry('apple', 0)]);
     });
 
+    it('trims a day that listed three Farsight Specs on the next open, touching nothing else', () => {
+        // Before maxPerStock (owner playtest 2026-11-29) a counter could list
+        // up to three pairs. The stock is never saved, only rolled, so the
+        // next open IS the re-roll: one pair at most. What a player bought
+        // out of the old three still counts against the one, so the shelf
+        // reads sold out rather than below zero, and every other row keeps
+        // its own sales.
+        const day = Array.from({ length: 4000 }, (_, d) =>
+            new Date(Date.UTC(2026, 0, 1) + d * 86_400_000).toISOString().slice(0, 10),
+        ).find(key => dailyShopStock(key, 0, 'items', 0).some(e => e.itemKey === 'farsight_specs'))!;
+        expect(day).toBeDefined();
+        const roll = dailyShopStock(day, 0, 'items', 0);
+        const specsAt = roll.findIndex(e => e.itemKey === 'farsight_specs');
+        expect(roll[specsAt].qty).toBe(1);
+        const other = roll.find(e => e.itemKey !== 'farsight_specs')!;
+
+        let record = recordShopSale(undefined, day, 'items', 0, 'farsight_specs', 2);
+        record = recordShopSale(record, day, 'items', 0, other.itemKey);
+        const shelf = withSalesApplied(roll, soldThrough(record, day, 'items', 0));
+
+        expect(shelf[specsAt].qty).toBe(0);
+        expect(shelf.find(e => e.itemKey === other.itemKey)!.qty).toBe(Math.max(0, other.qty - 1));
+        expect(shelf.map(e => e.itemKey)).toEqual(roll.map(e => e.itemKey));
+    });
+
     it('subtracts from the real roll the dialog shows', () => {
         const roll = dailyShopStock(DAY, 0, 'items', 0);
         const first = roll[0];

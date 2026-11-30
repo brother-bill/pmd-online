@@ -1265,6 +1265,19 @@ export const BALANCE = {
     },
 
     /**
+     * A body shown as a shadow in a story scene (owner 2026-11-29: the buyer
+     * on screen before the Chasm, `shared/lib/cutscene-stage/silhouette.ts`):
+     * its sprite tinted black, faded in to `alpha` over `fadeInMs` and out
+     * over `fadeOutMs` (both 0 under reduced motion). Not quite opaque, so
+     * it reads as a shape in the dark rather than a cut-out.
+     */
+    storySilhouette: {
+        alpha: 0.85,
+        fadeInMs: 700,
+        fadeOutMs: 600,
+    },
+
+    /**
      * The beach cold open (doc 15 A1-1, `BeachIntroScene`). Presentation,
      * not balance.
      *

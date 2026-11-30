@@ -65,10 +65,10 @@ function fakeObject(name: string, size = { width: 32, height: 32 }): FakeObject 
         setVisible: chain(() => undefined),
         setOrigin: chain(() => undefined),
         setAlpha: chain(alpha => void (object.alpha = alpha)),
+        setTint: chain(tint => void (object['tint'] = tint)),
         setScale: chain(() => undefined),
         setPosition: chain((x, y) => void ((object.x = x), (object.y = y))),
         setText: chain(() => undefined),
-        setTint: chain(tint => void (object['tint'] = tint)),
         setTintMode: chain(() => undefined),
         setBlendMode: chain(() => undefined),
         fillStyle: chain(() => undefined),
@@ -102,7 +102,21 @@ function harness(backdrop: StoryBackdrop, opts: { still?: boolean; painting?: bo
     const declared: CutsceneAnimationDecl[] = [];
     /** Species spawned before the scene declared anything. */
     const undeclared: string[] = [];
-    const camera = { width: 320, height: 180, shake: vi.fn() };
+    // The Return fades the square out and in around its set-up (`fadeCameraOut` settles at once here).
+    const fadeListeners: (() => void)[] = [];
+    const camera = {
+        width: 320,
+        height: 180,
+        shake: vi.fn(),
+        once: (_event: string, fn: () => void) => void fadeListeners.push(fn),
+        off: vi.fn(),
+        fadeOut: vi.fn(() => {
+            for (const fn of fadeListeners.splice(0)) fn();
+        }),
+        fadeIn: vi.fn(),
+        stopFollow: vi.fn(),
+        centerOn: vi.fn(),
+    };
     const errorHandlers = new Set<(file: { key?: string }) => void>();
     const scene = {
         cameras: { main: camera },
@@ -152,16 +166,33 @@ function harness(backdrop: StoryBackdrop, opts: { still?: boolean; painting?: bo
         spawn: vi.fn(async (species: string, _at: BackdropPoint, spawnOpts: Staged['opts']) => {
             if (declared.length === 0) undeclared.push(species);
             const member: Staged = { species, opts: spawnOpts, sprite: fakeObject(species), walks: [], facing: spawnOpts.facing };
+            member.sprite.x = _at.x;
+            member.sprite.y = _at.y;
             staged.push(member);
             return {
                 sprite: member.sprite,
                 shadow: fakeObject(`${species}-shadow`),
                 driver: { pinDepth: vi.fn(), playWalk: (direction: string) => void member.walks.push(direction) },
                 face: (direction: string) => void (member.facing = direction),
+                // A body on the square (the Return at the well): where it stands, a turn, a walk.
+                get position() {
+                    return { x: member.sprite.x, y: member.sprite.y };
+                },
+                faceToward: (point: BackdropPoint) => {
+                    const dx = point.x - member.sprite.x;
+                    const dy = point.y - member.sprite.y;
+                    member.facing = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+                },
+                walkTo: async (point: BackdropPoint) => {
+                    member.walks.push(`to ${point.x},${point.y}`);
+                    member.sprite.x = point.x;
+                    member.sprite.y = point.y;
+                },
                 species,
             };
         }),
         remove: vi.fn((actor: { species: string }) => void removed.push(actor.species)),
+        destroyAll: vi.fn(),
     };
     const hero = { species: 'Pikachu', dexNo: 25, name: 'Hero' };
     const partner = { species: 'Eevee', dexNo: 133, name: 'Partner' };
@@ -192,6 +223,7 @@ function harness(backdrop: StoryBackdrop, opts: { still?: boolean; painting?: bo
             return {};
         }),
         waypoint: () => ({ x: 500, y: 500 }),
+        hill: () => ({ x: 140, y: 150 }),
         npcAt: () => null,
         stationAt: () => null,
         playerSprite: { x: 500, y: 500 },
@@ -278,7 +310,8 @@ const SCENES: SceneRow[] = [
         name: 'A3-4a Nib',
         backdrop: 'hideout',
         play: ctx => playNib(square(ctx)),
-        cast: ['Sableye', 'Shuppet', 'Zangoose', ...PAIR],
+        // Pecharunt: the buyer's shadow between the far shelves (owner 2026-11-29).
+        cast: ['Pecharunt', 'Sableye', 'Shuppet', 'Zangoose', ...PAIR],
         at: {
             line: 'story.act3.nib.1',
             marks: {
@@ -353,15 +386,6 @@ const SCENES: SceneRow[] = [
             line: 'story.act4.three-seats.1',
             marks: { Tyranitar: THREE_SEATS_STAGING.tyranitar, Starly: THREE_SEATS_STAGING.starly, Alakazam: THREE_SEATS_STAGING.alakazam },
         },
-    },
-    {
-        name: 'A4-6c The Return (the hill)',
-        backdrop: 'hill-dusk',
-        play: ctx => playReturn(ctx as unknown as Act4SquareContext, { vow: 'remember', raikouWaiting: false }),
-        cast: [...PAIR],
-        at: { line: 'story.act4.return.hill.1', marks: { Pikachu: RETURN_HILL_STAGING.hero, Eevee: RETURN_HILL_STAGING.partner } },
-        // The kitchen, on its blank stage: the hero's silhouette.
-        blankStage: ['Pikachu'],
     },
     {
         name: 'A4-7a Names',
@@ -444,6 +468,19 @@ describe('the scenes act on the painting', () => {
         expect(h.glyphs.filter(glyph => glyph.text === '♪').map(glyph => glyph.x)).toContain(NIB_STAGING.nameless.at.x);
     });
 
+    it('A3-4a: the buyer\'s shadow shows between the far shelves, black, for the giggle, and is gone before the shelf (owner 2026-11-29)', async () => {
+        const h = harness('hideout');
+        await playNib(square(h.ctx));
+        const shadow = h.staged.find(member => member.species === 'Pecharunt')!;
+        expect(shadow.sprite['tint']).toBe(0x000000);
+        expect(h.snapshots.get('story.act3.nib.shadow.1')?.['Pecharunt']?.at).toEqual(NIB_STAGING.shadow);
+        // Faded out (or already taken off) by the time Sableye speaks.
+        expect(h.snapshots.get('story.act3.nib.1')?.['Pecharunt']?.alpha ?? 0).toBe(0);
+        expect(h.removed).toContain('Pecharunt');
+        expect(h.said.indexOf('story.act3.nib.shadow.1')).toBe(h.said.indexOf('story.act3.nib.open.2') + 1);
+        expect(h.glyphs.some(glyph => glyph.text === '!' && glyph.x === NIB_STAGING.hero.at.x)).toBe(true);
+    });
+
     it('A3-4a: the faces in the box follow the table, every speaker with an emotion, the keys as they were', () => {
         const nib = ACT3_SQUARE_LINES.nib;
         for (const line of Object.values(nib).flat()) if (line.who !== 'narrator') expect(line.emotion, line.key).toBeDefined();
@@ -496,13 +533,51 @@ describe('the scenes act on the painting', () => {
     });
 });
 
+/** The Return's bodies on its paintings (the kitchen, the hill): pinned there in the air, not the square's. */
+const painted = (h: ReturnType<typeof harness>) => h.staged.filter(member => member.opts.footing === 'air');
+
+describe('A4-6c The Return: the hill over its painting (owner R5), after the well in the square', () => {
+    it('stands the pair on their marks on the hill, and the kitchen\'s silhouette before them', async () => {
+        const h = harness('hill-dusk');
+        await playReturn(h.ctx as unknown as Act4SquareContext, { vow: 'remember', raikouWaiting: false });
+        expect(painted(h).map(member => member.species)).toEqual(['Pikachu', 'Pikachu', 'Eevee']);
+        const hill = h.snapshots.get('story.act4.return.hill.1')!;
+        expect(hill['Pikachu']).toMatchObject({ at: RETURN_HILL_STAGING.hero.at });
+        expect(hill['Eevee']).toMatchObject({ at: RETURN_HILL_STAGING.partner.at });
+        for (const member of painted(h)) expect(member.sprite.active === false || h.removed.includes(member.species), member.species).toBe(true);
+    });
+
+    it('declares every species it stages before the first spawn', async () => {
+        const h = harness('hill-dusk');
+        await playReturn(h.ctx as unknown as Act4SquareContext, { vow: null, raikouWaiting: false });
+        expect(h.undeclared).toEqual([]);
+        const species = h.declared.flat().map(need => need.species);
+        for (const name of PAIR) expect(species, name).toContain(name);
+    });
+
+    it('says every line on plain black too, with only the kitchen (a blank stage on purpose) stood on it', async () => {
+        const lit = harness('hill-dusk');
+        await playReturn(lit.ctx as unknown as Act4SquareContext, { vow: 'count', raikouWaiting: true });
+        const black = harness('hill-dusk', { painting: false });
+        await playReturn(black.ctx as unknown as Act4SquareContext, { vow: 'count', raikouWaiting: true });
+        expect(painted(black).map(member => member.species)).toEqual(['Pikachu']);
+        expect(black.said).toEqual(lit.said);
+    });
+
+    it('under reduced motion nobody walks, on the paintings or in the square', async () => {
+        const h = harness('hill-dusk', { still: true });
+        await playReturn(h.ctx as unknown as Act4SquareContext, { vow: null, raikouWaiting: false });
+        for (const member of h.staged) expect(member.walks, member.species).toEqual([]);
+    });
+});
+
 describe("A4-6c's kitchen, on a blank stage (owner 2026-11-29: how the hero comes back)", () => {
     const line = (n: number) => `story.act4.return.across.${n}`;
 
     it('stands the hero as a silhouette in the lamplight, turns them to the pull, and rings the bell over them', async () => {
         const h = harness('hill-dusk');
         await playReturn(h.ctx as unknown as Act4SquareContext, { vow: null, raikouWaiting: false });
-        const shape = h.staged[0];
+        const shape = painted(h)[0];
         expect(shape.species).toBe('Pikachu');
         expect(shape.sprite['tint']).toBe(SILHOUETTE_LOOK.ink);
         expect(h.snapshots.get(line(1))?.['Pikachu']).toMatchObject({ at: RETURN_KITCHEN_STAGING.hero.at });
@@ -519,7 +594,7 @@ describe("A4-6c's kitchen, on a blank stage (owner 2026-11-29: how the hero come
     it('walks the hero away into the dark on the last line, fading as they go, and strikes the kitchen before the bell', async () => {
         const h = harness('hill-dusk');
         await playReturn(h.ctx as unknown as Act4SquareContext, { vow: null, raikouWaiting: false });
-        const shape = h.staged[0];
+        const shape = painted(h)[0];
         expect(shape.walks).toHaveLength(1);
         expect(shape.walks[0]).toMatch(/right/);
         expect(h.snapshots.get(line(6))?.['Pikachu']).toMatchObject({ at: RETURN_KITCHEN_STAGING.away, alpha: 0 });
@@ -531,7 +606,7 @@ describe("A4-6c's kitchen, on a blank stage (owner 2026-11-29: how the hero come
     it('under reduced motion: no walk, the lamp cut, the same lines', async () => {
         const h = harness('hill-dusk', { still: true });
         await playReturn(h.ctx as unknown as Act4SquareContext, { vow: null, raikouWaiting: false });
-        expect(h.staged[0].walks).toEqual([]);
+        expect(painted(h)[0].walks).toEqual([]);
         expect(h.lightAtLine.get(line(5))).toEqual([0]);
         expect(h.said).toContain(line(6));
     });

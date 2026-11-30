@@ -800,6 +800,16 @@ inside Phaser scenes by the personality quiz). Rules for story content:
      (the Refrain's "a song a place keeps to recall itself", in Alakazam's
      haiku). Not
      again after that: a highlight on every mention is no highlight.
+   - `[buyer]…[/buyer]`: the buyer, on EVERY plot line that names it
+     (owner, 2026-11-29: "Bolding/coloring out the Buyer in plot dialogue
+     lines might help us remember the mishaps behind those pokemon"). The
+     one exception to "not again after that": its own color,
+     `--pmd-buyer` (a pale peach-violet), and a double underline, so it
+     reads apart from a key term's single underline without color too. Mark
+     the noun as the line forms it: "the buyer" with its article in English,
+     "el comprador" (or "comprador" after "al"/"del") in Spanish, 買い手 in
+     Japanese. `src/app/i18n-keys.spec.ts` fails a `story.*` line in any
+     pack that names the buyer outside the mark.
    - `[item]…[/item]`: a special item the line hands over, in the item gold.
    - a newline (`\n` in the JSON): a line break, kept by the box (a haiku's
      three lines).
@@ -825,6 +835,23 @@ inside Phaser scenes by the personality quiz). Rules for story content:
 
    The Chasm is marked on all three of the Loyal Three's exits, since a
    player may meet them in any order.
+
+   What the buyer took, or reached for, is marked where each is first
+   named (owner, 2026-11-29), so the mishaps read as one chain with the
+   buyer's own mark:
+
+   | Thing | Key | Act |
+   |---|---|---|
+   | the Partner's bell ("this bell") | `story.act1.bell.close.1` | 1 |
+   | the Soul Dew | `story.act2.rascal.heist.seen.4` | 2 |
+   | Evensong | `story.act3.offer.8` | 3 |
+   | Nib's name ("a name") | `story.act3.nib.open.2` | 3 |
+   | the Refrain | `story.act3.refrain.3` (marked above) | 3 |
+
+   The buyer beside a key term, in the box (the e2e build, 1280×720):
+   [the buyer, double underlined](13-key-terms/en-buyer.png),
+   [Evensong, a key term](13-key-terms/en-evensong-key.png) and
+   [買い手](13-key-terms/ja-buyer.png).
 
    How it looks in the box (the e2e build, 1280×720), in English and in
    Japanese: [the Refrain](13-key-terms/en-refrain.png) and

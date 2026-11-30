@@ -285,7 +285,7 @@ heroes react to who or what they are. Points are today's / your build's.
 | Whiscash, Manaphy | S-4 / A1-4 | S-4 `square-pond` (12 / 14); Manaphy A2-0a | Yes | |
 | Munchlax | A1-4 tour | S-5 `square-yard` (13 / 15) | Yes | |
 | Pelipper | — | S-6 `square-post` (8 / 10) | Yes | |
-| Kecleon brothers | A1-4 tour | A2-4 d2 (26 / 28; story lines), on the map from the start | Yes | See §3: the text says two shops, the map has one shared stall. |
+| Kecleon brothers | A1-4 tour | A2-4 d2 (26 / 28; story lines), on the map from the start | Yes | See §3: the text said two shops, the map has one shared stall (fixed in #2062). |
 | **Chime** (the party post's Chimecho) | A2-4 d3 narration | On the map from the start as "Chimecho"; speaks A2-4 d3 `act2-jirachi-day-3` (27 / 29) | Partner: "I didn't know Chime could ring." | **Never introduced by name.** Its first lines showed the nameplate "Chimecho" while the Partner called it Chime. **Fixed here:** the nameplate says Chime (§9). |
 | Lanturn, Corsola, Wingull twins | — | A2-1a `act2-saltlight` (32 / 34) | Yes | |
 | Latias, Spinda | A1-4 (Spinda) | A2-2a `act2-cafe-visitor` (33 / 35) | Yes | |
@@ -350,7 +350,7 @@ today); §6, change 8.
 | **The Old Well** (square, bottom-right corner) | Missing in every scene that plays on arriving in the square. Act 4's walk to the gate (A4-4b) pans to it, Whiscash touches its rim and the cracked bell is hung on it, over empty cobbles. | **Bug** | `refreshOldWell()` ran only after `maybePlayStoryCutscenes()`. Only A2-5d and A4-7d drew it first. | **Fixed:** drawn before the entry's scene, and read again after it. |
 | The well's look | Hidden until A2-0b (Team Alakazam's map lists it), gray until A2-4c (Jirachi's bed), colored after. | Intended | `square-old-well.ts` | A2-5d's narration still says "only a gray patch of cobbles" (B7). |
 | **Nib's nameplate** | "Nib" until A3-4a; "▯▯▯" in the scene where the name goes; "▯ " plus the nickname until A4-7a; "Nib" again after. | Intended, works | `nib-name.ts`, `nibNameplate` | Six lines said "Nib" out loud in the gap: **fixed** (§9). The Team Log lists A3-4a's scene under the title "Nib" (`story.ledger.scene.act3-nib`), the one place the forgotten name still shows; minor, left. |
-| **The Kecleon stall** | The story is written for two shops apart, across the square ("my brother's shop", "between the two shops, where the queue usually forms", "for four seconds, the two Kecleon shops stand side by side… Why are you next to me?", "he points across the square"). The square (v5) has one stall the brothers share, 24 px apart. | **Text against map** | The square was redrawn (H4, square v5) after doc 68 wrote the brothers. | **Not fixed** (4 lines across Acts 2 to 4, in the passes' lanes). Cheapest fix is the text: one stall split down the middle with a chalk line. A3-0a's line becomes *"Then the tiles slide. For four seconds, the chalk line down the middle of the Kecleon stall is gone, and the brothers are standing on the same side of it."* |
+| **The Kecleon stall** | The story is written for two shops apart, across the square ("my brother's shop", "between the two shops, where the queue usually forms", "for four seconds, the two Kecleon shops stand side by side… Why are you next to me?", "he points across the square"). The square (v5) has one stall the brothers share, 24 px apart. | **Text against map** | The square was redrawn (H4, square v5) after doc 68 wrote the brothers. | **Fixed in #2062** (the text, as recommended; owner playtest the same day). The stall is one stall split down the middle, and A3-0a's skip stands each brother behind the OTHER's counter, staged as a visible swap: *"Then the tiles slide, a tail's width. When they settle, each Kecleon brother is behind the other's counter, and neither of them moved."* "My brother's shop" became "my brother's half of the stall", the dinner's table stands "in front of the brothers' stall", and he points "one counter over". |
 | Ho-Oh's cracked bell on the well | Hangs from A4-4b on, if the team took it. | Intended | | Works once the well is there. |
 | Jirachi on the crossroads stone | Asleep there during the Week; gone after day 7. | Intended | | |
 | Tyranitar on the stone | Only inside A4-0a; not on the stone after it. | Intended (trimmed, doc 71 §3) | | The narration ("does not move… as far as the town can tell, at all") implies he stays. Cheap to cut. |
@@ -1002,7 +1002,8 @@ Ranked by clarity bought per scene touched.
 8. **Gate the props that contradict the story:** the yard's Alakazam sitter
    (hide it from A2-0b's "two regions away" until A4-6b's return, or give the
    chess table another thinker), the Guild Grounds' Sableye (from A3-4a),
-   and the Kecleon text against the shared stall (§3).
+   and the Kecleon text against the shared stall (§3; the text is done in
+   #2062).
 9. **Build the planned Mewtwo epilogue** (A2-5e: "So. You found who called
    you." "It was the small one."). It pays off Act 1's biggest question in
    the act that answers it.
@@ -1193,6 +1194,11 @@ Not earned:
    row "Three seats, then the Return".
 
 Cost: 8 to 10 lines, staging in `playReturn`, no new painting, no new boss.
+
+Built on 2026-11-29 (doc 71 §24): its own point, the rule planted by Dialga
+(the hero notices) and by Calyrex (the Partner keeps it), Uxie saying the
+toll at the well, the hero's choice in the kitchen, and the well staged with
+the voices by name.
 
 ---
 

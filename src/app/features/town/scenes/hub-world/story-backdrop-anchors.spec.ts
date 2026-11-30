@@ -260,7 +260,7 @@ const PAINTING_CAST_ANCHORS: Anchor[] = [
     ...stagingAnchors('A3-1a Halfturn', 'halfturn', HALFTURN_STAGING, { lapras: 'water', hoothoot: 'air' }),
     ...stagingAnchors('A3-2a The Hour Before', 'door-of-dusk', HOUR_BEFORE_STAGING, {}, ['stairs']),
     ...stagingAnchors('A3-2a The Hour Before, the visit', 'partner-town-dusk', HOUR_BEFORE_VISIT_STAGING),
-    ...stagingAnchors('A3-4a Nib', 'hideout', NIB_STAGING, { nameless: 'air', sableye: 'front', zangoose: 'front', hero: 'front', partner: 'front', sit: 'front' }),
+    ...stagingAnchors('A3-4a Nib', 'hideout', NIB_STAGING, { shadow: 'air', nameless: 'air', sableye: 'front', zangoose: 'front', hero: 'front', partner: 'front', sit: 'front' }),
     ...stagingAnchors('A3-4b Return to sender', 'pond-morning', RETURNS_STAGING, { whiscash: 'water', nib: 'air', toWhiscash: 'air' }),
     ...stagingAnchors('A3-7a The Observatory', 'observatory', OBSERVATORY_STAGING),
     ...stagingAnchors('A4-1a Harrowfield', 'harrowfield', HARROWFIELD_STAGING),

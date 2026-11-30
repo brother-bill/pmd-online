@@ -22,7 +22,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { TranslationPack } from '@singularity/pmd-contracts';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
-import { storyMarkupCounts, storyMarkupProblems } from './features/story/ui/dialog/story-text-dialog/story-markup';
+import { STORY_MARKS, parseStoryMarkup, storyMarkupCounts, storyMarkupProblems } from './features/story/ui/dialog/story-text-dialog/story-markup';
 import { KITCHEN_KEYS } from './features/restaurant/scenes/input/kitchen-bindings';
 import type { StationTag } from './features/restaurant/scenes/stations/station-tags';
 import { COACH_STEPS } from './features/restaurant/scenes/tutorial/tutorial-coach';
@@ -884,9 +884,28 @@ describe('story box markup in the packs', () => {
             const other = FLAT[lang].get(key);
             if (other === undefined) return [];
             const [want, got] = [storyMarkupCounts(en), storyMarkupCounts(other)];
-            return want.item === got.item && want.key === got.key ? [] : [`${key}: en ${JSON.stringify(want)}, ${lang} ${JSON.stringify(got)}`];
+            return STORY_MARKS.every(mark => want[mark] === got[mark]) ? [] : [`${key}: en ${JSON.stringify(want)}, ${lang} ${JSON.stringify(got)}`];
         });
         expect(differ).toEqual([]);
+    });
+
+    /**
+     * Owner 2026-11-29: "Bolding/coloring out the Buyer in plot dialogue
+     * lines might help us remember the mishaps". Every story line that names
+     * the buyer names it inside a [buyer] mark, in every pack that has the
+     * line (the word is the pack's own: buyer, comprador, 買い手).
+     */
+    it.each([
+        ['en', /\bbuyer/i],
+        ['es', /comprador/i],
+        ['ja', /買い手/],
+    ] as const)('every story line in %s.json names the buyer inside a [buyer] mark', (lang, word) => {
+        const bare = [...FLAT[lang]]
+            .filter(([key]) => key.startsWith('story.'))
+            .filter(([, text]) => parseStoryMarkup(text).some(run => run.mark !== 'buyer' && word.test(run.text)))
+            .map(([key, text]) => `${key}: ${text}`);
+        expect(bare).toEqual([]);
+        expect([...FLAT[lang].values()].some(text => storyMarkupCounts(text).buyer > 0), 'some line carries the mark').toBe(true);
     });
 
     it('reads lines that carry marks (the scan is not reading nothing)', () => {

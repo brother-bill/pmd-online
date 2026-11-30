@@ -22,7 +22,9 @@ export interface ItemDef {
   buyPrice: number; sellPrice: number;
   effect: ItemEffect;            // discriminated union, executed by item-use-handler
   throwable?: { pierce?: boolean; damage?: number; applyEffectOnHit?: boolean }; // arc is the default; pierce = whole-line spikes
-  shopWeight: number;            // 0 = never in Kecleon stock
+  shopWeight: number;            // 0 = never in Kecleon stock; may be fractional (a rare row)
+  stallWeight?: number;          // weight on a dungeon stall when it differs from shopWeight
+  maxPerStock?: number;          // most copies one stock lists (1 for every passive held item)
   floorLoot?: boolean;           // appears in dungeon floor loot pools (replaces minDL gating)
   particle?: string;             // particle/manifest.json base name played on use (orbs)
 }
@@ -135,7 +137,16 @@ so there is nothing for a peer to disagree with.
 
 ## §3.8 Farsight Specs — and the removal of free zoom
 
-`farsight_specs`, `Specs_Yellow.None`, 1,500 / 450, `shopWeight: 1`, held.
+`farsight_specs`, `Specs_Yellow.None`, 12,000 / 1,200, `shopWeight: 0.35`,
+`stallWeight: 0.05`, `maxPerStock: 1`, held.
+
+**Priced as a long-term goal** (owner playtest 2026-11-29: 1,500 for one,
+and three on the counter at once, was bad for the economy). The median clear
+pays 493 Poké in Act 1 and 2,505 in Act 2, so the pair is 12 to 16 clears at
+the end of Act 1 and about 5 in Act 2. It sells back at 10%. The green
+counter shows it on about 1% of restocks (was 2.9%), a dungeon stall on 0.12%
+(was 2.3%), and no stock lists more than one pair. The reasoning and the
+measurements sit in the comment beside the row in `item-registry.ts`.
 **Original to this game — there is no PMD item behind it.**
 
 Until 2026-09-20 every player could zoom the dungeon camera freely with the

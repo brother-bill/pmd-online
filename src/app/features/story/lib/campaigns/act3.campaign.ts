@@ -267,8 +267,9 @@ export const ACT3_CAMPAIGN = defineCampaign({
     beats: [
         // ─── Movement 0: Loose Hours ───
         {
-            // A3-0a (E, trimmable): the day cycle stutters, the two Kecleon
-            // shops stand side by side for four seconds. The first square
+            // A3-0a (E, trimmable): the day cycle stutters, and the Kecleon
+            // brothers stand at each other's counters until the square slides
+            // back (they share one stall, side by side). The first square
             // visit after the act card, or after the Act 2 epilogue's dinner
             // when that is due too: the dinner outranks this beat, and only
             // a Kecleon customer gets it (`act2-epilogue.campaign.ts`). The

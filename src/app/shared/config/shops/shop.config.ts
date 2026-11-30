@@ -329,7 +329,7 @@ export function dailyShopStock(
                 stock.push({
                     itemKey: key,
                     name: ITEM_CONFIGS[key]?.name ?? key,
-                    qty: 1 + Math.floor(rng() * 3),
+                    qty: stockQty(key, 1 + Math.floor(rng() * 3)),
                     buyPrice: pricing.buyPrice,
                     sellPrice: pricing.sellPrice,
                 });
@@ -339,6 +339,18 @@ export function dailyShopStock(
     }
 
     return stock;
+}
+
+/**
+ * How many copies of `itemKey` one stock lists: the roll, held to the row's
+ * `maxPerStock` (owner playtest 2026-11-29: three Farsight Specs on one
+ * counter). The caller spends its draw before asking, so a cap trims this
+ * row and never moves the rest of the stock. A Kecleon counter and a
+ * dungeon stall both ask here.
+ */
+export function stockQty(itemKey: string, rolled: number): number {
+    const cap = ITEM_REGISTRY[itemKey]?.maxPerStock;
+    return cap === undefined ? rolled : Math.max(1, Math.min(rolled, cap));
 }
 
 /** A Kecleon counter: the three `dailyShopStock` rolls. Sudowoodo's Wares are api-time's. */
