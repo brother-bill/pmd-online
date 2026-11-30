@@ -52,6 +52,8 @@ async function run(question: string | null, square: SquareCase = SQUARE_CASES[0]
             for (const line of lines) {
                 const key = typeof line === 'string' ? line : line.text;
                 said.push({ key, facing: Object.fromEntries(actors.map(actor => [actor.cast.species, actor.direction])) });
+                // As the real box does, once the line is up: after the record of who faced where.
+                if (typeof line !== 'string') line.onShow?.();
             }
             return {};
         };
@@ -125,8 +127,22 @@ describe('playGriefTalk — A3-4e on the square’s hill at night', () => {
                 `${LINE}.6`,
                 `${LINE}.7`,
                 `${LINE}.8`,
+                `${LINE}.dance.0`,
+                `${LINE}.dance.1`,
+                `${LINE}.dance.2`,
+                `${LINE}.dance.3`,
+                `${LINE}.dance.4`,
             ]);
         }
+    });
+
+    it('turns the hero to the Partner for "somebody used to do that", and both back to the night after', async () => {
+        const { said, actors } = await run(null);
+        // A line's own cue runs after the record of who faced where: the next line shows the turn.
+        expect(facingAt(said, `${LINE}.dance.3`)).toEqual({ Pikachu: 'up', Eevee: 'left' });
+        expect(facingAt(said, `${LINE}.dance.4`)).toEqual({ Pikachu: 'right', Eevee: 'left' });
+        expect(actors.find(actor => actor.cast.species === 'Pikachu')?.direction).toBe('up');
+        expect(actors.find(actor => actor.cast.species === 'Eevee')?.direction).toBe('up');
     });
 
     it('strikes the pair at the end', async () => {

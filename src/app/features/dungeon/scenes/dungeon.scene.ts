@@ -4093,7 +4093,13 @@ export class DungeonScene extends BaseScene {
                 // Not awaited: the director's read must not hold the curtain.
                 // The answer is only needed when the guardian falls.
                 this.bossFloor.askStoryBeat();
+                const engine = this.turnEngine;
                 await this.bossFloor.runBossIntroCinematic(enemyPool, spawnOptions);
+                // The scene shut down under the intro (its run cancelled,
+                // `cutscene-run.ts`), and its shutdown already reset the
+                // floor: nothing of this visit goes on, and the next visit's
+                // boss floor plays its own intro.
+                if (this.turnEngine !== engine || !this.scene.isActive()) return;
             } else {
                 this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
                 await this.bossFloor.showBossIntro();
@@ -5858,6 +5864,14 @@ export class DungeonScene extends BaseScene {
         // put those tiles back on screen for the rest of the visit; the
         // scene's shutdown retires it now, after the last frame is drawn.
         this.cleanupTurnSystem(false, true);
+        // A story scene's own heading over its clear (the Act 4 farewell,
+        // `KeeperSceneSpec.results`), solo and in a party alike: every
+        // client that played the scene asked for it.
+        const storyHeading = this.bossFloorController?.resultsHeading;
+        if (results.outcome === 'clear' && storyHeading) {
+            results.headingKey = storyHeading.headingKey;
+            if (storyHeading.subheadingKey) results.subheadingKey = storyHeading.subheadingKey;
+        }
         const ref = this.dialogService.open<
             ExpeditionResultsDialogComponent,
             ExpeditionResultsData

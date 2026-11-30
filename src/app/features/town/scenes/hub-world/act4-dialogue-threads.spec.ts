@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enNode } from '../../../../../testing/en-pack';
+import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 import {
     isKeeperDirection,
     isKeeperVariant,
@@ -43,10 +44,11 @@ import type { SceneLine } from '../../../story/scenes/story-staging';
  * - A wordless beat (R30) is an ellipsis with a Teary-Eyed or Crying face.
  */
 
+/** A line's English as a player reads it: the story box's markup tags (`[buyer]`, `[key]`) taken out. */
 const english = (key: string): string => {
     const value = enNode(key);
     if (typeof value !== 'string') throw new Error(`no English for ${key}`);
-    return value;
+    return plainStoryText(value);
 };
 const said = (lines: readonly SceneLine[]) => lines.map(line => english(line.key)).join(' ');
 /** A block's lines, both sides of every variant, in order. */
@@ -61,7 +63,7 @@ const BARE: Act4FestivalMemory = { savings: null, kecleonDinner: false, latias: 
 describe('Act 4 dialogue: the buyer is named, and where it is (R60)', () => {
     it('is named by Calyrex, after the crossing, with the Chasm at the end of the map', () => {
         const words = keeperSaid(CALYREX_FIRST.outroChoice?.replies['asked'] ?? []);
-        expect(words).toContain('the buyer has a name: Pecharunt');
+        expect(words).toContain('calls the buyer, who sends the purple mochi, is Pecharunt');
         expect(words).toContain('the Silent Chasm');
     });
 
@@ -143,9 +145,11 @@ describe('Act 4 dialogue: the sad parts take their time (R30)', () => {
         const outro = PECHARUNT_FIRST.outro as KeeperBeat[];
         const crying = outro.findIndex(entry => !isKeeperDirection(entry) && entry.key === 'story.act4.pecharunt.first.farewell.2b');
         expect(outro[crying + 1]).toEqual({ pause: 1500 });
-        const after = PECHARUNT_FIRST.after as KeeperBeat[];
-        const alone = after.findIndex(entry => !isKeeperDirection(entry) && entry.key === 'story.act4.pecharunt.first.bell.1b');
-        expect(after[alone + 1]).toEqual({ pause: 1500 });
+        // The bell and the Partner alone are the parting now (owner playtest 2026-11-29), with a longer quiet at its end.
+        const parting = PECHARUNT_FIRST.parting as KeeperBeat[];
+        const alone = parting.findIndex(entry => !isKeeperDirection(entry) && entry.key === 'story.act4.pecharunt.first.bell.1b');
+        expect(parting[alone + 1]).toEqual({ pause: 1500 });
+        expect(parting.at(-1)).toEqual({ pause: 2500 });
     });
 });
 

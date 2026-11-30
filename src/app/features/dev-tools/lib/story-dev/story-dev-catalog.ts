@@ -444,7 +444,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.epilogue.charter': {
         chapter: '§10.1',
         title: 'The OVERDUE charter',
-        scene: 'Square entry after the letter, at the bank; alakazam-charter.',
+        scene: "Square entry after the letter, at the bank: the buyer's purple mochi on Persian's counter, her lead to the old harvest king; alakazam-charter.",
     },    'act4.two-seats': {
         chapter: 'A4-0a',
         title: 'Two seats',

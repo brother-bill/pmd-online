@@ -9,6 +9,7 @@ import {
     isWaresRollCandidate,
     scrollWareId,
     scrollWareRecipe,
+    stockQty,
     swatchShelf,
     wardrobeWareAccessory,
     wardrobeWareId,
@@ -69,6 +70,65 @@ describe('dailyShopStock', () => {
         for (const key of Object.keys(ITEM_CONFIGS)) {
             expect(SHOP_PRICING[key], `missing pricing for ${key}`).toBeDefined();
         }
+    });
+});
+
+describe('maxPerStock: one of a kind on a Kecleon counter (owner playtest 2026-11-29)', () => {
+    const days = (count: number) =>
+        Array.from({ length: count }, (_, d) =>
+            new Date(Date.UTC(2026, 0, 1) + d * 86_400_000).toISOString().slice(0, 10),
+        );
+
+    it('never lists more than one pair of Farsight Specs, or two of any capped held item', () => {
+        let specsDays = 0;
+        let cappedRows = 0;
+        for (const day of days(2000)) {
+            for (const refresh of [0, 1]) {
+                for (const entry of dailyShopStock(day, 9, 'items', refresh)) {
+                    const cap = ITEM_REGISTRY[entry.itemKey].maxPerStock;
+                    if (cap === undefined) continue;
+                    cappedRows++;
+                    expect(entry.qty, `${day}#${refresh} ${entry.itemKey}`).toBeLessThanOrEqual(cap);
+                    if (entry.itemKey === 'farsight_specs') specsDays++;
+                }
+            }
+        }
+        // The sweep really saw capped rows, Farsight Specs among them.
+        expect(cappedRows).toBeGreaterThan(100);
+        expect(specsDays).toBeGreaterThan(0);
+    });
+
+    it('shows Farsight Specs on about one restock in a hundred', () => {
+        const sample = days(6000);
+        const hits = sample.filter(day => dailyShopStock(day, 0, 'items').some(e => e.itemKey === 'farsight_specs'));
+        const share = hits.length / sample.length;
+        expect(share).toBeGreaterThan(0.005);
+        expect(share).toBeLessThan(0.02);
+    });
+
+    it('trims the quantity only: the rest of the stock is the same roll', () => {
+        // Capping spends no draw of its own, so the rows (and their order)
+        // are exactly what the roll picked; an uncapped row keeps 1 to 3.
+        for (const day of days(200)) {
+            const stock = dailyShopStock(day, 0, 'items');
+            expect(stock.length).toBeGreaterThanOrEqual(6);
+            for (const entry of stock) {
+                const cap = ITEM_REGISTRY[entry.itemKey].maxPerStock ?? 3;
+                expect(entry.qty).toBeGreaterThanOrEqual(1);
+                expect(entry.qty).toBeLessThanOrEqual(cap);
+            }
+        }
+        const uncapped = days(200).flatMap(day =>
+            dailyShopStock(day, 0, 'items').filter(e => ITEM_REGISTRY[e.itemKey].maxPerStock === undefined),
+        );
+        expect(uncapped.some(e => e.qty === 3)).toBe(true);
+    });
+
+    it('stockQty holds a roll to the cap and leaves an uncapped row alone', () => {
+        expect(stockQty('farsight_specs', 3)).toBe(1);
+        expect(stockQty('farsight_specs', 1)).toBe(1);
+        expect(stockQty('oran_berry', 3)).toBe(3);
+        expect(stockQty('no_such_item', 2)).toBe(2);
     });
 });
 

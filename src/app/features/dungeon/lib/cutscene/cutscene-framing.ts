@@ -105,6 +105,18 @@ export function spriteBounds(sprite: {
     };
 }
 
+/**
+ * Whether a sprite stands in the world, so its bounds are world px a frame
+ * can hold. A sprite pinned to the screen (scroll factor 0: a figure stood
+ * on a story painting or on a held black's blank stage) has SCREEN px for
+ * its position, and framing it as world px pulled the camera off the map
+ * (owner playtest 2026-11-29, Calyrex's crossing: zoom 4 to 2 and the view
+ * half off the arena until the scene ended).
+ */
+export function standsInWorld(sprite: { scrollFactorX: number; scrollFactorY: number }): boolean {
+    return sprite.scrollFactorX !== 0 || sprite.scrollFactorY !== 0;
+}
+
 /** The smallest rectangle holding every one of `rects`; null for none. */
 export function unionRect(rects: readonly Rect[]): Rect | null {
     if (rects.length === 0) return null;

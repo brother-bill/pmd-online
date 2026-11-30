@@ -11,14 +11,19 @@ import type { BossSceneBgm } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
-import type { BackdropPoint, HeldBlack } from '../../story/scenes/story-staging';
+import { BACKDROP_UNDER_CAST_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from '../../story/scenes/story-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { legendRingFrame, playLegendRings } from '../../../shared/lib/cutscene-stage/legend-rings';
+import { hideSilhouette, showSilhouette } from '../../../shared/lib/cutscene-stage/silhouette';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { lightKeeperFire, type KeeperFire, type KeeperFireArtLoader } from './keeper-fire';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { Direction8 } from '../../../shared/types/grid';
+import { MemoryShades, type KeeperShadeDirection, type KeeperSilhouette } from './keeper-memory';
+import { ascendAsLight } from '../../../shared/lib/cutscene-stage/light-ascend';
+
+export type { KeeperShadeDirection, KeeperSilhouette };
 
 /**
  * The Keeper scene (doc 13 §11 "Keeper moods", doc 61 §5 item 15, owner
@@ -148,6 +153,14 @@ export interface KeeperCastMember {
     guest?: string;
     /** A voice with no body on this floor at all, and why (never staged). */
     offstage?: string;
+    /**
+     * Staged as a shadow, never as itself (owner 2026-11-29: the buyer
+     * glimpsed before the Chasm): its sprite tinted black with no ground
+     * shadow, faded in where it stands rather than dashing in, with no
+     * arrival cue (`showSilhouette`). It never speaks: a silhouette is a
+     * thing a hero sees, and the line that says so is theirs.
+     */
+    silhouette?: true;
 }
 
 /**
@@ -168,7 +181,10 @@ export interface KeeperCastMember {
 export type KeeperDirection =
     | { enter: string }
     | { leave: string }
-    | { black: boolean; backdrop?: StoryBackdrop }
+    | { black: boolean; backdrop?: StoryBackdrop; memory?: true }
+    | { silhouette: KeeperSilhouette }
+    | KeeperShadeDirection
+    | KeeperAscendDirection
     | KeeperPropDirection
     | { cameo: KeeperCameo }
     | { pause: number }
@@ -199,7 +215,22 @@ export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
     'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'rings', 'fire',
+    'silhouette', 'shade', 'ascend',
 ] as const;
+
+/**
+ * The owner's Act 4 playtest (2026-11-29) added three, all block-local:
+ * - `{ black: true, memory: true }` holds the black as a blank stage (no
+ *   painting) that `{ silhouette }` can stand remembered shapes on, and
+ *   `{ shade }` move, hop or fade (`keeper-memory.ts`): Calyrex's crossing.
+ * - `{ ascend: 'hero' }` takes this client's hero up into the sky as a
+ *   small light with twinkles, and leaves them gone
+ *   (`light-ascend.ts`; a fade where they stand under Reduce motion): the
+ *   farewell, before the bell rings.
+ */
+export interface KeeperAscendDirection {
+    ascend: 'hero';
+}
 
 /**
  * Pecharunt's finale (doc 71 A4-5c, A4-5d) added three cues, each
@@ -245,6 +276,9 @@ export interface KeeperCameo {
     /** Times the painting's scale (1: the sprite's pixels match the painting's). */
     scale?: number;
 }
+
+/** A light's climb has its own deadline: longer than a beat's, since it is several tweens end to end (`LIGHT_ASCEND`). */
+const ASCEND_DEADLINE_MS = 9000;
 
 /** The one option of a `{ prompt }` direction. */
 export const KEEPER_PROMPT_OPTION = 'go';
@@ -368,6 +402,21 @@ export interface KeeperSceneSpec {
     outro: KeeperBlock;
     /** Money left behind, and the narrator line that says so. */
     reward?: { money: number; key: string };
+    /**
+     * What the results say over this scene's clear instead of "Dungeon
+     * cleared!" (owner playtest 2026-11-29: the farewell then the cleared
+     * banner was "odd"): i18n keys, set once the `after` block starts.
+     */
+    results?: { headingKey: string; subheadingKey?: string };
+    /**
+     * Said after the outro choice (and the reward) with the stage still
+     * standing, before the white transition strikes it: a goodbye that has
+     * to happen where everyone is (owner playtest 2026-11-29, the Act 4
+     * farewell: the hero rises as a light in front of the Partner, then the
+     * quiet, then the credits and the results). A fight's scene only reads
+     * it; a passed one says it before `after`.
+     */
+    parting?: KeeperBlock;
     /** Said once the Keeper has gone (the dry-witness button). */
     after?: KeeperBlock;
     /** A one-shot sound for the entrance; any `sound/battle` key. */
@@ -406,7 +455,7 @@ export async function readKeeperConditions(
     const known = new Map<string, boolean>();
     const keyOf = (c: KeeperCondition): string => JSON.stringify(c);
     const all = [
-        ...[spec.intro, spec.challenge, spec.outro, spec.after ?? []]
+        ...[spec.intro, spec.challenge, spec.outro, spec.parting ?? [], spec.after ?? []]
             .flat()
             .filter(isKeeperVariant)
             .map(variant => variant.when),
@@ -465,7 +514,7 @@ function everyBeat(block: KeeperBlock): KeeperBeat[] {
  */
 export function keeperSceneBeats(spec: KeeperSceneSpec): KeeperBeat[] {
     return [
-        ...[spec.intro, spec.challenge, spec.outro, spec.after ?? []].flatMap(everyBeat),
+        ...[spec.intro, spec.challenge, spec.outro, spec.parting ?? [], spec.after ?? []].flatMap(everyBeat),
         ...[spec.choice, spec.outroChoice].flatMap(choice => Object.values(choice?.replies ?? {}).flat()),
     ];
 }
@@ -482,6 +531,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     beats(everyBeat(spec.intro));
     beats(everyBeat(spec.challenge));
     beats(everyBeat(spec.outro));
+    beats(everyBeat(spec.parting ?? []));
     beats(everyBeat(spec.after ?? []));
     for (const choice of [spec.choice, spec.outroChoice]) {
         if (!choice) continue;
@@ -587,6 +637,11 @@ export class KeeperStage {
             return;
         }
         this.actors.set(id, actor);
+        if (member.silhouette) {
+            // A shape in the dark: it fades in where it is, with no dash, rumble or reveal.
+            await bounded(showSilhouette(this.ctx.scene.tweens, actor.sprite, { still: motionReduced(this.ctx), groundShadow: actor.shadow }));
+            return;
+        }
         if (!dash) return;
         // In from the side it stands on, fast, the swift mood's entrance.
         const fromX = actor.sprite.x + Math.sign(member.offset.x || 1) * 48;
@@ -640,6 +695,11 @@ export class KeeperStage {
         if (!actor) return;
         this.actors.delete(id);
         this.facings.delete(id);
+        if (this.spec.cast?.find(candidate => candidate.id === id)?.silhouette) {
+            await bounded(hideSilhouette(this.ctx.scene.tweens, actor.sprite, { still: motionReduced(this.ctx) }));
+            actor.destroy();
+            return;
+        }
         await bounded(
             new Promise<void>(resolve => {
                 this.ctx.scene.tweens.add({
@@ -749,6 +809,7 @@ async function sayBeats(
     let held: HeldBlack | null = null;
     const props: Phaser.GameObjects.Image[] = [];
     const cameos: CutsceneActor[] = [];
+    const shades = new MemoryShades<HeldBlack>(ctx, motionReduced(ctx), { place: placeStoryActor, lightDepth: BACKDROP_UNDER_CAST_DEPTH });
     const staging = newStagingState();
     const host = keeperStagingHost(ctx, spec, stage);
     const flush = async () => {
@@ -775,8 +836,11 @@ async function sayBeats(
                 if (entry.black && !dark && entry.backdrop) {
                     held = (await bounded(overBackdrop(ctx.scene, entry.backdrop, 700))) ?? null;
                     if (!held) await toBlack(ctx, true);
+                } else if (entry.black && !dark && entry.memory) {
+                    held = (await bounded(overBlack(ctx.scene, 700, { blankStage: true }))) ?? null;
+                    if (!held) await toBlack(ctx, true);
                 } else if (!entry.black && held) {
-                    await liftHeld(held);
+                    await Promise.all([bounded(shades.release(900)), liftHeld(held)]);
                     held = null;
                 } else if (entry.black !== dark) await toBlack(ctx, entry.black);
                 dark = entry.black;
@@ -786,6 +850,16 @@ async function sayBeats(
             } else if ('cameo' in entry) {
                 const actor = held ? await bounded(stageCameo(ctx, held, entry.cameo)) : null;
                 if (actor) cameos.push(actor);
+            } else if ('silhouette' in entry) await bounded(shades.stand(held, entry.silhouette));
+            else if ('shade' in entry) await bounded(shades.act(held, entry));
+            else if ('ascend' in entry) {
+                const sprite = ctx.player.sprite;
+                if (sprite) {
+                    await bounded(
+                        ascendAsLight(ctx.scene, { sprite, shadow: ctx.player.shadow }, { reducedMotion: motionReduced(ctx) }),
+                        ASCEND_DEADLINE_MS,
+                    );
+                }
             } else if ('white' in entry) {
                 if (entry.white !== white) await toWhite(ctx, entry.white);
                 white = entry.white;
@@ -804,6 +878,7 @@ async function sayBeats(
             else held.destroy();
         } else if (dark && ctx.isActive?.() !== false) await toBlack(ctx, false);
         for (const actor of cameos) actor.destroy();
+        shades.dismiss();
         if (white && ctx.isActive?.() !== false) await toWhite(ctx, false);
         // A pan is the block's: the scene's own framing takes the camera back.
         if (ctx.isActive?.() !== false) endStaging(host, staging);
@@ -1175,7 +1250,8 @@ async function playKeeperPass(
         await ctx.say([ctx.script.narrator(spec.reward.key)]);
         if (!active()) return;
     }
-    await sayBeats(ctx, spec, resolveKeeperBlock(spec.after ?? [], holds), stage);
+    if (spec.results) ctx.setResultsHeading?.(spec.results);
+    await sayBeats(ctx, spec, resolveKeeperBlock([...(spec.parting ?? []), ...(spec.after ?? [])], holds), stage);
     if (!active()) return;
     void sfx.play('EVT_CH01_Transition');
     await bounded(director.fadeToWhite(500));
@@ -1230,6 +1306,12 @@ export async function playKeeperOutro(
             void sfx.play('DUN_Money');
             ctx.awardMoney(spec.reward.money);
             await ctx.say([ctx.script.narrator(spec.reward.key)]);
+            if (!active()) return {};
+        }
+        if (spec.results) ctx.setResultsHeading?.(spec.results);
+        if (spec.parting) {
+            ctx.setEncounterStep?.('keeper.parting');
+            await sayBeats(ctx, spec, resolveKeeperBlock(spec.parting, holds), stage);
             if (!active()) return {};
         }
         void sfx.play('EVT_CH01_Transition');

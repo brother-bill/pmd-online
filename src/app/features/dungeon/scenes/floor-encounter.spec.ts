@@ -27,7 +27,7 @@ const RIFT = { dungeonId: 'spacial-rift', floor: 12 };
 
 /** Corsola's lines in the order a save hears them (`CORSOLA_BOUND`, `keeper-scenes.act3.ts`). */
 const CORSOLA_INTRO_KEYS = ['story.act3.mochi.corsola.bound.0', 'story.act3.mochi.corsola.bound.1', 'story.act3.mochi.corsola.bound.2', 'story.act3.mochi.corsola.bound.3', 'story.act3.mochi.corsola.bound.4', 'story.act3.mochi.corsola.bound.5', 'story.act3.mochi.corsola.bound.6'];
-const CORSOLA_OUTRO_KEYS = ['story.act3.mochi.corsola.freed.0', 'story.act3.mochi.corsola.freed.3', 'story.act3.mochi.corsola.freed.4', 'story.act3.mochi.corsola.freed.5', 'story.act3.mochi.corsola.freed.6', 'story.act3.mochi.corsola.freed.1', 'story.act3.mochi.corsola.freed.7', 'story.act3.mochi.corsola.freed.2'];
+const CORSOLA_OUTRO_KEYS = ['story.act3.mochi.corsola.freed.0', 'story.act3.mochi.corsola.freed.giggle', 'story.act3.mochi.corsola.freed.shiver', 'story.act3.mochi.corsola.freed.3', 'story.act3.mochi.corsola.freed.4', 'story.act3.mochi.corsola.freed.5', 'story.act3.mochi.corsola.freed.6', 'story.act3.mochi.corsola.freed.1', 'story.act3.mochi.corsola.freed.7', 'story.act3.mochi.corsola.freed.2'];
 
 describe('floorEncounterBeat: which floor stages what', () => {
     const solo = (ownBeat: string | null, at = RIFT, settled?: Set<string>) =>

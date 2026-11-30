@@ -7,6 +7,10 @@
  * - `[key]…[/key]`: a key term of the plot where the story first names it
  *   (the Refrain, the Old Well, the Lampkeepers' Guild), drawn in
  *   `--pmd-key-term` AND underlined, so the mark never rests on color alone.
+ * - `[buyer]…[/buyer]`: the buyer, every time a plot line names it (owner
+ *   2026-11-29: "Bolding/coloring out the Buyer … might help us remember
+ *   the mishaps"). One color of its own, `--pmd-buyer`, AND a double
+ *   underline, so it reads apart from a key term without color as well.
  * - a line break: a real newline in the pack (`\n` in the JSON), which the
  *   box keeps with `white-space: pre-line`. Not a tag, so this file only
  *   passes it through.
@@ -24,7 +28,7 @@
  */
 
 /** The tag names the box understands, in the order the counts report them. */
-export const STORY_MARKS = ['item', 'key'] as const;
+export const STORY_MARKS = ['item', 'key', 'buyer'] as const;
 
 export type StoryMark = (typeof STORY_MARKS)[number];
 
@@ -35,7 +39,7 @@ export interface StorySegment {
 }
 
 /** An opening or closing tag of a known mark. Anything else in brackets is text. */
-const TAG = /\[(\/?)(item|key)\]/g;
+const TAG = /\[(\/?)(item|key|buyer)\]/g;
 
 /**
  * The line as runs of plain and marked text, the tags taken out. Never
@@ -98,7 +102,7 @@ export function storyMarkupProblems(text: string): string[] {
     return problems;
 }
 
-/** How many times each mark is opened in a line (`{ item: 0, key: 2 }`). */
+/** How many times each mark is opened in a line (`{ item: 0, key: 2, buyer: 1 }`). */
 export function storyMarkupCounts(text: string): Record<StoryMark, number> {
     const counts = Object.fromEntries(STORY_MARKS.map(mark => [mark, 0])) as Record<StoryMark, number>;
     for (const match of text.matchAll(TAG)) {

@@ -42,7 +42,7 @@ import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stag
 import { TalkStaging, spriteTalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import type { TalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import type { CanvasBox, Cover, Rect } from '../lib/cutscene/cutscene-framing';
-import { cssToViewRect, rectAround, spriteBounds } from '../lib/cutscene/cutscene-framing';
+import { cssToViewRect, rectAround, spriteBounds, standsInWorld } from '../lib/cutscene/cutscene-framing';
 import type { CssRect } from '../lib/cutscene/scene-covers';
 import {
     estimateStoryBoxCovers,
@@ -120,6 +120,7 @@ import {
 import { mplog } from '../../multiplayer/lib/mp-debug';
 import type { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../multiplayer/services/party-vote.service';
+import { CutsceneCancelledError, cutsceneRunFor, isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import type { PartyVoteService } from '../../multiplayer/services/party-vote.service';
 import type { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import type { ProgressService } from '../../../core/services/progress/progress.service';
@@ -137,6 +138,7 @@ import type {
     BossPassOptions,
     CutsceneActor,
     CutsceneBody,
+    ResultsHeading,
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 
@@ -365,6 +367,8 @@ export class BossFloor {
     private bossChoiceAbort?: AbortController;
     /** The first encounter was passed without a fight: no boss drop, no recruit. */
     bossPassedWithoutFight = false;
+    /** The results' heading a story scene asked for on this run (`BossEncounterContext.setResultsHeading`), or null. */
+    resultsHeading: ResultsHeading | null = null;
     private bossEncounterState: BossEncounterState | null = null;
     /**
      * Where OUR presentation of the party's scene is (`scene-sync.ts`):
@@ -584,6 +588,7 @@ export class BossFloor {
         this.bossVisit = this.decideBossVisit();
         this.bossPassedWithoutFight = false;
         this.bossEncounterState = null;
+        this.resultsHeading = null;
     }
 
     /** Read-only debug snapshot; callers cannot mutate the live encounter. */
@@ -1380,6 +1385,11 @@ export class BossFloor {
         const runId = this.host.run.runInstanceId();
         const isActive = () => this.host.stage.scene.isActive() && this.host.player === player && this.host.run.runInstanceId() === runId;
         if (!def || !arena || !player || arena.bossSpawns.length === 0) return null;
+        // A line asked or answered after the visit was lost: the scene's own
+        // run ending (it shut down) is the cutscene's cancellation, which the
+        // intro ends on cleanly; anything else is the vote's, as before.
+        const sceneRun = cutsceneRunFor(this.host.stage);
+        const visitLost = (): Error => sceneRun.cancelled ? new CutsceneCancelledError() : new PartyVoteCancelledError();
 
         const director = new CutsceneDirector(this.host.stage, {
             onFlash: () => void this.host.battleSfx.play('EVT_Battle_Flash'),
@@ -1403,6 +1413,9 @@ export class BossFloor {
             isActive,
             setEncounterStep: step => {
                 if (isActive() && this.bossEncounterState?.dungeonId === def.id) this.bossEncounterState.step = step;
+            },
+            setResultsHeading: results => {
+                if (isActive()) this.resultsHeading = { ...results };
             },
             firstVisit: (await this.bossVisit) === 'first',
             partyChoice: choice => {
@@ -1430,7 +1443,7 @@ export class BossFloor {
             // reuse the box that is already open, so the panel and the
             // speaker's portrait never blink out between two sentences.
             say: async lines => {
-                if (!isActive()) throw new PartyVoteCancelledError();
+                if (!isActive()) throw visitLost();
                 // The scene is talking: whatever it still waits on, it is
                 // not "loading" any more.
                 this.host.cutsceneCue?.clear();
@@ -1438,7 +1451,7 @@ export class BossFloor {
                 // has settled, in case it is taller than assumed.
                 this.measureBossSceneBoxSoon();
                 const result = await this.host.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
-                if (!isActive()) throw new PartyVoteCancelledError();
+                if (!isActive()) throw visitLost();
                 // A closed batch is the scene's next step, which the host orders.
                 this.announceSceneStep();
                 return result;
@@ -1817,7 +1830,8 @@ export class BossFloor {
         if (heroAt) cast.push(heroAt);
         for (const ally of this.host.entityGrid?.getAllAllies() ?? []) cast.push(slot(ally.position));
         for (const actor of [...this.bossStandIns, ...this.bossCameos]) {
-            if (actor.sprite.scene) cast.push(spriteBounds(actor.sprite));
+            // A cameo pinned to a painting or a blank stage is not on the floor.
+            if (actor.sprite.scene && standsInWorld(actor.sprite)) cast.push(spriteBounds(actor.sprite));
         }
         for (const ghost of this.host.ghostSprites.values()) {
             if (ghost.sprite.visible) cast.push(spriteBounds(ghost.sprite));
@@ -2069,6 +2083,11 @@ export class BossFloor {
             // A teammate still reading holds the fight either way.
             await Promise.all([this.closeBossScene(), this.waitForBossReaders()]);
             if (!active()) return;
+        } catch (error) {
+            // The scene shut down under the intro (`cutscene-run.ts`): the
+            // script stopped at the step it reached, and the scene's shutdown
+            // reset the floor, so it ends as every other `!active()` exit here.
+            if (!isCutsceneCancelled(error)) throw error;
         } finally {
             if (active()) {
                 void this.closeBossScene(true);

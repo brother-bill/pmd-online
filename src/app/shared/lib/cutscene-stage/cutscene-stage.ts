@@ -14,6 +14,7 @@ import { offViewPoint } from './off-view';
 import { stageDirection } from './stage-direction';
 import type { StagePoint } from './stage-direction';
 import type { OffViewMark } from './off-view';
+import { CutsceneCancelledError, cutsceneRunFor, type CutsceneRun } from './cutscene-run';
 
 export { stageDirection } from './stage-direction';
 export type { StagePoint } from './stage-direction';
@@ -88,6 +89,9 @@ export interface StageActorFrame extends StageActorCast {
  * A cutscene-only pokemon (no turn-system entity, no physics body).
  * Every verb is awaitable so scripts read as beats; leave a walk
  * un-awaited to talk over it (`void actor.walkTo(...)` then `say(...)`).
+ * A verb belongs to its scene's run (`cutscene-run.ts`): once the scene
+ * shuts down it rejects with `CutsceneCancelledError`, a walk or fade under
+ * way included.
  */
 export class StageActor {
     direction: Direction8 = 'down';
@@ -121,6 +125,11 @@ export class StageActor {
          */
         private readonly art?: StageRect,
     ) {}
+
+    /** The scene run its verbs belong to (`cutsceneRunFor`). */
+    private get run(): CutsceneRun {
+        return cutsceneRunFor(this.scene);
+    }
 
     /** How big it is drawn now, world px (what its wing is measured by). */
     get drawnSize(): DrawnSize {
@@ -183,16 +192,18 @@ export class StageActor {
      * stage has ground: then round whatever is solid, to the nearest spot
      * the actor can stand on (`StageFooting`).
      */
-    async walkTo(target: StagePoint, speedPxPerSec = this.walkSpeed): Promise<void> {
-        const legs = this.legsTo(target);
-        if (legs.length === 0) return;
-        this.walks += 1;
-        try {
-            for (const leg of legs) await this.walkLeg(leg, speedPxPerSec);
-        } finally {
-            this.walks -= 1;
-        }
-        this.driver.setIdle(this.direction);
+    walkTo(target: StagePoint, speedPxPerSec = this.walkSpeed): Promise<void> {
+        return this.run.step(async () => {
+            const legs = this.legsTo(target);
+            if (legs.length === 0) return;
+            this.walks += 1;
+            try {
+                for (const leg of legs) await this.walkLeg(leg, speedPxPerSec);
+            } finally {
+                this.walks -= 1;
+            }
+            this.driver.setIdle(this.direction);
+        });
     }
 
     /** The straight legs a walk to `target` takes (`walkTo`). Empty: already there. */
@@ -227,7 +238,7 @@ export class StageActor {
         if (distance < 1) return;
         this.direction = stageDirection(dx, dy);
         this.driver.playWalk(this.direction);
-        await new Promise<void>(resolve => {
+        await this.run.wait(new Promise<void>(resolve => {
             this.scene.tweens.add({
                 targets: [this.sprite, this.shadow],
                 x: target.x,
@@ -236,14 +247,16 @@ export class StageActor {
                 ease: 'Linear',
                 onComplete: () => resolve(),
             });
-        });
+        }));
     }
 
     /** Walk through several waypoints in order (facing updates per leg). */
-    async walkPath(points: StagePoint[], speedPxPerSec = this.walkSpeed): Promise<void> {
-        for (const point of points) {
-            await this.walkTo(point, speedPxPerSec);
-        }
+    walkPath(points: StagePoint[], speedPxPerSec = this.walkSpeed): Promise<void> {
+        return this.run.step(async () => {
+            for (const point of points) {
+                await this.walkTo(point, speedPxPerSec);
+            }
+        });
     }
 
     get position(): StagePoint {
@@ -268,7 +281,7 @@ export class StageActor {
 
     /** Fade in or out where it stands (the shadow keeps its half). */
     fadeTo(alpha: number, durationMs: number): Promise<void> {
-        return new Promise<void>(resolve => {
+        return this.run.step(() => new Promise<void>(resolve => {
             this.scene.tweens.add({
                 targets: this.sprite,
                 alpha,
@@ -276,7 +289,7 @@ export class StageActor {
                 onComplete: () => resolve(),
             });
             this.scene.tweens.add({ targets: this.shadow, alpha: alpha * 0.5, duration: durationMs });
-        });
+        }));
     }
 
     /**
@@ -390,7 +403,14 @@ export class CutsceneStage {
      * at the moment of use, so a window resized mid-scene is read as it is.
      */
     offView(mark: OffViewMark, actors: readonly (StageActor | null | undefined)[] = []): StagePoint {
-        return offViewPoint(this.scene.cameras.main.worldView, mark, actors.map(actor => actor?.sprite.displayWidth ?? 0), {
+        const run = cutsceneRunFor(this.scene);
+        run.check();
+        const camera = this.scene.cameras?.main;
+        if (!camera) {
+            run.cancel();
+            throw new CutsceneCancelledError();
+        }
+        return offViewPoint(camera.worldView, mark, actors.map(actor => actor?.sprite.displayWidth ?? 0), {
             art: this.art,
         });
     }
@@ -478,6 +498,8 @@ export class CutsceneStage {
         } = {},
     ): Promise<StageActor | null> {
         const manager = await this.loadManager(species, opts.variant);
+        // The scene went while the sprite loaded: nothing is built on it.
+        cutsceneRunFor(this.scene).check();
         if (!manager) return null;
 
         this.raiseCurtains();

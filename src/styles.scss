@@ -136,6 +136,12 @@
     // info blue, and always drawn underlined as well, never color alone.
     // ui-colours.config.spec.ts holds it to AA on the story box's panel.
     --pmd-key-term: #8ff5e6;
+    // The buyer in the story box (owner 2026-11-29, story-markup.ts's
+    // [buyer] tag): every plot line that names it. A pale peach-violet, its
+    // own hue apart from the key-term aqua, the item gold and the info blue,
+    // and always double underlined as well, never color alone.
+    // ui-colours.config.spec.ts holds it to AA on the story box's panel.
+    --pmd-buyer: #f2b8ff;
 
     // THE panel surface: every menu, notice and HUD panel the game draws
     // over its canvas paints from this one set (owner 2026-11-23, after the

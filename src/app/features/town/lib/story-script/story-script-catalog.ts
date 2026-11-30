@@ -39,6 +39,8 @@ import type {
     KeeperCondition,
     KeeperLine,
     KeeperSceneSpec,
+    KeeperShadeDirection,
+    KeeperSilhouette,
     KeeperStagingDirection,
 } from '../../../dungeon/scenes/keeper-scene';
 import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
@@ -421,8 +423,12 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     }
     if ('black' in entry) {
         if (!entry.black) return stage('The scene comes back.');
+        if (entry.memory) return stage('Black screen, held as a stage for remembered shapes.');
         return stage(entry.backdrop ? `Black screen, the ${entry.backdrop} painting in it.` : 'Black screen.');
     }
+    if ('silhouette' in entry) return stage(silhouetteWords(entry.silhouette));
+    if ('shade' in entry) return stage(shadeWords(entry));
+    if ('ascend' in entry) return stage('The hero goes white, shrinks into a small light and rises up out of sight, shedding twinkles, and is gone (a fade under Reduce motion).');
     if ('prop' in entry) return stage(`Prop: ${entry.prop}${entry.at === 'hero' ? ', over the hero' : ''}.`);
     if ('cameo' in entry) return stage(`${entry.cameo.species} appears in the painting.`);
     if ('pause' in entry) return stage(`A silence, ${Math.round(entry.pause / 1000)} seconds, no box.`);
@@ -443,8 +449,27 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
         };
     }
     if (isKeeperStagingDirection(entry)) return stage(keeperStaging(spec, entry, keeper));
-    const name = keeperActorName(spec, 'enter' in entry ? entry.enter : entry.leave, keeper);
+    const id = 'enter' in entry ? entry.enter : entry.leave;
+    const name = keeperActorName(spec, id, keeper);
+    // A shadow (KeeperCastMember.silhouette) is seen, not met: it shows and fades.
+    const shadow = spec.cast?.find(member => member.id === id && member.silhouette);
+    if (shadow) return stage('enter' in entry ? `${name} shows in the dark (the ${shadow.species} sprite, tinted black).` : `${name} fades.`);
     return stage('enter' in entry ? `${name} arrives.` : `${name} is gone.`);
+}
+
+/** A `{ silhouette }` (`keeper-memory.ts`) as the stage direction a reader sees. */
+function silhouetteWords(figure: KeeperSilhouette): string {
+    const shape = figure.shape === 'hero' ? "the hero's shape" : "the Partner's shape";
+    const size = (figure.scale ?? 1) > 1 ? ', larger' : (figure.scale ?? 1) < 1 ? ', small and far off' : '';
+    const light = figure.light === 'lamp' ? ', backlit by lamplight' : figure.light === 'moon' ? ', in a cool night light' : '';
+    return `A silhouette (${figure.id}): ${shape}${size}${light}, no face.`;
+}
+
+/** A `{ shade }` as the stage direction a reader sees. */
+function shadeWords(entry: KeeperShadeDirection): string {
+    if (entry.out) return `The silhouette (${entry.shade}) fades away.`;
+    if (entry.to) return `The silhouette (${entry.shade}) walks toward the far light.`;
+    return `The silhouette (${entry.shade}) does the little dance in place (${entry.hop ?? 1} hops).`;
 }
 
 /** Who a direction names, as the reader says it: the Keeper by its name, a cast member by its name or species. */
@@ -544,6 +569,7 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     out.push(...keeperBlock(spec, spec.outro, keeper));
     if (spec.outroChoice) out.push(ask(spec.outroChoice));
     if (spec.reward) out.push(narrator(spec.reward.key));
+    if (spec.parting?.length) out.push(...keeperBlock(spec, spec.parting, keeper));
     if (spec.after?.length) out.push(stage(`${keeper} is gone.`), ...keeperBlock(spec, spec.after, keeper));
     if (spec.pass) out.push(stage('The floor is passed without a fight.'));
     return out;
@@ -2135,6 +2161,8 @@ const ACT3: ScriptSection = {
                 ...t3(A3.emptyPost.nib),
                 when('if the team reported Team Rascal (rascal-report = report)', t3(A3.emptyPost.report), t3(A3.emptyPost.let)),
                 ...t3(A3.emptyPost.bell),
+                stage('The hero looks down at the slip box: "?".'),
+                ...t3(A3.emptyPost.wrapper),
                 stage('Zangoose stays behind the counter.'),
             ],
         },
@@ -2208,6 +2236,10 @@ const ACT3: ScriptSection = {
             entries: [
                 stage('Black, a graypatch gray through it.'),
                 ...t3(A3.nib.open),
+                stage('Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black).'),
+                ...t3(A3.nib.shadow.slice(0, 1)),
+                stage('The shadow fades; "!" over the hero.'),
+                ...t3(A3.nib.shadow.slice(1)),
                 ...t3(A3.nib.shelf),
                 ...t3(A3.nib.taken),
                 ...t3(A3.nib.sit),
@@ -2252,6 +2284,11 @@ const ACT3: ScriptSection = {
                 when('yveltal-question = deny', n3(N.grief.deny)),
                 when('yveltal-question = silent', n3(N.grief.silent)),
                 ...n3(N.grief.talk),
+                ...n3(N.grief.dance.slice(0, 1)),
+                stage('The Partner turns to the hero.'),
+                ...n3(N.grief.dance.slice(1, 3)),
+                stage('The hero turns to the Partner.'),
+                ...n3(N.grief.dance.slice(3)),
             ],
         },
         { id: 'act3-regigigas', title: 'Regigigas', where: 'Concealed Ruins boss floor (optional; the cipher payoff).', beatId: 'act3.regigigas', dungeonId: 'concealed-ruins', entries: keeperSceneEntries(REGIGIGAS_FIRST, 'Regigigas') },
@@ -2354,9 +2391,12 @@ const ACT3: ScriptSection = {
             beatId: 'act3.epilogue.charter',
             entries: [
                 stage("The hero and the Partner walk to the street in front of Persian's counter, the camera panning with them, and turn to her."),
-                ...n3(N.charter.open.slice(0, 1)),
+                ...n3(N.charter.open),
+                ...n3(N.charter.mochi.slice(0, 4)),
+                stage('"!" over the Partner.'),
+                ...n3(N.charter.mochi.slice(4)),
                 stage('"!" over Persian as she names the fee.'),
-                ...n3(N.charter.open.slice(1)),
+                ...n3(N.charter.fee),
                 when('fewer than 1,000 Poké', [stage('The Partner: "…".'), ...n3(N.charter.short)]),
                 choice(ALAKAZAM_CHARTER_CHOICE.id, ALAKAZAM_CHARTER_CHOICE.prompt, {
                     pay: [stage('The money sound, and a note over Persian.'), ...n3(N.charter.pay)],
@@ -2433,6 +2473,8 @@ const ACT4: ScriptSection = {
                 ...t4(A4.harrowfield.carrot.slice(0, -1)),
                 stage('A sparkle off the stone, then over the Partner: the carrot goes in the bag.'),
                 ...t4(A4.harrowfield.carrot.slice(-1)),
+                stage('A sparkle off the stone, a purple glint; "!" over the hero.'),
+                ...t4(A4.harrowfield.link),
                 stage('Skwovet turns to the pair.'),
                 ...t4(A4.harrowfield.village.slice(0, 2)),
                 stage('The camera takes in Applin by the fence; the pair turn to it.'),
@@ -2462,7 +2504,14 @@ const ACT4: ScriptSection = {
                 ...t4(A4.holdIt.talk.slice(0, 3)),
                 stage('The Partner turns to the hero.'),
                 ...t4(A4.holdIt.talk.slice(3)),
-                stage('A ♪ over the Partner, and the screen fades back to the square.'),
+                stage('A ♪ over the Partner.'),
+                stage("Down the hill, at the edge of the lamplight: Pecharunt's shape, a dark silhouette, fading in. It watches the bell."),
+                ...t4(A4.holdIt.shadow.slice(0, 2)),
+                stage('The Partner turns down the hill: "!".'),
+                ...t4(A4.holdIt.shadow.slice(2, 3)),
+                stage('The shape fades out.'),
+                ...t4(A4.holdIt.shadow.slice(3)),
+                stage('The Partner turns back to the hero, and the screen fades back to the square.'),
             ],
         },
         {
@@ -2612,7 +2661,12 @@ const ACT4: ScriptSection = {
             where: "Inside Pecharunt's scene, straight on from the unbinding (A4-5d, key scene, personal; Vow 3 is this client's own).",
             beatId: 'act4.farewell',
             dungeonId: 'silent-chasm',
-            entries: [stage("Played by Pecharunt's scene above: the farewell, Vow 3, the bell, the credits. Its last line:"), partner('story.act4.pecharunt.first.bell.3')],
+            entries: [
+                stage(
+                    "Played by Pecharunt's scene above: the farewell, Vow 3, the hero rising out of the Chasm as a light (a fade under Reduce motion), the bell, a quiet beat, then the white, the credits, and the results titled \"The bell rang\" (never \"Dungeon cleared!\"). Its last line:",
+                ),
+                partner('story.act4.pecharunt.first.bell.3'),
+            ],
         },
         {
             id: 'act4-three-seats',
@@ -2640,6 +2694,10 @@ const ACT4: ScriptSection = {
                 when('raikou-wait = forever', t4(A4.return.raikouWaiting), t4(A4.return.raikouRunning)),
                 ...t4(A4.return.voicesEnd),
                 ...t4(A4.return.narration),
+                ...t4(A4.return.why),
+                stage("Black: the hero's side of the crossing."),
+                ...t4(A4.return.across),
+                stage('The black lifts.'),
                 stage('The bell rings (the sound before the sprite). "A Wish for Peace".'),
                 ...t4(A4.return.bell),
                 stage('Black: the hill. A tail flame on the ridge (a flare).'),

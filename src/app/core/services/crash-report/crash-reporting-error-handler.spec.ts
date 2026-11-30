@@ -2,6 +2,7 @@ import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CrashReportService } from './crash-report.service';
 import { CrashReportingErrorHandler, provideCrashReporting } from './crash-reporting-error-handler';
+import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
 
 /**
  * What reaches the window unhandled goes to the tracker: Angular's
@@ -53,6 +54,16 @@ describe('provideCrashReporting', () => {
         // Handled now: the browser's own "Uncaught (in promise)" is replaced
         // by the report's console line.
         expect(first.defaultPrevented).toBe(true);
+    });
+
+    it('a cutscene its scene cancelled, left unawaited, is silent: no report, no console line, no "Uncaught (in promise)"', () => {
+        const { capture } = setUp();
+        const error = vi.mocked(console.error);
+        const event = rejection(new CutsceneCancelledError());
+        window.dispatchEvent(event);
+        expect(capture).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(true);
     });
 
     it('reports an uncaught throw (a Phaser frame, say)', () => {

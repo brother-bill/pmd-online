@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { quietOnCancel } from './scene-load-cancelled';
 
 /**
  * The two safe primitives every scene and cutscene awaits theater through:
@@ -89,7 +90,9 @@ export function fadeCameraOut(
  *
  * The timer is cleared as soon as either side settles, so a beat that
  * finishes on time leaves nothing pending behind it (`open-save-database`'s
- * bound has the same shape).
+ * bound has the same shape). A cancelled step is not bounded away: it
+ * rejects as cancelled, so the script stops rather than going on to the next
+ * beat on a scene that has shut down.
  */
 export function bounded<T>(
     work: Promise<T>,
@@ -99,5 +102,8 @@ export function bounded<T>(
     const deadline = new Promise<undefined>(resolve => {
         timer = setTimeout(() => resolve(undefined), ms);
     });
-    return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+    // A step its scene cancelled (`cutscene-run.ts`) stays a cancellation
+    // here, as pre-handled as it was: `void bounded(director.panTo(...))`
+    // leaves no unhandled rejection behind when the scene goes.
+    return quietOnCancel(Promise.race([work, deadline]).finally(() => clearTimeout(timer)));
 }

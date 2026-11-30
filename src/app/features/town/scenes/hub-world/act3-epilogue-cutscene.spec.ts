@@ -267,13 +267,15 @@ describe("§10.1 Charizard's letter, staged", () => {
 
 describe('§10.1 the OVERDUE charter, staged', () => {
     const L = ACT3_NORTH_LINES.charter;
-    const fee = L.open.find(entry => entry.who === 'persian')!.key;
+    const fee = L.fee[0].key;
+    const mochi = L.mochi.find(entry => entry.key === 'story.act3.charter.mochi.5')!.key;
+    const beforeAsk = [...keys(L.open), ...keys(L.mochi), ...keys(L.fee)];
 
     it('says every line of the table in order, by the answer (no text changes)', async () => {
         const paid = await recordedRun(LIVE, charter(true), { answer: 'pay' });
-        expect(paid.said).toEqual([...keys(L.open), ALAKAZAM_CHARTER_CHOICE.prompt, ...keys(L.pay)]);
+        expect(paid.said).toEqual([...beforeAsk, ALAKAZAM_CHARTER_CHOICE.prompt, ...keys(L.pay)]);
         const short = await recordedRun(LIVE, charter(false), { answer: 'leave' });
-        expect(short.said).toEqual([...keys(L.open), ...keys(L.short), ALAKAZAM_CHARTER_CHOICE.prompt, ...keys(L.leave)]);
+        expect(short.said).toEqual([...beforeAsk, ...keys(L.short), ALAKAZAM_CHARTER_CHOICE.prompt, ...keys(L.leave)]);
     });
 
     it('declares Idle and Walk for the pair before the first spawn, and spawns nobody undeclared', async () => {
@@ -305,7 +307,7 @@ describe('§10.1 the OVERDUE charter, staged', () => {
         expect(heroCast.walks.map(walk => walk.asked)).toEqual([markFrom(bank, CHARTER_STAGING.hero)]);
         expect(partnerCast.walks.map(walk => walk.asked)).toEqual([markFrom(bank, CHARTER_STAGING.partner)]);
         expect(partner.at.x).toBeGreaterThan(hero.at.x);
-        for (const key of [...keys(L.open), ...keys(L.pay)]) {
+        for (const key of [...beforeAsk, ...keys(L.pay)]) {
             expect(run.lookAtLine.get(key), key).toEqual({ kind: 'pan', at: markFrom(bank, CHARTER_STAGING.camera) });
         }
         // At the counter, both face Persian behind it.
@@ -323,11 +325,12 @@ describe('§10.1 the OVERDUE charter, staged', () => {
         expect(run.looks).toEqual([{ kind: 'cut', at: markFrom(bank, CHARTER_STAGING.camera) }]);
     });
 
-    it('puts a "!" over Persian as the fee is named, then the money sound and a "♪" over her on a payment', async () => {
+    it('puts a "!" over the Partner at the mochi, a "!" over Persian as the fee is named, then the money sound and a "♪" over her on a payment', async () => {
         const charge = vi.fn(async () => true);
         const run = await recordedRun(LIVE, charter(true, charge), { answer: 'pay' });
         expect(charge).toHaveBeenCalledOnce();
         expect(run.emotes).toEqual([
+            { over: 'Eevee', glyph: '!', line: mochi },
             { over: 'Persian (station)', glyph: '!', line: fee },
             { over: 'Persian (station)', glyph: '♪', line: L.pay[0].key },
         ]);
@@ -340,6 +343,7 @@ describe('§10.1 the OVERDUE charter, staged', () => {
         const run = await recordedRun(LIVE, charter(false, charge), { answer: 'pay' });
         expect(charge).not.toHaveBeenCalled();
         expect(run.emotes).toEqual([
+            { over: 'Eevee', glyph: '!', line: mochi },
             { over: 'Persian (station)', glyph: '!', line: fee },
             { over: 'Eevee', glyph: '…', line: L.short[0].key },
         ]);
@@ -354,7 +358,7 @@ describe('§10.1 the OVERDUE charter, staged', () => {
         ] as const) {
             const run = await recordedRun(LIVE, charter(true, charge), { answer });
             expect(run.sfx, answer).toEqual([]);
-            expect(run.emotes.map(entry => entry.glyph), answer).toEqual(['!']);
+            expect(run.emotes.map(entry => entry.glyph), answer).toEqual(['!', '!']);
             expect(run.said.at(-1), answer).toBe(L.leave[0].key);
         }
     });
