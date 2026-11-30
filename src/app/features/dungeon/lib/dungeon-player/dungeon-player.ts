@@ -423,10 +423,13 @@ export class DungeonPlayer {
             movement$.pipe(
                 tap(pos => {
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
-                    this.startMovement(
-                        pos.x - this.currentGridPosition.x,
-                        pos.y - this.currentGridPosition.y,
+                    const stepDx = pos.x - this.currentGridPosition.x;
+                    const stepDy = pos.y - this.currentGridPosition.y;
+                    const o = this.overshoot;
+                    this.stepOvershot = this.settleOvershoot(
+                        !!o && o.dx === stepDx && o.dy === stepDy && o.frame + 1 === this.frameNumber(),
                     );
+                    this.startMovement(stepDx, stepDy);
                     this.startWalkAnimation();
                     this.walkFirstFrame();
                 }),
@@ -582,6 +585,10 @@ export class DungeonPlayer {
                     }
 
                     this.drawOffsetPoints();
+
+                    // An overshoot is one frame long: the frame after it either
+                    // started the step it foresaw, or puts the sprite back.
+                    if (this.overshoot && this.overshoot.frame !== this.frameNumber()) this.settleOvershoot(false);
                 }),
             ),
         ).subscribe();
@@ -614,6 +621,10 @@ export class DungeonPlayer {
     private stepClockMs = 0;
     private stepCarryMs = 0;
     private stepCarryFrame = -1;
+    /** The step being started continues an overshoot (`settleOvershoot(true)`). */
+    private stepOvershot = false;
+    /** The grid direction of the step in progress, or of the last one. */
+    private stepHeading: { dx: number; dy: number } | null = null;
     /** This frame's delta, for the step an input starts mid-update. */
     private frameDeltaMs = 0;
 
@@ -632,6 +643,95 @@ export class DungeonPlayer {
         };
     }
 
+    /**
+     * The landing frame drawn past the tile, when the step that follows is
+     * expected on the next frame.
+     *
+     * A step lands partway through a frame. The next one cannot start in that
+     * update: the prompt only reopens once the round has heard of the landing,
+     * and the round is asynchronous. Clamping to the tile and paying the rest
+     * back on the next step's first frame keeps the time honest but not the
+     * picture: a short frame, then a long one, on every tile, for the leader
+     * and for everything that moves with him (a partner, the camera). At 60Hz
+     * out of phase that drew 0.886px then 2.314px against a steady 1.6
+     * (measured at render, 2026-11-30).
+     *
+     * So when the same direction is still held and the next tile can be
+     * entered, the sprite is drawn the rest of the frame's travel past the
+     * tile. The grid, the landing and every event stay on the tile. The step
+     * that follows starts from where the sprite is and adds no carry; a frame
+     * that brings no such step puts the sprite back (`settleOvershoot`).
+     *
+     * `trust` keeps a floor that does not chain steps frame to frame (a co-op
+     * round waiting on other players) from overshooting and undoing on every
+     * tile: one undone guess stops the guessing until a step chains again.
+     */
+    private overshoot: {
+        tileX: number;
+        tileY: number;
+        x: number;
+        y: number;
+        dx: number;
+        dy: number;
+        frame: number;
+        carryMs: number;
+    } | null = null;
+    private overshootTrust = true;
+
+    /** The overshoot drawn this frame, for a partner that lands with the leader (`EnemyEntity`). */
+    public landingOvershoot(): { carryMs: number; tile: { x: number; y: number } } | null {
+        const o = this.overshoot;
+        if (!o || o.frame !== this.frameNumber()) return null;
+        return { carryMs: o.carryMs, tile: { ...this.currentGridPosition } };
+    }
+
+    /**
+     * End the overshoot. `keep` is the step that follows it, in its direction:
+     * the sprite stays where it was drawn. Anything else puts it back on the
+     * tile, unless something has already moved it (a warp, a displacement).
+     */
+    private settleOvershoot(keep: boolean): boolean {
+        const o = this.overshoot;
+        if (!o) return false;
+        this.overshoot = null;
+        if (keep) return true;
+        this.overshootTrust = false;
+        if (this.sprite?.scene && this.sprite.x === o.x && this.sprite.y === o.y && !this.isMoving) {
+            this.sprite.setPosition(o.tileX, o.tileY);
+            this.shadow?.setPosition(o.tileX, o.tileY);
+        }
+        return false;
+    }
+
+    /** Draw the landing frame's leftover travel past the tile when the held direction carries on. */
+    private drawOvershoot(carryPx: number, dx: number, dy: number, worldX: number, worldY: number): void {
+        const frame = this.frameNumber();
+        if (frame === null || carryPx <= 0 || !this.overshootTrust) return;
+        if (this.isMoving || this.isAttacking || this.isWarping || this.isDisplacing || this.rotationLocked) return;
+        if (this.isUiCaptured?.()) return;
+        // Something the landing did has already moved the body.
+        if (this.sprite.x !== worldX || this.sprite.y !== worldY) return;
+        const held = this.readRawDirection();
+        if (held.dx !== dx || held.dy !== dy) return;
+        const { x, y } = this.currentGridPosition;
+        if (!this.canMoveToWithDiagonalChecks(x, y, dx, dy)) return;
+        const length = Math.hypot(dx, dy);
+        const ox = worldX + (dx / length) * carryPx;
+        const oy = worldY + (dy / length) * carryPx;
+        this.sprite.setPosition(ox, oy);
+        this.shadow.setPosition(ox, oy);
+        this.overshoot = {
+            tileX: worldX,
+            tileY: worldY,
+            x: ox,
+            y: oy,
+            dx,
+            dy,
+            frame,
+            carryMs: this.stepCarryMs,
+        };
+    }
+
     /** The game loop's frame counter, or null once the scene is gone. */
     public frameNumber(): number | null {
         return this.scene?.game?.loop?.frame ?? null;
@@ -646,7 +746,13 @@ export class DungeonPlayer {
     private walkFirstFrame(): void {
         const frame = this.frameNumber();
         const chained = frame !== null && frame - this.stepCarryFrame === 1;
-        const first = this.frameDeltaMs + (chained ? this.stepCarryMs : 0);
+        if (chained) this.overshootTrust = true;
+        // An overshoot has already drawn the carry: the sprite stands that far
+        // into this step, so only the step's clock still owes it.
+        const drawn = chained && this.stepOvershot;
+        this.stepOvershot = false;
+        if (drawn) this.stepClockMs += this.stepCarryMs;
+        const first = this.frameDeltaMs + (chained && !drawn ? this.stepCarryMs : 0);
         this.stepCarryMs = 0;
         this.updateMovement(Math.min(first, defaultStepDurationMs(this.isRunHeld) / 2));
     }
@@ -688,12 +794,16 @@ export class DungeonPlayer {
             // Taken before the turn completes: a trap sprung by the landing
             // can warp the body before `onStepLanded` hears of the step.
             const landed = { ...this.currentGridPosition };
+            const heading = this.stepHeading;
             this.onTurnActionComplete?.({
                 type: 'move',
                 direction: this.currentDirection as Direction8,
                 targetPosition: { ...landed },
             });
             this.onStepLanded?.(landed);
+            if (heading) {
+                this.drawOvershoot(Math.max(0, moveDistance - distance), heading.dx, heading.dy, targetWorldX, targetWorldY);
+            }
         } else {
             // partial step
             const ndx = dx / distance;
@@ -1493,6 +1603,7 @@ export class DungeonPlayer {
         this.isMoving = true;
         this.hasArrivedAtTile = false;
         this.stepClockMs = 0;
+        this.stepHeading = { dx: Math.sign(dx), dy: Math.sign(dy) };
         // Moving invalidates the target cycle — next Z faces the nearest enemy again
         this.targetCycleIndex = 0;
 

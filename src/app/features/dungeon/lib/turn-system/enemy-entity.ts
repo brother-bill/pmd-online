@@ -4,6 +4,7 @@ import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.conf
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import {
     followerWalkPlan,
+    gridWalkSpeedPxPerSec,
     maxCatchUpStepPx,
     MOVE_TWEEN_GRACE_MS,
     WALK_LANDING_SLACK_MS,
@@ -229,78 +230,116 @@ export class EnemyEntity implements DungeonEntity {
         // attacks, waits, or is destroyed.
         const vacated = engine.leaderVacatedTile?.();
         const trailed = !!vacated && vacated.x === action.targetPosition.x && vacated.y === action.targetPosition.y;
-        await this.runWalk(targetWorldX, targetWorldY, durationMs, headStartMs);
-        if (trailed && this.sprite?.scene) this.coastBehindLeader(action.targetPosition, engine);
+        const coast = trailed ? this.coastBehindLeader(action.targetPosition, engine) : null;
+        await this.runWalk(targetWorldX, targetWorldY, durationMs, headStartMs, () => {
+            if (coast) coast.landed = true;
+        });
+        // A walk that was cut short never reached the tile the coast starts from.
+        if (coast && !coast.landed && this.coast === coast) this.endCoast(false);
     }
 
-    /** The coast in progress: where the sprite stood on its tile, and how to stop watching. */
-    private coast: { originX: number; originY: number; drawn: boolean; stop: () => void } | null = null;
+    /** The coast in progress: the tile it starts from, how far along it is, and how to stop watching. */
+    private coast: {
+        originX: number;
+        originY: number;
+        landed: boolean;
+        frames: number;
+        drawn: boolean;
+        stop: () => void;
+    } | null = null;
 
     /**
-     * Draw the first frame of the next trailing step in the frame the leader
-     * starts his.
+     * Draw a trailing partner with the leader across a landing: the two
+     * frames a chained step needs that the round cannot give it in time.
      *
-     * A held direction is one motion for the leader: he lands, the prompt
-     * reopens, and his next step walks its first frame in the update that
-     * read the input. The partner's next step is decided by the round that
-     * input starts, and the round is asynchronous: it reaches `executeMove`
-     * after that frame has been drawn. So on the first frame of every tile
-     * the leader was drawn one frame into his step and the partner still on
-     * its tile, 1.6px behind, and the head start put it right a frame later:
-     * a hitch on every tile the partner arrived on (owner report 2026-11-30,
-     * measured from the rendered frames: 1 frame in 15, every species).
+     * A held direction is one motion for the leader. His landing frame is
+     * drawn past the tile by whatever the frame had left
+     * (`DungeonPlayer.drawOvershoot`), and his next step walks its first frame
+     * in the update that read the input. The partner's next step is decided
+     * by the round that input starts, and the round is asynchronous: it
+     * reaches `executeMove` after that frame has been drawn. Left alone, the
+     * partner stood on its tile for both frames while the leader moved on,
+     * and the head start put it right a frame later: a hitch on every tile it
+     * arrived on (owner report 2026-11-30, measured from the rendered frames:
+     * 1 frame in 15 behind by 1.6px, every species).
      *
      * A partner that has just trailed the leader will trail him again unless
-     * something has changed, and the tile it would step onto is the one he is
-     * stepping off (`LeaderStep.from`). So for the one frame the round needs,
-     * the sprite is drawn where that walk's head start is about to enter it
-     * (`followerWalkPlan`, the same arithmetic). `executeAction` then puts it
-     * back on its tile and the real walk starts from there: the same point
-     * when the guess was right, and one frame of 1.6px to undo when the AI
-     * chose something else. A coast nothing claimed by the next frame is
-     * undone there.
+     * something has changed, and the tile it would step onto is the one he
+     * has just landed on. So:
      *
-     * Solo floors only: on a co-op floor `leaderStep()` is null and partners
-     * move on the shared world round.
+     * - on the landing frame, when the leader drew an overshoot, the partner
+     *   is drawn the same travel toward that tile;
+     * - on the next frame, when the leader is stepping off that tile, it is
+     *   drawn where the walk's head start is about to enter it
+     *   (`followerWalkPlan`, the same arithmetic).
+     *
+     * `executeAction` then puts it back on its tile and the real walk starts
+     * from there: the same point when the guess was right, and a frame or two
+     * of at most 1.6px to undo when the AI chose something else. A coast
+     * nothing claimed is undone on the third frame, or as soon as the leader
+     * turns out not to be stepping.
+     *
+     * Solo floors only: on a co-op floor `leaderStep()` and
+     * `leaderOvershoot()` are null and partners move on the shared world round.
      */
-    private coastBehindLeader(tile: GridPosition, engine: TurnEngineContext): void {
+    private coastBehindLeader(tile: GridPosition, engine: TurnEngineContext): NonNullable<EnemyEntity['coast']> | null {
         this.endCoast(true);
         const events = this.scene.events;
-        if (!events?.on) return;
-        const coast = {
-            originX: this.sprite.x,
-            originY: this.sprite.y,
-            drawn: false,
-            stop: () => events.off?.('postupdate', onPostUpdate),
-        };
-        // `postupdate`: after the scene's own update, where the leader reads
-        // his input and walks the first frame of his step.
-        const onPostUpdate = () => {
-            if (this.coast !== coast) return void coast.stop();
-            // Only the frame straight after the landing is a continuation,
-            // and a coast is only ever one frame long.
-            if (coast.drawn || !this.sprite?.scene || !this.shadow?.scene) return void this.endCoast(true);
-            const step = engine.leaderStep?.() ?? null;
-            const to = step?.from;
-            if (!step || !to || step.totalMs <= 0) return void this.endCoast(false);
+        if (!events?.on) return null;
+        const originX = tileToWorld(tile.x);
+        const originY = tileToWorld(tile.y);
+        /** Draw the sprite `px` of the way from its tile toward `to`, when `to` is a tile it could trail onto. */
+        const drawToward = (to: { x: number; y: number }, px: (stepPx: number, fast: boolean) => number): boolean => {
             const dx = to.x - tile.x;
             const dy = to.y - tile.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || engine.hasTrapAt?.(to)) return void this.endCoast(false);
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || engine.hasTrapAt?.(to)) return false;
             const fast = engine.isRunning?.() ?? false;
             const targetX = tileToWorld(to.x);
             const targetY = tileToWorld(to.y);
-            const stepPx = Math.hypot(targetX - coast.originX, targetY - coast.originY);
-            const { durationMs, headStartMs } = followerWalkPlan(stepPx, fast, step);
-            const k = Math.min(1, headStartMs / durationMs);
-            const x = coast.originX + (targetX - coast.originX) * k;
-            const y = coast.originY + (targetY - coast.originY) * k;
+            const stepPx = Math.hypot(targetX - originX, targetY - originY);
+            const k = Math.min(1, px(stepPx, fast) / stepPx);
+            const x = originX + (targetX - originX) * k;
+            const y = originY + (targetY - originY) * k;
             this.sprite.setPosition(x, y);
             this.shadow.setPosition(x, y);
             this.animationDriver.playWalk(deltaToDir(dx, dy), fast);
             coast.drawn = true;
+            return true;
+        };
+        // `postupdate`: after the scene's own update, where the leader lands,
+        // reads his input and walks the first frame of his step.
+        const onPostUpdate = () => {
+            if (this.coast !== coast) return void coast.stop();
+            if (!coast.landed) return;
+            if (!this.sprite?.scene || !this.shadow?.scene) return void this.endCoast(false);
+            coast.frames++;
+            if (coast.frames === 1) {
+                // The landing frame.
+                const lead = engine.leaderOvershoot?.() ?? null;
+                if (lead) drawToward(lead.tile, (_stepPx, fast) => (gridWalkSpeedPxPerSec(fast) * lead.carryMs) / 1000);
+                return;
+            }
+            // Only the frame straight after the landing is a continuation.
+            const step = coast.frames === 2 ? (engine.leaderStep?.() ?? null) : null;
+            const to = step?.from;
+            if (!step || !to || step.totalMs <= 0) return void this.endCoast(true);
+            const entered = drawToward(to, (stepPx, fast) => {
+                const { durationMs, headStartMs } = followerWalkPlan(stepPx, fast, step);
+                return (stepPx * headStartMs) / durationMs;
+            });
+            if (!entered) this.endCoast(true);
+        };
+        const coast: NonNullable<EnemyEntity['coast']> = {
+            originX,
+            originY,
+            landed: false,
+            frames: 0,
+            drawn: false,
+            stop: () => events.off?.('postupdate', onPostUpdate),
         };
         this.coast = coast;
         events.on('postupdate', onPostUpdate);
+        return coast;
     }
 
     /** Stop coasting, and with `settle` put the sprite back on the tile it coasted from. */
@@ -330,7 +369,13 @@ export class EnemyEntity implements DungeonEntity {
      * the same distance at the same pace, and the round waited for it: the
      * pause on every tile (grid-walk.ts, 2026-11-30). One clock, one frame.
      */
-    private runWalk(targetX: number, targetY: number, durationMs: number, headStartMs: number): Promise<void> {
+    private runWalk(
+        targetX: number,
+        targetY: number,
+        durationMs: number,
+        headStartMs: number,
+        onLanded?: () => void,
+    ): Promise<void> {
         this.cancelWalk?.();
         const fromX = this.sprite.x;
         const fromY = this.sprite.y;
@@ -357,6 +402,7 @@ export class EnemyEntity implements DungeonEntity {
                 if (!stop() || !this.sprite?.scene) return;
                 this.sprite.setPosition(targetX, targetY);
                 this.shadow.setPosition(targetX, targetY);
+                onLanded?.();
             };
             const cancel = () => void stop();
             const onUpdate = (_time: number, delta: number) => {
