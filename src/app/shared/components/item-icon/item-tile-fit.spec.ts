@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { fitIconColumns } from '../cursor-list/pmd-icon-grid.directive';
-import { ITEM_TILE_GAP, ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, itemTileFit } from './item-tile-fit';
+import { ITEM_TILE_GAP, ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, ITEM_TILE_SHORT_HEIGHT, itemTileFit } from './item-tile-fit';
 
 describe('itemTileFit', () => {
     // About the shop's shelf box at 1920x1080 (pane zoom 3), in authored px,
@@ -82,5 +82,17 @@ describe('itemTileFit', () => {
     it('says nothing before the box is measured or with nothing to show', () => {
         expect(itemTileFit({ width: 0, height: 0 }, 6)).toBeNull();
         expect(itemTileFit(desktop, 0)).toBeNull();
+    });
+
+    it('fits rows by the short tile where a consumer asks for it (a phone held sideways)', () => {
+        // Storage's shelf at 844x300, in authored px (pane zoom 1.3): 118 / 1.3.
+        const box = { width: 358, height: 90 };
+        expect(itemTileFit(box, 8)!.rows).toBe(1);
+        const short = itemTileFit(box, 8, BALANCE.iconGridMaxColumns, ITEM_TILE_SHORT_HEIGHT)!;
+        expect(short.rows).toBe(2);
+        expect(short.height).toBe(ITEM_TILE_SHORT_HEIGHT);
+        // Still a finger's 44 CSS px at a phone's magnification (1.3 or more).
+        expect(ITEM_TILE_SHORT_HEIGHT * 1.3).toBeGreaterThanOrEqual(44);
+        expect(ITEM_TILE_SHORT_HEIGHT).toBeLessThan(ITEM_TILE_HEIGHT);
     });
 });
