@@ -471,7 +471,7 @@ export class Camp3dScene {
     private growReach = 0;
     /** The model library, each model compiled (`precompile`) before it is handed on to stand, so its arrival draws without a hitch. */
     private readonly compiledModels: Camp3dModelSource = {
-        load: (id, placeholder) => this.models.load(id, placeholder).then(model => (model === placeholder ? model : this.precompile(model).then(() => model))),
+        load: (id, placeholder) => this.models.load(id, placeholder).then(model => (model === placeholder ? model : this.compiles.arrive(model, () => !this.disposed).then(() => model))),
     };
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
@@ -572,7 +572,7 @@ export class Camp3dScene {
             this.grass = new CampLazyLawn(blades
                 ? () => Promise.all([this.loadBladeGrass(), this.staging.opened]).then(([chunk]) => chunk.campLawn(this.world, this.uniforms, {
                     seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
-                })).then(lawn => this.precompile(lawn.group).then(() => {
+                })).then(lawn => this.compiles.arrive(lawn.group, () => !this.disposed).then(() => {
                     this.growLawn();
                     return lawn;
                 }))
@@ -758,12 +758,11 @@ export class Camp3dScene {
         parallel: () => this.renderer.extensions?.has('KHR_parallel_shader_compile') === true,
         compile: (objects, whole) => this.compileNow(objects, whole),
         program: material => (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram,
-    }, CAMP_3D.reveal.compileMs);
+    }, CAMP_3D.reveal.compileMs, () => !!this.options.staged);
 
-    /** `CampCompileQueue.ahead` for this scene: `object` walked whole (a model, the lawn), or the list as it is. */
-    private precompile(objects: THREE.Object3D | readonly THREE.Object3D[]): Promise<void> {
-        const whole = !('length' in objects);
-        return this.compiles.ahead(whole ? [objects as THREE.Object3D] : objects as readonly THREE.Object3D[], whole, () => !this.disposed);
+    /** `CampCompileQueue.ahead` for this scene: the list as it is. */
+    private precompile(objects: readonly THREE.Object3D[]): Promise<void> {
+        return this.compiles.ahead(objects, false, () => !this.disposed);
     }
 
     /**

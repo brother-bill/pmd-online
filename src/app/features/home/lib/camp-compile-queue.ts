@@ -17,6 +17,12 @@ import type * as THREE from 'three';
  *   frustum), waited for within a limit (`ahead`).
  * - **The rest after the reveal, one program a drawn frame** (`queue`,
  *   `step`), what a zoom or a turn is about to draw first.
+ * - **A model that lands, staged** (`arrive`): compiled first where the
+ *   context links off the main thread; elsewhere handed on one a drawn frame,
+ *   so one frame links one model's programs. The house, the yard's pieces
+ *   and the pickups landing together linked ~40 programs in one frame, 100 s
+ *   of one task at Ultra on a software rasterizer, which no timer (the
+ *   curtain's own limit among them) could cut short.
  */
 
 /** What the scene's renderer answers for this queue. */
@@ -38,8 +44,22 @@ function materialsOf(object: THREE.Object3D): THREE.Material[] {
 
 export class CampCompileQueue {
     private pending: THREE.Object3D[] = [];
+    /** Arrivals waiting for a drawn frame of their own (`arrive`). */
+    private slots: (() => void)[] = [];
 
-    constructor(private readonly gpu: CampCompileGpu, private readonly limitMs: number) {}
+    /** `spread`: hand arrivals on one a drawn frame where the context links on the main thread (a staged camp's). */
+    constructor(private readonly gpu: CampCompileGpu, private readonly limitMs: number, private readonly spread: () => boolean = () => false) {}
+
+    /**
+     * An object that just landed (a model, the lawn): resolves once it may
+     * stand. Compiled and linked first where the context links off the main
+     * thread (`ahead`, walked whole); else, spread, at the next drawn frame
+     * not already given to another arrival; else at once.
+     */
+    arrive(object: THREE.Object3D, live: () => boolean = () => true): Promise<void> {
+        if (this.gpu.parallel()) return this.ahead([object], true, live);
+        return this.spread() ? new Promise<void>(resolve => this.slots.push(resolve)) : Promise.resolve();
+    }
 
     /** Has every material `object` draws with a program asked for yet? */
     private asked(object: THREE.Object3D): boolean {
@@ -97,8 +117,9 @@ export class CampCompileQueue {
         if (first.length) this.pending = [...first, ...this.pending.filter(object => !first.includes(object))];
     }
 
-    /** One drawn frame's ask: the next queued object still in the scene and still without a program. */
+    /** One drawn frame's share: one arrival let in, and the next queued object still in the scene and without a program asked for. */
     step(): void {
+        this.slots.shift()?.();
         while (this.pending.length) {
             const next = this.pending.shift()!;
             if (!next.parent || this.asked(next)) continue;

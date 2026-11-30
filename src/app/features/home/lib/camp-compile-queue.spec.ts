@@ -76,6 +76,33 @@ describe('CampCompileQueue', () => {
         expect(queue.queued).toEqual([]);
     });
 
+    it('lets landed models stand one a drawn frame where the context links on the main thread, staged; at once unstaged', async () => {
+        const { fake } = gpu(false);
+        const spread = new CampCompileQueue(fake, 1000, () => true);
+        const stood: string[] = [];
+        for (const name of ['house', 'stool', 'pickup']) void spread.arrive(mesh()).then(() => stood.push(name));
+        await Promise.resolve();
+        expect(stood).toEqual([]);
+        spread.step();
+        await Promise.resolve();
+        expect(stood).toEqual(['house']);
+        spread.step();
+        spread.step();
+        await Promise.resolve();
+        expect(stood).toEqual(['house', 'stool', 'pickup']);
+        expect(fake.compile).not.toHaveBeenCalled();
+        await expect(new CampCompileQueue(fake, 1000).arrive(mesh())).resolves.toBeUndefined();
+    });
+
+    it('compiles a landed model whole, and lets it stand once linked, where the context links off the main thread', async () => {
+        const { fake, link } = gpu(true);
+        const queue = new CampCompileQueue(fake, 1000, () => true);
+        const model = mesh();
+        link(model);
+        await queue.arrive(model);
+        expect(fake.compile).toHaveBeenCalledExactlyOnceWith([model], true);
+    });
+
     it('puts what a zoom is about to draw first, on every context, and skips what left the scene', () => {
         const { fake } = gpu(false);
         const queue = new CampCompileQueue(fake, 1000);

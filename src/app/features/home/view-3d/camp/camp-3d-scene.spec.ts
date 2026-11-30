@@ -626,8 +626,13 @@ describe('Camp3dScene — the staged reveal', () => {
         await runStaged(scene, 2);
         await scene.revealReady(60_000);
         openDeferred(scene);
-        await scene.grassSettled();
-        for (let n = 0; n < 6; n++) tick!(16 * (20 + n));
+        // The lawn stands at a drawn frame of its own (one arrival a frame, staged), with no compile ahead.
+        let frame = 2000;
+        await vi.waitFor(async () => {
+            tick!(frame += 16);
+            await settle();
+            expect(scene.counts().grass).toBeGreaterThan(0);
+        });
         // The lawn stood without a compile ahead; nothing else was asked for either.
         expect(scene.counts().grass).toBeGreaterThan(0);
         expect(gpu.compile).not.toHaveBeenCalled();
