@@ -543,6 +543,73 @@ describe('boss vote lifecycle', () => {
             .toBe('story.act1.mew.offer.prompt');
     });
 
+    // Mew's quiz (e2e on two pinned CPUs, 2026-11-30): the answer came while
+    // the question's box was still growing, the growth was measured on the
+    // reply line, and the camera moved on it. The answer now waits, with the
+    // box held open, until the box rests and the camera has landed.
+    it('hands the answer back only once the question box rests and the camera has landed', async () => {
+        const h = client(0);
+        h.leave();
+        let camMoving = true;
+        let landed!: () => void;
+        const camera = {
+            get moving() { return camMoving; },
+            whenStill: vi.fn(() => new Promise<void>(resolve => { landed = () => { camMoving = false; resolve(); }; })),
+            refresh: vi.fn(),
+        };
+        const say = vi.fn(async (lines: StoryLine[]) => {
+            lines[0].choice!.party!.choose('fight');
+            await lines[0].choice!.party!.result;
+            return {};
+        });
+        const hold = vi.fn(<T>(work: () => Promise<T>) => work());
+        // The vote's own box poll is the game clock's; this is about the page's.
+        Object.assign(h.scene, { storySay: { say, hold }, time: { delayedCall: vi.fn() } });
+        Object.assign(h.boss, { bossScene: { camera } });
+        const box = document.createElement('app-story-text-dialog');
+        const frame = document.createElement('app-pmd-dialog-frame');
+        frame.setAttribute('data-settling', '');
+        box.appendChild(frame);
+        document.body.appendChild(box);
+        try {
+            let answer: string | null = null;
+            void invokeBoss<Promise<string>>(h.boss, 'bossPartyChoice', choice).then(option => (answer = option));
+            await vi.advanceTimersByTimeAsync(200);
+            expect(say).toHaveBeenCalledTimes(1);
+            expect(hold).toHaveBeenCalledTimes(1);
+            expect(camera.whenStill).not.toHaveBeenCalled();
+            expect(answer).toBeNull();
+            // The box rests: the scene measures it, then waits for the camera.
+            frame.removeAttribute('data-settling');
+            await vi.advanceTimersByTimeAsync(50);
+            expect(camera.whenStill).toHaveBeenCalledTimes(1);
+            expect(answer).toBeNull();
+            landed();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(answer).toBe('fight');
+        } finally {
+            box.remove();
+        }
+    });
+
+    it('waits on nothing, and takes no hold, when the box is still and the camera at rest', async () => {
+        const h = client(0);
+        h.leave();
+        const camera = { moving: false, whenStill: vi.fn(async () => undefined), refresh: vi.fn() };
+        const hold = vi.fn(<T>(work: () => Promise<T>) => work());
+        const say = vi.fn(async (lines: StoryLine[]) => {
+            lines[0].choice!.party!.choose('pass');
+            await lines[0].choice!.party!.result;
+            return {};
+        });
+        // The vote's own box poll is the game clock's; this is about the page's.
+        Object.assign(h.scene, { storySay: { say, hold }, time: { delayedCall: vi.fn() } });
+        Object.assign(h.boss, { bossScene: { camera } });
+        expect(await invokeBoss(h.boss, 'bossPartyChoice', choice)).toBe('pass');
+        expect(hold).not.toHaveBeenCalled();
+        expect(camera.whenStill).not.toHaveBeenCalled();
+    });
+
     it('shutdown rejects the waiting vote and removes its retry timer', async () => {
         const h = client(0);
         Object.assign(h.scene, {

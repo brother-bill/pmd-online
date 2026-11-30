@@ -3078,6 +3078,11 @@ export const BALANCE = {
      *   the estimate, or the next speaker in the pan fallback.
      * - `dialogSettleMs`: how long after a batch opens the box is measured —
      *   past its 140 ms entry animation (styles.scss `pmd-dialog-in`).
+     * - `replySettleMaxMs`: the longest a party vote's answer waits, page
+     *   clock, for the question's box to stop changing height before the
+     *   scene frames around it and says the reply. The box's own longest
+     *   path is a shrink: `DIALOG_RESIZE`'s 350 ms hold and 180 ms ease
+     *   (a growth is at most 150 + 180 ms). Only a box still moving waits.
      * - `storyBoxDesignPx`: the box's height before one has been measured, a
      *   two-line box in the dialog's own design px (16px padding top, 20px
      *   bottom, 2 x 24px lines, the frame border). Only the first framing of a
@@ -3099,6 +3104,7 @@ export const BALANCE = {
         easeOutMs: 600,
         adjustMs: 400,
         dialogSettleMs: 250,
+        replySettleMaxMs: 1000,
         storyBoxDesignPx: 112,
         compactStoryBoxDesignPx: 67,
     },

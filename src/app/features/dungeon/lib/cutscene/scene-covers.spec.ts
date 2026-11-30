@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { UI_PHONE_STORY_BOX_FRACTION } from '../../../../shared/config/ui-scale.config';
-import { estimateStoryBoxCovers, measureHudCovers, measureHudTopBand, topmost } from './scene-covers';
+import { estimateStoryBoxCovers, measureHudCovers, measureHudTopBand, storyBoxAtRest, storyBoxSettling, topmost } from './scene-covers';
 
 /**
  * The camera's guess at the story box before one has opened. A phone's box
@@ -114,5 +114,64 @@ describe('measureHudTopBand', () => {
         expect(measureHudTopBand({ left: 0, width: 1280 }, document)).toEqual([]);
         pill({ left: 0, top: 0, width: 0, height: 0 });
         expect(measureHudTopBand({ left: 0, width: 1280 }, document)).toEqual([]);
+    });
+});
+
+/**
+ * Before a vote's reply, the boss scene waits for the question's box to stop
+ * changing height (the dialog frame's `data-settling`), on the page's clock
+ * and never longer than its bound.
+ */
+describe('storyBoxAtRest', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+        vi.useRealTimers();
+    });
+
+    function storyBox(settling: boolean): HTMLElement {
+        const box = document.createElement('app-story-text-dialog');
+        const frame = document.createElement('app-pmd-dialog-frame');
+        if (settling) frame.setAttribute('data-settling', '');
+        box.appendChild(frame);
+        document.body.appendChild(box);
+        return frame;
+    }
+
+    it('is at rest with no box, and with a box whose frame is still', async () => {
+        expect(storyBoxSettling()).toBe(false);
+        storyBox(false);
+        expect(storyBoxSettling()).toBe(false);
+        await expect(storyBoxAtRest(1000)).resolves.toBeUndefined();
+    });
+
+    it("reads only a story box's frame, not another dialog's", () => {
+        const other = document.createElement('app-pmd-dialog-frame');
+        other.setAttribute('data-settling', '');
+        document.body.appendChild(other);
+        expect(storyBoxSettling()).toBe(false);
+    });
+
+    it('waits while the frame settles and resolves once it rests', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'performance'] });
+        const frame = storyBox(true);
+        expect(storyBoxSettling()).toBe(true);
+        let done = false;
+        void storyBoxAtRest(1000).then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(200);
+        expect(done).toBe(false);
+        frame.removeAttribute('data-settling');
+        await vi.advanceTimersByTimeAsync(50);
+        expect(done).toBe(true);
+    });
+
+    it('gives up at its bound when the frame never rests', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'performance'] });
+        storyBox(true);
+        let done = false;
+        void storyBoxAtRest(1000).then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(900);
+        expect(done).toBe(false);
+        await vi.advanceTimersByTimeAsync(200);
+        expect(done).toBe(true);
     });
 });

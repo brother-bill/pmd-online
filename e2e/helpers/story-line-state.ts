@@ -94,7 +94,7 @@ export function lineState({ owner, want, shows }: { owner?: LineOwner; want: Lin
  * Wait IN the page, frame by frame, for the next story line a press can own,
  * for at most `sliceMs`. Answers:
  *  - 'scene': the scene changed since this wait (`token`) began;
- *  - 'choice': the box is showing replies, which no press here may pick
+ *  - 'choice': the box is showing replies still to pick, which no press here may pick
  *    (a prompt line still typing, `data-prompt`, is waited on until then);
  *  - 'settled': `beat` is recorded (asked first, then once a slice), or
  *    `encounter` / `opens` answered (below);
@@ -139,7 +139,12 @@ export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = 
         if (opens !== null && document.querySelector(opens)) return 'settled';
         if (api.currentScene() !== scene) return 'scene';
         const box = document.querySelector('app-story-text-dialog');
-        if (box?.querySelector('.choice-option')) return 'choice';
+        // Only a reply that can still be picked. An answered question's
+        // replies stay up, disabled, while a boss scene lets its box rest and
+        // its camera land before the reply (`settleBossSceneForReply`); a
+        // press sent to one of those waited for an option that never came
+        // back (Zapdos's offer, 2026-11-30). That box is waited out here.
+        if (box?.querySelector('.choice-option:not([disabled])')) return 'choice';
         const button = box?.querySelector('button.advance-hint');
         // A prompt line (a question, `data-prompt`) is never pressed: its
         // replies replace Continue the frame its crawl ends, and a press

@@ -255,6 +255,48 @@ describe('BossSceneCamera', () => {
         expect(rig.holding).toBe(false);
     });
 
+    describe('whenStill (a vote answered while the box grew, 2026-11-30)', () => {
+        it('resolves at once when nothing moves', async () => {
+            const { rig } = stage({ reducedMotion: () => true });
+            rig.frame();
+            expect(rig.moving).toBe(false);
+            await expect(rig.whenStill()).resolves.toBeUndefined();
+        });
+
+        it('waits for a re-frame to land, and for one that replaced it', async () => {
+            const { state, rig } = stage();
+            rig.frame();
+            run(rig, TUNING.easeInMs);
+            expect(rig.moving).toBe(false);
+            // The question's box measured taller: the scene re-frames.
+            state.covers = [{ ...BOX, y: BOX.y - 200, height: BOX.height + 200 }];
+            rig.refresh();
+            expect(rig.moving).toBe(true);
+            let still = false;
+            void rig.whenStill().then(() => (still = true));
+            run(rig, TUNING.adjustMs / 2);
+            // Taller again mid-ease: the new move takes over, and the wait goes on.
+            state.covers = [{ ...BOX, y: BOX.y - 300, height: BOX.height + 300 }];
+            rig.refresh();
+            run(rig, TUNING.adjustMs / 2);
+            await Promise.resolve();
+            expect(still).toBe(false);
+            run(rig, TUNING.adjustMs);
+            await Promise.resolve();
+            expect(still).toBe(true);
+        });
+
+        it('settles a waiter when the scene shuts down mid-move', async () => {
+            const { rig } = stage();
+            rig.frame();
+            let still = false;
+            void rig.whenStill().then(() => (still = true));
+            rig.destroy();
+            await Promise.resolve();
+            expect(still).toBe(true);
+        });
+    });
+
     describe('on a painted arena', () => {
         // A 432 x 352 painting round the room, at (36, 28).
         const PAINTING: Rect = { x: 36, y: 28, width: 432, height: 352 };
