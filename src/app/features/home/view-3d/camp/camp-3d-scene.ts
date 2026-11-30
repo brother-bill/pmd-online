@@ -62,7 +62,7 @@ import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfD
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms, LAWN_GROWN } from './camp-3d-materials';
 import { campGrowRadius, CampRevealGate, settledWithin } from '../../lib/camp-reveal';
-import { CampCompileQueue, CampUploadQueue } from '../../lib/camp-compile-queue';
+import { CampCompileQueue, CampUploadQueue } from './camp-compile-queue';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dModelSource, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts, type SceneryPlacement } from './camp-3d-scenery';
