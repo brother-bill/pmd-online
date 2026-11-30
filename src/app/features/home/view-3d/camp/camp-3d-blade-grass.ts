@@ -11,7 +11,7 @@ import { campGrassShown, grassGround, grassGroundBesideDirt, grassOffDirt, type 
 import { patchFieldShader, SWAY_MAX, type LambertShader } from './camp-3d-field-shader';
 import { gridLines, type CampGroundOptions } from './camp-3d-ground';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
-import { LAWN_GROWN, type FoliageUniforms } from './camp-3d-materials';
+import type { FoliageUniforms } from './camp-3d-materials';
 import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch, type CampGroundSample } from './camp-3d-lawn-height';
 import { fbm, smoothstep } from './camp-noise';
 import type { CampWorld, WorldRect } from './camp-world';
@@ -653,7 +653,6 @@ attribute vec4 aKind;
 uniform float uTime;
 uniform float uWind;
 uniform vec3 uFocus;
-uniform vec4 uGrow;
 varying vec3 vBladeColour;
 varying vec3 vBladeGround;
 varying vec2 vBlade;
@@ -667,7 +666,7 @@ vec3 bgFwd = vec3(-bgSide.z, 0.0, bgSide.x);
 vec3 bgEye = cameraPosition - bgRoot;
 vBladeFade = smoothstep(${f(b.fade.from)}, ${f(b.fade.to)}, length(bgEye) - distance(uFocus, cameraPosition));
 float bgT = position.y;
-float bgH = aShape.y * ${f(BLADE_MAX_HEIGHT)} * (1.0 - vBladeFade) * clamp((uGrow.z - distance(bgRoot.xz, uGrow.xy)) / uGrow.w, 0.0, 1.0);
+float bgH = aShape.y * ${f(BLADE_MAX_HEIGHT)} * (1.0 - vBladeFade);
 float bgBend = (aShape.z * ${f(b.lean)} + aShape.w * ${f(b.curve)} * bgT) * bgT;
 float bgGust = campGroundNoise(bgRoot.xz * ${f(w.scale)} - ${windDir} * (uTime * ${f(w.speed)}));
 float bgPush = uWind * (bgGust * bgGust * ${f(w.bend)} + sin(uTime * 2.3 + dot(bgRoot.xz, vec2(4.7, 6.1))) * ${f(w.flutter)}) * bgT * bgT * aKind.w * ${f(SWAY_MAX)};
@@ -737,12 +736,11 @@ export interface BladeUniforms {
 /** Three's Lambert program as the blades' (`onBeforeCompile`'s body, exported for its spec). */
 export function patchBladeShader(
     shader: LambertShader,
-    uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'> & Partial<Pick<FoliageUniforms, 'uGrow'>>,
+    uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>,
     blade: BladeUniforms = { uBladeDry: { value: bladeDryColour() } },
 ): void {
     const vertex = bladeVertex();
-    const uGrow = uniforms.uGrow ?? { value: new THREE.Vector4(0, 0, LAWN_GROWN, 1) };
-    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uGrow, uBladeDry: blade.uBladeDry }, {
+    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeDry: blade.uBladeDry }, {
         vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'bgAt',
         fragmentPars: FRAGMENT_PARS, colour: bladeColour(), backAlong: 'bgUv.y',
     });

@@ -143,31 +143,6 @@ export const CAMP_3D = {
         maxDistance: 15,
     },
     /**
-     * The staged reveal (owner 2026-11-30, `lib/camp-reveal.ts`): the first
-     * frame worth showing waits for `CAMP_REVEAL.required`, and the rest
-     * streams in after it.
-     *
-     * - `afterFrames`, `afterMs`: drawn frames, and ms, after the host says
-     *   the reveal is on screen (`Camp3dScene.revealShown`) before the
-     *   deferred half is asked for, so the curtain lifts and fades off frames
-     *   that build nothing (its fade is `BALANCE.sceneLoading`'s).
-     * - `compileMs`: the longest a precompile (`compileAsync`) is waited
-     *   for; past it the camp draws anyway, compiling on the frame as before.
-     * - `openMs`: the deferred half is asked for this long after the loop
-     *   starts at the latest, whatever the required set is doing.
-     * - `growMs`, `growBand`: the lawn grows in from the leader over
-     *   `growMs`, each plant rising from nothing to whole over `growBand`
-     *   world units of the ring's travel. Reduced motion: no grow, whole at once.
-     */
-    reveal: {
-        afterFrames: 3,
-        afterMs: 600,
-        compileMs: 4000,
-        openMs: 30_000,
-        growMs: 900,
-        growBand: 3,
-    },
-    /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
      * from the east road put it inside a conifer, a flat green frame).
      * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader

@@ -53,10 +53,6 @@ export class FakeCamp3dScene {
     readonly start: Mock<() => void> = vi.fn();
     readonly propsSettled: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
     readonly houseSettled: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
-    /** The reveal's required set (`Camp3dScene.revealReady`): in at once unless a spec holds it. */
-    readonly revealReady: Mock<(limitMs: number) => Promise<void>> = vi.fn(() => Promise.resolve());
-    /** The host's word that the reveal is on screen (`Camp3dScene.revealShown`). */
-    readonly revealShown: Mock<() => void> = vi.fn();
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
@@ -371,7 +367,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, whenDrawn: () => Promise.resolve(), reportCamera, inputYaw, tap, face, to2d } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, reportCamera, inputYaw, tap, face, to2d } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },

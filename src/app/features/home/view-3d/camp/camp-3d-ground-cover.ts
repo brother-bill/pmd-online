@@ -11,7 +11,7 @@ import { patchFieldShader, SWAY_MAX, type FieldShaderParts, type LambertShader }
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { grassGround, grassOffDirt, type CampLawn } from './camp-3d-grass';
 import { lawnLush, type CampGroundSample } from './camp-3d-lawn-height';
-import { LAWN_GROWN, type FoliageUniforms } from './camp-3d-materials';
+import type { FoliageUniforms } from './camp-3d-materials';
 import { smoothstep } from './camp-noise';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { CampWorld, WorldRect } from './camp-world';
@@ -436,7 +436,6 @@ attribute vec4 aKind;
 uniform float uTime;
 uniform float uWind;
 uniform vec3 uFocus;
-uniform vec4 uGrow;
 varying vec3 vCoverColour;
 varying vec3 vCoverGround;
 varying vec2 vCover;
@@ -458,7 +457,7 @@ float gcLitter = step(0.5, gcKind) * (1.0 - step(1.5, gcKind));
 float gcFern = step(1.5, gcKind) * (1.0 - step(2.5, gcKind));
 float gcSpeck = step(2.5, gcKind);
 float gcCount = floor(aKind.w * 5.0 + 0.5);
-float gcShown = step(gcLeaf + 0.5, gcCount) * (1.0 - vCoverFade) * clamp((uGrow.z - distance(gcRoot.xz, uGrow.xy)) / uGrow.w, 0.0, 1.0);
+float gcShown = step(gcLeaf + 0.5, gcCount) * (1.0 - vCoverFade);
 float gcRand = campGroundHash(vec2(aKind.z * 255.0 + gcLeaf * 17.0, gcLeaf * 3.1 + 0.7));
 float gcSize = aShape.x * ${f(GROUND_COVER_MAX_SIZE)} * gcShown;
 float gcLift = aShape.y * ${f(GROUND_COVER_MAX_LIFT)} * (1.0 - vCoverFade);
@@ -540,14 +539,13 @@ diffuseColor.rgb *= mix(gcC, vCoverGround, vCoverFade);
 `;
 
 /** The ground cover's program: the blades' patched Lambert (`patchFieldShader`, `camp-3d-field-shader.ts`) with its own plants (`onBeforeCompile`'s body, exported for its spec). */
-export function patchGroundCoverShader(shader: LambertShader, uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'> & Partial<Pick<FoliageUniforms, 'uGrow'>>): void {
+export function patchGroundCoverShader(shader: LambertShader, uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>): void {
     const vertex = coverVertex();
     const parts: FieldShaderParts = {
         vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'gcAt',
         fragmentPars: FRAGMENT_PARS, colour: COVER_COLOUR, backAlong: 'clamp(vCoverUp, 0.0, 1.0)',
     };
-    const uGrow = uniforms.uGrow ?? { value: new THREE.Vector4(0, 0, LAWN_GROWN, 1) };
-    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uGrow }, parts);
+    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus }, parts);
 }
 
 /** The ground cover's material: Lambert, both faces, patched; both draws on it, one program. */
