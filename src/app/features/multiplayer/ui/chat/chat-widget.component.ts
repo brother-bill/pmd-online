@@ -264,7 +264,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
             [class.log-folded]="logFolded()"
-            [class.one-row]="oneRow()"
+            [class.side-panel]="sidePanel() && !inDock"
             [class.dock-start]="inDock && dockSide() === 'start'"
             [class.idle]="logIdle() && !store.dungeonActive()"
             tabindex="-1"
@@ -752,40 +752,6 @@ const LOG_STICK_EPSILON_PX = 24;
 
             .chat-panel.resting.idle .chat-log {
                 flex: none;
-            }
-
-            /*
-             * ── One row, on a short screen (shortRest) ──────────────────
-             *
-             * A phone held sideways rests as the footer alone with the
-             * corner arrow at its end: the head row (nothing in it but the
-             * arrow, the name faded) and the transcript go, so the panel
-             * is one 44px row in its corner instead of 105px across the
-             * view. The arrow is drawn at the row's end by 'order' and stays
-             * first in the DOM; at rest it is the row's one tab stop (the
-             * footer's controls are tabindex=-1), so no focus order moves.
-             */
-            .chat-panel.one-row {
-                flex-direction: row;
-                align-items: center;
-            }
-
-            .chat-panel.one-row .chat-log,
-            .chat-panel.one-row .log-title {
-                display: none;
-            }
-
-            .chat-panel.one-row .log-head {
-                order: 1;
-                flex: none;
-                min-height: 0;
-            }
-
-            .chat-panel.one-row .input-row {
-                flex: 1 1 auto;
-                min-width: 0;
-                padding-top: 0;
-                border-top-color: transparent;
             }
 
             .line {
@@ -1437,6 +1403,32 @@ const LOG_STICK_EPSILON_PX = 24;
                     width: auto;
                     max-height: 50dvh;
                 }
+
+                /* A phone on its side, off a floor (sidePanel): the composer
+                   is a side panel, the screen's full height inside its safe
+                   area, so the transcript has room on a screen as short as
+                   844x300 (owner 2026-11-30: "the chat bar takes up no
+                   height"). On the dock's side, the right, where the chat
+                   icon rests, and over the deck's face buttons while the
+                   player talks (--pmd-z-side-panel): the corner arrow, Escape
+                   and the pad's B put it away. The transcript takes what the
+                   footer leaves and scrolls. */
+                .chat-panel.side-panel,
+                .chat-panel.side-panel.with-keyboard {
+                    top: calc(8px + env(safe-area-inset-top));
+                    bottom: calc(8px + env(safe-area-inset-bottom));
+                    left: auto;
+                    right: calc(8px + env(safe-area-inset-right));
+                    width: min(30em, 42vw);
+                    max-height: none;
+                    z-index: var(--pmd-z-side-panel);
+                }
+
+                .chat-panel.side-panel .chat-log {
+                    flex: 1 1 auto;
+                    min-height: 0;
+                    max-height: none;
+                }
             }
 
             /*
@@ -1778,11 +1770,13 @@ export class ChatWidgetComponent {
      * pass 2026-11-22): there they fill the screen above the deck like the
      * café (`PORTRAIT_FILL_SCENES`), and the deck keeps only the icon's band
      * under its shoulder row. Lines still float over their speakers, and a
-     * tap on the icon opens the log with the composer. On its side the town
-     * keeps the resting panel in its top-right corner.
+     * tap on the icon opens the log with the composer. On its side, off a
+     * floor, every scene rests as the icon too (`shortRest`): the screen has
+     * no height for a resting log, and the icon opens the side panel.
      */
     protected readonly iconOnly = computed(() => {
         if (!this.touch.isTouchDevice() || this.chat.panelOpen()) return false;
+        if (this.shortRest()) return true;
         const scene = this.sceneKey() ?? '';
         return scene === Scenes.Restaurant || (this.touch.isPortraitTouch() && PORTRAIT_FILL_SCENES.has(scene));
     });
@@ -2060,9 +2054,7 @@ export class ChatWidgetComponent {
             this.chat.panelOpen();
             // Coming back from the idle fade re-measures: the box was
             // max-height: 0 while hidden, so its scrollHeight was meaningless.
-            // So does the one row's (display: none) on a short screen.
             this.logIdle();
-            this.oneRow();
             // So does unfolding (owner 2026-11-10: "expanding it scrolls to
             // the TOP of the log"). Folded, every row but the newest two is
             // display: none, so the box is short and the browser clamps its
@@ -2317,8 +2309,6 @@ export class ChatWidgetComponent {
         if (this.chat.panelOpen()) return;
         this.idleTimer = setTimeout(() => {
             this.logIdle.set(true);
-            // A short screen's expanded log goes back to its one row.
-            this.shortExpanded.set(false);
             // Nothing visible is holding a read position any more, so the
             // next line the player is shown is the newest one.
             this.followLatest = true;
@@ -2511,35 +2501,28 @@ export class ChatWidgetComponent {
     protected readonly logFolded = computed(
         () =>
             !this.chat.panelOpen() &&
-            !this.shortRest() &&
             this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone()).log === 'collapsed',
     );
 
-    // ─── one row on a short screen (operator 2026-11-23) ───
+    // ─── a phone on its side (the landscape pass, owner 2026-11-30) ───
 
     /**
      * Off a floor on a touch screen as short as a phone held sideways
-     * (`UI_SHORT_SCREEN_QUERY`): there the resting panel's two rows, the
-     * head with only the arrow in it over the input row, were 105 px of an
-     * 844x390 screen across the camp. So it rests as ONE row there, the
-     * footer with the corner arrow at its end, which stays above the
-     * walker's prompt in the top corner the deck leaves it. The arrow
-     * expands it to the whole log and back; quiet for
-     * `BALANCE.chatIdleFadeMs` it goes back to one row, as the idle fade
-     * shrinks it to its footer anywhere else. A floor keeps its fold (the
-     * L key's): there the log is a HUD panel beside the bar.
+     * (`UI_SHORT_SCREEN_QUERY`). An 844x390 phone, and about 844x300 with
+     * Safari's tab bar, has no height for a log across the top of the camp:
+     * the operator's one row (2026-11-23) left the composer "no height" at
+     * all (owner 2026-11-30, an iPhone 13 Pro: "the chat bar takes up no
+     * height"). So there the chat rests as its icon (`iconOnly`), and opens
+     * as a SIDE panel (`sidePanel`): the screen's full height inside its
+     * safe area, on the side the dock rests on, over the deck's face buttons
+     * while the player talks. A floor keeps its log beside the bar.
      */
     protected readonly shortRest = computed(
         () => this.touch.isTouchDevice() && this.phoneLayout.short() && !this.store.dungeonActive(),
     );
 
-    /** The arrow opened the log on a short screen; this session only, not a preference. */
-    protected readonly shortExpanded = signal(false);
-
-    /** Resting as its one row: the footer and the arrow, no head row, no transcript. */
-    protected readonly oneRow = computed(
-        () => this.shortRest() && !this.chat.panelOpen() && !this.shortExpanded(),
-    );
+    /** Composing on a phone on its side: the full-height side panel (`.chat-panel.side-panel`). */
+    protected readonly sidePanel = computed(() => this.shortRest() && this.chat.panelOpen());
 
     protected toggleLogFold(): void {
         this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone());
@@ -2561,9 +2544,7 @@ export class ChatWidgetComponent {
     protected readonly cornerExpanded = computed(
         () =>
             this.chat.panelOpen() ||
-            (this.shortRest()
-                ? this.shortExpanded() && !this.logIdle()
-                : !this.logFolded() && !(this.logIdle() && !this.store.dungeonActive())),
+            (!this.logFolded() && !(this.logIdle() && !this.store.dungeonActive())),
     );
 
     /**
@@ -2579,16 +2560,6 @@ export class ChatWidgetComponent {
     protected onCornerPress(): void {
         if (this.chat.panelOpen()) {
             this.closePanel();
-            return;
-        }
-        if (this.shortRest()) {
-            const expand = !this.cornerExpanded();
-            this.shortExpanded.set(expand);
-            if (expand) {
-                this.logIdle.set(false);
-                this.followLatest = true;
-                this.armIdleFade();
-            }
             return;
         }
         if (this.cornerExpanded()) {

@@ -2526,100 +2526,86 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
  * shuts without taking the composer with it.
  */
 /**
- * Operator 2026-11-23: on an 844x390 phone held sideways the resting panel
- * was two rows, 354x105 px, the head holding nothing but the arrow over the
- * input row, across the top of the camp. On a screen that short it rests as
- * one row: the footer, the arrow at its end.
+ * The landscape pass (owner 2026-11-30, an iPhone 13 Pro held sideways, at
+ * 844x390 and about 844x300 with Safari's tabs: "the chat bar takes up no
+ * height"). On a touch screen that short, off a floor, the chat rests as its
+ * icon in the dock's corner and opens as a side panel the screen's full
+ * height. It replaced the operator's one row (2026-11-23), whose composer
+ * kept the transcript to nothing. The browser half (a usable height at
+ * 844x300, the safe area) is `e2e/tests/camp-phone-layout.spec.ts`.
  */
-describe('ChatWidgetComponent — one row on a short screen', () => {
+describe('ChatWidgetComponent — a phone on its side: the icon, then a side panel', () => {
+    const icon = (ui: Awaited<ReturnType<typeof setup>>) =>
+        ui.root.querySelector<HTMLButtonElement>('app-hud-dock button.chat-icon');
     const corner = (ui: Awaited<ReturnType<typeof setup>>) =>
         ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold');
-    const say = (ui: Awaited<ReturnType<typeof setup>>, text: string) => {
-        ui.session.join('QK7PW3');
-        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
-        ui.session.onChat?.({ k: 't', p: '', t: text, ts: 1000, seq: 0 }, 'peer-a');
-        ui.detect();
-    };
 
-    it('rests as one row by default, the arrow collapsed, and the arrow expands it to the whole log and back', async () => {
-        const ui = await setup(Scenes.Plot, { touch: true, short: true });
-        const panel = ui.panel()!;
-        expect(panel.classList.contains('one-row')).toBe(true);
-        expect(panel.classList.contains('resting')).toBe(true);
-        // The way in and the arrow are both in that row.
-        expect(ui.pill()).not.toBeNull();
-        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('false');
-        expect(corner(ui)!.getAttribute('aria-label')).toBe('dungeon.hud.log.expand');
-
-        corner(ui)!.click();
-        ui.detect();
-        expect(ui.panel()!.classList.contains('one-row')).toBe(false);
-        // The whole log, not the phone's two-line fold.
-        expect(ui.panel()!.classList.contains('log-folded')).toBe(false);
-        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('true');
-        expect(corner(ui)!.getAttribute('aria-label')).toBe('dungeon.hud.log.collapse');
-
-        corner(ui)!.click();
-        ui.detect();
-        expect(ui.panel()!.classList.contains('one-row')).toBe(true);
-        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('false');
+    it.each([Scenes.Plot, Scenes.HubWorld, Scenes.HomeRoom])('rests as its icon in %s, with no resting panel', async scene => {
+        const ui = await setup(scene, { touch: true, short: true });
+        expect(icon(ui)).not.toBeNull();
+        expect(ui.panel()).toBeNull();
+        expect(icon(ui)!.getAttribute('aria-label')).toBeTruthy();
     });
 
-    it('goes back to one row when the expanded log goes quiet, and a new line does not open it', async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-        try {
-            const ui = await setup(Scenes.HubWorld, { touch: true, short: true });
-            corner(ui)!.click();
-            ui.detect();
-            expect(ui.panel()!.classList.contains('one-row')).toBe(false);
-            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
-            ui.detect();
-            expect(ui.panel()!.classList.contains('one-row')).toBe(true);
-            expect(corner(ui)!.getAttribute('aria-expanded')).toBe('false');
-            say(ui, 'over here');
-            expect(ui.panel()!.classList.contains('one-row')).toBe(true);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it('opens the composer from the row, which is never one row', async () => {
+    it('opens the composer from the icon as the side panel, and the corner arrow puts it back to the icon', async () => {
         const ui = await setup(Scenes.Plot, { touch: true, short: true });
-        ui.pill()!.click();
+        icon(ui)!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(true);
-        expect(ui.panel()!.classList.contains('one-row')).toBe(false);
-        // Collapsing the composer rests as one row again.
+        const panel = ui.panel()!;
+        expect(panel.classList.contains('side-panel')).toBe(true);
+        expect(panel.classList.contains('in-dock')).toBe(false);
+        // The transcript is there to read, not folded away.
+        expect(panel.querySelector('.chat-log')).not.toBeNull();
+        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('true');
         corner(ui)!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(false);
-        expect(ui.panel()!.classList.contains('one-row')).toBe(true);
+        expect(ui.panel()).toBeNull();
+        expect(icon(ui)).not.toBeNull();
     });
 
     it('is only for a short touch screen off a floor', async () => {
-        const tall = await setup(Scenes.Plot, { touch: true });
-        expect(tall.panel()!.classList.contains('one-row')).toBe(false);
+        const tall = await setup(Scenes.HubWorld, { touch: true });
+        expect(tall.panel()!.classList.contains('side-panel')).toBe(false);
+        expect(icon(tall)).toBeNull();
+        tall.pill()!.click();
+        tall.detect();
+        expect(tall.panel()!.classList.contains('side-panel')).toBe(false);
         TestBed.resetTestingModule();
         const desk = await setup(Scenes.Plot, { short: true });
-        expect(desk.panel()!.classList.contains('one-row')).toBe(false);
+        expect(icon(desk)).toBeNull();
+        desk.pill()!.click();
+        desk.detect();
+        expect(desk.panel()!.classList.contains('side-panel')).toBe(false);
         TestBed.resetTestingModule();
         const floor = await setup(Scenes.Dungeon, { touch: true, short: true });
         floor.store.startDungeon();
         floor.detect();
-        expect(floor.panel()!.classList.contains('one-row')).toBe(false);
-        // The floor keeps the phone's two-line fold.
+        expect(icon(floor)).toBeNull();
+        // The floor keeps the phone's two-line fold beside its bar.
         expect(floor.panel()!.classList.contains('log-folded')).toBe(true);
     });
 
-    it('lays the arrow into the row and drops the head row and the transcript', () => {
+    it('stands the side panel inside the safe area at the screen\'s full height, over the deck', () => {
         const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
         const css = readFileSync(
             join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
             'utf8',
         ).replace(/\/\*[\s\S]*?\*\//g, '');
-        expect(css).toMatch(/\.chat-panel\.one-row\s*\{[^}]*flex-direction:\s*row;/);
-        expect(css).toMatch(/\.chat-panel\.one-row \.chat-log,\s*\.chat-panel\.one-row \.log-title\s*\{[^}]*display:\s*none;/);
-        expect(css).toMatch(/\.chat-panel\.one-row \.log-head\s*\{[^}]*order:\s*1;/);
+        const at = css.indexOf('.chat-panel.side-panel.with-keyboard {');
+        expect(at).toBeGreaterThan(-1);
+        // Inside the touch landscape query.
+        expect(css.lastIndexOf('@media (hover: none) and (pointer: coarse) and (orientation: landscape) {', at)).toBeGreaterThan(-1);
+        const rule = css.slice(at, css.indexOf('}', at));
+        expect(rule).toMatch(/top: calc\(8px \+ env\(safe-area-inset-top\)\);/);
+        expect(rule).toMatch(/bottom: calc\(8px \+ env\(safe-area-inset-bottom\)\);/);
+        expect(rule).toMatch(/right: calc\(8px \+ env\(safe-area-inset-right\)\);/);
+        expect(rule).toMatch(/max-height: none;/);
+        expect(rule).toMatch(/z-index: var\(--pmd-z-side-panel\);/);
+        expect(css).toMatch(/\.chat-panel\.side-panel \.chat-log \{[^}]*flex: 1 1 auto;[^}]*max-height: none;/);
+        // The one row is gone with the mode it drew.
+        expect(css).not.toContain('one-row');
     });
 });
 
