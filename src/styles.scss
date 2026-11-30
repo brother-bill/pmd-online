@@ -92,6 +92,9 @@
     // - wheel: the move and emote wheels, over the deck they are opened from.
     // - banner: screen-space notices (rejoin, transfer, gift, update…).
     // - full-view: the pond and other whole-viewport views.
+    // - screen-notice: the one short notice (app-screen-notice), over the
+    //   full views it can be raised from (the pond's step-down line) and
+    //   placed clear of the chat, the dock and the deck rather than over them.
     // - view-handover: a Decorate swap's held 3D picture (app-view-3d-handover),
     //   over the docked editor's full view, which comes up under it.
     // - connection: the connection notice (app-connection-banner), readable
@@ -109,6 +112,7 @@
     --pmd-z-wheel: 60;
     --pmd-z-banner: 70;
     --pmd-z-full-view: 900;
+    --pmd-z-screen-notice: 902;
     --pmd-z-view-handover: 905;
     --pmd-z-connection: 910;
     /* The Dev tools hub (F3): over every canvas sibling, the chat log included. */

@@ -33,6 +33,8 @@ import { GraphicsAutoRun } from '../../../core/services/graphics/graphics-auto-r
 import { ModelPrefetchService } from '../../../core/services/graphics/model-prefetch.service';
 import { environment } from '../../../../environments/environment';
 import { GraphicsSettingsService, type GraphicsStepDown } from '../../../core/services/graphics/graphics-settings.service';
+import { graphicsStepDownNotice } from '../../../core/services/graphics/graphics-step-down-notice';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import {
     type CatchDestination,
     type FishingCatchView,
@@ -284,7 +286,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             <!-- The camera strip (the camp's, WCAG 2.5.7) at the top right,
                  clear of the log (top left) and the side panels (left);
                  on a touch device compact, with the pinch hint beside it. -->
-            <div class="stage-corner">
+            <div class="stage-corner" data-screen-notice-avoid>
                 @if (touchDevice()) {
                     <app-view-3d-pinch-hint />
                 }
@@ -301,7 +303,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                  oldest line does not re-announce the ones still on show. -->
             <div class="log" role="log" aria-live="polite" [attr.aria-label]="t('story.fishing.ui.log')">
                 @for (line of logLines(); track line.id) {
-                    <p class="log-line pmd-hud-panel">{{ line.text }}</p>
+                    <p class="log-line pmd-hud-panel" data-screen-notice-avoid>{{ line.text }}</p>
                 }
             </div>
             <!-- The one time-critical moment, said at once (§3.4). -->
@@ -314,6 +316,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                      the fish's wiggle stops. -->
                 <div
                     class="reel pmd-hud-panel"
+                    data-screen-notice-avoid
                     role="group"
                     [class.reel--still]="reduceMotion()"
                     [attr.aria-label]="t('story.fishing.ui.lake.reel.label')"
@@ -355,7 +358,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 </div>
             }
             @if (result(); as result) {
-                <div class="result pmd-hud-panel" [attr.data-phase]="phase()">
+                <div class="result pmd-hud-panel" data-screen-notice-avoid [attr.data-phase]="phase()">
                     <p class="result-head">
                         <span aria-hidden="true">{{ result.glyph }}</span>
                         {{ t(result.key) }}
@@ -383,6 +386,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 #actionButton
                 type="button"
                 libGameBtn variant="secondary" class="lake-action pmd-hud-btn"
+                data-screen-notice-avoid
                 [class.lake-action--reel]="action() === 'reel'"
                 [attr.aria-disabled]="actionIdle() ? 'true' : null"
                 [attr.aria-pressed]="action() === 'reel' ? (holding() ? 'true' : 'false') : null"
@@ -395,18 +399,6 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 (click)="actionClick($event)">
                 {{ t(actionKeys[action()]) }}
             </button>
-            <!-- Auto's step down (#3531), said once on this device, as the
-                 camp says it. The line's region is always in the DOM, so it
-                 is announced as it appears; its button sits outside it, so
-                 the button is not read twice. -->
-            <div class="graphics-notice pmd-hud-panel" [class.shown]="stepDownNotice() !== null">
-                <p role="status" class="graphics-notice-text">{{ stepDownText() }}</p>
-                @if (stepDownNotice() !== null) {
-                    <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="dismissStepDown()">
-                        {{ t('story.settings.video.stepDown.dismiss') }}
-                    </button>
-                }
-            </div>
             @if (interrupted()) {
                 <!-- A scrim over the dead scene, and the pond's HUD card on it. -->
                 <div class="interrupted" role="alert">
@@ -426,8 +418,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                lengths are real authored px and text sizes are explicit, with
                an explicit unitless line-height (the zoom re-rounds normal).
                Look (owner 2026-11-20, as the pond's bar): every card drawn
-               over the lake (the log lines, the reel, the result, the step
-               down notice, the interrupted card) wears .pmd-hud-panel, and
+               over the lake (the log lines, the reel, the result, the
+               interrupted card) wears .pmd-hud-panel, and
                every button .pmd-hud-btn's resting tokens (styles.scss), so
                the pond reads as one HUD in the game font. Those classes own
                the fill, the frame, the radius and the text colour; the rules
@@ -502,27 +494,6 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 padding: 4px 10px;
                 min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
                 min-height: calc(44px * var(--ui-dialog-zoom-inv, 1));
-            }
-            /* Under the interrupted overlay. */
-            .graphics-notice {
-                position: absolute;
-                left: 6px;
-                bottom: 8px;
-                z-index: 1;
-                max-width: min(300px, 45%);
-                box-sizing: border-box;
-                display: none;
-                align-items: center;
-                gap: 8px;
-                padding: 6px 10px;
-            }
-            .graphics-notice.shown {
-                display: flex;
-            }
-            .graphics-notice-text {
-                margin: 0;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1.35;
             }
             /* The scrim is the HUD's translucent panel colour; the card on
                it is .pmd-hud-panel. */
@@ -833,13 +804,12 @@ export class LakesideViewComponent {
 
     /** Auto for this lake's life: the guess, the probe and the watch (#3531). */
     private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
-    /** The preset Auto stepped down to, while its once-a-device notice is up. */
-    protected readonly stepDownNotice = signal<GraphicsStepDown['preset'] | null>(null);
-    /** The notice's line; empty with none, so the always-present status region reads nothing. */
-    protected readonly stepDownText = computed(() => {
-        const preset = this.stepDownNotice();
-        return preset ? this.t('story.settings.video.stepDown.line', { preset: this.t(`story.settings.video.preset.${preset}.name`) }) : '';
-    });
+    /**
+     * Where Auto's step-down line is said: the one screen notice, as the camp
+     * says it, clear of the chat, the deck and this lake's HUD, each of which
+     * wears data-screen-notice-avoid (owner 2026-11-30).
+     */
+    private readonly notices = inject(ScreenNoticeService);
     protected readonly interrupted = signal(false);
 
     /** A phone or tablet: the compact camera strip and the pinch hint. */
@@ -1058,14 +1028,9 @@ export class LakesideViewComponent {
         });
     }
 
-    /** The step-down notice's button: it has been read, and it goes. */
-    protected dismissStepDown(): void {
-        this.stepDownNotice.set(null);
-    }
-
-    /** Auto stepped down: say so, the first time on this device. */
+    /** Auto stepped down: say so, the first time on this device, as the one screen notice. */
     private onAutoStepDown(step: GraphicsStepDown): void {
-        if (step.tell) this.stepDownNotice.set(step.preset);
+        if (step.tell) this.notices.show(graphicsStepDownNotice((key, params) => this.t(key, params), step.preset));
     }
 
     /**

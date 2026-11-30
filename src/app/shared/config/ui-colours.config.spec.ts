@@ -255,7 +255,7 @@ describe('game button text contrast', () => {
         expect(panel).toMatch(/linear-gradient\(175deg, var\(--dhud-panel-top/);
         expect(panel).toMatch(/border: 1px solid var\(--dhud-frame-soft/);
         expect(panel).toMatch(/font-family: var\(--font-family-base/);
-        expect(POND).toContain('<div class="bar pmd-hud-panel">');
+        expect(POND).toContain('<div class="bar pmd-hud-panel" data-screen-notice-avoid>');
         // Every pond button: the bar's three, both panels' Close, each prize.
         const buttons = [...POND.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
         expect(buttons).toHaveLength(6);
@@ -279,15 +279,16 @@ describe('game button text contrast', () => {
     it('gives the lake\'s chrome the same panel and buttons, the reel\'s held look left to ngx-ui (owner 2026-11-20)', () => {
         const LAKE = source('app/features/fishing/view-3d/lakeside-view.component.ts');
         // Every card over the lake is the HUD panel: the log lines, the reel,
-        // the result, the step-down notice and the interrupted card.
-        for (const card of ['log-line', 'reel', 'result', 'graphics-notice', 'interrupted-card']) {
+        // the result and the interrupted card (the step-down line is the
+        // shell's screen notice, the same panel, since 2026-11-30).
+        for (const card of ['log-line', 'reel', 'result', 'interrupted-card']) {
             expect(LAKE, card).toMatch(new RegExp(`class="${card} pmd-hud-panel"`));
         }
-        // Every button: Cast / Catch it! / Hold to reel, the notice's OK,
-        // the interrupted Leave. Secondary, so .pmd-hud-btn's resting fill
-        // is the one drawn (primary reads --lib-game-btn-bg-primary).
+        // Every button: Cast / Catch it! / Hold to reel and the interrupted
+        // Leave. Secondary, so .pmd-hud-btn's resting fill is the one drawn
+        // (primary reads --lib-game-btn-bg-primary).
         const buttons = [...LAKE.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(3);
+        expect(buttons).toHaveLength(2);
         for (const tag of buttons) {
             expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
             expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);

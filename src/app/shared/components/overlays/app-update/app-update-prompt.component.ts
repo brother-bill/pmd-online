@@ -29,7 +29,7 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (updates.prompting()) {
-        <div class="toast" role="status" data-nosnippet>
+        <div class="toast" role="status" data-nosnippet data-screen-notice-avoid>
             <p class="title">{{ t('app_update.title') }}</p>
             <p class="description">{{ t('app_update.description') }}</p>
             <div class="actions">

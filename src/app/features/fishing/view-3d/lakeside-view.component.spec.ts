@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { LibGamepadButton, LibGamepadHapticsService, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -595,25 +596,22 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         lake.scene = null;
     });
 
-    it('says Auto’s step down once, with the preset’s name, and the notice goes on OK', () => {
+    it('says Auto’s step down once, with the preset’s name, through the one screen notice (owner 2026-11-30)', () => {
         const { fixture, el } = render();
         const lake = fixture.componentInstance as unknown as { onAutoStepDown(step: { preset: string; tell: boolean }): void };
-        const notice = el.querySelector<HTMLElement>('.graphics-notice')!;
-        expect(notice.classList.contains('shown')).toBe(false);
-        expect(notice.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
+        const notices = TestBed.inject(ScreenNoticeService);
+        // No box of the lake's own: the shell's notice is placed clear of the chat and this HUD.
+        expect(el.querySelector('.graphics-notice')).toBeNull();
         lake.onAutoStepDown({ preset: 'medium', tell: false });
-        fixture.detectChanges();
-        expect(notice.classList.contains('shown')).toBe(false);
+        expect(notices.current()).toBeNull();
         lake.onAutoStepDown({ preset: 'medium', tell: true });
-        fixture.detectChanges();
-        expect(notice.classList.contains('shown')).toBe(true);
-        expect(notice.querySelector('[role="status"]')?.textContent).toContain('story.settings.video.stepDown.line');
-        const ok = notice.querySelector<HTMLButtonElement>('button')!;
-        expect(ok.textContent).toContain('story.settings.video.stepDown.dismiss');
-        ok.click();
-        fixture.detectChanges();
-        expect(notice.classList.contains('shown')).toBe(false);
-        expect(notice.querySelector('button')).toBeNull();
+        expect(notices.current()?.text).toContain('story.settings.video.stepDown.line');
+        expect(notices.current()?.text).toContain('story.settings.video.preset.medium.name');
+        expect(notices.current()?.dismissLabel).toContain('story.settings.video.stepDown.dismiss');
+        // The lake's HUD keeps the notice off itself.
+        for (const part of ['.stage-corner', '.lake-action']) {
+            expect(el.querySelector(part)?.hasAttribute('data-screen-notice-avoid'), part).toBe(true);
+        }
     });
 
     it('offers no Full screen button — the pond already fills the view', () => {
