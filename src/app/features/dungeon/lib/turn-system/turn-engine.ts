@@ -42,7 +42,7 @@ import {
     manhattan,
     ROW_MAJOR_OFFSETS,
 } from '../../../../shared/lib/grid/grid-util';
-import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
+import { clampStepDurationMs, defaultStepDurationMs, type LeaderStep } from '../grid-walk';
 import { visibleTiles, type VisibleArea } from '../visibility';
 import {
     isCalmShopkeeper,
@@ -1317,8 +1317,11 @@ export class TurnEngine implements TurnEngineContext {
             // Player phase (normal round)
             this.beginPlayerPhase();
             this.atStage('player-phase');
+            let roundFrame = this.playerAdapter.frameNumber?.() ?? null;
 
             let playerAction: EntityAction;
+            /** The partner's half of a place-swap, walked with the round's batch. */
+            let swapWalk: Promise<void> | undefined;
             /** Set by the down/stairs-wait branch: this "action" is us idling
              *  out of play, so it must never tick our personal upkeep. */
             let idlingOutOfPlay = false;
@@ -1384,6 +1387,9 @@ export class TurnEngine implements TurnEngineContext {
                 // before the sprite commits to a step or a swing.
                 this.atStage('player-prompt');
                 playerAction = await this.playerAdapter.waitForAction(this);
+                // The round is timed from the action, not from however long
+                // the prompt stood open.
+                roundFrame = this.playerAdapter.frameNumber?.() ?? null;
             }
             this.atStage(`player-action:${playerAction.type}`);
 
@@ -1485,8 +1491,16 @@ export class TurnEngine implements TurnEngineContext {
 
                 // 1. Update grid position immediately (before animation);
                 //    stepping onto an ally trades places with them
+                //
+                //    The partner's walk is NOT awaited here. It runs for as
+                //    long as the leader's own step, and waiting it out before
+                //    anything else decided meant every mover on camera then
+                //    walked a SECOND step's worth of time with the leader
+                //    standing on his tile — a quarter-second hold whenever he
+                //    turned back into his partner (2026-11-30). It joins the
+                //    movement batch, as it already does in a speed sub-round.
                 const oldPos = { ...this.playerAdapter.position };
-                await this.commitPlayerMove(oldPos, playerAction.targetPosition);
+                swapWalk = this.commitPlayerMove(oldPos, playerAction.targetPosition);
                 this.applyTerrainHazard(this.playerAdapter, playerAction.targetPosition);
 
                 // 2. Mark explored tiles at target position (avoid stale getter)
@@ -1618,7 +1632,10 @@ export class TurnEngine implements TurnEngineContext {
             if (this.mpRoundMode?.() && !playerAction.synthetic) {
                 if (playerAction.type === 'move') {
                     // The step's walk animation still has to finish
-                    await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this), 'mp-player-move');
+                    await this.awaitAnimation(
+                        Promise.all([this.playerAdapter.executeAction(playerAction, this), swapWalk]),
+                        'mp-player-move',
+                    );
                 }
                 // Free-roam personal clock (doc 10 §3): out of combat our own
                 // actions — and ONLY our own — age this body. The shared world
@@ -1629,7 +1646,7 @@ export class TurnEngine implements TurnEngineContext {
                     this.playerAttackedThisTurn = playerAction.type === 'attack';
                     await this.processWorldPhase('personal');
                 }
-                await this.yieldFrame();
+                if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
                 continue;
             }
 
@@ -1728,6 +1745,7 @@ export class TurnEngine implements TurnEngineContext {
             if (playerAction.type === 'move') {
                 movementPromises.push(this.playerAdapter.executeAction(playerAction, this));
             }
+            if (swapWalk) movementPromises.push(swapWalk);
 
             // Ally decisions join the SAME batch (2026-07-23): they decide
             // AFTER the enemy grid commits (react to final positions — the
@@ -1869,8 +1887,23 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.atStage('round-end');
-            await this.tracked('frame', this.yieldFrame());
+            if (!this.roundSpannedFrame(roundFrame)) await this.tracked('frame', this.yieldFrame());
         }
+    }
+
+    /**
+     * Has a frame already been drawn since this round opened?
+     *
+     * Every round used to end on a frame yield, so the loop could never spin
+     * without painting. A round the leader WALKED has painted fifteen frames
+     * by then, and the extra one was a frame of standing still on every tile
+     * of a held direction (grid-walk.ts, 2026-11-30). Only a round that
+     * resolved inside a single frame still needs the yield — and so does any
+     * engine with no frame counter to ask, which is every spec.
+     */
+    private roundSpannedFrame(openedOn: number | null): boolean {
+        const now = this.playerAdapter.frameNumber?.() ?? null;
+        return openedOn !== null && now !== null && now !== openedOn;
     }
 
     /**
@@ -6628,6 +6661,22 @@ export class TurnEngine implements TurnEngineContext {
      * an item, or an MP world tick is driving the round — there is nothing to
      * match, and a step is one orthogonal tile at the shared pace.
      */
+    /**
+     * The leader's step in flight, for `followerWalkPlan` (grid-walk.ts); null
+     * when he is not stepping.
+     *
+     * Always null on a co-op floor. There nothing walks WITH the leader's
+     * step: partners and enemies move on the shared world round, and every
+     * other walk is a replay of a step the floor host ordered
+     * (`queueReplicatedMoveAnim`), arriving whenever the network delivers it.
+     * Entering one of those partway through a step the local leader happens
+     * to be taking would jump a body that was never part of that step.
+     */
+    leaderStep(): LeaderStep | null {
+        if (this.mpRoundMode?.()) return null;
+        return this.playerAdapter.currentStep?.() ?? null;
+    }
+
     stepDurationMs(): number {
         const running = this.isRunning();
         const remaining = this.playerAdapter.remainingStepDurationMs?.() ?? 0;
@@ -7088,6 +7137,7 @@ export class TurnEngine implements TurnEngineContext {
             getEntitiesById: id => this.getEntitiesById(id),
             isRunning: () => this.isRunning(),
             stepDurationMs: () => this.stepDurationMs(),
+            leaderStep: () => this.leaderStep(),
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
             getDungeonId: () => this.getDungeonId(),
