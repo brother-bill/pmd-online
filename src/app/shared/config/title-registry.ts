@@ -30,7 +30,7 @@ import { INTRO_BGM, musicTrackPath } from './music-registry';
  * nothing for the build that is live, and the deploy is the switch. The `?v=`
  * query stays; it is harmless and keeps one path shape.
  */
-export const TITLE_INTRO_VIDEO = 'video/title-intro-2026-11-27.1.mp4';
+export const TITLE_INTRO_VIDEO = 'video/title-intro-2026-11-30.1.mp4';
 
 /**
  * The film's length and its song — a contract, not a tuning knob, which is
@@ -91,7 +91,7 @@ export function titleIntroSongPath(): string {
  * A second cut on the same day takes `.2`, `.3`, … — never tomorrow's date,
  * which the next day's cut would then reuse.
  */
-export const TITLE_INTRO_VIDEO_VERSION = '2026-11-27.1';
+export const TITLE_INTRO_VIDEO_VERSION = '2026-11-30.1';
 
 /** The film's path with its version, the string the element is pointed at. */
 export function titleIntroVideoPath(): string {

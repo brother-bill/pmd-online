@@ -2678,12 +2678,14 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
  * them out (`home-3d-overlay.component.ts`): beside the palette, whose inset
  * is `(min(560, 3 · room) + 32) / 3` of the room's px, on a desktop and a
  * phone on its side (wider than 600 px), and under it, with no inset, on a
- * phone held upright (the palette takes 42% of the room's height below).
+ * phone held upright: the palette is the bottom sheet there, half the
+ * screen (owner 2026-11-30), so a 390x844 phone's room keeps 844 less the
+ * surface's ~58 px bar less 422, about 364 px.
  */
 const EDITOR_FRAMES = [
     { name: 'desktop 1920×1000 beside the palette', w: 1920, h: 1000, inset: 592 / 1920, whole: true },
     { name: 'phone on its side 844×350 beside the palette', w: 844, h: 350, inset: (592 * 1.3) / (3 * 844), whole: true },
-    { name: 'phone upright 390×470 over the palette', w: 390, h: 470, inset: 0, whole: false },
+    { name: 'phone upright 390×364 over the bottom sheet', w: 390, h: 364, inset: 0, whole: false },
 ] as const;
 
 /** Yards the editor frames: the two the ticket names, and the rest of the yard plots and a starter's. */
