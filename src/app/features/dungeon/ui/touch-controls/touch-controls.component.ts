@@ -1,8 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
+import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     canvasTouchesClaimed,
@@ -12,7 +13,7 @@ import {
 } from '../../../../shared/lib/input/virtual-pad';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
-import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from './touch-deck-band';
+import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -57,11 +58,14 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
         <div
             #deck
             class="deck"
+            [attr.data-screen-notice-avoid]="portraitDeck() ? '' : null"
+            [class.end-yielded]="deckYield.endYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
             <div class="top-row">
             <button
                 type="button"
+                data-screen-notice-avoid
                 class="pill shoulder-l"
                 [attr.aria-label]="aria.l"
                 [class.pressed]="held().has(BTN.LT)"
@@ -78,6 +82,7 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
                  in portrait, so Tab walks L, !, START, R. -->
             <button
                 type="button"
+                data-screen-notice-avoid
                 class="pill report"
                 [attr.aria-label]="reportLabel()"
                 [title]="reportLabel()"
@@ -86,6 +91,7 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
             ><span aria-hidden="true">!</span></button>
             <button
                 type="button"
+                data-screen-notice-avoid
                 class="pill start"
                 [attr.aria-label]="aria.start"
                 [class.pressed]="held().has(BTN.START)"
@@ -98,6 +104,7 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
             </button>
             <button
                 type="button"
+                data-screen-notice-avoid
                 class="pill shoulder-r"
                 [attr.aria-label]="aria.r"
                 [class.pressed]="held().has(BTN.RT)"
@@ -123,6 +130,7 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
                 <div
                     #stickBase
                     class="stick-base"
+                    data-screen-notice-avoid
                     role="img"
                     [attr.aria-label]="aria.move"
                     [class.planted]="planted() !== null"
@@ -137,7 +145,7 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
                 </div>
             </div>
 
-            <div #diamond class="diamond">
+            <div #diamond class="diamond" data-screen-notice-avoid>
                 @for (btn of faceButtons; track btn.index) {
                     <button
                         type="button"
@@ -446,12 +454,23 @@ import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from '
                     min-width: 84px;
                     font-size: max(10px, calc(10px * var(--ui-magnification, 3)));
                 }
+
+                /* A sheet docked to the right edge holds R and the diamond
+                   aside while it is up (TouchDeckYieldService: the 2D
+                   decorate browser's side sheet, 2026-11-30), so they never
+                   paint over its tiles or take its taps. Hidden, not faded:
+                   out of the touch, the tab order and the reading. */
+                .deck.end-yielded :is(.shoulder-r, .diamond) {
+                    visibility: hidden;
+                }
             }
         `,
     ],
 })
 export class TouchControlsComponent {
     protected readonly reports = inject(IssueReportInputService);
+    /** A right-edge sheet holding R and the face buttons aside (landscape only). */
+    protected readonly deckYield = inject(TouchDeckYieldService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
@@ -489,6 +508,12 @@ export class TouchControlsComponent {
     private readonly hudDock = inject(HudDockService);
     /** The controls as last measured; null before the first layout. */
     private readonly controls = signal<TouchDeckControls | null>(null);
+    /**
+     * Held upright, the deck is an opaque band under the canvas, and the
+     * screen notice stays off all of it; on its side it is translucent
+     * corners over the canvas, and only its controls are kept clear.
+     */
+    protected readonly portraitDeck = computed(() => this.controls()?.orientation === 'portrait');
 
     private stickPointer: number | null = null;
     /** The planted base's center and radius in client px, fixed for the drag. */
@@ -555,6 +580,7 @@ export class TouchControlsComponent {
         this.destroyRef.onDestroy(() => {
             publishStoryInsets(root, null);
             publishDockRoom(root, null);
+            publishEndBand(root, null);
         });
     }
 
@@ -595,6 +621,7 @@ export class TouchControlsComponent {
         // Only the dock's TOP edge is read, so the chat panel growing to
         // this cap cannot feed back into it.
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
+        publishEndBand(root, deck ? endBand(deck) : null);
     }
 
     protected press(event: PointerEvent, button: number): void {

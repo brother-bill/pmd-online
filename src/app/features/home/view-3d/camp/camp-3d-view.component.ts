@@ -26,6 +26,8 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { GraphicsAutoRun } from '../../../../core/services/graphics/graphics-auto-run';
 import { GraphicsSettingsService, type GraphicsStepDown } from '../../../../core/services/graphics/graphics-settings.service';
+import { graphicsStepDownNotice } from '../../../../core/services/graphics/graphics-step-down-notice';
+import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource } from '../../services/camp-3d-walk.service';
@@ -284,12 +286,12 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - The plot camera's fade or flash (sleep's fade to black), laid over the
      *   camp as 2D lays it over the plot. Set per frame.
      *
-     * - Auto's step down (#3531), said once on this device. The line's region is
-     *   always in the DOM, so it is announced as it appears; its button sits
-     *   outside it, so the button is not read twice.
+     * - The camera tools wear data-screen-notice-avoid: Auto's step down (#3531)
+     *   is said by the one screen notice (ScreenNoticeService, owner 2026-11-30),
+     *   which stands clear of them, the chat and the HUD dock.
      */
     template: `
-        <div class="stage-corner" [class.touch]="touchDevice()" [class.row]="phoneRow()">
+        <div class="stage-corner" [class.touch]="touchDevice()" [class.row]="phoneRow()" data-screen-notice-avoid>
             <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
                 [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phoneRow()"
                 [collapsible]="touchEditing()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
@@ -333,12 +335,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         @if (building()) {
             <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
         }
-        <div class="graphics-notice" [class.shown]="stepDownNotice() !== null">
-            <p role="status">{{ stepDownText() }}</p>
-            @if (stepDownNotice() !== null) {
-                <button type="button" libGameBtn variant="secondary" (click)="dismissStepDown()">{{ t('story.settings.video.stepDown.dismiss') }}</button>
-            }
-        </div>
         <p id="camp3d-controls" hidden>{{ t(editing() ? 'story.home.view3d.camp.editor-controls' : 'story.home.view3d.camp.controls', controlsParams()) }}</p>
     `,
     /*
@@ -373,11 +369,12 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - A story's glyph: the 2D director's colour on its dark stroke (#20242c),
      *   bigger than a line of chat.
      *
-     * - Over the canvas and its chips, under the camera tools and the notice
-     *   (z-index 3), as 2D's fade is under the HUD.
+     * - Over the canvas and its chips, under the camera tools (z-index 3), as
+     *   2D's fade is under the HUD.
      *
-     * - Bottom left, clear of the HUD dock (bottom right) and the camera buttons
-     *   (top left).
+     * - Walking, the corner and the notice stand inside the screen's safe area
+     *   (`--view3d-safe-*`, the notch and the home indicator, which the walk
+     *   host publishes; unset in the editor's full view, which pads itself).
      *
      * - Editing, the view sits in the docked editor's zoomed full view (screen
      *   space, zoomed): real px through the zoom's inverse, as the room's editor
@@ -393,9 +390,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     styles: [`
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
-        .stage-corner { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
-        .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; align-items: flex-start; --view3d-tool-min: 32px; }
-        .stage-corner.row { top: 0.4em; left: 0.4em; max-width: calc(100% - 0.8em); align-items: flex-start; }
+        .stage-corner { position: absolute; top: calc(0.65em + var(--view3d-safe-top, 0px)); left: calc(0.65em + var(--view3d-safe-left, 0px)); z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
+        .stage-corner:is(.touch, .row) { top: calc(0.4em + var(--view3d-safe-top, 0px)); left: calc(0.4em + var(--view3d-safe-left, 0px)); align-items: flex-start; }
+        .stage-corner.touch { max-width: none; --view3d-tool-min: 32px; }
+        .stage-corner.row { max-width: calc(100% - 0.8em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); }
         /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
         .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
         .chat-bubble { display: block; padding: 0.3em 0.65em; color: #1d1f3e; overflow-wrap: anywhere; text-align: center; }
@@ -403,15 +401,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .emote-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 1.6em; line-height: 1; text-shadow: 0.08em 0 #20242c, -0.08em 0 #20242c, 0 0.08em #20242c, 0 -0.08em #20242c; }
         .screen-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #000; }
         .status { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #fff; pointer-events: none; }
-        .graphics-notice { position: absolute; left: 0.65em; bottom: 0.65em; z-index: 3; max-width: 45%; display: none; align-items: center; gap: 0.6em; padding: 0.5em 0.8em; background: var(--pmd-panel-bg); border: var(--hud-panel-border); color: #fff; }
-        .graphics-notice.shown { display: flex; }
-        .graphics-notice p { margin: 0; }
-        .graphics-notice .lib-game-btn { flex: none; min-width: max(44px, 2.2em); min-height: max(44px, 2.2em); }
         :host(.editing) { container-type: inline-size; font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner { max-width: calc(100% - var(--home3d-dock-inset, 0px)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner.touch { --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner.row { max-width: calc(100% - var(--home3d-dock-inset, 0px) - 0.8em); --view3d-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        :host(.editing) .graphics-notice .lib-game-btn { min-width: max(calc(44px * var(--ui-dialog-zoom-inv, 0.3333)), 2.2em); min-height: max(calc(44px * var(--ui-dialog-zoom-inv, 0.3333)), 2.2em); }
         .stage-frame { width: 100%; height: 100%; --lib-game-ring-stage-width: calc(3px * var(--ui-dialog-zoom-inv, 1)); }
         .frame-area { position: absolute; top: 0; left: 0; height: 0; width: calc(100% - var(--home3d-dock-inset, 0px)); visibility: hidden; pointer-events: none; }
     `],
@@ -540,13 +533,8 @@ export class Camp3dViewComponent implements OnInit {
     /** What `walkPosition` was last worded from, so a still frame does not word it again. */
     private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
 
-    /** The preset Auto stepped down to, while its once-a-device notice is up. */
-    protected readonly stepDownNotice = signal<GraphicsStepDown['preset'] | null>(null);
-    /** The notice's line; empty with none, so the always-present status region reads nothing. */
-    protected readonly stepDownText = computed(() => {
-        const preset = this.stepDownNotice();
-        return preset ? this.t('story.settings.video.stepDown.line', { preset: this.t(`story.settings.video.preset.${preset}.name`) }) : '';
-    });
+    /** Where Auto's step-down line is said: the one screen notice, clear of the chat and the HUD (owner 2026-11-30). */
+    private readonly notices = inject(ScreenNoticeService);
 
     /** A phone (`View3dPhoneService`): a touch screen, or a window as narrow as one. */
     private readonly phone = inject(View3dPhoneService).isPhone;
@@ -796,14 +784,9 @@ export class Camp3dViewComponent implements OnInit {
         }, { injector: this.injector });
     }
 
-    /** The step-down notice's button: it has been read, and it goes. */
-    protected dismissStepDown(): void {
-        this.stepDownNotice.set(null);
-    }
-
-    /** Auto stepped down: say so, the first time on this device. */
+    /** Auto stepped down: say so, the first time on this device, as the one screen notice. */
     private onAutoStepDown(step: GraphicsStepDown): void {
-        if (step.tell) this.stepDownNotice.set(step.preset);
+        if (step.tell) this.notices.show(graphicsStepDownNotice((key, params) => this.t(key, params), step.preset));
     }
 
     /** A camera button: one step of the gesture it stands for; the phone row's Decorate and "2D view" their own. */

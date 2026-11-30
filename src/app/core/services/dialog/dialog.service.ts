@@ -257,6 +257,14 @@ export class DialogService {
     /** True while ANY dialog is open — the gameplay-input suppression gate. */
     readonly hasOpenDialogs = computed(() => this.openCount() > 0 || this.modalHolds() > 0);
 
+    /**
+     * True while a CDK pane is open (a dialog, a prompt, the story box), not
+     * counting the full-screen surfaces that only hold the modal flag (the
+     * pond, the docked editor). What the screen notice hides under: it
+     * stands over a full view, never over a pane.
+     */
+    readonly hasOpenPanes = computed(() => this.openCount() > 0);
+
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
         this.documentRef.addEventListener('keyup', this.onKeyup, true);

@@ -53,7 +53,7 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (rejoin.notifying()) {
-        <div class="banner" role="status">
+        <div class="banner" role="status" data-screen-notice-avoid>
             <span class="text">{{ message() }}</span>
             @if (rejoin.status() === 'rejoining') {
             <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.cancel()">

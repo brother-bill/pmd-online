@@ -242,7 +242,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         <!-- In place over the canvas, or on a portrait phone a sheet in the
              band under it (PmdBandSheetDirective; the class docblock). -->
         <ng-template [appPmdBandSheet]="sheet()">
-        <div #panel class="ground-menu lib-game-focus-strong" [class.sheet]="sheet()">
+        <div #panel class="ground-menu lib-game-focus-strong" data-screen-notice-avoid [class.sheet]="sheet()">
             @if (sheet()) {
             <!-- The deck's B is under the sheet, so the sheet carries its
                  own way out: Back on a sub-page, Close on the main page. -->
@@ -525,6 +525,17 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 box-sizing: border-box;
                 min-height: calc(26px * var(--ui-font-scale, 1));
                 line-height: 1;
+            }
+
+            /* A touch screen outside the sheet (a phone on its side, a
+               tablet): every row a finger's 44 real px (2.5.5; the landscape
+               pass, 2026-11-30, measured them at 25 px on an 844x390 phone).
+               Real px over --ui-scale, since this is design space. Every row
+               still the same height, so the measured window holds. */
+            @media (hover: none) and (pointer: coarse) {
+                .menu-scroll .menu-item {
+                    min-height: max(calc(26px * var(--ui-font-scale, 1)), calc(44px / var(--ui-scale, 1)));
+                }
             }
 
             /* One line, panned rather than ellipsed (appAutoScrollLine,

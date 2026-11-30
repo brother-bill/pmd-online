@@ -8,7 +8,8 @@ import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
-import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_WIDTH_QUERY, View3dPhoneService } from './view-3d-phone.service';
+import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../shared/config/ui-scale.config';
+import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_SIDE_QUERY, VIEW_3D_PHONE_SIDE_SHARE, VIEW_3D_PHONE_WIDTH_QUERY, View3dPhoneService } from './view-3d-phone.service';
 
 /** The service over a touch screen or not, and a window as narrow as a phone or not. */
 function phone(options: { touch: boolean; narrow: boolean }) {
@@ -34,7 +35,7 @@ describe('View3dPhoneService — when the 3D camp and house draw their phone HUD
     ])('$why: $phone', ({ touch, narrow, phone: expected }) => {
         const { service, asked } = phone({ touch, narrow });
         expect(service.isPhone()).toBe(expected);
-        expect(asked).toEqual([VIEW_3D_PHONE_WIDTH_QUERY]);
+        expect(asked).toEqual([VIEW_3D_PHONE_WIDTH_QUERY, VIEW_3D_PHONE_SIDE_QUERY]);
     });
 
     it('follows the window live: narrowed, then widened again', () => {
@@ -52,6 +53,25 @@ describe('View3dPhoneService — when the 3D camp and house draw their phone HUD
         for (const path of ['src/app/features/home/ui/home-3d/home-3d-overlay.component.ts', 'src/app/features/home/ui/home-editor/home-editor.component.ts']) {
             const widths = [...read(path).matchAll(/@media \(max-width: (\d+)px\)/g)].map(match => Number(match[1]));
             expect(widths, path).toContain(VIEW_3D_PHONE_MAX_WIDTH_PX);
+        }
+    });
+    it('is the shape the docked editor turns into a side sheet at, in both stylesheets (the landscape pass)', () => {
+        // A phone on its side: as short as a phone, wider than the bottom sheet's width.
+        expect(VIEW_3D_PHONE_SIDE_QUERY).toBe(`(orientation: landscape) and (max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px) and (min-width: ${VIEW_3D_PHONE_MAX_WIDTH_PX + 1}px)`);
+        expect(VIEW_3D_PHONE_SIDE_SHARE).toBe(0.4);
+        const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
+        for (const path of ['src/app/features/home/ui/home-3d/home-3d-overlay.component.ts', 'src/app/features/home/ui/home-editor/home-editor.component.ts']) {
+            expect(read(path), path).toContain(`@media ${VIEW_3D_PHONE_SIDE_QUERY} {`);
+        }
+        // The three phone shapes the browser spec walks are each one of the two sheets, never both.
+        const matches = (query: string, w: number, h: number) => {
+            const width = /max-width: (\d+)px/.exec(query);
+            if (!query.includes('orientation')) return w <= Number(width![1]);
+            return w > h && h <= UI_PHONE_MAX_SHORT_SIDE_PX && w > VIEW_3D_PHONE_MAX_WIDTH_PX;
+        };
+        for (const [w, h, side] of [[390, 844, false], [844, 390, true], [844, 300, true], [932, 430, true], [1280, 720, false]] as const) {
+            expect(matches(VIEW_3D_PHONE_SIDE_QUERY, w, h), `${w}x${h} side`).toBe(side);
+            expect(matches(VIEW_3D_PHONE_WIDTH_QUERY, w, h), `${w}x${h} bottom`).toBe(w <= VIEW_3D_PHONE_MAX_WIDTH_PX);
         }
     });
 });

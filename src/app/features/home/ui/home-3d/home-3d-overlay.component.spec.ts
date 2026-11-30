@@ -21,7 +21,7 @@ import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { enText } from '../../../../../testing/en-pack';
 import { ManualTimer } from '../../../../../testing/fakes/manual-timer';
 import type { PlotFacts, PlotSceneSource } from '../../services/camp-3d-walk.service';
-import { VIEW_3D_PHONE_MAX_WIDTH_PX } from '../../services/view-3d-phone.service';
+import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_SIDE_QUERY, VIEW_3D_PHONE_SIDE_SHARE } from '../../services/view-3d-phone.service';
 
 /**
  * The home in 3D, full view (ticket #1583, step 2): the 3D half of the
@@ -498,7 +498,7 @@ describe('The home in 3D — full view', () => {
         const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
         const editor = read('src/app/features/home/ui/home-editor/home-editor.component.ts');
         const overlay = read('src/app/features/home/ui/home-3d/home-3d-overlay.component.ts');
-        const palette = /\.palette-frame \{[^}]*?right: (\d+)px;[^}]*?width: min\((\d+)px, calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\);/.exec(editor);
+        const palette = /\.palette-frame \{[^}]*?right: calc\((\d+)px \+ env\(safe-area-inset-right, 0px\) \/ var\(--ui-scale, 1\)\);[^}]*?width: min\((\d+)px, calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\);/.exec(editor);
         expect(palette, 'the docked palette rule moved: re-derive --home3d-dock-inset').not.toBeNull();
         const [, right, cap, gutter] = palette!.map(Number);
         // Only while the Bag is open (#4474 part 3): shut, the header row
@@ -549,14 +549,23 @@ describe('The home in 3D — full view', () => {
             expect(editor).toMatch(/@media \(max-width: 600px\) \{\s*:host\(\.docked\) \.palette-frame \{[^}]*max-width: none;/);
             // The piece toolbar stays above it.
             expect(css).toMatch(/\.room\.bag-open > app-home-piece-toolbar \{\s*bottom: calc\(50dvh \* var\(--ui-dialog-zoom-inv, 1\)\);/);
-            // The home indicator's inset, in the island's px, under the palette.
-            expect(css).toContain('--home3d-editor-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));');
-            expect(editor).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*bottom: calc\(var\(--home3d-editor-gutter, 16px\) \+ var\(--home3d-editor-safe-bottom, 0px\)\);/);
+            // The home indicator is the full view's: it pads its content to the safe area.
+            expect(css).not.toContain('safe-area-inset');
+            expect(editor).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*bottom: var\(--home3d-editor-gutter, 16px\);/);
         });
 
         it('its tiles, tabs and buttons are a finger\'s: 64 px tiles with 48 px pictures, 44 px tabs and buttons, 14 px names, nothing under 12 px', () => {
-            const { width, css } = phoneBlock(editor, '.row-button');
-            expect(width).toBe(VIEW_3D_PHONE_MAX_WIDTH_PX);
+            // One block for both phone shapes: held upright (the bottom
+            // sheet) and on its side (the side sheet, below).
+            const both = /@media \(max-width: (\d+)px\), ([^{]+) \{\s*@include finger-sheet\(':host\(\.docked\)'\);/.exec(editor);
+            expect(both, 'the docked editor takes the finger sizes in both phone shapes').not.toBeNull();
+            expect(Number(both![1])).toBe(VIEW_3D_PHONE_MAX_WIDTH_PX);
+            expect(both![2]).toBe(VIEW_3D_PHONE_SIDE_QUERY);
+            // …and the 2D editor in its side sheet.
+            expect(editor).toMatch(new RegExp(`@media ${VIEW_3D_PHONE_SIDE_QUERY.replace(/[()]/g, m => `\\${m}`)} \\{\\s*@include finger-sheet\\(':host\\(:not\\(\\.docked\\)\\)'\\);`));
+            const mixin = /@mixin finger-sheet\(\$host\) \{([\s\S]*?)\n {12}\}/.exec(editor);
+            expect(mixin, 'the finger-sheet mixin').not.toBeNull();
+            const css = mixin![1].replaceAll('#{$host}', ':host(.docked)');
             // Real CSS px in the island are design px times --ui-scale, so each is divided by it.
             const px = (rule: string, prop: string) => {
                 const match = new RegExp(`${rule.replace(/[.()[\]]/g, m => `\\${m}`)} \\{[^}]*?${prop}: calc\\((\\d+)px / var\\(--ui-scale, 1\\)\\)`).exec(css);
@@ -579,6 +588,49 @@ describe('The home in 3D — full view', () => {
             const { css } = phoneBlock(overlay, '.editor-dock');
             expect(css).toMatch(/\.room:not\(\.bag-open\) \.editor-dock \{/);
             expect(editor).toContain('[attr.aria-expanded]="store.bagOpen()"');
+        });
+    });
+    /**
+     * The landscape pass (owner 2026-11-30, an iPhone 13 Pro held sideways:
+     * "Landscape view is even more unusable"): on a phone on its side the
+     * decorate browser is a SIDE sheet, about 40% of the width at the full
+     * height, the bar its head. The browser spec measures it at 844x390 and
+     * 844x300 with the notch on either side (camp-phone-layout.spec.ts).
+     */
+    describe('the decorate browser as a side sheet on a phone on its side', () => {
+        const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
+        const overlay = read('src/app/features/home/ui/home-3d/home-3d-overlay.component.ts');
+        const editor = read('src/app/features/home/ui/home-editor/home-editor.component.ts');
+        const sideBlock = (source: string) => {
+            const at = source.indexOf(`@media ${VIEW_3D_PHONE_SIDE_QUERY} {`);
+            expect(at, 'no side-sheet block').toBeGreaterThan(-1);
+            return source.slice(at, source.indexOf('\n            }', at));
+        };
+
+        it('is 40% of the surface, its full height under the bar, flush with the safe area', () => {
+            const css = sideBlock(overlay);
+            const share = `${VIEW_3D_PHONE_SIDE_SHARE * 100}%`;
+            expect(css).toMatch(new RegExp(`\\.room\\.bag-open \\.editor-dock \\{[^}]*--home3d-editor-width: ${share};`));
+            // The room frames in the rest, and the piece toolbar's box is the rest.
+            expect(css).toContain(`.room.bag-open { --home3d-dock-inset: ${VIEW_3D_PHONE_SIDE_SHARE * 100}cqw; }`);
+            expect(css).toMatch(/\.room \.editor-dock \{[^}]*--home3d-editor-gutter: 0px;[^}]*--home3d-editor-top: calc\(56px \/ var\(--ui-scale, 1\)\);/);
+            // The bar is the sheet's head: out of the column, over the sheet, 56 real px, one line.
+            expect(css).toMatch(/\.bar \{[^}]*position: absolute;[^}]*height: calc\(56px \* var\(--ui-dialog-zoom-inv, 1\)\);[^}]*flex-wrap: nowrap;/);
+            expect(css).toMatch(/\.bar \{[^}]*\* 0\.4\);/);
+            expect(css).toMatch(/\.bar \{[^}]*right: calc\(env\(safe-area-inset-right, 0px\) \* var\(--ui-dialog-zoom-inv, 1\)\);/);
+            expect(css).toMatch(/\.title \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
+            // The palette starts under the bar.
+            expect(editor).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*top: calc\(var\(--home3d-editor-gutter, 16px\) \+ var\(--home3d-editor-top, 0px\)\);/);
+            // Square on the screen's edge.
+            const shape = sideBlock(editor);
+            expect(shape).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*max-width: none;[^}]*border-top-right-radius: 0;/);
+        });
+
+        it('the full view keeps every surface inside the safe area, through its zoom', () => {
+            const view = read('src/app/shared/components/overlays/full-view/full-view.component.ts');
+            for (const side of ['top', 'right', 'bottom', 'left']) {
+                expect(view).toContain(`calc(env(safe-area-inset-${side}, 0px) * var(--ui-dialog-zoom-inv, 1))`);
+            }
         });
     });
 });

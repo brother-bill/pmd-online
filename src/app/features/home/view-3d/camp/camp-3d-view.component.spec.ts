@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { GRAPHICS } from '../../../../shared/config/graphics.config';
@@ -97,9 +98,10 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             land(campTestField());
             await rig.settle();
             expect(rig.createScene).toHaveBeenCalledOnce();
-            // Gone: what stays is the step-down notice's region, empty.
+            // Gone, and no status region of the view's own stays: Auto's
+            // step-down line is the shell's screen notice (owner 2026-11-30).
             expect(rig.el.querySelector('.status')).toBeNull();
-            expect(rig.el.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
+            expect(rig.el.querySelector('[role="status"]')).toBeNull();
         });
 
         it('takes the town\'s clock as the camp\'s time of day: at 22:00 the night row whole', async () => {
@@ -653,25 +655,22 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // 50 fps through the probe: between 38 and 58, so the guess holds.
             drawAt(rig, clock, GRAPHICS.probe.toFrame, 20);
             expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: true });
-            const notice = () => rig!.el.querySelector('.graphics-notice');
-            expect(notice()!.classList.contains('shown')).toBe(false);
+            // Said by the one screen notice (owner 2026-11-30), not a box of the view's own.
+            const notices = TestBed.inject(ScreenNoticeService);
+            expect(rig.el.querySelector('.graphics-notice')).toBeNull();
+            expect(notices.current()).toBeNull();
             // 30 fps: a second short of the watch is still nothing.
             drawFor(rig, clock, GRAPHICS.watchdog.forMs - 1000, 1000 / 30);
             expect(rig.graphics.preset()).toBe('high');
             drawFor(rig, clock, 2500, 1000 / 30);
             expect(rig.graphics.preset()).toBe('medium');
-            expect(notice()!.classList.contains('shown')).toBe(true);
-            expect(notice()!.querySelector('[role="status"]')!.textContent).toContain('story.settings.video.stepDown.line');
-            // The button is reachable and takes the notice away.
-            const ok = notice()!.querySelector('button')!;
-            ok.click();
-            rig.fixture.detectChanges();
-            expect(notice()!.classList.contains('shown')).toBe(false);
-            expect(notice()!.querySelector('[role="status"]')!.textContent!.trim()).toBe('');
+            expect(notices.current()?.text).toContain('story.settings.video.stepDown.line');
+            expect(notices.current()?.dismissLabel).toContain('story.settings.video.stepDown.dismiss');
+            notices.dismiss();
             // Still slow: another step, and no second notice.
             drawFor(rig, clock, GRAPHICS.watchdog.forMs + 2500, 1000 / 30);
             expect(rig.graphics.preset()).toBe('low');
-            expect(notice()!.classList.contains('shown')).toBe(false);
+            expect(notices.current()).toBeNull();
         });
 
         it('judges none of a paced view\'s frames, and probes again once the pace is lifted', async () => {
@@ -691,7 +690,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             drawFor(rig, clock, 3 * GRAPHICS.watchdog.forMs, 500);
             expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: false });
             expect(rig.graphics.preset()).toBe('high');
-            expect(rig.el.querySelector('.graphics-notice')!.classList.contains('shown')).toBe(false);
+            expect(TestBed.inject(ScreenNoticeService).current()).toBeNull();
             // Lifted: Auto begins again, and the probe reads the real rate (20 fps steps down once).
             expect(probe.pace(0)).toBe(true);
             expect(rig.scene().paced).toBe(false);

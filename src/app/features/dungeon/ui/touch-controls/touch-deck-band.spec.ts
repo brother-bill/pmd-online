@@ -1,10 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { DeckRect, StoryInsets, TouchDeckControls } from './touch-deck-band';
 import {
     DOCK_ROOM_VAR,
+    END_BAND_VAR,
     STORY_INSET_VARS,
     TOUCH_DECK_BAND,
     dockRoom,
+    endBand,
     publishDockRoom,
+    publishEndBand,
     publishStoryInsets,
     readStoryInsets,
     storyBandInsets,
@@ -224,5 +230,45 @@ describe('publishDockRoom', () => {
         expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('372px');
         publishDockRoom(root, null);
         expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('');
+    });
+});
+
+/**
+ * The landscape pass (2026-11-30): on a phone on its side, off a floor, the
+ * HUD dock stands left of the deck's end column (hud-dock.component.ts),
+ * whose band this is. At 844x300 R is at the column's top, where the dock's
+ * corner was; the browser half is `e2e/tests/camp-phone-layout.spec.ts`.
+ */
+describe('endBand / publishEndBand', () => {
+    afterEach(() => publishEndBand(document.documentElement, null));
+
+    it('sideways, is the end column (R and the diamond) in from the right edge, plus the gap', () => {
+        const m = MEASURED['844x390'];
+        // The diamond's left edge (672) is the column's.
+        expect(endBand(deckOf(m))).toBe(844 - 672 + TOUCH_DECK_BAND.gap);
+        // A dock as wide as the screen less that band misses R and the diamond.
+        const dockRight = 844 - endBand(deckOf(m))!;
+        for (const name of ['R', 'faces'] as const) expect(rect(m[name]).left).toBeGreaterThanOrEqual(dockRight + TOUCH_DECK_BAND.gap);
+    });
+
+    it('is nothing upright, or with no end column drawn', () => {
+        expect(endBand(deckOf(MEASURED['390x844']))).toBeNull();
+        expect(endBand({ ...deckOf(MEASURED['844x390']), shoulderR: null, faces: null })).toBeNull();
+    });
+
+    it('writes whole px onto :root, rounded up so the dock clears it, and clears it', () => {
+        const root = document.documentElement;
+        publishEndBand(root, 180.2);
+        expect(root.style.getPropertyValue(END_BAND_VAR)).toBe('181px');
+        publishEndBand(root, null);
+        expect(root.style.getPropertyValue(END_BAND_VAR)).toBe('');
+    });
+
+    it('the dock reads it on a phone on its side with the chat resting as its icon only', () => {
+        const dock = readFileSync(join(process.cwd(), 'src/app/shared/components/overlays/hud-dock/hud-dock.component.ts'), 'utf-8');
+        const at = dock.indexOf(':host(:has(.chat-icon)) {');
+        expect(at).toBeGreaterThan(-1);
+        expect(dock.slice(dock.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
+        expect(dock.slice(at, dock.indexOf('}', at))).toContain(`var(${END_BAND_VAR}, 0px)`);
     });
 });

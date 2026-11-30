@@ -295,10 +295,8 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                and frames the room in it (its canvas is that box: nothing it
                draws, the edited spot included, is under the sheet). The
                screen's height inside this zoomed surface is 100dvh times the
-               zoom's inverse. The home indicator's inset is the sheet's own
-               bottom padding, restated in the island's px (env() is scaled by
-               the zoom like any length; the island's px are --ui-scale CSS
-               px). The sheet's rows, tabs and buttons take a finger's size
+               zoom's inverse. The home indicator is never under it: the full
+               view keeps its content inside the safe area. The sheet's rows, tabs and buttons take a finger's size
                (home-editor.component.ts, THE PHONE SHEET). Shut, the Bag is
                the sheet's peek: the header row alone over the room's bottom
                edge, its Bag button the way back up (aria-expanded).
@@ -313,9 +311,6 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                     --home3d-editor-gutter: 0px;
                     --home3d-editor-width: 100%;
                 }
-                .room .editor-dock {
-                    --home3d-editor-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
-                }
                 /* The palette is below the room here: the bar stays above it
                    (the sheet's height, restated). */
                 .room.bag-open > app-home-piece-toolbar {
@@ -326,6 +321,75 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 .room:not(.bag-open) .editor-dock {
                     --home3d-editor-gutter: 8px;
                     --home3d-editor-width: calc(100% - 16px);
+                }
+            }
+            /* A phone on its side (the landscape pass, owner 2026-11-30, an
+               iPhone 13 Pro: "Landscape view is even more unusable"): the
+               docked editor is a SIDE sheet, the right 40% of the surface
+               and its full height, and the room keeps the left 60% at full
+               height too. The bar (the title and Done) is the sheet's head:
+               out of the column and over the sheet's top, one line tall
+               (the title ellipsized before Done ever moves), and the palette
+               starts under it (--home3d-editor-top, its height in the
+               island's px: real px over --ui-scale). It stands inside the
+               safe area the full view pads to, and the toolbar's box is the
+               room less the sheet. VIEW_3D_PHONE_SIDE_QUERY is this query
+               (view-3d-phone.spec.ts). The Bag shut, the sheet is its peek
+               at the room's bottom right, as on a desktop. */
+            @media (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+                .bar {
+                    position: absolute;
+                    top: calc(env(safe-area-inset-top, 0px) * var(--ui-dialog-zoom-inv, 1));
+                    right: calc(env(safe-area-inset-right, 0px) * var(--ui-dialog-zoom-inv, 1));
+                    z-index: 4;
+                    box-sizing: border-box;
+                    width: calc((100% - (env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) * var(--ui-dialog-zoom-inv, 1)) * 0.4);
+                    height: calc(56px * var(--ui-dialog-zoom-inv, 1));
+                    flex-wrap: nowrap;
+                    border-left: 1px solid rgba(255, 255, 255, 0.5);
+                }
+                .title {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .room.bag-open { --home3d-dock-inset: 40cqw; }
+                .room .editor-dock {
+                    --home3d-editor-gutter: 0px;
+                    --home3d-editor-top: calc(56px / var(--ui-scale, 1));
+                }
+                .room.bag-open .editor-dock {
+                    --home3d-editor-width: 40%;
+                }
+                .room:not(.bag-open) .editor-dock {
+                    --home3d-editor-gutter: 8px;
+                    --home3d-editor-top: 0px;
+                }
+                /* The piece toolbar's box starts under the bar's line, so it
+                   can never stand beside Done or under it, Bag open or shut. */
+                .room > app-home-piece-toolbar {
+                    top: calc(56px * var(--ui-dialog-zoom-inv, 1));
+                }
+            }
+            /* About 844x300: a 48 px head with Done at 44 (2.5.5's floor),
+               so the sheet's list keeps a row (home-editor.component.ts). */
+            @media (orientation: landscape) and (max-height: 340px) and (min-width: 601px) {
+                .bar {
+                    height: calc(48px * var(--ui-dialog-zoom-inv, 1));
+                    padding-block: 0;
+                }
+                .done {
+                    --lib-game-btn-min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
+                    min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
+                }
+                .room .editor-dock {
+                    --home3d-editor-top: calc(48px / var(--ui-scale, 1));
+                }
+                .room:not(.bag-open) .editor-dock {
+                    --home3d-editor-top: 0px;
+                }
+                .room > app-home-piece-toolbar {
+                    top: calc(48px * var(--ui-dialog-zoom-inv, 1));
                 }
             }
             .room-status {

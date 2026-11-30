@@ -125,14 +125,14 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
     },
     template: `
         @for (item of dock.endItems(); track item.id) {
-        <div class="hud-dock-item"><ng-container [ngTemplateOutlet]="item.template" /></div>
+        <div class="hud-dock-item" data-screen-notice-avoid><ng-container [ngTemplateOutlet]="item.template" /></div>
         }
         <!-- The bottom-left corner (doc 69 §3 [F]): out of the row above,
              so the right corner's reach is its own. -->
         @if (dock.startItems().length > 0) {
         <div class="hud-dock-start" #startLane>
             @for (item of dock.startItems(); track item.id) {
-            <div class="hud-dock-item"><ng-container [ngTemplateOutlet]="item.template" /></div>
+            <div class="hud-dock-item" data-screen-notice-avoid><ng-container [ngTemplateOutlet]="item.template" /></div>
             }
         </div>
         }
@@ -237,6 +237,19 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     position: static;
                     width: auto;
                     max-width: 100%;
+                }
+            }
+
+            /* A phone on its side resting the chat as its icon (off a floor:
+               the landscape pass, 2026-11-30): the row stands LEFT of the
+               deck's right-hand column (R over the diamond), whose band the
+               deck publishes as --pmd-touch-end-band (touch-deck-band.ts,
+               endBand: the safe-area inset is in it). On an 844x300 screen R stands at
+               the top of that column, and the corner's icon sat on it. A
+               floor's log keeps its corner: the dungeon's HUD is its own. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+                :host(:has(.chat-icon)) {
+                    right: max(calc(12px + env(safe-area-inset-right)), var(--pmd-touch-end-band, 0px));
                 }
             }
         `,
