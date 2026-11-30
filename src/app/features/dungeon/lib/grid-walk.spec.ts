@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Scene } from 'phaser';
 import {
+    FOLLOWER_HEAD_START_MAX_FRACTION,
     clampStepDurationMs,
     defaultStepDurationMs,
+    followerWalkPlan,
     gridWalkSpeedPxPerSec,
     maxCatchUpStepPx,
     maxStepDurationMs,
@@ -49,35 +51,65 @@ function stubSprite(x: number, y: number): StubSprite {
     };
 }
 
+/**
+ * A scene whose clock the spec turns by hand. A follower's walk is integrated
+ * from the scene's `update` delta (`EnemyEntity.runWalk`), so `tick(ms)` is a
+ * frame, and `walks` records how long each walk took to land and how far into
+ * it the sprite stood before the first frame.
+ */
 function stubScene() {
-    const tweenCalls: Record<string, unknown>[] = [];
+    type Update = (time: number, delta: number) => void;
+    const handlers = new Set<Update>();
+    const walks: { duration: number; landed: boolean }[] = [];
+    let now = 0;
     const scene = {
         // No camera at all → isCameraVisible answers "visible", which is the
         // branch that actually animates.
         cameras: { main: undefined },
-        tweens: {
-            add: (config: Record<string, unknown> & { onComplete?: () => void }) => {
-                tweenCalls.push(config);
-                for (const target of ([] as unknown[]).concat(config['targets'] ?? [])) {
-                    for (const prop of ['x', 'y'] as const) {
-                        if (typeof config[prop] === 'number') {
-                            (target as Record<string, number>)[prop] = config[prop] as number;
-                        }
-                    }
+        tweens: { add: vi.fn(), killTweensOf: () => undefined },
+        events: {
+            on: (_name: string, handler: Update) => {
+                handlers.add(handler);
+                walks.push({ duration: 0, landed: false });
+                const walk = walks[walks.length - 1];
+                const started = now;
+                (handler as Update & { walk?: unknown }).walk = { walk, started };
+            },
+            off: (_name: string, handler: Update) => {
+                const tag = (handler as Update & { walk?: { walk: (typeof walks)[number]; started: number } }).walk;
+                if (tag && handlers.has(handler)) {
+                    tag.walk.duration = now - tag.started;
+                    tag.walk.landed = true;
                 }
-                config.onComplete?.();
-                return config;
-            },
-            killTweensOf: () => undefined,
-        },
-        time: {
-            delayedCall: (_ms: number, cb: () => void) => {
-                cb();
-                return { remove: vi.fn() };
+                handlers.delete(handler);
             },
         },
+        // The safety net is never what lands a walk here: the spec's own
+        // frames do, and a net that fired would hide a walk that never ends.
+        time: { delayedCall: () => ({ remove: vi.fn() }) },
     } as unknown as Scene;
-    return { scene, tweenCalls };
+    /** One frame of `ms`. */
+    const tick = (ms: number) => {
+        now += ms;
+        for (const handler of [...handlers]) handler(now, ms);
+    };
+    /** Frames of 1ms until every walk has landed. */
+    const run = () => {
+        for (let i = 0; i < 2_000 && handlers.size > 0; i++) tick(1);
+    };
+    return { scene, walks, tick, run, tweens: (scene as unknown as { tweens: { add: ReturnType<typeof vi.fn> } }).tweens };
+}
+
+/** Start a walk and turn the clock until it lands. */
+async function walk(
+    scene: ReturnType<typeof stubScene>,
+    ally: EnemyEntity,
+    action: Parameters<EnemyEntity['executeAction']>[0],
+    context: TurnEngineContext,
+): Promise<void> {
+    const done = ally.executeAction(action, context);
+    scene.run();
+    await done;
 }
 
 function makeWalker(scene: Scene) {
@@ -89,6 +121,9 @@ function makeWalker(scene: Scene) {
         initSprites: (x: number, y: number) => {
             const sprite = stubSprite(x, y);
             const shadow = stubSprite(x, y);
+            // A live sprite knows its scene; a walk stops the moment it does not.
+            sprite.scene = scene;
+            shadow.scene = scene;
             sprites.push(sprite, shadow);
             return { sprite, shadow };
         },
@@ -163,49 +198,60 @@ describe('a follower walks for as long as the round does', () => {
         // `stepDurationMs` is deliberately absurd here: the duration must come
         // from the follower's own distance, so an implementation that reads it
         // fails loudly rather than coincidentally agreeing.
-        const { scene, tweenCalls } = stubScene();
-        const { ally } = makeWalker(scene);
+        const stub = stubScene();
+        const { ally, sprites } = makeWalker(stub.scene);
 
-        await ally.executeAction(
+        await walk(
+            stub,
+            ally,
             { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
             stepContext({ isRunning: () => false, stepDurationMs: () => 337 }),
         );
 
-        expect(tweenCalls).toHaveLength(1);
-        expect(tweenCalls[0]['duration']).toBe(defaultStepDurationMs(false));
-        expect(tweenCalls[0]['ease']).toBe('Linear');
-        expect(tweenCalls[0]['x']).toBe(tileToWorld(2));
+        expect(stub.walks).toHaveLength(1);
+        expect(stub.walks[0].duration).toBe(defaultStepDurationMs(false));
+        expect(sprites[0].x).toBe(tileToWorld(2));
+        // Not a Phaser tween: the TweenManager keeps its own clock, and a
+        // follower on it lands a frame or two after the leader (2026-11-30).
+        expect(stub.tweens.add).not.toHaveBeenCalled();
     });
 
     it('takes proportionally longer across a diagonal, at the same speed', async () => {
         // The half a flat duration got wrong, and the reason constant SPEED is
         // the property worth holding rather than constant TIME: a diagonal is
         // sqrt(2) further, so it must take sqrt(2) longer at one pace.
-        const { scene, tweenCalls } = stubScene();
-        const { ally } = makeWalker(scene);
+        const plan = followerWalkPlan(TILE * Math.SQRT2, false, null);
+        expect(plan.durationMs).toBeCloseTo(maxStepDurationMs(false), 6);
+        expect(plan.durationMs / defaultStepDurationMs(false)).toBeCloseTo(Math.SQRT2, 6);
+        expect(plan.headStartMs).toBe(0);
 
-        await ally.executeAction(
+        const stub = stubScene();
+        const { ally } = makeWalker(stub.scene);
+
+        await walk(
+            stub,
+            ally,
             { type: 'move', direction: 'down-right', targetPosition: { x: 2, y: 2 } },
             stepContext({ isRunning: () => false, stepDurationMs: () => 337 }),
         );
 
-        expect(tweenCalls).toHaveLength(1);
-        expect(tweenCalls[0]['duration']).toBeCloseTo(maxStepDurationMs(false), 6);
-        expect(
-            Number(tweenCalls[0]['duration']) / defaultStepDurationMs(false),
-        ).toBeCloseTo(Math.SQRT2, 6);
+        expect(stub.walks).toHaveLength(1);
+        // 1ms frames: the walk lands on the first frame at or past 353.55ms.
+        expect(stub.walks[0].duration).toBe(Math.ceil(maxStepDurationMs(false)));
     });
 
     it('falls back to one orthogonal tile when the leader is not stepping', async () => {
-        const { scene, tweenCalls } = stubScene();
-        const { ally } = makeWalker(scene);
+        const stub = stubScene();
+        const { ally } = makeWalker(stub.scene);
 
-        await ally.executeAction(
+        await walk(
+            stub,
+            ally,
             { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
-            stepContext({ isRunning: () => false }),
+            stepContext({ isRunning: () => false, leaderStep: () => null }),
         );
 
-        expect(tweenCalls[0]['duration']).toBeCloseTo(defaultStepDurationMs(false), 6);
+        expect(stub.walks[0].duration).toBe(defaultStepDurationMs(false));
     });
 
     it('closes a drift faster than the leader, but never by more than the bound', async () => {
@@ -213,19 +259,12 @@ describe('a follower walks for as long as the round does', () => {
         // so a drifted sprite necessarily covers its extra ground FASTER than
         // the leader. That is intended; unbounded is not. Drift right up to
         // the reach and the speed must land exactly on the multiplier.
-        const { scene, tweenCalls } = stubScene();
-        const { ally, driftBy } = makeWalker(scene);
-
-        // Sit the sprite so the step ahead of it is exactly the reach.
-        driftBy(maxCatchUpStepPx() - TILE);
-
-        await ally.executeAction(
-            { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
-            stepContext({ isRunning: () => false }),
-        );
-
-        expect(tweenCalls).toHaveLength(1);
-        const duration = Number(tweenCalls[0]['duration']);
+        // The leader's step has no say in it: a drifted sprite is not walking
+        // a step, so an orthogonal leader does not shorten its catch-up.
+        const duration = followerWalkPlan(maxCatchUpStepPx(), false, {
+            elapsedMs: 0,
+            totalMs: defaultStepDurationMs(false),
+        }).durationMs;
         expect(duration).toBeCloseTo(maxStepDurationMs(false), 6);
         const pxPerSec = (maxCatchUpStepPx() / duration) * 1000;
         expect(pxPerSec).toBeCloseTo(
@@ -240,8 +279,8 @@ describe('a follower walks for as long as the round does', () => {
         // `warpTo` performs. Without this a 5-tile drift crossed 120px in
         // 354ms: 3.5x the leader, i.e. the varying-speed artifact all of this
         // exists to remove, on the recovery path.
-        const { scene, tweenCalls } = stubScene();
-        const { ally, driftBy, sprites } = makeWalker(scene);
+        const stub = stubScene();
+        const { ally, driftBy, sprites } = makeWalker(stub.scene);
 
         driftBy(maxCatchUpStepPx()); // step ahead is now reach + one tile
 
@@ -250,7 +289,7 @@ describe('a follower walks for as long as the round does', () => {
             stepContext({ isRunning: () => false }),
         );
 
-        expect(tweenCalls).toHaveLength(0);
+        expect(stub.walks).toHaveLength(0);
         for (const sprite of sprites) expect(sprite.x).toBe(tileToWorld(2));
     });
 
@@ -265,14 +304,95 @@ describe('a follower walks for as long as the round does', () => {
     });
 
     it('runs its legs at running cadence when the leader is running', async () => {
-        const { scene } = stubScene();
-        const { ally, playWalk } = makeWalker(scene);
+        const stub = stubScene();
+        const { ally, playWalk } = makeWalker(stub.scene);
 
-        await ally.executeAction(
+        await walk(
+            stub,
+            ally,
             { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
             stepContext({ isRunning: () => true }),
         );
 
         expect(playWalk).toHaveBeenCalledWith('right', true);
+    });
+});
+
+describe('a follower lands in the frame the leader does', () => {
+    // The pause on every tile (owner report 2026-11-30): with anything else on
+    // the floor, a held direction stood still for 3 to 10 frames between
+    // steps. The round ends when the SLOWEST walk lands, so every one of these
+    // is a way a follower used to be slower than the leader beside it.
+    const FRAME = 1000 / 60;
+
+    it('takes the leader’s whole step across a diagonal, not 104ms longer', () => {
+        // An enemy wandering diagonally on camera held every round of an
+        // orthogonal walk for the difference between 354ms and 250ms.
+        const leader = { elapsedMs: 0, totalMs: defaultStepDurationMs(false) };
+        const plan = followerWalkPlan(TILE * Math.SQRT2, false, leader);
+        expect(plan.durationMs).toBeCloseTo(defaultStepDurationMs(false), 6);
+    });
+
+    it('takes the leader’s whole step when HE is the one on the diagonal', () => {
+        // The other half: an ally stepping straight behind a diagonal leader
+        // crossed its tile 104ms early and stood until the next round.
+        const leader = { elapsedMs: 0, totalMs: maxStepDurationMs(false) };
+        const plan = followerWalkPlan(TILE, false, leader);
+        expect(plan.durationMs).toBeCloseTo(maxStepDurationMs(false), 6);
+    });
+
+    it('enters the walk where the leader has got to', () => {
+        // The follower decides after the frame the leader started in, so it
+        // is handed that frame rather than landing one frame behind him.
+        const leader = { elapsedMs: FRAME, totalMs: defaultStepDurationMs(false) };
+        expect(followerWalkPlan(TILE, false, leader).headStartMs).toBeCloseTo(FRAME, 6);
+    });
+
+    it('caps the head start for a follower that decided late', () => {
+        const leader = { elapsedMs: 200, totalMs: defaultStepDurationMs(false) };
+        const plan = followerWalkPlan(TILE, false, leader);
+        expect(plan.headStartMs).toBeCloseTo(plan.durationMs * FOLLOWER_HEAD_START_MAX_FRACTION, 6);
+    });
+
+    it('lands on the leader’s frame at 60fps, one frame after he started', async () => {
+        // The leader walked one frame before this follower existed. Fifteen
+        // 16.67ms frames make his 250ms step, so fourteen more land them both.
+        const stub = stubScene();
+        const { ally, sprites } = makeWalker(stub.scene);
+        const from = sprites[0].x;
+
+        const done = ally.executeAction(
+            { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
+            stepContext({
+                isRunning: () => false,
+                leaderStep: () => ({ elapsedMs: FRAME, totalMs: defaultStepDurationMs(false) }),
+            }),
+        );
+
+        // Standing where the leader's first frame put him, before any frame.
+        expect(sprites[0].x - from).toBeCloseTo((gridWalkSpeedPxPerSec(false) * FRAME) / 1000, 6);
+        for (let frame = 0; frame < 13; frame++) stub.tick(FRAME);
+        expect(stub.walks[0].landed).toBe(false);
+        stub.tick(FRAME);
+        expect(stub.walks[0].landed).toBe(true);
+        expect(sprites[0].x).toBe(tileToWorld(2));
+        await done;
+    });
+
+    it('stops where it is when the entity is warped mid-walk', async () => {
+        const stub = stubScene();
+        const { ally, sprites } = makeWalker(stub.scene);
+
+        const done = ally.executeAction(
+            { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
+            stepContext({ isRunning: () => false }),
+        );
+        stub.tick(FRAME);
+        ally.warpTo({ x: 5, y: 5 });
+        await done;
+
+        stub.tick(FRAME);
+        expect(sprites[0].x).toBe(tileToWorld(5));
+        expect(sprites[0].y).toBe(tileToWorld(5));
     });
 });

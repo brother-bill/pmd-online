@@ -25,7 +25,7 @@ import { createEntityStats } from './entity-stats-factory';
  * it costs no wall-clock at all.
  */
 
-function makeEngine(): TurnEngine {
+function makeEngine(frameNumber?: () => number | null): TurnEngine {
     const store = {
         inventory: () => [],
         addMessage: () => undefined,
@@ -46,6 +46,7 @@ function makeEngine(): TurnEngine {
         isPlayer: true,
         isAlly: false,
         statuses: [],
+        ...(frameNumber ? { frameNumber } : {}),
     };
     return new TurnEngine(
         store as never,
@@ -115,5 +116,36 @@ describe('turn pacing: animation-stall accounting', () => {
         const engine = makeEngine();
         await awaitAnimation(engine, undefined);
         expect(engine.getPacingReport().awaits).toBe(0);
+    });
+});
+
+/**
+ * The round-end frame yield (`roundSpannedFrame`).
+ *
+ * Every round used to end on one, and on a held direction that was a frame of
+ * standing still on every tile (owner report 2026-11-30, grid-walk.ts). A
+ * round the leader walked has already painted; only a round that resolved
+ * inside one frame may still spin the loop without a paint.
+ */
+describe('turn pacing: the round-end frame yield', () => {
+    const spanned = (engine: TurnEngine, openedOn: number | null): boolean =>
+        (engine as never as { roundSpannedFrame(openedOn: number | null): boolean }).roundSpannedFrame(openedOn);
+
+    it('is skipped once a frame has been drawn since the round opened', () => {
+        let frame = 100;
+        const engine = makeEngine(() => frame);
+        frame = 115; // the leader walked his tile
+        expect(spanned(engine, 100)).toBe(true);
+    });
+
+    it('is kept for a round that resolved inside one frame', () => {
+        const engine = makeEngine(() => 100);
+        expect(spanned(engine, 100)).toBe(false);
+    });
+
+    it('is kept when there is no frame counter to ask', () => {
+        expect(spanned(makeEngine(), null)).toBe(false);
+        expect(spanned(makeEngine(() => null), 100)).toBe(false);
+        expect(spanned(makeEngine(() => 100), null)).toBe(false);
     });
 });

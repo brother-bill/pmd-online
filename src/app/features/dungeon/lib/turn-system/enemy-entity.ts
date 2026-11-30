@@ -2,11 +2,10 @@ import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import {
-    clampStepDurationMs,
-    defaultStepDurationMs,
+    followerWalkPlan,
     maxCatchUpStepPx,
     MOVE_TWEEN_GRACE_MS,
-    walkDurationMs,
+    WALK_LANDING_SLACK_MS,
 } from '../grid-walk';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -151,6 +150,7 @@ export class EnemyEntity implements DungeonEntity {
         if (direction) this.direction = direction;
         const worldX = tileToWorld(pos.x);
         const worldY = tileToWorld(pos.y);
+        this.cancelWalk?.();
         this.scene.tweens.killTweensOf(this.sprite);
         this.scene.tweens.killTweensOf(this.shadow);
         this.sprite.setPosition(worldX, worldY);
@@ -177,29 +177,17 @@ export class EnemyEntity implements DungeonEntity {
         }
 
         const fast = engine.isRunning?.() ?? false;
-        // Walk at the LEADER'S PACE over this sprite's own distance — not for
-        // the leader's remaining time.
+        // How long the walk lasts is `followerWalkPlan`'s answer (grid-walk.ts
+        // has the history): the leader's whole step while he is stepping, this
+        // sprite's own distance at the shared pace when he is not. Two things
+        // it must never go back to, each of which shipped once:
         //
-        // Both of those make a follower land with the leader, and only one of
-        // them looks right. Sizing the tween from `stepDurationMs()` (what the
-        // leader has LEFT of his step) meant a follower crossing a whole tile
-        // in a fraction of a step: decide 30% into the leader's step and it
-        // covers 24px in 70% of a step, about 1.43x his speed, with the
-        // fraction different every round. It landed on time and moved at a
-        // speed that changed under you — which reads as shaky, and under
-        // `pixelArt: true` snaps across pixel-rounding boundaries as blur
-        // (owner report 2026-09-20).
-        //
-        // Distance over a constant speed gives the leader's own arithmetic:
-        // 250ms across a tile, 354ms across a diagonal, at exactly
-        // `gridWalkSpeedPxPerSec`. Decisions resolve in the same tick as the
-        // leader's commit, so starting together and moving at one pace is what
-        // makes them land together — synchronising the END while letting the
-        // SPEED float was solving the wrong half.
-        //
-        // Do NOT go back to a flat duration: a fixed 200ms against the leader's
-        // distance-proportional step is what made followers arrive early and
-        // freeze, the stutter this replaced (grid-walk.ts has the measurements).
+        // - A flat duration. A fixed 200ms against the leader's
+        //   distance-proportional step made followers arrive early and freeze.
+        // - `stepDurationMs()`, what the leader has LEFT of his step. A
+        //   follower deciding 30% in crossed a tile in 70% of a step, at a
+        //   multiple of his pace that changed every round — shake, and blur
+        //   under `pixelArt: true` (owner report 2026-09-20).
         const stepPx = Math.hypot(targetWorldX - this.sprite.x, targetWorldY - this.sprite.y);
 
         // Drifted further than a slide can honestly cover: resync instead.
@@ -220,41 +208,82 @@ export class EnemyEntity implements DungeonEntity {
             return;
         }
 
-        const duration = clampStepDurationMs(
-            stepPx > 0 ? walkDurationMs(stepPx, fast) : defaultStepDurationMs(fast),
-            fast,
-        );
+        // With the leader stepping, this walk is his step — entered where he
+        // has got to and lasting as long as his does — so the two land in one
+        // frame and the round ends when he lands (`followerWalkPlan`).
+        const { durationMs, headStartMs } = followerWalkPlan(stepPx, fast, engine.leaderStep?.() ?? null);
 
         // `fast` also drives the leg cadence (timeScale 2.5), exactly as the
         // leader's own startWalkAnimation does — a running follower used to
         // slide across the tile at a walking animation rate.
         this.animationDriver.playWalk(this.direction, fast);
 
-        await new Promise<void>(resolve => {
+        // Don't setIdle when it lands — the walk animation continues between
+        // tiles for smooth multi-tile movement. Idle is set when the enemy
+        // attacks, waits, or is destroyed.
+        await this.runWalk(targetWorldX, targetWorldY, durationMs, headStartMs);
+    }
+
+    /** Stops the walk in flight, if any, without moving the sprite. */
+    private cancelWalk: (() => void) | null = null;
+
+    /**
+     * Slide the sprite to a world position over `durationMs`, starting
+     * `headStartMs` into it, and resolve when it lands.
+     *
+     * Integrated from the scene's own `update` delta — the clock
+     * `DungeonPlayer.updateMovement` walks the leader on — and NOT a Phaser
+     * tween. The TweenManager keeps a separate clock (`Date.now()`, gated to
+     * a fixed 60Hz gap) and starts a tween the frame after it is added, so a
+     * tweened follower landed a frame or two after a leader who had covered
+     * the same distance at the same pace, and the round waited for it: the
+     * pause on every tile (grid-walk.ts, 2026-11-30). One clock, one frame.
+     */
+    private runWalk(targetX: number, targetY: number, durationMs: number, headStartMs: number): Promise<void> {
+        this.cancelWalk?.();
+        const fromX = this.sprite.x;
+        const fromY = this.sprite.y;
+        let elapsedMs = headStartMs;
+        const place = () => {
+            const k = Math.min(1, elapsedMs / durationMs);
+            const x = fromX + (targetX - fromX) * k;
+            const y = fromY + (targetY - fromY) * k;
+            this.sprite.setPosition(x, y);
+            this.shadow.setPosition(x, y);
+        };
+        return new Promise<void>(resolve => {
             let settled = false;
-            const finish = () => {
-                // Don't setIdle here — walk animation continues between tiles
-                // for smooth multi-tile movement. Idle is set when the enemy
-                // attacks, waits, or is destroyed.
-                if (settled) return;
+            const stop = () => {
+                if (settled) return false;
                 settled = true;
+                this.scene.events?.off('update', onUpdate);
+                safety?.remove?.();
+                if (this.cancelWalk === cancel) this.cancelWalk = null;
                 resolve();
+                return true;
             };
-            this.scene.tweens.add({
-                targets: [this.sprite, this.shadow],
-                x: targetWorldX,
-                y: targetWorldY,
-                duration,
-                ease: 'Linear',
-                onComplete: finish,
-            });
-            // Safety net, mirroring executeAttack's. A tween that is killed
-            // mid-flight (warpTo, a drift resync) or otherwise starved never
-            // fires onComplete, and the movement batch would then wait out
-            // its ENTIRE 2s awaitAnimation bound — measured in the wild as a
-            // 5.4s ally walk. Capping it here turns the worst case into a
-            // dropped animation frame instead of a visible input freeze.
-            this.scene.time.delayedCall(duration + MOVE_TWEEN_GRACE_MS, finish);
+            const land = () => {
+                if (!stop() || !this.sprite?.scene) return;
+                this.sprite.setPosition(targetX, targetY);
+                this.shadow.setPosition(targetX, targetY);
+            };
+            const cancel = () => void stop();
+            const onUpdate = (_time: number, delta: number) => {
+                if (!this.sprite?.scene || !this.shadow?.scene) return void stop();
+                elapsedMs += delta;
+                if (elapsedMs + WALK_LANDING_SLACK_MS >= durationMs) land();
+                else place();
+            };
+            if (headStartMs > 0) place();
+            this.cancelWalk = cancel;
+            this.scene.events.on('update', onUpdate);
+            // Safety net, mirroring executeAttack's. A walk whose scene stops
+            // updating (paused, torn down mid-step) never lands, and the
+            // movement batch would then wait out its ENTIRE 2s awaitAnimation
+            // bound — measured in the wild as a 5.4s ally walk when this was
+            // a tween. Capping it here turns the worst case into a dropped
+            // animation frame instead of a visible input freeze.
+            const safety = this.scene.time.delayedCall(durationMs - headStartMs + MOVE_TWEEN_GRACE_MS, land);
         });
     }
 
@@ -559,6 +588,7 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     destroy(): void {
+        this.cancelWalk?.();
         this.clearPendingIdle();
         this.badges?.destroy();
         this.badges = undefined;
