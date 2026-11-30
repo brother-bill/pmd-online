@@ -267,6 +267,11 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         '[class.closable]': 'showClose()',
         '[class.classic]': "variant() === 'classic'",
         '[class.quiet-foot]': 'quietFooter()',
+        // The height is still settling (held or easing, `FrameHeightSmoother`).
+        // An attribute, not a class: the smoother watches its own classes.
+        // A boss scene reads it to frame around the box it is going to be
+        // (`storyBoxAtRest`, scene-covers.ts).
+        '[attr.data-settling]': "motion.settling() ? '' : null",
     },
     template: `
         <div class="frame-head">
@@ -791,7 +796,7 @@ export class PmdDialogFrameComponent {
     readonly quietFooter = input(false);
 
     private readonly regionName = inject(PmdDialogFrameName);
-    private readonly motion = inject(PmdDialogFrameMotion);
+    protected readonly motion = inject(PmdDialogFrameMotion);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
     /** Null when the frame is used outside a CDK dialog (home editor). */

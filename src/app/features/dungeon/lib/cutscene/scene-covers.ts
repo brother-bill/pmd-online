@@ -124,6 +124,41 @@ export function measureStoryBoxCovers(doc: Document = document): CssRect[] {
     return measureAll(doc, 'app-story-text-dialog, app-story-text-dialog .portrait-frame');
 }
 
+/** A story box whose frame is still holding or easing its height (`PmdDialogFrameComponent`'s `data-settling`). */
+const STORY_BOX_SETTLING = 'app-story-text-dialog app-pmd-dialog-frame[data-settling]';
+
+/** Whether an open story box is still holding or easing its height. */
+export function storyBoxSettling(doc: Document = document): boolean {
+    return doc.querySelector(STORY_BOX_SETTLING) !== null;
+}
+
+/**
+ * Resolves once no open story box is still changing height, or after `maxMs`.
+ * It waits on the PAGE's clock, the one the box eases on, a frame at a
+ * time.
+ *
+ * Why: a box grows when a question's replies appear, but only after
+ * `DIALOG_RESIZE`'s hold and ease. A reply picked during that wait (a pad
+ * press the moment the replies show, a co-op vote the others already
+ * settled) used to be said while the box was still growing, and the
+ * framing around the taller box then moved the camera on the reply.
+ */
+export async function storyBoxAtRest(maxMs: number, doc: Document = document): Promise<void> {
+    const view = doc.defaultView;
+    if (!view) return;
+    const deadline = view.performance.now() + maxMs;
+    while (storyBoxSettling(doc) && view.performance.now() < deadline) {
+        await new Promise<void>(resolve => {
+            // A frame, or a short timer where frames stop (a hidden tab).
+            const timer = view.setTimeout(resolve, 50);
+            view.requestAnimationFrame(() => {
+                view.clearTimeout(timer);
+                resolve();
+            });
+        });
+    }
+}
+
 /**
  * The dungeon HUD's top edge, element by element (the rest is clear). The
  * pieces, not the overlay's regions around them (`.party-region`,

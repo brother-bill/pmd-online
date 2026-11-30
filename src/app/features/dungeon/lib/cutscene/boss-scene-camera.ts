@@ -154,6 +154,8 @@ export class BossSceneCamera {
     private settled: { hero: Rect; boss: Rect } | null = null;
     /** The pose last put on the camera — what `pin()` puts back. */
     private lastPose: CameraPose | null = null;
+    /** `whenStill()` callers, settled the moment no move is running. */
+    private stillWaiters: (() => void)[] = [];
 
     constructor(
         private readonly host: BossSceneCameraHost,
@@ -163,6 +165,11 @@ export class BossSceneCamera {
     /** True from `frame()` until `release()` lands — the scene keeps its zoom pin off. */
     get holding(): boolean {
         return this.held;
+    }
+
+    /** A move (an ease into a framing, a pan, the release) is running. */
+    get moving(): boolean {
+        return this.move !== null;
     }
 
     /** The framing being held (null before `frame()`); for the scene's probes. */
@@ -272,6 +279,7 @@ export class BossSceneCamera {
             this.move = null;
             if (leader) this.host.camera.centerOn(leader.x, leader.y);
             finish();
+            this.settleStillWaiters();
             return Promise.resolve();
         }
         return new Promise(resolve => {
@@ -287,6 +295,17 @@ export class BossSceneCamera {
                 },
             );
         });
+    }
+
+    /**
+     * Resolves once no move is running: at once when the camera is at rest,
+     * otherwise when the last move in flight (and any that replaced it)
+     * lands, or the scene is torn down. A party vote's answer waits on it,
+     * so the reply is never said under a re-frame still easing.
+     */
+    whenStill(): Promise<void> {
+        if (!this.move || this.destroyed) return Promise.resolve();
+        return new Promise(resolve => this.stillWaiters.push(resolve));
     }
 
     /** Per frame (the scene's `update`): advance the ease; follow the speaker. */
@@ -307,6 +326,7 @@ export class BossSceneCamera {
         if (t >= 1) {
             this.move = null;
             move.done();
+            if (!this.move) this.settleStillWaiters();
         }
     }
 
@@ -315,6 +335,7 @@ export class BossSceneCamera {
         this.destroyed = true;
         this.move?.done();
         this.move = null;
+        this.settleStillWaiters();
         this.held = false;
         this.releasing = false;
         this.framing = null;
@@ -422,6 +443,7 @@ export class BossSceneCamera {
             this.move?.done();
             this.move = null;
             this.apply(target);
+            this.settleStillWaiters();
             return;
         }
         this.start(() => target, durationMs, () => undefined);
@@ -431,6 +453,12 @@ export class BossSceneCamera {
         // A move cut short by the next one still settles whoever awaits it.
         this.move?.done();
         this.move = { from: this.pose(), to, durationMs, elapsedMs: 0, done };
+    }
+
+    private settleStillWaiters(): void {
+        const waiters = this.stillWaiters;
+        this.stillWaiters = [];
+        for (const resolve of waiters) resolve();
     }
 
     private pose(): CameraPose {

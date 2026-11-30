@@ -50,6 +50,8 @@ import {
     measureHudCovers,
     measureHudTopBand,
     measureStoryBoxCovers,
+    storyBoxAtRest,
+    storyBoxSettling,
     topmost,
 } from '../lib/cutscene/scene-covers';
 import { readStoryInsets } from '../ui/touch-controls/touch-deck-band';
@@ -1936,14 +1938,50 @@ export class BossFloor {
         const scene = this.bossScene;
         this.host.stage.time.delayedCall(BALANCE.bossSceneCamera.dialogSettleMs, () => {
             if (this.bossScene !== scene || typeof document === 'undefined') return;
-            const measured = measureStoryBoxCovers();
-            const known = this.bossSceneBoxCovers;
-            if (measured.length > 0 && !(known && topmost(measured) >= topmost(known) - 1)) {
-                this.bossSceneBoxCovers = measured;
-                scene.camera.refresh();
-            }
+            this.measureBossSceneBox(scene);
             if (open()) this.measureBossSceneBoxWhile(open);
         });
+    }
+
+    /** A boss scene's box is still changing height, or its camera still moving. */
+    private bossSceneUnsettled(): boolean {
+        const scene = this.bossScene;
+        if (!scene || typeof document === 'undefined') return false;
+        return storyBoxSettling() || scene.camera.moving;
+    }
+
+    /** Measure the box now: a taller one than known re-frames the scene. */
+    private measureBossSceneBox(scene: BossSceneState): void {
+        const measured = measureStoryBoxCovers();
+        const known = this.bossSceneBoxCovers;
+        if (measured.length > 0 && !(known && topmost(measured) >= topmost(known) - 1)) {
+            this.bossSceneBoxCovers = measured;
+            scene.camera.refresh();
+        }
+    }
+
+    /**
+     * A vote was answered: before the script says the reply, let the
+     * question's box finish changing height, frame around it, and let that
+     * re-frame land. The poll above runs on the GAME clock, every
+     * `dialogSettleMs`, and the box grows on the page's after its replies
+     * appear; an answer inside that gap (the e2e reader answers within a
+     * few frames, a pad player or a co-op vote can too) left the growth to
+     * be measured on the reply line, and the camera moved on the reply: on
+     * Mew's "Right!" in an e2e run on two pinned CPUs (2026-11-30), and on
+     * a loaded box on "Wrong!", which `boss-encounters.spec.ts` forbids
+     * (the owner's report of 2026-11-29). Waiting here keeps that move on
+     * the question's box. When the box is already still and the camera at
+     * rest nothing waits (`bossSceneUnsettled`), and the reply follows in
+     * the same task.
+     */
+    private async settleBossSceneForReply(): Promise<void> {
+        const scene = this.bossScene;
+        if (!scene) return;
+        await storyBoxAtRest(BALANCE.bossSceneCamera.replySettleMaxMs);
+        if (this.bossScene !== scene) return;
+        this.measureBossSceneBox(scene);
+        await scene.camera.whenStill();
     }
 
     /**
@@ -2149,6 +2187,9 @@ export class BossFloor {
                     this.host.storySay.say([line], { disableClose: true, ...STORY_DIALOG_BACKDROP }),
                     result,
                 ]);
+                // Held: the question's box stays up (no close between the
+                // batches) while the framing catches up with it.
+                if (this.bossSceneUnsettled()) await this.host.storySay.hold(() => this.settleBossSceneForReply());
                 if (controller.signal.aborted || !this.host.stage.scene.isActive()) throw new PartyVoteCancelledError();
                 return option;
             } catch (error) {
