@@ -21,6 +21,7 @@ import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { enText } from '../../../../../testing/en-pack';
 import { ManualTimer } from '../../../../../testing/fakes/manual-timer';
 import type { PlotFacts, PlotSceneSource } from '../../services/camp-3d-walk.service';
+import { VIEW_3D_PHONE_MAX_WIDTH_PX } from '../../services/view-3d-phone.service';
 
 /**
  * The home in 3D, full view (ticket #1583, step 2): the 3D half of the
@@ -407,9 +408,9 @@ describe('The home in 3D — full view', () => {
         // published inset, and above the palette where a phone docks it below.
         const source = readFileSync(join(process.cwd(), 'src/app/features/home/ui/home-3d/home-3d-overlay.component.ts'), 'utf-8');
         expect(source).toMatch(/\.room > app-home-piece-toolbar \{[^}]*inset: 0 var\(--home3d-dock-inset, 0px\) 0 0;/);
-        const dock = /\.room\.bag-open \.editor-dock \{[^}]*flex: 0 0 (\d+%);\s*min-height: (calc\([^;]*\));/.exec(source);
+        const dock = /\.room\.bag-open \.editor-dock \{[^}]*flex: 0 0 (calc\([^;]*\));/.exec(source);
         expect(dock, 'the phone dock rule moved: restate the toolbar\'s bottom').not.toBeNull();
-        expect(source).toContain(`.room.bag-open > app-home-piece-toolbar {\n                    bottom: max(${dock![1]}, ${dock![2]});`);
+        expect(source).toContain(`.room.bag-open > app-home-piece-toolbar {\n                    bottom: ${dock![1]};`);
     });
 
     it('"2D view" (its key here; its button is the docked editor\'s) goes back to 2D through its own host, and remembers 2D', async () => {
@@ -515,5 +516,69 @@ describe('The home in 3D — full view', () => {
         expect(editor).toContain('zoom: calc(1 / var(--ui-design-font-scale, 3));');
         // …and a shut Bag's panel is content-sized, off the top, docked.
         expect(editor).toMatch(/:host\(\.docked\) \.palette-frame\.bag-shut \{[^}]*top: auto;/);
+    });
+
+    /**
+     * The phone sheet (owner 2026-11-30, an iPhone 13 Pro held upright: the
+     * decorate browser "should take up the bottom half of the screen").
+     * The browser spec measures it at 390x844 (home-3d.spec.ts); these are
+     * its rules, which hold at every phone width under the query.
+     */
+    describe('the decorate browser as a bottom sheet on a phone held upright', () => {
+        const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
+        const overlay = read('src/app/features/home/ui/home-3d/home-3d-overlay.component.ts');
+        const editor = read('src/app/features/home/ui/home-editor/home-editor.component.ts');
+        /** The block of `source` under its `@media (max-width: …px)` that mentions `needle`. */
+        const phoneBlock = (source: string, needle: string) => {
+            const blocks = [...source.matchAll(/@media \(max-width: (\d+)px\) \{([\s\S]*?)\n {12}\}/g)];
+            const block = blocks.find(match => match[2].includes(needle));
+            expect(block, `no phone block holding ${needle}`).toBeDefined();
+            return { width: Number(block![1]), css: block![2] };
+        };
+
+        it('is half the screen\'s height, full width, under the room, clear of the home indicator', () => {
+            const { width, css } = phoneBlock(overlay, '.editor-dock');
+            expect(width).toBe(VIEW_3D_PHONE_MAX_WIDTH_PX);
+            // Half the SCREEN, not of the room under the bar: 100dvh through the surface's zoom.
+            expect(css).toMatch(/\.room\.bag-open \.editor-dock \{[^}]*flex: 0 0 calc\(50dvh \* var\(--ui-dialog-zoom-inv, 1\)\);/);
+            // Below the room in the column (relative, not laid over it), so the room frames in the top half.
+            expect(css).toMatch(/\.room\.bag-open \.editor-dock \{[^}]*position: relative;[^}]*inset: auto;/);
+            expect(css).toMatch(/\.room\.bag-open \{ --home3d-dock-inset: 0px; \}/);
+            // Full width: no gutter, the whole box.
+            expect(css).toMatch(/\.room\.bag-open \.editor-dock \{[^}]*--home3d-editor-gutter: 0px;[^}]*--home3d-editor-width: 100%;/);
+            expect(editor).toMatch(/@media \(max-width: 600px\) \{\s*:host\(\.docked\) \.palette-frame \{[^}]*max-width: none;/);
+            // The piece toolbar stays above it.
+            expect(css).toMatch(/\.room\.bag-open > app-home-piece-toolbar \{\s*bottom: calc\(50dvh \* var\(--ui-dialog-zoom-inv, 1\)\);/);
+            // The home indicator's inset, in the island's px, under the palette.
+            expect(css).toContain('--home3d-editor-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));');
+            expect(editor).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*bottom: calc\(var\(--home3d-editor-gutter, 16px\) \+ var\(--home3d-editor-safe-bottom, 0px\)\);/);
+        });
+
+        it('its tiles, tabs and buttons are a finger\'s: 64 px tiles with 48 px pictures, 44 px tabs and buttons, 14 px names, nothing under 12 px', () => {
+            const { width, css } = phoneBlock(editor, '.row-button');
+            expect(width).toBe(VIEW_3D_PHONE_MAX_WIDTH_PX);
+            // Real CSS px in the island are design px times --ui-scale, so each is divided by it.
+            const px = (rule: string, prop: string) => {
+                const match = new RegExp(`${rule.replace(/[.()[\]]/g, m => `\\${m}`)} \\{[^}]*?${prop}: calc\\((\\d+)px / var\\(--ui-scale, 1\\)\\)`).exec(css);
+                expect(match, `${rule} ${prop}`).not.toBeNull();
+                return Number(match![1]);
+            };
+            expect(px(':host(.docked) .row-button', 'min-height')).toBeGreaterThanOrEqual(64);
+            expect(px(':host(.docked) .row-button', 'font-size')).toBeGreaterThanOrEqual(14);
+            expect(px(':host(.docked) .thumb', 'width')).toBeGreaterThanOrEqual(48);
+            expect(px(':host(.docked) .thumb', 'height')).toBeGreaterThanOrEqual(48);
+            expect(px(':host(.docked) .header-row .lib-game-btn', 'min-height')).toBeGreaterThanOrEqual(44);
+            expect(px(':host(.docked) .header-row .lib-game-btn', 'min-width')).toBeGreaterThanOrEqual(44);
+            expect(css).toMatch(/--pmd-tab-min-height: calc\(44px \/ var\(--ui-scale, 1\)\);/);
+            for (const size of css.matchAll(/font-size: calc\((\d+)px \/ var\(--ui-scale, 1\)\)/g)) expect(Number(size[1])).toBeGreaterThanOrEqual(12);
+            // The list keeps its own paging: no scrollbar is added to it (doc 29).
+            expect(css).not.toMatch(/overflow(-y)?: (auto|scroll)/);
+        });
+
+        it('shut, the Bag is the sheet\'s peek, and the Bag button is the way back up', () => {
+            const { css } = phoneBlock(overlay, '.editor-dock');
+            expect(css).toMatch(/\.room:not\(\.bag-open\) \.editor-dock \{/);
+            expect(editor).toContain('[attr.aria-expanded]="store.bagOpen()"');
+        });
     });
 });

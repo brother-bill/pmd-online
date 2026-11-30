@@ -3970,6 +3970,7 @@
                     "label": "Cámara",
                     "zoom-in": "Acercar",
                     "zoom-out": "Alejar",
+                    "zoom": "Zoom",
                     "pinch-hint": "Pellizca para el zoom",
                     "toggle": "Botones de cámara"
                 },

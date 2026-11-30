@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
-import { LibGameButtonDirective, LibIconComponent, type LibIconName } from '@singularity/ngx-ui';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, type LibIconName } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 
 let nextToolsId = 0;
 
@@ -21,40 +23,72 @@ export interface View3dCameraTool {
     readonly refused?: boolean;
     /** The id of the line that says why it is refused, for `aria-describedby`. */
     readonly describedBy?: string | null;
+    /**
+     * Why it is refused, in words: the toolbar draws it as an sr-only line
+     * and describes the button by it, so a host needs no line of its own.
+     */
+    readonly reason?: string | null;
+    /**
+     * The name of the control this button is one half of ("Zoom"): on the
+     * phone row, neighbors with the same name share one frame, a named
+     * `group` (owner 2026-11-30: zoom in and out are one control there).
+     */
+    readonly group?: string | null;
+}
+
+/** The phone row's zoom pair's name, as a `group`'s accessible name ("Zoom"). */
+export const VIEW_3D_ZOOM_GROUP_KEY = 'story.home.view3d.camera.zoom';
+
+/** A run of the phone row: one button alone, or a named group of neighbors that share a frame. */
+export interface View3dToolSegment {
+    /** The group's name, or null for a button alone. */
+    readonly group: string | null;
+    readonly tools: readonly View3dCameraTool[];
+}
+
+/** The phone row's runs, in order: neighbors with the same `group` are one segment. */
+export function view3dToolSegments(tools: readonly View3dCameraTool[]): readonly View3dToolSegment[] {
+    const segments: { group: string | null; tools: View3dCameraTool[] }[] = [];
+    for (const tool of tools) {
+        const group = tool.group || null;
+        const last = segments.at(-1);
+        if (group !== null && last?.group === group) last.tools.push(tool);
+        else segments.push({ group, tools: [tool] });
+    }
+    return segments;
 }
 
 /**
- * The compact touch panel's numbers (owner 2026-11-23: "Make icon buttons
- * smaller, the icons themselves are a good size, but too much padding in
- * the box"), CSS px. The glyph keeps its size (1.2em of the view's one
- * magnified font, about 19 px on a phone); the box around it is 28 px,
- * over 2.5.8's 24 px floor, so there is about 4 px of padding a side where
- * there were 7 (the 32 px touch strip) and 13 (the 44 px one).
+ * The phone row's numbers (owner 2026-11-30, an iPhone 13 Pro held upright:
+ * the two-column panel "takes up too much height", Recenter's words "too
+ * much space"), in real CSS px. ONE row that never wraps: every button an
+ * icon in a 44 px box (2.5.5's finger, the HUD's touch floor), the glyph at
+ * its usual 1.2em, and when the row is wider than the view it scrolls
+ * sideways (ngx-ui's `lib-game-scroll-strip`) instead of growing a second
+ * row. Zoom in and out are one segment: no gap inside it.
  */
-export const VIEW_3D_TOUCH_PANEL = {
+export const VIEW_3D_PHONE_ROW = {
     /** One button's box, each way: the tap target. */
-    toolPx: 28,
-    /** Between two buttons, each way. */
+    toolPx: 44,
+    /** Between two segments. */
     gapPx: 4,
     /** The frame's padding inside its 1 px hairline. */
     padPx: 3,
     /** The frame's hairline (`.pmd-hud-panel`). */
     borderPx: 1,
-    /**
-     * Two columns, so the panel is a narrow column down the left edge: the
-     * walker, the prompt over what it faces and the chat bubbles are in the
-     * middle of the canvas, the touch dock top right or under the strip.
-     */
-    columns: 2,
 } as const;
 
-/** The compact panel's outer box for `count` buttons at the floor size, in CSS px. */
-export function view3dTouchPanelSize(count: number): { readonly w: number; readonly h: number } {
-    const { toolPx, gapPx, padPx, borderPx, columns } = VIEW_3D_TOUCH_PANEL;
-    const cols = Math.min(columns, Math.max(1, count));
-    const rows = Math.max(1, Math.ceil(count / columns));
+/**
+ * The phone row's outer box for `count` buttons in `segments` runs (zoom in
+ * and out are one), at its natural width: what it takes when it fits, in
+ * CSS px. Narrower than that, it is the view's width and scrolls. Its height
+ * is one button and the frame, whatever the count.
+ */
+export function view3dPhoneRowSize(count: number, segments: number = count): { readonly w: number; readonly h: number } {
+    const { toolPx, gapPx, padPx, borderPx } = VIEW_3D_PHONE_ROW;
     const frame = 2 * (padPx + borderPx);
-    return { w: cols * toolPx + (cols - 1) * gapPx + frame, h: rows * toolPx + (rows - 1) * gapPx + frame };
+    const runs = Math.max(1, Math.min(segments, count));
+    return { w: Math.max(1, count) * toolPx + (runs - 1) * gapPx + frame, h: toolPx + frame };
 }
 
 /**
@@ -75,11 +109,15 @@ export function view3dTouchPanelSize(count: number): { readonly w: number; reado
  *   the same words; a labelled one by its visible text (2.5.3). The host is a
  *   named `group`, and each button says its key in `aria-keyshortcuts`.
  *
- * - **Touch panel** (`panel`, the camp walked on a touch device, owner
- *   2026-11-23): every button an icon, named by `aria-label` (Recenter's
- *   words too), in a two-column grid of 28 px boxes with the glyph at its
- *   usual size (`VIEW_3D_TOUCH_PANEL`). The host may add its own buttons to
- *   the list (the camp adds Decorate and "2D view"); a refused one is
+ * - **Phone row** (`panel`: a phone's camp and house, walking and
+ *   decorating; owner 2026-11-23, then 2026-11-30): every button an icon,
+ *   named by `aria-label` and titled with its words (Recenter's too), in ONE
+ *   row of 44 px boxes that never wraps (`VIEW_3D_PHONE_ROW`). Zoom in and
+ *   out share a frame, a named group (`View3dCameraTool.group`). Wider than
+ *   the view, the row scrolls sideways: it is ngx-ui's `lib-game-scroll-strip`,
+ *   so a swipe scrolls it, Tab or a pad's focus walk scrolls the focused
+ *   button into view, and a paging arrow stands at each clipped end. The host
+ *   may add its own buttons (Residents, Decorate, "2D view"); a refused one is
  *   `aria-disabled` and described by its reason. No key text is drawn: the
  *   key is the button's `aria-keyshortcuts` and its title.
  *
@@ -101,33 +139,18 @@ export function view3dTouchPanelSize(count: number): { readonly w: number; reado
 @Component({
     selector: 'app-view-3d-camera-tools',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibIconComponent],
+    imports: [NgTemplateOutlet, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent],
     host: {
         class: 'pmd-hud-panel',
         role: 'group',
         '[attr.aria-label]': 'label()',
         '[class.compact]': 'collapsible()',
         '[class.touch-panel]': 'panel()',
-        '[style.--view3d-panel-tool]': "panel() ? sizes.toolPx + 'px' : null",
-        '[style.--view3d-panel-gap]': "panel() ? sizes.gapPx + 'px' : null",
-        '[style.--view3d-panel-pad]': "panel() ? sizes.padPx + 'px' : null",
-        '[style.--view3d-panel-columns]': 'panel() ? sizes.columns : null',
+        '[style.--view3d-row-tools]': 'panel() ? tools().length : null',
+        '[style.--view3d-row-segments]': 'panel() ? segments().length : null',
     },
     template: `
-        @if (collapsible()) {
-            <button
-                type="button"
-                libGameBtn variant="secondary" class="tool toggle pmd-hud-btn"
-                [attr.aria-label]="toggleLabel()"
-                [attr.title]="toggleLabel()"
-                [attr.aria-expanded]="!collapsed()"
-                [attr.aria-controls]="toolsId"
-                (click)="collapsed.set(!collapsed())">
-                <lib-icon [name]="collapsed() ? '3d_rotation' : 'chevron_left'" />
-            </button>
-        }
-        <div class="tools" [id]="toolsId" [hidden]="collapsible() && collapsed()">
-        @for (tool of tools(); track tool.command) {
+        <ng-template #toolButton let-tool>
             <button
                 type="button"
                 libGameBtn variant="secondary" class="tool pmd-hud-btn"
@@ -137,15 +160,54 @@ export function view3dTouchPanelSize(count: number): { readonly w: number; reado
                 [attr.title]="tool.name"
                 [attr.aria-keyshortcuts]="tool.shortcut || null"
                 [attr.aria-disabled]="tool.refused ? 'true' : null"
-                [attr.aria-describedby]="tool.refused ? (tool.describedBy || null) : null"
+                [attr.aria-describedby]="tool.refused ? (tool.reason ? reasonId(tool) : (tool.describedBy || null)) : null"
                 (click)="pressed.emit(tool.command)">
                 <lib-icon [name]="tool.icon" />
                 @if (tool.labelled && !panel()) {
                     <span class="label">{{ tool.name }}</span>
                 }
             </button>
+        </ng-template>
+        @if (panel()) {
+            <lib-game-scroll-strip class="row" [prevLabel]="scrollBackLabel()" [nextLabel]="scrollOnLabel()">
+                @for (segment of segments(); track $index) {
+                    @if (segment.group; as group) {
+                        <div class="segment tool-group" role="group" [attr.aria-label]="group">
+                            @for (tool of segment.tools; track tool.command) {
+                                <ng-container *ngTemplateOutlet="toolButton; context: { $implicit: tool }" />
+                            }
+                        </div>
+                    } @else {
+                        <div class="segment">
+                            <ng-container *ngTemplateOutlet="toolButton; context: { $implicit: segment.tools[0] }" />
+                        </div>
+                    }
+                }
+            </lib-game-scroll-strip>
+        } @else {
+            @if (collapsible()) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="tool toggle pmd-hud-btn"
+                    [attr.aria-label]="toggleLabel()"
+                    [attr.title]="toggleLabel()"
+                    [attr.aria-expanded]="!collapsed()"
+                    [attr.aria-controls]="toolsId"
+                    (click)="collapsed.set(!collapsed())">
+                    <lib-icon [name]="collapsed() ? '3d_rotation' : 'chevron_left'" />
+                </button>
+            }
+            <div class="tools" [id]="toolsId" [hidden]="collapsible() && collapsed()">
+            @for (tool of tools(); track tool.command) {
+                <ng-container *ngTemplateOutlet="toolButton; context: { $implicit: tool }" />
+            }
+            </div>
         }
-        </div>
+        @for (tool of tools(); track tool.command) {
+            @if (tool.refused && tool.reason) {
+                <span class="sr-only" [id]="reasonId(tool)">{{ tool.reason }}</span>
+            }
+        }
     `,
     styles: [`
         /* The panel's look is .pmd-hud-panel (styles.scss); this is its layout. */
@@ -170,18 +232,41 @@ export function view3dTouchPanelSize(count: number): { readonly w: number; reado
             min-height: max(var(--view3d-tool-min, 44px), 1.6em);
         }
         .tool.labelled { padding-inline: 0.5em 0.65em; }
-        /* The touch panel: a two-column grid of small square boxes, the
-           glyph at its usual size, little padding (VIEW_3D_TOUCH_PANEL). */
+        /* The phone row (VIEW_3D_PHONE_ROW): one line of 44 px icon boxes
+           that never wraps. Its natural width is the arithmetic of its
+           buttons (view3dPhoneRowSize), capped at the box its view gives it;
+           past that cap the strip scrolls. A width, not a fit-content: the
+           strip's scroller takes its container's width, never its items'. */
         :host(.touch-panel) {
-            display: grid;
-            grid-template-columns: repeat(var(--view3d-panel-columns, 2), max-content);
-            gap: var(--view3d-panel-gap, 4px);
-            padding: var(--view3d-panel-pad, 3px);
+            --view3d-row-tool: calc(44 * var(--view3d-px, 1px));
+            --view3d-row-gap: calc(4 * var(--view3d-px, 1px));
+            --view3d-row-pad: calc(3 * var(--view3d-px, 1px));
+            display: block;
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 100%;
+            width: calc(var(--view3d-row-tools, 1) * var(--view3d-row-tool) + (var(--view3d-row-segments, 1) - 1) * var(--view3d-row-gap) + 2 * var(--view3d-row-pad) + 2px);
+            padding: var(--view3d-row-pad);
         }
+        .row {
+            height: var(--view3d-row-tool);
+            --lib-game-scroll-strip-gap: var(--view3d-row-gap);
+            --lib-game-scroll-strip-arrow-gap: var(--view3d-row-gap);
+            --lib-game-scroll-strip-arrow-width: calc(28 * var(--view3d-px, 1px));
+        }
+        /* A segment is what a scroll comes to rest on. */
+        .segment { display: flex; scroll-snap-align: start; }
+        /* Zoom in and out: one control, one frame, the hairline between them. */
+        .tool-group .tool { --lib-game-btn-radius: 0; }
+        .tool-group .tool:first-child { --lib-game-btn-radius: 0.3em 0 0 0.3em; }
+        .tool-group .tool:last-child { --lib-game-btn-radius: 0 0.3em 0.3em 0; margin-inline-start: -1px; }
         :host(.touch-panel) .tool {
-            --lib-game-btn-padding: 0.1em;
-            min-width: max(var(--view3d-panel-tool, 28px), 1.5em);
-            min-height: max(var(--view3d-panel-tool, 28px), 1.5em);
+            --lib-game-btn-padding: 0;
+            width: var(--view3d-row-tool);
+            height: var(--view3d-row-tool);
+            min-width: var(--view3d-row-tool);
+            min-height: var(--view3d-row-tool);
+            justify-content: center;
         }
         .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
         .label { white-space: nowrap; }
@@ -195,13 +280,29 @@ export class View3dCameraToolsComponent {
     readonly collapsible = input(false);
     /** The toggle's name ("Camera buttons"); its state is `aria-expanded`. */
     readonly toggleLabel = input('');
-    /** The compact touch panel: icons alone, a two-column grid of small boxes. */
+    /** The phone row: icons alone, one row of 44 px boxes that scrolls sideways when it does not fit. */
     readonly panel = input(false);
-    protected readonly sizes = VIEW_3D_TOUCH_PANEL;
+    private readonly trans = inject(TranslationService, { optional: true });
+    /** The phone row's paging arrows' tooltips (the arrows are hidden from assistive tech: focus already scrolls the row). */
+    readonly scrollBackLabel = input(this.word('scroll_strip.back', 'Scroll back'));
+    readonly scrollOnLabel = input(this.word('scroll_strip.on', 'Scroll on'));
+    /** The phone row's runs: zoom in and out as one. */
+    protected readonly segments = computed(() => view3dToolSegments(this.tools()));
     /** Folded to the toggle alone; only read while `collapsible`. */
     readonly collapsed = model(false);
     /** The folded region's id, for the toggle's `aria-controls`. */
     protected readonly toolsId = `view3d-tools-${nextToolsId++}`;
     /** A button's command, once per press. */
     readonly pressed = output<string>();
+
+    /** The id of a refused button's reason line. */
+    protected reasonId(tool: View3dCameraTool): string {
+        return `${this.toolsId}-${tool.command}-why`;
+    }
+
+    /** The pack's words for `key`, or the strip's own where no pack is loaded. */
+    private word(key: string, fallback: string): string {
+        const value = this.trans?.instant(key);
+        return typeof value === 'string' && value !== key ? value : fallback;
+    }
 }
