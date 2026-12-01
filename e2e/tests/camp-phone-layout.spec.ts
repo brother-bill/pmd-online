@@ -33,7 +33,7 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   dialog stands on top, fits the screen, and closes by touch and by Escape
  *   with focus back on Controls;
  * - the 3D camp's icon row is a carousel of two between 44 px arrows, slid
- *   by a tap and by Tab, at rest at once with reduced motion;
+ *   by a tap and by the focus walk, at rest at once with reduced motion;
  * - decorating in 2D on its side, the browser is the side sheet too, and the
  *   deck's R and face buttons step aside for it;
  * - decorating in 2D held upright (ticket 5245), the browser is a sheet in
@@ -564,12 +564,12 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
  * The 3D camp's icon row on a phone (owner 2026-12-01: "showing 6 icons
  * horizontally blocks a lot of the top of the screen, maybe we should only
  * allow 2 at a time with scrolling/arrows to slide between"): two icons at
- * a time between two 44 px arrows, slid by a tap on an arrow and by Tab, the
- * focused icon always whole in view and ringed, and with reduced motion a
+ * a time between two 44 px arrows, slid by a tap on an arrow and by the
+ * focus walk, the focused icon always whole in view and ringed, and with reduced motion a
  * slide lands at once. The HUD around it is still clear of itself and the
  * notch. The numbers are `view-3d-camera-tools.component.spec.ts`'s.
  */
-test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and by keys', async ({ game }) => {
+test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and by the focus walk', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
     const restore = page.viewportSize();
@@ -623,10 +623,13 @@ test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and
                 return now.shown.length === 2 && now.shown[0] !== before.shown[0];
             }, { message: `the arrow slides the row at ${shape.name}` }).toBe(true);
         }
-        // Keys: Tab walks the icons, each one whole in view and ringed when it has focus.
-        await row.locator('button[data-command]').first().focus();
+        // The pad's focus walk (and a keyboard's, wherever Tab is not the
+        // walking menu key): each icon focused in turn is slid whole into
+        // view and ringed. Walking, Tab is the town menu's key, so the strip's
+        // own reveal on focus is what a keyboard and a pad rely on here.
         const count = (await readRow()).count;
         for (let i = 0; i < count; i++) {
+            await row.locator('button[data-command]').nth(i).focus();
             const at = await row.evaluate(host => {
                 const el = document.activeElement as HTMLElement;
                 const v = host.querySelector('.lib-game-scroll-strip__viewport')!.getBoundingClientRect();
@@ -638,10 +641,8 @@ test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and
                     ringed: (cs.outlineStyle !== 'none' && Number.parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none',
                 };
             });
-            expect(at.command, `Tab ${i} is on an icon`).not.toBe('');
-            expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open), 'Tab on the row walks it, never opening the menu').toBe(false);
+            expect(at.command, `focus ${i} is on an icon`).not.toBe('');
             expect(at.whole && at.ringed, `the focused "${at.command}" is whole in view and ringed`).toBe(true);
-            if (i < count - 1) await page.keyboard.press('Tab');
         }
         // Reduced motion: a slide lands at once, no animation between.
         await page.emulateMedia({ reducedMotion: 'reduce' });

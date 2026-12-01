@@ -339,6 +339,8 @@ describe('View3dCameraToolsComponent', () => {
             expect(block).toContain('max-width: min(100%, calc(2 * var(--view3d-row-tool) + 3 * var(--view3d-row-gap) + 2 * var(--view3d-row-arrow) + 2 * var(--view3d-row-pad) + 2px));');
             expect(block).toContain('.row { --lib-game-scroll-strip-arrow-width: var(--view3d-row-arrow); }');
             expect(block).toContain('scroll-snap-type: x mandatory;');
+            // …resting on a segment's start or its end, so a focus reveal (by the end) stays put.
+            expect(block).toContain('.segment > .tool:last-child { scroll-snap-align: end; }');
             // A tablet's or a desktop's screen keeps the whole row: the cap is inside the phone query only.
             expect(css.slice(0, css.indexOf('@media (max-width: 600px)'))).not.toContain('--view3d-row-arrow');
         });

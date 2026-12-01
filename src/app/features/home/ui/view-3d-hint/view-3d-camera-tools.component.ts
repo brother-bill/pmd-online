@@ -302,6 +302,10 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
             }
             .row { --lib-game-scroll-strip-arrow-width: var(--view3d-row-arrow); }
             .row ::ng-deep .lib-game-scroll-strip__viewport { scroll-snap-type: x mandatory; }
+            /* A segment's end is a resting place too: the strip's focus
+               reveal brings an icon in by its end, and a snap to starts alone
+               pulled the next one (Recenter) straight back out of view. */
+            .segment > .tool:last-child { scroll-snap-align: end; }
         }
     `],
 })
