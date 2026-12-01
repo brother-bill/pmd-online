@@ -53,7 +53,7 @@ async function render(scroll: 'body' | 'child' | 'none', size: 'auto' | 'full' =
     )!;
     return {
         frame,
-        shell: frame.querySelector<HTMLElement>(':scope > app-pmd-scroll-shell')!,
+        shell: frame.querySelector<HTMLElement>('.frame-body-shell')!,
         body: frame.querySelector<HTMLElement>('.frame-body')!,
         childShell: frame.querySelector<HTMLElement>('.frame-body app-pmd-scroll-shell'),
     };

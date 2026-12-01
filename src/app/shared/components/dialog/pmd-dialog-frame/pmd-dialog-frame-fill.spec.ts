@@ -1,0 +1,181 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
+import { PMD_SCROLL_REGION_ATTR } from './pmd-dialog-scroll.directive';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
+import { UI_DIALOG_FILL_QUERY, UI_PHONE_LAYOUT_QUERY } from '../../../config/ui-scale.config';
+
+/**
+ * The frame's fill mode (`PmdDialogFrameComponent`, "Filling a phone's
+ * screen"; owner on an iPhone 13 Pro, 2026-12-01): on a phone's screen every
+ * dialog is the whole safe area and scrolls as one column under a pinned
+ * title and the X.
+ *
+ * What a unit spec can hold: WHEN the mode is on (the query, a dialog, the
+ * opt-out), that the column is then the one scroll region and the body is
+ * not, and the stylesheets that draw it. That the layout really fills the
+ * safe area and every control is reached by touch and Tab is the browser's
+ * to say: `e2e/tests/dialog-phone-fill.spec.ts`.
+ */
+
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const APP_ROOT = nodeProcess?.cwd() ?? '';
+const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
+const FRAME_SOURCE = read('src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts');
+
+@Component({
+    standalone: true,
+    imports: [PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame
+            label="Kecleon Shop"
+            [scroll]="scroll()"
+            [size]="size()"
+            [phoneLayout]="phoneLayout()">
+            <h2 class="title" pmdDialogHeader>Kecleon Shop</h2>
+            <p class="money" pmdDialogHeader>100 Poké</p>
+            <p class="lede">rows</p>
+            <div class="footer" pmdDialogFooter><button type="button" class="refresh">Refresh</button></div>
+        </app-pmd-dialog-frame>
+    `,
+})
+class HostComponent {
+    readonly scroll = signal<'body' | 'child' | 'none'>('body');
+    readonly size = signal<'auto' | 'full'>('auto');
+    readonly phoneLayout = signal<'fill' | 'keep'>('fill');
+}
+
+describe('PmdDialogFrameComponent — filling a phone screen', () => {
+    let media: FakeMediaMatcher;
+
+    function configure(inDialog: boolean, phone: boolean) {
+        media = new FakeMediaMatcher({ [UI_DIALOG_FILL_QUERY]: phone });
+        TestBed.configureTestingModule({
+            imports: [HostComponent],
+            providers: [
+                media.provider(),
+                ...(inDialog ? [{ provide: DialogRef, useValue: { close: () => undefined } }] : []),
+            ],
+        });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        const frame = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-pmd-dialog-frame')!;
+        return {
+            fixture,
+            frame,
+            column: frame.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column')!,
+            body: frame.querySelector<HTMLElement>('.frame-body')!,
+        };
+    }
+
+    const isRegion = (el: Element) => el.hasAttribute(PMD_SCROLL_REGION_ATTR);
+
+    it('is the phone layout edge, either way up', () => {
+        expect(UI_DIALOG_FILL_QUERY).toBe(UI_PHONE_LAYOUT_QUERY);
+        expect(UI_DIALOG_FILL_QUERY).toBe('(max-height: 500px), (max-width: 500px)');
+    });
+
+    it('fills a phone screen: the column is the one scroll region, the body is not', () => {
+        const { frame, column, body } = configure(true, true);
+        expect(frame.classList).toContain('pmd-frame-fill');
+        expect(isRegion(column)).toBe(true);
+        expect(isRegion(body)).toBe(false);
+        // The whole chrome is in the column: the header's extras, the body
+        // and the footer scroll together; the X stays outside it.
+        expect(column.querySelector('.money')).not.toBeNull();
+        expect(column.querySelector('.refresh')).not.toBeNull();
+        expect(column.contains(frame.querySelector('[data-pmd-frame-close]'))).toBe(false);
+    });
+
+    it('keeps today\'s layout off a phone: the body is the region, the column is no box', () => {
+        const { frame, column, body } = configure(true, false);
+        expect(frame.classList).not.toContain('pmd-frame-fill');
+        expect(isRegion(body)).toBe(true);
+        expect(isRegion(column)).toBe(false);
+    });
+
+    it('follows the screen live (a phone turned, a window resized)', () => {
+        const { fixture, frame, column, body } = configure(true, false);
+        media.set(UI_DIALOG_FILL_QUERY, true);
+        fixture.detectChanges();
+        expect(frame.classList).toContain('pmd-frame-fill');
+        expect(isRegion(column)).toBe(true);
+        expect(isRegion(body)).toBe(false);
+        media.set(UI_DIALOG_FILL_QUERY, false);
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('pmd-frame-fill');
+        expect(isRegion(body)).toBe(true);
+    });
+
+    it('a cursor list or a workspace fills too, with no body region either way', () => {
+        const { fixture, frame, column, body } = configure(true, true);
+        fixture.componentInstance.scroll.set('none');
+        fixture.componentInstance.size.set('full');
+        fixture.detectChanges();
+        expect(frame.classList).toContain('pmd-frame-fill');
+        expect(isRegion(column)).toBe(true);
+        expect(isRegion(body)).toBe(false);
+    });
+
+    it('never fills outside a dialog (a frame its host lays out)', () => {
+        const { frame, column } = configure(false, true);
+        expect(frame.classList).not.toContain('pmd-frame-fill');
+        expect(isRegion(column)).toBe(false);
+    });
+
+    it('a box that keeps its layout opts out (phoneLayout="keep")', () => {
+        const { fixture, frame, body } = configure(true, true);
+        fixture.componentInstance.phoneLayout.set('keep');
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('pmd-frame-fill');
+        expect(isRegion(body)).toBe(true);
+    });
+
+    it('the story box is the one that keeps its own box', () => {
+        const story = read('src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts');
+        expect(story).toMatch(/<app-pmd-dialog-frame[^>]*phoneLayout="keep"/);
+    });
+
+    describe('the stylesheets', () => {
+        const fillRule = (selector: string) =>
+            new RegExp(`${selector.replace(/[.()]/g, m => `\\${m}`)}\\s*\\{([^}]*)\\}`).exec(FRAME_SOURCE)?.[1] ?? '';
+
+        it('the frame is exactly the safe area: min, max and size, no edge', () => {
+            const host = fillRule(':host(.pmd-frame-fill)');
+            for (const prop of ['width', 'min-width', 'max-width']) {
+                expect(host, prop).toMatch(new RegExp(`(?:^|\\s)${prop}:\\s*var\\(--pmd-frame-fill-w\\);`));
+            }
+            for (const prop of ['height', 'min-height', 'max-height']) {
+                expect(host, prop).toMatch(new RegExp(`(?:^|\\s)${prop}:\\s*var\\(--pmd-frame-fill-h\\);`));
+            }
+            expect(host).toMatch(/--pmd-frame-fill-w:\s*calc\(var\(--pmd-dialog-fill-w, 100dvw\) \* var\(--ui-dialog-zoom-inv/);
+            expect(host).toMatch(/border-radius:\s*0;/);
+            expect(host).toMatch(/padding:\s*0;/);
+        });
+
+        it('the column scrolls, the title pins, the X stays outside it', () => {
+            expect(fillRule(':host(.pmd-frame-fill) .frame-column')).toMatch(/overflow-y:\s*auto;/);
+            expect(fillRule(':host(.pmd-frame-fill) .frame-column')).toMatch(/scroll-padding-block-start:\s*var\(--pmd-frame-pin-h\);/);
+            expect(fillRule(':host(.pmd-frame-fill) .frame-head')).toMatch(/display:\s*contents;/);
+            expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\) \.frame-title,[^{]*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/);
+            expect(fillRule(':host(.pmd-frame-fill) .frame-close')).toMatch(/grid-area:\s*1 \/ 2 \/ 2 \/ 3;/);
+            // Off a phone the column and its shell draw no box at all.
+            expect(FRAME_SOURCE).toMatch(/\.frame-column-shell,\s*\.frame-column\s*\{\s*display:\s*contents;\s*\}/);
+        });
+
+        it('styles.scss drops the gutter for the safe area alone, keyed on the mode', () => {
+            const styles = read('src/styles.scss');
+            expect(styles).toMatch(/--pmd-dialog-fill-w:\s*calc\(100dvw - env\(safe-area-inset-left, 0px\) - env\(safe-area-inset-right, 0px\)\);/);
+            expect(styles).toMatch(/--pmd-dialog-fill-h:\s*calc\(100dvh - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)\);/);
+            const wrapper = /\.cdk-global-overlay-wrapper:has\(> \.cdk-overlay-pane > cdk-dialog-container app-pmd-dialog-frame\.pmd-frame-fill\) \{([\s\S]*?)\n\}/.exec(
+                styles,
+            )?.[1];
+            expect(wrapper).toBeDefined();
+            expect(wrapper).toMatch(/padding:\s*env\(safe-area-inset-top, 0px\) env\(safe-area-inset-right, 0px\) env\(safe-area-inset-bottom, 0px\)/);
+        });
+    });
+});

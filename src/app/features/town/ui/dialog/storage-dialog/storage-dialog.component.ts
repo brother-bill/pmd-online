@@ -292,10 +292,11 @@ function cellKey(cell: StorageCell): string {
             scroll="none"
             [class.short]="short()"
             [quietFooter]="short() && !notice()">
-            <!-- On a short screen (a phone held sideways) the title is a
-                 reader's only: the dialog is named by it either way, and its
-                 row is a row of tiles (ticket 5245). -->
-            <h2 class="title" pmdDialogHeader [class.sr-only]="short()">{{ title }}</h2>
+            <!-- On a short screen (a phone held sideways) the frame fills
+                 the screen and pins the title beside its X, a row it keeps
+                 either way, so the title stays on screen there too (it was
+                 a reader's only, ticket 5245, before the fill mode). -->
+            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
 
             <!-- Tabs stay in chrome; the full-width filter lives in the
                  body so the chrome height cap cannot clip it. On a short

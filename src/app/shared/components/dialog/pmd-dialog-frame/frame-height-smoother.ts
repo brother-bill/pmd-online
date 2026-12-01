@@ -356,11 +356,14 @@ export class FrameHeightSmoother {
         const resize = this.resize;
         if (!resize) return;
         const host = this.host;
-        const body = host.querySelector(':scope > app-pmd-scroll-shell > .frame-body');
+        // The frame's own regions sit in its column (`.frame-column`, no box
+        // of its own off a phone), never in a projected frame inside it.
+        const column = host.querySelector(':scope > .frame-column-shell > .frame-column');
+        const body = column?.querySelector(':scope > .frame-body-shell > .frame-body') ?? null;
         const next = new Set<Element>(
             [
-                host.querySelector(':scope > .frame-head'),
-                host.querySelector(':scope > .frame-foot'),
+                column?.querySelector(':scope > .frame-head') ?? null,
+                column?.querySelector(':scope > .frame-foot') ?? null,
                 ...(body ? Array.from(body.children) : []),
             ].filter((el): el is Element => el !== null),
         );

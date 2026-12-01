@@ -926,6 +926,10 @@ lib-info-tip {
     --pmd-overlay-gutter-left: calc(min(16px, 2dvw) + env(safe-area-inset-left, 0px));
     --pmd-dialog-room-w: min(96dvw, 100dvw - var(--pmd-overlay-gutter-left) - var(--pmd-overlay-gutter-right));
     --pmd-dialog-room-h: min(92dvh, 100dvh - var(--pmd-overlay-gutter-top) - var(--pmd-overlay-gutter-bottom));
+    // A phone's screen (`UI_DIALOG_FILL_QUERY`): the frame's fill mode takes
+    // the whole safe area, the viewport less each inset and nothing else.
+    --pmd-dialog-fill-w: calc(100dvw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    --pmd-dialog-fill-h: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
 
 // The wrapper every CDK dialog opens in. The selector's weight is the fix,
@@ -959,6 +963,21 @@ lib-info-tip {
             flex: none;
             width: auto;
         }
+    }
+}
+
+// …and on a phone's screen, a frame in fill mode (`PmdDialogFrameComponent`,
+// "Filling a phone's screen") has no gutter: the wrapper pads by the safe
+// area alone and the frame is exactly what is left. The container's ring
+// clearance goes too, since there is no gutter for it to spill into, and the
+// frame draws no ring of its own. The selector outweighs the gutter rule
+// above.
+.cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > cdk-dialog-container app-pmd-dialog-frame.pmd-frame-fill) {
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+        env(safe-area-inset-left, 0px);
+
+    > .cdk-overlay-pane > cdk-dialog-container {
+        padding: 0;
     }
 }
 
