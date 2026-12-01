@@ -138,6 +138,13 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
      * ends. Each time the camp must come back faded in, with its walker, its
      * Decorate and one line saying the road did not open; walking in again
      * is the retry, and it goes.
+     *
+     * The first walk starts the moment the walker is free, which is before
+     * the camp's arrival curtain has lifted, and the road home is a step from
+     * the spawn: a refused road is often given back under that curtain. The
+     * line then waits for it to lift (`DistrictScene.sayRoadStalled`). Until
+     * 2026-12-01 it was dropped instead, and this test failed on every run
+     * on a box whose curtain lifted a little later than the refusal landed.
      */
     test('a road out that fails or never answers gives the camp back, and walking in again goes', async ({ game }) => {
         const { page } = game;

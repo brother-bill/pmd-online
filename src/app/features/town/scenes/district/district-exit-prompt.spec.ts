@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Scenes } from '../../../../shared/enums/scenes';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
+import { CONNECTION_HEALTH } from '../../../../core/services/scene/connection-health';
 import { PlotScene } from '../../../home/scenes/plot.scene';
 import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
 import { exitSigns } from '../../../../core/scenes/district-kit/district-exit-signs';
@@ -196,7 +201,7 @@ describe('the Guild Grounds: the road south to Pokémon Square', () => {
             cameras: { main: { fadeIn } },
             sayStory,
             storyText: (key: string) => key,
-            crashReports: { captureDegradation, captureException: vi.fn() },
+            crashReports: { captureDegradation, captureException: vi.fn(), reportRejection: () => () => undefined },
         });
         call('updatePrompt');
         call('interactWithNearestStation');
@@ -209,6 +214,82 @@ describe('the Guild Grounds: the road south to Pokémon Square', () => {
         expect(sayStory).toHaveBeenCalledWith(['story.town.road.stalled']);
         expect(captureDegradation).toHaveBeenCalledWith('district/road-out', expect.any(String),
             expect.objectContaining({ 'road.reason': 'refused', 'road.to': Scenes.HubWorld }));
+    });
+
+    describe('the line, when a curtain is down as the road is given back', () => {
+        afterEach(() => {
+            vi.useRealTimers();
+            TestBed.resetTestingModule();
+        });
+
+        function refusedRoad(loading: SceneLoadingService) {
+            const { scene, call } = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD });
+            const sayStory = vi.fn(async () => undefined);
+            const reportRejection = vi.fn(() => () => undefined);
+            Object.assign(scene, {
+                scene: { key: Scenes.DistrictNorth, isActive: () => true },
+                sceneLoading: loading,
+                transitionTo: vi.fn(async () => undefined),
+                cameras: { main: { fadeIn: vi.fn() } },
+                sayStory,
+                storyText: (key: string) => key,
+                crashReports: { captureDegradation: vi.fn(), captureException: vi.fn(), reportRejection },
+            });
+            return { scene, call, sayStory, reportRejection };
+        }
+
+        function curtains(): SceneLoadingService {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+            TestBed.configureTestingModule({ providers: [{ provide: CONNECTION_HEALTH, useValue: signal('good') }] });
+            return TestBed.inject(SceneLoadingService);
+        }
+
+        it("this map's own arrival curtain holds the line until it lifts, and then it is said", async () => {
+            // e2e plot-round-trip, 2026-12-01: the walker is free part-way
+            // through `onCreate` and the camp's road home is a step from its
+            // spawn, so a road refused before the arrival curtain lifted was
+            // given back in silence.
+            const loading = curtains();
+            loading.begin(Scenes.DistrictNorth);
+            const { scene, call, sayStory } = refusedRoad(loading);
+            call('updatePrompt');
+            call('interactWithNearestStation');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(scene.departing).toBe(false);
+            expect((scene['player'] as { inputLocked: boolean }).inputLocked).toBe(false);
+            expect(sayStory).not.toHaveBeenCalled();
+            void loading.arrive(Scenes.DistrictNorth);
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs);
+            expect(loading.curtain()).toBeNull();
+            expect(sayStory).toHaveBeenCalledExactlyOnceWith(['story.town.road.stalled']);
+        });
+
+        it('a road walked into again while the line waits says nothing for the first', async () => {
+            const loading = curtains();
+            loading.begin(Scenes.DistrictNorth);
+            const { scene, call, sayStory } = refusedRoad(loading);
+            call('updatePrompt');
+            call('interactWithNearestStation');
+            await vi.advanceTimersByTimeAsync(0);
+            // The retry is in flight (its fade) when the curtain lifts.
+            Object.assign(scene, { fadeOut: () => new Promise<void>(() => undefined) });
+            call('interactWithNearestStation');
+            expect(scene.departing).toBe(true);
+            void loading.arrive(Scenes.DistrictNorth);
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs);
+            expect(sayStory).not.toHaveBeenCalled();
+        });
+
+        it("the road's own curtain (a lazy door's chunk that failed) speaks instead: no line", async () => {
+            const loading = curtains();
+            loading.begin(Scenes.HubWorld, { retry: () => undefined });
+            loading.fail(Scenes.HubWorld);
+            const { call, sayStory } = refusedRoad(loading);
+            call('updatePrompt');
+            call('interactWithNearestStation');
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+            expect(sayStory).not.toHaveBeenCalled();
+        });
     });
 
     it('walking into the trigger still departs only when walking the way out', () => {
