@@ -533,6 +533,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 :host(.docked) .controls-hint {
                     display: none;
                 }
+                /* The game focus ring in REAL px here: its tokens are authored
+                   px times --ui-chrome, and the island's zoom (0.39 to 0.43 on
+                   a phone) drew them 1 px thick (camp-phone-layout.spec.ts,
+                   2026-12-01). 2 px thick, 3 in, as everywhere else. */
+                :host(.docked) .palette-frame {
+                    --lib-game-ring-width: calc(2px / var(--ui-scale, 1));
+                    --lib-game-ring-offset: calc(-3px / var(--ui-scale, 1));
+                }
             }
             /* Full screen (VIEW_3D_SHEET_FULL_QUERY, home-3d-overlay.component.ts):
                square on every edge, the whole surface inside the safe area. */

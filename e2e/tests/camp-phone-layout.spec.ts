@@ -351,11 +351,16 @@ function readSheet(page: Page) {
             page: frame.querySelector('app-pmd-cursor-rail')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
             selectedTab: frame.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() ?? '',
             canvas: rect(overlay.querySelector('.room canvas')),
-            canvasOnTop: (() => {
+            // The share of a 5x5 grid of points over the canvas where the canvas is on top.
+            canvasShown: (() => {
                 const c = overlay.querySelector('.room canvas');
-                if (!c) return false;
+                if (!c) return 0;
                 const r = c.getBoundingClientRect();
-                return document.elementFromPoint(r.x + r.width / 2, r.y + r.height * 0.3) === c;
+                let hits = 0;
+                for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) {
+                    if (document.elementFromPoint(r.x + (r.width * i) / 6, r.y + (r.height * j) / 6) === c) hits++;
+                }
+                return hits / 25;
             })(),
         };
     });
@@ -397,7 +402,8 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
             const api = (window as any).__pmdTestApi;
             for (const id of ['chair_wood', 'table', 'bed', 'bookshelf', 'lamp', 'crate']) await api.addToBag(id, 1);
         });
-        await setShape(page, cdp, UPRIGHT);
+        // Into 3D on its side, where the 2D editor's toggle is in place (upright it is in the band sheet).
+        await setShape(page, cdp, SIDEWAYS[0]);
         await decorateTheCabin(page, cdp, '3d');
         const overlay = page.locator('app-home-3d-overlay');
         const frame = overlay.locator('app-home-editor .palette-frame');
@@ -405,7 +411,7 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
         await tap(cdp, frame.locator('.status'));
         for (const shape of [UPRIGHT, SAFARI_UPRIGHT, ...SIDEWAYS]) {
             await setShape(page, cdp, shape);
-            await settled(page);
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
             const { insets, width, height } = shape;
             let read = await readSheet(page);
             // Settled: two equal reads of the frame.
@@ -456,7 +462,7 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
         // ── The fold, by touch, then the return, by keys: Safari upright and the shortest screen.
         for (const shape of [SAFARI_UPRIGHT, SIDEWAYS[2]]) {
             await setShape(page, cdp, shape);
-            await settled(page);
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
             const furniture = frame.getByRole('tab', { name: 'Furniture' });
             await tap(cdp, furniture);
             await expect(furniture).toHaveAttribute('aria-selected', 'true');
@@ -481,11 +487,13 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
             // A bar over the room: its header row, Done in it, the room on top above it.
             expect(folded.frame.h, `the folded sheet is a bar at ${shape.name}`).toBeLessThanOrEqual(130);
             expect(folded.done.length && folded.done[0].onTop, `Done is in the folded bar at ${shape.name}`).toBeTruthy();
-            expect(folded.canvasOnTop, `the room shows above the bar at ${shape.name}`).toBe(true);
+            expect(folded.canvasShown, `the room shows around the bar at ${shape.name}`).toBeGreaterThanOrEqual(0.6);
             expect(folded.frame.y + folded.frame.h).toBeLessThanOrEqual(shape.height - shape.insets.bottom + 0.5);
             if (shape === SIDEWAYS[2]) await testInfo.attach('folded-844x300', { body: await page.screenshot(), contentType: 'image/png' });
             // Put it down where the cursor stands, by the editor's key.
             await overlay.locator('.room canvas').focus();
+            // The second time, off the cell the first piece took, by the arrows.
+            if (shape !== SAFARI_UPRIGHT) for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
             await page.keyboard.press('Enter');
             await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held), { message: `the piece is down at ${shape.name}` }).toBeNull();
             await expect(frame).not.toHaveClass(/bag-shut/);
