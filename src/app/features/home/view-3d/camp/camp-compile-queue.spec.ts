@@ -26,6 +26,9 @@ const mesh = (material: THREE.Material = new THREE.MeshBasicMaterial()) => {
     return object;
 };
 
+/** A second's limit on a compile ahead, and a frame half again as long as usual still quick. */
+const TIMING = { compileMs: 1000, quickArrival: 1.5 };
+
 /** What the queue has left to ask for, in order. */
 function queued(queue: CampCompileQueue): readonly THREE.Object3D[] {
     return (queue as unknown as { pending: readonly THREE.Object3D[] }).pending;
@@ -34,7 +37,7 @@ function queued(queue: CampCompileQueue): readonly THREE.Object3D[] {
 describe('CampCompileQueue', () => {
     it('asks for nothing ahead, and queues nothing after, where the context cannot link off the main thread', async () => {
         const { fake } = gpu(false);
-        const queue = new CampCompileQueue(fake, 1000);
+        const queue = new CampCompileQueue(fake, TIMING);
         await queue.ahead([mesh(), mesh()]);
         queue.queue([mesh()]);
         queue.step();
@@ -46,7 +49,7 @@ describe('CampCompileQueue', () => {
         vi.useFakeTimers();
         try {
             const { fake, link } = gpu(true);
-            const queue = new CampCompileQueue(fake, 1000);
+            const queue = new CampCompileQueue(fake, TIMING);
             const a = mesh();
             let done = false;
             void queue.ahead([a]).then(() => { done = true; });
@@ -66,7 +69,7 @@ describe('CampCompileQueue', () => {
 
     it('after the reveal: one object a step, one per material, none already asked for', () => {
         const { fake } = gpu(true);
-        const queue = new CampCompileQueue(fake, 1000);
+        const queue = new CampCompileQueue(fake, TIMING);
         const shared = new THREE.MeshBasicMaterial();
         const [a, b, twin, c] = [mesh(), mesh(), mesh(shared), mesh(shared)];
         fake.compile([a], false);
@@ -83,7 +86,7 @@ describe('CampCompileQueue', () => {
 
     it('lets landed models stand one a drawn frame where the context links on the main thread, staged; at once unstaged', async () => {
         const { fake } = gpu(false);
-        const spread = new CampCompileQueue(fake, 1000, () => true);
+        const spread = new CampCompileQueue(fake, TIMING, () => true);
         const stood: string[] = [];
         for (const name of ['house', 'stool', 'pickup']) void spread.arrive(mesh()).then(() => stood.push(name));
         await Promise.resolve();
@@ -96,12 +99,12 @@ describe('CampCompileQueue', () => {
         await Promise.resolve();
         expect(stood).toEqual(['house', 'stool', 'pickup']);
         expect(fake.compile).not.toHaveBeenCalled();
-        await expect(new CampCompileQueue(fake, 1000).arrive(mesh())).resolves.toBeUndefined();
+        await expect(new CampCompileQueue(fake, TIMING).arrive(mesh())).resolves.toBeUndefined();
     });
 
     it('lets in twice as many after a frame that drew its arrivals no slower than usual, and one again after one that did not', async () => {
         const { fake } = gpu(false);
-        const queue = new CampCompileQueue(fake, 1000, () => true, 1.5);
+        const queue = new CampCompileQueue(fake, TIMING, () => true);
         let stood = 0;
         for (let i = 0; i < 12; i++) void queue.arrive(mesh()).then(() => (stood += 1));
         const after = async (drawMs: number) => {
@@ -125,7 +128,7 @@ describe('CampCompileQueue', () => {
 
     it('never grows the count over frames that let nothing in, so a batch that lands late still starts at one', async () => {
         const { fake } = gpu(false);
-        const queue = new CampCompileQueue(fake, 1000, () => true, 1.5);
+        const queue = new CampCompileQueue(fake, TIMING, () => true);
         for (let i = 0; i < 10; i++) queue.step(50);
         let stood = 0;
         for (let i = 0; i < 3; i++) void queue.arrive(mesh()).then(() => (stood += 1));
@@ -136,7 +139,7 @@ describe('CampCompileQueue', () => {
 
     it('compiles a landed model whole, and lets it stand once linked, where the context links off the main thread', async () => {
         const { fake, link } = gpu(true);
-        const queue = new CampCompileQueue(fake, 1000, () => true);
+        const queue = new CampCompileQueue(fake, TIMING, () => true);
         const model = mesh();
         link(model);
         await queue.arrive(model);
@@ -145,7 +148,7 @@ describe('CampCompileQueue', () => {
 
     it('puts what a zoom is about to draw first, on every context, and skips what left the scene', () => {
         const { fake } = gpu(false);
-        const queue = new CampCompileQueue(fake, 1000);
+        const queue = new CampCompileQueue(fake, TIMING);
         const [gone, pond] = [mesh(), mesh()];
         queue.soon([gone, pond]);
         gone.removeFromParent();

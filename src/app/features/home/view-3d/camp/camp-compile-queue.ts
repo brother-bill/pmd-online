@@ -52,15 +52,16 @@ export class CampCompileQueue {
     private burst = 1;
 
     /**
+     * `timing`: `compileMs`, the longest a compile ahead is waited for, and
+     * `quickArrival`, how much slower than a usual frame a frame may draw and
+     * still count as quick (`step`); the camp's are `CAMP_3D.reveal`.
      * `spread`: hand arrivals on a few a drawn frame where the context links
-     * on the main thread (a staged camp's); `quickBy`: how much slower than a
-     * usual frame a frame may draw and still count as quick (`step`).
+     * on the main thread (a staged camp's).
      */
     constructor(
         private readonly gpu: CampCompileGpu,
-        private readonly limitMs: number,
+        private readonly timing: { readonly compileMs: number; readonly quickArrival: number },
         private readonly spread: () => boolean = () => false,
-        private readonly quickBy = 1.5,
     ) {}
 
     /**
@@ -95,7 +96,7 @@ export class CampCompileQueue {
         if (!this.parallel) return Promise.resolve();
         const waiting = [...this.gpu.compile(objects, whole)];
         return new Promise<void>(resolve => {
-            const until = performance.now() + this.limitMs;
+            const until = performance.now() + this.timing.compileMs;
             const poll = () => {
                 const from = performance.now();
                 while (waiting.length && performance.now() - from < 4 && this.gpu.program(waiting[0])?.isReady()) waiting.shift();
@@ -134,13 +135,13 @@ export class CampCompileQueue {
      * One drawn frame's share: the arrivals let in, and the next queued
      * object still in the scene and without a program asked for. One
      * arrival a frame, twice as many after a frame that drew the last ones
-     * no slower than a usual frame (`drawMs` within `quickBy` of it:
+     * no slower than a usual frame (`drawMs` within `quickArrival` of it:
      * they linked next to nothing), one
      * again after a frame that did. So a light camp's models are not held a
      * frame each, and a heavy one's never link together. No `drawMs`: one.
      */
     step(drawMs = NaN): void {
-        const quick = this.let > 0 && drawMs <= this.usual * this.quickBy;
+        const quick = this.let > 0 && drawMs <= this.usual * this.timing.quickArrival;
         if (drawMs >= 0) this.usual = this.usual ? this.usual + (drawMs - this.usual) / 8 : drawMs;
         this.let = Math.min((this.burst = quick ? this.burst * 2 : 1), this.slots.length);
         for (const resolve of this.slots.splice(0, this.let)) resolve();

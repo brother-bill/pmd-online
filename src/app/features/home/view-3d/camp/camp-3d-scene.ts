@@ -135,10 +135,13 @@ export interface Camp3dSceneOptions {
      */
     readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
     /**
-     * Stage the arrival (owner 2026-11-30, `CAMP_REVEAL`): the loop starts
-     * once the scene's programs are compiled, and the lawn, the wild flowers
-     * and the landscaping's models are asked for only once the first frame
-     * worth showing (`revealReady`) is drawn. Absent, everything at once.
+     * Stage the arrival (owner 2026-11-30, `CAMP_REVEAL`): the lawn, the wild
+     * flowers and the landscaping's models are asked for only once the first
+     * frame worth showing (`revealReady`) is on screen, and landed models
+     * stand a few a drawn frame where programs link on the main thread
+     * (`CampCompileQueue.arrive`). Only where the settings draw the lawn
+     * (`campGrassShown`, High up): at Low there is nothing to defer. Absent,
+     * everything at once.
      */
     readonly staged?: boolean;
 }
@@ -495,7 +498,7 @@ export class Camp3dScene {
         this.graphics = typeof graphics === 'function' ? graphics(webglGpuRenderer(this.renderer)) : graphics ?? graphicsPreset('high');
         // Staged only where there is set dressing to stage: the blade lawn (and the wild flowers with it)
         // are drawn from High up; at Low and on the software row the camp arrives as it always has.
-        this.staged = !!options.staged && campGrassShown(this.graphics);
+        this.staged = options.staged === true && campGrassShown(this.graphics);
         this.staging = new CampRevealGate(!this.staged);
         // A tiered model is fetched at the preset's tier; `setGraphics` swaps it live.
         this.models = new PmdModelLibrary({
@@ -732,7 +735,7 @@ export class Camp3dScene {
         parallel: () => !!this.renderer.extensions?.has('KHR_parallel_shader_compile'),
         compile: (objects, whole) => this.compileNow(objects, whole),
         program: material => (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram,
-    }, CAMP_3D.reveal.compileMs, () => this.staged, CAMP_3D.reveal.quickArrival);
+    }, CAMP_3D.reveal, () => this.staged);
 
     /** `CampCompileQueue.ahead` for this scene: the list as it is. */
     private precompile(objects: readonly THREE.Object3D[]): Promise<void> {

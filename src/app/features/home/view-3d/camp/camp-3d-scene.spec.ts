@@ -844,6 +844,19 @@ describe('Camp3dScene — the staged reveal', () => {
         scene.dispose();
     });
 
+    it('asked to stage where the settings draw no lawn (Low, the software row), arrives unstaged, as it always has', async () => {
+        const { scene } = build({ staged: true, graphics: graphicsForQuality('light') });
+        // Nothing to defer, so nothing waits on the reveal: the deferred half is open from the start.
+        expect(revealed(scene)).toBe(true);
+        // …and landed models are not spread over frames: one asked for now stands at once.
+        const compiles = (scene as unknown as { compiles: { arrive(o: THREE.Object3D): Promise<void> } }).compiles;
+        await expect(compiles.arrive(new THREE.Mesh())).resolves.toBeUndefined();
+        const { scene: full } = build({ staged: true, graphics: graphicsForQuality('full') });
+        expect(revealed(full)).toBe(false);
+        scene.dispose();
+        full.dispose();
+    });
+
     it('unstaged (a spec\'s, the default), nothing waits', async () => {
         const { scene } = build({ graphics: graphicsForQuality('full') });
         expect(revealed(scene)).toBe(true);
