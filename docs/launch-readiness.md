@@ -18,7 +18,7 @@ bitrate and box layout). Everything else is read from the code and says so._
 |---|---|---|---|
 | `index.html` | 1 | 27.7 kB raw (a 14 kB inline WebP poster included) | DYNAMIC, `no-cache`: **origin every visit** |
 | The service worker's `shell` group, prefetched once the app is stable (`registerWhenStable:30000`) | 320 (301 of them `.js`) | **3.16 MB** compressed (sum of 319 GETs with `Accept-Encoding: br, gzip`) | HIT (`max-age=31536000, immutable`) |
-| `i18n/en.json?v=<version>` | 1 | **258 kB gzip** (1.04 MB raw) | **DYNAMIC**, `public, max-age=0, must-revalidate`: **origin every visit** |
+| `i18n/en.json?v=<version>` | 1 | **258 kB gzip** (1.04 MB raw) | **DYNAMIC** on 2026-12-01, `public, max-age=0, must-revalidate`: origin every visit. Edge-cached for 2 hours since the owner's Cache Rule the same day (§4a; after: not measured) |
 | `version.json` (the translation loader's stamp, then the update checks) | 1 + 1 per 15 min | 0.3 kB | DYNAMIC, `no-store`: origin |
 | `ngsw.json?ngsw-cache-bust=<random>` (SW install and every update check) | 1 + 1 per check | 26.7 kB | origin (a random query is never a HIT) |
 | `ngsw-worker.js` | 1 | 19 kB | `max-age=14400`, REVALIDATED: origin answers 304 |
@@ -116,8 +116,12 @@ index.html, en.json, version.json, ngsw.json and the ngsw-worker.js
 revalidation. site.webmanifest makes six where the browser fetches it.
 After that, a visible tab adds one `ngsw.json` and one `version.json`
 every 15 minutes (`BALANCE.appUpdate.checkIntervalMs`). Everything else is
-an edge HIT. **en.json is the one that costs bandwidth: 258 kB of the
-origin's ~315 kB per visit.**
+an edge HIT. **en.json was the one that cost bandwidth: 258 kB of the
+origin's ~315 kB per visit.** Since the owner's Cache Rule (§4a,
+2026-12-01) it reaches the origin about once per two hours per Cloudflare
+data center instead, which leaves about **4 origin requests and ~55 kB per
+first visit** (index.html, version.json, ngsw.json, the worker's 304).
+That is arithmetic on the rule, **not measured**.
 
 ### api-time per guest (from the code; nobody needs to sign in)
 
@@ -141,15 +145,15 @@ illustration and not a load test; nothing here was measured under load.
 
 | Where | Per visitor | 10,000 visitors |
 |---|---|---|
-| pmd-online.com origin, requests | ~5 on load, +2 per 15 min | 50,000 + ~1,300 a minute while they play |
-| pmd-online.com origin, bytes | ~315 kB (en.json 258 kB) | **~3.2 GB** |
+| pmd-online.com origin, requests | ~5 on load before the §4a rule, ~4 after; +2 per 15 min | 50,000 before, ~40,000 after, + ~1,300 a minute while they play |
+| pmd-online.com origin, bytes | ~315 kB before the §4a rule (en.json 258 kB), ~55 kB after | **~3.2 GB before, ~0.6 GB after** |
 | Cloudflare edge (shell, from cache) | 3.16 MB | 31.6 GB (free, edge) |
 | assets.tahatime.com, edge | 5.1 MB (intro + poster), +4.9 MB (title loop), plus the hub's, the west road's and the camp's files (**not measured**) | ~100 GB+ from cache |
 | R2 class B (reads) on a cold edge | one per file per Cloudflare data center, not per visitor; every 404 again; manifests revalidate hourly. Count per visit: **not measured** | small. R2 egress through Cloudflare is free, and class B is billed per million |
 | api-time | ~4 on boot, ~2 a minute | ~330 requests a second at 10,000 concurrent |
 
 The edge absorbs the bytes. The origin's load is small but it is **per
-visitor and unconditional**: index.html, en.json and ngsw.json have no
+visitor and unconditional**: index.html and ngsw.json (and en.json until the §4a rule) have no
 cached copy anywhere in front of the origin. api-time's presence and count
 polls grow with concurrency, not visits.
 
@@ -157,20 +161,22 @@ polls grow with concurrency, not visits.
 
 | Failure | What the player sees | Smallest protection (not built) |
 |---|---|---|
-| **The site origin down** (the nginx image behind pmd-online.com) | A first visitor: Cloudflare's 5xx page, no game. A returning one: the service worker serves the cached shell, and the game boots offline. | A Cloudflare Cache Rule that serves a stale `index.html`, `en.json` and `ngsw.json` when the origin errors (`stale-if-error`, or Cache Rule "Serve stale content while revalidating" plus Always Online). Or finish moving the bundle to Cloudflare Pages (`deploy/pages/pmd-online/_headers` exists), which has no origin to lose. |
-| **en.json unreachable** | Bootstrap blocks on the default language pack (`BALANCE.bootWatch.packTimeoutMs`, then retries), so a first visitor sits on the boot notice. | Caching it at the edge (§4) turns this into the same case as a chunk: served from cache. |
+| **The site origin down** (the nginx image behind pmd-online.com) | A first visitor: Cloudflare's 5xx page, no game. A returning one: the service worker serves the cached shell, and the game boots offline. | Always Online (§4b) for `index.html`; `en.json` is edge-cached since 2026-12-01 (§4a). Or finish moving the bundle to Cloudflare Pages (`deploy/pages/pmd-online/_headers` exists), which has no origin to lose. |
+| **en.json unreachable** | Bootstrap blocks on the default language pack (`BALANCE.bootWatch.packTimeoutMs`, then retries), so a first visitor sits on the boot notice. | Cached at the edge since 2026-12-01 (§4a, 2 hours): an edge that holds the pack serves it with the origin down. |
 | **api-time down** | A guest still plays: solo dungeons, the hub, the café, P2P parties. The player counter is missing, the daily board says it cannot load, and sign-in, cloud save, the Post Vault, the Register and rescues fail with their own messages. A signed-in player stays signed in on the last-user hint and keeps the local save. | Nothing needed for play. A `stale-if-error` on `/pmd/daily` and the population count would only hide two empty labels. |
 | **The asset CDN or R2 down** | The boot watchdog's "slow connection" notice, then a game with missing sprites, tiles and sound. Nothing renders right. A returning player has the front door (`cdn-front-door` data group) and nothing else. | The edge already holds every file for a year (`immutable`). R2 being down only hurts files the edge evicted. Cloudflare's Tiered Cache keeps one upper-tier copy, so a cold data center never reaches R2. |
 | **R2 class B quota or rate** | Same as the CDN down, for MISSes only. | Tiered Cache (above). Cache 404s longer (they come back `EXPIRED` today), so a bad path cannot hammer R2. |
 | **The public signaling relays refuse** (Trystero over Nostr, `PARTY_SIGNALING_RELAYS`) | Solo play is unaffected. A party never forms: the invite waits, then says it could not connect. Zosma (the world relay) keeps presence and chat. | Already six relays. `pnpm run probe:signaling` (`docs/audit/probe-signaling-relays.mjs`) checks them; run it before posting. |
 | **The world relay down** (`world.pmd-online.com`) | Zosma's row says the world is unreachable; everything else plays, parties included. | None needed for launch. |
 
-## 4. Changes for the owner (not applied)
+## 4. Changes for the owner
 
 These are Cloudflare and infrastructure changes, so they are the owner's.
-They are written out exactly.
+They are written out exactly. **(a) was applied by the owner on 2026-12-01**
+(with a 2-hour edge TTL, the free plan's minimum); (b) to (d) are not
+applied.
 
-**a. Cache the versioned language packs at the edge.** Where the header
+**a. Cache the versioned language packs at the edge (APPLIED 2026-12-01).** Where the header
 comes from: the site image's nginx config, which singularity's
 `scripts/deploy/site-image.mjs` renders from singularity's
 `deploy/pages/pmd-online/_headers`. That file gives a long lifetime only to
@@ -188,31 +194,48 @@ named "i18n packs by version":
 - When incoming requests match (expression):
   `(http.host in {"pmd-online.com" "www.pmd-online.com"} and starts_with(http.request.uri.path, "/i18n/") and ends_with(http.request.uri.path, ".json") and http.request.uri.query contains "v=")`
 - Then: Cache eligibility **Eligible for cache**. Edge TTL **Ignore
-  cache-control header and use this TTL: 1 hour**. Browser TTL **Respect
+  cache-control header and use this TTL: 2 hours** (proposed as 1 hour;
+  2 hours is the free plan's minimum, and that is what the owner set). Browser TTL **Respect
   origin TTL** (the browser keeps revalidating). Cache key: leave the
   default, which keeps the query string. Leave "Serve stale content while
   revalidating" on.
 
-Why one hour and not a year: during a rollout the old and new pods overlap
+Why hours and not a year: during a rollout the old and new pods overlap
 (site-image.mjs says so for its 404s), so a client that already has the new
 `version.json` can ask for `en.json?v=<new>` and get the OLD pack from an
 old pod. With a year at the edge, that stale pack would stay under the new
-key until a purge, which is the raw-keys bug of 2026-09-27 again. An hour
-bounds it, and still turns one origin request per visitor into one per hour
-per data center. Requests that do not carry `v=` (none today) keep going to
-the origin.
+key until a purge, which is the raw-keys bug of 2026-09-27 again. Two hours
+bounds it, and still turns one origin request per visitor into one per two
+hours per data center. Requests that do not carry `v=` (none today) keep
+going to the origin.
+
+**If a deploy ever shows raw translation keys**, this rule is the first
+suspect: the edge may hold an old pack under the new version for up to two
+hours. Purging `https://pmd-online.com/i18n/*` (Caching → Configuration →
+Purge Cache → Custom Purge, by prefix where the plan allows it, else by the
+three URLs with the live `?v=`) ends it at once; waiting two hours ends it
+too.
 
 Check after: a second GET of `https://pmd-online.com/i18n/en.json?v=<version>`
-answers `cf-cache-status: HIT`. On 2026-12-01 it was DYNAMIC on every GET.
+answers `cf-cache-status: HIT`. On 2026-12-01, before the rule, it was
+DYNAMIC on every GET. After the rule: **not measured** (this job may not
+probe the live site; the operator's next measurement reads it).
 
-**b. A stale copy of the front door.** A Cache Rule for
-`http.request.uri.path in {"/" "/index.html" "/ngsw.json"}` with "Serve
-stale content while revalidating" on and an Edge TTL of 60 s, plus
-Caching → Configuration → Always Online on. The origin then gets one
-request a minute per data center instead of one per visitor, and an origin
-outage serves the last copy. `index.html` must stay `no-cache` for the
-browser (Browser TTL: respect origin). A deploy then reaches a first
-visitor up to 60 s late, which is the price of the protection.
+**b. A stale copy of the front door.** Caching → Configuration → **Always
+Online** on. When the origin is down or answering 5xx, Cloudflare then
+serves the last copy it crawled of `index.html` instead of an error page,
+so a first visitor still boots, from the edge's cached chunks. It is free
+and changes nothing while the origin is up.
+
+Do NOT put `index.html` or `ngsw.json` under an edge-TTL Cache Rule on the
+free plan. (This replaces the 60 s TTL proposed earlier; the free plan's
+minimum is 2 hours.) A cached `index.html` names that build's chunk hashes,
+so for up to two hours after a deploy a first visitor would get the old
+page. Once the old chunks are gone from the origin, any of them the edge
+does not still hold would 404, and the boot would fail. Taking origin load
+off `index.html` for real needs a paid plan's short TTL, or moving the
+bundle to Cloudflare Pages (`deploy/pages/pmd-online/_headers` exists),
+where there is no origin to lose.
 
 **c. Make the title loop fast start.** Re-mux it and upload it as a new
 version beside the old one, then bump `TITLE_SCREEN_VIDEO` and
