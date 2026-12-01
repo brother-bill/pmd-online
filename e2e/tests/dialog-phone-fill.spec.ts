@@ -1,0 +1,346 @@
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { DEFAULT_STARTER, openApp } from '../helpers/boot';
+import { mirrorAssets } from '../helpers/asset-mirror';
+import { routeWaresStock } from '../helpers/wares-stock';
+import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '../helpers/safe-area';
+
+/**
+ * Every audited dialog fills a phone's screen, and every control in it can be
+ * reached there (owner on an iPhone 13 Pro, 2026-12-01: "sudowoodo wares has
+ * this same issue with not enough space in landscape. same for the kecleon
+ * shop, and many other places").
+ *
+ * On a screen `UI_DIALOG_FILL_QUERY` matches, `PmdDialogFrameComponent` is in
+ * fill mode: the whole safe area, only the title and the X fixed, and the
+ * header's extras, the body and the footer scrolling as one column. The
+ * rule's pieces are unit-tested (`pmd-dialog-frame-fill.spec.ts`: the class,
+ * the column as the one scroll region, the story box keeping its own box);
+ * what only a browser can say is whether the layout really does that, on a
+ * real touch screen, under a notch. So at each shape, a phone held sideways
+ * (844x390), the same phone with a browser's toolbars up (844x300) and held
+ * upright (390x844), each under the iPhone 13 Pro's insets for that way up,
+ * and for each dialog:
+ *
+ *  1. the frame is in fill mode and its box IS the safe area (inside it, and
+ *     filling it), so nothing is under the notch or the home bar, and
+ *     nothing of the game (the touch stick, the chat) shows round it;
+ *  2. its LAST control, in DOM order, can be brought into view by a real
+ *     touch drag on the column (CDP touch points, not a scrollTop write) and a real tap (`page.touchscreen`) lands on it. The tap's
+ *     click is caught at the window before anything acts on it, so a Buy or
+ *     a Leave does nothing to the next case;
+ *  3. after that scroll the title and the X are still on screen, inside the
+ *     safe area, and the X is what a tap at its center hits;
+ *  4. a real Tab moves focus to a control in the dialog that shows the
+ *     game's focus ring and is not under the pinned title.
+ *
+ * The story box is the one dialog that keeps its own box there
+ * (`phoneLayout="keep"`: it sits at the bottom of the scene it narrates):
+ * it is held to the safe area and to the focus check only.
+ *
+ * COLD BOOT, in a context of its own (`browser.newContext`, in `beforeAll`):
+ * `isMobile` and `hasTouch` are CONTEXT options, and the touch media queries
+ * they switch on (the 44px finger floor, the slim bar) are the layout under
+ * test, so the shared desktop page cannot become one (and CDP's touch
+ * emulation cannot be undone on it, see `ui-scale-probe`'s 360x640 test).
+ * The three shapes are live resizes of that one page, one test each, so no
+ * one test runs past the 90s budget. No CDN is needed: the dialogs open from
+ * the main menu through `openHubStation`, Sudowoodo's stock is stubbed as
+ * today's (`routeWaresStock`).
+ */
+
+test.describe.configure({ mode: 'serial' });
+
+/** The audited dialogs `openHubStation` opens (the owner's two first). */
+const STATIONS = ['wareshop', 'shop', 'storage', 'bank', 'post', 'log', 'team', 'board', 'party'] as const;
+
+const SHAPES = [
+    { name: 'sideways 844x390', viewport: { width: 844, height: 390 }, insets: IPHONE_13_PRO_INSETS.landscape },
+    { name: 'sideways with toolbars 844x300', viewport: { width: 844, height: 300 }, insets: IPHONE_13_PRO_INSETS.landscape },
+    { name: 'upright 390x844', viewport: { width: 390, height: 844 }, insets: IPHONE_13_PRO_INSETS.portrait },
+] as const;
+
+/** How far a finger moves before Chromium starts a scroll, and a little over. */
+const TOUCH_SLOP_PX = 20;
+
+// NOTE: page.evaluate callbacks serialize into the browser — everything they
+// use is defined inside them, never in Node scope.
+
+/** The topmost pane's frame, its box against the safe area, and its title and X. */
+const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where: string; filled: boolean }): string[] => {
+    const SLACK = 1;
+    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+    const frame = pane?.querySelector<HTMLElement>('app-pmd-dialog-frame');
+    if (!frame) return [`${where}: no dialog frame`];
+    const faults: string[] = [];
+    const box = (r: DOMRect) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+    const safe = { left: insets.left, top: insets.top, right: innerWidth - insets.right, bottom: innerHeight - insets.bottom };
+    const inside = (r: DOMRect) =>
+        r.left >= safe.left - SLACK && r.top >= safe.top - SLACK && r.right <= safe.right + SLACK && r.bottom <= safe.bottom + SLACK;
+    const r = frame.getBoundingClientRect();
+    if (frame.classList.contains('pmd-frame-fill') !== filled) {
+        faults.push(`${where}: the frame is ${filled ? 'not ' : ''}in fill mode`);
+    }
+    if (!inside(r)) faults.push(`${where}: the frame at ${box(r)} leaves the safe area ${JSON.stringify(safe)}`);
+    if (!filled) return faults;
+    const fills =
+        Math.abs(r.left - safe.left) <= SLACK &&
+        Math.abs(r.top - safe.top) <= SLACK &&
+        Math.abs(r.right - safe.right) <= SLACK &&
+        Math.abs(r.bottom - safe.bottom) <= SLACK;
+    if (!fills) faults.push(`${where}: the frame at ${box(r)} does not fill the safe area ${JSON.stringify(safe)}`);
+    // The title: what the frame pins, the row that holds the heading.
+    const title = [...frame.querySelectorAll<HTMLElement>('.frame-head *')].find(
+        el => getComputedStyle(el).position === 'sticky' && !!el.querySelector('h1, h2, h3') !== el.matches('h1, h2, h3'),
+    );
+    const close = frame.querySelector<HTMLElement>('[data-pmd-frame-close]');
+    for (const [name, el] of [['the title', title], ['the X', close]] as const) {
+        if (!el) {
+            faults.push(`${where}: no ${name.slice(4)}`);
+            continue;
+        }
+        const t = el.getBoundingClientRect();
+        if (t.width < 1 || t.height < 1 || !inside(t)) faults.push(`${where}: ${name} at ${box(t)} is not on screen in the safe area`);
+    }
+    if (close) {
+        const c = close.getBoundingClientRect();
+        const hit = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2);
+        if (!hit || !close.contains(hit)) faults.push(`${where}: a tap on the X lands on ${hit?.tagName.toLowerCase() ?? 'nothing'}`);
+    }
+    return faults;
+};
+
+/**
+ * Mark the topmost dialog's last enabled control (DOM order, rendered, the X
+ * and the bar aside) with `data-fill-last`; its name, or null for none.
+ */
+const MARK_LAST = (): string | null => {
+    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+    const frame = pane?.querySelector<HTMLElement>('app-pmd-dialog-frame');
+    if (!frame) return null;
+    for (const old of document.querySelectorAll('[data-fill-last]')) old.removeAttribute('data-fill-last');
+    const rendered = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return false;
+        for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+            if (style.clip === 'rect(0px, 0px, 0px, 0px)') return false;
+        }
+        return !el.closest('[inert]');
+    };
+    const controls = [
+        ...frame.querySelectorAll<HTMLElement>(
+            'button, input, select, textarea, a[href], [role="button"], [role="tab"], [tabindex="0"]',
+        ),
+    ].filter(
+        el =>
+            !el.matches(':disabled, [aria-disabled="true"], [data-pmd-frame-close], [role="scrollbar"]') && rendered(el),
+    );
+    const last = controls.pop();
+    if (!last) return null;
+    last.setAttribute('data-fill-last', '');
+    return (last.getAttribute('aria-label') ?? last.textContent ?? last.tagName).trim().replace(/\s+/g, ' ').slice(0, 40);
+};
+
+/**
+ * Where the marked control is against what the player can see: 'in view'
+ * (wholly on screen, below the pinned title, and what a tap at its center
+ * hits), or how far the column has to move it (CSS px, positive: down).
+ */
+const LAST_PLACE = (): { inView: boolean; move: number; column: { x: number; y: number; h: number } | null } => {
+    const el = document.querySelector<HTMLElement>('[data-fill-last]');
+    const frame = el?.closest<HTMLElement>('app-pmd-dialog-frame');
+    const column = frame?.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column');
+    if (!el || !column) return { inView: false, move: 0, column: null };
+    const c = column.getBoundingClientRect();
+    const title = [...frame!.querySelectorAll<HTMLElement>('.frame-head *')].find(
+        node => getComputedStyle(node).position === 'sticky',
+    );
+    const top = Math.max(c.top, title?.getBoundingClientRect().bottom ?? c.top, 0);
+    const bottom = Math.min(c.bottom, innerHeight);
+    const r = el.getBoundingClientRect();
+    const where = { x: (c.left + c.right) / 2, y: (top + bottom) / 2, h: bottom - top };
+    if (r.top < top - 1) return { inView: false, move: r.top - top, column: where };
+    if (r.bottom > bottom + 1) return { inView: false, move: Math.min(r.bottom - bottom, r.top - top), column: where };
+    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    return { inView: !!hit && (hit === el || el.contains(hit)), move: 0, column: where };
+};
+
+/**
+ * Drag the column by `move` CSS px (positive: the content moves up) with a
+ * finger: CDP touch points, the events a touch screen sends (CDP's
+ * synthesized scroll gesture never reached the page in headless shell). The
+ * finger stops before it lifts, so nothing flings past the target.
+ */
+async function touchScroll(page: Page, from: { x: number; y: number; h: number }, move: number): Promise<void> {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        // A touch screen only starts a scroll once the finger has moved past
+        // its slop (~15 CSS px in Chromium) and the scroll follows from
+        // there, so a short correction would move nothing: the finger goes
+        // the slop further than the content should.
+        const travel = Math.sign(move) * Math.min(Math.abs(move) + TOUCH_SLOP_PX, from.h * 0.8);
+        const x = Math.round(from.x);
+        const start = from.y + travel / 2;
+        const steps = 12;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: Math.round(start) }] });
+        for (let step = 1; step <= steps; step++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x, y: Math.round(start - (travel * step) / steps) }],
+            });
+        }
+        // Held still for a beat of moves, so the lift carries no velocity.
+        for (let hold = 0; hold < 3; hold++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x, y: Math.round(start - travel) }],
+            });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+        await cdp.detach();
+    }
+}
+
+/**
+ * Bring the marked control into view by touch and tap it. The tap's click is
+ * caught at the window in the capture phase and stopped, so the control does
+ * not act. A fault, or null.
+ */
+async function reachAndTapLast(page: Page, where: string): Promise<string | null> {
+    const name = await page.evaluate(MARK_LAST);
+    if (name === null) return null;
+    let place = await page.evaluate(LAST_PLACE);
+    for (let drag = 0; !place.inView && drag < 40; drag++) {
+        if (!place.column) return `${where}: no column to scroll`;
+        if (Math.abs(place.move) < 1) return `${where}: "${name}" is on screen but a tap on it lands elsewhere`;
+        await touchScroll(page, place.column, place.move);
+        // The column's scroll lands on the next frame.
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        place = await page.evaluate(LAST_PLACE);
+    }
+    if (!place.inView) return `${where}: "${name}" never came into view by touch (${Math.round(place.move)}px to go)`;
+    const target = page.locator('[data-fill-last]');
+    const box = await target.boundingBox();
+    if (!box) return `${where}: "${name}" has no box`;
+    await page.evaluate(() => {
+        const w = window as unknown as { __fillTap?: string };
+        w.__fillTap = 'none';
+        window.addEventListener(
+            'click',
+            event => {
+                const el = document.querySelector('[data-fill-last]');
+                w.__fillTap = el && event.target instanceof Node && el.contains(event.target) ? 'hit' : 'missed';
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            },
+            { capture: true, once: true },
+        );
+    });
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    const tapped = await page
+        .waitForFunction(() => (window as unknown as { __fillTap?: string }).__fillTap !== 'none', undefined, { timeout: 5_000 })
+        .then(handle => handle.jsonValue())
+        .catch(() => false);
+    const result = await page.evaluate(() => (window as unknown as { __fillTap?: string }).__fillTap);
+    return tapped && result === 'hit' ? null : `${where}: a tap on "${name}" ${result === 'missed' ? 'landed elsewhere' : 'clicked nothing'}`;
+}
+
+/** After a real Tab: focus is in the dialog, ringed, and not under the pinned title. */
+const FOCUS_FAULT = (where: string): string | null => {
+    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+    const el = document.activeElement as HTMLElement | null;
+    if (!pane || !el || !pane.contains(el)) return `${where}: Tab left the dialog (${el?.tagName.toLowerCase() ?? 'nothing'})`;
+    const style = getComputedStyle(el);
+    const name = `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}"`;
+    if (style.outlineStyle === 'none' || parseFloat(style.outlineWidth) <= 0) return `${where}: ${name} has focus and no ring`;
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return `${where}: ${name} has focus off screen`;
+    const x = Math.min(Math.max((r.left + r.right) / 2, 1), innerWidth - 1);
+    const y = Math.min(Math.max((r.top + r.bottom) / 2, 1), innerHeight - 1);
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !(hit === el || el.contains(hit))) {
+        return `${where}: ${name} has focus under ${hit?.tagName.toLowerCase() ?? 'nothing'}.${String(hit?.className ?? '').split(' ')[0]}`;
+    }
+    return null;
+};
+
+/** Open one audited dialog and wait for it to finish opening. */
+async function open(page: Page, frame: Locator, dialog: string): Promise<void> {
+    if (dialog === 'settings') {
+        await page.getByRole('option', { name: /^settings$/i }).click();
+    } else if (dialog === 'story') {
+        await page.evaluate(() =>
+            (window as any).__pmdTestApi.sayStory(['A line long enough to wrap on a phone held upright, to give the box a second row.']),
+        );
+    } else {
+        await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), dialog);
+    }
+    await expect(frame, dialog).toBeVisible({ timeout: 15_000 });
+    // The entry animation and the height smoother, both done: the layout,
+    // not a transient, is what gets measured.
+    await page.evaluate(async () => {
+        const container = [...document.querySelectorAll('cdk-dialog-container')].pop();
+        await Promise.all((container?.getAnimations() ?? []).map(a => a.finished.catch(() => undefined)));
+    });
+    await expect(frame).not.toHaveAttribute('data-settling', '');
+}
+
+async function closeAll(page: Page, frame: Locator, dialog: string): Promise<void> {
+    await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+    await expect(frame, `${dialog} closed`).toHaveCount(0);
+}
+
+let context: BrowserContext;
+let page: Page;
+
+test.describe('a phone: every audited dialog fills the screen and keeps every control in reach', () => {
+    test.beforeAll(async ({ browser }: { browser: Browser }) => {
+        context = await browser.newContext({ viewport: { ...SHAPES[0].viewport }, isMobile: true, hasTouch: true });
+        await mirrorAssets(context);
+        page = await context.newPage();
+        await openApp(page);
+        await expect(page.getByRole('option', { name: /^play$/i })).toBeVisible({ timeout: 30_000 });
+        // A leader, so the register, the party and the shops have one to show.
+        await page.evaluate(
+            ([nature, species]) => (window as any).__pmdTestApi.completeQuiz(nature, species),
+            [DEFAULT_STARTER.nature, DEFAULT_STARTER.species] as const,
+        );
+        await routeWaresStock(page);
+    });
+
+    test.afterAll(async () => {
+        await context?.close();
+    });
+
+    for (const shape of SHAPES) {
+        test(`${shape.name}, under the notch's insets`, async () => {
+            await page.setViewportSize(shape.viewport);
+            await setSafeAreaInsets(page, shape.insets);
+            expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'a touch screen').toBe(true);
+            const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
+            const faults: string[] = [];
+            for (const dialog of [...STATIONS, 'settings', 'story']) {
+                const where = `${shape.name}, ${dialog}`;
+                await open(page, frame, dialog);
+                const filled = dialog !== 'story';
+                faults.push(...(await page.evaluate(FRAME_FAULTS, { insets: shape.insets, where, filled })));
+                if (filled) {
+                    const tap = await reachAndTapLast(page, where);
+                    if (tap) faults.push(tap);
+                    // Scrolled to the end: the title and the X are still there.
+                    faults.push(
+                        ...(await page.evaluate(FRAME_FAULTS, { insets: shape.insets, where: `${where} (scrolled)`, filled })),
+                    );
+                }
+                await page.keyboard.press('Tab');
+                const focus = await page.evaluate(FOCUS_FAULT, where);
+                if (focus) faults.push(focus);
+                await closeAll(page, frame, dialog);
+            }
+            expect(faults, `${shape.name}: the fill layout (PmdDialogFrameComponent, "Filling a phone's screen")`).toEqual([]);
+        });
+    }
+});
