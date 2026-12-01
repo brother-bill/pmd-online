@@ -1,4 +1,6 @@
 import { InjectionToken } from '@angular/core';
+import type { DeviceGpu } from '../../../core/services/device-report/device-report.service';
+import { readGpuRenderer } from '../../../shared/lib/graphics/graphics-settings';
 import { webgl2Capable } from '../../../shared/lib/three/three-view-capability';
 
 /**
@@ -33,3 +35,19 @@ export const HOME_3D_DEVICE = new InjectionToken<() => Home3dDeviceBlock | null>
     providedIn: 'root',
     factory: () => home3dDeviceBlock,
 });
+
+/**
+ * The device report's GPU (`DEVICE_REPORT_GPU`, `provideDeviceReportView`):
+ * the same trial context this gate makes, with the renderer read off it
+ * before it is released (`readGpuRenderer`, the string the 3D views pick
+ * their preset from: '' where the browser hides it). Here because this file
+ * is the home's main-chunk gate, the one place outside the lazy 3D chunks
+ * allowed to read `three-view-capability` (`lakeside-chunk.spec.ts`).
+ */
+export function home3dDeviceGpu(): DeviceGpu {
+    let renderer = '';
+    const webgl2 = webgl2Capable(gl => {
+        renderer = readGpuRenderer(gl);
+    });
+    return { webgl2, renderer };
+}

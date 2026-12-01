@@ -45,14 +45,25 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  * emulation cannot be undone on it, see `ui-scale-probe`'s 360x640 test).
  * The three shapes are live resizes of that one page, one test each, so no
  * one test runs past the 90s budget. No CDN is needed: the dialogs open from
- * the main menu through `openHubStation`, Sudowoodo's stock is stubbed as
- * today's (`routeWaresStock`).
+ * the main menu through `openHubStation` and, for the four no station opens
+ * (Set Out, the run results, the café's chef's table, the handbook),
+ * `openAuditDialog`. Sudowoodo's stock is stubbed as today's
+ * (`routeWaresStock`). The handbook opens unscaled (no `.pmd-dialog-pane`),
+ * so the topmost dialog is found by its CDK pane, not by that class.
  */
 
 test.describe.configure({ mode: 'serial' });
 
 /** The audited dialogs `openHubStation` opens (the owner's two first). */
 const STATIONS = ['wareshop', 'shop', 'storage', 'bank', 'post', 'log', 'team', 'board', 'party'] as const;
+
+/**
+ * The audited dialogs no station opens, put up by `openAuditDialog`
+ * (`shell/test-api/audit-dialogs.ts`) with the data and options their owners
+ * use: Set Out Exploring (the gate), the dungeon's run results, the café's
+ * chef's table and the handbook (the wiki reader).
+ */
+const ARRANGED = ['setout', 'results', 'cafe', 'wiki'] as const;
 
 const SHAPES = [
     { name: 'sideways 844x390', viewport: { width: 844, height: 390 }, insets: IPHONE_13_PRO_INSETS.landscape },
@@ -69,7 +80,7 @@ const TOUCH_SLOP_PX = 20;
 /** The topmost pane's frame, its box against the safe area, and its title and X. */
 const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where: string; filled: boolean }): string[] => {
     const SLACK = 1;
-    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+    const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
     const frame = pane?.querySelector<HTMLElement>('app-pmd-dialog-frame');
     if (!frame) return [`${where}: no dialog frame`];
     const faults: string[] = [];
@@ -115,7 +126,7 @@ const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where
  * and the bar aside) with `data-fill-last`; its name, or null for none.
  */
 const MARK_LAST = (): string | null => {
-    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+    const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
     const frame = pane?.querySelector<HTMLElement>('app-pmd-dialog-frame');
     if (!frame) return null;
     for (const old of document.querySelectorAll('[data-fill-last]')) old.removeAttribute('data-fill-last');
@@ -167,33 +178,64 @@ const LAST_PLACE = (): { inView: boolean; move: number; column: { x: number; y: 
     return { inView: !!hit && (hit === el || el.contains(hit)), move: 0, column: where };
 };
 
-/** A finger's frame: the gap between two touch moves, in seconds. */
-const TOUCH_FRAME_S = 1 / 60;
-
 /**
- * How long the finger rests before it lifts, in seconds of the events' own
- * clock: past Chromium's velocity horizon (100 ms) and its "the pointer has
- * stopped" rule (40 ms), so the lift carries no velocity at all.
+ * A reader (the handbook) is a scroll region of its own inside the column,
+ * a whole manual long: its last link was ~136,000px down on 2026-12-01, a
+ * few hundred drags. Put that region a screen and a half short of its end
+ * (a scrollTop write), so the finger still does the last of the way, and
+ * the drag still has to pass through the reader to the column. The px left
+ * to the marked control, or null when it is in no inner region.
  */
-const TOUCH_REST_S = 0.2;
+const NEAR_READER_END = (): number | null => {
+    const el = document.querySelector<HTMLElement>('[data-fill-last]');
+    const column = el?.closest('app-pmd-dialog-frame')?.querySelector(':scope > .frame-column-shell > .frame-column');
+    const region = el?.parentElement?.closest<HTMLElement>('[data-pmd-scroll-region]');
+    if (!el || !region || region === column) return null;
+    const below = el.getBoundingClientRect().bottom - region.getBoundingClientRect().bottom;
+    region.scrollTop += Math.max(0, below - region.clientHeight * 1.5);
+    return el.getBoundingClientRect().bottom - region.getBoundingClientRect().bottom;
+};
 
 /**
  * Drag the column by `move` CSS px (positive: the content moves up) with a
  * finger: CDP touch points, the events a touch screen sends (CDP's
  * synthesized scroll gesture never reached the page in headless shell). The
- * finger stops before it lifts, so nothing flings past the target.
+ * finger stops before it lifts, so it does not fling far past the target.
  *
- * Every event carries its own timestamp, a frame apart, and the rest before
- * the lift is stamped `TOUCH_REST_S` after the last move. Unstamped, CDP
- * dates each event when it arrives, a few milliseconds apart, so the "rest"
- * was still inside the drag's velocity window and the lift flung: the column
- * was still coasting when the tap came, the tap only stopped the fling, and
- * from then on no tap on the page clicked anything (wareshop's Buy, then
- * every dialog after it, two runs in four on 2026-12-01). The stamps are
- * the gesture's own clock, set in the past so none is ahead of the
- * browser's; nothing here waits on the wall clock.
+ * It can still fling a little: CDP sends those last moves milliseconds apart,
+ * so Chromium's velocity tracker sees no pause, and the fling sometimes
+ * starts a frame or two after the lift. A tap that lands while the column
+ * coasts only stops it, as on any phone, and clicks nothing: that was the
+ * Wares' Buy miss upright (2026-12-01: the scroll ran past the old two-frame
+ * rest check, and pointerdown and mouseup fired on Buy before its scrollend,
+ * with no click). So the drag ends on its own scroll sequence's end: the
+ * `scrollend` after the last `scroll` it caused, which Chromium fires only
+ * once any fling has run out.
  */
 async function touchScroll(page: Page, from: { x: number; y: number; h: number }, move: number): Promise<void> {
+    await page.evaluate(() => {
+        const w = window as unknown as { __fillGesture?: { scrolled: boolean; ended: boolean } };
+        const gesture = { scrolled: false, ended: false };
+        w.__fillGesture = gesture;
+        const controller = new AbortController();
+        document.addEventListener(
+            'scroll',
+            () => {
+                if (w.__fillGesture !== gesture) return controller.abort();
+                gesture.scrolled = true;
+                gesture.ended = false;
+            },
+            { capture: true, signal: controller.signal },
+        );
+        document.addEventListener(
+            'scrollend',
+            () => {
+                if (w.__fillGesture !== gesture) return controller.abort();
+                gesture.ended = true;
+            },
+            { capture: true, signal: controller.signal },
+        );
+    });
     const cdp = await page.context().newCDPSession(page);
     try {
         // A touch screen only starts a scroll once the finger has moved past
@@ -204,39 +246,36 @@ async function touchScroll(page: Page, from: { x: number; y: number; h: number }
         const x = Math.round(from.x);
         const start = from.y + travel / 2;
         const steps = 12;
-        const holds = 3;
-        // The whole gesture's span, ending now.
-        const t0 = Date.now() / 1000 - (steps + holds) * TOUCH_FRAME_S - TOUCH_REST_S;
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [{ x, y: Math.round(start) }],
-            timestamp: t0,
-        });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: Math.round(start) }] });
         for (let step = 1; step <= steps; step++) {
             await cdp.send('Input.dispatchTouchEvent', {
                 type: 'touchMove',
                 touchPoints: [{ x, y: Math.round(start - (travel * step) / steps) }],
-                timestamp: t0 + step * TOUCH_FRAME_S,
             });
         }
-        // Rested, then held still for a beat of moves, so the lift carries
-        // no velocity.
-        const rest = t0 + steps * TOUCH_FRAME_S + TOUCH_REST_S;
-        for (let hold = 0; hold < holds; hold++) {
+        // Held still for a beat of moves, so the lift carries no velocity.
+        for (let hold = 0; hold < 3; hold++) {
             await cdp.send('Input.dispatchTouchEvent', {
                 type: 'touchMove',
                 touchPoints: [{ x, y: Math.round(start - travel) }],
-                timestamp: rest + hold * TOUCH_FRAME_S,
             });
         }
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchEnd',
-            touchPoints: [],
-            timestamp: rest + (holds - 1) * TOUCH_FRAME_S,
-        });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } finally {
         await cdp.detach();
     }
+    // The moves' scroll events go out with the next frames, so two frames
+    // first; then a drag that moved nothing (the column already at its end)
+    // has no end to wait for.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.waitForFunction(
+        () => {
+            const gesture = (window as unknown as { __fillGesture?: { scrolled: boolean; ended: boolean } }).__fillGesture;
+            return !gesture || !gesture.scrolled || gesture.ended;
+        },
+        undefined,
+        { timeout: 5_000 },
+    );
 }
 
 /**
@@ -244,21 +283,24 @@ async function touchScroll(page: Page, from: { x: number; y: number; h: number }
  * caught at the window in the capture phase and stopped, so the control does
  * not act. A fault, or null.
  */
-async function reachAndTapLast(page: Page, where: string): Promise<string | null> {
+async function reachAndTapLast(page: Page, where: string, reader = false): Promise<string | null> {
     const name = await page.evaluate(MARK_LAST);
     if (name === null) return null;
+    if (reader) {
+        const left = await page.evaluate(NEAR_READER_END);
+        if (left === null) return `${where}: "${name}" is in no reader of its own`;
+    }
     let place = await page.evaluate(LAST_PLACE);
     for (let drag = 0; !place.inView && drag < 40; drag++) {
         if (!place.column) return `${where}: no column to scroll`;
         if (Math.abs(place.move) < 1) return `${where}: "${name}" is on screen but a tap on it lands elsewhere`;
         await touchScroll(page, place.column, place.move);
-        // The column's scroll lands on the next frame.
-        await page.evaluate(() => new Promise(requestAnimationFrame));
         place = await page.evaluate(LAST_PLACE);
     }
     if (!place.inView) return `${where}: "${name}" never came into view by touch (${Math.round(place.move)}px to go)`;
     // The column has stopped moving: a tap on a scroll still coasting only
-    // stops it, and never clicks (two equal reads a frame apart).
+    // stops it, and never clicks. Each drag already waited for its
+    // scrollend (`touchScroll`); two equal reads a frame apart on top.
     await page.waitForFunction(
         () =>
             new Promise<boolean>(resolve => {
@@ -302,7 +344,7 @@ async function reachAndTapLast(page: Page, where: string): Promise<string | null
 
 /** After a real Tab: focus is in the dialog, ringed, and not under the pinned title. */
 const FOCUS_FAULT = (where: string): string | null => {
-    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+    const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
     const el = document.activeElement as HTMLElement | null;
     if (!pane || !el || !pane.contains(el)) return `${where}: Tab left the dialog (${el?.tagName.toLowerCase() ?? 'nothing'})`;
     const style = getComputedStyle(el);
@@ -347,6 +389,8 @@ async function open(page: Page, frame: Locator, dialog: string): Promise<void> {
         await page.evaluate(() =>
             (window as any).__pmdTestApi.sayStory(['A line long enough to wrap on a phone held upright, to give the box a second row.']),
         );
+    } else if ((ARRANGED as readonly string[]).includes(dialog)) {
+        expect(await page.evaluate(d => (window as any).__pmdTestApi.openAuditDialog(d), dialog), dialog).toBe(true);
     } else {
         await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), dialog);
     }
@@ -392,19 +436,19 @@ test.describe('a phone: every audited dialog fills the screen and keeps every co
             await page.setViewportSize(shape.viewport);
             await setSafeAreaInsets(page, shape.insets);
             expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'a touch screen').toBe(true);
-            const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
+            const frame = page.locator('.cdk-overlay-pane > cdk-dialog-container app-pmd-dialog-frame');
             const faults: string[] = [];
             // Settings first: it is the main menu's own row, and on the
             // upright menu, after a station opened from it through the test
             // hook (a path no player has), a press on the row opened nothing
             // (seen 2026-12-01, a follow-up of the audit, not this rule's).
-            for (const dialog of ['settings', ...STATIONS, 'story']) {
+            for (const dialog of ['settings', ...STATIONS, ...ARRANGED, 'story']) {
                 const where = `${shape.name}, ${dialog}`;
                 await open(page, frame, dialog);
                 const filled = dialog !== 'story';
                 faults.push(...(await page.evaluate(FRAME_FAULTS, { insets: shape.insets, where, filled })));
                 if (filled) {
-                    const tap = await reachAndTapLast(page, where);
+                    const tap = await reachAndTapLast(page, where, dialog === 'wiki');
                     if (tap) faults.push(tap);
                     // Scrolled to the end: the title and the X are still there.
                     faults.push(

@@ -219,7 +219,9 @@ const PAD_VISIT = 'pmdSetOutVisit';
             scroll="none"
             size="full"
             fillBody="rest">
-            <div class="gate-head" pmdDialogHeader>
+            <!-- On a phone's screen this whole strip is the pinned title row
+                 (data-pmd-frame-pin): the heading is inside the strip's track. -->
+            <div class="gate-head" pmdDialogHeader data-pmd-frame-pin>
                 <!-- One line that scrolls, with paging arrows, when it outgrows
                      the pane (a phone), so the title is never cut to an ellipsis. -->
                 <lib-game-scroll-strip class="gate-head-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">

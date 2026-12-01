@@ -38,13 +38,20 @@ export function prefersReducedData(): boolean {
     return (navigator as Navigator & NavigatorWithConnection).connection?.saveData === true;
 }
 
-/** WebGL2, a real context and big-enough textures. Unknown means no. */
-export function webgl2Capable(): boolean {
+/**
+ * WebGL2, a real context and big-enough textures. Unknown means no.
+ *
+ * `read`, when given, is handed the trial context before it is released,
+ * so a caller that also wants something off it (the device report's
+ * renderer string) asks for no second context.
+ */
+export function webgl2Capable(read?: (gl: WebGL2RenderingContext) => void): boolean {
     if (typeof document === 'undefined' || typeof WebGL2RenderingContext === 'undefined') return false;
     try {
         const canvas = document.createElement('canvas');
         const gl = canvas.getContext('webgl2');
         if (!gl) return false;
+        read?.(gl);
         const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
         gl.getExtension('WEBGL_lose_context')?.loseContext();
         return maxTexture >= MIN_TEXTURE_SIZE;

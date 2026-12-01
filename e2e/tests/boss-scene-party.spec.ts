@@ -32,6 +32,16 @@ import EN from '../../public/i18n/en.json';
  *      held with "Waiting for <guest> to finish the scene" and no turn
  *      offered, until the guest finishes.
  *
+ * A third test is the way home (owner report 2026-12-01, Sentry
+ * PMD-ONLINE-J): both players wear a hat, the guest reads the after-battle
+ * scene and goes home while the host is still on its first line, and the
+ * host follows later. Each leaving dungeon is watched until it shuts down
+ * for a live body left on a freed sheet (`watchLiveBodySheets`): the
+ * square's entry used to sweep the sheets of the dungeon it was leaving
+ * while Phaser still stepped it, the hidden ghost of the teammate kept a
+ * frame with no texture, and its hat's rig threw on every frame, so the
+ * dungeon never stopped and the square never finished loading.
+ *
  * Either way both enter the fight in the same phase with the same two Bidoof
  * and no cutscene body, both take a turn (the round advances on both), the
  * host's board clears through the ordered kill path, each gets the
@@ -66,6 +76,8 @@ interface PlayerSpec {
 
 interface Player extends PlayerSpec {
     page: Page;
+    /** Uncaught page errors, for the co-op return test (PMD-ONLINE-J). */
+    errors: string[];
     close(): Promise<void>;
 }
 
@@ -114,6 +126,8 @@ async function bootPlayer(
     await context.route('**/api/auth/current-user', route =>
         json(route, 200, { id: spec.user, email: `${spec.user}@example.test` }));
     const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
     await openApp(page);
     if (!(await assetsReachable(page, DUNGEON_ASSETS))) {
         await context.close();
@@ -121,7 +135,7 @@ async function bootPlayer(
     }
     await playFromMenu(page, { starter: spec.starter });
     await useTurnRelay(page, relay);
-    return { ...spec, page, close: () => context.close() };
+    return { ...spec, page, errors, close: () => context.close() };
 }
 
 async function openPlayTogether(page: Page) {
@@ -402,4 +416,59 @@ test('a host who skips the Bidoof scene holds the fight until the guest has read
     await readUntil(guest.page, { local: 'battle' });
     await expectSameFight(host, guest);
     await endTogether(host, guest);
+});
+
+/** The square is up and taking the walker: what "the square loaded" means here. */
+async function squareReady(page: Page): Promise<void> {
+    await page.waitForFunction(() => {
+        const api = (window as any).__pmdTestApi;
+        return api.currentScene() === 'HubWorldScene' && api.hubStations()?.promptReady === true;
+    });
+}
+
+/** Click Return to town on `player`'s results with its dungeon watched; the square loads and the dungeon kept every sheet. */
+async function goHomeWatched(player: Player): Promise<void> {
+    expect(await player.page.evaluate(() => (window as any).__pmdTestApi.watchLiveBodySheets())).toBe(true);
+    await player.page.locator('app-expedition-results-dialog').getByRole('button', { name: 'Return to town' }).click();
+    await squareReady(player.page);
+    const report = await player.page.evaluate(() => (window as any).__pmdTestApi.liveBodySheetReport());
+    expect(report?.scene).toBe('DungeonScene');
+    expect(report?.shutdown, 'the dungeon being left stopped').toBe(true);
+    expect(report?.dead, `player ${player.user}: no live body in the dungeon being left lost its sheet`).toEqual([]);
+}
+
+test('a party in hats goes home one at a time: each square loads, and each sees the other dressed', async () => {
+    test.slow(); // a boss intro, a fight and an outro on two clients
+    test.skip(!a || !b, 'game asset CDN unreachable here');
+    await standInSquare([a!, b!]);
+    for (const player of [a!, b!]) {
+        expect(await player.page.evaluate(() => (window as any).__pmdTestApi.equipAccessories(['straw-hat']))).toEqual(['straw-hat']);
+        player.errors.length = 0;
+    }
+    const [host, guest] = await enterArenaTogether(a!, b!, 20261201);
+    await Promise.all([readUntil(host.page, { local: 'battle' }), readUntil(guest.page, { local: 'battle' })]);
+    await expectSameFight(host, guest);
+    expect(await host.page.evaluate(() => (window as any).__pmdTestApi.defeatEnemies())).toBe(2);
+
+    // The guest reads the after-battle scene and goes home; the host is
+    // still on its first line, its teammate's ghost hidden behind the scene.
+    await storyBox(host.page).waitFor({ state: 'visible' });
+    await readUntil(guest.page, { local: 'done' });
+    expect((await scene(host.page)).local, 'the host is still in the after-battle scene').toBe('outro');
+    await goHomeWatched(guest);
+    expect(await host.page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
+
+    // The host reads on and follows.
+    await readUntil(host.page, { local: 'done' });
+    await goHomeWatched(host);
+
+    // Both in the square, each drawing the other in their hat.
+    for (const [player, other] of [[host, guest], [guest, host]] as const) {
+        const ghost = await player.page.waitForFunction((species: string) => {
+            const ghosts = (window as any).__pmdTestApi.worldGhosts() as { species: string; accessories?: string[] }[];
+            return ghosts.find(g => g.species === species) ?? false;
+        }, other.starter.species).then(handle => handle.jsonValue() as Promise<{ accessories?: string[] }>);
+        expect(ghost.accessories, `player ${player.user} draws the other player dressed`).toEqual(['straw-hat']);
+    }
+    for (const player of [host, guest]) expect(player.errors, `player ${player.user}: no uncaught page error`).toEqual([]);
 });

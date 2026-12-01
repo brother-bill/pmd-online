@@ -55,6 +55,9 @@ import { provideRunRest } from './core/services/town-ledger/town-records.service
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
+import { deviceReportInterceptor } from './core/services/device-report/device-report.interceptor';
+import { provideDeviceReport } from './core/services/device-report/device-report.providers';
+import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
 import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
 import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
 import { apiBase, apiConfigured, NO_API_BASE, offlineBuildInterceptor } from './shared/lib/http/online-features';
@@ -82,15 +85,21 @@ export const appConfig: ApplicationConfig = {
         // refuses every API request before anything else sees it, and passes
         // everything through in every other build. Then authInterceptor, so
         // its one refresh-and-retry on a 401 passes through the availability
-        // and health interceptors like any request.
+        // and health interceptors like any request. deviceReportInterceptor
+        // after it, so that retry is one more request it may report on.
         provideHttpClient(withInterceptors([
             offlineBuildInterceptor,
             authInterceptor,
+            deviceReportInterceptor,
             apiAvailabilityInterceptor,
             connectionHealthInterceptor,
         ])),
         // The account session: ngx-auth's cookies, same-origin (doc 09 §3).
         providePmdAuth(),
+        // What a signed-in player plays on (X-PMD-Device on a signed-in /pmd
+        // request, deviceReportInterceptor above), and the view it names.
+        provideDeviceReport(),
+        provideDeviceReportView(),
         // The API-down banner's monitor. A build with no server has no API to
         // watch: the config names a base nothing requests, and the monitor
         // never starts (no fetch wrapper, no probe on an `online` event).

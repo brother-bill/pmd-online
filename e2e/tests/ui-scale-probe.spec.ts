@@ -116,8 +116,9 @@ import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
  *   test already holds that corner at 390x844.
  *   Its station dialog opens under an iPhone's simulated safe-area insets
  *   (CDP's `Emulation.setSafeAreaInsetsOverride`) and holds the wrapper's
- *   computed padding to the gutter plus each inset, with the frame inside
- *   it; the desktop's dialog holds the plain 16px gutter (#3749).
+ *   computed padding to each inset and the frame's edges to them (on a
+ *   phone the frame fills the safe area, #2094); the desktop's dialog
+ *   holds the plain 16px gutter (#3749).
  *   In the square it also opens a story box at 360x640, 390x844 and
  *   844x390 (a live resize: the phone context stays a touch one) and holds
  *   it clear of every touch control (`helpers/story-box.ts`). At each of
@@ -1051,24 +1052,25 @@ test.describe('portrait phone, 390x844', () => {
         await expect(options.first()).toBeFocused();
 
         // A fixed-width dialog x the pane zoom used to run 572px into a
-        // 390px screen. The frame's viewport cap keeps all of it on screen.
-        // With an iPhone's insets simulated (the notch over the top, the home
-        // bar under the bottom), the wrapper pads 16px past each and the
-        // frame stays inside that, rather than under them (#3749: the CDK's
-        // runtime popover reset zeroed the padding for every dialog). The
-        // sides are the frame's own 2% margin at this width, so the dialog
-        // keeps the 320 authored px its text size is derived from.
+        // 390px screen; on a phone's screen the frame now FILLS the safe
+        // area instead (PmdDialogFrameComponent, "Filling a phone's screen",
+        // #2094). With an iPhone's insets simulated (the notch over the top,
+        // the home bar under the bottom), the wrapper pads by the safe area
+        // alone, no 16px gutter (#3749 was the CDK's runtime popover reset
+        // zeroing that padding for every dialog: it must still be the
+        // insets), and the frame's edges ARE the insets, so nothing is under
+        // the notch or the home bar and nothing of the game shows round it.
         const INSETS = { top: 47, right: 0, bottom: 34, left: 0 };
         await setSafeAreaInsets(page, INSETS);
         const frame = await openDialogRect(page, 'shop');
         expectOnScreen('the shop dialog', frame, VIEWPORT);
-        const side = VIEWPORT.width * 0.02;
+        await expect(page.locator('app-pmd-dialog-frame'), 'the frame fills a phone screen').toHaveClass(/\bpmd-frame-fill\b/);
         const gutter = await dialogGutter(page);
-        const want = [16 + INSETS.top, side, 16 + INSETS.bottom, side];
+        const want = [INSETS.top, INSETS.right, INSETS.bottom, INSETS.left];
         gutter.padding.forEach((px, i) => expect(px, `wrapper padding [${i}] (top, right, bottom, left)`).toBeCloseTo(want[i], 1));
-        gutter.frame.forEach((px, i) => expect(px, `frame edge [${i}] inside the gutter`).toBeGreaterThanOrEqual(want[i] - 0.5));
-        // Centred: the container's ring clearance spills evenly, not right.
-        expect(Math.abs(gutter.frame[1] - gutter.frame[3])).toBeLessThan(1);
+        gutter.frame.forEach((px, i) =>
+            expect(Math.abs(px - want[i]), `frame edge [${i}] is the safe area's (${px} from the screen edge)`).toBeLessThanOrEqual(0.5),
+        );
         await setSafeAreaInsets(page, { top: 0, right: 0, bottom: 0, left: 0 });
 
         // ─── the dungeon HUD, at the same size ───

@@ -78,6 +78,16 @@ export function languageList(): string {
     return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
+/**
+ * What a signed-in player's game tells the server about the device it runs
+ * on (api-time's `pmd/devices/README.md`, the `X-PMD-Device` report), said
+ * where the page talks about the account. The page is English only.
+ */
+/** api-time's `PMD_DEVICE_RETENTION_DAYS` (`@singularity/contracts`, which this app does not depend on). */
+export const DEVICE_RETENTION_DAYS = 90;
+
+export const DEVICE_NOTE = `When you are signed in, the game also tells the server what you play on: your browser, your operating system, your screen size and your graphics card’s name. They are kept with your account, to help fix problems on the devices players use, and deleted ${DEVICE_RETENTION_DAYS} days after you last play on that device, or with your account.`;
+
 /** The FAQ, plain text: the visible questions and the FAQPage node both read it. */
 export function faqEntries(): { question: string; answer: string }[] {
     return [
@@ -199,6 +209,7 @@ ${languages().map(l => html`<li>${l.english} (<span lang="${l.code}">${l.endonym
 <section aria-labelledby="saving">
 <h2 id="saving">Saving</h2>
 <p>Your game saves in your browser, on the device you play on. No account is needed. An optional account backs your save up and carries it to your other devices.</p>
+<p>${DEVICE_NOTE}</p>
 </section>
 <section aria-labelledby="faq">
 <h2 id="faq">Questions and answers</h2>

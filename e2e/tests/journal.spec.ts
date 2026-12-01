@@ -9,22 +9,15 @@ import { closeDialog } from '../helpers/close-dialog';
  * threshold. Off a phone: the centered panel, at most 1100px wide and 92% of
  * the window tall. On a phone's screen (`UI_DIALOG_FILL_QUERY`, the frame's
  * fill mode, #2094): the frame IS the safe area, and the reader takes the
- * whole screen under the pinned title, every pixel of it in view once the
- * column is scrolled to its end by a real wheel over the title.
+ * whole screen under the pinned title and the edition line, down to the
+ * frame's foot, so the column has nothing to scroll and the reader is the
+ * one scroller (#2099).
  */
 async function expectJournalBounds(journal: Locator): Promise<void> {
     const page = journal.page();
     const fill = await journal.locator('app-pmd-dialog-frame').evaluate(frame => frame.classList.contains('pmd-frame-fill'));
     const phone = await page.evaluate(() => innerWidth <= 500 || innerHeight <= 500);
     expect(fill, 'the frame fills the screen exactly on a phone').toBe(phone);
-    if (fill) {
-        // A real wheel over the pinned title scrolls the column (the edition
-        // line goes under the title), never the reader inside it.
-        const pin = await journal.locator('.frame-title').boundingBox();
-        expect(pin, 'the pinned title has a box').not.toBeNull();
-        await page.mouse.move(pin!.x + pin!.width / 2, pin!.y + pin!.height / 2);
-        await page.mouse.wheel(0, 2000);
-    }
     await expect.poll(() => journal.evaluate(element => {
         const frame = element.querySelector<HTMLElement>('app-pmd-dialog-frame')!;
         const body = frame.querySelector<HTMLElement>('.frame-body')!;
@@ -56,19 +49,19 @@ async function expectJournalBounds(journal: Locator): Promise<void> {
             // The safe area, edge for edge.
             fullFrame = Math.abs(f.left - safe.left) <= 1 && Math.abs(f.top - safe.top) <= 1
                 && Math.abs(f.right - safe.right) <= 1 && Math.abs(f.bottom - safe.bottom) <= 1;
-            // The whole screen under the pinned title (its row and the gap
-            // under it) down to the column's bottom padding, in view.
+            // The screen under the pinned title and the edition line (the
+            // header's rows), down to the column's bottom padding, all of it
+            // the body's, with the column itself unscrollable.
             const column = frame.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column')!;
-            const title = frame.querySelector<HTMLElement>('.frame-title')!;
-            const t = title.getBoundingClientRect();
-            const below = t.bottom + number(getComputedStyle(title).marginBottom);
+            const header = [...frame.querySelectorAll<HTMLElement>('.frame-title, .frame-head > [pmdDialogHeader]')];
+            const below = Math.max(...header.map(el => el.getBoundingClientRect().bottom));
             const columnCss = getComputedStyle(column);
             const end = column.getBoundingClientRect().bottom - number(columnCss.paddingBottom);
             minimumBody = end - below;
-            const atEnd = column.scrollTop + column.clientHeight >= column.scrollHeight - 1;
-            bodyReadable = atEnd && Math.abs(b.top - below) <= 1 && Math.abs(b.bottom - end) <= 1
+            const oneScreen = column.scrollHeight <= column.clientHeight + 1;
+            bodyReadable = oneScreen && b.top >= below - 1 && Math.abs(b.bottom - end) <= 1
                 && b.width >= column.clientWidth - number(columnCss.paddingLeft) - number(columnCss.paddingRight) - 1;
-            regionReadable = r.top >= below - 1 && r.bottom <= end + 1 && r.height >= minimumBody - 1 && r.width > 0;
+            regionReadable = r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.height >= b.height - 1 && r.width > 0;
         } else {
             const verticalBox = number(css.paddingTop) + number(css.paddingBottom)
                 + number(css.borderTopWidth) + number(css.borderBottomWidth);

@@ -83,8 +83,12 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
 }
 
 // The Journal's declared child region owns embedded-reader scrolling.
+// Relative, not static: the reader stays the skip link's containing block,
+// as the fixed page is, so a focused skip link shows at the top of the text
+// it skips instead of at the dialog frame's top, under a phone's pinned
+// title (WCAG 2.4.11).
 :host(.journal-embedded), :host-context([data-pmd-scroll-region]) {
-    position: static;
+    position: relative;
     inset: auto;
     contain: none;
     height: auto;

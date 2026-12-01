@@ -125,6 +125,11 @@ import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import type { RhythmLane } from '../../features/rhythm/config/rhythm.config';
 import { TeamLogDialogComponent } from '../../features/story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { CasinoDialogComponent } from '../../features/town/ui/dialog/casino-dialog/casino-dialog.component';
+import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
+import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
+import { HANDBOOK } from '../../core/services/handbook/handbook';
+import { SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
 import { FloorSyncService } from '../../features/multiplayer/services/floor-sync.service';
 import { DungeonActionService } from '../../features/dungeon/services/dungeon-action.service';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -398,6 +403,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly campRenderer = inject(CampRendererPreferenceService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly worldMap = inject(WorldMapService);
+    private readonly handbook = inject(HANDBOOK);
     private readonly storyDev = inject(StoryDevStateService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
@@ -810,6 +816,8 @@ export class TestApiService implements TestApiHookSink {
 
     /** The running `startCameraTrace`: its frames and how to stop it. */
     private cameraTraceRun: { frames: FollowTraceFrame[]; stop: () => void } | null = null;
+    /** What `watchLiveBodySheets` saw on the scene it watched. */
+    private liveBodySheets: { scene: string; frames: number; dead: string[]; shutdown: boolean } | null = null;
 
     private startCameraTrace(maxFrames: number): boolean {
         this.takeCameraTrace();
@@ -3025,6 +3033,33 @@ export class TestApiService implements TestApiHookSink {
             /** Close every open CDK dialog, as a scene handoff does. */
             closeDialogs: () => this.dialogs.closeAll(),
             /**
+             * Open one of the phone audit's dialogs no station opens (Set Out,
+             * the run results, the café's chef's table, the handbook) with the
+             * component, data and options its owner uses (`audit-dialogs.ts`).
+             * False for a name it does not know.
+             */
+            openAuditDialog: (name: string): boolean => {
+                if (!isAuditDialog(name)) return false;
+                switch (name) {
+                    case 'setout':
+                        void this.worldMap.openGate();
+                        break;
+                    case 'results':
+                        this.dialogs.open(ExpeditionResultsDialogComponent, {
+                            data: SAMPLE_RUN_RESULTS,
+                            ...STORY_DIALOG_BACKDROP,
+                        });
+                        break;
+                    case 'cafe':
+                        this.dialogs.open(RestaurantLobbyDialogComponent, { data: sampleCafeLobbyData('0001') });
+                        break;
+                    case 'wiki':
+                        void this.handbook.openJournal();
+                        break;
+                }
+                return true;
+            },
+            /**
              * Open the road sign's Visit dialog (doc 22 §6) without walking
              * to it, so directory/offline-face e2e is DOM-only.
              */
@@ -5130,6 +5165,46 @@ export class TestApiService implements TestApiHookSink {
                     .map(o => sceneObjectKeys(o).find(k => k.includes(substr)) ?? '')
                     .filter(k => k.includes(substr));
             },
+
+            /**
+             * Watch the CURRENT scene, every `postupdate` until it shuts
+             * down, for a live sprite drawn on a freed sheet: no texture, or
+             * a frame whose texture was destroyed. That is the state a sweep
+             * leaves behind when it frees a sheet under a body its scene
+             * still steps (PMD-ONLINE-J: a teammate's dressed ghost in the
+             * dungeon being left, whose accessory rig then threw every
+             * frame). It catches the state whether or not anything happened
+             * to read it that frame. `liveBodySheetReport()` reads what it
+             * saw, after the scene is gone too.
+             */
+            watchLiveBodySheets: () => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return false;
+                const report = { scene: scene.scene.key, frames: 0, dead: [] as string[], shutdown: false };
+                this.liveBodySheets = report;
+                const check = () => {
+                    report.frames++;
+                    for (const child of scene.children.list) {
+                        // A sprite: what plays an animation off a sheet.
+                        const object = child as unknown as {
+                            scene?: unknown; active?: boolean; anims?: { currentAnim?: { key: string } | null };
+                            texture?: unknown; frame?: { name?: string; texture?: unknown } | null;
+                        };
+                        if (!object.anims || !object.scene || !object.active) continue;
+                        const frame = object.frame;
+                        if (object.texture && frame?.texture) continue;
+                        const name = `${object.anims.currentAnim?.key ?? 'no anim'} (frame ${frame?.name ?? 'none'})`;
+                        if (!report.dead.includes(name)) report.dead.push(name);
+                    }
+                };
+                scene.events.on('postupdate', check);
+                scene.events.once('shutdown', () => {
+                    report.shutdown = true;
+                    scene.events.off('postupdate', check);
+                });
+                return true;
+            },
+            liveBodySheetReport: () => (this.liveBodySheets ? { ...this.liveBodySheets, dead: [...this.liveBodySheets.dead] } : null),
 
             /**
              * The F3 asset gallery (doc 30 §4, ticket A4). `list(kind)` is

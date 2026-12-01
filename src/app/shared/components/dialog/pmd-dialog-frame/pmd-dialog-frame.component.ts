@@ -240,7 +240,13 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   Buy / Sell, the content and the footer go by together. The title, the
  *   frame's own or the heading the dialog projects as a top-level
  *   `[pmdDialogHeader]` child, pins to the column's top; the X is outside
- *   the column on the title's row and never scrolls.
+ *   the column on the title's row and never scrolls. A header child whose
+ *   heading is nested deeper than the frame can see (inside a scroll
+ *   strip's track) names itself the title row with `data-pmd-frame-pin`,
+ *   and that whole row pins (Set Out's strip: the title, List / Map).
+ *   A dialog's own `:host` width does not reach the frame, but it does
+ *   size the pane, so a host that caps its width gives it up in fill mode
+ *   (the handbook's `JournalDialogComponent`).
  * - The column is `appPmdDialogScroll`, so its bar is the custom one, a
  *   focus stop, and the d-pad and arrows scroll it (`DialogService`) like
  *   any body; the body's own region and its auto-scroll stand down.
@@ -249,14 +255,14 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   footer at once. A cursor list (`scroll="none"`) or a workspace
  *   (`size="full"`) windows itself to a definite box, so its body is exactly
  *   the screen under the title: scroll down to it and every row it shows is
- *   on screen, with the footer under it.
- * - A windowed dialog whose footer carries its one action asks for
- *   `fillBody="rest"`: its body takes only what the screen has left under
- *   the title, the header's extras and the footer, so that action is on the
- *   first screen with no scroll (Set Out's Enter on a phone held upright,
- *   2026-12-01: it had moved a footer's height below the screen's edge). The
- *   body never gets less than half the column, so on a screen too short for
- *   that the column scrolls to the footer as it does everywhere else.
+ *   on screen, with the footer under it. A workspace whose action row is
+ *   part of the work (a shelf and the button that unpacks it) says
+ *   `fillBody="rest"` instead: its body takes what the column has left, so
+ *   the whole dialog is one screen, down to a floor it states.
+ *   A workspace that is a scroller of
+ *   its own (`size="full"` with `scroll="child"`, the handbook's reader)
+ *   takes only what is left under the title and the header's extras
+ *   instead, so the column does not scroll at all: one scroller, one bar.
  * - A dialog that is not a panel opts out with `phoneLayout="keep"`: the
  *   story box, which sits at the bottom of the scene it narrates.
  *
@@ -889,18 +895,22 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                register's two rows, the Trade Post's title row) gives up its
                box too, so the row that holds the heading is a row of the
                column, and only that row pins. */
-            :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> * > :is(h1, h2, h3)):not(:has(> :is(h1, h2, h3))) {
+            :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> * > :is(h1, h2, h3)):not(:has(> :is(h1, h2, h3))):not([data-pmd-frame-pin]) {
                 display: contents;
             }
 
             /* The title that stays: the frame's own, or the heading a dialog
                projects as a top-level header child (every closable dialog
                has one, dialog-close-affordance.spec.ts), or the row that
-               holds it. Never a heading that is a reader's only. Bled to the
+               holds it, or a header child that names itself the title row
+               with data-pmd-frame-pin (Set Out's one-line strip, whose
+               heading sits inside a scroll strip's track, too deep for the
+               rules above). Never a heading that is a reader's only. Bled to the
                frame's edges and opaque, so what scrolls goes under it; its
                inline end leaves the X's square. One line is centered on the
                X (1lh is its own line box). */
             :host(.pmd-frame-fill) .frame-title,
+            :host(.pmd-frame-fill) .frame-head ::ng-deep > [data-pmd-frame-pin],
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden),
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden)),
             :host(.pmd-frame-fill)
@@ -961,16 +971,38 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 height: 100%;
             }
 
-            /* fillBody="rest": the windowed body takes what the column has
-               left once the title, the header's extras and the footer are
-               laid out (a flexed size, definite for the body's 100%), so the
-               footer's action is on the first screen. Never under half the
-               column: below that the column scrolls to the footer. */
-            :host(.pmd-frame-fill.fill-body-rest.scroll-none) .frame-body-shell,
-            :host(.pmd-frame-fill.fill-body-rest.size-full) .frame-body-shell {
+            /* fillBody="rest": the windowed body is what the column has
+               LEFT once the pinned title, the header's extras and the
+               footer have their rows, so the whole dialog is one screen
+               and nothing scrolls. Never under its floor, which the
+               consumer states (--pmd-frame-fill-body-min, half the screen
+               under the title by default): below it the column scrolls,
+               as every fill column does. It sits a tile's gap under the
+               header's extras rather than the band's step: a workspace
+               spends its chrome on its own rows (at 844x300 the 4px are
+               what keep Storage's unpack row on the first screen). After
+               the rule above, which it outranks on order. */
+            :host(.pmd-frame-fill.fill-body-rest) .frame-body-shell {
                 flex: 1 1 0;
                 height: auto;
-                min-height: 50%;
+                margin-top: var(--ui-space-2, 4px);
+                min-height: var(--pmd-frame-fill-body-min, calc((100% - var(--pmd-frame-pin-h)) / 2));
+            }
+
+            :host(.pmd-frame-fill.fill-body-rest) .frame-body {
+                height: 100%;
+            }
+
+            /* ...except a workspace that scrolls ITSELF (size="full" with
+               scroll="child": the handbook's reader). It takes what is left
+               under the title and the header's extras, so the column has
+               nothing to scroll and there is one scroller and one bar: two
+               bars side by side at the frame's edge put the reader's under
+               the column's 24px hit column, where no finger could reach it. */
+            :host(.pmd-frame-fill.size-full.scroll-child) .frame-body-shell {
+                flex: 1 1 0;
+                height: auto;
+                min-height: 0;
             }
 
             /* The X never scrolls: it is the frame's, outside the column, on
@@ -1047,13 +1079,15 @@ export class PmdDialogFrameComponent {
      */
     readonly phoneLayout = input<'fill' | 'keep'>('fill');
     /**
-     * In fill mode, how tall a windowed body (`scroll="none"` or
-     * `size="full"`) is. 'screen' (default): the whole screen under the
-     * pinned title, the footer one scroll below it. 'rest': what the screen
-     * has left under the title, the header's extras and the footer, for a
-     * dialog whose footer holds its one action (Set Out's Enter), so the
-     * action is on the first screen. A body that scrolls or owns a child
-     * scroller is its content's height either way.
+     * How tall a windowed body (`scroll="none"` or `size="full"`) is when
+     * the frame fills a phone's screen. 'screen' (default): the screen
+     * under the pinned title, so scrolled down to, every row it shows is on
+     * screen and the footer is under it. 'rest': what the column has left
+     * after the title, the header's extras and the footer, so the dialog is
+     * one screen with its action row in it, never under the floor the
+     * consumer states as `--pmd-frame-fill-body-min` (Kangaskhan Storage,
+     * whose deposit row sits under its shelf: on 'screen' it was 45 px
+     * below the fold at 844x390).
      */
     readonly fillBody = input<'screen' | 'rest'>('screen');
 

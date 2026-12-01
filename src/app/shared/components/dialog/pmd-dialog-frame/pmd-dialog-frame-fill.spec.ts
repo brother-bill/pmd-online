@@ -123,6 +123,17 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(isRegion(body)).toBe(false);
     });
 
+    it('a workspace may take what the column has left (fillBody="rest"), the screen under the title by default', () => {
+        const { fixture, frame } = configure(true, true);
+        fixture.componentInstance.size.set('full');
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('fill-body-rest');
+        fixture.componentInstance.fillBody.set('rest');
+        fixture.detectChanges();
+        expect(frame.classList).toContain('fill-body-rest');
+        expect(frame.classList).toContain('pmd-frame-fill');
+    });
+
     it('never fills outside a dialog (a frame its host lays out)', () => {
         const { frame, column } = configure(false, true);
         expect(frame.classList).not.toContain('pmd-frame-fill');
@@ -137,18 +148,7 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(isRegion(body)).toBe(true);
     });
 
-    it('a windowed body takes the screen under the title unless the dialog asks for the rest (fillBody)', () => {
-        const { fixture, frame } = configure(true, true);
-        fixture.componentInstance.scroll.set('none');
-        fixture.detectChanges();
-        expect(frame.classList).not.toContain('fill-body-rest');
-        fixture.componentInstance.fillBody.set('rest');
-        fixture.detectChanges();
-        expect(frame.classList).toContain('fill-body-rest');
-        expect(frame.classList).toContain('pmd-frame-fill');
-    });
-
-    it('Set Out keeps Enter on the first screen: its body takes the rest', () => {
+    it('Set Out keeps Enter, its one action, on the first screen: its body takes the rest', () => {
         const gate = read('src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts');
         expect(gate).toMatch(/<app-pmd-dialog-frame[^>]*fillBody="rest"/);
     });
@@ -185,18 +185,39 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(FRAME_SOURCE).toMatch(/\.frame-column-shell,\s*\.frame-column\s*\{\s*display:\s*contents;\s*\}/);
         });
 
-        it('fillBody="rest": the windowed body flexes into what is left, never under half the column', () => {
-            const rest = fillRule(':host(.pmd-frame-fill.fill-body-rest.size-full) .frame-body-shell');
-            expect(FRAME_SOURCE).toMatch(
-                /:host\(\.pmd-frame-fill\.fill-body-rest\.scroll-none\) \.frame-body-shell,\s*:host\(\.pmd-frame-fill\.fill-body-rest\.size-full\) \.frame-body-shell\s*\{/,
-            );
+        it('fillBody="rest": the body flexes into what is left, over the windowed rule, down to its floor', () => {
+            const rest = fillRule(':host(.pmd-frame-fill.fill-body-rest) .frame-body-shell');
             expect(rest).toMatch(/flex:\s*1 1 0;/);
             expect(rest).toMatch(/height:\s*auto;/);
-            expect(rest).toMatch(/min-height:\s*50%;/);
-            // After the 'screen' rule it overrides, so it wins on order too.
-            expect(FRAME_SOURCE.indexOf('.fill-body-rest.scroll-none) .frame-body-shell')).toBeGreaterThan(
-                FRAME_SOURCE.indexOf(':host(.pmd-frame-fill.scroll-none) .frame-body-shell'),
+            expect(rest).toMatch(/min-height:\s*var\(--pmd-frame-fill-body-min, calc\(\(100% - var\(--pmd-frame-pin-h\)\) \/ 2\)\);/);
+            // After the windowed body's fixed height, which it outranks on order.
+            expect(FRAME_SOURCE.indexOf(':host(.pmd-frame-fill.fill-body-rest) .frame-body-shell')).toBeGreaterThan(
+                FRAME_SOURCE.indexOf(':host(.pmd-frame-fill.size-full) .frame-body-shell'),
             );
+        });
+
+        it('a header row that names itself the title row pins whole (Set Out\'s strip)', () => {
+            expect(FRAME_SOURCE).toMatch(
+                /:host\(\.pmd-frame-fill\) \.frame-head ::ng-deep > \[data-pmd-frame-pin\],[^{]*\{[^}]*position:\s*sticky;/,
+            );
+            // ...and never gives its box up to the two-level rule.
+            expect(FRAME_SOURCE).toMatch(/:not\(:has\(> :is\(h1, h2, h3\)\)\):not\(\[data-pmd-frame-pin\]\) \{\s*display:\s*contents;/);
+            const setOut = read('src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts');
+            expect(setOut).toMatch(/<div class="gate-head" pmdDialogHeader data-pmd-frame-pin>/);
+        });
+
+        it('a workspace that scrolls itself takes what is left, so the column has nothing to scroll', () => {
+            const shell = fillRule(':host(.pmd-frame-fill.size-full.scroll-child) .frame-body-shell');
+            expect(shell).toMatch(/flex:\s*1 1 0;/);
+            expect(shell).toMatch(/height:\s*auto;/);
+            expect(shell).toMatch(/min-height:\s*0;/);
+            // The handbook is that workspace; its host gives up its width cap
+            // there, and its reader stays the skip link's containing block.
+            const journal = read('src/app/features/wiki/ui/dialog/journal-dialog/journal-dialog.component.ts');
+            expect(journal).toMatch(/<app-pmd-dialog-frame[^>]*scroll="child" size="full">/);
+            expect(journal).toMatch(/:host:has\(> app-pmd-dialog-frame\.pmd-frame-fill\) \{ width: auto; \}/);
+            const wiki = read('src/app/features/wiki/wiki.component.scss');
+            expect(wiki).toMatch(/:host\(\.journal-embedded\), :host-context\(\[data-pmd-scroll-region\]\) \{\s*position:\s*relative;/);
         });
 
         it('styles.scss drops the gutter for the safe area alone, keyed on the mode', () => {
