@@ -45,8 +45,11 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  * emulation cannot be undone on it, see `ui-scale-probe`'s 360x640 test).
  * The three shapes are live resizes of that one page, one test each, so no
  * one test runs past the 90s budget. No CDN is needed: the dialogs open from
- * the main menu through `openHubStation`, Sudowoodo's stock is stubbed as
- * today's (`routeWaresStock`).
+ * the main menu through `openHubStation` and, for the four no station opens
+ * (Set Out, the run results, the café's chef's table, the handbook),
+ * `openAuditDialog`. Sudowoodo's stock is stubbed as today's
+ * (`routeWaresStock`). The handbook opens unscaled (no `.pmd-dialog-pane`),
+ * so the topmost dialog is found by its CDK pane, not by that class.
  */
 
 test.describe.configure({ mode: 'serial' });
