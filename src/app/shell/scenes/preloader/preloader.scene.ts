@@ -12,7 +12,7 @@ import { MusicService } from '../../../core/services/music/music.service';
 import { TitleVideoService } from '../../../core/services/title-video/title-video.service';
 import { UiOverlayAssetLoaderService } from '../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
-import { INTRO_BGM, MENU_BGM, TITLE_BGM } from '../../../shared/config/music-registry';
+import { MENU_BGM, TITLE_BGM } from '../../../shared/config/music-registry';
 import {
     BOOT_BACKGROUND,
     BOOT_GLOW_KEY,
@@ -376,9 +376,14 @@ export class PreloaderScene extends Scene {
             },
             {
                 key: 'title.boot.music',
+                // Not INTRO_BGM: the film carries the intro song in its own
+                // audio track, and nothing ever plays that file. Warming it
+                // cost every first visit a download it never heard and held
+                // the loading bar on its canplaythrough
+                // (docs/launch-readiness.md).
                 run: () =>
                     settleWithin(
-                        Promise.all(this.music.preload([INTRO_BGM, TITLE_BGM, MENU_BGM])).then(
+                        Promise.all(this.music.preload([TITLE_BGM, MENU_BGM])).then(
                             () => undefined,
                         ),
                         BALANCE.titleSequence.bgmReadyCapMs,

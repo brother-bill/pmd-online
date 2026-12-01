@@ -42,6 +42,7 @@ import { phaserRendererInfo } from '../../../shared/lib/rendering/software-rende
 import { graphicsNoticeKeys } from '../../../shared/lib/rendering/graphics-advice';
 import { filmRect } from '../../../shared/lib/video/film-fit';
 import type { FilmRect } from '../../../shared/lib/video/film-fit';
+import { abortMediaFetch } from '../../../shared/lib/video/abort-media-fetch';
 
 /** What the preloader or the intro says this screen should open from. */
 interface TitleData {
@@ -99,6 +100,12 @@ export class TitleScene extends BaseScene {
     private poster?: Phaser.GameObjects.Image;
     private loop?: Phaser.GameObjects.Video;
     private loopPlaying = false;
+    /**
+     * The loop's own `<video>`, kept so leaving can stop its download: Phaser's
+     * destroy takes `src` off and nothing more, which does not end the fetch
+     * (`abortMediaFetch`).
+     */
+    private loopElement: HTMLVideoElement | null = null;
     private bars?: Phaser.GameObjects.Rectangle;
     private stopWatchingPopulation: () => void = () => {};
 
@@ -134,6 +141,7 @@ export class TitleScene extends BaseScene {
         this.poster = undefined;
         this.loop = undefined;
         this.loopPlaying = false;
+        this.loopElement = null;
         this.bars = undefined;
 
         this.drawPicture(camera, still);
@@ -269,6 +277,10 @@ export class TitleScene extends BaseScene {
     override onShutdown(): void {
         this.input.keyboard?.removeAllListeners('keydown');
         this.input.off('pointerdown');
+        // A player who leaves before the loop has come round once would
+        // otherwise go on downloading the rest of it behind the main menu.
+        abortMediaFetch(this.loopElement);
+        this.loopElement = null;
     }
 
     /**
@@ -307,6 +319,7 @@ export class TitleScene extends BaseScene {
         video.setAlpha(0);
         // No audio track, so it may autoplay muted; CORS so WebGL may sample it.
         video.loadURL(this.assets.getAssetUrl(titleScreenVideoPath()), true, 'anonymous');
+        this.loopElement = video.video;
         video.setMute(true);
         // VIDEO_PLAY, not VIDEO_PLAYING: Phaser emits PLAY when the first
         // decoded frame is in the texture (the moment there is something to
