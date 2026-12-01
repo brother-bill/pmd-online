@@ -428,6 +428,39 @@ export const UI_SHORT_SCREEN_QUERY = `(max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}
 export const UI_SHORT_WINDOW_MAX_HEIGHT_PX = 800;
 export const UI_SHORT_WINDOW_QUERY = `(max-height: ${UI_SHORT_WINDOW_MAX_HEIGHT_PX}px)`;
 
+/**
+ * Where a dialog FILLS the screen (owner on an iPhone 13 Pro, 2026-12-01:
+ * "at a certain height level, maybe we should just allow scrolling the
+ * entire contents of the dialog [...] the x button and header title can
+ * remain [...] maybe make them take up the entire screen space too instead
+ * of having padding"). `PmdDialogFrameComponent` reads it (its `fill` mode):
+ * the frame is the whole safe area, with no gutter and no rounded edge, and
+ * only the title and the X stay put while everything else (the money line,
+ * the tab strip, the body, the footer) scrolls as ONE column.
+ *
+ * It is the phone edge itself, `UI_PHONE_LAYOUT_QUERY`: 500px of height (a
+ * phone held sideways) or of width (one held upright). Why that number and
+ * not a new one, measured in the units the floors are written in:
+ *
+ * - The fixed layout stacks a title row, a tab row and a footer row before
+ *   the first row of content, each a finger's `UI_TOUCH_TARGET_PX` (44)
+ *   tall, and the frame's padding and gaps around them (~56 authored px,
+ *   ~73 real px at the 1.3 floor). With three rows of content (132) and the
+ *   gutters (32) plus an iPhone's home indicator (21) that is ~390px, so an
+ *   844x390 phone is already out of room before the text is counted, and a
+ *   player's 2x text size or a wrapped tab strip takes the rest of the
+ *   margin up to ~480-500.
+ * - Every phone sideways is under it (the tallest, 430px), and the smallest
+ *   window `ui-scale.config.spec.ts` treats as a desktop (960x540) and every
+ *   tablet (an iPad mini sideways: 744 tall) are over it, so desktops,
+ *   laptops and tablets keep today's centered panel.
+ * - It is the edge the compact story box, the folded dungeon HUD and the
+ *   short-screen folds already switch on. A second number 20px away would
+ *   leave a band where a dialog folds its prose for a phone but still
+ *   floats in a gutter like a desktop one.
+ */
+export const UI_DIALOG_FILL_QUERY = UI_PHONE_LAYOUT_QUERY;
+
 /** `UI_PHONE_LAYOUT_QUERY` as arithmetic, for code that stages a screen it is not on. */
 export function isPhoneLayout(viewportWidth: number, viewportHeight: number): boolean {
     return viewportHeight <= UI_PHONE_MAX_SHORT_SIDE_PX || viewportWidth <= UI_PHONE_MAX_SHORT_SIDE_PX;
