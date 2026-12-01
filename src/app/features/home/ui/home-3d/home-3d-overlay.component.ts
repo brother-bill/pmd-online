@@ -39,6 +39,14 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
  * the room, and the piece toolbar is clamped inside the room, so the two
  * can never overlap. It closes the editor (`HomeEditorStore.close`), as the
  * 2D editor's Done does, and the editor's close takes this surface down.
+ * On a phone (either sheet) there is no bar (owner 2026-12-01: "completely
+ * remove the header in 3d view"): Done is the docked editor's, the filled
+ * button of its header row, which is the sheet's head and its folded bar.
+ *
+ * Where a sheet cannot hold its head, its tabs and two tiles at the finger
+ * sizes (`VIEW_3D_SHEET_FULL_QUERY`), the open Bag is full screen, and a
+ * piece taken folds it to that header row over the room until the hands are
+ * empty again (`HomeEditorComponent`).
  *
  * "2D view" and the toggle's own binding (J / L3 by default) write the
  * preference back to 2D and take the surface down. That button is the ONE
@@ -327,69 +335,59 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                iPhone 13 Pro: "Landscape view is even more unusable"): the
                docked editor is a SIDE sheet, the right 40% of the surface
                and its full height, and the room keeps the left 60% at full
-               height too. The bar (the title and Done) is the sheet's head:
-               out of the column and over the sheet's top, one line tall
-               (the title ellipsized before Done ever moves), and the palette
-               starts under it (--home3d-editor-top, its height in the
-               island's px: real px over --ui-scale). It stands inside the
-               safe area the full view pads to, and the toolbar's box is the
-               room less the sheet. VIEW_3D_PHONE_SIDE_QUERY is this query
-               (view-3d-phone.spec.ts). The Bag shut, the sheet is its peek
-               at the room's bottom right, as on a desktop. */
+               height too. 40%, not 40cqw: a container unit inside this
+               zoomed surface is the container's UNZOOMED size in WebKit (the
+               same bug as the editor's --ui-box-h, home-editor.component.ts),
+               and a percentage means the room's width in both engines, in
+               every box that reads the inset. VIEW_3D_PHONE_SIDE_QUERY is
+               this query (view-3d-phone.spec.ts). The Bag shut, the sheet is
+               its peek at the room's bottom right, as on a desktop. */
             @media (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
-                .bar {
-                    position: absolute;
-                    top: calc(env(safe-area-inset-top, 0px) * var(--ui-dialog-zoom-inv, 1));
-                    right: calc(env(safe-area-inset-right, 0px) * var(--ui-dialog-zoom-inv, 1));
-                    z-index: 4;
-                    box-sizing: border-box;
-                    width: calc((100% - (env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) * var(--ui-dialog-zoom-inv, 1)) * 0.4);
-                    height: calc(56px * var(--ui-dialog-zoom-inv, 1));
-                    flex-wrap: nowrap;
-                    border-left: 1px solid rgba(255, 255, 255, 0.5);
-                }
-                .title {
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .room.bag-open { --home3d-dock-inset: 40cqw; }
+                .room.bag-open { --home3d-dock-inset: 40%; }
                 .room .editor-dock {
                     --home3d-editor-gutter: 0px;
-                    --home3d-editor-top: calc(56px / var(--ui-scale, 1));
                 }
                 .room.bag-open .editor-dock {
                     --home3d-editor-width: 40%;
                 }
                 .room:not(.bag-open) .editor-dock {
                     --home3d-editor-gutter: 8px;
-                    --home3d-editor-top: 0px;
-                }
-                /* The piece toolbar's box starts under the bar's line, so it
-                   can never stand beside Done or under it, Bag open or shut. */
-                .room > app-home-piece-toolbar {
-                    top: calc(56px * var(--ui-dialog-zoom-inv, 1));
                 }
             }
-            /* About 844x300: a 48 px head with Done at 44 (2.5.5's floor),
-               so the sheet's list keeps a row (the Bag's tiles, home-editor-bag.component.ts). */
-            @media (orientation: landscape) and (max-height: 340px) and (min-width: 601px) {
-                .bar {
-                    height: calc(48px * var(--ui-dialog-zoom-inv, 1));
-                    padding-block: 0;
+            /* Either phone sheet: no bar (owner 2026-12-01: "completely
+               remove the header in 3d view where we have the done button
+               and 'Your home in 3d'"). It was 58 px of a 390x844 screen held
+               upright and the top 56 px of the side sheet. Done is the
+               docked editor's, first after "2D view" in its header row, so
+               it is in the sheet and in the folded bar alike, and keyboard
+               and pad reach it in the sheet's order. The title still names
+               the surface (aria-labelledby reads a node that is not drawn).
+               The same two queries as the sheets (view-3d-phone.spec.ts). */
+            @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+                .bar { display: none; }
+            }
+            /* FULL SCREEN where a sheet has no room to be of use
+               (VIEW_3D_SHEET_FULL_QUERY: a sheet under VIEW_3D_SHEET_NEED_PX
+               for the head, the tabs and two tiles, or any phone on its
+               side; owner 2026-12-01, "we just
+               need this dialog to appear full screen instead"): the open Bag
+               is the whole room box, which is the whole surface inside the
+               safe area now that the bar is gone, with no gutters. Over the
+               view's camera row (its z-index 3) and the piece toolbar. The
+               room is framed at full width behind it, so a folded Bag (a
+               piece taken) shows it whole. view-3d-phone.spec.ts holds this
+               query to the constant. */
+            @media (max-width: 600px) and (max-height: 723px), (orientation: landscape) and (max-height: 430px) and (min-width: 601px) {
+                .room.bag-open { --home3d-dock-inset: 0px; }
+                .room.bag-open .editor-dock {
+                    position: absolute;
+                    inset: 0;
+                    z-index: 5;
+                    --home3d-editor-gutter: 0px;
+                    --home3d-editor-width: 100%;
                 }
-                .done {
-                    --lib-game-btn-min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
-                    min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
-                }
-                .room .editor-dock {
-                    --home3d-editor-top: calc(48px / var(--ui-scale, 1));
-                }
-                .room:not(.bag-open) .editor-dock {
-                    --home3d-editor-top: 0px;
-                }
-                .room > app-home-piece-toolbar {
-                    top: calc(48px * var(--ui-dialog-zoom-inv, 1));
+                .room.bag-open > app-home-piece-toolbar {
+                    bottom: 0;
                 }
             }
             .room-status {

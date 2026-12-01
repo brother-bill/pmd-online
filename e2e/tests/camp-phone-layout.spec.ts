@@ -24,10 +24,16 @@ import { waitForPlayerControl } from '../helpers/walk';
  * - the chat, opened by touch, has a usable height: on its side it is the
  *   side panel, the safe area's full height, its transcript at least
  *   `MIN_LOG_PX` tall, on top where it stands;
- * - decorating in 3D on its side, the browser is the side sheet (about 40%
- *   of the width, the full height), clear of the notch, and the Controls
- *   dialog it opens stands over the sheet, the bar and the toolbar, fits the
- *   screen, and closes by touch and by Escape with focus back on Controls;
+ * - decorating in 3D (owner 2026-12-01), at each screen and at Safari's
+ *   390x664 upright: no header bar; the sheet inside the safe area, the
+ *   bottom half at 390x844 and full screen everywhere else; Done, the tabs
+ *   and two whole tiles in it, on top and a finger's; a tile taken by touch
+ *   folds it to a bar over the room, Enter puts the piece down and it comes
+ *   back on the same tab and page; Tab reaches Done, ringed; the Controls
+ *   dialog stands on top, fits the screen, and closes by touch and by Escape
+ *   with focus back on Controls;
+ * - the 3D camp's icon row is a carousel of two between 44 px arrows, slid
+ *   by a tap and by Tab, at rest at once with reduced motion;
  * - decorating in 2D on its side, the browser is the side sheet too, and the
  *   deck's R and face buttons step aside for it;
  * - decorating in 2D held upright (ticket 5245), the browser is a sheet in
@@ -45,9 +51,12 @@ import { waitForPlayerControl } from '../helpers/walk';
  * (`touch-deck-yield.service.spec.ts`) and the stacking scale
  * (`ui-scale.config.spec.ts`); the upright 2D sheet's gate and sizes
  * (`home-editor.component.spec.ts`) and storage's short layout
- * (`storage-dialog.component.spec.ts`, `item-tile-fit.spec.ts`). Four
- * pictures: landscape idle, landscape decorating, upright 2D decorating and
- * storage at 844x390.
+ * (`storage-dialog.component.spec.ts`, `item-tile-fit.spec.ts`); the full
+ * screen query and the 3D sheet's rules (`view-3d-phone.spec.ts`,
+ * `home-3d-overlay.component.spec.ts`) and the carousel's numbers
+ * (`view-3d-camera-tools.component.spec.ts`). Five pictures: landscape idle,
+ * upright 3D decorating in Safari's 390x664, the folded bar at 844x300,
+ * upright 2D decorating and storage at 844x390.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -89,6 +98,11 @@ function readHud(page: Page): Promise<Box[]> {
             for (let n: Element | null = el; n; n = n.parentElement) {
                 const cs = getComputedStyle(n);
                 if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return null;
+                // Scrolled out of a clipping box (the 3D row's carousel): not on screen.
+                if (n !== el && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) {
+                    const c = n.getBoundingClientRect();
+                    if (r.right <= c.left + 1 || r.left >= c.right - 1 || r.bottom <= c.top + 1 || r.top >= c.bottom - 1) return null;
+                }
             }
             return r;
         };
@@ -293,47 +307,206 @@ async function decorateTheCabin(page: Page, cdp: CDPSession, view: '2d' | '3d'):
     }
 }
 
-test('decorating on its side: the browser is a side sheet clear of the notch, and its Controls dialog stands on top', async ({ game }, testInfo) => {
+/**
+ * Safari on an iPhone 13 Pro held upright with its bars showing (owner
+ * 2026-12-01): the page is 390x664, which is what `dvh` measures there, and
+ * the bars cover the status bar and the home indicator. A page with no bars
+ * (`UPRIGHT`, 390x844) is not what the owner's phone draws, which is why the
+ * cut-off sheet passed here and failed in their hand.
+ */
+const SAFARI_UPRIGHT: Shape = { name: '390x664 upright, Safari\'s bars', width: 390, height: 664, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
+
+/** The docked sheet, what is on top in it, and the room behind it, in one read. */
+function readSheet(page: Page) {
+    return page.evaluate(() => {
+        const overlay = document.querySelector('app-home-3d-overlay')!;
+        const rect = (el: Element | null) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, w: r.width, h: r.height };
+        };
+        const frame = overlay.querySelector('app-home-editor .palette-frame')!;
+        const f = frame.getBoundingClientRect();
+        const name = (el: Element) => (el.getAttribute('aria-label') || (el as HTMLElement).innerText || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+        // On top where it is drawn: the middle of its box hits it (no chat
+        // bubble, notch strip or camera row over it), and it is wholly in the frame.
+        const onTop = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return !!hit && (hit === el || el.contains(hit));
+        };
+        const inFrame = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return r.height > 0 && r.left >= f.left - 0.5 && r.right <= f.right + 0.5 && r.top >= f.top - 0.5 && r.bottom <= f.bottom + 0.5;
+        };
+        const read = (el: Element) => ({ name: name(el), box: rect(el)!, onTop: onTop(el), inFrame: inFrame(el) });
+        const bar = overlay.querySelector('.bar')!;
+        return {
+            frame: rect(frame)!,
+            shut: frame.classList.contains('bag-shut'),
+            barShown: getComputedStyle(bar).display !== 'none' && bar.getBoundingClientRect().height > 0,
+            done: [...frame.querySelectorAll('.header-row .action.done')].map(read),
+            tabs: [...frame.querySelectorAll('[role="tab"]')].map(read),
+            tiles: [...frame.querySelectorAll('.row-button')].map(read),
+            page: frame.querySelector('app-pmd-cursor-rail')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+            selectedTab: frame.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() ?? '',
+            canvas: rect(overlay.querySelector('.room canvas')),
+            canvasOnTop: (() => {
+                const c = overlay.querySelector('.room canvas');
+                if (!c) return false;
+                const r = c.getBoundingClientRect();
+                return document.elementFromPoint(r.x + r.width / 2, r.y + r.height * 0.3) === c;
+            })(),
+        };
+    });
+}
+
+/**
+ * Decorating in 3D on a phone (owner 2026-12-01, an iPhone 13 Pro, live
+ * 2026.12.01): "in 3d view, the bottom half dialog cuts off and I can only
+ * see half the furniture/sets/wall&floor buttons", on its side "the edit
+ * dialog is under the chat bubble icon, and there is not enough space to see
+ * things in the pages", and the layout asked for: no header bar in 3D (Done
+ * moves to the sheet), and the sheet full screen where it has no room,
+ * folding to a bar while a piece is placed and coming back where it was.
+ *
+ * At each screen: no bar; the sheet inside the safe area, the bottom half on
+ * a page as tall as 390x844 and full screen everywhere else
+ * (`VIEW_3D_SHEET_FULL_QUERY`); Done, the three tabs and at least two whole
+ * tiles in it, each on top where it is drawn and a finger's; no two controls
+ * on each other. Then, by touch and by keys, the fold: a tile taken folds
+ * the sheet to its header row over the room, Done still in it; Enter puts
+ * the piece down and the sheet comes back on the same tab and page; Tab
+ * reaches Done with its ring showing; the Controls dialog stands on top.
+ *
+ * The cut-off was WebKit's: a container unit inside the zoomed island is
+ * the container's unzoomed size there, so the sheet's max-height came out at
+ * 152 of 422 px. Chromium resolves it as the spec says, which is why this
+ * file passed; the island has no container unit left
+ * (`home-3d-overlay.component.spec.ts` fails one), and these reads are the
+ * same numbers WebKit drew on 2026-12-01.
+ */
+test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or full screen, folding for a piece and coming back', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets(['objects/Chair_Wood.None.png']);
     const restore = page.viewportSize();
     const cdp = await page.context().newCDPSession(page);
     try {
         await phoneAtCamp(page, cdp);
-        await page.evaluate(() => (window as any).__pmdTestApi.addToBag('chair_wood', 1));
-        await setShape(page, cdp, SIDEWAYS[0]);
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            for (const id of ['chair_wood', 'table', 'bed', 'bookshelf', 'lamp', 'crate']) await api.addToBag(id, 1);
+        });
+        await setShape(page, cdp, UPRIGHT);
         await decorateTheCabin(page, cdp, '3d');
         const overlay = page.locator('app-home-3d-overlay');
-        const tile = overlay.getByRole('button', { name: /^Wooden Chair,/ });
-        for (const shape of SIDEWAYS) {
+        const frame = overlay.locator('app-home-editor .palette-frame');
+        // A finger's tap on the room's line, which is no control: the device is touch from here.
+        await tap(cdp, frame.locator('.status'));
+        for (const shape of [UPRIGHT, SAFARI_UPRIGHT, ...SIDEWAYS]) {
             await setShape(page, cdp, shape);
-            await expect(tile).toBeVisible();
-            const read = await page.evaluate(() => {
-                const rect = (sel: string) => { const r = document.querySelector(sel)!.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
-                const buttons = [...document.querySelectorAll('app-home-3d-overlay button')]
-                    .map(el => ({ el, r: el.getBoundingClientRect() }))
-                    .filter(({ r }) => r.width > 0 && r.height > 0)
-                    .map(({ el, r }) => ({ name: (el.getAttribute('aria-label') || (el as HTMLElement).innerText).trim().replace(/\s+/g, ' ').slice(0, 30), x: r.x, y: r.y, w: r.width, h: r.height }));
-                return { sheet: rect('app-home-3d-overlay app-home-editor .palette-frame'), bar: rect('app-home-3d-overlay .bar'), tools: rect('app-home-3d-overlay app-view-3d-camera-tools'), buttons };
-            });
+            await settled(page);
             const { insets, width, height } = shape;
+            let read = await readSheet(page);
+            // Settled: two equal reads of the frame.
+            await expect.poll(async () => {
+                const before = JSON.stringify(read.frame);
+                read = await readSheet(page);
+                return JSON.stringify(read.frame) === before && read.tiles.length > 0;
+            }, { message: `the sheet settles at ${shape.name}` }).toBe(true);
+            const f = read.frame;
+            testInfo.annotations.push({ type: 'sheet', description: `${shape.name}: frame ${f.w.toFixed(0)}x${f.h.toFixed(0)} at y ${f.y.toFixed(0)}, ${read.tiles.filter(t => t.inFrame).length} whole tiles, bar ${read.barShown ? 'shown' : 'none'}` });
+            expect(read.barShown, `no header bar at ${shape.name}`).toBe(false);
+            // Inside the safe area, and down to its bottom.
+            expect(f.x, `the sheet's left at ${shape.name}`).toBeGreaterThanOrEqual(insets.left - 0.5);
+            expect(f.x + f.w, `the sheet's right at ${shape.name}`).toBeLessThanOrEqual(width - insets.right + 0.5);
+            expect(f.y, `the sheet's top at ${shape.name}`).toBeGreaterThanOrEqual(insets.top - 0.5);
+            expect(f.y + f.h, `the sheet runs to the safe bottom at ${shape.name}`).toBeGreaterThanOrEqual(height - insets.bottom - 1);
+            expect(f.y + f.h).toBeLessThanOrEqual(height - insets.bottom + 0.5);
             const safeW = width - insets.left - insets.right;
-            const share = read.sheet.w / safeW;
-            expect(share, `the side sheet is ${Math.round(share * 100)}% of the safe width at ${shape.name}`).toBeGreaterThanOrEqual(0.38);
-            expect(share).toBeLessThanOrEqual(0.42);
-            // Full height: from under its head (the bar) to the safe area's bottom.
-            expect(read.sheet.y, `the sheet starts under the bar at ${shape.name}`).toBeGreaterThanOrEqual(read.bar.y + read.bar.h - 1);
-            expect(read.sheet.y + read.sheet.h, `the sheet runs to the safe bottom at ${shape.name}`).toBeGreaterThanOrEqual(height - insets.bottom - 2);
-            expect(read.bar.y + read.bar.h + read.sheet.h, `bar and sheet are the full height at ${shape.name}`).toBeGreaterThanOrEqual(height - insets.top - insets.bottom - 2);
-            // Every button of the surface inside the safe area, none on another, each a finger's.
-            const surface = read.buttons.map(b => ({ ...b, name: `the surface's "${b.name}"` }));
-            expect(faults(surface, shape), `the decorating surface at ${shape.name}`).toEqual([]);
-            // The toolbar is the room's: left of the sheet.
-            expect(read.tools.x + read.tools.w, `the camera row is clear of the sheet at ${shape.name}`).toBeLessThanOrEqual(read.sheet.x + 0.5);
-            if (shape === SIDEWAYS[0]) await testInfo.attach('landscape-decorating', { body: await page.screenshot(), contentType: 'image/png' });
+            const safeH = height - insets.top - insets.bottom;
+            if (shape === UPRIGHT) {
+                // Room for a sheet: the bottom half, full width, the room above it.
+                expect(f.h / height, `the sheet's share of the height at ${shape.name}`).toBeGreaterThanOrEqual(0.45);
+                expect(f.h / height).toBeLessThanOrEqual(0.55);
+                expect(read.canvas!.y + read.canvas!.h, 'the room is above the sheet').toBeLessThanOrEqual(f.y + 1);
+            } else {
+                // No room for one: the whole safe area, no gutters.
+                expect(f.w, `full width at ${shape.name}`).toBeGreaterThanOrEqual(safeW - 1);
+                expect(f.h, `full height at ${shape.name}`).toBeGreaterThanOrEqual(safeH - 1);
+            }
+            // Done, the tabs and the tiles: in the sheet, on top, a finger's.
+            expect(read.done.length, `Done is in the sheet at ${shape.name}`).toBe(1);
+            expect(read.tabs.map(t => t.name)).toEqual(['Furniture', 'Sets', 'Wall & floor']);
+            for (const el of [...read.done, ...read.tabs]) {
+                expect(el.inFrame && el.onTop, `"${el.name}" is whole and on top at ${shape.name}`).toBe(true);
+                expect(Math.min(el.box.w, el.box.h), `"${el.name}" is a finger's at ${shape.name}`).toBeGreaterThanOrEqual(44 - 0.5);
+            }
+            const whole = read.tiles.filter(t => t.inFrame);
+            expect(whole.length, `whole tiles in the list at ${shape.name}`).toBeGreaterThanOrEqual(2);
+            for (const t of whole) {
+                expect(t.onTop, `the tile "${t.name}" is on top at ${shape.name}`).toBe(true);
+                expect(t.box.h, `the tile "${t.name}" is a finger's at ${shape.name}`).toBeGreaterThanOrEqual(44 - 0.5);
+            }
+            const surface = await readSurface(page, 'app-home-3d-overlay .palette-frame');
+            expect(faults(surface.controls, shape), `the sheet's controls at ${shape.name}`).toEqual([]);
+            if (shape === SAFARI_UPRIGHT) await testInfo.attach('upright-decorating-3d-safari', { body: await page.screenshot(), contentType: 'image/png' });
         }
 
-        // A dialog opened from decorate stands over the sheet, the bar and the toolbar.
+        // ── The fold, by touch, then the return, by keys: Safari upright and the shortest screen.
+        for (const shape of [SAFARI_UPRIGHT, SIDEWAYS[2]]) {
+            await setShape(page, cdp, shape);
+            await settled(page);
+            const furniture = frame.getByRole('tab', { name: 'Furniture' });
+            await tap(cdp, furniture);
+            await expect(furniture).toHaveAttribute('aria-selected', 'true');
+            // Page on by touch when there is a page on with two tiles or more:
+            // the placed piece's row goes (its last copy), and the cursor must
+            // still have a row on that page to come back to.
+            const p0 = (await readSheet(page)).page;
+            const next = frame.getByRole('button', { name: 'Next page' });
+            if ((await next.count()) > 0 && (await next.isEnabled())) {
+                await tap(cdp, next);
+                await expect.poll(async () => (await readSheet(page)).page, { message: `paged on at ${shape.name}` }).not.toBe(p0);
+                if ((await readSheet(page)).tiles.filter(t => t.inFrame).length < 2) {
+                    await tap(cdp, frame.getByRole('button', { name: 'Previous page' }));
+                    await expect.poll(async () => (await readSheet(page)).page).toBe(p0);
+                }
+            }
+            const onPage = (await readSheet(page)).page.match(/Page \d+/)?.[0] ?? '';
+            const tile = frame.locator('.row-button').first();
+            await tap(cdp, tile);
+            await expect(frame).toHaveClass(/bag-shut/);
+            const folded = await readSheet(page);
+            // A bar over the room: its header row, Done in it, the room on top above it.
+            expect(folded.frame.h, `the folded sheet is a bar at ${shape.name}`).toBeLessThanOrEqual(130);
+            expect(folded.done.length && folded.done[0].onTop, `Done is in the folded bar at ${shape.name}`).toBeTruthy();
+            expect(folded.canvasOnTop, `the room shows above the bar at ${shape.name}`).toBe(true);
+            expect(folded.frame.y + folded.frame.h).toBeLessThanOrEqual(shape.height - shape.insets.bottom + 0.5);
+            if (shape === SIDEWAYS[2]) await testInfo.attach('folded-844x300', { body: await page.screenshot(), contentType: 'image/png' });
+            // Put it down where the cursor stands, by the editor's key.
+            await overlay.locator('.room canvas').focus();
+            await page.keyboard.press('Enter');
+            await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held), { message: `the piece is down at ${shape.name}` }).toBeNull();
+            await expect(frame).not.toHaveClass(/bag-shut/);
+            const back = await readSheet(page);
+            expect(back.selectedTab, `back on the same tab at ${shape.name}`).toBe('Furniture');
+            expect(back.page, `back on the same page at ${shape.name}`).toContain(onPage);
+            await expect(frame.locator('.row-button:focus')).toHaveCount(1);
+        }
+
+        // ── Done by keys: Tab from the tabs reaches it, ringed and on screen.
+        await frame.getByRole('tab', { name: 'Furniture' }).focus();
+        let reached = false;
+        for (let i = 0; i < 16 && !reached; i++) {
+            await page.keyboard.press('Shift+Tab');
+            reached = await page.evaluate(() => !!document.activeElement?.matches('app-home-3d-overlay .header-row .action.done'));
+        }
+        expect(reached, 'Tab reaches Done').toBe(true);
+        const at = await focusShown(page, 'app-home-3d-overlay .palette-frame');
+        expect(at.onScreen && at.ringed, `Done's focus ("${at.name}") is on screen and ringed`).toBe(true);
+
+        // ── A dialog opened from decorate stands over the full-screen sheet, fits, and gives focus back.
         const controls = overlay.getByRole('button', { name: /Controls/ });
         for (const shape of [SIDEWAYS[0], SIDEWAYS[2]]) {
             await setShape(page, cdp, shape);
@@ -343,45 +516,29 @@ test('decorating on its side: the browser is a side sheet clear of the notch, an
             const top = await page.evaluate(() => {
                 const pane = [...document.querySelectorAll('.cdk-overlay-pane')].at(-1)!;
                 const r = pane.getBoundingClientRect();
-                const at = (sel: string) => {
-                    const el = document.querySelector(sel)!;
-                    const b = el.getBoundingClientRect();
-                    const hit = document.elementFromPoint(Math.min(innerWidth - 1, b.x + b.width / 2), Math.min(innerHeight - 1, b.y + b.height / 2));
-                    return !!hit && pane.contains(hit);
-                };
+                const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
                 const z = (el: Element) => Number(getComputedStyle(el).zIndex) || 0;
                 return {
                     pane: { x: r.x, y: r.y, w: r.width, h: r.height },
-                    overSheet: at('app-home-3d-overlay app-home-editor .palette-frame'),
-                    overBar: at('app-home-3d-overlay .bar .done'),
+                    onTop: !!hit && pane.contains(hit),
                     container: z(document.querySelector('.cdk-overlay-container')!),
                     fullView: z(document.querySelector('app-full-view')!),
                 };
             });
             const { insets, width, height } = shape;
-            // Over the surface wherever they meet, by the one scale (CDK's 1000 over --pmd-z-full-view).
             expect(top.container, 'dialogs stack over the full view').toBeGreaterThan(top.fullView);
-            expect(top.overSheet || top.pane.x > width / 2 + 1, `the dialog is over the sheet at ${shape.name}`).toBe(true);
-            if (top.pane.y < 60) expect(top.overBar, `the dialog is over Done at ${shape.name}`).toBe(true);
-            // It fits the screen inside the safe area, and scrolls inside rather than running off.
+            expect(top.onTop, `the dialog is on top at ${shape.name}`).toBe(true);
             expect(top.pane.x, `the dialog's left at ${shape.name}`).toBeGreaterThanOrEqual(insets.left - 0.5);
             expect(top.pane.x + top.pane.w, `the dialog's right at ${shape.name}`).toBeLessThanOrEqual(width - insets.right + 0.5);
             expect(top.pane.y + top.pane.h, `the dialog's bottom at ${shape.name}`).toBeLessThanOrEqual(height - insets.bottom + 0.5);
-            // Closed by touch once, by Escape the other time; focus goes back to Controls.
             if (shape === SIDEWAYS[0]) {
                 const close = dialog.getByRole('button', { name: 'Close', exact: true });
                 await expect(close).toBeVisible();
-                // Read once the dialog has finished opening: its box is scaled
-                // while it comes in (43.4 px of 44 on a busy frame, 2026-12-01).
-                await expect
-                    .poll(
-                        async () => {
-                            const box = await close.boundingBox();
-                            return box ? Math.min(box.width, box.height) : 0;
-                        },
-                        { message: 'the dialog\'s Close is a finger\'s', timeout: 5_000 },
-                    )
-                    .toBeGreaterThanOrEqual(44 - 0.5);
+                // Read once the dialog has finished opening: its box is scaled while it comes in.
+                await expect.poll(async () => {
+                    const box = await close.boundingBox();
+                    return box ? Math.min(box.width, box.height) : 0;
+                }, { message: 'the dialog\'s Close is a finger\'s', timeout: 5_000 }).toBeGreaterThanOrEqual(44 - 0.5);
                 await tap(cdp, close);
             } else {
                 await page.keyboard.press('Escape');
@@ -390,6 +547,105 @@ test('decorating on its side: the browser is a side sheet clear of the notch, an
             await expect(controls).toBeFocused();
         }
     } finally {
+        await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close()).catch(() => undefined);
+        await phoneOff(page, cdp, restore);
+    }
+});
+
+/**
+ * The 3D camp's icon row on a phone (owner 2026-12-01: "showing 6 icons
+ * horizontally blocks a lot of the top of the screen, maybe we should only
+ * allow 2 at a time with scrolling/arrows to slide between"): two icons at
+ * a time between two 44 px arrows, slid by a tap on an arrow and by Tab, the
+ * focused icon always whole in view and ringed, and with reduced motion a
+ * slide lands at once. The HUD around it is still clear of itself and the
+ * notch. The numbers are `view-3d-camera-tools.component.spec.ts`'s.
+ */
+test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and by keys', async ({ game }) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    const restore = page.viewportSize();
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await setShape(page, cdp, UPRIGHT);
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            api.pickTerrain('forest');
+            api.home3dOverlay.enable();
+            await api.setHomeTier(1);
+            await api.openPlot();
+        });
+        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && !!(window as any).__pmdTestApi.playerPos(), undefined, { timeout: 60_000 });
+        await waitForPlayerControl(page);
+        // The camp in 3D, by the dock's own button, as a player asks for it.
+        await tap(cdp, page.locator('app-hud-dock').getByRole('button', { name: '3D view (preview)', exact: true }));
+        const row = page.locator('app-camp-3d-walk-host app-view-3d-camera-tools');
+        await expect(row).toBeVisible({ timeout: 30_000 });
+        await page.waitForFunction(() => ((window as any).__pmdTestApi.camp3d?.state()?.frames ?? 0) > 1, undefined, { timeout: 30_000 });
+        const readRow = () => row.evaluate(host => {
+            const vp = host.querySelector('.lib-game-scroll-strip__viewport')!;
+            const v = vp.getBoundingClientRect();
+            const box = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+            const tools = [...host.querySelectorAll<HTMLElement>('button[data-command]')];
+            return {
+                row: box(host),
+                scroll: vp.scrollLeft,
+                arrows: [...host.querySelectorAll('.lib-game-scroll-strip__arrow')].filter(a => !(a as HTMLElement).hidden).map(box),
+                shown: tools.filter(t => { const r = t.getBoundingClientRect(); return r.left >= v.left - 0.5 && r.right <= v.right + 0.5; }).map(t => t.dataset['command']!),
+                count: tools.length,
+            };
+        });
+        for (const shape of [UPRIGHT, SIDEWAYS[0], SIDEWAYS[2]]) {
+            await setShape(page, cdp, shape);
+            const boxes = await settled(page);
+            await page.evaluate(() => document.querySelector('app-camp-3d-walk-host .lib-game-scroll-strip__viewport')!.scrollLeft = 0);
+            await expect.poll(async () => (await readRow()).shown.length, { message: `two icons show at ${shape.name}` }).toBe(2);
+            const before = await readRow();
+            expect(before.count, 'the camp has more icons than the two it shows').toBeGreaterThan(2);
+            expect(before.row.w, `the row is the carousel's width at ${shape.name}`).toBeLessThanOrEqual(196 + 1);
+            expect(before.arrows.length, `two arrows at ${shape.name}`).toBe(2);
+            for (const a of before.arrows) expect(Math.min(a.w, a.h), `an arrow is a finger's at ${shape.name}`).toBeGreaterThanOrEqual(44 - 0.5);
+            // The HUD with the carousel in it: clear of itself and the notch, every target 44 px.
+            expect(faults(boxes, shape), `the camp's 3D HUD at ${shape.name}`).toEqual([]);
+            // A tap on the forward arrow slides on: two other icons show.
+            await tap(cdp, row.locator('[data-lib-scroll-strip-next]'));
+            await expect.poll(async () => {
+                const now = await readRow();
+                return now.shown.length === 2 && now.shown[0] !== before.shown[0];
+            }, { message: `the arrow slides the row at ${shape.name}` }).toBe(true);
+        }
+        // Keys: Tab walks the icons, each one whole in view and ringed when it has focus.
+        await row.locator('button[data-command]').first().focus();
+        const count = (await readRow()).count;
+        for (let i = 0; i < count; i++) {
+            const at = await row.evaluate(host => {
+                const el = document.activeElement as HTMLElement;
+                const v = host.querySelector('.lib-game-scroll-strip__viewport')!.getBoundingClientRect();
+                const r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                return {
+                    command: el.dataset['command'] ?? '',
+                    whole: r.left >= v.left - 0.5 && r.right <= v.right + 0.5,
+                    ringed: (cs.outlineStyle !== 'none' && Number.parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none',
+                };
+            });
+            expect(at.command, `Tab ${i} is on an icon`).not.toBe('');
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open), 'Tab on the row walks it, never opening the menu').toBe(false);
+            expect(at.whole && at.ringed, `the focused "${at.command}" is whole in view and ringed`).toBe(true);
+            if (i < count - 1) await page.keyboard.press('Tab');
+        }
+        // Reduced motion: a slide lands at once, no animation between.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.evaluate(() => document.querySelector('app-camp-3d-walk-host .lib-game-scroll-strip__viewport')!.scrollLeft = 0);
+        await expect.poll(async () => (await readRow()).scroll).toBe(0);
+        await tap(cdp, row.locator('[data-lib-scroll-strip-next]'));
+        const landed = (await readRow()).scroll;
+        expect(landed, 'the row slid').toBeGreaterThan(0);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        expect((await readRow()).scroll, 'and was already at rest').toBe(landed);
+    } finally {
+        await page.emulateMedia({ reducedMotion: null }).catch(() => undefined);
         await phoneOff(page, cdp, restore);
     }
 });
