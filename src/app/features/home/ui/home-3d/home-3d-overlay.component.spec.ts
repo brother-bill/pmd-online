@@ -21,7 +21,7 @@ import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { enText } from '../../../../../testing/en-pack';
 import { ManualTimer } from '../../../../../testing/fakes/manual-timer';
 import type { PlotFacts, PlotSceneSource } from '../../services/camp-3d-walk.service';
-import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_SIDE_QUERY, VIEW_3D_PHONE_SIDE_SHARE } from '../../services/view-3d-phone.service';
+import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_SIDE_QUERY, VIEW_3D_PHONE_SIDE_SHARE, VIEW_3D_PHONE_WIDTH_QUERY, VIEW_3D_SHEET_FULL_QUERY } from '../../services/view-3d-phone.service';
 
 /**
  * The home in 3D, full view (ticket #1583, step 2): the 3D half of the
@@ -640,23 +640,42 @@ describe('The home in 3D — full view', () => {
             return source.slice(at, source.indexOf('\n            }', at));
         };
 
-        it('is 40% of the surface, its full height under the bar, flush with the safe area', () => {
+        it('is 40% of the surface at its full height, flush with the safe area', () => {
             const css = sideBlock(overlay);
             const share = `${VIEW_3D_PHONE_SIDE_SHARE * 100}%`;
             expect(css).toMatch(new RegExp(`\\.room\\.bag-open \\.editor-dock \\{[^}]*--home3d-editor-width: ${share};`));
-            // The room frames in the rest, and the piece toolbar's box is the rest.
-            expect(css).toContain(`.room.bag-open { --home3d-dock-inset: ${VIEW_3D_PHONE_SIDE_SHARE * 100}cqw; }`);
-            expect(css).toMatch(/\.room \.editor-dock \{[^}]*--home3d-editor-gutter: 0px;[^}]*--home3d-editor-top: calc\(56px \/ var\(--ui-scale, 1\)\);/);
-            // The bar is the sheet's head: out of the column, over the sheet, 56 real px, one line.
-            expect(css).toMatch(/\.bar \{[^}]*position: absolute;[^}]*height: calc\(56px \* var\(--ui-dialog-zoom-inv, 1\)\);[^}]*flex-wrap: nowrap;/);
-            expect(css).toMatch(/\.bar \{[^}]*\* 0\.4\);/);
-            expect(css).toMatch(/\.bar \{[^}]*right: calc\(env\(safe-area-inset-right, 0px\) \* var\(--ui-dialog-zoom-inv, 1\)\);/);
-            expect(css).toMatch(/\.title \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
-            // The palette starts under the bar.
-            expect(editor).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*top: calc\(var\(--home3d-editor-gutter, 16px\) \+ var\(--home3d-editor-top, 0px\)\);/);
+            // The room frames in the rest, and the piece toolbar's box is the
+            // rest: a percentage, never cqw, which WebKit resolves unzoomed.
+            expect(css).toContain(`.room.bag-open { --home3d-dock-inset: ${share}; }`);
+            expect(css).not.toContain('cqw');
+            expect(css).toMatch(/\.room \.editor-dock \{[^}]*--home3d-editor-gutter: 0px;/);
             // Square on the screen's edge.
             const shape = sideBlock(editor);
             expect(shape).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*max-width: none;[^}]*border-top-right-radius: 0;/);
+        });
+
+        it('has no bar on either phone sheet: Done is the docked editor\'s, in its header row (owner 2026-12-01)', () => {
+            const at = overlay.indexOf(`@media ${VIEW_3D_PHONE_WIDTH_QUERY}, ${VIEW_3D_PHONE_SIDE_QUERY} {`);
+            expect(at, 'no phone block').toBeGreaterThan(-1);
+            expect(overlay.slice(at, overlay.indexOf('\n            }', at))).toContain('.bar { display: none; }');
+            expect(editor).toMatch(/@if \(docked\(\) && phoneShape\.sheet\(\)\) \{\s*<button type="button" libGameBtn class="action done"/);
+        });
+
+        it('is full screen where a sheet cannot hold its head, its tabs and two tiles (VIEW_3D_SHEET_FULL_QUERY)', () => {
+            const at = overlay.indexOf(`@media ${VIEW_3D_SHEET_FULL_QUERY} {`);
+            expect(at, 'no full-screen block').toBeGreaterThan(-1);
+            const css = overlay.slice(at, overlay.indexOf('\n            }\n', at));
+            expect(css).toMatch(/\.room\.bag-open \.editor-dock \{[^}]*position: absolute;[^}]*inset: 0;[^}]*z-index: 5;[^}]*--home3d-editor-gutter: 0px;[^}]*--home3d-editor-width: 100%;/);
+            expect(css).toContain('.room.bag-open { --home3d-dock-inset: 0px; }');
+            expect(editor).toContain(`@media ${VIEW_3D_SHEET_FULL_QUERY} {`);
+        });
+
+        it('sizes the docked island by percentages, never container units (the WebKit cut-off, 2026-12-01)', () => {
+            const host = editor.slice(editor.indexOf(':host(.docked) {'), editor.indexOf('}', editor.indexOf(':host(.docked) {')));
+            expect(host).toContain('--ui-box-w: 100%;');
+            expect(host).toContain('--ui-box-h: 100%;');
+            expect(editor).not.toMatch(/--ui-box-[wh]: \d+cq/);
+            expect(editor).toMatch(/:host\(\.docked\) \.palette-frame \{[^}]*max-height: none;[^}]*--pmd-dialog-chrome-max: none;/);
         });
 
         it('the full view keeps every surface inside the safe area, through its zoom', () => {

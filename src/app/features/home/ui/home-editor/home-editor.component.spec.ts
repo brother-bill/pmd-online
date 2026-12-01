@@ -36,6 +36,7 @@ import {
 import { enText } from '../../../../../testing/en-pack';
 import { startPmdApiServer, type PmdApiAnswer } from '../../../../../testing/pmd-api-testing';
 import { Component, signal } from '@angular/core';
+import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { NgSwitch, NgSwitchCase } from '@angular/common';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -3263,5 +3264,113 @@ describe('HomeEditorComponent — the docked palette leaves out what 3D cannot d
         expect(ui.store.heldFurnitureId()).toBe('rug_round');
         expect(ui.store.announcement()?.key).not.toBe(NOTE);
         copy.docked.destroy();
+    });
+});
+
+/**
+ * A docked phone sheet (owner 2026-12-01, an iPhone 13 Pro: "when selecting
+ * an item ... it minimizes temporarily while we place the item ... then it
+ * comes back"): a piece taken folds the Bag to its header row, and once the
+ * hands are empty again it opens by itself on the tab and row it folded
+ * from. A desktop's docked palette keeps its Bag shut, as before. The
+ * layout of the fold (a bar over the room, full screen where a sheet has no
+ * room) is the overlay's CSS, pinned by `home-3d-overlay.component.spec.ts`
+ * and measured by `camp-phone-layout.spec.ts`.
+ */
+describe('HomeEditorComponent — a docked phone sheet folds for a piece and comes back where it was', () => {
+    const STOCK = [
+        { itemId: 'table', qty: 1 },
+        { itemId: 'chair_wood', qty: 1 },
+        { itemId: 'lamp', qty: 1 },
+        { itemId: 'crate', qty: 1 },
+    ];
+    async function docked(sheet: boolean) {
+        const phone: Provider = { provide: View3dPhoneService, useValue: { isPhone: signal(sheet), sideSheet: signal(false), sheet: signal(sheet) } };
+        const ui = await setup(STOCK, { providers: [phone] });
+        ui.fixture.componentRef.setInput('docked', true);
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        return ui;
+    }
+    /** Take the row at `index` as a finger does: the press focuses it, then clicks it. */
+    async function take(ui: Awaited<ReturnType<typeof docked>>, index: number): Promise<string> {
+        const row = ui.rows()[index];
+        row.focus();
+        row.click();
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        return ui.store.heldFurnitureId()!;
+    }
+    const cursorOf = (ui: Awaited<ReturnType<typeof docked>>) => ui.fixture.componentInstance['list']()?.cursor();
+
+    it('opens again once the piece is down, on the tab and row it folded from', async () => {
+        const ui = await docked(true);
+        expect(ui.store.bagOpen()).toBe(true);
+        const held = await take(ui, 1);
+        expect(held).not.toBeNull();
+        expect(ui.store.bagOpen()).toBe(false);
+        ui.store.setCursor({ x: 2, y: 2 });
+        expect(await ui.store.place()).toBe(true);
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        // The last copy is down: hands empty, the Bag back on Furniture, the
+        // cursor on the same row (the next piece took the placed one's place).
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.bagOpen()).toBe(true);
+        expect(ui.fixture.componentInstance['activeTab']()).toBe('palette');
+        expect(cursorOf(ui)).toBe(1);
+        expect(document.activeElement).toBe(ui.rows()[1]);
+    });
+
+    it('a piece put back opens the Bag on its own row, as everywhere', async () => {
+        const ui = await docked(true);
+        const held = await take(ui, 2);
+        ui.store.cancelHeld();
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        expect(ui.store.bagOpen()).toBe(true);
+        const rows = ui.fixture.componentInstance['paletteRows']() as readonly { furnitureId: string }[];
+        expect(cursorOf(ui)).toBe(rows.findIndex(row => row.furnitureId === held));
+        expect(cursorOf(ui)).toBe(2);
+    });
+
+    it('a Bag the player shut stays shut: a placed piece lifted and put down does not open it', async () => {
+        const ui = await docked(true);
+        ui.store.closeBag();
+        ui.store.select('table');
+        ui.store.setCursor({ x: 2, y: 2 });
+        expect(await ui.store.place()).toBe(true);
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.bagOpen()).toBe(false);
+    });
+
+    it('a desktop\'s docked palette keeps the Bag shut after a piece is down', async () => {
+        const ui = await docked(false);
+        await take(ui, 1);
+        ui.store.setCursor({ x: 2, y: 2 });
+        expect(await ui.store.place()).toBe(true);
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        expect(ui.store.bagOpen()).toBe(false);
+    });
+
+    it('a phone sheet\'s header row holds Done, filled, which closes the editor; a desktop\'s has none', async () => {
+        for (const sheet of [true, false]) {
+            const ui = await docked(sheet);
+            const done = (ui.fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.header-row .action.done');
+            if (!sheet) {
+                expect(done).toBeNull();
+                TestBed.resetTestingModule();
+                continue;
+            }
+            expect(done).not.toBeNull();
+            expect(done!.getAttribute('data-variant')).toBe('primary');
+            expect(done!.getAttribute('aria-keyshortcuts')).toBe('F');
+            done!.click();
+            expect(ui.store.open()).toBe(false);
+            TestBed.resetTestingModule();
+        }
     });
 });
