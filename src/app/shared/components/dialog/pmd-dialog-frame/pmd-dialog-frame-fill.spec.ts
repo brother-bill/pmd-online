@@ -167,6 +167,30 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(FRAME_SOURCE).toMatch(/\.frame-column-shell,\s*\.frame-column\s*\{\s*display:\s*contents;\s*\}/);
         });
 
+        it('a header row that names itself the title row pins whole (Set Out\'s strip)', () => {
+            expect(FRAME_SOURCE).toMatch(
+                /:host\(\.pmd-frame-fill\) \.frame-head ::ng-deep > \[data-pmd-frame-pin\],[^{]*\{[^}]*position:\s*sticky;/,
+            );
+            // ...and never gives its box up to the two-level rule.
+            expect(FRAME_SOURCE).toMatch(/:not\(:has\(> :is\(h1, h2, h3\)\)\):not\(\[data-pmd-frame-pin\]\) \{\s*display:\s*contents;/);
+            const setOut = read('src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts');
+            expect(setOut).toMatch(/<div class="gate-head" pmdDialogHeader data-pmd-frame-pin>/);
+        });
+
+        it('a workspace that scrolls itself takes what is left, so the column has nothing to scroll', () => {
+            const shell = fillRule(':host(.pmd-frame-fill.size-full.scroll-child) .frame-body-shell');
+            expect(shell).toMatch(/flex:\s*1 1 0;/);
+            expect(shell).toMatch(/height:\s*auto;/);
+            expect(shell).toMatch(/min-height:\s*0;/);
+            // The handbook is that workspace; its host gives up its width cap
+            // there, and its reader stays the skip link's containing block.
+            const journal = read('src/app/features/wiki/ui/dialog/journal-dialog/journal-dialog.component.ts');
+            expect(journal).toMatch(/<app-pmd-dialog-frame[^>]*scroll="child" size="full">/);
+            expect(journal).toMatch(/:host:has\(> app-pmd-dialog-frame\.pmd-frame-fill\) \{ width: auto; \}/);
+            const wiki = read('src/app/features/wiki/wiki.component.scss');
+            expect(wiki).toMatch(/:host\(\.journal-embedded\), :host-context\(\[data-pmd-scroll-region\]\) \{\s*position:\s*relative;/);
+        });
+
         it('styles.scss drops the gutter for the safe area alone, keyed on the mode', () => {
             const styles = read('src/styles.scss');
             expect(styles).toMatch(/--pmd-dialog-fill-w:\s*calc\(100dvw - env\(safe-area-inset-left, 0px\) - env\(safe-area-inset-right, 0px\)\);/);
