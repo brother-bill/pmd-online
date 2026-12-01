@@ -148,6 +148,11 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(isRegion(body)).toBe(true);
     });
 
+    it('Set Out keeps Enter, its one action, on the first screen: its body takes the rest', () => {
+        const gate = read('src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts');
+        expect(gate).toMatch(/<app-pmd-dialog-frame[^>]*fillBody="rest"/);
+    });
+
     it('the story box is the one that keeps its own box', () => {
         const story = read('src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts');
         expect(story).toMatch(/<app-pmd-dialog-frame[^>]*phoneLayout="keep"/);

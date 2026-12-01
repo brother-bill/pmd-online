@@ -21,7 +21,11 @@ import type { Page } from '@playwright/test';
  *   keeps the rest.
  * - `overlapFaults`: no `subjects` box intersects any `obstacles` box, and
  *   every subject is wholly on screen: "the empty line does not sit on the
- *   search field".
+ *   search field". Each subject is first brought into the regions the
+ *   player can scroll, as above: on a phone's screen the frame's column
+ *   scrolls the whole dialog under its pinned title (#2094), so a subject
+ *   a scroll brings wholly on screen is on screen. The obstacles are
+ *   measured after that scroll, where the player sees them.
  */
 
 /** In-page: serialized, so self-contained. */
@@ -122,13 +126,31 @@ const OVERLAP_FAULTS = ({
     const all = (selectors: readonly string[]) =>
         selectors.flatMap(selector =>
             [...pane.querySelectorAll<HTMLElement>(selector)]
-                .map(el => ({ selector, rect: el.getBoundingClientRect() }))
+                .map(el => ({ selector, el, rect: el.getBoundingClientRect() }))
                 .filter(({ rect }) => rect.width >= 1 && rect.height >= 1),
         );
+    const scrolls = (value: string) => value === 'auto' || value === 'scroll';
+    /** Scroll every region the player can scroll to `el`, innermost first (as `REACH_FAULTS`). */
+    const bringIn = (el: HTMLElement) => {
+        for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            const r = el.getBoundingClientRect();
+            const a = node.getBoundingClientRect();
+            if (scrolls(style.overflowY) && node.scrollHeight > node.clientHeight + 1) {
+                if (r.top < a.top) node.scrollTop -= a.top - r.top;
+                else if (r.bottom > a.bottom) node.scrollTop += Math.min(r.bottom - a.bottom, r.top - a.top);
+            }
+            if (scrolls(style.overflowX) && node.scrollWidth > node.clientWidth + 1) {
+                if (r.left < a.left) node.scrollLeft -= a.left - r.left;
+                else if (r.right > a.right) node.scrollLeft += Math.min(r.right - a.right, r.left - a.left);
+            }
+        }
+    };
     const faults: string[] = [];
-    const blocks = all(obstacles);
     for (const subject of all(subjects)) {
-        const r = subject.rect;
+        bringIn(subject.el);
+        const r = subject.el.getBoundingClientRect();
+        const blocks = all(obstacles);
         if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) {
             faults.push(`${where}: ${subject.selector} is off screen at ${box(r)}`);
         }
