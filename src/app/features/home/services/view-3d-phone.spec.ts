@@ -47,20 +47,20 @@ describe('View3dPhoneService — when the 3D camp and house draw their phone HUD
         expect(service.isPhone()).toBe(false);
     });
 
-    it('is the width the docked editor turns into a bottom sheet at, in both stylesheets', () => {
+    it('is the width the docked editor turns into a bottom sheet at, in every stylesheet', () => {
         expect(VIEW_3D_PHONE_WIDTH_QUERY).toBe(`(max-width: ${VIEW_3D_PHONE_MAX_WIDTH_PX}px)`);
         const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
-        for (const path of ['src/app/features/home/ui/home-3d/home-3d-overlay.component.ts', 'src/app/features/home/ui/home-editor/home-editor.component.ts']) {
+        for (const path of ['src/app/features/home/ui/home-3d/home-3d-overlay.component.ts', 'src/app/features/home/ui/home-editor/home-editor.component.ts', 'src/app/features/home/ui/home-editor/_finger-sheet.scss']) {
             const widths = [...read(path).matchAll(/@media \(max-width: (\d+)px\)/g)].map(match => Number(match[1]));
             expect(widths, path).toContain(VIEW_3D_PHONE_MAX_WIDTH_PX);
         }
     });
-    it('is the shape the docked editor turns into a side sheet at, in both stylesheets (the landscape pass)', () => {
+    it('is the shape the docked editor turns into a side sheet at, in every stylesheet (the landscape pass)', () => {
         // A phone on its side: as short as a phone, wider than the bottom sheet's width.
         expect(VIEW_3D_PHONE_SIDE_QUERY).toBe(`(orientation: landscape) and (max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px) and (min-width: ${VIEW_3D_PHONE_MAX_WIDTH_PX + 1}px)`);
         expect(VIEW_3D_PHONE_SIDE_SHARE).toBe(0.4);
         const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
-        for (const path of ['src/app/features/home/ui/home-3d/home-3d-overlay.component.ts', 'src/app/features/home/ui/home-editor/home-editor.component.ts']) {
+        for (const path of ['src/app/features/home/ui/home-3d/home-3d-overlay.component.ts', 'src/app/features/home/ui/home-editor/home-editor.component.ts', 'src/app/features/home/ui/home-editor/_finger-sheet.scss']) {
             expect(read(path), path).toContain(`@media ${VIEW_3D_PHONE_SIDE_QUERY} {`);
         }
         // The three phone shapes the browser spec walks are each one of the two sheets, never both.

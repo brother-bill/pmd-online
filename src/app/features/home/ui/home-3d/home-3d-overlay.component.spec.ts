@@ -555,29 +555,41 @@ describe('The home in 3D — full view', () => {
         });
 
         it('its tiles, tabs and buttons are a finger\'s: 64 px tiles with 48 px pictures, 44 px tabs and buttons, 14 px names, nothing under 12 px', () => {
-            // One block for both phone shapes: held upright (the bottom
-            // sheet) and on its side (the side sheet, below).
-            const both = /@media \(max-width: (\d+)px\), ([^{]+) \{\s*@include finger-sheet\(':host\(\.docked\)'\);/.exec(editor);
+            // The sheets are named once (_finger-sheet.scss), for the editor
+            // and its Bag alike: one block for the docked editor's two phone
+            // shapes, held upright (the bottom sheet) and on its side (the
+            // side sheet, below)…
+            const sheets = read('src/app/features/home/ui/home-editor/_finger-sheet.scss');
+            const bag = read('src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts');
+            const both = /@media \(max-width: (\d+)px\), ([^{]+) \{\s*:host\(\.docked\) \{\s*@content;/.exec(sheets);
             expect(both, 'the docked editor takes the finger sizes in both phone shapes').not.toBeNull();
             expect(Number(both![1])).toBe(VIEW_3D_PHONE_MAX_WIDTH_PX);
             expect(both![2]).toBe(VIEW_3D_PHONE_SIDE_QUERY);
             // …and the 2D editor in its side sheet.
-            expect(editor).toMatch(new RegExp(`@media ${VIEW_3D_PHONE_SIDE_QUERY.replace(/[()]/g, m => `\\${m}`)} \\{\\s*@include finger-sheet\\(':host\\(:not\\(\\.docked\\)\\)'\\);`));
-            const mixin = /@mixin finger-sheet\(\$host\) \{([\s\S]*?)\n {12}\}/.exec(editor);
-            expect(mixin, 'the finger-sheet mixin').not.toBeNull();
-            const css = mixin![1].replaceAll('#{$host}', ':host(.docked)');
+            expect(sheets).toMatch(new RegExp(`@media ${VIEW_3D_PHONE_SIDE_QUERY.replace(/[()]/g, m => `\\${m}`)} \\{\\s*:host\\(:not\\(\\.docked\\)\\) \\{\\s*@content;`));
+            // Each component sizes its own part inside the mixin, and the Bag
+            // carries the editor's docked class, so :host(.docked) is the
+            // same copy in both.
+            const part = (source: string, band: string) => {
+                const at = source.indexOf(`@include finger.sheets('${band}') {`);
+                expect(at, `no finger sizes for ${band}`).toBeGreaterThan(-1);
+                return source.slice(at, source.indexOf('\n            }', at));
+            };
+            const css = part(editor, '.palette-frame.band-sheet') + part(bag, ':host(.band-sheet)');
+            expect(bag).toContain("'[class.docked]': 'docked()'");
+            expect(editor).toContain('[docked]="docked()"');
             // Real CSS px in the island are design px times --ui-scale, so each is divided by it.
             const px = (rule: string, prop: string) => {
-                const match = new RegExp(`${rule.replace(/[.()[\]]/g, m => `\\${m}`)} \\{[^}]*?${prop}: calc\\((\\d+)px / var\\(--ui-scale, 1\\)\\)`).exec(css);
+                const match = new RegExp(`\\n\\s*${rule.replace(/[.()[\]]/g, m => `\\${m}`)} \\{[^}]*?${prop}: calc\\((\\d+)px / var\\(--ui-scale, 1\\)\\)`).exec(css);
                 expect(match, `${rule} ${prop}`).not.toBeNull();
                 return Number(match![1]);
             };
-            expect(px(':host(.docked) .row-button', 'min-height')).toBeGreaterThanOrEqual(64);
-            expect(px(':host(.docked) .row-button', 'font-size')).toBeGreaterThanOrEqual(14);
-            expect(px(':host(.docked) .thumb', 'width')).toBeGreaterThanOrEqual(48);
-            expect(px(':host(.docked) .thumb', 'height')).toBeGreaterThanOrEqual(48);
-            expect(px(':host(.docked) .header-row .lib-game-btn', 'min-height')).toBeGreaterThanOrEqual(44);
-            expect(px(':host(.docked) .header-row .lib-game-btn', 'min-width')).toBeGreaterThanOrEqual(44);
+            expect(px('.row-button', 'min-height')).toBeGreaterThanOrEqual(64);
+            expect(px('.row-button', 'font-size')).toBeGreaterThanOrEqual(14);
+            expect(px('.thumb', 'width')).toBeGreaterThanOrEqual(48);
+            expect(px('.thumb', 'height')).toBeGreaterThanOrEqual(48);
+            expect(px('.header-row .lib-game-btn', 'min-height')).toBeGreaterThanOrEqual(44);
+            expect(px('.header-row .lib-game-btn', 'min-width')).toBeGreaterThanOrEqual(44);
             expect(css).toMatch(/--pmd-tab-min-height: calc\(44px \/ var\(--ui-scale, 1\)\);/);
             for (const size of css.matchAll(/font-size: calc\((\d+)px \/ var\(--ui-scale, 1\)\)/g)) expect(Number(size[1])).toBeGreaterThanOrEqual(12);
             // The list keeps its own paging: no scrollbar is added to it (doc 29).
@@ -589,7 +601,7 @@ describe('The home in 3D — full view', () => {
             // the 2D copy on a portrait touch screen, never under the 3D view.
             expect(editor).toContain('<ng-template [appPmdBandSheet]="bandSheet()">');
             expect(editor).toMatch(/bandSheet = computed\(\s*\(\) => !this\.docked\(\) && this\.portraitTouch\(\) && !this\.home3d\.isOpen\(\),\s*\)/);
-            // Screen space: --ui-scale is 1 there, so finger-sheet's sizes are real px.
+            // Screen space: --ui-scale is 1 there, so the finger sizes are real px.
             const sheet = /\.palette-frame\.band-sheet \{([^}]*)\}/.exec(editor);
             expect(sheet, 'the band sheet rule').not.toBeNull();
             expect(sheet![1]).toContain('--ui-scale: 1;');
@@ -597,7 +609,12 @@ describe('The home in 3D — full view', () => {
             // Under L / START / R, and inside the safe area.
             expect(sheet![1]).toContain('top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));');
             expect(sheet![1]).toContain('bottom: env(safe-area-inset-bottom, 0px);');
-            expect(editor).toContain("@include finger-sheet('.palette-frame.band-sheet');");
+            // The same finger sizes, on the editor's part and on the Bag's.
+            const bag = read('src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts');
+            expect(editor).toContain("@include finger.sheets('.palette-frame.band-sheet') {");
+            expect(editor).toContain('[bandSheet]="bandSheet()"');
+            expect(bag).toContain("@include finger.sheets(':host(.band-sheet)') {");
+            expect(bag).toContain("'[class.band-sheet]': 'bandSheet()'");
         });
 
         it('shut, the Bag is the sheet\'s peek, and the Bag button is the way back up', () => {

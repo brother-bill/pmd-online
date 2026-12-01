@@ -1286,15 +1286,21 @@ function appSource(relative: string): string {
 const EDITOR_SOURCE = appSource(
     'src/app/features/home/ui/home-editor/home-editor.component.ts',
 );
+/** The Bag drawer, the editor's child: its rows, tabs and lists are styled there. */
+const BAG_SOURCE = appSource(
+    'src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts',
+);
 
 /**
  * The one style rule for `selector`, DECLARATIONS only — the comments are
  * stripped, because half of them quote the screen-space idiom they exist to
- * explain away and an assertion about `dvh` would match the prose.
+ * explain away and an assertion about `dvh` would match the prose. Top level
+ * only (the sheets' indent): the phone sheets' sizes are nested in an
+ * include under the same selectors.
  */
 function rule(selector: string): string {
-    const found = new RegExp(`\\n\\s*${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(
-        EDITOR_SOURCE,
+    const found = new RegExp(`\\n {12}${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(
+        `${EDITOR_SOURCE}\n${BAG_SOURCE}`,
     );
     expect(found, `no style rule for ${selector}`).not.toBeNull();
     return found![1].replace(/\/\*[\s\S]*?\*\//g, '');
@@ -1387,7 +1393,7 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         expect([...head.querySelectorAll('p')]).toEqual([]);
         expect(head.querySelectorAll('.header-row')).toHaveLength(1);
         expect(head.querySelector('h2.title')?.classList).toContain('sr-only');
-        expect(ui.root.querySelector('div.bag .status')?.textContent).toContain(enText('story.home.room.main'));
+        expect(ui.root.querySelector('app-home-editor-bag .status')?.textContent).toContain(enText('story.home.room.main'));
         // The first-time tip yields before the buttons do.
         expect(rule('.controls-hint')).toMatch(/flex:\s*0\s+1\s+auto/);
         // …and the header row wraps rather than clips.
@@ -3048,7 +3054,7 @@ describe('HomeEditorComponent — one Bag drawer (#4474 part 3)', () => {
         await ui.fixture.whenStable();
         expect(ui.store.heldFurnitureId()).toBe('table');
         expect(ui.store.bagOpen()).toBe(false);
-        expect(root.querySelector('div.bag')).toBeNull();
+        expect(root.querySelector('app-home-editor-bag')).toBeNull();
         expect(bagButton(root).getAttribute('aria-expanded')).toBe('false');
         const room = root.querySelector<HTMLElement>('.room-focus')!;
         expect(document.activeElement).toBe(room);
