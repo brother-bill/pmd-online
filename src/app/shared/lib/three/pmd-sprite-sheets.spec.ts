@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { FISHING_ANIMATIONS, LAKE_FLYER_ANIMATIONS } from '../../config/sprite-animation-sets';
-import { frameRect, PmdSpriteSheets, resolveAnimationSet, type SheetImage } from './pmd-sprite-sheets';
+import { frameRect, PmdSpriteSheets, readPixelsOnCpu, resolveAnimationSet, type SheetImage } from './pmd-sprite-sheets';
 
 /**
  * The 3D view's own sprite fetch (doc 44 §5.4, D8), against a fake CDN: it
@@ -184,5 +184,32 @@ describe('PmdSpriteSheets', () => {
     it('rejects when the standing role cannot be played at all', async () => {
         const { sheets } = fakeCdn();
         await expect(sheets.load('0025', ['Throw-nothing'])).rejects.toThrow(/cannot play/);
+    });
+});
+
+describe('readPixelsOnCpu', () => {
+    it('reads the rect through a CPU canvas (willReadFrequently), the camp\'s readback', () => {
+        const data = new Uint8ClampedArray(2 * 3 * 4).fill(7);
+        const drawImage = vi.fn();
+        const context = { drawImage, getImageData: vi.fn(() => ({ data })) };
+        const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
+        try {
+            const image = { width: 10, height: 10 } as unknown as SheetImage;
+            const block = readPixelsOnCpu(image, { x: 4, y: 5, w: 2, h: 3 });
+            expect(getContext).toHaveBeenCalledWith('2d', { willReadFrequently: true });
+            expect(drawImage).toHaveBeenCalledWith(image, 4, 5, 2, 3, 0, 0, 2, 3);
+            expect(block).toEqual({ data, w: 2, h: 3 });
+        } finally {
+            getContext.mockRestore();
+        }
+    });
+
+    it('is null where there is no 2D canvas', () => {
+        const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+        try {
+            expect(readPixelsOnCpu({ width: 1, height: 1 } as unknown as SheetImage, { x: 0, y: 0, w: 1, h: 1 })).toBeNull();
+        } finally {
+            getContext.mockRestore();
+        }
     });
 });
