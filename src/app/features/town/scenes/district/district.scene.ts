@@ -2750,9 +2750,36 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (this.player) this.player.inputLocked = false;
         this.cameras.main.fadeIn(BALANCE.sceneLoading.fadeInMs, 0, 0, 0);
         this.onDepartureGivenBack();
-        // A curtain that is up (a lazy door's chunk that failed) already says
-        // so, with its own Retry and way out.
-        if (!this.sceneLoading?.curtain()) void this.sayStory([this.storyText('story.town.road.stalled')]);
+        this.sayRoadStalled();
+    }
+
+    /** The latest road given back's line: an earlier one still waiting is not said. */
+    private roadStalledLine?: object;
+
+    /**
+     * The one line a road given back says. A curtain down for ANOTHER scene
+     * (a lazy door's chunk that failed) already says so, with its own Retry
+     * and way out. This map's own arrival curtain says nothing about the
+     * road: the walker is free from part-way through `onCreate`, before the
+     * curtain lifts at its end, and the camp's road home is a step from its
+     * spawn. A road refused in that window was given back with no line at
+     * all (e2e plot-round-trip, 2026-12-01), so the line waits for this
+     * map's curtain to go, as everything a map opens on arrival does.
+     */
+    private sayRoadStalled(): void {
+        const loading = this.sceneLoading;
+        const key = this.scene.key;
+        const curtain = loading?.curtain();
+        if (curtain && curtain.target !== key) return;
+        const line = {};
+        this.roadStalledLine = line;
+        void (loading?.whenClear(key) ?? Promise.resolve())
+            .then(() => {
+                // Walked into the road again meanwhile, or gone: that road speaks for itself.
+                if (line !== this.roadStalledLine || this.departing || !this.scene.isActive()) return;
+                return this.sayStory([this.storyText('story.town.road.stalled')]);
+            })
+            .catch(this.crashReports.reportRejection('district/road-stalled'));
     }
 
     /**
