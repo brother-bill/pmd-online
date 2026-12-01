@@ -222,6 +222,23 @@ async function reachAndTapLast(page: Page, where: string): Promise<string | null
         place = await page.evaluate(LAST_PLACE);
     }
     if (!place.inView) return `${where}: "${name}" never came into view by touch (${Math.round(place.move)}px to go)`;
+    // The column has stopped moving: a tap on a scroll still coasting only
+    // stops it, and never clicks (two equal reads a frame apart).
+    await page.waitForFunction(
+        () =>
+            new Promise<boolean>(resolve => {
+                const column = document
+                    .querySelector('[data-fill-last]')
+                    ?.closest('app-pmd-dialog-frame')
+                    ?.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column');
+                const before = column?.scrollTop;
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve(column?.scrollTop === before)));
+            }),
+        undefined,
+        { timeout: 5_000 },
+    );
+    place = await page.evaluate(LAST_PLACE);
+    if (!place.inView) return `${where}: "${name}" drifted out of view once the column came to rest`;
     const target = page.locator('[data-fill-last]');
     const box = await target.boundingBox();
     if (!box) return `${where}: "${name}" has no box`;
