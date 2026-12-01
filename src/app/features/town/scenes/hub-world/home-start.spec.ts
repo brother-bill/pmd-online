@@ -18,7 +18,6 @@ describe('home start and square arrival', () => {
             recoveryAuth: { accountVersion: 0, isSignedIn: () => false },
             skipRecovery: { recoverPending: vi.fn(async () => true) },
             saveService: { isQuizCompleted: async () => true },
-            userService: { hasPokemon: () => true },
             storyState: { hasBeat: async () => true },
             homeArrival: { coldStartAtHome: async () => atHome },
             ensureScene: add,

@@ -313,6 +313,7 @@ export type StoryTextResult = Record<string, string>;
             [class.choosing]="choiceVisible()"
             [label]="t('story.box.label')"
             [closable]="false"
+            phoneLayout="keep"
             aria-live="polite"
             (click)="advance()">
             <!-- The portrait's placement (above / docked / stacked) is a

@@ -3,13 +3,16 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
     afterNextRender,
     computed,
     effect,
     inject,
     input,
+    untracked,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PmdDialogLists } from '../../cursor-list/pmd-dialog-lists';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
@@ -19,6 +22,8 @@ import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smoother';
+import { trackMediaQuery } from '../../hover-detail/pmd-pointer-media.service';
+import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
 
 /**
  * The one dialog panel. Every game dialog projects into this frame
@@ -208,6 +213,50 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * that reason — `[size]="onBoard() ? 'full' : 'auto'"` says what each state
  * is, and leaves room for a third kind without a second flag.
  *
+ * ## Filling a phone's screen
+ *
+ * The owner, on an iPhone 13 Pro held sideways (2026-12-01): Sudowoodo's
+ * Wares, the Kecleon shop "and many other places" had no room, because a
+ * title, a tab strip and a footer each kept their row while the list between
+ * them got what was left. "At a certain height level, maybe we should just
+ * allow scrolling the entire contents of the dialog [...] the x button and
+ * header title can remain, that would be the only fixed spot [...] maybe
+ * make them take up the entire screen space too instead of having padding".
+ *
+ * So on a screen `UI_DIALOG_FILL_QUERY` matches (500px of height or width or
+ * less: a phone either way up; the constant's doc has the arithmetic), every
+ * dialog's frame is in FILL mode (`pmd-frame-fill` on the host):
+ *
+ * - It is the whole safe area: `--pmd-dialog-fill-w/h` (styles.scss, the
+ *   viewport less each `env(safe-area-inset-*)`), and the overlay wrapper
+ *   drops its 16px gutter for the insets alone, so nothing of the scene
+ *   shows round it and nothing of it is under a notch or the home bar. It
+ *   sits over the touch deck and the chat (every dialog does: the CDK's
+ *   overlay is above both in `--pmd-z-*`).
+ * - Only the title and the X stay put. The head, the body and the foot are
+ *   wrapped in one column (`.frame-column`, `display: contents` everywhere
+ *   else, so the grid above is untouched there), and in fill mode that
+ *   column is the dialog's ONE scroller: a money line, a tab strip such as
+ *   Buy / Sell, the content and the footer go by together. The title, the
+ *   frame's own or the heading the dialog projects as a top-level
+ *   `[pmdDialogHeader]` child, pins to the column's top; the X is outside
+ *   the column on the title's row and never scrolls.
+ * - The column is `appPmdDialogScroll`, so its bar is the custom one, a
+ *   focus stop, and the d-pad and arrows scroll it (`DialogService`) like
+ *   any body; the body's own region and its auto-scroll stand down.
+ * - A body that scrolls (`scroll="body"`) or owns a child scroller
+ *   (`scroll="child"`) is its content's height, so a short dialog shows its
+ *   footer at once. A cursor list (`scroll="none"`) or a workspace
+ *   (`size="full"`) windows itself to a definite box, so its body is exactly
+ *   the screen under the title: scroll down to it and every row it shows is
+ *   on screen, with the footer under it.
+ * - A dialog that is not a panel opts out with `phoneLayout="keep"`: the
+ *   story box, which sits at the bottom of the scene it narrates.
+ *
+ * It is a class from a `MediaMatcher` signal rather than a media query in
+ * the stylesheet, because the scroll regions are directive state, and one
+ * source keeps the two from disagreeing for a frame.
+ *
  * ## Height changes: held, then eased once
  *
  * The owner, 2026-09-29: "All dialogs in pmd online are a little jarring
@@ -267,6 +316,9 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         '[class.closable]': 'showClose()',
         '[class.classic]': "variant() === 'classic'",
         '[class.quiet-foot]': 'quietFooter()',
+        // A phone's screen, filled (UI_DIALOG_FILL_QUERY): see "Filling a
+        // phone's screen". styles.scss keys the overlay wrapper's gutter on it.
+        '[class.pmd-frame-fill]': 'filled()',
         // The height is still settling (held or easing, `FrameHeightSmoother`).
         // An attribute, not a class: the smoother watches its own classes.
         // A boss scene reads it to frame around the box it is going to be
@@ -274,35 +326,42 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         '[attr.data-settling]': "motion.settling() ? '' : null",
     },
     template: `
-        <div class="frame-head">
-            @if (title()) {
-                <h2 class="frame-title">{{ title() }}</h2>
-            }
-            @if (subtitle()) {
-                <p class="frame-subtitle">{{ subtitle() }}</p>
-            }
-            <ng-content select="[pmdDialogHeader]" />
-        </div>
-        <div class="frame-head-band" aria-hidden="true"></div>
-        <app-pmd-scroll-shell fill>
-            <div
-                class="frame-body"
-                [appAutoScrollOverflow]="scroll() === 'body'"
-                [appPmdDialogScroll]="scroll() === 'body'">
-                <ng-content />
+        <!-- The column: display: contents (no box at all) until the frame
+             fills a phone's screen, where it is the ONE scroller and the
+             title pins to its top (see "Filling a phone's screen"). -->
+        <app-pmd-scroll-shell class="frame-column-shell" fill>
+            <div class="frame-column" [appPmdDialogScroll]="filled()">
+                <div class="frame-head">
+                    @if (title()) {
+                        <h2 class="frame-title">{{ title() }}</h2>
+                    }
+                    @if (subtitle()) {
+                        <p class="frame-subtitle">{{ subtitle() }}</p>
+                    }
+                    <ng-content select="[pmdDialogHeader]" />
+                </div>
+                <div class="frame-head-band" aria-hidden="true"></div>
+                <app-pmd-scroll-shell class="frame-body-shell" fill>
+                    <div
+                        class="frame-body"
+                        [appAutoScrollOverflow]="scroll() === 'body' && !filled()"
+                        [appPmdDialogScroll]="scroll() === 'body' && !filled()">
+                        <ng-content />
+                    </div>
+                </app-pmd-scroll-shell>
+                <div class="frame-foot">
+                    @if (lists.multiple()) {
+                        @if (lists.active(); as active) {
+                            <app-pmd-cursor-rail
+                                [list]="active"
+                                [label]="active.ariaLabel()"
+                                [consolidated]="true" />
+                        }
+                    }
+                    <ng-content select="[pmdDialogFooter]" />
+                </div>
             </div>
         </app-pmd-scroll-shell>
-        <div class="frame-foot">
-            @if (lists.multiple()) {
-                @if (lists.active(); as active) {
-                    <app-pmd-cursor-rail
-                        [list]="active"
-                        [label]="active.ariaLabel()"
-                        [consolidated]="true" />
-                }
-            }
-            <ng-content select="[pmdDialogFooter]" />
-        </div>
         @if (showClose()) {
             <button
                 type="button"
@@ -447,6 +506,14 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 --pmd-dialog-pad-x: calc(8px * var(--ui-chrome, 1));
             }
 
+            /* The column and its shell are no boxes at all here: their
+               children are the grid's items, as if neither existed. They
+               become the one scroller only in fill mode (the last rules). */
+            .frame-column-shell,
+            .frame-column {
+                display: contents;
+            }
+
             /* The scrollbar sits at the frame's edge, not inside its padding
                (owner, 2026-10-04). The body's shell takes the inline-end
                padding (--pmd-scroll-shell-bleed, see PmdScrollShellComponent)
@@ -460,11 +527,11 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                the bleed for. Everything else in the body stays exactly
                where the frame's padding put it.
                scroll="none": no region, so no shell reserves or bleeds. */
-            app-pmd-scroll-shell {
+            .frame-body-shell {
                 --pmd-scroll-shell-bleed: var(--pmd-dialog-pad-x);
             }
 
-            :host(.scroll-child) app-pmd-scroll-shell {
+            :host(.scroll-child) .frame-body-shell {
                 margin-inline-end: calc(-1 * var(--pmd-dialog-pad-x));
             }
 
@@ -534,7 +601,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 z-index: 1;
             }
 
-            app-pmd-scroll-shell {
+            .frame-body-shell {
                 grid-area: body;
             }
 
@@ -573,11 +640,11 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
             }
 
             /* The body starts a step below the band. */
-            app-pmd-scroll-shell {
+            .frame-body-shell {
                 margin-top: var(--ui-space-4, 8px);
             }
 
-            :host(:not(.closable)) .frame-head:empty ~ app-pmd-scroll-shell {
+            :host(:not(.closable)) .frame-head:empty ~ .frame-body-shell {
                 margin-top: 0;
             }
 
@@ -739,6 +806,162 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                    under "Page 1 / 1". */
                 overflow-x: hidden;
             }
+
+            /* ── fill: a phone's screen (see "Filling a phone's screen") ──
+               The whole safe area (styles.scss --pmd-dialog-fill-w/h, x
+               the pane zoom's inverse like every viewport length here),
+               every one of min, max and the size itself, so neither a
+               consumer's own width nor size="full" can leave a gutter.
+               Last in the sheet: it outranks :host(.size-full) on order.
+               No edge, corner or shadow: there is nothing behind it to lift
+               it off. */
+            :host(.pmd-frame-fill) {
+                --pmd-frame-fill-w: calc(var(--pmd-dialog-fill-w, 100dvw) * var(--ui-dialog-zoom-inv, 0.3333));
+                --pmd-frame-fill-h: calc(var(--pmd-dialog-fill-h, 100dvh) * var(--ui-dialog-zoom-inv, 0.3333));
+                /* The pinned title row's least height: the X's square and
+                   the padding above and below it. --pmd-frame-pin-h is the
+                   row as drawn, which the frame measures and writes inline
+                   (a second line, a button in the row); until then, this. */
+                --pmd-frame-pin-min: calc(var(--pmd-frame-close-size) + 2 * var(--pmd-frame-pad-y));
+                --pmd-frame-pin-h: var(--pmd-frame-pin-min);
+                width: var(--pmd-frame-fill-w);
+                min-width: var(--pmd-frame-fill-w);
+                max-width: var(--pmd-frame-fill-w);
+                height: var(--pmd-frame-fill-h);
+                min-height: var(--pmd-frame-fill-h);
+                max-height: var(--pmd-frame-fill-h);
+                padding: 0;
+                border: 0;
+                border-radius: 0;
+                box-shadow: none;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: minmax(0, 1fr);
+                grid-template-areas: none;
+                column-gap: 0;
+            }
+
+            /* The column is the ONE scroller: the header's extras (a money
+               line, the tab strip), the body and the footer, top to bottom.
+               Its bar runs the frame's full right edge. */
+            :host(.pmd-frame-fill) .frame-column-shell {
+                display: grid;
+                grid-area: 1 / 1 / 2 / 3;
+                min-height: 0;
+                --pmd-scroll-shell-bleed: 0px;
+            }
+
+            :host(.pmd-frame-fill) .frame-column {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+                min-height: 0;
+                box-sizing: border-box;
+                padding: 0 var(--pmd-dialog-pad-x) var(--pmd-frame-pad-y);
+                overflow-x: hidden;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                -webkit-overflow-scrolling: touch;
+                touch-action: pan-x pan-y;
+                /* Focus brought into view lands below the pinned title, not
+                   under it. */
+                scroll-padding-block-start: var(--pmd-frame-pin-h);
+            }
+
+            /* The head's own box goes, so each thing in it is a row of the
+               column: the title pins, the rest scrolls. */
+            :host(.pmd-frame-fill) .frame-head {
+                display: contents;
+            }
+
+            :host(.pmd-frame-fill) .frame-head-band {
+                display: none;
+            }
+
+            /* A header block whose heading sits a level further down (the
+               register's two rows, the Trade Post's title row) gives up its
+               box too, so the row that holds the heading is a row of the
+               column, and only that row pins. */
+            :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> * > :is(h1, h2, h3)):not(:has(> :is(h1, h2, h3))) {
+                display: contents;
+            }
+
+            /* The title that stays: the frame's own, or the heading a dialog
+               projects as a top-level header child (every closable dialog
+               has one, dialog-close-affordance.spec.ts), or the row that
+               holds it. Never a heading that is a reader's only. Bled to the
+               frame's edges and opaque, so what scrolls goes under it; its
+               inline end leaves the X's square. One line is centered on the
+               X (1lh is its own line box). */
+            :host(.pmd-frame-fill) .frame-title,
+            :host(.pmd-frame-fill) .frame-head ::ng-deep > :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden),
+            :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden)),
+            :host(.pmd-frame-fill)
+                .frame-head
+                ::ng-deep
+                > :has(> * > :is(h1, h2, h3)):not(:has(> :is(h1, h2, h3)))
+                > :has(> :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden)) {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                flex: 0 0 auto;
+                box-sizing: border-box;
+                min-height: var(--pmd-frame-pin-min);
+                margin: 0 calc(-1 * var(--pmd-dialog-pad-x)) var(--ui-space-4, 8px);
+                padding-block: max(
+                    var(--pmd-frame-pad-y),
+                    calc(var(--pmd-frame-pad-y) + (var(--pmd-frame-close-size) - 1lh) / 2)
+                );
+                padding-inline: var(--pmd-dialog-pad-x)
+                    calc(var(--pmd-frame-close-size) + var(--ui-space-4, 8px) + var(--pmd-dialog-pad-x));
+                background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
+                border-bottom: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
+            }
+
+            /* Everything else in the column sits in flow: no cap, no clip. */
+            :host(.pmd-frame-fill) .frame-foot {
+                flex: 0 0 auto;
+                max-height: none;
+                overflow: visible;
+            }
+
+            :host(.pmd-frame-fill) .frame-body-shell {
+                flex: 0 0 auto;
+            }
+
+            /* A body that scrolls or owns a child scroller is its content's
+               height here: the column scrolls it. */
+            :host(.pmd-frame-fill) .frame-body {
+                height: auto;
+                /* A drag that starts on the body scrolls the column: the
+                   body is no longer the end of the line, so it must not
+                   hold the gesture back (contain stops a chain even where
+                   the box has nothing to scroll). */
+                overscroll-behavior: auto;
+            }
+
+            /* A cursor list (scroll="none") and a workspace (size="full")
+               window themselves to a DEFINITE box, so their body is exactly
+               the screen under the title: scroll down to it and it is all
+               in view, the footer below it. */
+            :host(.pmd-frame-fill.scroll-none) .frame-body-shell,
+            :host(.pmd-frame-fill.size-full) .frame-body-shell {
+                height: calc(100% - var(--pmd-frame-pin-h) - var(--ui-space-4, 8px));
+            }
+
+            :host(.pmd-frame-fill.scroll-none) .frame-body,
+            :host(.pmd-frame-fill.size-full) .frame-body {
+                height: 100%;
+            }
+
+            /* The X never scrolls: it is the frame's, outside the column, on
+               the pinned title's row, clear of the column's bar. */
+            :host(.pmd-frame-fill) .frame-close {
+                grid-area: 1 / 2 / 2 / 3;
+                align-self: start;
+                margin: var(--pmd-frame-pad-y)
+                    calc(var(--lib-game-scrollbar-size, 10px) + var(--ui-space-2, 4px)) 0 0;
+                z-index: 3;
+            }
         `,
     ],
 })
@@ -794,6 +1017,15 @@ export class PmdDialogFrameComponent {
      * contents to nothing while this is true.
      */
     readonly quietFooter = input(false);
+    /**
+     * What the frame does on a phone's screen (`UI_DIALOG_FILL_QUERY`).
+     * 'fill' (default): it fills the safe area and scrolls as one column
+     * under a pinned title and the X (see "Filling a phone's screen").
+     * 'keep': its own size and layout there too, for a box that is not a
+     * modal panel at all: the story box, which sits at the bottom over the
+     * scene it narrates and sizes itself to the touch deck's free band.
+     */
+    readonly phoneLayout = input<'fill' | 'keep'>('fill');
 
     private readonly regionName = inject(PmdDialogFrameName);
     protected readonly motion = inject(PmdDialogFrameMotion);
@@ -804,6 +1036,17 @@ export class PmdDialogFrameComponent {
         optional: true,
     });
     private readonly text = inject(UI_TEXT);
+    private readonly phoneScreen = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), UI_DIALOG_FILL_QUERY);
+
+    /**
+     * The frame fills a phone's screen: a dialog's own frame (a frame
+     * outside a CDK dialog, the home editor's palette, is laid out by its
+     * host), on a screen `UI_DIALOG_FILL_QUERY` matches, unless it keeps
+     * its layout (`phoneLayout`).
+     */
+    protected readonly filled = computed(
+        () => !!this.dialogRef && this.phoneLayout() === 'fill' && this.phoneScreen(),
+    );
 
     /**
      * `config` is read defensively: most dialog specs stand a DialogRef in
@@ -818,6 +1061,41 @@ export class PmdDialogFrameComponent {
         return this.text('dialog_frame.close');
     }
 
+    /**
+     * The row fill mode pins (the stylesheet's sticky title: the frame's own,
+     * a projected heading or the row holding it), read off the computed
+     * style so the stylesheet stays its only definition.
+     */
+    private pinnedRow(): HTMLElement | null {
+        const head = this.host.querySelector(':scope > .frame-column-shell > .frame-column > .frame-head');
+        if (!head) return null;
+        const view = this.host.ownerDocument.defaultView;
+        return (
+            Array.from(head.querySelectorAll<HTMLElement>(':scope > *, :scope > * > *')).find(
+                el => view?.getComputedStyle(el).position === 'sticky',
+            ) ?? null
+        );
+    }
+
+    /**
+     * Write the pinned row's height as `--pmd-frame-pin-h` while it lasts
+     * (null stops). `offsetHeight` is in the pane's own px, the units the
+     * stylesheet subtracts it in.
+     */
+    private trackPinnedRow(row: HTMLElement | null): void {
+        this.pinObserver?.disconnect();
+        this.pinObserver = null;
+        if (!row) {
+            this.host.style.removeProperty('--pmd-frame-pin-h');
+            return;
+        }
+        const write = () => this.host.style.setProperty('--pmd-frame-pin-h', `${row.offsetHeight}px`);
+        write();
+        if (typeof ResizeObserver === 'undefined') return;
+        this.pinObserver = new ResizeObserver(write);
+        this.pinObserver.observe(row);
+    }
+
     /** `DialogRef.close()` ignores `disableClose`, so the X asks first. */
     protected closeFromX(): void {
         const ref = this.dialogRef;
@@ -825,7 +1103,22 @@ export class PmdDialogFrameComponent {
         ref.close();
     }
 
+    /** Measures the pinned title row in fill mode (`trackPinnedRow`). */
+    private pinObserver: ResizeObserver | null = null;
+
     constructor() {
+        // Fill mode: the windowed body is sized to the screen under the
+        // pinned title, so the title's real height is written for it.
+        const injector = inject(Injector);
+        effect(() => {
+            if (!this.filled()) {
+                untracked(() => this.trackPinnedRow(null));
+                return;
+            }
+            afterNextRender(() => this.trackPinnedRow(this.pinnedRow()), { injector });
+        });
+        inject(DestroyRef).onDestroy(() => this.trackPinnedRow(null));
+
         // An effect, not a one-shot: the name is usually an i18n lookup or a
         // signal (a match outcome), and it has to follow them.
         // The scroll region takes the same name (`appPmdDialogScroll`).

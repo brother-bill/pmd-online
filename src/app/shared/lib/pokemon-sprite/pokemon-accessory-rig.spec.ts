@@ -111,6 +111,30 @@ describe('PokemonAccessoryRig', () => {
         expect(f.images[0].setVisible).toHaveBeenLastCalledWith(false);
     });
 
+    it('goes with a body that was destroyed without telling it, instead of throwing every frame', () => {
+        const f = rigScene();
+        f.mount();
+        f.body.removeAllListeners();
+        (f.body as { scene: unknown }).scene = undefined;
+        (f.body as { texture: unknown }).texture = null;
+        expect(() => f.events.emit('postupdate')).not.toThrow();
+        expect(f.images[0].destroy).toHaveBeenCalledTimes(1);
+        expect(f.events.listenerCount('postupdate')).toBe(0);
+    });
+
+    it('hides for a frame while its live body has no texture, and comes back with it', () => {
+        const f = rigScene();
+        f.mount();
+        const texture = f.body.texture;
+        (f.body as { texture: unknown }).texture = null;
+        expect(() => f.events.emit('postupdate')).not.toThrow();
+        expect(f.images[0].setVisible).toHaveBeenLastCalledWith(false);
+        expect(f.images[0].destroy).not.toHaveBeenCalled();
+        f.body.texture = texture;
+        f.events.emit('postupdate');
+        expect(f.images[0].setVisible).toHaveBeenLastCalledWith(true);
+    });
+
     it('mirrors a bottom-edge pivot along with vertical flips so the hat stays attached', () => {
         const f = rigScene();
         f.body.flipY = true;

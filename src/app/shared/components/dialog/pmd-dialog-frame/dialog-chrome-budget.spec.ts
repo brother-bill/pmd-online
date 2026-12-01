@@ -120,7 +120,7 @@ describe('dialog chrome budget', () => {
         return {
             frame,
             head: frame.querySelector<HTMLElement>('.frame-head')!,
-            shell: frame.querySelector<HTMLElement>('app-pmd-scroll-shell')!,
+            shell: frame.querySelector<HTMLElement>('.frame-body-shell')!,
             body: frame.querySelector<HTMLElement>('.frame-body')!,
             foot: frame.querySelector<HTMLElement>('.frame-foot')!,
             close: frame.querySelector<HTMLElement>('[data-pmd-frame-close]'),
@@ -143,7 +143,11 @@ describe('dialog chrome budget', () => {
         expect(close).not.toBeNull();
         const band = frame.querySelector<HTMLElement>('.frame-head-band')!;
         expect(band.getAttribute('aria-hidden')).toBe('true');
-        expect(Array.from(frame.children)).toEqual([head, band, shell, foot, close]);
+        // The column (and its shell) wrap the three regions: no boxes off a
+        // phone (display: contents), the one scroller on one (fill mode).
+        const column = frame.querySelector<HTMLElement>('.frame-column')!;
+        expect(Array.from(frame.children)).toEqual([frame.querySelector('.frame-column-shell'), close]);
+        expect(Array.from(column.children)).toEqual([head, band, shell, foot]);
         expect(shell.contains(body)).toBe(true);
         // The title the frame renders itself and the projected header share
         // one region…
