@@ -2530,6 +2530,10 @@ export class HubWorldScene extends DistrictScene {
             direction: ghost.direction,
             walking: ghost.walking,
             species: ghost.species,
+            // What the body WEARS (the driver's accepted ids, as the
+            // district layer reports) and how many of those pieces are drawn.
+            accessories: ghost.driver.getAccessories(),
+            accessoriesDrawn: ghost.driver.accessoryImages().filter(image => image.visible).length,
             label: ghost.label.text,
         }));
     }
