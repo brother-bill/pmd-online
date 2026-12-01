@@ -7,6 +7,7 @@ import type { ItemShelfDetail } from './item-shelf.component';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
 import { PORTRAIT_DETAIL_QUERY } from '../hover-detail/pmd-pointer-media.service';
 import { UI_SHORT_SCREEN_QUERY } from '../../config/ui-scale.config';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
 
 /**
  * The one shelf + detail pane layout the Kecleon counters and Kangaskhan
@@ -61,10 +62,11 @@ describe('PmdItemShelfComponent', () => {
         expect(panel.querySelector('.panel-title')!.textContent!.trim()).toBe('Apple');
         expect(panel.querySelector('.panel-sub')!.textContent!.trim()).toBe('×3');
         expect(panel.querySelector('.panel-desc')!.textContent!.trim()).toBe('Fills the belly.');
-        // The moves, then the key hint after them.
+        // The moves, then the key hint on its own line after them.
         const actions = panel.querySelector('.panel-actions')!;
         expect(actions.querySelector('button.action')).not.toBeNull();
-        expect(actions.lastElementChild!.classList.contains('panel-hint')).toBe(true);
+        expect(actions.nextElementSibling!.matches('.panel-hint-line')).toBe(true);
+        expect(actions.nextElementSibling!.querySelector('.panel-hint')).not.toBeNull();
         // The scroll region is named by the pane's label.
         const body = panel.querySelector('.panel-body')!;
         const label = el.querySelector(`#${body.getAttribute('aria-labelledby')}`)!;
@@ -80,6 +82,62 @@ describe('PmdItemShelfComponent', () => {
         fixture.detectChanges();
         expect(el.querySelector('.panel')).toBeNull();
         expect(el.querySelector('.shelf .grid')).not.toBeNull();
+    });
+
+    /**
+     * The hint follows the device, and the device turns to touch on the
+     * pointerdown of the tap that is pressing a button. In the buttons' row
+     * the hint's going re-wrapped them under the finger: at 844x390 the
+     * Wares' Buy moved 178 px between a key press and the next tap, and the
+     * tap landed elsewhere (deploy run 46725728083). So the row is the
+     * buttons alone, and the hint's line is there with or without a hint
+     * (the CSS keeps its height, and drops it only where it is the last of
+     * the compact rows).
+     */
+    it('keeps the key hint out of the buttons’ row, on a line that stays when the device turns to touch', () => {
+        const { fixture, el } = render();
+        const devices = TestBed.inject(InputDeviceService);
+        devices.use('keyboard');
+        fixture.detectChanges();
+        const actions = el.querySelector('.panel-actions')!;
+        const line = () => el.querySelector('.panel-hint-line');
+        expect([...actions.children].map(child => child.tagName.toLowerCase())).toEqual(['button']);
+        expect(line()!.classList.contains('empty')).toBe(false);
+        expect(line()!.textContent).toContain('story.shop.grid.shortcut');
+
+        devices.use('touch');
+        fixture.detectChanges();
+        expect([...actions.children].map(child => child.tagName.toLowerCase())).toEqual(['button']);
+        expect(line()).not.toBeNull();
+        expect(actions.nextElementSibling).toBe(line());
+        expect(line()!.classList.contains('empty')).toBe(true);
+        expect(el.querySelector('.panel-hint')).toBeNull();
+    });
+
+    it('draws no hint line on a shelf with no shortcut at all', () => {
+        @Component({
+            standalone: true,
+            imports: [PmdItemShelfComponent],
+            template: `
+                <app-pmd-item-shelf [detail]="detail">
+                    <ng-container ngProjectAs="[pmdShelfActions]">
+                        <button type="button" class="action">Take down</button>
+                    </ng-container>
+                </app-pmd-item-shelf>
+            `,
+        })
+        class NoShortcutHost {
+            readonly detail: ItemShelfDetail = { label: 'About Apple', title: 'Apple', sub: '', description: '' };
+        }
+        TestBed.configureTestingModule({
+            imports: [NoShortcutHost],
+            providers: [new FakeMediaMatcher().provider(), { provide: TranslateService, useValue: { instant: (key: string) => key } }],
+        });
+        const fixture = TestBed.createComponent(NoShortcutHost);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelector('.panel-actions button.action')).not.toBeNull();
+        expect(el.querySelector('.panel-hint-line')).toBeNull();
     });
 
     it('stacks the pane under the shelf in portrait and goes compact on a short screen', () => {

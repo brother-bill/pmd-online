@@ -26,7 +26,8 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  *     filling it), so nothing is under the notch or the home bar, and
  *     nothing of the game (the touch stick, the chat) shows round it;
  *  2. its LAST control, in DOM order, can be brought into view by a real
- *     touch drag on the column (CDP touch points, not a scrollTop write) and a real tap (`page.touchscreen`) lands on it. The tap's
+ *     touch drag on the column (CDP touch points, not a scrollTop write) and a real tap lands on it, the finger held
+ *     over two drawn frames as a finger is (`fingerTap`), so a control that moves on the touch itself misses. The tap's
  *     click is caught at the window before anything acts on it, so a Buy or
  *     a Leave does nothing to the next case;
  *  3. after that scroll the title and the X are still on screen, inside the
@@ -279,6 +280,27 @@ async function touchScroll(page: Page, from: { x: number; y: number; h: number }
 }
 
 /**
+ * A tap as a finger makes one: down, held while the page draws two frames,
+ * then up. `page.touchscreen.tap` sends the two back to back, so nothing the
+ * touch itself sets off (the input device turning to touch on its
+ * pointerdown) is laid out before the click is aimed, and a control that
+ * jumps under the finger still gets clicked here. It does not on a phone,
+ * nor on a slow runner: the Wares' Buy moved 178 px when the shelf's key
+ * hint went on the touch, and deploy run 46725728083's tap landed elsewhere.
+ */
+async function fingerTap(page: Page, x: number, y: number): Promise<void> {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        const at = { x: Math.round(x), y: Math.round(y) };
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+        await cdp.detach();
+    }
+}
+
+/**
  * Bring the marked control into view by touch and tap it. The tap's click is
  * caught at the window in the capture phase and stopped, so the control does
  * not act. A fault, or null.
@@ -333,7 +355,7 @@ async function reachAndTapLast(page: Page, where: string, reader = false): Promi
             { capture: true, once: true },
         );
     });
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await fingerTap(page, box.x + box.width / 2, box.y + box.height / 2);
     const tapped = await page
         .waitForFunction(() => (window as unknown as { __fillTap?: string }).__fillTap !== 'none', undefined, { timeout: 5_000 })
         .then(handle => handle.jsonValue())
