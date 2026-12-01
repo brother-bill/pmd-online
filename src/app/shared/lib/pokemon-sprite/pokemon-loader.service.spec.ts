@@ -235,7 +235,7 @@ describe('PokemonLoaderService eviction', () => {
         });
     }
 
-    it.each(['staying', 'entering'] as const)(
+    it.each(['staying', 'entering', 'leaving'] as const)(
         'leaves every sheet of a scene that still draws them (%s), the caller\'s own included (R73)', async state => {
             // The square's keepers stayed active and visible with their
             // atlas removed, and its click cursor threw in getBounds.
@@ -251,9 +251,9 @@ describe('PokemonLoaderService eviction', () => {
         },
     );
 
-    it.each(['leaving', 'stopped'] as const)('sweeps a scene that no longer draws them (%s)', async state => {
+    it('sweeps a scene that no longer draws them (stopped)', async () => {
         const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle']));
-        systemsOf(scene, state);
+        systemsOf(scene, 'stopped');
         const manager = await service.loadPokemon(scene, '0352', 'Kecleon');
         const destroy = vi.spyOn(manager as unknown as { destroy(): void }, 'destroy');
 
@@ -261,6 +261,23 @@ describe('PokemonLoaderService eviction', () => {
 
         expect(destroy).toHaveBeenCalled();
         expect(service.getLoadedPokemon('352')).toBeUndefined();
+    });
+
+    it('leaves a LEAVING scene\'s sheets to its own shutdown (PMD-ONLINE-J)', async () => {
+        // Phaser still steps the scene it is leaving until the transition
+        // stops it: the next scene's entry sweep freed a teammate's dressed
+        // ghost's sheets under it, and its accessory rig threw every frame.
+        const { scene, events } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        systemsOf(scene, 'leaving');
+        const manager = await service.loadPokemon(scene, '0004', 'Charmander');
+        const destroy = vi.spyOn(manager as unknown as { destroy(): void }, 'destroy');
+
+        service.unloadAllExcept(['0001']);
+        expect(destroy).not.toHaveBeenCalled();
+
+        events.emit('shutdown');
+        expect(destroy).toHaveBeenCalledTimes(1);
+        expect(service.getLoadedPokemon('4')).toBeUndefined();
     });
 
     it('a second scene asking for the same key leaves the first one\'s manager to its own shutdown', async () => {
