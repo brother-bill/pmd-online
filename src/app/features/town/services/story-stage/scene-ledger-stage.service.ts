@@ -49,6 +49,8 @@ export interface SceneReplayStatus {
 
 /** The slice of a live scene the replay reads beyond the stage's own. */
 interface ReplayScene extends StageScene {
+    /** A dungeon floor's run-end settlement is still writing (`DungeonScene.settlingRun`). */
+    settlingRun?: boolean;
     sys?: { settings?: { data?: unknown } };
     player?: StageScene['player'] & { sprite?: { x?: number; y?: number; body?: { reset?: (x: number, y: number) => void } | null } };
 }
@@ -221,14 +223,18 @@ export class SceneLedgerStageService implements SceneLedgerStage {
                 }
                 const scene = this.currentScene();
                 const inDungeon = scene?.scene.key === Scenes.Dungeon;
-                const quiet = !scene?.cutsceneActive && (inDungeon || !this.dialogs.hasOpenDialogs());
+                // A floor still settling its run is not quiet, whatever else
+                // is: its writes belong on the throwaway save, and its results
+                // dialog must be up before `putBack` closes the dialogs.
+                const settling = inDungeon && scene?.settlingRun === true;
+                const quiet = !settling && !scene?.cutsceneActive && (inDungeon || !this.dialogs.hasOpenDialogs());
                 const now = Date.now();
                 if (played) {
                     // The walker free counts as quiet, but the scene still
                     // gets the quiet window: its last writes (a flag, a
                     // milestone stamp) land on the throwaway save, never on
                     // the real one put back under them.
-                    quietSince = quiet || this.stage.hasControl() ? (quietSince ?? now) : null;
+                    quietSince = !settling && (quiet || this.stage.hasControl()) ? (quietSince ?? now) : null;
                     if (quietSince !== null && now - quietSince >= REPLAY_QUIET_MS) return 'replayed';
                 } else {
                     idleSince = this.stage.hasControl() ? (idleSince ?? now) : null;

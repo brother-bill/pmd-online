@@ -604,6 +604,19 @@ export class DungeonScene extends BaseScene {
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
+    /**
+     * True from RETURN_TO_HUB until the settlement's results are up (or it
+     * returned without any). The settlement awaits its save writes, and on a
+     * slow machine that outlasted the scene ledger replay's quiet window: the
+     * replay put the real save back and left the floor under a settlement
+     * still running, whose results then opened over the square and held the
+     * walker (the deploy runner, 2026-11-30). The replay reads this and waits.
+     */
+    private _settlingRun = false;
+    get settlingRun(): boolean {
+        return this._settlingRun;
+    }
+
     /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
     private readonly parkedSave = inject(StoryDevStateService);
     private readonly townRecords = inject(TownRecordsService);
@@ -5247,9 +5260,12 @@ export class DungeonScene extends BaseScene {
         // Called off the prototype rather than as `this.returnToHub()`:
         // loot-return.spec and shop-resume.spec drive this handler with a
         // plain-object scene that carries only what the settlement reads.
-        this.onBus(AppEvents.RETURN_TO_HUB, () =>
-            DungeonScene.prototype.returnToHub.call(this),
-        );
+        this.onBus(AppEvents.RETURN_TO_HUB, () => {
+            this._settlingRun = true;
+            return DungeonScene.prototype.returnToHub.call(this).finally(() => {
+                this._settlingRun = false;
+            });
+        });
 
         // Mission objective events (doc 05 §1)
         // MP non-host damage sync (doc 10 §2): on a puppet client every local
@@ -5876,6 +5892,8 @@ export class DungeonScene extends BaseScene {
             ExpeditionResultsDialogComponent,
             ExpeditionResultsData
         >(ExpeditionResultsDialogComponent, { data: results, ...STORY_DIALOG_BACKDROP });
+        // Every write of the settlement has landed and its results are up.
+        this._settlingRun = false;
         await firstValueFrom(ref.closed);
         this.changeScene();
     }
