@@ -14,7 +14,7 @@ import { ProgressionService } from '../../../story/services/progression.service'
 import { StoryStateService } from '../../../story/services/story-state.service';
 import { FeatureGateService } from '../feature-gate.service';
 import { StoryStageService } from './story-stage.service';
-import { SceneLedgerStageService } from './scene-ledger-stage.service';
+import { REPLAY_POLL_MS, REPLAY_QUIET_MS, SceneLedgerStageService } from './scene-ledger-stage.service';
 import type { StoryStep } from '../../lib/story-stage/story-timeline';
 
 /**
@@ -165,6 +165,25 @@ describe('SceneLedgerStageService', () => {
         expect(t.stage.leaveDungeonIfIn).toHaveBeenCalled();
         expect(t.calls.some(call => call.startsWith('restore'))).toBe(true);
     });
+
+    it("waits out a boss floor's run settlement: the real save comes back only once its results are up", async () => {
+        const t = setup({ boss: true, played: () => t.calls.includes('win') });
+        t.setControl(true);
+        t.stage.travelTo.mockImplementation(async () => {
+            t.calls.push('travel');
+            t.scene.scene.key = Scenes.Dungeon;
+            return true;
+        });
+        (t.scene as { settlingRun?: boolean }).settlingRun = true;
+        const replay = t.service.replay('act1.bidoof', 'story.ledger.scene.act1-bidoof');
+        await new Promise(resolve => setTimeout(resolve, REPLAY_QUIET_MS + 4 * REPLAY_POLL_MS));
+        expect(t.calls).toContain('win');
+        expect(t.calls.some(call => call.startsWith('restore')), 'nothing is put back under a settlement').toBe(false);
+        expect(t.stage.leaveDungeonIfIn).not.toHaveBeenCalled();
+        (t.scene as { settlingRun?: boolean }).settlingRun = false;
+        await expect(replay).resolves.toBe('replayed');
+        expect(t.calls.some(call => call.startsWith('restore'))).toBe(true);
+    }, 15_000);
 
     it('Leave replay ends it at once and still puts everything back', async () => {
         const t = setup({ played: () => false });

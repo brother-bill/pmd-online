@@ -416,14 +416,24 @@ async function lobbyStationPoint(
   page: Page,
   key: string
 ): Promise<[number, number]> {
-  const point = await page.evaluate((want: string) => {
-    const api = (window as any).__pmdTestApi;
-    const station = api
-      .districtStations()
-      ?.stations.find((s: { key: string }) => s.key === want);
-    return station ? api.worldClientPoint(station.x, station.y) : null;
-  }, key);
-  expect(point?.onCanvas, `the ${key} is on the canvas`).toBe(true);
+  const read = () =>
+    page.evaluate((want: string) => {
+      const api = (window as any).__pmdTestApi;
+      const station = api
+        .districtStations()
+        ?.stations.find((s: { key: string }) => s.key === want);
+      return station ? api.worldClientPoint(station.x, station.y) : null;
+    }, key);
+  // The camera may still be settling on the room when this is asked (seen
+  // once locally, 2026-12-01: off the canvas, then in plain view a frame
+  // later), so wait for the station to be on it rather than read it once.
+  await expect
+    .poll(async () => (await read())?.onCanvas, {
+      message: `the ${key} is on the canvas`,
+      timeout: 10_000,
+    })
+    .toBe(true);
+  const point = (await read())!;
   return [point.x, point.y];
 }
 
