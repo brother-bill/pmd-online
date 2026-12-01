@@ -297,7 +297,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                screen's height inside this zoomed surface is 100dvh times the
                zoom's inverse. The home indicator is never under it: the full
                view keeps its content inside the safe area. The sheet's rows, tabs and buttons take a finger's size
-               (home-editor.component.ts, THE PHONE SHEET). Shut, the Bag is
+               (home-editor/_finger-sheet.scss, THE PHONE SHEETS). Shut, the Bag is
                the sheet's peek: the header row alone over the room's bottom
                edge, its Bag button the way back up (aria-expanded).
                VIEW_3D_PHONE_MAX_WIDTH_PX is this number (view-3d-phone.spec.ts). */
@@ -372,7 +372,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 }
             }
             /* About 844x300: a 48 px head with Done at 44 (2.5.5's floor),
-               so the sheet's list keeps a row (home-editor.component.ts). */
+               so the sheet's list keeps a row (the Bag's tiles, home-editor-bag.component.ts). */
             @media (orientation: landscape) and (max-height: 340px) and (min-width: 601px) {
                 .bar {
                     height: calc(48px * var(--ui-dialog-zoom-inv, 1));

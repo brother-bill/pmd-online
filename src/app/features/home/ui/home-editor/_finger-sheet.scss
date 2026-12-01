@@ -1,0 +1,44 @@
+// THE PHONE SHEETS, the conditions alone (owner 2026-11-30, an iPhone 13
+// Pro: upright the decorate browser was "way too tiny and doesn't take up
+// the available space", and on its side "even more unusable"). In each
+// sheet every target is a finger's: the Bag's rows are tiles at least 64 CSS
+// px tall with a 48 px picture and 14 px names, the tabs and the header's
+// buttons 44 px, the meta lines 12 px.
+//
+// Two components draw parts of one sheet, so each says the sizes of its own
+// part inside this mixin and the sheets are named once, here:
+// home-editor.component.ts (the header row, the live line and the tip) and
+// bag/home-editor-bag.component.ts (the Bag's tabs, tiles and page rails).
+// Both put the docked class on their host, so :host(.docked) means the same
+// copy in each.
+//
+// The sheets:
+// - the docked (3D) editor held upright, the bottom half of the screen
+//   under 600 CSS px (home-3d-overlay.component.ts);
+// - a phone on its side, either copy: the docked editor's side sheet and
+//   the 2D editor's, the right 40% of the screen at its full height;
+// - the 2D editor held upright, the band sheet under the canvas ($band, the
+//   selector each component reaches that sheet by).
+// The two queries are VIEW_3D_PHONE_WIDTH_QUERY and VIEW_3D_PHONE_SIDE_QUERY
+// (view-3d-phone.service.ts), which view-3d-phone.spec.ts holds to these.
+//
+// Real px over the canvas are design px times --ui-scale (in the docked
+// island, the full view's magnification over the island's 1 / font scale),
+// so every size inside is written as calc(N / var(--ui-scale, 1)). The band
+// sheet is screen space and sets --ui-scale to 1 on its frame, so there the
+// same expression is N real px.
+@mixin sheets($band) {
+    @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+        :host(.docked) {
+            @content;
+        }
+    }
+    @media (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+        :host(:not(.docked)) {
+            @content;
+        }
+    }
+    #{$band} {
+        @content;
+    }
+}

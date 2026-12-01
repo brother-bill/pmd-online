@@ -174,7 +174,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/features/home/ui/home-editor/home-editor.component.ts': {
+        'src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

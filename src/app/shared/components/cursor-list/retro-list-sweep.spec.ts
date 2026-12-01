@@ -75,7 +75,8 @@ const SURFACES: readonly Surface[] = [
     { name: 'home-visit-dialog', file: 'src/app/features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts', windows: true },
     { name: 'home-residents-dialog', file: 'src/app/features/home/ui/dialog/home-residents-dialog/home-residents-dialog.component.ts', windows: true },
     { name: 'hub-menu.component', file: 'src/app/features/town/ui/hub-menu/hub-menu.component.ts', windows: true },
-    { name: 'home-editor', docCell: '`home-editor` palette', file: 'src/app/features/home/ui/home-editor/home-editor.component.ts', windows: true },
+    // The editor's Bag drawer is its own component, so the source audit reads the file whose template holds the lists.
+    { name: 'home-editor', docCell: '`home-editor` palette', file: 'src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts', windows: true },
     // The Trade Post is a shell over five counters (2026-11-22), and each
     // counter that windows is its own surface: the source audit reads the
     // file whose template holds the list. The Market became the Kecleon
