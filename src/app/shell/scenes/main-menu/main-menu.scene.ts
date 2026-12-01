@@ -3,7 +3,6 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { StoryTextDialogComponent } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { HomeArrivalService } from '../../../features/home/services/home-arrival.service';
-import { UserService } from '../../../core/services/user/user.service';
 import { effect, inject, Injector } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
@@ -32,7 +31,6 @@ import { frontDoorSource } from '../../../core/boot/front-door-textures';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
-    private readonly userService = inject(UserService);
     private readonly trans = inject(TranslationService);
     private readonly assetService = inject(AssetService);
     private readonly saveService = inject(SaveService);
@@ -206,12 +204,12 @@ export class MainMenuScene extends BaseScene {
             // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
             const quizDone = await this.saveService.isQuizCompleted();
             if (!owned()) return;
-            const owesIntro = quizDone || this.userService.hasPokemon() ? (await beachOwed(this.storyState, this.saveService)) !== null : false;
+            const owesIntro = quizDone ? (await beachOwed(this.storyState, this.saveService)) !== null : false;
             if (!owned()) return;
-            const atHome = !owesIntro && (quizDone || this.userService.hasPokemon()) ? await this.homeArrival.coldStartAtHome() : false;
+            const atHome = !owesIntro && quizDone ? await this.homeArrival.coldStartAtHome() : false;
             if (!owned()) return;
             let nextSceneKey: string;
-            if (!quizDone && !this.userService.hasPokemon()) {
+            if (!quizDone) {
                 nextSceneKey = await this.ensureScene(Scenes.PersonalityQuiz);
             } else if (owesIntro) {
                 // Quiz done, the beach not: a first run that closed the tab on

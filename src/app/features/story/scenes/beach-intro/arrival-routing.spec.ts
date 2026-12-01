@@ -42,7 +42,6 @@ function menu(opts: SaveOpts & { quizDone: boolean; atHome?: boolean }) {
             isQuizCompleted: async () => opts.quizDone,
             getStoryFlag: async (flag: string) => opts.found === true && flag === 'tutorial-child-found',
         },
-        userService: { hasPokemon: () => false },
         storyState: storyState(opts),
         homeArrival: { coldStartAtHome: vi.fn(async () => opts.atHome ?? false) },
         ensureScene: vi.fn(async (key: string) => key),
