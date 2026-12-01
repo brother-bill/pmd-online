@@ -1,15 +1,18 @@
 # Launch readiness: what a first visit downloads, and what can take the site down
 
-_Provenance: written by a fleet job on 2026-12-01 for the owner's question
-before posting pmd-online.com on public forums. Measured against live build
-`2026.12.01+7b0234d`. **Every number here comes from `curl`, `ffprobe` or the
-code. None comes from a browser run.** The fleet runner does not let a job
-launch browsers of its own, so the browser table the ticket asked for (§5) is
-still to be measured, by the recipe given there._
+_Provenance: written by fleet jobs on 2026-12-01 for the owner's question
+before posting pmd-online.com on public forums, against live build
+`2026.12.01+7b0234d`. **No number here comes from a browser.** A job may not
+launch one, so every browser-side figure (bytes a player's browser actually
+pulled, read-ahead, time to first interaction, the hub, the west road and
+the 3D camp) is marked **not measured**, and the operator takes those with
+the recipe in §6. What IS measured was measured on 2026-12-01 with `curl`
+(headers and transfer sizes, one GET each) and `ffprobe` (the films' length,
+bitrate and box layout). Everything else is read from the code and says so._
 
 ## 1. What a first-time visitor downloads
 
-### pmd-online.com (the site image behind Cloudflare)
+### pmd-online.com (the site image behind Cloudflare; measured with `curl`)
 
 | What | Requests | Bytes on the wire | Edge |
 |---|---|---|---|
@@ -24,10 +27,11 @@ still to be measured, by the recipe given there._
 The page's own boot chunks are a subset of the shell group. The worker's
 prefetch reads them from the HTTP cache: Angular's worker only adds a
 cache-busting query when a file's hash does not match. So the shell is
-downloaded once, not twice. The 3.16 MB plus en.json and the fonts and
-images is the operator's 3.94 MB over 332 requests.
+downloaded once, not twice (from the worker's code; in a browser: **not
+measured**). The 3.16 MB plus en.json and the fonts and images agrees with
+the operator's 3.94 MB over 332 requests.
 
-### assets.tahatime.com (R2 behind Cloudflare)
+### assets.tahatime.com (R2 behind Cloudflare; measured with `curl` and `ffprobe`)
 
 | File | Size | Bitrate | Layout | Edge on GET |
 |---|---|---|---|---|
@@ -43,47 +47,71 @@ Paths checked: both videos, the poster, and the seven manifests above. A
 404 is cached only briefly: a second GET of a missing path came back
 `EXPIRED`, so each one reaches R2 again.
 
-### When the two films are fetched (from the code)
+### The intro film for someone who skips (from the code)
 
-- **The intro** is built in the preloader (`TitleVideoService.prepare`, step
-  `title.boot.video`), with `preload = 'auto'`, and the loading bar waits
-  for `canplay` up to `BALANCE.titleSequence.videoReadyCapMs`. A data-saver
-  or 2G link skips it (`shouldSkipIntroForNetwork`). Chrome reads ahead of
-  the play head by about ten seconds of bitrate (≈2.5 MB here, at least 2 MB)
-  plus slack. So at 254 kB/s someone who skips at 3 s has most of the file
-  already, probably all of it on a fast link: the read-ahead window reaches
-  past the end of a 19 s film by about second 8. That is an estimate, not a
-  measurement (§5).
-- **A skip already aborts the download.** `IntroScene.leave` fades to white
-  (`fadeToWhiteMs`), then `teardown()` removes `src` and calls `load()`,
-  which cancels the request. What is left to save is the read-ahead the
-  browser took before the skip.
-- **The title loop is NOT fetched before it is needed.** Only the poster is
-  queued in the preloader; `TitleScene.drawPicture` calls `loadURL` when the
-  title screen is created, after the intro. It loops, so anyone who stays
-  on the title screen for one loop downloads all of it. That is the cost of
-  the look, and it is not trimmable without changing the film.
-- **Leaving the title screen did NOT stop the loop's download (fixed
+- **When it is fetched.** The preloader builds the `<video>`
+  (`TitleVideoService.prepare`, step `title.boot.video`) with
+  `preload = 'auto'`, and the loading bar waits for `canplay`, at most
+  `BALANCE.titleSequence.videoReadyCapMs` (5 s). A data-saver or 2G link
+  skips the film entirely (`shouldSkipIntroForNetwork`). So the fetch starts
+  under the loading screen, before the player can skip. That is what lets
+  the film start without a stall, and it stays.
+- **What a skip at 3 s leaves undownloaded: not measured.** The browser,
+  not the game, decides how far ahead of the play head it reads. Chromium's
+  media cache aims at about ten seconds of the file's bitrate ahead (at least
+  2 MB), which for this file (254 kB/s) would put most or all of the
+  4.83 MB in hand by second 3. That figure is an expectation from how
+  Chromium is built, **not measured**. WebKit's is **not measured** either.
+- **A skip already ends the download.** `IntroScene.leave` fades to white
+  over `fadeToWhiteMs` (850 ms) while the film keeps playing under the
+  plate, then `teardown()` pauses it, takes `src` off and calls `load()`.
+  The spec's load algorithm aborts the fetch in flight. Stopping earlier
+  would mean freezing or blanking the picture during the fade, which changes
+  how the intro looks, so it was not done.
+- **The intro song is no longer downloaded twice (changed 2026-12-01).**
+  The film carries the intro song in its own audio track, and nothing ever
+  plays `INTRO_BGM` (`sound/rescue_team_dx/1-1-intro.mp3`). The preloader
+  still warmed it next to the title and menu songs, so every first visit
+  downloaded the whole file, and the loading bar waited for its
+  `canplaythrough`. `title.boot.music` now preloads `TITLE_BGM` and
+  `MENU_BGM` only. Nothing the player sees or hears changes. The file's size
+  and the time it held the loading bar: **not measured** (§6, step 1, a
+  request for `1-1-intro.mp3` before: one; after: none).
+- **What would actually trim the film for a skipper is content, not code,
+  and it is the owner's call.** (a) A lower bitrate: the film is 2.04 Mbit/s
+  for 1080p, and a two-pass encode at about 1.2 Mbit/s would roughly halve
+  every viewer's bytes, at a visible cost the owner has to judge. (b) Two
+  files: the first 4 s as its own small mp4, and the rest fetched only once
+  the player has watched past 3 s. That needs an upload and a seam that has
+  to be invisible, so it is not "cheap and safe", and it was not built.
+
+### The title-screen film (from the code)
+
+- **It is NOT fetched before it is needed.** Only its poster is queued in
+  the preloader; `TitleScene.drawPicture` calls `loadURL` when the title
+  screen is created, after the intro. It loops, so anyone who stays on the
+  title screen for one loop downloads all of it. That is the cost of the
+  look, and it is not trimmable without changing the film.
+- **Leaving the title screen did NOT stop its download (fixed
   2026-12-01).** Phaser's `Video.destroy` takes `src` off the element and
   does nothing more. The HTML spec says removing `src` does not run the load
   algorithm, so the fetch went on, on an element Phaser had made
-  `preload="auto"`. A player who pressed Start in the loop's first seconds
-  kept downloading up to the rest of its 4.94 MB behind the main menu, as
-  far as Chrome's read-ahead window for a paused element reaches. On
-  shutdown `TitleScene` now calls `abortMediaFetch` (`shared/lib/video/`),
-  which also runs `load()`: the same idiom `TitleVideoService.teardown`
-  uses for the intro. The bytes this saves are not measured yet (§5, step
-  1 then Start); the expected result is that the loop's transfer stops at
-  the moment the title scene shuts down.
-- **The title loop is not fast start.** Its `moov` sits after 4.9 MB of
-  `mdat`, so a browser needs a second ranged request for the file's tail
-  before the first frame. Safari is the known bad case here. The poster
-  covers the wait, so nobody sees a stall, but the loop fades in later than
-  it could. Fixing it needs a re-upload, which is the owner's (§4).
+  `preload="auto"`, behind the main menu. On shutdown `TitleScene` now calls
+  `abortMediaFetch` (`shared/lib/video/`): pause, take `src` off, `load()`,
+  the idiom `TitleVideoService.teardown` uses for the intro. The bytes this
+  saves a player who presses Start early: **not measured** (§6, step 1 then
+  Start: the loop's transfer should stop when the title scene shuts down).
+- **It is not fast start (measured with `ffprobe`).** Its `moov` sits after
+  4.9 MB of `mdat`, so a browser needs a second ranged request for the
+  file's tail before the first frame. The poster covers the wait, so nobody
+  sees a stall, but the loop fades in later than it could. How much later:
+  **not measured**. Fixing it needs a re-upload, which is the owner's (§4c).
 
 ### Origin requests per visitor
 
-A visitor's first load reaches the pmd-online.com origin about **5 times**:
+Counted from the headers above and the code (in a browser: **not
+measured**). A visitor's first load reaches the pmd-online.com origin about
+**5 times**:
 index.html, en.json, version.json, ngsw.json and the ngsw-worker.js
 revalidation. site.webmanifest makes six where the browser fetches it.
 After that, a visible tab adds one `ngsw.json` and one `version.json`
@@ -108,15 +136,16 @@ do, and each of those says so when it fails.
 
 ## 2. A burst of visitors
 
-For 10,000 first visits in an hour (illustrative, numbers from §1):
+For 10,000 first visits in an hour. This is arithmetic on §1, an
+illustration and not a load test; nothing here was measured under load.
 
 | Where | Per visitor | 10,000 visitors |
 |---|---|---|
 | pmd-online.com origin, requests | ~5 on load, +2 per 15 min | 50,000 + ~1,300 a minute while they play |
 | pmd-online.com origin, bytes | ~315 kB (en.json 258 kB) | **~3.2 GB** |
 | Cloudflare edge (shell, from cache) | 3.16 MB | 31.6 GB (free, edge) |
-| assets.tahatime.com, edge | 5.2 MB (intro + poster), +4.9 MB (title loop), plus the hub's atlases | ~100 GB+ from cache |
-| R2 class B (reads) on a cold edge | one per file per Cloudflare data center, not per visitor; every 404 again; manifests revalidate hourly | small. R2 egress through Cloudflare is free, and class B is billed per million |
+| assets.tahatime.com, edge | 5.1 MB (intro + poster), +4.9 MB (title loop), plus the hub's, the west road's and the camp's files (**not measured**) | ~100 GB+ from cache |
+| R2 class B (reads) on a cold edge | one per file per Cloudflare data center, not per visitor; every 404 again; manifests revalidate hourly. Count per visit: **not measured** | small. R2 egress through Cloudflare is free, and class B is billed per million |
 | api-time | ~4 on boot, ~2 a minute | ~330 requests a second at 10,000 concurrent |
 
 The edge absorbs the bytes. The origin's load is small but it is **per
@@ -141,31 +170,40 @@ polls grow with concurrency, not visits.
 These are Cloudflare and infrastructure changes, so they are the owner's.
 They are written out exactly.
 
-**a. Cache the versioned language packs at the edge.** The header comes from
-the site image's nginx config, generated by the superproject's
-`scripts/deploy/site-image.mjs`. Only the asset extensions get `expires 1y`
-there, and every other file keeps `public, max-age=0, must-revalidate`.
-Cloudflare does not cache `.json` by default anyway. The client always asks
-for `/i18n/<lang>.json?v=<version.json version>`
-(`build-stamped-translate-loader.ts`), and the query is part of
-Cloudflare's cache key, so a long lifetime is safe for that URL. Two ways,
-either one is enough:
+**a. Cache the versioned language packs at the edge.** Where the header
+comes from: the site image's nginx config, which singularity's
+`scripts/deploy/site-image.mjs` renders from singularity's
+`deploy/pages/pmd-online/_headers`. That file gives a long lifetime only to
+`.jpg … .eot` (images, css, js, fonts), so `/i18n/*.json` falls to the
+default `public, max-age=0, must-revalidate`. Cloudflare does not cache
+`.json` by extension anyway, so a header alone would not make it a HIT.
+**A Cloudflare Cache Rule is the whole fix, and no image change is needed.**
+The client always asks for `/i18n/<lang>.json?v=<version.json version>`
+(`build-stamped-translate-loader.ts`), and the query is part of the cache
+key.
 
-- Cloudflare, zone pmd-online.com → Caching → Cache Rules → Create rule
-  "i18n packs by version":
-  - When: `(http.host in {"pmd-online.com" "www.pmd-online.com"} and starts_with(http.request.uri.path, "/i18n/") and ends_with(http.request.uri.path, ".json") and http.request.uri.query contains "v=")`
-  - Then: Eligible for cache. Edge TTL: ignore cache-control header, use
-    this TTL, 1 year. Browser TTL: respect origin. Cache key: default
-    (keeps the query string).
-- Or in `site-image.mjs` (singularity), a location ahead of `location /`:
-  `location ^~ /i18n/ { if ($arg_v) { add_header Cache-Control "public, max-age=31536000, immutable"; } … }`,
-  with the server's security headers repeated inside it (nginx drops them
-  in any location that sets its own, as the file's own comment says), and
-  the Cache Rule above still needed for `.json`.
+Cloudflare, zone pmd-online.com → Caching → Cache Rules → Create rule,
+named "i18n packs by version":
 
-After the change, the expected result is `cf-cache-status: HIT` on the
-second GET of `https://pmd-online.com/i18n/en.json?v=<version>`. Before
-the change it is DYNAMIC on every GET.
+- When incoming requests match (expression):
+  `(http.host in {"pmd-online.com" "www.pmd-online.com"} and starts_with(http.request.uri.path, "/i18n/") and ends_with(http.request.uri.path, ".json") and http.request.uri.query contains "v=")`
+- Then: Cache eligibility **Eligible for cache**. Edge TTL **Ignore
+  cache-control header and use this TTL: 1 hour**. Browser TTL **Respect
+  origin TTL** (the browser keeps revalidating). Cache key: leave the
+  default, which keeps the query string. Leave "Serve stale content while
+  revalidating" on.
+
+Why one hour and not a year: during a rollout the old and new pods overlap
+(site-image.mjs says so for its 404s), so a client that already has the new
+`version.json` can ask for `en.json?v=<new>` and get the OLD pack from an
+old pod. With a year at the edge, that stale pack would stay under the new
+key until a purge, which is the raw-keys bug of 2026-09-27 again. An hour
+bounds it, and still turns one origin request per visitor into one per hour
+per data center. Requests that do not carry `v=` (none today) keep going to
+the origin.
+
+Check after: a second GET of `https://pmd-online.com/i18n/en.json?v=<version>`
+answers `cf-cache-status: HIT`. On 2026-12-01 it was DYNAMIC on every GET.
 
 **b. A stale copy of the front door.** A Cache Rule for
 `http.request.uri.path in {"/" "/index.html" "/ngsw.json"}` with "Serve
@@ -173,7 +211,8 @@ stale content while revalidating" on and an Edge TTL of 60 s, plus
 Caching → Configuration → Always Online on. The origin then gets one
 request a minute per data center instead of one per visitor, and an origin
 outage serves the last copy. `index.html` must stay `no-cache` for the
-browser (Browser TTL: respect origin), or a deploy reaches players late.
+browser (Browser TTL: respect origin). A deploy then reaches a first
+visitor up to 60 s late, which is the price of the protection.
 
 **c. Make the title loop fast start.** Re-mux it and upload it as a new
 version beside the old one, then bump `TITLE_SCREEN_VIDEO` and
@@ -188,13 +227,33 @@ gets it too.
 Cache → Smart Tiered Caching), so a cold data center fills from Cloudflare's
 upper tier, not R2.
 
-## 5. Still to measure: the browser table
+## 5. The browser table (for the operator to fill)
 
-The ticket asked for bytes and request counts by host, type and
-cf-cache-status at each of these points. Each should be measured in Chrome
-(the `chrome` channel, which plays H.264) and in WebKit, cold cache, phone
-and desktop, and again on a throttled 4G profile with time to first
-interaction:
+Each row is to be taken in Chrome (the `chrome` channel, which plays
+H.264) and WebKit, cold cache, on a phone and a desktop viewport, and again
+on a throttled 4G profile. What is known without a browser is filled in;
+every other cell is **not measured**.
+
+| Point | pmd-online.com (req / bytes / cache) | assets.tahatime.com (req / bytes / cache) | api-time (req) | 4G: time to first interaction |
+|---|---|---|---|---|
+| Title screen, idle | not measured (the shell alone is 320 req, 3.16 MB, HIT; en.json 258 kB, DYNAMIC) | not measured (poster 282 kB HIT; the loop is 4.94 MB, HIT) | not measured (~4 at boot, from the code) | not measured |
+| Intro watched to the end | not measured | not measured (the file is 4.83 MB, HIT) | not measured | not measured |
+| Intro skipped after 3 s | not measured | not measured: the number to read is the intro's bytes at teardown, against 4.83 MB | not measured | — |
+| New game to the square | not measured | not measured | not measured | not measured |
+| The west road | not measured | not measured | not measured | not measured |
+| 3D camp, Low | not measured | not measured | not measured | not measured |
+| 3D camp, High | not measured | not measured | not measured | not measured |
+
+Before and after for the two changes on this branch, on the same rows:
+
+| Change | What to read | Before | After |
+|---|---|---|---|
+| `INTRO_BGM` no longer preloaded | requests for `sound/rescue_team_dx/1-1-intro.mp3` on a first load, and its bytes | 1 request, size not measured | 0 (from the code) |
+| The title loop's download stops on leaving | the loop's bytes when Start is pressed 2 s into the title screen, and 30 s later | not measured | not measured (expected: no growth after Start) |
+
+## 6. How to measure it
+
+The points, in order:
 
 1. the title screen, idle
 2. the intro watched to the end
