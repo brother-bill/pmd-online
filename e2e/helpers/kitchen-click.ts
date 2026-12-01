@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from '@playwright/test';
+import { expect, type CDPSession, type Page } from '@playwright/test';
 
 /**
  * Movement parity in the café (owner 2026-11-26: "it would be nice if
@@ -132,12 +132,82 @@ export function clearRun(grid: Pick<KitchenGridView, 'w' | 'way'>, x: number, y:
  */
 export async function chefPace(page: Page, input: PaceInput, sprint: boolean): Promise<ChefPace> {
     const grid = await kitchenGrid(page);
-    const chef = await page.evaluate(() => {
-        const s = (window as unknown as PaceWindow).__pmdTestApi.restaurantState();
-        return s?.chefs[s.self] ?? null;
-    });
-    if (!chef) throw new Error('chefPace: no chef');
-    const run = clearRun(grid, chef.x, chef.y);
+    const readChef = () =>
+        page.evaluate(() => {
+            const s = (window as unknown as PaceWindow).__pmdTestApi.restaurantState();
+            const c = s?.chefs[s.self];
+            return s && c ? { x: c.x, y: c.y, move: c.move, tick: s.tick } : null;
+        });
+    const first = await readChef();
+    if (!first) throw new Error('chefPace: no chef');
+    let chef = first;
+    let run = clearRun(grid, chef.x, chef.y);
+    const need = 4 * TOP_UNITS_PER_TICK;
+    const roomNow = async () => {
+        const at = await readChef();
+        if (!at) return 0;
+        const here = clearRun(grid, at.x, at.y);
+        return Math.max(here.left, here.right);
+    };
+    const stand = async () => {
+        let stoodAt = -1;
+        await expect
+            .poll(
+                async () => {
+                    const at = await readChef();
+                    if (!at || at.move !== 0) {
+                        stoodAt = -1;
+                        return false;
+                    }
+                    if (stoodAt < 0) stoodAt = at.tick;
+                    return at.tick > stoodAt;
+                },
+                { message: 'chefPace: the chef stands for a whole tick before the sample', timeout: 10_000, intervals: [50] },
+            )
+            .toBe(true);
+        chef = (await readChef())!;
+        run = clearRun(grid, chef.x, chef.y);
+    };
+    // The movement measured before this leaves the chef wherever its key
+    // holds ended, and on a slow machine that is not the kitchen's lane: the
+    // deploy runner had it between two tables with 128 units clear, twice
+    // (2026-11-30). A row too short from end to end cannot hold a sample, so
+    // a real click walks the chef to the end of the room's longest clear
+    // row, as a player's click does, and the sample starts from there.
+    if (run.left + run.right < need) {
+        const lanes: { cell: number; room: number }[] = [];
+        for (let cell = 0; cell < grid.way.length; cell++) {
+            if (grid.way[cell] !== '.') continue;
+            const here = clearRun(grid, ((cell % grid.w) + 0.5) * CELL_UNITS, (Math.floor(cell / grid.w) + 0.5) * CELL_UNITS);
+            const most = Math.max(here.left, here.right);
+            if (most >= need) lanes.push({ cell, room: most });
+        }
+        lanes.sort((a, b) => b.room - a.room);
+        const point = await cellClientPoint(page, grid, lanes.map(lane => lane.cell), 'an open lane for the pace sample');
+        await page.mouse.click(point.x, point.y);
+        await expect
+            .poll(async () => (await readChef())?.move ?? 0, { message: 'chefPace: the click set the chef walking to an open lane', timeout: 10_000, intervals: [50] })
+            .not.toBe(0);
+        await stand();
+        expect(Math.max(run.left, run.right), `chefPace: the chef at (${chef.x},${chef.y}) after the walk to cell ${point.cell}`).toBeGreaterThanOrEqual(need);
+    }
+    // A chef the sample before left near the middle of its lane has under a
+    // sample's room on BOTH sides (2026-12-01: 744 left and 664 right of a
+    // 1408-unit lane, where a sample needs 768). Walk it toward the nearer
+    // end with the real key until the far side holds a sample, then wait for
+    // the machine to show it standing over a whole tick.
+    if (Math.max(run.left, run.right) < need && run.left + run.right >= need) {
+        const back = run.left <= run.right ? 'ArrowLeft' : 'ArrowRight';
+        await page.keyboard.down(back);
+        try {
+            await expect
+                .poll(roomNow, { message: 'chefPace: the chef walks back until its lane holds a sample', timeout: 15_000, intervals: [50] })
+                .toBeGreaterThanOrEqual(need);
+        } finally {
+            await page.keyboard.up(back);
+        }
+        await stand();
+    }
     const sign = run.right >= run.left ? 1 : -1;
     const room = Math.max(run.left, run.right);
     // As many ticks (two to four) as the lane holds at the top speed, with a

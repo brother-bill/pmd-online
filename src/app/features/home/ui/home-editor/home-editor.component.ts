@@ -1139,7 +1139,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 bottom: auto;
             }
             @include finger-sheet('.palette-frame.band-sheet');
-
+        `,
+        /* A second sheet, not a second subject: one inline sheet of this size passes the 12 kB component-style ceiling (angular.json), and the finger-sheet mixin and its three uses have to stay together above. Order is the cascade, so this stays the later entry. */
+        `
             /* The strip's own custom property: its default 12px label is
                sized for a dialog, and this header is capped and shares its
                budget with the title and the room line. The same size the
