@@ -39,7 +39,7 @@ monotonic 0..1:
 | Assets | `title.boot.assets` | The scene's own Phaser loader: every UI blip (`queueUiSfx`) **and the main-menu painting** |
 | Text | `title.boot.text` | The translation pack really being resolvable |
 | Font | `title.boot.font` | `UiOverlayAssetLoaderService.fontLoaded$` |
-| Music | `title.boot.music` | `canplaythrough` on `INTRO_BGM`, `TITLE_BGM`, `MENU_BGM` |
+| Music | `title.boot.music` | `canplaythrough` on `TITLE_BGM`, `MENU_BGM` (not `INTRO_BGM` since 2026-12-01: see below) |
 | Film | `title.boot.video` | The intro `<video>` reaching `canplay` |
 
 Three notes on that table, each of which is a thing somebody will otherwise
@@ -312,9 +312,13 @@ blink.
 
 `TITLE_BGM = 'rescue_team_dx/1-2-title-screen'` (34.5 s, already on the CDN; Blue Rescue Team's 31 s theme until 2026-10-27)
 loops through `MusicService.play(..., { loop: true, fadeInMs: 400 })`.
-`INTRO_BGM = 'rescue_team_dx/1-1-intro'` is in the registry too and is
-preloaded — and normally **never played**, because the film carries its own
-audio. It is there so the boot sequence holds the whole front door in cache.
+`INTRO_BGM = 'rescue_team_dx/1-1-intro'` is in the registry too, and it is
+**never played**, because the film carries its own audio. It was preloaded
+until 2026-12-01 "so the boot sequence holds the whole front door in cache".
+That bought nothing: every first visit downloaded a song it never heard, and
+the loading bar waited on its `canplaythrough`. It names the film's song for
+`title-intro-edit.spec.ts` and the music page, and nothing loads it
+(`docs/launch-readiness.md`).
 
 The prompt's wording is not decoration: *Press Enter* / *Press START* /
 *Tap to start*, off `InputDeviceService`, re-read every frame so plugging a

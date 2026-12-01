@@ -409,6 +409,8 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
  * corner as it gets: Done is the surface bar's large filled button, at
  * least 48 px tall and never under the toolbar; "2D view" is a small icon
  * in the docked editor's header row with ngx-ui's tooltip, away from Done.
+ * On a phone's screen there is no bar (owner 2026-12-01): Done is the filled
+ * 44 px button at the end of that header row, still clear of the toolbar.
  * Then the real Done closes the editor. Its sizes in CSS are pinned by
  * `home-3d-overlay.component.spec.ts` and `ui-scale.config.spec.ts`.
  */
@@ -418,7 +420,7 @@ const DECORATING_VIEWPORTS = [
     { width: 390, height: 844 },
     { width: 844, height: 390 },
 ] as const;
-test('decorating in 3D: Done is the bar\'s large button, clear of the piece toolbar, and "2D view" a small icon with a tooltip away from it', async ({ game }, testInfo) => {
+test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone), clear of the piece toolbar, and "2D view" a small icon with a tooltip away from it', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets(['objects/Chair_Wood.None.png']);
     await standInTheCabin(page);
@@ -456,21 +458,32 @@ test('decorating in 3D: Done is the bar\'s large button, clear of the piece tool
         }, { message: `the piece toolbar settles at ${shape}` }).toBe(true);
         const [doneBox, to2dBox, barBox] = await Promise.all([done.boundingBox(), to2d.boundingBox(), placing.boundingBox()]);
         const d = doneBox!, t = to2dBox!, b = barBox!;
-        // Done: the big one, the ticket's 48 px phone target, and filled.
-        expect(d.height, `Done's height at ${shape}`).toBeGreaterThanOrEqual(48 - 0.5);
-        expect(d.height, `Done is taller than "2D view" at ${shape}`).toBeGreaterThan(t.height);
-        expect(d.width * d.height, `Done is the bigger target at ${shape}`).toBeGreaterThan(2 * t.width * t.height);
-        await expect(done).toHaveAttribute('data-variant', 'primary');
-        await expect(to2d).toHaveAttribute('data-variant', 'secondary');
-        // Its keycap is the editor's own key, and it is a hint, not the name.
-        await expect(done).toHaveAttribute('aria-keyshortcuts', 'F');
-        await expect(done.locator('.glyph')).toHaveText('F');
-        // Never under the piece toolbar: the toolbar is clamped in the room,
-        // and Done is on the bar above it.
         const overlaps = (p: typeof d, q: typeof d) =>
             p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
+        // A phone's screen (either sheet) has no bar (owner 2026-12-01): Done
+        // is the docked editor's, filled, at the end of its header row.
+        const phone = viewport.width <= 600 || (viewport.width > viewport.height && viewport.height <= 500);
+        if (phone) await expect(dialog.locator('.bar'), `no bar at ${shape}`).toBeHidden();
+        else await expect(dialog.locator('.bar'), `the bar at ${shape}`).toBeVisible();
+        await expect(done).toHaveAttribute('data-variant', 'primary');
+        await expect(to2d).toHaveAttribute('data-variant', 'secondary');
+        await expect(done).toHaveAttribute('aria-keyshortcuts', 'F');
         expect(overlaps(d, b), `Done and the piece toolbar overlap at ${shape}`).toBe(false);
-        expect(b.y, `the piece toolbar stays below the bar at ${shape}`).toBeGreaterThanOrEqual(d.y + d.height - 0.5);
+        if (phone) {
+            // In the sheet's header row, a finger's target.
+            expect(await done.evaluate(el => !!el.closest('app-home-editor .header-row')), `Done is the sheet's at ${shape}`).toBe(true);
+            expect(Math.min(d.width, d.height), `Done's target at ${shape}`).toBeGreaterThanOrEqual(44 - 0.5);
+        } else {
+            // Done: the big one, the ticket's 48 px phone target, and filled.
+            expect(d.height, `Done's height at ${shape}`).toBeGreaterThanOrEqual(48 - 0.5);
+            expect(d.height, `Done is taller than "2D view" at ${shape}`).toBeGreaterThan(t.height);
+            expect(d.width * d.height, `Done is the bigger target at ${shape}`).toBeGreaterThan(2 * t.width * t.height);
+            // Its keycap is the editor's own key, and it is a hint, not the name.
+            await expect(done.locator('.glyph')).toHaveText('F');
+            // Never under the piece toolbar: the toolbar is clamped in the room,
+            // and Done is on the bar above it.
+            expect(b.y, `the piece toolbar stays below the bar at ${shape}`).toBeGreaterThanOrEqual(d.y + d.height - 0.5);
+        }
         // "2D view": an icon (no words drawn), at least the 24 px target,
         // and not beside Done.
         await expect(to2d).toHaveText('');
@@ -731,18 +744,31 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
         const a = bounds.canvas, b = bounds.palette;
         expect(a.w).toBeGreaterThan(viewport.width < 600 ? viewport.width - 4 : viewport.width / 2);
         expect(a.h).toBeGreaterThan(120);
-        // On portrait the actual editor is BELOW the full-width camp;
-        // landscape keeps its right dock, and the camera tools stay clear of it.
-        if (viewport.width < 600) expect(b.y).toBeGreaterThanOrEqual(a.bottom - 1);
-        else expect(bounds.tools.right).toBeLessThanOrEqual(b.x + 1);
+        // On portrait the actual editor is BELOW the full-width camp; on its
+        // side a phone has no room for a sheet, so the open Bag is the whole
+        // screen (VIEW_3D_SHEET_FULL_QUERY, owner 2026-12-01).
+        const bag = dialog.getByRole('button', { name: 'Bag', exact: true });
+        if (viewport.width < 600) {
+            expect(b.y).toBeGreaterThanOrEqual(a.bottom - 1);
+        } else {
+            expect(b.w).toBeGreaterThanOrEqual(viewport.width - 1);
+            expect(b.h).toBeGreaterThanOrEqual(viewport.height - 1);
+            // The camp is drawn behind it: shut the Bag to look.
+            await bag.click();
+            await expect(bag).toHaveAttribute('aria-expanded', 'false');
+        }
         expect(b.right).toBeLessThanOrEqual(viewport.width + 1);
         expect(b.bottom).toBeLessThanOrEqual(viewport.height + 1);
         const shot = await canvasShot(page, canvas);
         expect(await distinctColours(page, shot)).toBeGreaterThan(32);
         await testInfo.attach(`${viewport.width}-camp-yard`, { body: shot, contentType: 'image/png' });
         await expect(dialog.getByRole('button', { name: '2D view', exact: true })).toBeInViewport();
-        // Done is the surface's bar's, not the palette's (owner playtest 2026-11-21).
+        // Done: the docked editor's on a phone's screen, where the surface has no bar (owner 2026-12-01).
         await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeInViewport();
+        if (viewport.width >= 600) {
+            await bag.click();
+            await expect(bag).toHaveAttribute('aria-expanded', 'true');
+        }
     }
 
     // ── By keyboard, landscape: take the pot from the docked palette with
@@ -761,8 +787,9 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
 
     // ── By pointer: take the fence post with a click, then click the yard's
     // cell (4, 5) on the camp canvas, picked by the camp's yard pick.
-    // Taking the pot shut the Bag (#4474 part 3); its button opens it again.
-    await dialog.getByRole('button', { name: 'Bag', exact: true }).click();
+    // Taking the pot folded the Bag (#4474 part 3), and with the pot down a
+    // phone's sheet comes back by itself (owner 2026-12-01).
+    await expect(dialog.getByRole('button', { name: 'Bag', exact: true })).toHaveAttribute('aria-expanded', 'true');
     await dialog.getByRole('tab', { name: 'Furniture', exact: true }).click();
     const furniture = dialog.getByRole('tabpanel', { name: 'Furniture', exact: true });
     await furniture.getByRole('button', { name: /^Fence Post,/ }).click();
@@ -802,11 +829,9 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
 
     // ── Escape: back to the 2D editor, still open on the Yard, which draws
     // both pieces where they were put down over the camp; the camp is gone.
-    // Hands are empty and the Bag shut: one Escape opens the Bag, the next
-    // is the way out (#4474).
+    // Hands are empty and the Bag back by itself (a phone's sheet), so one
+    // Escape from the open Bag is the way out (#4474).
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
-    await canvas.focus();
-    await page.keyboard.press('Escape');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().bag)).toBe(true);
     await canvas.focus();
     await page.keyboard.press('Escape');

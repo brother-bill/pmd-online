@@ -141,7 +141,7 @@ class UsageIndex {
 /** The fixed scenes of `music-registry.ts` that no other table names, in words. */
 const SCREEN_AND_FIGHT: readonly { track: string; usage: MusicUsage }[] = [
     { track: TITLE_BGM, usage: { kind: 'screen', where: 'Title screen', detail: 'loops under the title film' } },
-    { track: INTRO_BGM, usage: { kind: 'screen', where: 'Intro film', detail: 'preloaded only: the film carries its own audio' } },
+    { track: INTRO_BGM, usage: { kind: 'screen', where: 'Intro film', detail: 'never loaded: the film carries its own audio' } },
     { track: MENU_BGM, usage: { kind: 'screen', where: 'Main menu' } },
     { track: QUIZ_BGM, usage: { kind: 'screen', where: 'Personality quiz' } },
     { track: PLOT_BGM, usage: { kind: 'place', where: 'Your house (inside), and a west road with no camp track' } },

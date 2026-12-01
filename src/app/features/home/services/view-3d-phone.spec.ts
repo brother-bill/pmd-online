@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../shared/config/ui-scale.config';
-import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_SIDE_QUERY, VIEW_3D_PHONE_SIDE_SHARE, VIEW_3D_PHONE_WIDTH_QUERY, View3dPhoneService } from './view-3d-phone.service';
+import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_SIDE_QUERY, VIEW_3D_PHONE_SIDE_SHARE, VIEW_3D_PHONE_WIDTH_QUERY, VIEW_3D_SHEET_FULL_QUERY, VIEW_3D_SHEET_NEED_PX, View3dPhoneService } from './view-3d-phone.service';
 
 /** The service over a touch screen or not, and a window as narrow as a phone or not. */
 function phone(options: { touch: boolean; narrow: boolean }) {
@@ -73,5 +73,30 @@ describe('View3dPhoneService — when the 3D camp and house draw their phone HUD
             expect(matches(VIEW_3D_PHONE_SIDE_QUERY, w, h), `${w}x${h} side`).toBe(side);
             expect(matches(VIEW_3D_PHONE_WIDTH_QUERY, w, h), `${w}x${h} bottom`).toBe(w <= VIEW_3D_PHONE_MAX_WIDTH_PX);
         }
+    });
+
+    it('is the shape the open Bag goes full screen at, in both stylesheets (owner 2026-12-01)', () => {
+        // Upright: half the height under what a sheet needs; on its side: every phone.
+        expect(VIEW_3D_SHEET_FULL_QUERY).toBe(
+            `(max-width: ${VIEW_3D_PHONE_MAX_WIDTH_PX}px) and (max-height: ${2 * VIEW_3D_SHEET_NEED_PX - 1}px), ` +
+            `(orientation: landscape) and (max-height: 430px) and (min-width: ${VIEW_3D_PHONE_MAX_WIDTH_PX + 1}px)`,
+        );
+        const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
+        for (const path of ['src/app/features/home/ui/home-3d/home-3d-overlay.component.ts', 'src/app/features/home/ui/home-editor/home-editor.component.ts']) {
+            expect(read(path), path).toContain(`@media ${VIEW_3D_SHEET_FULL_QUERY} {`);
+        }
+        // The shapes the browser specs walk: Safari's upright iPhone and both sideways ones go full screen.
+        const full = (w: number, h: number) =>
+            (w <= VIEW_3D_PHONE_MAX_WIDTH_PX && h < 2 * VIEW_3D_SHEET_NEED_PX) || (w > h && h <= 430 && w > VIEW_3D_PHONE_MAX_WIDTH_PX);
+        for (const [w, h, expected] of [[390, 844, false], [390, 664, true], [844, 390, true], [844, 300, true], [932, 430, true], [1000, 480, false], [1280, 720, false]] as const) {
+            expect(full(w, h), `${w}x${h}`).toBe(expected);
+        }
+    });
+
+    it('a phone sheet is either sheet: the 3D surface draws no bar there', () => {
+        const { service, narrow } = phone({ touch: true, narrow: false });
+        expect(service.sheet()).toBe(false);
+        narrow.next({ matches: true, breakpoints: {} });
+        expect(service.sheet()).toBe(true);
     });
 });

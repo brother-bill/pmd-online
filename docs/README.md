@@ -52,6 +52,7 @@ them privately, with their folder layout unchanged: `handoffs/`, `archive/`,
 | [`sprite-asset-authoring.md`](sprite-asset-authoring.md) | How to author floors, walls, objects and decorations. |
 | [`pokemon-accessories.md`](pokemon-accessories.md) | Pokémon accessories and saved appearances. |
 | [`ui-accessibility.md`](ui-accessibility.md) | UI accessibility guidelines: the rules the game's own UI holds (the phone floors for touch targets and text in a dialog), where each lives in code, and what tests it. |
+| [`launch-readiness.md`](launch-readiness.md) | What a first visit downloads from the site and the CDN, what reaches the origin, api-time and R2 per visitor, the single points that make the site unusable, and the Cloudflare changes written out for the owner (2026-12-01). |
 
 The scripts that generate, validate and measure the content these documents
 describe are indexed in [`scripts/README.md`](../scripts/README.md).

@@ -84,6 +84,19 @@ export const VIEW_3D_PHONE_ROW = {
  * CSS px. Narrower than that, it is the view's width and scrolls. Its height
  * is one button and the frame, whatever the count.
  */
+/** How many icons the phone row shows at once on a phone's screen, the rest a slide away (owner 2026-12-01). */
+export const VIEW_3D_PHONE_CAROUSEL = 2;
+
+/**
+ * The phone row's outer width as a carousel (`VIEW_3D_PHONE_CAROUSEL` icons
+ * between two 44 px arrows), in CSS px: what it takes on a phone's screen
+ * when the row would be wider.
+ */
+export function view3dPhoneCarouselWidth(): number {
+    const { toolPx, gapPx, padPx, borderPx } = VIEW_3D_PHONE_ROW;
+    return VIEW_3D_PHONE_CAROUSEL * toolPx + (VIEW_3D_PHONE_CAROUSEL - 1) * gapPx + 2 * (toolPx + gapPx) + 2 * (padPx + borderPx);
+}
+
 export function view3dPhoneRowSize(count: number, segments: number = count): { readonly w: number; readonly h: number } {
     const { toolPx, gapPx, padPx, borderPx } = VIEW_3D_PHONE_ROW;
     const frame = 2 * (padPx + borderPx);
@@ -270,6 +283,30 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
         }
         .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
         .label { white-space: nowrap; }
+        /* A phone's screen (owner 2026-12-01, an iPhone 13 Pro: "showing 6
+           icons horizontally blocks a lot of the top of the screen, maybe we
+           should only allow 2 at a time with scrolling/arrows to slide
+           between"): the row is a carousel TWO icons wide
+           (VIEW_3D_PHONE_CAROUSEL), and the strip's paging arrows, a
+           finger's 44 px each, slide it. A slide comes to rest on a segment
+           (zoom in and out stay one), a swipe as well as an arrow; reduced
+           motion pages without the slide (the strip's own rule). Tab and
+           the pad's focus walk scroll the focused icon in (the strip), and
+           its ring is the lib's inset one, never cut by the clip. A tablet
+           or a desktop window keeps the whole row. The phone sheets'
+           queries, either side of 500 px (view-3d-phone.service.ts). */
+        @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+            :host(.touch-panel) {
+                --view3d-row-arrow: calc(44 * var(--view3d-px, 1px));
+                max-width: min(100%, calc(2 * var(--view3d-row-tool) + 3 * var(--view3d-row-gap) + 2 * var(--view3d-row-arrow) + 2 * var(--view3d-row-pad) + 2px));
+            }
+            .row { --lib-game-scroll-strip-arrow-width: var(--view3d-row-arrow); }
+            .row ::ng-deep .lib-game-scroll-strip__viewport { scroll-snap-type: x mandatory; }
+            /* A segment's end is a resting place too: the strip's focus
+               reveal brings an icon in by its end, and a snap to starts alone
+               pulled the next one (Recenter) straight back out of view. */
+            .segment > .tool:last-child { scroll-snap-align: end; }
+        }
     `],
 })
 export class View3dCameraToolsComponent {

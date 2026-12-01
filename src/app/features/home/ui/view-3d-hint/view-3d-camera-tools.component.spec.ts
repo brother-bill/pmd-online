@@ -8,7 +8,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { APP_ROOT } from '../../../../../testing/ui-font-metrics';
-import { VIEW_3D_PHONE_ROW, View3dCameraToolsComponent, view3dPhoneRowSize, view3dToolSegments, type View3dCameraTool } from './view-3d-camera-tools.component';
+import { VIEW_3D_PHONE_CAROUSEL, VIEW_3D_PHONE_ROW, View3dCameraToolsComponent, view3dPhoneCarouselWidth, view3dPhoneRowSize, view3dToolSegments, type View3dCameraTool } from './view-3d-camera-tools.component';
 
 const TOOLS: readonly View3dCameraTool[] = [
     { command: 'turnLeft', icon: 'rotate_left', name: 'Turn left', shortcut: ',' },
@@ -308,4 +308,42 @@ describe('View3dCameraToolsComponent', () => {
             expect(52 + inset).toBeLessThan((width * 9) / 16 / 2);
         });
     });
+
+    /**
+     * On a phone's screen the row is a carousel of two (owner 2026-12-01:
+     * "showing 6 icons horizontally blocks a lot of the top of the screen,
+     * maybe we should only allow 2 at a time with scrolling/arrows to slide
+     * between"). The strip it is (ngx-ui's lib-game-scroll-strip) does the
+     * swipe, the arrows, the focus reveal and the reduced-motion page; this
+     * holds the numbers and the query. `camp-phone-layout.spec.ts` slides it
+     * in a browser by touch and by Tab.
+     */
+    describe('the phone row as a carousel of two (owner 2026-12-01)', () => {
+        const css = readFileSync(join(APP_ROOT, 'src/app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts'), 'utf8');
+        const block = css.slice(css.indexOf('@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {'));
+
+        it('is two 44 px icons between two 44 px arrows, 196 px with its frame', () => {
+            expect(VIEW_3D_PHONE_CAROUSEL).toBe(2);
+            expect(view3dPhoneCarouselWidth()).toBe(2 * 44 + 4 + 2 * (44 + 4) + 2 * (3 + 1));
+            expect(view3dPhoneCarouselWidth()).toBe(196);
+            // A row of three (the decorating view's zoom pair and Recenter) fits in less: no arrows there.
+            expect(view3dPhoneRowSize(3, 2).w).toBeLessThan(view3dPhoneCarouselWidth());
+            // The camp's seven and the house's six do not: they slide.
+            expect(view3dPhoneRowSize(7, 6).w).toBeGreaterThan(view3dPhoneCarouselWidth());
+            expect(view3dPhoneRowSize(6, 5).w).toBeGreaterThan(view3dPhoneCarouselWidth());
+        });
+
+        it('caps the row at that width on a phone\'s screen only, its arrows a finger\'s, a slide resting on a segment', () => {
+            expect(block.length, 'no phone-screen block').toBeGreaterThan(0);
+            expect(block).toContain('--view3d-row-arrow: calc(44 * var(--view3d-px, 1px));');
+            expect(block).toContain('max-width: min(100%, calc(2 * var(--view3d-row-tool) + 3 * var(--view3d-row-gap) + 2 * var(--view3d-row-arrow) + 2 * var(--view3d-row-pad) + 2px));');
+            expect(block).toContain('.row { --lib-game-scroll-strip-arrow-width: var(--view3d-row-arrow); }');
+            expect(block).toContain('scroll-snap-type: x mandatory;');
+            // …resting on a segment's start or its end, so a focus reveal (by the end) stays put.
+            expect(block).toContain('.segment > .tool:last-child { scroll-snap-align: end; }');
+            // A tablet's or a desktop's screen keeps the whole row: the cap is inside the phone query only.
+            expect(css.slice(0, css.indexOf('@media (max-width: 600px)'))).not.toContain('--view3d-row-arrow');
+        });
+    });
 });
+
