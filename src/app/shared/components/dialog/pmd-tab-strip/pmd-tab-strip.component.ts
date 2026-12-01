@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
+    LIB_GAME_GLYPH_DEVICE,
     LibGameButtonDirective,
     LibGameGlyphComponent,
     LibGameScrollStripComponent,
@@ -28,7 +29,7 @@ import {
 } from '../../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { acceptsTypedText } from '../../../lib/input/typed-text';
-import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
+import { provideHeldInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 
 /** One tab: the value the dialog switches on, and what the strip prints. */
 export interface PmdTab<K extends string = string> {
@@ -141,6 +142,14 @@ const FOCUSABLE_SELECTOR = [
  * from `InputBindingsService`, never from a letter in this template, so a
  * remap re-labels the strip.
  *
+ * A strip that showed its cues and then hears touch HIDES them in place
+ * rather than dropping them (`cueHeld`, `provideHeldInputGlyphDevice`). The
+ * device turns to touch on the pointerdown of the tap itself, and a cue
+ * that went away gave the tabs its room: they rewrapped, the pinned header
+ * changed height and the dialog's body moved under the finger before the
+ * click (the Trade Post's "Go to Your stall" jumped 48 px upright, deploy
+ * run 46745527820). A strip made on touch has no cues and keeps no room.
+ *
  * The cue is decoration (`aria-hidden`): the same sentence is in the
  * `sr-only` line the tablist points at with `aria-describedby`, where it is
  * one announced sentence rather than two floating glyphs.
@@ -187,8 +196,9 @@ const FOCUSABLE_SELECTOR = [
  */
 @Component({
     imports: [LibGameButtonDirective, LibGameScrollStripComponent, LibGameGlyphComponent, NgTemplateOutlet],
-    // The glyph follows InputDeviceService (touch draws none), in a spec too.
-    providers: [provideInputGlyphDevice()],
+    // The glyph follows InputDeviceService, in a spec too; a turn to touch
+    // hides it in place rather than taking its room (cueHeld).
+    providers: [provideHeldInputGlyphDevice()],
     selector: 'app-pmd-tab-strip',
     standalone: true,
     exportAs: 'pmdTabStrip',
@@ -199,8 +209,8 @@ const FOCUSABLE_SELECTOR = [
              structure error and the thing that makes ":nth-child(2)" stop
              meaning "the second tab". -->
         <div class="row" [class.vertical]="vertical()">
-            @if (cue()) {
-            <lib-game-glyph class="cue" decorative [keys]="prevKeys()" [buttons]="prevButtons()" />
+            @if (cue() || cueHeld()) {
+            <lib-game-glyph class="cue" [class.held]="cueHeld()" decorative [keys]="prevKeys()" [buttons]="prevButtons()" />
             }
             @if (scrolls()) {
             <lib-game-scroll-strip
@@ -212,8 +222,8 @@ const FOCUSABLE_SELECTOR = [
             } @else {
             <ng-container [ngTemplateOutlet]="tablist" />
             }
-            @if (cue()) {
-            <lib-game-glyph class="cue" decorative [keys]="nextKeys()" [buttons]="nextButtons()" />
+            @if (cue() || cueHeld()) {
+            <lib-game-glyph class="cue" [class.held]="cueHeld()" decorative [keys]="nextKeys()" [buttons]="nextButtons()" />
             }
         </div>
         @if (cue()) {
@@ -448,6 +458,12 @@ const FOCUSABLE_SELECTOR = [
                 --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 12px * var(--ui-font-scale, 1)));
             }
 
+            /* On touch, a cue the strip already showed: not drawn, still
+               taking its room, so the tabs do not rewrap under a tap. */
+            .cue.held {
+                visibility: hidden;
+            }
+
             .sr-only {
                 position: absolute;
                 width: 1px;
@@ -529,6 +545,18 @@ export class PmdTabStripComponent<K extends string = string> {
         const next = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_TAB_NEXT);
         return prev && next ? { prev, next } : null;
     });
+
+    /** The device the cue glyphs draw for: the last key or pad one, through touch. */
+    private readonly glyphDevice = inject(LIB_GAME_GLYPH_DEVICE);
+
+    /**
+     * On touch, the cues this strip already showed: drawn hidden, for the
+     * device they last drew for, so the room they took stays taken (see
+     * "Labels follow the device"). False on a strip that never showed them.
+     */
+    protected readonly cueHeld = computed(
+        () => this.tabs().length >= 2 && this.inputDevice.device() === 'touch' && this.glyphDevice() !== null,
+    );
 
     /** The bound inputs the cue glyphs draw; a remap re-labels them. */
     protected readonly prevKeys = computed(() => this.bindings.keysFor(INPUT_ACTIONS.DIALOG_TAB_PREV));
