@@ -273,6 +273,13 @@ describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () =
         expect(fixture.componentInstance.focusHeld()).toBe(true);
         // The row takes the pad's walk and the arrows (the dev hub's claim).
         expect(TestBed.inject(DialogService).drivesInput(row.querySelector('button'))).toBe(true);
+        // The arrows walk the row, wrapping at its ends.
+        expect(press('ArrowRight').defaultPrevented).toBe(true);
+        expect((document.activeElement as HTMLElement).dataset['command']).toBe('turnRight');
+        press('ArrowRight');
+        expect((document.activeElement as HTMLElement).dataset['command']).toBe('turnLeft');
+        press('ArrowLeft');
+        expect((document.activeElement as HTMLElement).dataset['command']).toBe('turnRight');
         press('F6');
         expect(document.activeElement).toBe(before);
         expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
@@ -290,8 +297,9 @@ describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () =
         expect(document.activeElement).toBe(before);
         expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
         expect(fixture.componentInstance.focusHeld()).toBe(false);
-        // Outside the mode Escape is not this host's.
+        // Outside the mode Escape and the arrows are not this host's.
         expect(press('Escape').defaultPrevented).toBe(false);
+        expect(press('ArrowRight').defaultPrevented).toBe(false);
     });
 
     it('B is the claim\'s cancel: it hands focus back too', async () => {

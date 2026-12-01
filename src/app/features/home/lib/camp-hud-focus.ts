@@ -54,3 +54,15 @@ export function padRoutesHeld(pad: Gamepad | null, routes: readonly number[], wa
 export function firstRowControl(row: ParentNode | null): HTMLElement | null {
     return row?.querySelector<HTMLElement>('button[data-command]:not([disabled])') ?? null;
 }
+
+/**
+ * The row's control `direction` steps from `active` (1 on, -1 back),
+ * wrapping at the ends; the first one when focus is not on the row.
+ */
+export function stepRowControl(row: ParentNode | null, active: Element | null, direction: 1 | -1): HTMLElement | null {
+    const controls = Array.from(row?.querySelectorAll<HTMLElement>('button[data-command]:not([disabled])') ?? []);
+    if (controls.length === 0) return null;
+    const index = active ? controls.indexOf(active as HTMLElement) : -1;
+    if (index < 0) return controls[0];
+    return controls[(index + direction + controls.length) % controls.length];
+}
