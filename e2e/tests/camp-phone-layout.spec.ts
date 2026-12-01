@@ -34,6 +34,9 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   with focus back on Controls;
  * - the 3D camp's icon row is a carousel of two between 44 px arrows, slid
  *   by a tap and by the focus walk, at rest at once with reduced motion;
+ *   real keys walk it (ticket 5258): F6 to its first icon, the arrows along
+ *   it with the leader standing still, Escape back out, and Tab reaches it
+ *   with no menu opening (Escape is the menu's key);
  * - decorating in 2D on its side, the browser is the side sheet too, and the
  *   deck's R and face buttons step aside for it;
  * - decorating in 2D held upright (ticket 5245), the browser is a sheet in
@@ -569,7 +572,7 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
  * slide lands at once. The HUD around it is still clear of itself and the
  * notch. The numbers are `view-3d-camera-tools.component.spec.ts`'s.
  */
-test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and by the focus walk', async ({ game }) => {
+test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and walked by real keys', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
     const restore = page.viewportSize();
@@ -623,27 +626,58 @@ test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and
                 return now.shown.length === 2 && now.shown[0] !== before.shown[0];
             }, { message: `the arrow slides the row at ${shape.name}` }).toBe(true);
         }
-        // The pad's focus walk (and a keyboard's, wherever Tab is not the
-        // walking menu key): each icon focused in turn is slid whole into
-        // view and ringed. Walking, Tab is the town menu's key, so the strip's
-        // own reveal on focus is what a keyboard and a pad rely on here.
+        // The keyboard's way along the row, with real keys (ticket 5258).
+        // Tab is the browser's (the town menu is Esc / START), and F6 goes
+        // straight there: the first icon, then the arrows walk the rest as
+        // the pad's d-pad does (the row's input claim), each icon slid whole
+        // into view and ringed, the walk held while the row has focus.
         const count = (await readRow()).count;
+        const focusAt = () => row.evaluate(host => {
+            const el = document.activeElement as HTMLElement;
+            const v = host.querySelector('.lib-game-scroll-strip__viewport')!.getBoundingClientRect();
+            const r = el.getBoundingClientRect();
+            const cs = getComputedStyle(el);
+            return {
+                inRow: host.contains(el),
+                command: el.dataset['command'] ?? '',
+                whole: r.left >= v.left - 0.5 && r.right <= v.right + 0.5,
+                ringed: (cs.outlineStyle !== 'none' && Number.parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none',
+            };
+        });
+        const start = await page.evaluate(() => (window as any).__pmdTestApi.playerPos());
+        await page.keyboard.press('F6');
+        const seen: string[] = [];
         for (let i = 0; i < count; i++) {
-            await row.locator('button[data-command]').nth(i).focus();
-            const at = await row.evaluate(host => {
-                const el = document.activeElement as HTMLElement;
-                const v = host.querySelector('.lib-game-scroll-strip__viewport')!.getBoundingClientRect();
-                const r = el.getBoundingClientRect();
-                const cs = getComputedStyle(el);
-                return {
-                    command: el.dataset['command'] ?? '',
-                    whole: r.left >= v.left - 0.5 && r.right <= v.right + 0.5,
-                    ringed: (cs.outlineStyle !== 'none' && Number.parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none',
-                };
-            });
+            if (i > 0) await page.keyboard.press('ArrowRight');
+            const at = await focusAt();
+            expect(at.inRow, `F6 then ${i} × → keeps focus in the row`).toBe(true);
             expect(at.command, `focus ${i} is on an icon`).not.toBe('');
             expect(at.whole && at.ringed, `the focused "${at.command}" is whole in view and ringed`).toBe(true);
+            seen.push(at.command);
         }
+        expect(new Set(seen).size, 'the arrows reached every icon in the row').toBe(count);
+        // The arrows walked the row, not the leader, and no menu opened.
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.playerPos())).toEqual(start);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open)).toBe(false);
+        // Escape hands focus back to the walk, and opens nothing on that press.
+        await page.keyboard.press('Escape');
+        expect((await focusAt()).inRow, 'Escape leaves the row').toBe(false);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open)).toBe(false);
+        // Tab reaches the row as it reaches any control, and never opens the menu.
+        let tabbed = false;
+        for (let i = 0; i < 40 && !tabbed; i++) {
+            await page.keyboard.press('Tab');
+            tabbed = (await focusAt()).inRow;
+        }
+        expect(tabbed, 'Tab reaches the row').toBe(true);
+        expect((await focusAt()).ringed, 'ringed when Tab lands there').toBe(true);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open), 'Tab opens no menu').toBe(false);
+        // Escape is the menu's key: it opens the town menu, and closes it.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.keyboard.press('Escape');
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open), { message: 'Escape opens the town menu' }).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open)).toBe(false);
         // Reduced motion: a slide lands at once, no animation between.
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.evaluate(() => document.querySelector('app-camp-3d-walk-host .lib-game-scroll-strip__viewport')!.scrollLeft = 0);
