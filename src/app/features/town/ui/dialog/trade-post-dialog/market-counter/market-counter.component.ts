@@ -341,7 +341,7 @@ export class MarketCounterState {
                 [layout]="compactEmpty() ? 'inline' : 'stacked'"
                 [heading]="emptyMessage()"
                 (pmdPageTurn)="turnPost($event)">
-                <span libEmptyStateArt class="empty-art" aria-hidden="true">@if (emptyArt(); as url) {<img [src]="url" alt="" />}</span>
+                <span libEmptyStateArt class="empty-art" [class.no-art]="!emptyArtBox()" aria-hidden="true">@if (emptyArt(); as url) {<img [src]="url" alt="" />}</span>
                 <ng-container ngProjectAs="[libEmptyStateAction]">
                     @if (!filtered()) {
                     <button
@@ -551,8 +551,9 @@ export class MarketCounterState {
                 justify-content: flex-start;
             }
 
-            /* Pelipper's portrait, at the shelf's tile art size; nothing
-               while it loads, or if the CDN has none. */
+            /* Pelipper's portrait, at the shelf's tile art size. Its box is
+               held while the portrait loads (emptyArtBox), so the line and
+               both buttons under it do not move when it lands. */
             .empty-art {
                 display: block;
                 width: calc(56px * var(--ui-font-scale, 1));
@@ -560,7 +561,7 @@ export class MarketCounterState {
                 flex: 0 0 auto;
             }
 
-            .empty-art:empty {
+            .empty-art.no-art {
                 display: none;
             }
 
@@ -731,6 +732,23 @@ export class MarketCounterComponent {
 
     /** The empty state's portrait: none in the compact row. */
     protected readonly emptyArt = computed(() => (this.compactEmpty() ? null : this.pelipperArt()));
+
+    /**
+     * The portrait's box is in the stacked state from its first paint, the
+     * portrait still loading included; it goes only in the compact row, or
+     * once the lookup came back with no portrait at all.
+     *
+     * It used to be drawn only once the URL was in (an empty box was
+     * hidden). The lookup lands a moment after the Post opens, and
+     * the state is centered, so the line and both "Go to" buttons jumped
+     * half the box down under a finger already on its way: on the deploy
+     * runner, where the lookup was slower than the reach for the button,
+     * `dialog-phone-fill`'s tap on "Go to Your stall" landed beside it
+     * (run 46713486014).
+     */
+    protected readonly emptyArtBox = computed(
+        () => !this.compactEmpty() && (this.pelipperArt() !== null || !this.art.has(PELIPPER)),
+    );
 
     private readonly load: CounterLoader = async current => {
         const trail = this.trail();
