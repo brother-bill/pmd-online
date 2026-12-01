@@ -95,6 +95,8 @@ export function installCampProbe(view: CampProbeView): () => void {
              */
             inputYaw: view['walk'].inputYaw(),
             dist: view['scene']?.stageCamera.goal.dist ?? null,
+            /** World units per plot px (the camp's ground field), so a spec reads `walkerClearance` positions in plot px. */
+            worldPerPx: view['scene']?.['field']?.worldPerPx ?? null,
             prompt: view['promptChip']()?.text ?? null,
             counts: view['scene']?.counts() ?? null,
             /**

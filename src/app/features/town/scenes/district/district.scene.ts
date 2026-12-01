@@ -158,6 +158,7 @@ import { cropToView, mountLetterboxBackdrop, outdoorFitZoom, paintingViewRect } 
 import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
+import type { DrawnGhost } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
 import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions } from '../../services/player-card/player-card.service';
 import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
@@ -1026,7 +1027,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.mountChatLayer();
             this.installClickWalk();
             // Presence: peers see us HERE, never as a ghost on another map.
-            const syncPresence = () => this.syncPresence();
+            // The frame's delta keeps the ghosts' glide frame-rate independent.
+            const syncPresence = (_time: number, delta: number) => this.syncPresence(delta);
             this.onFrame('update', syncPresence);
             // …and the card of whoever was clicked: closed when they leave, re-anchored as they move.
             this.onFrame('postupdate', () => this.syncPeerCard());
@@ -2822,13 +2824,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     // ─── presence and ghosts (doc 10 §2) ───
 
-    protected syncPresence(): void {
+    protected syncPresence(deltaMs?: number): void {
         // A party, a world, or both (doc 50 §7.1): anyone to see us and be seen.
         if (!this.session.hasCompany()) {
             if (this.ghosts().size > 0) this.destroyGhosts();
             return;
         }
-        this.ghosts().render(this.peersHere());
+        this.ghosts().render(this.peersHere(), deltaMs);
 
         const now = Date.now();
         if (now - this.lastPresenceSync < DistrictScene.PRESENCE_SEND_MS) return;
@@ -2917,6 +2919,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** One peer's ghost as drawn (world px), or null. The square answers from its own ghosts. */
     protected peerGhostBox(peerId: string): GhostBox | null {
         return this.ghostLayer?.boxOf(peerId) ?? null;
+    }
+
+    /**
+     * One peer's ghost as this map draws it this frame (`PeerGhostLayer.drawn`),
+     * or undefined while none stands here: the plot's 3D frames place a
+     * visitor where the 2D ghost glides, not on the raw presence report.
+     */
+    protected peerGhostDrawn(peerId: string): DrawnGhost | undefined {
+        return this.ghostLayer?.drawn(peerId);
     }
 
     /** Every drawn ghost's position (world px). The square answers from its own ghosts. */

@@ -842,6 +842,23 @@ export const BALANCE = {
      */
     ghostStepDriftMs: 1_000,
     /**
+     * A town ghost (`PeerGhostLayer`: the districts, the plot, the Stadium,
+     * and through the plot the camp's and the house's 3D views) eases toward
+     * its peer's last reported position. It closes this share of the gap per
+     * `townGhostEaseFrameMs` of game time, applied as
+     * `1 - (1 - share) ^ (dt / frame)` (`easeGhostToward`), so a phone at
+     * 30 fps and a desktop at 144 trace the same curve. 0.25 at 60 fps is the
+     * per-frame lerp the 2D rooms always had (a time constant of ~58 ms over
+     * the 50 ms presence send).
+     */
+    townGhostEaseShare: 0.25,
+    townGhostEaseFrameMs: 1000 / 60,
+    /**
+     * A town ghost further than this (world px) from its peer's report is
+     * warped (a scene change, a visit swap): it snaps instead of sliding.
+     */
+    townGhostWarpPx: 160,
+    /**
      * A non-host that could not build an enemy body the shared roster names
      * (a sprite load failed) asks again after this long, rather than on the
      * next 100ms reconcile tick (doc 51 §3 D).

@@ -6998,14 +6998,20 @@ export class PlotScene extends DistrictScene {
      * What every frame builder reads beyond the bodies and the effects: a
      * story's emotion glyphs, the main camera's fade or flash (sleep's fade
      * to black, gap 7 of the 2026-11-18 parity audit), and what each
-     * ghost's 2D body plays (an emote's Dance, gap 5), in world px.
+     * ghost's 2D body plays (an emote's Dance, gap 5) and where it is
+     * drawn mid-glide (owner 2026-12-01: a visitor jumped from report to
+     * report in 3D), in world px.
      */
-    private walkFrameExtras(): Pick<RoomFrameInput, 'emotes' | 'shade' | 'ghostAnimation'> {
+    private walkFrameExtras(): Pick<RoomFrameInput, 'emotes' | 'shade' | 'ghostAnimation' | 'ghostDrawn'> {
         const emotes = this.stageEmoteFrames();
         return {
             ...(emotes.length ? { emotes } : {}),
             shade: cameraShade(this.cameras.main),
             ghostAnimation: peerId => walkFrameAnimation(this.bodyAnimation(peerId)),
+            ghostDrawn: peerId => {
+                const body = this.peerGhostDrawn(peerId);
+                return body ? { x: body.x, y: body.y, dir: body.direction, moving: body.walking } : undefined;
+            },
         };
     }
 
