@@ -340,6 +340,18 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                             <span class="glyph" aria-hidden="true">{{ controlsGlyph() }}</span>
                             {{ t('story.home.editor.action.controls') }}
                         </button>
+                        <!-- A phone's 3D surface has no bar (owner
+                             2026-12-01), so Done is here: the one filled
+                             button of the row, at its end, as far from
+                             "2D view" as the row goes, in the open sheet and
+                             in its folded bar alike. -->
+                        @if (docked() && phoneShape.sheet()) {
+                        <button type="button" libGameBtn class="action done" [disabled]="store.saving()"
+                            [attr.aria-keyshortcuts]="doneShortcut()" (click)="done()">
+                            <lib-icon class="action-icon" [name]="DONE_ICON" />
+                            {{ t('story.home.editor.action.done') }}
+                        </button>
+                        }
                     </div>
                 </div>
 
@@ -444,8 +456,15 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                by --ui-magnification; dividing that by the design font scale
                leaves --ui-scale, which is the design box's own geometric
                scale, and the font scale goes back to the design one. The
-               design box is this island, measured as a container (the root
-               below is the size container), not the canvas box. */
+               design box is this island: a PERCENTAGE of it, never 100cqw /
+               100cqh (owner 2026-12-01, an iPhone 13 Pro: in 3D "the bottom
+               half dialog cuts off"). Inside a zoom, Chromium resolves a
+               container unit in the zoomed box's own px and WebKit in its
+               unzoomed ones, so in Safari the palette's max-height of
+               100cqh - 32px came out at the sheet's height times the
+               island's zoom (0.39 on a phone): 152 px of a 422 px sheet, the
+               tabs cut in half and no list. A percentage of the containing
+               block (.editor-root, the island) is the same box in both. */
             :host(.docked) {
                 position: absolute;
                 inset: 0;
@@ -454,8 +473,8 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 pointer-events: none;
                 zoom: calc(1 / var(--ui-design-font-scale, 3));
                 --ui-font-scale: var(--ui-design-font-scale, 3);
-                --ui-box-w: 100cqw;
-                --ui-box-h: 100cqh;
+                --ui-box-w: 100%;
+                --ui-box-h: 100%;
             }
 
             /* No chat pill floats over the full view, so the palette may
@@ -469,6 +488,11 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 right: var(--home3d-editor-gutter, 16px);
                 bottom: var(--home3d-editor-gutter, 16px);
                 width: var(--home3d-editor-width, min(560px, calc(var(--ui-box-w, 1920px) - 32px)));
+                /* Its height is top + bottom alone, and the frame's chrome
+                   caps are a share of a box a percentage cannot name inside a
+                   grid: neither may clip the header row or the list. */
+                max-height: none;
+                --pmd-dialog-chrome-max: none;
             }
 
             /* THE PHONE SHEET (owner 2026-11-30, an iPhone 13 Pro held
@@ -497,6 +521,32 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     max-width: none;
                     border-top-right-radius: 0;
                     border-bottom-right-radius: 0;
+                }
+            }
+            /* No first-time tip in a docked phone sheet: its row (the 44 px
+               dismiss) was one tile of a 422 px sheet, and the Controls
+               button it points at is in the header row above it. display:
+               none, as on a short box, so no hidden control takes focus.
+               (WebKit already dropped it there: the short-box container
+               query reads the zoomed island in unzoomed px.) */
+            @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+                :host(.docked) .controls-hint {
+                    display: none;
+                }
+                /* The game focus ring in REAL px here: its tokens are authored
+                   px times --ui-chrome, and the island's zoom (0.39 to 0.43 on
+                   a phone) drew them 1 px thick (camp-phone-layout.spec.ts,
+                   2026-12-01). 2 px thick, 3 in, as everywhere else. */
+                :host(.docked) .palette-frame {
+                    --lib-game-ring-width: calc(2px / var(--ui-scale, 1));
+                    --lib-game-ring-offset: calc(-3px / var(--ui-scale, 1));
+                }
+            }
+            /* Full screen (VIEW_3D_SHEET_FULL_QUERY, home-3d-overlay.component.ts):
+               square on every edge, the whole surface inside the safe area. */
+            @media (max-width: 600px) and (max-height: 723px), (orientation: landscape) and (max-height: 430px) and (min-width: 601px) {
+                :host(.docked) .palette-frame:not(.bag-shut) {
+                    border-radius: 0;
                 }
             }
             /* The finger's targets on this component's part of a sheet:
@@ -1005,7 +1055,7 @@ export class HomeEditorComponent {
     private readonly home3dDevice = inject(HOME_3D_DEVICE);
     protected readonly controlsHint = inject(HomeEditorControlsHintService);
     /** A phone on its side: the 2D Bag is the right-edge side sheet (the landscape pass, 2026-11-30). */
-    private readonly phoneShape = inject(View3dPhoneService);
+    protected readonly phoneShape = inject(View3dPhoneService);
     private readonly deckYield = inject(TouchDeckYieldService);
     private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
     /** Per copy: the 2D editor and the docked one are in the DOM together. */
@@ -1415,6 +1465,24 @@ export class HomeEditorComponent {
         total: String(this.store.slotsTotal()),
     }));
 
+    /**
+     * `aria-keyshortcuts` for the docked phone Done: its own binding (none
+     * ships), else the editor's open-and-close key, the 3D surface's rule
+     * (`Home3dOverlayComponent.doneKeys`).
+     */
+    protected readonly doneShortcut = computed(() => {
+        this.bindings.bindings();
+        const own = this.bindings.keysFor(INPUT_ACTIONS.HOME_DONE);
+        return keyShortcuts(own.length > 0 ? own : this.bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR));
+    });
+
+    /**
+     * Where each Bag tab's cursor was last, so a Bag that folded for a piece
+     * comes back on the same row and page (owner 2026-12-01: "it minimizes
+     * temporarily while we place the item ... then it comes back"). Per copy.
+     */
+    private readonly bagCursor = new Map<BagTab, number>();
+
 
     constructor() {
         this.registerPadActions();
@@ -1435,6 +1503,38 @@ export class HomeEditorComponent {
             if (!this.docked() || !this.store.open()) return;
             if (this.store.heldFurnitureId() === null || this.store.saving()) return;
             untracked(() => this.store.putBackHiddenIn3d());
+        });
+
+        // A docked phone sheet (owner 2026-12-01): taking a piece folds the
+        // Bag (the room is where it goes next), and once the hands are empty
+        // again, the piece placed or put away, it comes back on the tab and
+        // row it folded from. Only a Bag the piece folded: one the player
+        // shut before lifting a placed piece stays shut. A put-back (B) opens
+        // it already (the store's cancelHeld), on the piece's own row.
+        let held: string | null = null;
+        let bagWasOpen = false;
+        let folded = false;
+        effect(() => {
+            const now = this.store.heldFurnitureId();
+            const bagOpen = this.store.bagOpen();
+            const open = this.store.open();
+            untracked(() => {
+                if (!open || !this.docked()) {
+                    folded = false;
+                } else if (held === null && now !== null) {
+                    folded = bagWasOpen && !bagOpen;
+                } else if (held !== null && now === null) {
+                    if (folded && !bagOpen && this.phoneShape.sheet()) this.store.openBag(held);
+                    folded = false;
+                }
+                held = open ? now : null;
+                bagWasOpen = open && bagOpen;
+            });
+        });
+        // The cursor of the tab on show, as it moves, for that return.
+        effect(() => {
+            const index = this.list()?.cursor();
+            if (index !== undefined) untracked(() => this.bagCursor.set(this.activeTab(), index));
         });
 
         // A phone on its side, the 2D Bag open: the browser is the side sheet
@@ -1596,7 +1696,7 @@ export class HomeEditorComponent {
                 seenBag = bag;
                 if (first || !changed || !this.speaks()) return;
                 if (this.bagButtonHoldsFocus()) return;
-                if (bag) this.showTab(this.activeTab(), (bag as { row: string | null }).row);
+                if (bag) this.showTab(this.activeTab(), (bag as { row: string | null }).row, this.docked() && this.phoneShape.sheet());
                 else this.focusRoomAfterRender();
             });
         });
@@ -2038,11 +2138,13 @@ export class HomeEditorComponent {
      * this component knows the row to land on: the piece in hand, or
      * `landOn` — the one just put back — rather than the top of the list.
      */
-    protected showTab(tab: BagTab, landOn: string | null = this.store.heldFurnitureId()): void {
+    protected showTab(tab: BagTab, landOn: string | null = this.store.heldFurnitureId(), resume = false): void {
         const fromStrip = this.stripHoldsFocus();
         this.activeTab.set(tab);
         const at = this.paletteRows().findIndex(r => r.furnitureId === landOn);
-        const target = tab === 'palette' && at >= 0 ? at : 0;
+        // A phone sheet coming back (resume): the row it folded on, when
+        // the piece has no row of its own (a Sets take, the last copy placed).
+        const target = tab === 'palette' && at >= 0 ? at : (resume ? (this.bagCursor.get(tab) ?? 0) : 0);
         // After render, not now: each tab owns its own cursor list, so the
         // one to place the cursor in does not exist yet.
         afterNextRender(
