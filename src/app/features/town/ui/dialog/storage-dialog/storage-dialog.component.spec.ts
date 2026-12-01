@@ -811,8 +811,8 @@ describe('StorageDialogComponent', () => {
      * A phone held sideways (ticket 5245: the shelf had 34 px at 844x390).
      * On a short screen the chrome folds into two rows: the filter beside
      * the tabs, the counters and the unpack button beside the page rail;
-     * the title is a reader's only, the footer band is quiet, and the tiles
-     * are the short ones. Back on a tall screen everything is where it was.
+     * the footer band is quiet, and the tiles are the short ones. The title
+     * stays: the frame pins it beside the X there (its fill mode). Back on a tall screen everything is where it was.
      */
     it('folds its chrome into two rows on a short screen, and unfolds it again', async () => {
         const el = await render();
@@ -830,7 +830,9 @@ describe('StorageDialogComponent', () => {
         await settle();
         expect(frame.classList.contains('short')).toBe(true);
         expect(frame.classList.contains('quiet-foot')).toBe(true);
-        expect(el.querySelector('h2.title')!.classList.contains('sr-only')).toBe(true);
+        // The title stays on screen: the frame fills a phone and pins it
+        // beside the X, a row it keeps either way.
+        expect(el.querySelector('h2.title')!.classList.contains('sr-only')).toBe(false);
         expect(el.querySelectorAll('.filter')).toHaveLength(1);
         expect(el.querySelector('.head-row .filter select')).not.toBeNull();
         const foot = el.querySelector<HTMLElement>('.shelf-foot.row')!;
