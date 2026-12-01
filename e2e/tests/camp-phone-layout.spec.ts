@@ -371,8 +371,17 @@ test('decorating on its side: the browser is a side sheet clear of the notch, an
             if (shape === SIDEWAYS[0]) {
                 const close = dialog.getByRole('button', { name: 'Close', exact: true });
                 await expect(close).toBeVisible();
-                const box = (await close.boundingBox())!;
-                expect(Math.min(box.width, box.height), 'the dialog\'s Close is a finger\'s').toBeGreaterThanOrEqual(44 - 0.5);
+                // Read once the dialog has finished opening: its box is scaled
+                // while it comes in (43.4 px of 44 on a busy frame, 2026-12-01).
+                await expect
+                    .poll(
+                        async () => {
+                            const box = await close.boundingBox();
+                            return box ? Math.min(box.width, box.height) : 0;
+                        },
+                        { message: 'the dialog\'s Close is a finger\'s', timeout: 5_000 },
+                    )
+                    .toBeGreaterThanOrEqual(44 - 0.5);
                 await tap(cdp, close);
             } else {
                 await page.keyboard.press('Escape');
