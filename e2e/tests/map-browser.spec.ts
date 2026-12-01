@@ -21,7 +21,10 @@ import { waitForPlayerControl } from '../helpers/walk';
  * (a remembered preset) and folds to a tab; the banner steps camp to camp
  * by its buttons and by `[` / `]`, and switches category; the browser
  * reopens on the map on screen; and Return to where you were is whole, at
- * this viewport and on a phone held upright. Which row each step lands on,
+ * this viewport on the first screen, and on a phone held upright at the end
+ * of the one column the frame scrolls there (2026-12-01, #2094: a phone's
+ * dialog scrolls as one column under its pinned title, footer last), reached
+ * by a real wheel and pressed by a real click. Which row each step lands on,
  * and the wrap at the ends, are `map-preview-registry.spec.ts`'s and
  * `map-preview-banner.component.spec.ts`'s.
  *
@@ -231,12 +234,40 @@ test.describe('the developer map browser', () => {
             await expect(dialog).toBeVisible();
             await expect(dialog.locator(`[data-map-id="${friends[0].id}"]`)).toBeFocused();
 
-            // Return to where you were is whole: here, and on a phone held upright.
+            // Return to where you were is whole here, in the footer under the
+            // list, on screen at once.
             const back = dialog.getByTestId('map-browser-return');
             await expect(back).toBeInViewport({ ratio: 1 });
+
+            // On a phone held upright the frame fills the screen and the whole
+            // dialog is one column under the pinned title (#2094), so the
+            // footer comes after every row: Return is reached by scrolling
+            // the column to its end, and is whole there. The wheel is a real
+            // one over the column, and the press a real one at the button's
+            // center (a locator click would scroll it into view itself).
             await page.setViewportSize({ width: 390, height: 844 });
+            const frame = dialog.locator('app-pmd-dialog-frame');
+            await expect(frame, 'the frame fills a phone screen').toHaveClass(/\bpmd-frame-fill\b/);
+            const column = frame.locator(':scope > .frame-column-shell > .frame-column');
+            const columnBox = (await column.boundingBox())!;
+            await page.mouse.move(columnBox.x + columnBox.width / 2, columnBox.y + columnBox.height / 2);
+            // One wheel event moves the column only so far (Chromium caps its
+            // delta), so turn it until the column is at its end, as a hand
+            // would; each poll is one more turn.
+            const atEnd = () => column.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1);
+            await expect
+                .poll(
+                    async () => {
+                        if (await atEnd()) return true;
+                        await page.mouse.wheel(0, columnBox.height * 4);
+                        return atEnd();
+                    },
+                    { message: 'the wheel scrolls the column to its end', intervals: [100], timeout: 30_000 },
+                )
+                .toBe(true);
             await expect(back).toBeInViewport({ ratio: 1 });
-            await back.click();
+            const backBox = (await back.boundingBox())!;
+            await page.mouse.click(backBox.x + backBox.width / 2, backBox.y + backBox.height / 2);
             await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
             await expect(banner).toHaveCount(0);
             expect(await exportSave(page)).toEqual(before);
