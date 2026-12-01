@@ -12,6 +12,11 @@ import { setOutLayoutFor, setOutShortFor } from '@pmd-app/features/dungeon/ui/di
  * countdown on the server's clock written in the player's own time, and the
  * panel never pushes Enter off the screen.
  *
+ * On the phone the frame fills the screen and scrolls as one column (#2094),
+ * and the gate asks for the body to take only what the title and the footer
+ * leave (`fillBody="rest"`), so Enter is on the FIRST screen there: in the
+ * window with the column unscrolled, not merely reachable by a scroll.
+ *
  * Browser-only because its subject is real layout at real viewports (the
  * footer's Enter inside the window at 1280×720 and on a 390×844 phone, the
  * phone's detail page) and the handbook opening over the gate. What the
@@ -40,10 +45,23 @@ async function shot(page: Page, name: string): Promise<void> {
     }
 }
 
-/** Enter is wholly inside the window: the panel scrolls in the detail, it never grows the pane. */
+/**
+ * Enter is wholly inside the window: the panel scrolls in the detail, it never
+ * grows the pane. On a phone, where the frame's column scrolls, that is with
+ * the column where it opened (scrolled 0), so no scroll brought Enter there.
+ * The shared page has no safe-area insets, so the window is the safe area.
+ */
 async function expectInWindow(page: Page, target: Locator): Promise<void> {
-    const box = await target.boundingBox();
+    const columnScroll = await target.evaluate(el => {
+        const frame = el.closest('app-pmd-dialog-frame');
+        if (!frame?.classList.contains('pmd-frame-fill')) return null;
+        return frame.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column')?.scrollTop ?? null;
+    });
     const size = page.viewportSize()!;
+    if (size.width <= 500 || size.height <= 500) {
+        expect(columnScroll, 'on a phone Enter is on the first screen: the column has not scrolled').toBe(0);
+    }
+    const box = await target.boundingBox();
     expect(box, 'Enter has a box').not.toBeNull();
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.x).toBeGreaterThanOrEqual(0);

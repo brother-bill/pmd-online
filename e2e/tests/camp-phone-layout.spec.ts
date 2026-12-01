@@ -46,6 +46,13 @@ import { waitForPlayerControl } from '../helpers/walk';
  * - Kangaskhan Storage on its side (ticket 5245): the dialog inside the safe
  *   area, every control 44 px, and its list at least three rows of tiles at
  *   844x390 (two at 844x300); the keyboard's focus stays visible there too.
+ *   The dialog fills the phone there (the frame's fill mode, owner
+ *   2026-12-01): only the title and the X are fixed and the rest scrolls as
+ *   one column, so a control is in reach when scrolling brings it wholly
+ *   into the safe area, clear of the title (`reachFaults`), while sizes and
+ *   overlaps are judged where the controls lie. The shelf takes what the
+ *   screen has left (`fillBody="rest"`), so the first screen holds those
+ *   rows AND "Deposit whole bag", with no scrolling.
  *
  * The arithmetic is unit specs': the chat's side panel and icon
  * (`chat-widget.component.spec.ts`), the side and bottom sheets and the full
@@ -151,6 +158,15 @@ async function tap(cdp: CDPSession, target: Locator): Promise<void> {
     await expect(target).toBeVisible();
     const box = (await target.boundingBox())!;
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // A finger lands where it is put, on whatever is drawn there: a target
+    // scrolled under a pinned title, or out of the screen, is not tapped,
+    // something else is (a backdrop's tap closes its dialog). Say so here
+    // rather than three steps later.
+    const lands = await target.evaluate((el, at) => {
+        const hit = document.elementFromPoint(at.x, at.y);
+        return !!hit && (hit === el || el.contains(hit)) ? '' : (hit ? `${hit.tagName.toLowerCase()}.${hit.className}` : 'nothing (off the screen)');
+    }, point);
+    expect(lands, `a tap at ${point.x.toFixed(0)},${point.y.toFixed(0)} lands on its target`).toBe('');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
@@ -170,10 +186,14 @@ async function setShape(page: Page, cdp: CDPSession, shape: Shape): Promise<void
 }
 
 /** What is wrong with these boxes on this screen, in words; empty is right. */
-function faults(boxes: readonly Box[], shape: Shape, { size = true } = {}): string[] {
+function faults(boxes: readonly Box[], shape: Shape, { size = true, place = true } = {}): string[] {
     const { width: vw, height: vh, insets } = shape;
     const out: string[] = [];
     for (const b of boxes) {
+        if (!place) {
+            if (size && b.name !== 'the open chat panel' && Math.min(b.w, b.h) < 44 - 0.5) out.push(`${b.name} is ${b.w.toFixed(0)}x${b.h.toFixed(0)}, under 44 px`);
+            continue;
+        }
         if (b.x < insets.left - 0.5) out.push(`${b.name} is under the left inset (x ${b.x.toFixed(1)})`);
         if (b.x + b.w > vw - insets.right + 0.5) out.push(`${b.name} is under the right inset (right ${(b.x + b.w).toFixed(1)})`);
         if (b.y < insets.top - 0.5) out.push(`${b.name} is under the top inset (y ${b.y.toFixed(1)})`);
@@ -890,6 +910,107 @@ test('decorating in 2D held upright: the browser is a sheet under the canvas, ev
     await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close());
 });
 
+/**
+ * Where a dialog fills a phone's screen (`PmdDialogFrameComponent`'s fill
+ * mode, owner 2026-12-01), only the title and the X stay put and everything
+ * else scrolls as one column. So a control there is IN REACH when scrolling
+ * brings it wholly inside the safe area, clear of the pinned title, and a
+ * finger at its middle lands on it; the title and the X are on screen in the
+ * safe area however far the column is scrolled. Each control in `root` is
+ * scrolled into view in turn (every scroller around it, the column and the
+ * detail pane's own) and read there; the X is read where it stands. Every
+ * scroller is put back where it was. What is wrong, in words; empty is right.
+ */
+function reachFaults(page: Page, root: string, shape: Shape): Promise<string[]> {
+    return page.evaluate(({ sel, insets }) => {
+        const host = document.querySelector(sel)!;
+        const frame = host.querySelector<HTMLElement>('app-pmd-dialog-frame')!;
+        const safe = { left: insets.left, top: insets.top, right: innerWidth - insets.right, bottom: innerHeight - insets.bottom };
+        const out: string[] = [];
+        const name = (el: Element) => (el.getAttribute('aria-label') || (el as HTMLElement).innerText || el.className).trim().replace(/\s+/g, ' ').slice(0, 40);
+        const box = (r: DOMRect) => `${r.left.toFixed(1)},${r.top.toFixed(1)} to ${r.right.toFixed(1)},${r.bottom.toFixed(1)}`;
+        const inside = (r: DOMRect) => r.left >= safe.left - 0.5 && r.top >= safe.top - 0.5 && r.right <= safe.right + 0.5 && r.bottom <= safe.bottom + 0.5;
+        const lands = (el: Element, r: DOMRect) => {
+            const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            return !!hit && (hit === el || el.contains(hit));
+        };
+        const shown = (el: Element) => {
+            for (let n: Element | null = el; n; n = n.parentElement) {
+                const cs = getComputedStyle(n);
+                if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
+            }
+            return true;
+        };
+        // The pinned title: the row the frame makes sticky (the heading, or the row holding it).
+        const title = [...frame.querySelectorAll<HTMLElement>('.frame-head *')].find(el => getComputedStyle(el).position === 'sticky');
+        const close = frame.querySelector<HTMLElement>('[data-pmd-frame-close]');
+        if (!title) out.push('no pinned title');
+        if (!close) out.push('no X');
+        const scrollers = [...frame.querySelectorAll<HTMLElement>('*')].filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+        const kept = scrollers.map(el => [el, el.scrollTop, el.scrollLeft] as const);
+        const controls = [...frame.querySelectorAll<HTMLElement>('button, select, input, [role="tab"], [role="spinbutton"]')].filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.width >= 1 && r.height >= 1 && shown(el) && !el.closest('.sr-only') && el !== close;
+        });
+        const fixed = () => {
+            for (const [what, el] of [['the title', title], ['the X', close]] as const) {
+                if (!el) continue;
+                const r = el.getBoundingClientRect();
+                if (!inside(r)) return `${what} at ${box(r)} has left the safe area`;
+                if (el === close && !lands(el, r)) return 'a tap on the X lands on something else';
+            }
+            return '';
+        };
+        for (const el of controls) {
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+            const r = el.getBoundingClientRect();
+            const under = title ? title.getBoundingClientRect().bottom : safe.top;
+            const what = `"${name(el)}" scrolled into view`;
+            if (!inside(r)) out.push(`${what} at ${box(r)} is not wholly inside the safe area`);
+            else if (r.top < under - 0.5) out.push(`${what} at ${box(r)} is under the pinned title (bottom ${under.toFixed(1)})`);
+            else if (!lands(el, r)) out.push(`${what}: a tap at its middle lands on something else`);
+            const pinned = fixed();
+            if (pinned) out.push(`with "${name(el)}" in view, ${pinned}`);
+        }
+        if (close && !inside(close.getBoundingClientRect())) out.push(`the X at ${box(close.getBoundingClientRect())} is not inside the safe area`);
+        for (const [el, top, left] of kept) {
+            el.scrollTop = top;
+            el.scrollLeft = left;
+        }
+        return out;
+    }, { sel: root, insets: shape.insets });
+}
+
+/**
+ * The first screen, the column at its top: the rows of tiles wholly inside
+ * the safe area and clear of the pinned title, and whether the unpack
+ * button is wholly there too, a tap at its middle landing on it.
+ */
+function readFirstScreen(page: Page, shape: Shape): Promise<{ scrolled: number; rows: number; deposit: string }> {
+    return page.evaluate(insets => {
+        const frame = document.querySelector<HTMLElement>('app-storage-dialog app-pmd-dialog-frame')!;
+        const column = frame.querySelector<HTMLElement>('.frame-column')!;
+        const title = [...frame.querySelectorAll<HTMLElement>('.frame-head *')].find(el => getComputedStyle(el).position === 'sticky');
+        const top = Math.max(insets.top, title?.getBoundingClientRect().bottom ?? 0);
+        const bottom = innerHeight - insets.bottom;
+        const grid = frame.querySelector('[data-pmd-icon-window]')!.getBoundingClientRect();
+        const rows = [...frame.querySelectorAll('[data-pmd-icon-window] .grid-row')].filter(row => {
+            const r = row.getBoundingClientRect();
+            return r.height > 0 && r.top >= Math.max(top, grid.top) - 0.5 && r.bottom <= Math.min(bottom, grid.bottom) + 0.5;
+        }).length;
+        const button = frame.querySelector<HTMLElement>('.deposit-bag');
+        let deposit = 'missing';
+        if (button) {
+            const r = button.getBoundingClientRect();
+            const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            deposit = r.top < top - 0.5 || r.bottom > bottom + 0.5 || r.left < insets.left - 0.5 || r.right > innerWidth - insets.right + 0.5
+                ? `at ${r.top.toFixed(1)} to ${r.bottom.toFixed(1)}, the first screen is ${top.toFixed(1)} to ${bottom.toFixed(1)}`
+                : !!hit && button.contains(hit) ? 'in view' : 'covered';
+        }
+        return { scrolled: column.scrollTop, rows, deposit };
+    }, shape.insets);
+}
+
 test('Kangaskhan Storage on its side: inside the safe area, 44 px controls, three rows of tiles at 844x390, focus on screen', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets();
@@ -940,9 +1061,19 @@ test('Kangaskhan Storage on its side: inside the safe area, 44 px controls, thre
             expect(pane.x, `the dialog's left at ${shape.name}`).toBeGreaterThanOrEqual(insets.left - 0.5);
             expect(pane.x + pane.width, `the dialog's right at ${shape.name}`).toBeLessThanOrEqual(width - insets.right + 0.5);
             expect(pane.y + pane.height, `the dialog's bottom at ${shape.name}`).toBeLessThanOrEqual(height - insets.bottom + 0.5);
-            expect(faults(surface.controls, shape), `storage's controls at ${shape.name}`).toEqual([]);
+            // Sizes and overlaps where the controls lie; the safe area for
+            // each where scrolling the column brings it (reachFaults).
+            expect(faults(surface.controls, shape, { place: false }), `storage's controls at ${shape.name}`).toEqual([]);
+            expect(await reachFaults(page, root, shape), `storage's controls in reach at ${shape.name}`).toEqual([]);
             const want = shape.height >= 390 ? 3 : 2;
             expect(bagRows, `rows of tiles on the bag's shelf at ${shape.name}`).toBeGreaterThanOrEqual(want);
+            // The first screen, as the dialog opens: those rows AND the
+            // unpack button, with no scrolling (the shelf takes what the
+            // screen has left, the frame's fillBody="rest").
+            const first = await readFirstScreen(page, shape);
+            expect(first.scrolled, `the column opens at its top at ${shape.name}`).toBe(0);
+            expect(first.rows, `rows of tiles on the first screen at ${shape.name}`).toBeGreaterThanOrEqual(want);
+            expect(first.deposit, `"Deposit whole bag" on the first screen at ${shape.name}`).toBe('in view');
             const tile = (await dialog.locator('.pmd-item-tile').first().boundingBox())!;
             expect(tile.height, `a tile is a finger's at ${shape.name}`).toBeGreaterThanOrEqual(44 - 0.5);
             testInfo.annotations.push({ type: 'storage rows', description: `${shape.name}: ${bagRows} rows of tiles on the bag's shelf` });

@@ -125,6 +125,11 @@ import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import type { RhythmLane } from '../../features/rhythm/config/rhythm.config';
 import { TeamLogDialogComponent } from '../../features/story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { CasinoDialogComponent } from '../../features/town/ui/dialog/casino-dialog/casino-dialog.component';
+import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
+import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
+import { HANDBOOK } from '../../core/services/handbook/handbook';
+import { SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
 import { FloorSyncService } from '../../features/multiplayer/services/floor-sync.service';
 import { DungeonActionService } from '../../features/dungeon/services/dungeon-action.service';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -398,6 +403,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly campRenderer = inject(CampRendererPreferenceService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly worldMap = inject(WorldMapService);
+    private readonly handbook = inject(HANDBOOK);
     private readonly storyDev = inject(StoryDevStateService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
@@ -3026,6 +3032,33 @@ export class TestApiService implements TestApiHookSink {
             hubStationKeys: () => Object.keys(HUB_STATION_DIALOGS),
             /** Close every open CDK dialog, as a scene handoff does. */
             closeDialogs: () => this.dialogs.closeAll(),
+            /**
+             * Open one of the phone audit's dialogs no station opens (Set Out,
+             * the run results, the café's chef's table, the handbook) with the
+             * component, data and options its owner uses (`audit-dialogs.ts`).
+             * False for a name it does not know.
+             */
+            openAuditDialog: (name: string): boolean => {
+                if (!isAuditDialog(name)) return false;
+                switch (name) {
+                    case 'setout':
+                        void this.worldMap.openGate();
+                        break;
+                    case 'results':
+                        this.dialogs.open(ExpeditionResultsDialogComponent, {
+                            data: SAMPLE_RUN_RESULTS,
+                            ...STORY_DIALOG_BACKDROP,
+                        });
+                        break;
+                    case 'cafe':
+                        this.dialogs.open(RestaurantLobbyDialogComponent, { data: sampleCafeLobbyData('0001') });
+                        break;
+                    case 'wiki':
+                        void this.handbook.openJournal();
+                        break;
+                }
+                return true;
+            },
             /**
              * Open the road sign's Visit dialog (doc 22 §6) without walking
              * to it, so directory/offline-face e2e is DOM-only.
