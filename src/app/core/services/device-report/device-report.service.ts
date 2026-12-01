@@ -4,8 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 
 import { BALANCE } from '../../../shared/config/balance.config';
-import { readGpuRenderer } from '../../../shared/lib/graphics/graphics-settings';
-import { webgl2Capable } from '../../../shared/lib/three/three-view-capability';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { GraphicsSettingsService } from '../graphics/graphics-settings.service';
@@ -31,20 +29,16 @@ export interface DeviceGpu {
 }
 
 /**
- * The device's GPU, from one trial WebGL2 context, released at once
- * (`webgl2Capable`). The renderer is `readGpuRenderer`'s: the string the 3D
- * views pick their graphics preset from. A factory, so a spec need not
- * stub WebGL in jsdom.
+ * The device's GPU, read once a session, or null when nothing says (a spec).
+ * The probe is one trial WebGL2 context, released at once, and the renderer
+ * the string the 3D views pick their graphics preset from. It is a seam the
+ * home feature fills (`provideDeviceReportView`, from its main-chunk gate
+ * `home-3d-capability.ts`), because the trial lives in `shared/lib/three`,
+ * which a boot-time core service may not import (`lakeside-chunk.spec.ts`).
  */
-export const DEVICE_REPORT_GPU = new InjectionToken<() => DeviceGpu>('DEVICE_REPORT_GPU', {
+export const DEVICE_REPORT_GPU = new InjectionToken<() => DeviceGpu | null>('DEVICE_REPORT_GPU', {
     providedIn: 'root',
-    factory: () => () => {
-        let renderer = '';
-        const webgl2 = webgl2Capable(gl => {
-            renderer = readGpuRenderer(gl);
-        });
-        return { webgl2, renderer };
-    },
+    factory: () => () => null,
 });
 
 /** The part of `navigator` the report reads. */
@@ -120,7 +114,8 @@ export class DeviceReportService {
     private inFlight = false;
     private started = false;
     private gamepadSeen = false;
-    private gpu: DeviceGpu | null = null;
+    /** The probe's answer, once read; undefined before. */
+    private gpu: DeviceGpu | null | undefined;
     private platformVersion: Promise<string | null> = Promise.resolve(null);
 
     private readonly onGamepad = (): void => {
@@ -187,7 +182,7 @@ export class DeviceReportService {
     }
 
     private probeGpu(): DeviceGpu | null {
-        if (this.gpu) return this.gpu;
+        if (this.gpu !== undefined) return this.gpu;
         try {
             this.gpu = this.readGpu();
         } catch {

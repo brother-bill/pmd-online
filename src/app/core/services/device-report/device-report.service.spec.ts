@@ -39,7 +39,7 @@ interface Setup {
     navigator?: DeviceReportNavigator;
     signedIn?: boolean;
     view?: '2d' | '3d' | null;
-    gpu?: DeviceGpu;
+    gpu?: DeviceGpu | null;
     preset?: string | null;
 }
 
@@ -48,7 +48,7 @@ function setup(options: Setup = {}) {
     const sessionStarted$ = new Subject<void>();
     const sessionChangedElsewhere$ = new Subject<void>();
     const { win, connectPad } = fakeWindow(options.navigator ?? { maxTouchPoints: 0 });
-    const gpuReads = vi.fn(() => options.gpu ?? { webgl2: true, renderer: 'ANGLE (Apple, Apple M2, OpenGL 4.1)' });
+    const gpuReads = vi.fn(() => (options.gpu === undefined ? { webgl2: true, renderer: 'ANGLE (Apple, Apple M2, OpenGL 4.1)' } : options.gpu));
     TestBed.configureTestingModule({
         providers: [
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn, sessionStarted$, sessionChangedElsewhere$ } },
@@ -160,6 +160,15 @@ describe('DeviceReportService', () => {
 
         it('leaves the renderer out where the browser hides it', async () => {
             expect((await report(setup({ gpu: { webgl2: true, renderer: '' } }).service)).gl).toBeUndefined();
+        });
+
+        it('goes without the renderer, and takes the view at its word, when nothing probes the GPU', async () => {
+            const { service, gpuReads } = setup({ gpu: null });
+            const value = await report(service);
+            expect(value.gl).toBeUndefined();
+            expect(value.preset).toBe('3d-high');
+            await service.header();
+            expect(gpuReads).toHaveBeenCalledOnce();
         });
 
         it('probes the GPU once a session', async () => {
