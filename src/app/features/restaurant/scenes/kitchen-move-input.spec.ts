@@ -146,6 +146,43 @@ describe('kitchen move input (doc 45 §3.3, §6.1)', () => {
             expect(inside.at(-1)!.face).toBe(2);
         });
 
+        it('judges two keyups read on ONE frame by their stamps, as when a frame read each', () => {
+            // The kitchen e2e on the deploy runner (run 46713486014): ↓ up at
+            // 1000, → up 83 ms later, both read by the frame at 1100, which
+            // never saw → held alone. Past the window: the chef faces →.
+            const stop = (state: FacingLatch, xUpAt: number, yUpAt: number) =>
+                steerFacing(state, 0, Math.max(xUpAt, yUpAt), 1100, WINDOW, { xUpAt, yUpAt }).face;
+            const downRight = steerFacing(FACING_IDLE, 4, 0, 950, WINDOW).state;
+            expect(stop(downRight, 1000 + WINDOW + 13, 1000)).toBe(3);
+            // Inside the window, the diagonal holds.
+            expect(stop(downRight, 1000 + WINDOW - 10, 1000)).toBe(4);
+            // The other way round: → first, ↓ held after it.
+            expect(stop(downRight, 1000, 1000 + WINDOW + 13)).toBe(5);
+            // Every diagonal, either half let go last.
+            const halves: [KitchenDir, KitchenDir, KitchenDir][] = [
+                [2, 3, 1],
+                [4, 3, 5],
+                [6, 7, 5],
+                [8, 7, 1],
+            ];
+            for (const [diagonal, x, y] of halves) {
+                const held = steerFacing(FACING_IDLE, diagonal, 0, 950, WINDOW).state;
+                expect(stop(held, 1000 + WINDOW, 1000), `${diagonal}, x last`).toBe(x);
+                expect(stop(held, 1000, 1000 + WINDOW), `${diagonal}, y last`).toBe(y);
+            }
+            // The same keyups read on a frame each give the same answer.
+            expect(releaseWithGap(WINDOW + 13, 1000 / 60)).toBe(3);
+        });
+
+        it('leaves a stop that was not a diagonal released whole to the latch', () => {
+            // A frame already saw the half held: its own drop time decides.
+            const dropped = steerFacing(steerFacing(FACING_IDLE, 4, 0, 0, WINDOW).state, 3, 1000, 1016, WINDOW).state;
+            expect(steerFacing(dropped, 0, 1030, 1050, WINDOW, { xUpAt: 1030, yUpAt: 1000 }).face).toBe(4);
+            // No diagonal before the stop: the stamps change nothing.
+            const right = steerFacing(FACING_IDLE, 3, 0, 0, WINDOW).state;
+            expect(steerFacing(right, 0, 1200, 1216, WINDOW, { xUpAt: 1200, yUpAt: 0 }).face).toBe(3);
+        });
+
         it('passes through at once what is not a half of the diagonal', () => {
             expect(play([[0, upRight], [16, { ...none, left: true }]]).at(-1)).toEqual({ d: 7, face: 7 });
             expect(play([[0, upRight], [16, { ...none, down: true }]]).at(-1)).toEqual({ d: 5, face: 5 });

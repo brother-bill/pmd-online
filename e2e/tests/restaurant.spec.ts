@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
+import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { enterNorth } from '../helpers/boot';
 import {
   playerPos,
@@ -9,6 +10,7 @@ import {
   waitForPlayerControl,
 } from '../helpers/walk';
 import {
+  type DiagonalRelease,
   diagonalReleaseFacing,
   diagonalTurnFrames,
   installKitchenProbe,
@@ -181,9 +183,9 @@ async function walkChef(page: Page, d: number): Promise<ChefView> {
 
 /**
  * How long a released diagonal holds the chef's FACING after one of its two
- * keys goes up (`BALANCE.restaurant.diagonalFacingWindowMs`).
+ * keys goes up: the product's own number, never a copy.
  */
-const FACING_WINDOW_MS = 70;
+const FACING_WINDOW_MS = BALANCE.restaurant.diagonalFacingWindowMs;
 /** Wire facings (`KitchenDir`): 3 right, 4 down-right, 7 left, 8 up-left. */
 const RIGHT = 3;
 const DOWN_RIGHT = 4;
@@ -200,7 +202,11 @@ const UP_LEFT = 8;
  * - Letting go of one key of a diagonal turns the chef as fast as a press
  *   starts it: the movement is never held back.
  * - Only the FACING waits: two keyups closer than the window leave the chef
- *   facing the diagonal, a key held past it turns them to it.
+ *   facing the diagonal, a key held past it turns them to it. "Held past it"
+ *   is judged on what the game read (`releaseFacingWanted`): the keyups'
+ *   own stamps, or a frame that read the key still held alone after the
+ *   window was up. The gap asked for is only a command; the runner delivers
+ *   another one (60 ms asked, 83 ms stamped on run 46713486014).
  * - A stick that comes back to center through a cardinal keeps the diagonal
  *   facing, slowly (the octant's hysteresis) or quickly (the window).
  *
@@ -230,13 +236,7 @@ async function measureKitchenMovement(page: Page): Promise<void> {
   ]) {
     turn.push(await diagonalTurnFrames(page, h, v));
   }
-  const release: {
-    gapMs: number;
-    measuredGapMs: number;
-    face: number;
-    diagonal: number;
-    held: number;
-  }[] = [];
+  const release: (DiagonalRelease & { diagonal: number; held: number })[] = [];
   for (const [gap, h, v, diagonal, held] of [
     [30, 'ArrowRight', 'ArrowDown', DOWN_RIGHT, RIGHT],
     [60, 'ArrowLeft', 'ArrowUp', UP_LEFT, LEFT],
@@ -301,18 +301,42 @@ async function measureKitchenMovement(page: Page): Promise<void> {
     expect
       .soft(frames, 'frames from letting go of a diagonal to the turn')
       .toBeLessThanOrEqual(5);
+  expect
+    .soft(release.filter(r => releaseFacingWanted(r) !== null).length, 'release trials the rule decides')
+    .toBeGreaterThan(0);
   for (const r of release) {
-    // A gap the game measured within 10 ms of the window could go either way.
-    if (Math.abs(r.measuredGapMs - FACING_WINDOW_MS) < 10) continue;
-    const want = r.measuredGapMs < FACING_WINDOW_MS ? r.diagonal : r.held;
+    const want = releaseFacingWanted(r);
+    // The window ran out inside the one frame's own work: either is the rule.
+    if (want === null) continue;
+    const alone = r.aloneMs
+      ? `, the key read alone until ${Math.round(r.aloneMs.from)}-${Math.round(r.aloneMs.to)} ms`
+      : ', both read on one frame';
     expect
-      .soft(r.face, `keyups ${r.measuredGapMs} ms apart (asked ${r.gapMs})`)
-      .toBe(want);
+      .soft(
+        r.face,
+        `keyups ${Math.round(r.measuredGapMs)} ms apart by their stamps (asked ${r.gapMs})${alone}; window ${FACING_WINDOW_MS} ms`,
+      )
+      .toBe(want === 'held' ? r.held : r.diagonal);
   }
   expect
     .soft(slowReturn, 'a stick back to center through the right octant')
     .toBe(DOWN_RIGHT);
   expect.soft(quickReturn, 'a stick springing back to center').toBe(UP_LEFT);
+}
+
+/**
+ * The facing a released diagonal leaves, by the product's rule
+ * (`steerFacing`): the half held last once it was held alone for the
+ * window, the diagonal otherwise. Held alone that long means either the two
+ * keyups' stamps are the window apart, or a frame read the second key still
+ * down after the window had run out (its keyup was still on its way). That
+ * frame read its input somewhere inside `aloneMs`; null when the window
+ * ended in there and the stamps alone do not decide.
+ */
+function releaseFacingWanted(r: DiagonalRelease): 'held' | 'diagonal' | null {
+  if (r.measuredGapMs >= FACING_WINDOW_MS) return 'held';
+  if (!r.aloneMs || r.aloneMs.to < FACING_WINDOW_MS) return 'diagonal';
+  return r.aloneMs.from >= FACING_WINDOW_MS ? 'held' : null;
 }
 
 interface CafeLight {

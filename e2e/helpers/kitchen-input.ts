@@ -31,6 +31,12 @@ interface ProbeWindow {
 interface KitchenProbe {
     frame: number;
     history: { frame: number; x: number; y: number; t: number }[];
+    /**
+     * Every frame's rAF time and the clock when the probe's callback ran,
+     * which is after Phaser's for that frame: the game read its input at a
+     * moment between the two.
+     */
+    ticks: { frame: number; t: number; after: number }[];
     events: { type: string; key: string; frame: number; t: number }[];
 }
 
@@ -39,9 +45,11 @@ export async function installKitchenProbe(page: Page): Promise<void> {
     await page.evaluate(() => {
         const w = window as unknown as ProbeWindow;
         if (w.__kitchenProbe) return;
-        const probe: KitchenProbe = { frame: 0, history: [], events: [] };
+        const probe: KitchenProbe = { frame: 0, history: [], ticks: [], events: [] };
         const loop = (t: number): void => {
             probe.frame += 1;
+            probe.ticks.push({ frame: probe.frame, t, after: performance.now() });
+            if (probe.ticks.length > 900) probe.ticks.shift();
             const at = w.__pmdTestApi.playerPos();
             if (at) {
                 probe.history.push({ frame: probe.frame, x: at.x, y: at.y, t });
@@ -169,10 +177,34 @@ export async function diagonalTurnFrames(page: Page, horizontal: string, vertica
 const ARROW_CODES: Readonly<Record<string, number>> = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 
 /**
+ * What a released diagonal's two keyups were, as the game read them.
+ *
+ * - `measuredGapMs`: between the keyups' own stamps (the events'
+ *   `timeStamp`, which is what Phaser's `Key.timeUp` holds).
+ * - `aloneMs`: how far past the first keyup the LAST frame that read the
+ *   other key still held on its own ran, or null when one frame read both
+ *   keyups. The game read its input somewhere between that frame's rAF
+ *   time (`from`) and the moment the probe's later callback ran (`to`).
+ *
+ * A CDP key event carries the moment it was SENT, and on a busy runner it
+ * can arrive much later, so a frame can read the first keyup alone after
+ * the window is up although the second was sent inside it. That frame
+ * turns the chef, rightly: at that moment the key had been held alone that
+ * long, as far as anything in the page could know.
+ */
+export interface DiagonalRelease {
+    gapMs: number;
+    measuredGapMs: number;
+    aloneMs: { from: number; to: number } | null;
+    face: number;
+}
+
+/**
  * Let go of a held diagonal one key at a time, `gapMs` apart (the vertical
  * key first), and read the facing the chef is left with. The gap is the
  * subject, so it is a COMMAND (a timer), and the one the game saw is
- * measured from the two keyups' own timestamps and returned beside it.
+ * measured from the two keyups' own timestamps and returned beside it
+ * (`DiagonalRelease`).
  *
  * These four key events go through a CDP session's `Input.dispatchKeyEvent`,
  * the call `page.keyboard` makes, rather than through `page.keyboard`
@@ -187,7 +219,7 @@ export async function diagonalReleaseFacing(
     horizontal: string,
     vertical: string,
     gapMs: number,
-): Promise<{ gapMs: number; measuredGapMs: number; face: number }> {
+): Promise<DiagonalRelease> {
     const cdp = await page.context().newCDPSession(page);
     const key = (type: 'rawKeyDown' | 'keyUp', name: string) =>
         cdp.send('Input.dispatchKeyEvent', {
@@ -217,16 +249,25 @@ export async function diagonalReleaseFacing(
         await new Promise(resolve => setTimeout(resolve, gapMs));
         await Promise.all([first, key('keyUp', horizontal)]);
         await waitChefRested(page);
-        const measuredGapMs = await page.evaluate(
+        const read = await page.evaluate(
             ({ horizontal, vertical, mark }) => {
-                const events = (window as unknown as ProbeWindow).__kitchenProbe!.events.slice(mark);
+                const probe = (window as unknown as ProbeWindow).__kitchenProbe!;
+                const events = probe.events.slice(mark);
                 const up = events.find(e => e.type === 'keyup' && e.key === vertical)!;
                 const second = events.find(e => e.type === 'keyup' && e.key === horizontal)!;
-                return Math.round(second.t - up.t);
+                // An event logged after frame k's probe callback is read by
+                // frame k + 1, so frames up.frame + 1 … second.frame read the
+                // horizontal key held alone; the last of them ran latest.
+                const last = second.frame > up.frame ? probe.ticks.find(tick => tick.frame === second.frame) : undefined;
+                if (second.frame > up.frame && !last) throw new Error(`the probe has no record of frame ${second.frame}`);
+                return {
+                    measuredGapMs: second.t - up.t,
+                    aloneMs: last ? { from: last.t - up.t, to: last.after - up.t } : null,
+                };
             },
             { horizontal, vertical, mark },
         );
-        return { gapMs, measuredGapMs, face: await chefFace(page) };
+        return { gapMs, ...read, face: await chefFace(page) };
     } finally {
         await cdp.detach();
     }
