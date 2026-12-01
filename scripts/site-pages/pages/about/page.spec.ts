@@ -9,7 +9,7 @@ import { createSiteContext, renderPage } from '../../core/layout.ts';
 import type { SitePage } from '../../core/page.ts';
 import { FOOTER_NOTICE, spaLinkTargets } from '../../core/site.ts';
 import { fixturePage } from '../../core/spec-fixtures.ts';
-import { ABOUT_PATH, faqEntries, featureGroups, pages, SOURCE_REPOSITORY } from './page.ts';
+import { ABOUT_PATH, DEVICE_NOTE, DEVICE_RETENTION_DAYS, faqEntries, featureGroups, pages, SOURCE_REPOSITORY } from './page.ts';
 
 const [about] = pages();
 
@@ -124,6 +124,15 @@ test('the FAQ answers the questions players ask, and the FAQPage node says word 
     }
 });
 
+test('saving says what a signed-in game reports about its device, and for how long it is kept', async () => {
+    const { doc } = await render();
+    const saving = text(doc.querySelector('section[aria-labelledby="saving"]')!.textContent);
+    assert.ok(saving.includes(text(DEVICE_NOTE)), saving);
+    for (const field of ['browser', 'operating system', 'screen size', 'graphics card']) assert.match(saving, new RegExp(field));
+    // api-time's retention (PMD_DEVICE_RETENTION_DAYS, apps/api-time/src/app-modules/pmd/devices/README.md).
+    assert.equal(DEVICE_RETENTION_DAYS, 90);
+    assert.match(saving, /deleted 90 days after you last play on that device/);
+});
 test('the unofficial notice is near the top, before any other section, not only in the footer', async () => {
     const { main } = await render();
     const firstH2 = main.querySelector('h2')!;
