@@ -33,7 +33,10 @@ import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkTo } 
  * 2026-11-05 (owner-approved test audit): it cost a second club entry and
  * a doorway placement under touch emulation, for the polled-button half
  * `interact-edge.spec.ts` already pins. The E case keeps the real keyboard
- * seam, and Esc keeps the club's other way out (no unit spec binds it).
+ * seam. Esc no longer leaves (2026-12-01: it is the game's menu key, and
+ * opens the town menu here as everywhere); the test presses it in the club
+ * and proves it opens the menu and leaves the player on the floor, then
+ * leaves by the doorway with one fresh E.
  *
  * The hold is a COMMAND, not a wait: the input goes down at the club's door
  * and stays down until the grounds' station input is live and polling (see
@@ -170,7 +173,7 @@ test.describe('leaving the Stadium (owner 2026-09-23)', () => {
     // in `ClubScene.updateReflections`, so the test ends on the grounds.
     // Each proof names its input in every assertion message, so a failure
     // says which one bounced.
-    test('E held (auto-repeating) through the exit does not re-open the door, and Esc lands outside too', async ({
+    test('E held (auto-repeating) through the exit does not re-open the door; Esc opens the menu and the doorway leaves', async ({
         game,
     }) => {
         const { page } = game;
@@ -193,13 +196,27 @@ test.describe('leaving the Stadium (owner 2026-09-23)', () => {
         // …and the door still works: back into range, one fresh press.
         await reenterByE(page);
 
-        // ── Esc, the club's other way out ──
+        // ── Esc: the game's menu key here as everywhere (2026-12-01) ──
+        // It opens the town menu over the dance floor and does NOT leave;
+        // a second Esc closes the menu and the player is still in the club.
+        await page.waitForFunction(() => (window as any).__pmdTestApi.hubMenu().canOpen, undefined, { timeout: 30_000 });
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => (window as any).__pmdTestApi.hubMenu().open, undefined, { timeout: 10_000 });
+        for (let i = 0; i < 5; i++) await nextFrame(page);
+        expect(await currentScene(page), 'Esc opens the menu, it does not leave').toBe('ClubScene');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !(window as any).__pmdTestApi.hubMenu().open, undefined, { timeout: 10_000 });
+        expect(await currentScene(page), 'closing the menu leaves the player on the floor').toBe('ClubScene');
+
+        // ── The doorway, the club's way out: one fresh E ──
         // It lands outside too. It also hands the page back on the grounds:
         // the shared page's reset from INSIDE the club throws (see above) and
         // costs a re-boot.
-        await page.keyboard.press('Escape');
+        await waitForPlayerControl(page, 30_000);
+        await standAtClubDoorway(page);
+        await page.keyboard.press('e');
         await waitForGrounds(page);
-        await expectOutsideTheStadium(page, 'Esc');
+        await expectOutsideTheStadium(page, 'the doorway');
         expect(await currentScene(page)).toBe('DistrictNorthScene');
     });
 });

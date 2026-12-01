@@ -240,9 +240,21 @@ async function revealed(page: Page): Promise<Report> {
     return state;
 }
 
+/** The club's `leave` target is its doorway at (210,1000); the walker's floor stops at y 984. */
+const CLUB_DOORWAY = { x: 210, y: 980 };
+
 async function leave(page: Page): Promise<void> {
-    // Real input: leaving must still work with the CDN requests held.
-    await page.keyboard.press('Escape');
+    // Real input: leaving must still work with the CDN requests held. The
+    // doorway is the way out (Esc is the town menu's key in the club too,
+    // 2026-12-01): stand on it by `placeWalker`, as `stadium-exit` does,
+    // then one fresh E.
+    await until(page, 'the walker stands on the club\'s doorway', async () => page.evaluate(
+        (at: { x: number; y: number }) => (window as any).__pmdTestApi.placeWalker(at.x, at.y) === true,
+        CLUB_DOORWAY,
+    ));
+    await nextFrame(page);
+    await nextFrame(page);
+    await page.keyboard.press('e');
     await scene(page, 'DistrictNorthScene');
     await northReady(page);
 }
