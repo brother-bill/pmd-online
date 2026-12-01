@@ -1488,7 +1488,7 @@
                 "busy": "Finishing your tutorial skip…",
                 "recoveryFailed": "Your tutorial skip could not finish. Your saved progress is kept. Please try again before continuing.",
                 "padHint": "START: tutorial menu · A: select · B: back",
-                "keyHint": "Tab: tutorial menu · Enter: select · Esc: back"
+                "keyHint": "Esc: tutorial menu · Enter: select · Esc: back"
             }
         },
         "rescue": {
@@ -6504,6 +6504,7 @@
                     "description": "{{camp}} in three dimensions, a preview.",
                     "loading": "Building the camp.",
                     "to-3d": "3D view (preview)",
+                    "hud-focus": "On-screen buttons",
                     "turn-left": "Turn camera left",
                     "turn-right": "Turn camera right",
                     "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D.",
@@ -7400,7 +7401,7 @@
                     },
                     "menu": {
                         "label": "Menu / Items",
-                        "keyboard": "Tab / Esc",
+                        "keyboard": "Esc",
                         "gamepad": "START / Ⓧ",
                         "touch": "Menu / X"
                     },
@@ -10266,7 +10267,8 @@
                 "colosseumView3d": "Colosseum: 2D or 3D view",
                 "colosseumItem": "Colosseum: use a seed or orb next turn",
                 "campCameraTurnLeft": "3D camera: turn left",
-                "campCameraTurnRight": "3D camera: turn right"
+                "campCameraTurnRight": "3D camera: turn right",
+                "campHudFocus": "3D camp: go to the on-screen buttons"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -10330,7 +10332,8 @@
                 "dpadRight": "D-pad right",
                 "other": "Button {{n}}",
                 "rightStickLeft": "Right stick left",
-                "rightStickRight": "Right stick right"
+                "rightStickRight": "Right stick right",
+                "rightStickUp": "Right stick up"
             },
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",

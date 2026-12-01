@@ -84,9 +84,9 @@ describe('InputBindingsService', () => {
         // no key or pad route of theirs is a turn's, and a remap is checked
         // against all of them.
         expect(INPUT_ACTION_GROUPS.find(group => group.id === 'camp3d')?.actions).toEqual([
-            ...CAMP_3D_CAMERA_ACTIONS, ...PLOT_ACTIONS, ...WALK_ACTIONS,
+            ...CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS.CAMP_HUD_FOCUS, ...PLOT_ACTIONS, ...WALK_ACTIONS,
         ]);
-        for (const action of CAMP_3D_CAMERA_ACTIONS) {
+        for (const action of [...CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS.CAMP_HUD_FOCUS]) {
             for (const key of DEFAULT_INPUT_BINDINGS[action].keys) {
                 expect(bindings.actionFor(keydown(key), [...PLOT_ACTIONS, ...WALK_ACTIONS]), `${action}: ${key}`).toBeNull();
                 expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { key })).toBeNull();
@@ -102,6 +102,16 @@ describe('InputBindingsService', () => {
         expect(reloaded.actionFor(keydown('['), CAMP_3D_CAMERA_ACTIONS)).toBe(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT);
         reloaded.reset(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT);
         expect(freshService().buttonsFor(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT)).toEqual([PAD_STICK.RIGHT_LEFT]);
+    });
+
+    it('takes the walked 3D camp to its on-screen row on F6 and the right stick pushed up (ticket 5258)', () => {
+        const bindings = freshService();
+        expect(bindings.actionFor(keydown('F6'), [INPUT_ACTIONS.CAMP_HUD_FOCUS])).toBe(INPUT_ACTIONS.CAMP_HUD_FOCUS);
+        expect(bindings.buttonsFor(INPUT_ACTIONS.CAMP_HUD_FOCUS)).toEqual([PAD_STICK.RIGHT_UP]);
+        // Tab is never a game binding: it is the browser's, and moves focus.
+        for (const action of Object.values(INPUT_ACTIONS)) {
+            expect(DEFAULT_INPUT_BINDINGS[action].keys.map(key => key.toLowerCase()), action).not.toContain('tab');
+        }
     });
 
     it("checks the camp's turns against the docked editor's keys, which ship clear of them (doc 77 §2.2)", () => {

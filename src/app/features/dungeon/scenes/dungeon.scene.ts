@@ -2910,7 +2910,7 @@ export class DungeonScene extends BaseScene {
             this.session.updateLocalStatus({ accessories: '' });
         }
 
-        // Ground menu (Tab / START) owns arrows, d-pad, and A while open —
+        // Ground menu (Esc / START) owns arrows, d-pad, and A while open —
         // the player must not walk or attack underneath it.
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
@@ -4882,7 +4882,7 @@ export class DungeonScene extends BaseScene {
         const debugPress = (id: 'generatorKey' | 'floorSkipKeys'): boolean =>
             this.debugTools.isOn(id) && !this.dialogService.hasOpenDialogs();
 
-        // ESC: for players it opens the ground menu (same as Tab — the
+        // ESC: for players it opens the ground menu (as START does — the
         // ground-menu component owns that binding); with "Generator on ESC"
         // on, the dungeon-generator dialog instead.
         if (devHotkeys) {

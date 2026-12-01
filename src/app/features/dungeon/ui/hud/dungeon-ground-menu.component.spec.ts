@@ -70,7 +70,7 @@ function render(
                 isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(onCarpet), shopHostile: signal(false),
             } },
-            { provide: DungeonActionService, useValue: { submitAction } },
+            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
@@ -91,7 +91,7 @@ function render(
         button!.click();
         fixture.detectChanges();
     }
-    key('Tab');
+    key('Escape');
     click('Items');
     key('Enter');
     return { fixture, key, click, pad, submitAction, addMessage,

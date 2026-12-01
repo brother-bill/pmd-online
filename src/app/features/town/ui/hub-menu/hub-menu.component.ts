@@ -110,7 +110,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 };
 
 /**
- * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the town.
+ * The town menu (doc 08, once called the Tab menu): the dungeon ground menu's sibling for the town.
  * Bag and moves are browsable with live Info text; moves are usable (the
  * leader flourishes the animation, replicated to the party) but items are
  * not — eating and throwing stay dungeon verbs.
@@ -138,35 +138,38 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * panel's `.selected` row, which this menu and the dungeon ground menu draw
  * from `pmd-menu-panel.scss`.
  *
- * ## Escape opens it too, in town (`escapeOpens`)
+ * ## Escape and START open it; Tab never does (`escapeOpens`)
  *
- * With the menu shut, Escape opens it wherever the scene registry says
- * `escOpensMenu` — the square, the districts, the plot and the house, not
- * the Stadium (Escape leaves) or the café (Escape pauses). This replaced
- * the square's own Escape → audio settings handler, and it carries that
- * handler's guards over, because Escape is also every other surface's close
- * key and ONE press must never both close something and open this.
+ * The game's menu key is Escape on a keyboard and START on a pad, in town
+ * and in a dungeon alike (owner 2026-12-01). Tab is the browser's: it moves
+ * focus, so a keyboard player can always Tab to the HUD's own controls
+ * (the 3D camp's icon row, the dock) instead of having the key taken away
+ * by a menu. With the menu shut, Escape opens it wherever the scene
+ * registry says `escOpensMenu`, which is every town scene with this menu.
+ * This replaced the square's own Escape → audio settings handler, and it
+ * carries that handler's guards over, because Escape is also every other
+ * surface's close key and ONE press must never both close something and
+ * open this. The café's service is the one place Escape is something
+ * else, the solo pause, and there the menu is vetoed by the scene itself.
  *
  * ## Mounted once, for every town-side scene (`canOpen`)
  *
- * This component is where Tab and START are BOUND, so where it is mounted is
+ * This component is where Escape and START are BOUND, so where it is mounted is
  * where the menu exists at all. It used to be mounted under the overlay's
- * `HubWorldScene` switch case, which is why Tab did nothing in the districts,
+ * `HubWorldScene` switch case, which is why the key did nothing in the districts,
  * the Stadium, the plot and the house (owner, 2026-09-22). It is now a
  * sibling of the fishing and rhythm overlays — mounted the whole time, owning
  * its own visibility — and `canOpen()` is the gate, in three parts:
  *
  * - the SCENE has a menu: `sceneHasHubMenu`, the scene registry's own column.
  *   The dungeon is deliberately not one of them — the floor's ground menu
- *   binds the same key (`dungeon-ground-menu.component.ts`);
- * - no dialog is open (a dialog owns the keyboard, and Tab is how you move
- *   focus INSIDE it);
+ *   binds the same keys (`dungeon-ground-menu.component.ts`);
+ * - no dialog is open (a dialog owns the keyboard, and Escape closes it);
  * - the scene itself is not saying no — `HubMenuService.sceneAllows()`, which
  *   is where a cutscene, a staging dialog or a rhythm run vetoes.
  *
- * When the gate is shut, Tab is left ALONE rather than swallowed: the key has
- * to keep moving focus everywhere the menu does not exist, or the main menu
- * and the quiz become keyboard traps (WCAG 2.1.2).
+ * When the gate is shut, Escape is left ALONE rather than swallowed, so the
+ * surface that owns it there still hears it.
  *
  * ## The browse pages window their rows (doc 29 §7b)
  *
@@ -857,8 +860,8 @@ export class HubMenuComponent {
 
     onGlobalKeydown(event: KeyboardEvent): void {
         if (this.dialogService.hasOpenDialogs()) return;
-        // A focused text field (chat input) owns the keyboard — Tab must
-        // not steal focus into the menu mid-typing
+        // A focused text field (chat input) owns the keyboard: its Escape
+        // is the field's, never the menu's
         const target = event.target as HTMLElement | null;
         if (
             target &&
@@ -866,16 +869,9 @@ export class HubMenuComponent {
         ) {
             return;
         }
-        if (event.key === 'Tab') {
-            // Only OUR Tab gets swallowed. On a scene with no menu the key
-            // still has to move focus (the main menu, the quiz, the dungeon —
-            // whose ground menu takes it instead), so the gate is asked
-            // BEFORE preventDefault, never after.
-            if (this.menuState() === 'closed' && !this.canOpen()) return;
-            event.preventDefault();
-            this.toggleMenu();
-            return;
-        }
+        // Tab is never ours: it moves focus as the browser moves it, here
+        // as everywhere in the game (owner 2026-12-01). The menu's key is
+        // Escape, and START on a pad.
         if (this.menuState() === 'closed') {
             if (event.key !== 'Escape' || !this.escapeOpens(event)) return;
             event.preventDefault();

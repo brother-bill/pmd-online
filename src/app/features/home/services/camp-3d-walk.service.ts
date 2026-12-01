@@ -77,6 +77,18 @@ export class Camp3dWalkService extends FullViewHost {
     readonly held = this._held.asReadonly();
     /** The one fallback notice is up (`fail`), until dismissed or the plot is left. */
     readonly interrupted = signal(false);
+    private readonly _hudFocus = signal(false);
+    /**
+     * The walk's on-screen buttons hold the keyboard and the pad
+     * (`Camp3dWalkHostComponent`, F6 / the right stick up): the walker stands
+     * still and the town menu stays shut until focus goes back to the walk.
+     * The plot scene reads it in `isUiCaptured` and `hubMenuAllowed`.
+     */
+    readonly hudFocus = this._hudFocus.asReadonly();
+    /** The host's half of `hudFocus`: on while its focus mode holds the row. */
+    setHudFocus(held: boolean): void {
+        this._hudFocus.set(held);
+    }
     /** A view that never reports itself ready in time is a failure too. */
     private readonly deadline = new View3dMountDeadline(
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));

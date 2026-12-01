@@ -166,7 +166,7 @@ function render(items: readonly string[] = ITEMS) {
     const cues = () =>
         [...host().querySelectorAll('app-pmd-cursor-rail .cue')].map(cue => cue.textContent?.trim());
     function openBag() {
-        key('Tab');
+        key('Escape');
         key('ArrowDown'); // Moves → Items
         key('Enter');
         expect(title()).toMatch(/^Items/);
@@ -423,7 +423,7 @@ describe('ground menu — Right never confirms, Left never backs out', () => {
 
     it('Right in Throw does not throw', () => {
         const view = render(ITEMS.slice(0, 3));
-        view.key('Tab');
+        view.key('Escape');
         // The Throw page has no main-page row since 2026-11-03 (throw-only
         // ammunition opens it); open it the way that path does.
         (view.fixture.componentInstance as unknown as { openThrow(): void }).openThrow();
@@ -436,7 +436,7 @@ describe('ground menu — Right never confirms, Left never backs out', () => {
 
     it('Right on the main page does not open a row, and on Moves does not attack', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         down(view, 2); // Party
         view.key('ArrowRight');
         view.press('dungeonGroundMenuRight');
@@ -444,7 +444,7 @@ describe('ground menu — Right never confirms, Left never backs out', () => {
         expect(view.title()).toBe('Actions');
 
         view.key('Escape');
-        view.key('Tab'); // cursor on Moves
+        view.key('Escape'); // cursor on Moves
         view.key('ArrowRight');
         expect(view.title()).toBe('Actions');
         view.key('Enter');

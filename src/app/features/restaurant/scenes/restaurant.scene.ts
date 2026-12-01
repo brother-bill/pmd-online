@@ -1513,7 +1513,7 @@ export class RestaurantScene extends DistrictScene {
         return !this.kitchen;
     }
 
-    /** In a service, Tab / START is the solo pause (§12), not the town menu. */
+    /** In a service, Esc / START is the solo pause (§12), not the town menu. */
     protected override hubMenuAllowed(): boolean {
         return super.hubMenuAllowed() && !this.kitchen;
     }
@@ -1830,7 +1830,13 @@ export class RestaurantScene extends DistrictScene {
      */
     private tickService(): void {
         const kitchen = this.kitchen;
-        if (!kitchen) return;
+        if (!kitchen) {
+            // Between services Escape is the town menu's (`escOpensMenu`):
+            // consume it here too, or the first frame of the next service
+            // would read that press as a pause.
+            if (this.pauseKey) Phaser.Input.Keyboard.JustDown(this.pauseKey);
+            return;
+        }
         this.readPause(kitchen);
         this.readMove(kitchen);
         this.followGrid(kitchen);

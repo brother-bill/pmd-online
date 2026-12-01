@@ -426,8 +426,10 @@ interface Reflection {
  *
  * ## Leaving, and why Ⓑ no longer does it
  *
- * Esc still leaves, and the doorway at the front-left is a walk-up target
- * like any other, so Ⓧ on a pad and a tap on touch both leave as well.
+ * The doorway at the front-left is a walk-up target like any other, so [E],
+ * Ⓧ on a pad and a tap on touch leave. Esc no longer does (owner
+ * 2026-12-01): it is the game's menu key, and opens the town menu here as
+ * it does on every town map.
  * Ⓑ was retired the moment this room got a walker: `HubWorldPlayer` reads Ⓑ
  * as RUN, in this room as in every other, so a club that also left on Ⓑ would
  * eject anybody who tried to run across it.
@@ -655,12 +657,14 @@ export class ClubScene extends BaseScene {
         this.input.keyboard?.on('keydown-E', () => void this.activate());
         this.input.keyboard?.on('keydown-SPACE', () => void this.activate());
         this.input.keyboard?.on('keydown-ENTER', () => void this.activate());
-        this.input.keyboard?.on('keydown-ESC', () => this.leave());
+        // No Escape here: it opens the town menu in this room as in every
+        // other (owner 2026-12-01, one menu key for the game). The doorway
+        // is the way out.
         // The controls card: `?` brings it back, any other fresh key puts it
         // away (see `onControlsKey`).
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.onControlsKey(event));
 
-        // The Tab / START menu (doc 08) is town-wide, and the dance floor is
+        // The Esc / START menu (doc 08) is town-wide, and the dance floor is
         // town. This room's veto is the highway: START is one of the rhythm
         // input's own buttons while a run is up (`rhythm-input.ts`), and a
         // menu over the notes would take the arrows the chart is asking for.
@@ -2532,19 +2536,18 @@ export class ClubScene extends BaseScene {
      * Nothing on the floor answers input while the highway is up — or while
      * any dialog owns it.
      *
-     * The dialog half is not belt-and-braces over `ordering`. Esc LEAVES this
-     * room, and the drink confirm does not close on Esc (it has its own
-     * "Not tonight"), so without this gate a stray Esc over an open dialog
-     * would transition the scene out from under it — the dialog's promise
-     * then resolves into a club that has already shut down. `ordering`
+     * The dialog half is not belt-and-braces over `ordering`. A press that
+     * reaches the floor over an open dialog (Space, Enter, E) would use
+     * whatever the avatar faces, and a use of the doorway would transition
+     * the scene out from under it — the dialog's promise then resolves into
+     * a club that has already shut down. `ordering`
      * happens to cover today's one dialog; `hasOpenDialogs` covers the next
      * one too, and it is the same gate the walker itself runs on.
      *
-     * The Tab menu is the third: it is not a CDK dialog, so `hasOpenDialogs`
+     * The town menu is the third: it is not a CDK dialog, so `hasOpenDialogs`
      * cannot see it, and it answers Space and Enter itself — without this the
      * one press would confirm a menu row AND use whatever the avatar happens
-     * to be standing in front of, and Esc would close the menu and leave the
-     * room in the same breath.
+     * to be standing in front of.
      */
     private canInteract(): boolean {
         return (

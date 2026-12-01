@@ -75,7 +75,7 @@ function render(opts: { peers?: { peerId: string; name: string; species: string 
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
-            { provide: DungeonActionService, useValue: { submitAction: vi.fn() } },
+            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: dialogs },
             { provide: PARTY_ROSTER, useValue: session },
@@ -121,14 +121,14 @@ function render(opts: { peers?: { peerId: string; name: string; species: string 
 describe('ground menu — Party rows after the leader joined the list (#3111)', () => {
     it('lists the leader first, then the ally', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
     });
 
     it('an ally has Status, Tactics and Switch (then Take); the leader Status and Take', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         view.click('Charmander');
         expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Switch to Charmander', 'Take a held item']);
@@ -141,7 +141,7 @@ describe('ground menu — Party rows after the leader joined the list (#3111)', 
     it('Enter on the third row is still Switch for an ally', () => {
         const view = render();
         const emit = vi.spyOn(EventBus, 'emit');
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         view.click('Charmander');
         view.key('ArrowDown');
@@ -167,7 +167,7 @@ describe('ground menu — Party → Tactics writes the order the AI reads', () =
         // Nothing ordered yet: the default is what the store hands the AI.
         expect(view.store.allyTacticFor(PARTNER)).toBe('together');
 
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         view.click('Charmander');
         view.click('Tactics');
@@ -204,7 +204,7 @@ describe('ground menu — Party → Tactics writes the order the AI reads', () =
 describe('ground menu — Status lives in Party, for every member (owner 2026-11-03)', () => {
     it('Status on an ally opens the Status panel on THAT ally', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         view.click('Charmander');
         view.click('Status');
@@ -216,7 +216,7 @@ describe('ground menu — Status lives in Party, for every member (owner 2026-11
 
     it('Status on the leader opens the panel on the leader', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         view.click('Squirtle (you)');
         view.click('Status');
@@ -226,7 +226,7 @@ describe('ground menu — Status lives in Party, for every member (owner 2026-11
 
     it('lists online teammates after the team; their one row is Status, the co-op screen', () => {
         const view = render({ peers: [{ peerId: 'p1', name: 'Mira', species: 'Eevee' }] });
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'Mira (Eevee)']);
         view.click('Mira (Eevee)');

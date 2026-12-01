@@ -85,6 +85,15 @@ export const INPUT_ACTIONS = {
      */
     CAMP_CAMERA_TURN_LEFT: 'camp3d.camera-turn-left',
     CAMP_CAMERA_TURN_RIGHT: 'camp3d.camera-turn-right',
+    /**
+     * The camp's 3D view, walking: take focus to its on-screen buttons (the
+     * camera row, and on a phone Decorate and "2D view" in it), and press
+     * again to hand it back to the walk (`Camp3dWalkHostComponent`). Tab
+     * reaches them too, as the browser's own key; this is the pad's way
+     * there, and the keyboard's straight one, as `DUNGEON_HUD_FOCUS` is
+     * on a floor.
+     */
+    CAMP_HUD_FOCUS: 'camp3d.hud-focus',
     /** Plot: open/close the editor (the overlay owns this, see §5.5). */
     HOME_EDITOR: 'home.editor',
     /** Plot: Chansey's resident form. */
@@ -192,6 +201,8 @@ export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
 export const PAD_STICK = {
     RIGHT_LEFT: 32,
     RIGHT_RIGHT: 33,
+    /** The right stick pushed up (`CAMP_HUD_FOCUS`'s default: the camp's row stands at the top). */
+    RIGHT_UP: 34,
 } as const;
 
 /** One action's routes: keyboard tokens (see `keyToken`) and pad indices. */
@@ -270,6 +281,13 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // has the view's own Turn buttons.
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT]: { keys: [','], buttons: [PAD_STICK.RIGHT_LEFT] },
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]: { keys: ['.'], buttons: [PAD_STICK.RIGHT_RIGHT] },
+    // F6, the browser's own "cycle the page's panes" key, as the dungeon's
+    // HUD focus is. On the pad, the right stick pushed UP, toward the row at
+    // the top of the screen: every button is live on the walked camp (the
+    // turns' note above), and R3, the dungeon's, is the camera's recentre
+    // here. The stick's sideways flicks stay the turns. A remap moves it
+    // onto a real button, and Reset puts the flick back.
+    [INPUT_ACTIONS.CAMP_HUD_FOCUS]: { keys: ['F6'], buttons: [PAD_STICK.RIGHT_UP] },
     [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
@@ -594,7 +612,7 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     // The turns are ALSO live beside the docked editor when the yard is
     // drawn on the camp, which the `home3d` group checks; their rows are
     // listed here.
-    { id: 'camp3d', actions: [...CAMP_3D_CAMERA_ACTIONS, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
+    { id: 'camp3d', actions: [...CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS.CAMP_HUD_FOCUS, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
     { id: 'fishing', actions: FISHING_ACTIONS },
     { id: 'colosseum', actions: [...COLOSSEUM_ACTIONS, ...COLOSSEUM_VIEW_ACTIONS] },
     // A dungeon is walked, so Sprint is live beside the HUD keys and is

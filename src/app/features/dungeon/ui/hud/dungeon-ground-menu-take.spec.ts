@@ -72,7 +72,7 @@ function render(arrange: Arrange = {}) {
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
-            { provide: DungeonActionService, useValue: { submitAction } },
+            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
@@ -121,7 +121,7 @@ function render(arrange: Arrange = {}) {
 
 /** The keyboard way in: Tab → Party → `member`. */
 function openMember(view: ReturnType<typeof render>, member: string) {
-    view.key('Tab');
+    view.key('Escape');
     view.click('Party');
     view.click(member);
 }
@@ -129,7 +129,7 @@ function openMember(view: ReturnType<typeof render>, member: string) {
 describe('ground menu — Party lists the leader first', () => {
     it('the leader is row 0, keyed "(you)", with the held item where an ally shows its order', () => {
         const view = render({ leader: { heldItem: 'power_band' } });
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
 
         expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
@@ -144,7 +144,7 @@ describe('ground menu — Party lists the leader first', () => {
 
     it('an empty-handed leader shows a dash, and a reader hears it in words', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
 
         const leaderRow = view.row('Squirtle (you)')!;
@@ -260,7 +260,7 @@ describe('ground menu — Party → member → Take', () => {
 
     it('pad confirm reaches the leader row and its Take, with no pointer at all', () => {
         const view = render({ leader: { heldItem: 'power_band' } });
-        view.key('Tab');
+        view.key('Escape');
         // Main menu: Party is row 2 (Moves, Items, Party).
         for (let i = 0; i < 2; i++) view.press('dungeonGroundMenuDown');
         expect(view.selected()).toContain('Party');
@@ -278,7 +278,7 @@ describe('ground menu — Party → member → Take', () => {
 
     it('pad back leaves the submenu for the Party list, cursor on the member', () => {
         const view = render({ ally: { heldItem: 'power_band' } });
-        view.key('Tab');
+        view.key('Escape');
         view.click('Party');
         // The ally is row 1 now, under the leader.
         view.press('dungeonGroundMenuDown');

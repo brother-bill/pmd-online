@@ -133,7 +133,7 @@ type MenuState =
  * Gamepad actions for the ground menu, registered on LibGamepadService.
  * Names are dungeon-specific so they never collide with the
  * `libGameMenu*` actions the main-menu overlay registers. Keyboard stays
- * on the document keydown host listener (Tab/arrows/Enter/Backspace), so these map
+ * on the document keydown host listener (Escape/arrows/Enter/Backspace), so these map
  * gamepad buttons only.
  */
 const PAD_ACTIONS = {
@@ -1197,8 +1197,8 @@ export class DungeonGroundMenuComponent {
     /**
      * The bottom bar's Menu and Bag buttons (doc 69 §3 [J], ticket H4): the
      * touch player's way in without the deck's Start. Menu opens the main
-     * page, as Tab / Esc / Start do; Bag opens straight on the bag, with
-     * the main page under it so Back lands where Tab would have. With the
+     * page, as Esc / Start do; Bag opens straight on the bag, with
+     * the main page under it so Back lands where Esc would have. With the
      * menu already open, either one closes it.
      */
     openFromHud(page: 'main' | 'items'): void {
@@ -1254,19 +1254,16 @@ export class DungeonGroundMenuComponent {
     }
 
     onGlobalKeydown(event: KeyboardEvent): void {
-        // An open dialog owns input — Tab must not toggle the ground menu
+        // An open dialog owns input — Escape must not open the ground menu
         // underneath it (and the menu's own keys are irrelevant while
         // covered by a dialog)
         if (this.dialogService.hasOpenDialogs()) return;
         // HUD focus mode (doc 69 §6.2) owns the keyboard: Tab walks the
         // HUD's controls there and Escape leaves the mode, neither opens us
         if (this.store.hudFocusActive()) return;
-        if (event.key === 'Tab') {
-            event.preventDefault();
-            this.toggleMenu();
-            return;
-        }
-        // ESC opens the menu for players too (Tab isn't discoverable); with
+        // Tab is never ours: it moves focus as the browser moves it, as in
+        // town (owner 2026-12-01). ESC (and START on a pad) is the game's
+        // menu key everywhere; with
         // Dev tools → Dungeon → "Generator on ESC" switched on (behind the
         // developer gate) the scene owns ESC for the dungeon-generator
         // dialog. With a pick buffered for the next prompt, ESC takes that

@@ -248,9 +248,9 @@ async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): P
 }
 
 /**
- * The world roster, the way a player opens it: Tab, the menu's Online row,
- * then its Zosma row. `openHubMenu` presses Tab once the menu would open,
- * never again once it has: Tab is the MENU's key and would close it.
+ * The world roster, the way a player opens it: Escape, the menu's Online
+ * row, then its Zosma row. `openHubMenu` presses Escape once the menu would
+ * open, never again once it has: Escape is the MENU's key and would close it.
  */
 async function openRoster(page: Page): Promise<Locator> {
     await openHubMenu(page);

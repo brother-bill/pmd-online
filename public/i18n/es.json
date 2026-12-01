@@ -320,7 +320,7 @@
                 "busy": "Terminando de saltar el tutorial…",
                 "recoveryFailed": "No se pudo terminar de saltar el tutorial. Tu progreso guardado se conserva. Inténtalo de nuevo antes de continuar.",
                 "padHint": "START: menú del tutorial · A: seleccionar · B: volver",
-                "keyHint": "Tab: menú del tutorial · Intro: seleccionar · Esc: volver"
+                "keyHint": "Esc: menú del tutorial · Intro: seleccionar · Esc: volver"
             }
         },
         "rescue": {
@@ -3983,6 +3983,7 @@
                     "description": "{{camp}} en tres dimensiones, una vista previa.",
                     "loading": "Construyendo el campamento.",
                     "to-3d": "Vista 3D (prueba)",
+                    "hud-focus": "Botones en pantalla",
                     "turn-left": "Girar la cámara a la izquierda",
                     "turn-right": "Girar la cámara a la derecha",
                     "controls": "Camina con las flechas o con W, A, S, D. Usa {{interact}} para interactuar, {{turnLeft}} y {{turnRight}} para girar la cámara, y {{view}} para volver a 2D.",
@@ -7404,7 +7405,8 @@
                 "colosseumView3d": "Coliseo: vista 2D o 3D",
                 "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno",
                 "campCameraTurnLeft": "Cámara 3D del campamento: girar a la izquierda",
-                "campCameraTurnRight": "Cámara 3D del campamento: girar a la derecha"
+                "campCameraTurnRight": "Cámara 3D del campamento: girar a la derecha",
+                "campHudFocus": "Campamento 3D: ir a los botones en pantalla"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -7447,7 +7449,8 @@
                 "dpadRight": "Cruceta derecha",
                 "other": "Botón {{n}}",
                 "rightStickLeft": "Stick derecho a la izquierda",
-                "rightStickRight": "Stick derecho a la derecha"
+                "rightStickRight": "Stick derecho a la derecha",
+                "rightStickUp": "Stick derecho arriba"
             },
             "intro": {
                 "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",

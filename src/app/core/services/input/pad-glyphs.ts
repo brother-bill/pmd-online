@@ -29,7 +29,7 @@ const B = LibGamepadButton;
 /** The buttons that read the same on every pad. */
 const SHARED_GLYPHS: Readonly<Record<number, string>> = {
     [B.DPAD_UP]: '↑', [B.DPAD_DOWN]: '↓', [B.DPAD_LEFT]: '←', [B.DPAD_RIGHT]: '→',
-    [PAD_STICK.RIGHT_LEFT]: 'R←', [PAD_STICK.RIGHT_RIGHT]: 'R→',
+    [PAD_STICK.RIGHT_LEFT]: 'R←', [PAD_STICK.RIGHT_RIGHT]: 'R→', [PAD_STICK.RIGHT_UP]: 'R↑',
 };
 
 /**

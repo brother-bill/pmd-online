@@ -1,5 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, untracked } from '@angular/core';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import { activeGamepad, padButtonPressed } from '../../../../shared/lib/input/gamepad-poll';
+import { firstRowControl, padRoutesHeld, stepRowControl } from '../../lib/camp-hud-focus';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
@@ -44,12 +51,41 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
  *
  * The view itself reports its mount to `Camp3dWalkService.attach`, so
  * `leavePlot` waits for the renderer, not for this host.
+ *
+ * **The row's keyboard and pad path** (ticket 5258). Tab is the browser's
+ * everywhere in the game (owner 2026-12-01: the town menu is Esc / START),
+ * so Tab and Shift+Tab reach the row's buttons as they reach any control.
+ * The straight way there, for the keyboard and the only one for a pad, is
+ * `CAMP_HUD_FOCUS`: F6 (the browser's "next pane" key, as on a dungeon
+ * floor) or the right stick pushed up, toward the row. It focuses the row's
+ * first button and holds the walk (`Camp3dWalkService.hudFocus`: the walker
+ * stands still and the town menu stays shut) while the row takes the input
+ * through a self-driven `DialogService.claimInput`: the d-pad and the arrows
+ * walk its buttons (this host, wrapping at the ends), A presses the focused
+ * one, the strip slides each into view, and the ring is the library's. B, Escape or the same key again hands focus back to where it
+ * was. Focus leaving the row any other way (Tab out, a click on the game,
+ * Decorate's editor) ends the mode too, and so does the view going away.
+ * Off touch the dock says so, "[F6] On-screen buttons" or "[R↑] …" by the
+ * device last used, and a press of it does the same.
  */
+/** The row's arrow keys: back or on along its buttons. */
+const ROW_ARROWS: Readonly<Record<string, 1 | -1>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+
+/** The pad buttons the row reads while it holds focus. */
+const PAD_ROW_BUTTONS: readonly number[] = [
+    LibGamepadButton.DPAD_LEFT, LibGamepadButton.DPAD_RIGHT, LibGamepadButton.DPAD_UP, LibGamepadButton.DPAD_DOWN,
+    LibGamepadButton.A, LibGamepadButton.B,
+];
+
 @Component({
     selector: 'app-camp-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [HudDockItemDirective, Camp3dViewComponent, View3dToggleComponent, View3dChunkFailedComponent,
         View3dFallbackNoticeComponent],
+    host: {
+        '(document:keydown)': 'onKeydown($event)',
+        '(document:focusin)': 'onFocusIn($event)',
+    },
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
@@ -69,6 +105,15 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
                 <ng-template appHudDockItem [dockOrder]="10">
                     <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
                         [shortcut]="viewShortcut()" (toggled)="walk.to2d()" />
+                </ng-template>
+            }
+            <!-- Slot 11: the way to the row's buttons, named with its key or
+                 pad route (F6 / R-up). Not on touch, where a finger taps
+                 the row itself. -->
+            @if (focusPromptShown()) {
+                <ng-template appHudDockItem [dockOrder]="11">
+                    <app-view-3d-toggle [name]="t('story.home.view3d.camp.hud-focus')" [prompt]="focusPrompt()"
+                        [shortcut]="focusShortcut()" (toggled)="stepFocus()" />
                 </ng-template>
             }
         } @else if (walk.offered()) {
@@ -105,8 +150,44 @@ export class Camp3dWalkHostComponent {
     private readonly trans = inject(TranslationService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly prefetch = inject(ModelPrefetchService);
+    private readonly dialogs = inject(DialogService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly document = inject(DOCUMENT);
+    /** The focus mode's claim on the pad and the arrows; null outside the mode. */
+    private releaseFocus: (() => void) | null = null;
+    /** The row the mode holds. */
+    private focusRow: HTMLElement | null = null;
+    /** Where focus was before the mode, to hand it back. */
+    private returnFocus: HTMLElement | null = null;
+    /** The pad route was held a frame ago (edge detection). */
+    private padWasDown = false;
+    /** The row's pad buttons held a frame ago (edge detection). */
+    private padHeld: readonly number[] = [];
 
     constructor() {
+        // The pad's way in: polled each frame while the camp is walked in
+        // 3D, as the gameplay input world is (`gamepad-poll.ts`), since a
+        // stick flick is no button LibGamepadService would hear.
+        effect(onCleanup => {
+            if (!this.walk.isOpen()) {
+                untracked(() => this.leaveFocus(false));
+                return;
+            }
+            const view = this.document.defaultView;
+            if (!view) return;
+            let frame = 0;
+            const tick = () => {
+                const pad = activeGamepad();
+                const down = padRoutesHeld(pad, this.bindings.buttonsFor(INPUT_ACTIONS.CAMP_HUD_FOCUS), this.padWasDown);
+                if (down && !this.padWasDown && (this.releaseFocus || !this.dialogs.hasOpenDialogs())) this.stepFocus();
+                this.padWasDown = down;
+                this.readRowPad(pad);
+                frame = view.requestAnimationFrame(tick);
+            };
+            frame = view.requestAnimationFrame(tick);
+            onCleanup(() => view.cancelAnimationFrame(frame));
+        });
+        inject(DestroyRef).onDestroy(() => this.leaveFocus(false));
         effect(() => {
             if (!this.walk.offered() || this.walk.isOpen()) return;
             const tier = this.graphics.settings().modelTier;
@@ -135,6 +216,115 @@ export class Camp3dWalkHostComponent {
         const key = this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         return key ? key.toUpperCase() : null;
     });
+
+    /** Off touch, while the camp is walked in 3D: the dock names the way to the row. */
+    protected readonly focusPromptShown = computed(() => this.walk.isOpen() && this.input.device() !== 'touch');
+    /** "[F6] On-screen buttons" (or "[R↑] …" on a pad): the action's own binding. */
+    protected readonly focusPrompt = computed(() =>
+        this.input.boundPrompt(this.t('story.home.view3d.camp.hud-focus'), INPUT_ACTIONS.CAMP_HUD_FOCUS),
+    );
+    protected readonly focusShortcut = computed(() => {
+        this.bindings.bindings();
+        return this.bindings.keysFor(INPUT_ACTIONS.CAMP_HUD_FOCUS)[0] ?? null;
+    });
+
+    /** F6 (or its remap) while walking in 3D: into the row, or back out of it; Escape leaves it. */
+    onKeydown(event: KeyboardEvent): void {
+        if (!this.walk.isOpen() || event.defaultPrevented) return;
+        if (this.releaseFocus && event.key === 'Escape') {
+            event.preventDefault();
+            this.leaveFocus(true);
+            return;
+        }
+        // The row's own walk: the arrows step its buttons, wrapping, as the
+        // d-pad does (`readRowPad`). Enter and Space are the button's own.
+        const step = this.releaseFocus ? ROW_ARROWS[event.key] : undefined;
+        if (step) {
+            event.preventDefault();
+            this.stepRow(step);
+            return;
+        }
+        if (this.bindings.actionFor(event, [INPUT_ACTIONS.CAMP_HUD_FOCUS]) !== INPUT_ACTIONS.CAMP_HUD_FOCUS) return;
+        if (event.target instanceof Element && acceptsTypedText(event.target)) return;
+        if (!this.releaseFocus && this.dialogs.hasOpenDialogs()) return;
+        event.preventDefault();
+        if (!event.repeat) this.stepFocus();
+    }
+
+    /** Focus landing anywhere outside the row ends the mode, without pulling it back. */
+    onFocusIn(event: FocusEvent): void {
+        if (!this.releaseFocus) return;
+        if (event.target instanceof Node && this.focusRow?.contains(event.target)) return;
+        this.leaveFocus(false);
+    }
+
+    /** Into the row's first button, or out of the mode when it is on. Public for specs and the dock's button. */
+    stepFocus(): void {
+        if (this.releaseFocus) {
+            this.leaveFocus(true);
+            return;
+        }
+        const row = this.host.nativeElement.querySelector<HTMLElement>('app-view-3d-camera-tools');
+        const first = firstRowControl(row);
+        if (!row || !first) return;
+        const active = this.document.activeElement;
+        this.returnFocus = active instanceof HTMLElement && active !== this.document.body ? active : null;
+        this.focusRow = row;
+        // Self-driven: the row reads its own arrows, d-pad, A and B (below),
+        // so the dialog bridges stand down while still scoping the pane.
+        this.releaseFocus = this.dialogs.claimInput({ element: row, cancel: () => this.leaveFocus(true), selfDriven: true });
+        this.padHeld = PAD_ROW_BUTTONS.filter(button => padButtonPressed(activeGamepad(), button));
+        this.walk.setHudFocus(true);
+        first.focus();
+    }
+
+    /** Focus to the row's next (1) or previous (-1) button, wrapping. */
+    private stepRow(direction: 1 | -1): void {
+        const next = stepRowControl(this.focusRow, this.document.activeElement, direction);
+        next?.focus();
+    }
+
+    /** The pad's half of the row's walk, once a frame: the d-pad steps, A presses, B hands focus back. */
+    private readRowPad(pad: Gamepad | null): void {
+        const held = PAD_ROW_BUTTONS.filter(button => padButtonPressed(pad, button));
+        const fresh = held.filter(button => !this.padHeld.includes(button));
+        this.padHeld = held;
+        if (!this.releaseFocus || this.dialogs.hasOpenDialogs()) return;
+        for (const button of fresh) {
+            if (button === LibGamepadButton.B) {
+                this.leaveFocus(true);
+                return;
+            }
+            if (button === LibGamepadButton.A) {
+                const active = this.document.activeElement;
+                if (active instanceof HTMLElement && this.focusRow?.contains(active)) active.click();
+                continue;
+            }
+            this.stepRow(button === LibGamepadButton.DPAD_LEFT || button === LibGamepadButton.DPAD_UP ? -1 : 1);
+        }
+    }
+
+    /** Is the mode on? For specs. */
+    focusHeld(): boolean {
+        return this.releaseFocus !== null;
+    }
+
+    /** End the mode; `restore` puts focus back where it was before it. */
+    private leaveFocus(restore: boolean): void {
+        const release = this.releaseFocus;
+        if (!release) return;
+        this.releaseFocus = null;
+        release();
+        this.walk.setHudFocus(false);
+        const row = this.focusRow;
+        const back = this.returnFocus;
+        this.focusRow = null;
+        this.returnFocus = null;
+        if (!restore) return;
+        const active = this.document.activeElement;
+        if (back?.isConnected) back.focus();
+        else if (active instanceof HTMLElement && row?.contains(active)) active.blur();
+    }
 
     protected t(key: string, params?: Record<string, string>): string {
         const value = this.trans.instant(key, params);

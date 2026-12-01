@@ -102,7 +102,7 @@ test('Wiki chapters and Close retain the live game route and restore player cont
     await waitForPlayerControl(page);
     const originalUrl = page.url();
     const position = await playerPos(page);
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Wiki', exact: true }).click();
     const journal = page.locator('app-journal-dialog');
     await expect(journal).toBeVisible();
@@ -122,7 +122,7 @@ test('Wiki chapters and Close retain the live game route and restore player cont
     // Reopen at a phone width: the frame fills the screen, and its X stays
     // outside the scrolling handbook.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Wiki', exact: true }).click();
     await expect(journal).toBeVisible();
     const close = journal.locator('[data-pmd-frame-close]');

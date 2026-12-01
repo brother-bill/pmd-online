@@ -320,7 +320,7 @@
                 "busy": "スキップの処理を完了しています…",
                 "recoveryFailed": "チュートリアルのスキップを完了できませんでした。セーブ済みの進行状況は保たれています。先に進む前にもう一度お試しください。",
                 "padHint": "START：チュートリアルメニュー · A：決定 · B：戻る",
-                "keyHint": "Tab：チュートリアルメニュー · Enter：決定 · Esc：戻る"
+                "keyHint": "Esc：チュートリアルメニュー · Enter：決定 · Esc：戻る"
             }
         },
         "rescue": {
@@ -3983,6 +3983,7 @@
                     "description": "{{camp}}の3D表示（おためし）。",
                     "loading": "キャンプをつくっています。",
                     "to-3d": "3D表示（おためし）",
+                    "hud-focus": "画面のボタン",
                     "turn-left": "カメラを左にまわす",
                     "turn-right": "カメラを右にまわす",
                     "controls": "矢印キーかW・A・S・Dで歩きます。{{interact}}で調べる、{{turnLeft}}と{{turnRight}}でカメラをまわす、{{view}}で2Dにもどります。",
@@ -7404,7 +7405,8 @@
                 "colosseumView3d": "コロシアム：2D/3Dビュー切り替え",
                 "colosseumItem": "コロシアム：次のターンに　タネや　たまを　使う",
                 "campCameraTurnLeft": "3Dキャンプのカメラ: 左にまわす",
-                "campCameraTurnRight": "3Dキャンプのカメラ: 右にまわす"
+                "campCameraTurnRight": "3Dキャンプのカメラ: 右にまわす",
+                "campHudFocus": "3Dキャンプ: 画面のボタンへ移動"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -7447,7 +7449,8 @@
                 "dpadRight": "十字キー右",
                 "other": "ボタン{{n}}",
                 "rightStickLeft": "右スティック左",
-                "rightStickRight": "右スティック右"
+                "rightStickRight": "右スティック右",
+                "rightStickUp": "右スティック上"
             },
             "intro": {
                 "homeTouch": "タッチ画面では、マスをタップしてカーソルを動かし、エディターの名前つきボタンを使ってください。",
