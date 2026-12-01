@@ -134,6 +134,17 @@ async function bootPlayer(
         return null;
     }
     await playFromMenu(page, { starter: spec.starter });
+    // Team Alakazam's walk-and-talk is what a first Tiny Woods clear starts
+    // in the square, and it is not this spec's: the flag is set before any
+    // clear, as `boss-encounters` and `pit-mode` set it. It was the second
+    // test's first step: thirty lines, fifteen a player read one player
+    // after the other, 123s at 6x CPU throttling here (2.1-4.5s a line,
+    // every line arriving), so on the deploy runner (run 46745527820) it
+    // spent the test's whole 270s inside `standInSquare`.
+    await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        return api.arrange(() => api.setStoryFlag('team-alakazam-intro'));
+    });
     await useTurnRelay(page, relay);
     return { ...spec, page, errors, close: () => context.close() };
 }
@@ -147,9 +158,9 @@ async function openPlayTogether(page: Page) {
 
 /**
  * Both players standing in the square with nothing up: where a runStart is
- * followed. A first Tiny Woods clear starts a story scene in the square on
- * the way home, and leaving mid-scene is not this spec's subject, so each
- * player reads it to its end first.
+ * followed. Whatever story the square still has to tell (Team Alakazam's,
+ * which a first Tiny Woods clear starts, is arranged away at boot) is read
+ * to its end first, because leaving mid-scene is not this spec's subject.
  */
 async function standInSquare(players: Player[]): Promise<void> {
     for (const { page } of players) {
