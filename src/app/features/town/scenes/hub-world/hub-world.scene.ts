@@ -2757,6 +2757,12 @@ export class HubWorldScene extends DistrictScene {
             driver.ensureAnimations();
             const dir = peerFacing(latest) ?? 'down';
             driver.setIdle(dir);
+            // Dressed before it is ever drawn, as the district layer's ghosts
+            // are (`PeerGhostLayer.spawn`). Left to the next presence tick,
+            // the body went up bare for a frame and the hat popped on after:
+            // a party back from a dungeon saw its teammate undressed, and the
+            // co-op e2e read the bare frame on a slow runner.
+            driver.setAccessories(parseAccessoryIds(latest.accessories));
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85);
             sortMonByFeet(sprites.sprite, sprites.shadow);

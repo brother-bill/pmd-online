@@ -105,7 +105,7 @@ import { CafeAmbience } from './ambience/cafe-ambience';
 import type { CafeRoomMode } from './ambience/cafe-ambience';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FACING_IDLE, keyVector, moveDirFor, steerFacing, stickDirFor } from './kitchen-move-input';
-import type { FacingLatch } from './kitchen-move-input';
+import type { FacingLatch, KeyReleaseStamps } from './kitchen-move-input';
 import { KitchenClickControl } from './kitchen-click';
 import { TOUCH_PAD_ID } from './input/kitchen-bindings';
 import { HeldInputService } from '../../../core/services/input/held-input.service';
@@ -2286,6 +2286,7 @@ export class RestaurantScene extends DistrictScene {
         }
         const now = performance.now();
         let changedAt = now;
+        let release: KeyReleaseStamps | undefined;
         if (!this.isUiCaptured() && this.moveKeys) {
             const keys = this.moveKeys;
             const held = (group: Phaser.Input.Keyboard.Key[]) => group.some(key => key.isDown);
@@ -2305,7 +2306,20 @@ export class RestaurantScene extends DistrictScene {
                 this.stickDir = stickDirFor(stick.x, stick.y, this.stickDir, BALANCE.restaurant.stickHysteresisDeg);
                 dir = this.stickDir;
                 if (dir !== 0) this.moveSource = 'stick';
-                else if (this.moveSource === 'keys') changedAt = keysAt;
+                else if (this.moveSource === 'keys') {
+                    changedAt = keysAt;
+                    // Which axis let go last, for a diagonal released whole
+                    // between two frames (`steerFacing`'s `release`). Only
+                    // with every key up: opposite keys held cancel to a stop
+                    // too, and their stamps say nothing about a release.
+                    const upAt = (group: Phaser.Input.Keyboard.Key[]) => Math.max(0, ...group.map(key => key.timeUp));
+                    if (!held(keys.left) && !held(keys.right) && !held(keys.up) && !held(keys.down)) {
+                        release = {
+                            xUpAt: Math.max(upAt(keys.left), upAt(keys.right)),
+                            yUpAt: Math.max(upAt(keys.up), upAt(keys.down)),
+                        };
+                    }
+                }
             }
         } else {
             this.stickDir = 0;
@@ -2327,7 +2341,7 @@ export class RestaurantScene extends DistrictScene {
             this.sendMove(kitchen, 0, clicked.face, false);
             return;
         }
-        const steer = steerFacing(this.facing, dir, changedAt, now, BALANCE.restaurant.diagonalFacingWindowMs);
+        const steer = steerFacing(this.facing, dir, changedAt, now, BALANCE.restaurant.diagonalFacingWindowMs, release);
         this.facing = steer.state;
         this.sendMove(kitchen, dir, steer.face, sprint && dir !== 0);
     }

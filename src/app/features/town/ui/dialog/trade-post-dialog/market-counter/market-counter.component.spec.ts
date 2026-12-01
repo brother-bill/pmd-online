@@ -289,6 +289,51 @@ describe('Trade Post: the Market counter', () => {
             });
         });
 
+        describe("Pelipper's portrait box", () => {
+            // The state is centered, so a box that appeared when the portrait
+            // landed moved the line and both "Go to" buttons under a finger
+            // already on its way (dialog-phone-fill on the deploy runner,
+            // run 46713486014).
+            const PELIPPER_URL = 'portraits/0279/0000/Normal.png';
+            const box = (): HTMLElement => emptyState()!.querySelector<HTMLElement>('.empty-art')!;
+            const held = (): boolean => !box().classList.contains('no-art');
+
+            async function openWith(manifest: () => Promise<unknown>): Promise<void> {
+                const portraits = {
+                    getManifest: (dexId: string) => (dexId === '0279' ? manifest() : Promise.resolve(null)),
+                    preloadTraits: async () => undefined,
+                    buildImageUrl: () => PELIPPER_URL,
+                };
+                fixture = await render(
+                    marketStub({ signedIn: true, browse: vi.fn().mockResolvedValue(page([])) }),
+                    false,
+                    withdrawalsStub(),
+                    0,
+                    [{ provide: PortraitLoaderService, useValue: portraits }],
+                );
+                element = fixture.nativeElement as HTMLElement;
+                await settle();
+            }
+
+            it('is held from the first paint while the portrait loads, and the portrait fills it', async () => {
+                let land!: (manifest: unknown) => void;
+                const pending = new Promise(resolve => { land = resolve; });
+                await openWith(() => pending);
+                expect(box().querySelector('img')).toBeNull();
+                expect(held()).toBe(true);
+                land({ variants: { '0000': { traits: ['Normal'] } } });
+                await settle();
+                expect(box().querySelector('img')!.getAttribute('src')).toBe(PELIPPER_URL);
+                expect(held()).toBe(true);
+            });
+
+            it('goes once the lookup says there is no portrait', async () => {
+                await openWith(async () => null);
+                expect(box().querySelector('img')).toBeNull();
+                expect(held()).toBe(false);
+            });
+        });
+
         it('goes to Kecleon Imports or Your stall from the empty Market, focus in the new counter', async () => {
             await openSignedIn([]);
             emptyButtons()[1].click();

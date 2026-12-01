@@ -70,6 +70,23 @@ function isHalfOf(cardinal: KitchenDir, diagonal: KitchenDir): boolean {
     return cardinal === diagonal - 1 || cardinal === (diagonal % 8) + 1;
 }
 
+/** A diagonal's two halves, horizontal first (wire order: 1 up, 3 right, 5 down, 7 left). */
+function halvesOf(diagonal: KitchenDir): { x: KitchenDir; y: KitchenDir } {
+    const a = (diagonal - 1) as KitchenDir;
+    const b = ((diagonal % 8) + 1) as KitchenDir;
+    return a === 3 || a === 7 ? { x: a, y: b } : { x: b, y: a };
+}
+
+/**
+ * When the keys of each axis last went up (their keyups' own stamps): what a
+ * stop read straight from a held diagonal uses to tell which half went up
+ * first, and how long the other was held after it.
+ */
+export interface KeyReleaseStamps {
+    readonly xUpAt: number;
+    readonly yUpAt: number;
+}
+
 /**
  * The stick, snapped to eight ways WITH HYSTERESIS (owner 2026-11-26): the
  * octant the stick is already in holds it out to `hysteresisDeg` past its
@@ -130,6 +147,14 @@ export const FACING_IDLE: FacingLatch = { face: 0, diagonal: 0, held: 0, dropped
  * frame rate: a stop read on a late frame is still timed from the keyup);
  * `nowMs` the time this frame reads, on the same clock. Pure, so a spec
  * plays frames at any spacing it likes.
+ *
+ * `release` is for a stop read straight from a held diagonal: both keyups
+ * landed between two frames (a frame late on a busy machine, or two keyups
+ * closer than a frame), so no frame saw the half held between them. Their
+ * stamps still say which went up first and how long the other was held, and
+ * the window judges that gap as it judges any other: the stamps, never
+ * which frame read them (the kitchen e2e's keyups 83 ms apart, read on one
+ * frame on the deploy runner, run 46713486014).
  */
 export function steerFacing(
     state: FacingLatch,
@@ -137,13 +162,21 @@ export function steerFacing(
     changedAt: number,
     nowMs: number,
     windowMs: number,
+    release?: KeyReleaseStamps,
 ): { face: KitchenDir; state: FacingLatch } {
     if (isDiagonal(dir)) return { face: dir, state: { face: dir, diagonal: dir, held: 0, droppedAt: null } };
     if (dir === 0) {
         // A stop never turns the chef — unless a half outlived its window
         // before the stop, and no frame read the window's end in between.
-        const late = state.diagonal !== 0 && state.droppedAt !== null && changedAt - state.droppedAt >= windowMs;
-        const face = late ? state.held : state.face;
+        let { held, droppedAt } = state;
+        if (state.diagonal !== 0 && droppedAt === null && release) {
+            const halves = halvesOf(state.diagonal);
+            const xLast = release.xUpAt >= release.yUpAt;
+            held = xLast ? halves.x : halves.y;
+            droppedAt = Math.min(release.xUpAt, release.yUpAt);
+        }
+        const late = state.diagonal !== 0 && droppedAt !== null && changedAt - droppedAt >= windowMs;
+        const face = late ? held : state.face;
         return { face, state: { ...FACING_IDLE, face } };
     }
     if (state.diagonal !== 0 && isHalfOf(dir, state.diagonal)) {

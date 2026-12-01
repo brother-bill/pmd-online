@@ -1,0 +1,78 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import { HubWorldScene } from './hub-world.scene';
+
+/**
+ * A teammate's body in the square is dressed on the frame it first exists.
+ *
+ * The square builds its ghosts itself (`spawnHubGhost`, not the district
+ * layer), and it used to leave the hat to the next presence tick's
+ * `reconcileHubGhosts`. So for one frame a party member back from a dungeon
+ * stood in the square bare-headed, and `boss-scene-party`'s "each sees the
+ * other dressed" read that frame on the deploy runner (run 46713486014).
+ */
+
+const peer: PeerPresence = {
+    peerId: 'peer', name: 'Friend', species: 'Pikachu', badge: '',
+    floor: 0, hp: 10, maxHp: 10, x: 10, y: 20, lastSeen: 0,
+    accessories: 'straw-hat',
+};
+
+interface SpawnDouble {
+    spawnHubGhost(peer: PeerPresence): Promise<void>;
+    debugGhosts(): { peerId: string; accessories: string[] }[];
+}
+
+async function square(wanted: PeerPresence) {
+    const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk']));
+    const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: ['Idle', 'Walk'] });
+    await manager.loadStandalone();
+    const image = {
+        visible: false, depth: 0, cameraFilter: 0,
+        setVisible(visible: boolean) { this.visible = visible; return this; },
+        setName() { return this; }, setOrigin() { return this; },
+        setPosition() { return this; }, setScale() { return this; },
+        setFlip() { return this; }, setRotation() { return this; },
+        setDepth() { return this; }, setAlpha() { return this; },
+        setScrollFactor() { return this; }, destroy() {},
+    };
+    Object.assign(fake.scene.add, { image: () => image });
+    Object.assign(fake.scene.textures, { createCanvas: () => ({
+        add() {}, refresh() {}, getContext: () => ({ fillStyle: '', fillRect() {} }),
+    }) });
+    const label = {
+        text: '',
+        setOrigin() { return this; }, setDepth() { return this; },
+        setPosition() { return this; }, setText() { return this; },
+        setColor() { return this; }, destroy() {},
+    };
+    const double = Object.assign(Object.create(HubWorldScene.prototype) as SpawnDouble, fake.scene, {
+        pokemonLoader: { loadPokemon: vi.fn(async () => manager) },
+        hubGhosts: new Map(),
+        hubGhostsLoading: new Map(),
+        hubGhostsWanted: new Map([[wanted.peerId, wanted]]),
+        scene: { isActive: () => true },
+        hubGhostLabel: (p: PeerPresence) => ({ text: p.name, colour: '#ffffff' }),
+        addDistrictText: (_x: number, _y: number, text: string) => Object.assign(label, { text }),
+    });
+    return double;
+}
+
+describe('HubWorldScene: a teammate in the square', () => {
+    it('is wearing their hat on the frame the body is built, before any presence tick', async () => {
+        const double = await square(peer);
+        await double.spawnHubGhost(peer);
+        const [ghost] = double.debugGhosts();
+        expect(ghost.peerId).toBe('peer');
+        expect(ghost.accessories).toEqual(['straw-hat']);
+    });
+
+    it('wears what the NEWEST presence says, not the record that asked for the body', async () => {
+        // The look changed while the sheet loaded: the body wears the new one.
+        const double = await square({ ...peer, accessories: '' });
+        await double.spawnHubGhost(peer);
+        expect(double.debugGhosts()[0].accessories).toEqual([]);
+    });
+});
