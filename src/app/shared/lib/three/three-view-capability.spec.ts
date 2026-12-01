@@ -35,6 +35,14 @@ describe('three.js view capability gate (doc 44 §8.4)', () => {
         expect(loseContext).toHaveBeenCalledOnce();
     });
 
+    it('hands the trial context to a reader before releasing it', () => {
+        const { loseContext } = stubWebgl2(4096);
+        const read = vi.fn(() => expect(loseContext).not.toHaveBeenCalled());
+        expect(webgl2Capable(read)).toBe(true);
+        expect(read).toHaveBeenCalledOnce();
+        expect(loseContext).toHaveBeenCalledOnce();
+    });
+
     it('says no to small textures and to a context the driver refuses', () => {
         vi.stubGlobal('WebGL2RenderingContext', class {});
         const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');

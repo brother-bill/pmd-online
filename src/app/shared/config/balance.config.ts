@@ -1477,6 +1477,23 @@ export const BALANCE = {
         requestTimeoutMs: 8_000,
     },
 
+    /**
+     * The device report (`X-PMD-Device`, `DeviceReportService`): what a
+     * signed-in player plays on, riding on a signed-in `/pmd` request the
+     * game already makes. api-time's README asks for one at session start
+     * and at most one every 30 minutes after.
+     */
+    deviceReport: {
+        /** After a report the server recorded, the next waits this long, then rides the next signed-in `/pmd` request. */
+        intervalMs: 30 * 60_000,
+        /**
+         * The report waits this long at most for `navigator.userAgentData`'s
+         * platform version (asked at boot, normally answered long before),
+         * then goes without it.
+         */
+        platformVersionWaitMs: 500,
+    },
+
     /** The service worker's update checks (doc: CLAUDE.md "Offline app shell"). */
     appUpdate: {
         /** A long session asks for a new deploy this often, and on every return to the tab. */
