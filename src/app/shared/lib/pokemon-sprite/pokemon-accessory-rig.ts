@@ -141,6 +141,25 @@ export class PokemonAccessoryRig {
     private update(): void {
         if (this.destroyed) return;
         const body = this.body;
+        // A body Phaser has already taken apart: its `destroy` event never
+        // reached this rig (its listeners were removed first, or the scene
+        // was torn down around it), and a destroyed game object has no scene
+        // and, a step later, no texture. Reading `body.texture.key` then
+        // threw on EVERY postupdate of the scene, which is a scene that
+        // never finishes loading: a party member back in the square after a
+        // dungeon stayed on the loading screen (crash report 2026-12-01,
+        // PMD-ONLINE-J). The rig goes with its body.
+        if (!body.scene) {
+            this.destroy();
+            return;
+        }
+        // Between textures (a sheet evicted or swapped under a live body)
+        // there is nothing to anchor to this frame: hide, and read again on
+        // the next one.
+        if (!body.texture || !body.frame) {
+            for (const { image } of this.attachments) image.setVisible(false);
+            return;
+        }
         const changed = body.frame !== this.lastFrame;
         // Frame parsing/anchor resolution only on frame changes (or an on-demand JSON arrival).
         if (changed) this.frame = accessoryFrame(body.frame.name);
