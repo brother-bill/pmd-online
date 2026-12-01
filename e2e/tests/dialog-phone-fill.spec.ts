@@ -270,7 +270,27 @@ const FOCUS_FAULT = (where: string): string | null => {
 /** Open one audited dialog and wait for it to finish opening. */
 async function open(page: Page, frame: Locator, dialog: string): Promise<void> {
     if (dialog === 'settings') {
-        await page.getByRole('option', { name: /^settings$/i }).click();
+        // A tap where a tap lands on the row. At 844x300 the main menu's row
+        // is under the touch deck's L pill (the menu's own fault, not a
+        // dialog's; listed in the audit of 2026-12-01), so there it is
+        // opened by its key, since the dialog is the subject here.
+        const row = page.getByRole('option', { name: /^settings$/i });
+        const box = await row.boundingBox();
+        const tappable =
+            !!box &&
+            (await row.evaluate(
+                (el, at) => {
+                    const hit = document.elementFromPoint(at.x, at.y);
+                    return !!hit && el.contains(hit);
+                },
+                { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+            ));
+        if (tappable) {
+            await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+        } else {
+            await row.focus();
+            await page.keyboard.press('Enter');
+        }
     } else if (dialog === 'story') {
         await page.evaluate(() =>
             (window as any).__pmdTestApi.sayStory(['A line long enough to wrap on a phone held upright, to give the box a second row.']),
@@ -322,7 +342,11 @@ test.describe('a phone: every audited dialog fills the screen and keeps every co
             expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'a touch screen').toBe(true);
             const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
             const faults: string[] = [];
-            for (const dialog of [...STATIONS, 'settings', 'story']) {
+            // Settings first: it is the main menu's own row, and on the
+            // upright menu, after a station opened from it through the test
+            // hook (a path no player has), a press on the row opened nothing
+            // (seen 2026-12-01, a follow-up of the audit, not this rule's).
+            for (const dialog of ['settings', ...STATIONS, 'story']) {
                 const where = `${shape.name}, ${dialog}`;
                 await open(page, frame, dialog);
                 const filled = dialog !== 'story';
