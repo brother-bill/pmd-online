@@ -63,6 +63,18 @@ Paths checked: both videos, the poster, and the seven manifests above. A
   title screen is created, after the intro. It loops, so anyone who stays
   on the title screen for one loop downloads all of it. That is the cost of
   the look, and it is not trimmable without changing the film.
+- **Leaving the title screen did NOT stop the loop's download (fixed
+  2026-12-01).** Phaser's `Video.destroy` takes `src` off the element and
+  does nothing more. The HTML spec says removing `src` does not run the load
+  algorithm, so the fetch went on, on an element Phaser had made
+  `preload="auto"`. A player who pressed Start in the loop's first seconds
+  kept downloading up to the rest of its 4.94 MB behind the main menu, as
+  far as Chrome's read-ahead window for a paused element reaches. On
+  shutdown `TitleScene` now calls `abortMediaFetch` (`shared/lib/video/`),
+  which also runs `load()`: the same idiom `TitleVideoService.teardown`
+  uses for the intro. The bytes this saves are not measured yet (§5, step
+  1 then Start); the expected result is that the loop's transfer stops at
+  the moment the title scene shuts down.
 - **The title loop is not fast start.** Its `moov` sits after 4.9 MB of
   `mdat`, so a browser needs a second ranged request for the file's tail
   before the first frame. Safari is the known bad case here. The poster
