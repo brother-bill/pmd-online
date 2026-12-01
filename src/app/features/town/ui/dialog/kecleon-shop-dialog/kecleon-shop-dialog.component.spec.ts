@@ -449,7 +449,7 @@ describe('KecleonShopDialogComponent', () => {
     });
 
     /** The shortcut is named where the button is, in the device's words. */
-    it('names the F shortcut beside the button, and not for a refused one', async () => {
+    it('names the F shortcut after the button, and not for a refused one', async () => {
         const el = await render();
         clickTab(el, 'Sell');
         expect(el.querySelector('.panel-hint')!.textContent).toContain('story.shop.grid.shortcut');

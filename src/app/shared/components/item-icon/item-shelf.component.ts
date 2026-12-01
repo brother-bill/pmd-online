@@ -48,7 +48,8 @@ export interface ItemShelfDetail {
  *   icon (`[pmdShelfArt]`), the kind and the name, the facts, an optional
  *   larger preview (`[pmdShelfPreview]`, the Wares counter's emote stage),
  *   the description, and the consumer's buttons (`[pmdShelfActions]`) with
- *   the key hint after them;
+ *   the key hint on its own line after them, never in their row (it comes
+ *   and goes with the device, and must not move a button as it does);
  * - on a short screen (a phone held sideways, `shortScreen`) the pane drops
  *   its thumbnail and puts the buttons beside the name.
  *
@@ -126,10 +127,23 @@ export interface ItemShelfDetail {
                 <p class="panel-desc">{{ row.description }}</p>
                 <div class="panel-actions">
                     <ng-content select="[pmdShelfActions]" />
-                    @if (hint(); as text) {
-                    <span class="panel-hint" aria-hidden="true">{{ text }}</span>
-                    }
                 </div>
+                <!-- The key hint: its own line after the buttons, never in
+                     their row. It follows the device, and the device turns
+                     to touch on the pointerdown of the very tap that is
+                     pressing a button, so a hint sharing the buttons' row
+                     moved them under the finger (Buy jumped 178 px at
+                     844x390, the deploy runner's "landed elsewhere",
+                     2026-12-01). The line keeps its height with no hint,
+                     on a shelf that has a shortcut at all. -->
+                @if (shortcutAction() !== null) {
+                @let text = hint();
+                <p class="panel-hint-line" [class.empty]="!text" aria-hidden="true">
+                    @if (text) {
+                    <span class="panel-hint">{{ text }}</span>
+                    }
+                </p>
+                }
             </div>
         </app-pmd-scroll-shell>
         }
@@ -246,6 +260,18 @@ export interface ItemShelfDetail {
                 order: 3;
             }
 
+            /* The hint's line, last of all: nothing comes after it in the
+               wrapped rows, which pack to the top, so with no hint it can
+               go without moving a button. */
+            .panel.compact .panel-hint-line {
+                flex: 1 0 100%;
+                order: 4;
+            }
+
+            .panel.compact .panel-hint-line.empty {
+                display: none;
+            }
+
             /* The full width of a compact pane, under its name row. */
             .panel.compact .panel-preview {
                 flex: 1 0 100%;
@@ -333,7 +359,12 @@ export interface ItemShelfDetail {
                 margin-top: auto;
             }
 
-            .panel-hint {
+            /* Under the buttons, one line high whether or not there is a
+               hint in it: the buttons sit at the pane's foot (above), so a
+               line that came and went with the device would move them. */
+            .panel-hint-line {
+                margin: 0;
+                min-height: 1.2em;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
@@ -351,9 +382,10 @@ export class PmdItemShelfComponent {
     /**
      * What the F / Y shortcut on a focused cell does to the cursor's pile
      * ("Buy", "Deposit ×1"), for the hint after the buttons. Empty when the
-     * move is refused: there is no shortcut to name then.
+     * move is refused: there is no shortcut to name then. Null (unbound) for
+     * a shelf with no shortcut at all, which draws no hint line.
      */
-    readonly shortcutAction = input('');
+    readonly shortcutAction = input<string | null>(null);
     /**
      * Whether the cursor's pile has a larger preview to show
      * (`[pmdShelfPreview]`, the Wares counter's emote stage). Off, the pane

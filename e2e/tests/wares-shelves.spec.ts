@@ -4,6 +4,7 @@ import { closeDialog } from '../helpers/close-dialog';
 import { enterPlot } from '../helpers/boot';
 import { waresStockResponseFor } from '@singularity/pmd-contracts';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
+import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -182,6 +183,14 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
         const at: { x: number; y: number } = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().wares.at);
 
         // ─── (1) in front of the counter, the prompt is his, and E opens it ───
+        // The camp on screen first. The walker, its prompt and the stall are
+        // up while the camp still stages behind a camera at alpha 0, and the
+        // plot's E handler goes on at the end of that staging
+        // (`PlotScene.onDistrictReady`, after two art fetches and the yard),
+        // just before the reveal. A player sees neither the prompt nor the
+        // stall before then; a script's press can land there, and on the
+        // deploy runner one did (run 46725728083: the dialog never opened).
+        await waitForSceneRevealed(page, 'the camp');
         // The counter's front edge is 18 px below his feet; a walker's feet
         // box hangs below its sprite's y, so 30 px clears the box.
         expect(await page.evaluate(([x, y]) => (window as any).__pmdTestApi.placeWalker(x, y), [at.x, at.y + 30])).toBe(true);

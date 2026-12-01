@@ -942,8 +942,8 @@ describe('StorageDialogComponent', () => {
 
             widget(el, 0).focus();
             tick();
-            // "F on the shelf: Deposit ×1", after the moves.
-            expect(el.querySelector('.panel-actions .panel-hint')!.textContent).toContain('story.shop.grid.shortcut');
+            // "F on the shelf: Deposit ×1", on its own line after the moves.
+            expect(el.querySelector('.panel-actions + .panel-hint-line .panel-hint')!.textContent).toContain('story.shop.grid.shortcut');
             press('pmdHoverDetailPrimary');
             await settle();
             expect(deposit).toHaveBeenCalledWith('oran-berry', 1);
