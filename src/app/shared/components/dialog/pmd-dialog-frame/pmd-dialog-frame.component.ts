@@ -240,7 +240,13 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   Buy / Sell, the content and the footer go by together. The title, the
  *   frame's own or the heading the dialog projects as a top-level
  *   `[pmdDialogHeader]` child, pins to the column's top; the X is outside
- *   the column on the title's row and never scrolls.
+ *   the column on the title's row and never scrolls. A header child whose
+ *   heading is nested deeper than the frame can see (inside a scroll
+ *   strip's track) names itself the title row with `data-pmd-frame-pin`,
+ *   and that whole row pins (Set Out's strip: the title, List / Map).
+ *   A dialog's own `:host` width does not reach the frame, but it does
+ *   size the pane, so a host that caps its width gives it up in fill mode
+ *   (the handbook's `JournalDialogComponent`).
  * - The column is `appPmdDialogScroll`, so its bar is the custom one, a
  *   focus stop, and the d-pad and arrows scroll it (`DialogService`) like
  *   any body; the body's own region and its auto-scroll stand down.
@@ -253,6 +259,10 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   part of the work (a shelf and the button that unpacks it) says
  *   `fillBody="rest"` instead: its body takes what the column has left, so
  *   the whole dialog is one screen, down to a floor it states.
+ *   A workspace that is a scroller of
+ *   its own (`size="full"` with `scroll="child"`, the handbook's reader)
+ *   takes only what is left under the title and the header's extras
+ *   instead, so the column does not scroll at all: one scroller, one bar.
  * - A dialog that is not a panel opts out with `phoneLayout="keep"`: the
  *   story box, which sits at the bottom of the scene it narrates.
  *
@@ -885,18 +895,22 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                register's two rows, the Trade Post's title row) gives up its
                box too, so the row that holds the heading is a row of the
                column, and only that row pins. */
-            :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> * > :is(h1, h2, h3)):not(:has(> :is(h1, h2, h3))) {
+            :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> * > :is(h1, h2, h3)):not(:has(> :is(h1, h2, h3))):not([data-pmd-frame-pin]) {
                 display: contents;
             }
 
             /* The title that stays: the frame's own, or the heading a dialog
                projects as a top-level header child (every closable dialog
                has one, dialog-close-affordance.spec.ts), or the row that
-               holds it. Never a heading that is a reader's only. Bled to the
+               holds it, or a header child that names itself the title row
+               with data-pmd-frame-pin (Set Out's one-line strip, whose
+               heading sits inside a scroll strip's track, too deep for the
+               rules above). Never a heading that is a reader's only. Bled to the
                frame's edges and opaque, so what scrolls goes under it; its
                inline end leaves the X's square. One line is centered on the
                X (1lh is its own line box). */
             :host(.pmd-frame-fill) .frame-title,
+            :host(.pmd-frame-fill) .frame-head ::ng-deep > [data-pmd-frame-pin],
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden),
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden)),
             :host(.pmd-frame-fill)
@@ -977,6 +991,18 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
 
             :host(.pmd-frame-fill.fill-body-rest) .frame-body {
                 height: 100%;
+            }
+
+            /* ...except a workspace that scrolls ITSELF (size="full" with
+               scroll="child": the handbook's reader). It takes what is left
+               under the title and the header's extras, so the column has
+               nothing to scroll and there is one scroller and one bar: two
+               bars side by side at the frame's edge put the reader's under
+               the column's 24px hit column, where no finger could reach it. */
+            :host(.pmd-frame-fill.size-full.scroll-child) .frame-body-shell {
+                flex: 1 1 0;
+                height: auto;
+                min-height: 0;
             }
 
             /* The X never scrolls: it is the frame's, outside the column, on
