@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from '@playwright/test';
+import { expect, type CDPSession, type Page } from '@playwright/test';
 
 /**
  * Movement parity in the café (owner 2026-11-26: "it would be nice if
@@ -132,12 +132,58 @@ export function clearRun(grid: Pick<KitchenGridView, 'w' | 'way'>, x: number, y:
  */
 export async function chefPace(page: Page, input: PaceInput, sprint: boolean): Promise<ChefPace> {
     const grid = await kitchenGrid(page);
-    const chef = await page.evaluate(() => {
-        const s = (window as unknown as PaceWindow).__pmdTestApi.restaurantState();
-        return s?.chefs[s.self] ?? null;
-    });
+    const readChef = () =>
+        page.evaluate(() => {
+            const s = (window as unknown as PaceWindow).__pmdTestApi.restaurantState();
+            const c = s?.chefs[s.self];
+            return s && c ? { x: c.x, y: c.y, move: c.move, tick: s.tick } : null;
+        });
+    let chef = await readChef();
     if (!chef) throw new Error('chefPace: no chef');
-    const run = clearRun(grid, chef.x, chef.y);
+    let run = clearRun(grid, chef.x, chef.y);
+    // A chef the sample before left near the middle of its lane has under a
+    // sample's room on BOTH sides (2026-12-01: 744 left and 664 right of a
+    // 1408-unit lane, where a sample needs 768). Walk it toward the nearer
+    // end with the real key until the far side holds a sample, then wait for
+    // the machine to show it standing over a whole tick. Only a lane too
+    // short from end to end still throws below.
+    const need = 4 * TOP_UNITS_PER_TICK;
+    if (Math.max(run.left, run.right) < need && run.left + run.right >= need) {
+        const back = run.left <= run.right ? 'ArrowLeft' : 'ArrowRight';
+        await page.keyboard.down(back);
+        try {
+            await expect
+                .poll(
+                    async () => {
+                        const at = await readChef();
+                        if (!at) return 0;
+                        const here = clearRun(grid, at.x, at.y);
+                        return Math.max(here.left, here.right);
+                    },
+                    { message: 'chefPace: the chef walks back until its lane holds a sample', timeout: 15_000, intervals: [50] },
+                )
+                .toBeGreaterThanOrEqual(need);
+        } finally {
+            await page.keyboard.up(back);
+        }
+        let stoodAt = -1;
+        await expect
+            .poll(
+                async () => {
+                    const at = await readChef();
+                    if (!at || at.move !== 0) {
+                        stoodAt = -1;
+                        return false;
+                    }
+                    if (stoodAt < 0) stoodAt = at.tick;
+                    return at.tick > stoodAt;
+                },
+                { message: 'chefPace: the chef stands for a whole tick before the sample', timeout: 10_000, intervals: [50] },
+            )
+            .toBe(true);
+        chef = (await readChef())!;
+        run = clearRun(grid, chef.x, chef.y);
+    }
     const sign = run.right >= run.left ? 1 : -1;
     const room = Math.max(run.left, run.right);
     // As many ticks (two to four) as the lane holds at the top speed, with a
