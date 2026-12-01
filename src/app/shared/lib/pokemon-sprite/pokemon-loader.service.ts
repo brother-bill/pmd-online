@@ -16,10 +16,10 @@ function baseSpeciesOf(cacheKey: string): string {
 }
 
 /**
- * Whether `scene` still draws what it loaded: running, and not on its way
- * out. A scene that is leaving (Phaser's transition out is pending) or no
- * longer running (stopped, asleep, gone) does not; its own shutdown frees
- * its loads anyway (`loadPokemon` ties every entry to it).
+ * Whether `scene` still draws what it loaded: running, whether it is
+ * staying or on its way out. A scene no longer running (stopped, asleep,
+ * gone) does not; a leaving one does until it stops, and its own shutdown
+ * frees its loads then (`loadPokemon` ties every entry to it).
  *
  * The holder rule (R73): no other scene frees the sprite sheets of a scene
  * that still draws them. A swept sheet leaves its sprites active and
@@ -30,11 +30,19 @@ function baseSpeciesOf(cacheKey: string): string {
  */
 function sceneStillDraws(scene: Phaser.Scene): boolean {
     const sys = (scene as { sys?: Partial<Phaser.Scenes.Systems> }).sys;
-    if (typeof sys?.isActive !== 'function' || !sys.isActive()) return false;
-    // Transitioning, and not because something is transitioning INTO it:
-    // the same reading as `BaseScene.handingOff`.
-    const leaving = !!sys.isTransitioning?.() && !sys.settings?.isTransition;
-    return !leaving;
+    // A scene that is LEAVING still draws: Phaser steps it (its
+    // `postupdate` listeners included) until the transition's own step stops
+    // it, and its shutdown frees every load it holds a moment later (each
+    // entry is tied to it). It used to be swept here, by the next scene's
+    // entry, and that left its live bodies on freed sheets: removing an
+    // atlas and then its animation makes Phaser re-apply frame 0 of a
+    // destroyed texture (`AnimationState.globalRemove`), which sets the
+    // body's `texture` to null. A party member's dressed ghost in the
+    // dungeon the player was leaving then threw in its accessory rig on every
+    // `postupdate`, before Phaser's transition step for that scene could
+    // run, so the dungeon never stopped and the square never finished
+    // loading (co-op return, Sentry PMD-ONLINE-J, 2026-12-01).
+    return typeof sys?.isActive === 'function' && sys.isActive();
 }
 
 interface LoadedPokemon {
@@ -219,13 +227,12 @@ export class PokemonLoaderService {
      * everything else is cheaper to re-request than to hold.
      *
      * Only the loads of a scene that no longer draws them go
-     * (`sceneStillDraws`): a scene that is leaving or stopped. One still
-     * running and staying keeps every sheet it holds, the caller's own
-     * included, so a live map's keepers are never left standing with no
-     * frames (R73). The outgoing scene of a handoff IS swept, as before;
-     * it hears no pointer from the moment it began leaving
-     * (`BaseScene.holdHandOff`) and its objects stop stepping
-     * (`stillObjectsForHandoff`).
+     * (`sceneStillDraws`): a stopped one. One still running keeps every
+     * sheet it holds, the caller's own included, so a live map's keepers are
+     * never left standing with no frames (R73). That includes the outgoing
+     * scene of a handoff, which Phaser steps until its transition stops it:
+     * its sheets go with its shutdown a step later, never from under the
+     * bodies it still updates (a party member's dressed ghost, PMD-ONLINE-J).
      */
     unloadAllExcept(keepIds: string[]): void {
         const keepSet = new Set(keepIds.map(id => id.padStart(4, '0')));

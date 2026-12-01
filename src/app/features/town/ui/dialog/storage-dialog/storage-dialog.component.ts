@@ -38,7 +38,7 @@ import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
-import { ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
+import { ITEM_TILE_GAP, ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import {
@@ -259,6 +259,21 @@ function cellKey(cell: StorageCell): string {
  * a bag side that lists and deposits only home-pool items. Whatever else the
  * bag holds gets one line saying it goes to Kangaskhan.
  */
+/**
+ * The rows of tiles the shelf keeps on a short screen however little height
+ * is left (ticket 5245: two at 844x300, a phone sideways with Safari's tab
+ * bar), the floor of the body the frame fills the screen with.
+ */
+export const SHORT_SHELF_MIN_ROWS = 2;
+
+/**
+ * The foot row under the shelf on a short screen, in real px: a finger's
+ * 44 for the unpack button and the rail's arrows, and their 1.3 px of
+ * border and ring clearance each side (measured 46.6 at 844x390, a phone's
+ * 1.3 magnification), rounded up.
+ */
+export const SHORT_SHELF_FOOT_REAL_PX = 48;
+
 @Component({
     selector: 'app-storage-dialog',
     standalone: true,
@@ -290,6 +305,8 @@ function cellKey(cell: StorageCell): string {
             [label]="title"
             size="full"
             scroll="none"
+            fillBody="rest"
+            [style.--pmd-frame-fill-body-min]="short() ? shortBodyMin : null"
             [class.short]="short()"
             [quietFooter]="short() && !notice()">
             <!-- On a short screen (a phone held sideways) the frame fills
@@ -1014,6 +1031,20 @@ export class StorageDialogComponent {
     /** The tiles' height, and on a short screen the one with no air (`ITEM_TILE_SHORT_HEIGHT`). */
     protected readonly tileHeight = ITEM_TILE_HEIGHT;
     protected readonly shortTileHeight = ITEM_TILE_SHORT_HEIGHT;
+    /**
+     * The body's floor where the frame fills a short screen (its
+     * `fillBody="rest"`): `SHORT_SHELF_MIN_ROWS` rows of short tiles and
+     * the gaps between them (`itemTileFit`'s count, and one px over it so
+     * its floor never rounds a row away), and the foot row
+     * under the shelf (the unpack button's finger, the rail's and the
+     * counters' line, `SHORT_SHELF_FOOT_REAL_PX`). Above it the shelf takes
+     * what the screen has left and the whole dialog is one screen; below it
+     * (a phone sideways under Safari's tab bar) the column scrolls the few
+     * px left, as every fill column does.
+     */
+    protected readonly shortBodyMin =
+        `calc(${SHORT_SHELF_MIN_ROWS * (ITEM_TILE_SHORT_HEIGHT + ITEM_TILE_GAP) - ITEM_TILE_GAP + 1}px` +
+        ` + ${SHORT_SHELF_FOOT_REAL_PX} * var(--ui-real-px, 1px))`;
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;

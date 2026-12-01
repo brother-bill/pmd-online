@@ -816,6 +816,8 @@ export class TestApiService implements TestApiHookSink {
 
     /** The running `startCameraTrace`: its frames and how to stop it. */
     private cameraTraceRun: { frames: FollowTraceFrame[]; stop: () => void } | null = null;
+    /** What `watchLiveBodySheets` saw on the scene it watched. */
+    private liveBodySheets: { scene: string; frames: number; dead: string[]; shutdown: boolean } | null = null;
 
     private startCameraTrace(maxFrames: number): boolean {
         this.takeCameraTrace();
@@ -5163,6 +5165,46 @@ export class TestApiService implements TestApiHookSink {
                     .map(o => sceneObjectKeys(o).find(k => k.includes(substr)) ?? '')
                     .filter(k => k.includes(substr));
             },
+
+            /**
+             * Watch the CURRENT scene, every `postupdate` until it shuts
+             * down, for a live sprite drawn on a freed sheet: no texture, or
+             * a frame whose texture was destroyed. That is the state a sweep
+             * leaves behind when it frees a sheet under a body its scene
+             * still steps (PMD-ONLINE-J: a teammate's dressed ghost in the
+             * dungeon being left, whose accessory rig then threw every
+             * frame). It catches the state whether or not anything happened
+             * to read it that frame. `liveBodySheetReport()` reads what it
+             * saw, after the scene is gone too.
+             */
+            watchLiveBodySheets: () => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return false;
+                const report = { scene: scene.scene.key, frames: 0, dead: [] as string[], shutdown: false };
+                this.liveBodySheets = report;
+                const check = () => {
+                    report.frames++;
+                    for (const child of scene.children.list) {
+                        // A sprite: what plays an animation off a sheet.
+                        const object = child as unknown as {
+                            scene?: unknown; active?: boolean; anims?: { currentAnim?: { key: string } | null };
+                            texture?: unknown; frame?: { name?: string; texture?: unknown } | null;
+                        };
+                        if (!object.anims || !object.scene || !object.active) continue;
+                        const frame = object.frame;
+                        if (object.texture && frame?.texture) continue;
+                        const name = `${object.anims.currentAnim?.key ?? 'no anim'} (frame ${frame?.name ?? 'none'})`;
+                        if (!report.dead.includes(name)) report.dead.push(name);
+                    }
+                };
+                scene.events.on('postupdate', check);
+                scene.events.once('shutdown', () => {
+                    report.shutdown = true;
+                    scene.events.off('postupdate', check);
+                });
+                return true;
+            },
+            liveBodySheetReport: () => (this.liveBodySheets ? { ...this.liveBodySheets, dead: [...this.liveBodySheets.dead] } : null),
 
             /**
              * The F3 asset gallery (doc 30 §4, ticket A4). `list(kind)` is
