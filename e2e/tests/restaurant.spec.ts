@@ -329,9 +329,9 @@ async function measureKitchenMovement(page: Page): Promise<void> {
  * (`steerFacing`): the half held last once it was held alone for the
  * window, the diagonal otherwise. Held alone that long means either the two
  * keyups' stamps are the window apart, or a frame read the second key still
- * down after the window had run out (its keyup was still on its way). That
- * frame read its input somewhere inside `aloneMs`; null when the window
- * ended in there and the stamps alone do not decide.
+ * down after the window had run out (its keyup not in yet). That frame read
+ * its input somewhere inside `aloneMs`; null when the window ended in there
+ * and the stamps alone do not decide.
  */
 function releaseFacingWanted(r: DiagonalRelease): 'held' | 'diagonal' | null {
   if (r.measuredGapMs >= FACING_WINDOW_MS) return 'held';

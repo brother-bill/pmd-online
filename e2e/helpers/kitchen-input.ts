@@ -186,11 +186,15 @@ const ARROW_CODES: Readonly<Record<string, number>> = { ArrowLeft: 37, ArrowUp: 
  *   keyups. The game read its input somewhere between that frame's rAF
  *   time (`from`) and the moment the probe's later callback ran (`to`).
  *
- * A CDP key event carries the moment it was SENT, and on a busy runner it
- * can arrive much later, so a frame can read the first keyup alone after
- * the window is up although the second was sent inside it. That frame
- * turns the chef, rightly: at that moment the key had been held alone that
- * long, as far as anything in the page could know.
+ * Both are on the page's clock against the keyup's stamp, the subtraction
+ * the game itself makes (`steerFacing`: the frame's `performance.now()`
+ * minus `Key.timeUp`). A CDP key event is stamped by its sender, and that
+ * stamp sits only loosely on the page's clock (2026-12-01: frames that read
+ * the key alone ran up to 95 ms BEFORE the first keyup's stamp), so a gap
+ * asked for is never the gap played. Whichever way it falls, a frame that
+ * read the key held alone at least the window past the stamp turns the
+ * chef, as the game is meant to: as far as anything in the page could
+ * know, the key had been held alone that long.
  */
 export interface DiagonalRelease {
     gapMs: number;
