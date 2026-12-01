@@ -6,7 +6,7 @@ import { PmdIconGridDirective } from '../../../../../shared/components/cursor-li
 import { By } from '@angular/platform-browser';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { StorageDialogComponent } from './storage-dialog.component';
+import { SHORT_SHELF_FOOT_REAL_PX, SHORT_SHELF_MIN_ROWS, StorageDialogComponent } from './storage-dialog.component';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import {
@@ -842,10 +842,19 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('.foot-row')).toBeNull();
         expect(el.querySelectorAll('.deposit-bag')).toHaveLength(1);
         expect(el.querySelector<HTMLElement>('.grid')!.style.getPropertyValue('--pmd-tile-h')).toBe('40px');
+        // Where the frame fills the phone, the shelf takes what the screen
+        // has left (fillBody="rest"), down to two rows of those tiles and
+        // the foot row: 2 x 40 + 4 between, a px of slack, 48 real px.
+        expect(frame.classList.contains('fill-body-rest')).toBe(true);
+        expect(SHORT_SHELF_MIN_ROWS).toBe(2);
+        expect(frame.style.getPropertyValue('--pmd-frame-fill-body-min').replace(/\s+/g, ' ')).toBe(
+            `calc(85px + ${SHORT_SHELF_FOOT_REAL_PX} * var(--ui-real-px, 1px))`,
+        );
 
         media.set(UI_SHORT_SCREEN_QUERY, false);
         fixture.detectChanges();
         await settle();
+        expect(frame.style.getPropertyValue('--pmd-frame-fill-body-min')).toBe('');
         expect(el.querySelector('.head-row .filter')).toBeNull();
         expect(el.querySelector('.foot-row .deposit-bag')).not.toBeNull();
         expect(el.querySelector('.shelf-foot.row')).toBeNull();

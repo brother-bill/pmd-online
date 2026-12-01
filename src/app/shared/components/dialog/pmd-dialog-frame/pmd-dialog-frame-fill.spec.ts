@@ -35,7 +35,8 @@ const FRAME_SOURCE = read('src/app/shared/components/dialog/pmd-dialog-frame/pmd
             label="Kecleon Shop"
             [scroll]="scroll()"
             [size]="size()"
-            [phoneLayout]="phoneLayout()">
+            [phoneLayout]="phoneLayout()"
+            [fillBody]="fillBody()">
             <h2 class="title" pmdDialogHeader>Kecleon Shop</h2>
             <p class="money" pmdDialogHeader>100 Poké</p>
             <p class="lede">rows</p>
@@ -47,6 +48,7 @@ class HostComponent {
     readonly scroll = signal<'body' | 'child' | 'none'>('body');
     readonly size = signal<'auto' | 'full'>('auto');
     readonly phoneLayout = signal<'fill' | 'keep'>('fill');
+    readonly fillBody = signal<'screen' | 'rest'>('screen');
 }
 
 describe('PmdDialogFrameComponent — filling a phone screen', () => {
@@ -121,6 +123,17 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(isRegion(body)).toBe(false);
     });
 
+    it('a workspace may take what the column has left (fillBody="rest"), the screen under the title by default', () => {
+        const { fixture, frame } = configure(true, true);
+        fixture.componentInstance.size.set('full');
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('fill-body-rest');
+        fixture.componentInstance.fillBody.set('rest');
+        fixture.detectChanges();
+        expect(frame.classList).toContain('fill-body-rest');
+        expect(frame.classList).toContain('pmd-frame-fill');
+    });
+
     it('never fills outside a dialog (a frame its host lays out)', () => {
         const { frame, column } = configure(false, true);
         expect(frame.classList).not.toContain('pmd-frame-fill');
@@ -165,6 +178,17 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(fillRule(':host(.pmd-frame-fill) .frame-close')).toMatch(/grid-area:\s*1 \/ 2 \/ 2 \/ 3;/);
             // Off a phone the column and its shell draw no box at all.
             expect(FRAME_SOURCE).toMatch(/\.frame-column-shell,\s*\.frame-column\s*\{\s*display:\s*contents;\s*\}/);
+        });
+
+        it('fillBody="rest": the body flexes into what is left, over the windowed rule, down to its floor', () => {
+            const rest = fillRule(':host(.pmd-frame-fill.fill-body-rest) .frame-body-shell');
+            expect(rest).toMatch(/flex:\s*1 1 0;/);
+            expect(rest).toMatch(/height:\s*auto;/);
+            expect(rest).toMatch(/min-height:\s*var\(--pmd-frame-fill-body-min, calc\(\(100% - var\(--pmd-frame-pin-h\)\) \/ 2\)\);/);
+            // After the windowed body's fixed height, which it outranks on order.
+            expect(FRAME_SOURCE.indexOf(':host(.pmd-frame-fill.fill-body-rest) .frame-body-shell')).toBeGreaterThan(
+                FRAME_SOURCE.indexOf(':host(.pmd-frame-fill.size-full) .frame-body-shell'),
+            );
         });
 
         it('styles.scss drops the gutter for the safe area alone, keyed on the mode', () => {
