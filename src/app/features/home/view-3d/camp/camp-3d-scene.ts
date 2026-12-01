@@ -55,7 +55,7 @@ import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
 import type * as Camp3dVfxChunk from './camp-3d-vfx';
 import type * as Camp3dFallsChunk from './camp-3d-falls';
 import { CampLazyWildFlowers } from './camp-3d-wild-flower-host';
-import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
+import { campCoverKeepOut, campGrassShown, CampLazyLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
@@ -454,6 +454,8 @@ export class Camp3dScene {
     private cameraOnLeader = false;
     /** Opens once the reveal is drawn (`CAMP_REVEAL.deferred`); open from the start unstaged. */
     private readonly staging: CampRevealGate;
+    /** Is this arrival staged (`Camp3dSceneOptions.staged`, where the settings draw the lawn)? */
+    private readonly staged: boolean;
     /** `revealReady`'s answer, asked once. */
     private reveal: Promise<void> | null = null;
     /** The leader's sprite stands: resolved on the first draw that has its billboard, or at once for a source with no walker. */
@@ -477,7 +479,6 @@ export class Camp3dScene {
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
-        this.staging = new CampRevealGate(!options.staged);
         // The docked editor's source draws no walker: nobody to wait for.
         this.leaderShown = options.source.garden ? Promise.resolve() : new Promise<void>(resolve => (this.leaderIn = resolve));
         this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
@@ -492,6 +493,10 @@ export class Camp3dScene {
         // The settings, once the context can say which GPU it runs on.
         const graphics = options.graphics;
         this.graphics = typeof graphics === 'function' ? graphics(webglGpuRenderer(this.renderer)) : graphics ?? graphicsPreset('high');
+        // Staged only where there is set dressing to stage: the blade lawn (and the wild flowers with it)
+        // are drawn from High up; at Low and on the software row the camp arrives as it always has.
+        this.staged = !!options.staged && campGrassShown(this.graphics);
+        this.staging = new CampRevealGate(!this.staged);
         // A tiered model is fetched at the preset's tier; `setGraphics` swaps it live.
         this.models = new PmdModelLibrary({
             ...options.models,
@@ -727,7 +732,7 @@ export class Camp3dScene {
         parallel: () => !!this.renderer.extensions?.has('KHR_parallel_shader_compile'),
         compile: (objects, whole) => this.compileNow(objects, whole),
         program: material => (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram,
-    }, CAMP_3D.reveal.compileMs, () => !!this.options.staged, CAMP_3D.reveal.quickArrival);
+    }, CAMP_3D.reveal.compileMs, () => this.staged, CAMP_3D.reveal.quickArrival);
 
     /** `CampCompileQueue.ahead` for this scene: the list as it is. */
     private precompile(objects: readonly THREE.Object3D[]): Promise<void> {
