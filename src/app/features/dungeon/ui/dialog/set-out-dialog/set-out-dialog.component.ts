@@ -209,7 +209,16 @@ const PAD_VISIT = 'pmdSetOutVisit';
         '[attr.data-short]': 'short() ? "" : null',
     },
     template: `
-        <app-pmd-dialog-frame [label]="t('set_out.dialog_label')" [closable]="!armed()" scroll="none" size="full">
+        <!-- On a phone's screen the frame fills it and scrolls as one column;
+             fillBody="rest" keeps Enter, the gate's one action, on the first
+             screen there: the list and the detail take what the title and
+             the footer leave (2026-12-01). -->
+        <app-pmd-dialog-frame
+            [label]="t('set_out.dialog_label')"
+            [closable]="!armed()"
+            scroll="none"
+            size="full"
+            fillBody="rest">
             <div class="gate-head" pmdDialogHeader>
                 <!-- One line that scrolls, with paging arrows, when it outgrows
                      the pane (a phone), so the title is never cut to an ellipsis. -->

@@ -26,7 +26,11 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
     `,
     styles: [`
         :host { display: block; width: min(1100px, 94vw, var(--pmd-dialog-room-w, 94vw)); --ui-dialog-zoom-inv: 1; }
-        app-pmd-dialog-frame.size-full { width: 100%; height: var(--pmd-dialog-room-h, 92dvh); max-height: var(--pmd-dialog-room-h, 92dvh); }
+        /* A phone's screen: the frame fills the safe area (its fill mode), so
+           the host is that wide too. At 94vw the frame began a gutter in and
+           ran past the screen's right edge, the game showing on the left. */
+        :host:has(> app-pmd-dialog-frame.pmd-frame-fill) { width: var(--pmd-dialog-fill-w, 100dvw); }
+        app-pmd-dialog-frame.size-full:not(.pmd-frame-fill) { width: 100%; height: var(--pmd-dialog-room-h, 92dvh); max-height: var(--pmd-dialog-room-h, 92dvh); }
         .journal-scroll { min-height: 0; min-width: 0; overflow: auto; }
         [pmdDialogHeader] { margin: 0; }
     `],

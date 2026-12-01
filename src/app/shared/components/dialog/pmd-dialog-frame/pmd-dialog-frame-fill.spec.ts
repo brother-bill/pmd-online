@@ -35,7 +35,8 @@ const FRAME_SOURCE = read('src/app/shared/components/dialog/pmd-dialog-frame/pmd
             label="Kecleon Shop"
             [scroll]="scroll()"
             [size]="size()"
-            [phoneLayout]="phoneLayout()">
+            [phoneLayout]="phoneLayout()"
+            [fillBody]="fillBody()">
             <h2 class="title" pmdDialogHeader>Kecleon Shop</h2>
             <p class="money" pmdDialogHeader>100 Poké</p>
             <p class="lede">rows</p>
@@ -47,6 +48,7 @@ class HostComponent {
     readonly scroll = signal<'body' | 'child' | 'none'>('body');
     readonly size = signal<'auto' | 'full'>('auto');
     readonly phoneLayout = signal<'fill' | 'keep'>('fill');
+    readonly fillBody = signal<'screen' | 'rest'>('screen');
 }
 
 describe('PmdDialogFrameComponent — filling a phone screen', () => {
@@ -135,6 +137,22 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(isRegion(body)).toBe(true);
     });
 
+    it('a windowed body takes the screen under the title unless the dialog asks for the rest (fillBody)', () => {
+        const { fixture, frame } = configure(true, true);
+        fixture.componentInstance.scroll.set('none');
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('fill-body-rest');
+        fixture.componentInstance.fillBody.set('rest');
+        fixture.detectChanges();
+        expect(frame.classList).toContain('fill-body-rest');
+        expect(frame.classList).toContain('pmd-frame-fill');
+    });
+
+    it('Set Out keeps Enter on the first screen: its body takes the rest', () => {
+        const gate = read('src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts');
+        expect(gate).toMatch(/<app-pmd-dialog-frame[^>]*fillBody="rest"/);
+    });
+
     it('the story box is the one that keeps its own box', () => {
         const story = read('src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts');
         expect(story).toMatch(/<app-pmd-dialog-frame[^>]*phoneLayout="keep"/);
@@ -165,6 +183,20 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(fillRule(':host(.pmd-frame-fill) .frame-close')).toMatch(/grid-area:\s*1 \/ 2 \/ 2 \/ 3;/);
             // Off a phone the column and its shell draw no box at all.
             expect(FRAME_SOURCE).toMatch(/\.frame-column-shell,\s*\.frame-column\s*\{\s*display:\s*contents;\s*\}/);
+        });
+
+        it('fillBody="rest": the windowed body flexes into what is left, never under half the column', () => {
+            const rest = fillRule(':host(.pmd-frame-fill.fill-body-rest.size-full) .frame-body-shell');
+            expect(FRAME_SOURCE).toMatch(
+                /:host\(\.pmd-frame-fill\.fill-body-rest\.scroll-none\) \.frame-body-shell,\s*:host\(\.pmd-frame-fill\.fill-body-rest\.size-full\) \.frame-body-shell\s*\{/,
+            );
+            expect(rest).toMatch(/flex:\s*1 1 0;/);
+            expect(rest).toMatch(/height:\s*auto;/);
+            expect(rest).toMatch(/min-height:\s*50%;/);
+            // After the 'screen' rule it overrides, so it wins on order too.
+            expect(FRAME_SOURCE.indexOf('.fill-body-rest.scroll-none) .frame-body-shell')).toBeGreaterThan(
+                FRAME_SOURCE.indexOf(':host(.pmd-frame-fill.scroll-none) .frame-body-shell'),
+            );
         });
 
         it('styles.scss drops the gutter for the safe area alone, keyed on the mode', () => {

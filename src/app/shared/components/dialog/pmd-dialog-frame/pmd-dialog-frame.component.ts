@@ -250,6 +250,13 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   (`size="full"`) windows itself to a definite box, so its body is exactly
  *   the screen under the title: scroll down to it and every row it shows is
  *   on screen, with the footer under it.
+ * - A windowed dialog whose footer carries its one action asks for
+ *   `fillBody="rest"`: its body takes only what the screen has left under
+ *   the title, the header's extras and the footer, so that action is on the
+ *   first screen with no scroll (Set Out's Enter on a phone held upright,
+ *   2026-12-01: it had moved a footer's height below the screen's edge). The
+ *   body never gets less than half the column, so on a screen too short for
+ *   that the column scrolls to the footer as it does everywhere else.
  * - A dialog that is not a panel opts out with `phoneLayout="keep"`: the
  *   story box, which sits at the bottom of the scene it narrates.
  *
@@ -319,6 +326,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
         // A phone's screen, filled (UI_DIALOG_FILL_QUERY): see "Filling a
         // phone's screen". styles.scss keys the overlay wrapper's gutter on it.
         '[class.pmd-frame-fill]': 'filled()',
+        '[class.fill-body-rest]': "fillBody() === 'rest'",
         // The height is still settling (held or easing, `FrameHeightSmoother`).
         // An attribute, not a class: the smoother watches its own classes.
         // A boss scene reads it to frame around the box it is going to be
@@ -953,6 +961,18 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 height: 100%;
             }
 
+            /* fillBody="rest": the windowed body takes what the column has
+               left once the title, the header's extras and the footer are
+               laid out (a flexed size, definite for the body's 100%), so the
+               footer's action is on the first screen. Never under half the
+               column: below that the column scrolls to the footer. */
+            :host(.pmd-frame-fill.fill-body-rest.scroll-none) .frame-body-shell,
+            :host(.pmd-frame-fill.fill-body-rest.size-full) .frame-body-shell {
+                flex: 1 1 0;
+                height: auto;
+                min-height: 50%;
+            }
+
             /* The X never scrolls: it is the frame's, outside the column, on
                the pinned title's row, clear of the column's bar. */
             :host(.pmd-frame-fill) .frame-close {
@@ -1026,6 +1046,16 @@ export class PmdDialogFrameComponent {
      * scene it narrates and sizes itself to the touch deck's free band.
      */
     readonly phoneLayout = input<'fill' | 'keep'>('fill');
+    /**
+     * In fill mode, how tall a windowed body (`scroll="none"` or
+     * `size="full"`) is. 'screen' (default): the whole screen under the
+     * pinned title, the footer one scroll below it. 'rest': what the screen
+     * has left under the title, the header's extras and the footer, for a
+     * dialog whose footer holds its one action (Set Out's Enter), so the
+     * action is on the first screen. A body that scrolls or owns a child
+     * scroller is its content's height either way.
+     */
+    readonly fillBody = input<'screen' | 'rest'>('screen');
 
     private readonly regionName = inject(PmdDialogFrameName);
     protected readonly motion = inject(PmdDialogFrameMotion);

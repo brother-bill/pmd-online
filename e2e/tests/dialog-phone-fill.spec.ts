@@ -167,11 +167,31 @@ const LAST_PLACE = (): { inView: boolean; move: number; column: { x: number; y: 
     return { inView: !!hit && (hit === el || el.contains(hit)), move: 0, column: where };
 };
 
+/** A finger's frame: the gap between two touch moves, in seconds. */
+const TOUCH_FRAME_S = 1 / 60;
+
+/**
+ * How long the finger rests before it lifts, in seconds of the events' own
+ * clock: past Chromium's velocity horizon (100 ms) and its "the pointer has
+ * stopped" rule (40 ms), so the lift carries no velocity at all.
+ */
+const TOUCH_REST_S = 0.2;
+
 /**
  * Drag the column by `move` CSS px (positive: the content moves up) with a
  * finger: CDP touch points, the events a touch screen sends (CDP's
  * synthesized scroll gesture never reached the page in headless shell). The
  * finger stops before it lifts, so nothing flings past the target.
+ *
+ * Every event carries its own timestamp, a frame apart, and the rest before
+ * the lift is stamped `TOUCH_REST_S` after the last move. Unstamped, CDP
+ * dates each event when it arrives, a few milliseconds apart, so the "rest"
+ * was still inside the drag's velocity window and the lift flung: the column
+ * was still coasting when the tap came, the tap only stopped the fling, and
+ * from then on no tap on the page clicked anything (wareshop's Buy, then
+ * every dialog after it, two runs in four on 2026-12-01). The stamps are
+ * the gesture's own clock, set in the past so none is ahead of the
+ * browser's; nothing here waits on the wall clock.
  */
 async function touchScroll(page: Page, from: { x: number; y: number; h: number }, move: number): Promise<void> {
     const cdp = await page.context().newCDPSession(page);
@@ -184,21 +204,36 @@ async function touchScroll(page: Page, from: { x: number; y: number; h: number }
         const x = Math.round(from.x);
         const start = from.y + travel / 2;
         const steps = 12;
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: Math.round(start) }] });
+        const holds = 3;
+        // The whole gesture's span, ending now.
+        const t0 = Date.now() / 1000 - (steps + holds) * TOUCH_FRAME_S - TOUCH_REST_S;
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x, y: Math.round(start) }],
+            timestamp: t0,
+        });
         for (let step = 1; step <= steps; step++) {
             await cdp.send('Input.dispatchTouchEvent', {
                 type: 'touchMove',
                 touchPoints: [{ x, y: Math.round(start - (travel * step) / steps) }],
+                timestamp: t0 + step * TOUCH_FRAME_S,
             });
         }
-        // Held still for a beat of moves, so the lift carries no velocity.
-        for (let hold = 0; hold < 3; hold++) {
+        // Rested, then held still for a beat of moves, so the lift carries
+        // no velocity.
+        const rest = t0 + steps * TOUCH_FRAME_S + TOUCH_REST_S;
+        for (let hold = 0; hold < holds; hold++) {
             await cdp.send('Input.dispatchTouchEvent', {
                 type: 'touchMove',
                 touchPoints: [{ x, y: Math.round(start - travel) }],
+                timestamp: rest + hold * TOUCH_FRAME_S,
             });
         }
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+            timestamp: rest + (holds - 1) * TOUCH_FRAME_S,
+        });
     } finally {
         await cdp.detach();
     }
