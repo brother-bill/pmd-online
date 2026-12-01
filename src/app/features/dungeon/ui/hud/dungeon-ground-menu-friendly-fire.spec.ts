@@ -66,7 +66,7 @@ function render(inBlast: number, answer: boolean) {
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false),
                 shopHostile: signal(false),
             } },
-            { provide: DungeonActionService, useValue: { submitAction } },
+            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
@@ -86,7 +86,7 @@ function render(inBlast: number, answer: boolean) {
         fixture.detectChanges();
     }
     // Tab opens the ground menu; then the Moves page.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     click('Moves');
     return { click, button, submitAction, confirm };

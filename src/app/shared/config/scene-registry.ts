@@ -59,18 +59,19 @@ export interface SceneRegistryEntry {
      */
     claimsEnter?: boolean;
     /**
-     * The Tab / START menu (doc 08) is available on this scene.
+     * The Esc / START menu (doc 08, once the Tab menu) is available on this
+     * scene.
      *
      * `HubMenuComponent` is mounted ONCE, outside the overlay's scene switch,
      * the way fishing and the note highway are — it used to be mounted only
-     * under `HubWorldScene`, and since the component is where Tab and START
+     * under `HubWorldScene`, and since the component is where the menu's keys
      * are bound, the menu simply did not exist in the districts, the Stadium,
      * the plot or the house (owner, 2026-09-22: "Tab does nothing outside the
      * square"). This column is what the one mounted component asks instead.
      *
      * The rule: a town-side scene, i.e. a `world` scene that is not the
-     * dungeon — the floor has its own ground menu on the same key
-     * (`dungeon-ground-menu.component.ts`), and two menus on one Tab is the
+     * dungeon — the floor has its own ground menu on the same keys
+     * (`dungeon-ground-menu.component.ts`), and two menus on one key is the
      * collision this flag exists to keep declared in one place. Pre-game
      * scenes have no bag, no team and no leader to show.
      *
@@ -80,17 +81,20 @@ export interface SceneRegistryEntry {
      */
     hubMenu?: boolean;
     /**
-     * Escape with nothing open opens the Tab / START menu here, the way the
-     * mainline games put the menu on B (owner's ticket, 2026-10-12).
+     * Escape with nothing open opens the Esc / START menu here, the way the
+     * mainline games put the menu on B (owner's ticket, 2026-10-12). Escape
+     * is the game's one menu key, and Tab is the browser's (owner
+     * 2026-12-01), so this is true on every `hubMenu` scene.
      *
      * It replaced the square's own Escape → audio settings handler, and the
      * settings are one row of the menu now. Only meaningful on a `hubMenu`
-     * scene; it is false on the two town rooms whose scene already OWNS
-     * Escape — the Stadium, where it leaves (`club.scene.ts`), and the café,
-     * where it is the solo pause (`restaurant.scene.ts`) — because one press
-     * that both did that and opened the menu is exactly the double action the
-     * deleted handler's guards existed to prevent. `scene-registry.spec.ts`
-     * fails if a scene binds Escape and says true here.
+     * scene. A scene that binds Escape for something else may only say true
+     * when it vetoes the menu whenever that binding is live — the café,
+     * whose Escape is the solo pause during a service and whose
+     * `hubMenuAllowed` refuses the menu then — because one press that both
+     * did that and opened the menu is exactly the double action the deleted
+     * handler's guards existed to prevent. `scene-registry.spec.ts` holds
+     * the list of scenes that bind Escape.
      */
     escOpensMenu?: boolean;
     /**
@@ -163,7 +167,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         hubMenu: true,
         escOpensMenu: true,
     },
-    // The floor has its own ground menu on Tab — see `hubMenu`.
+    // The floor has its own ground menu on Esc / START — see `hubMenu`.
     { key: Scenes.Dungeon, world: true, presence: 'dungeon' },
     {
         key: Scenes.Plot,
@@ -220,8 +224,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         // Enter is one of the club's three "use it" keys (club.scene.ts).
         claimsEnter: true,
         hubMenu: true,
-        // Escape LEAVES the dance floor here (club.scene.ts).
-        escOpensMenu: false,
+        // The doorway leaves; Escape is the menu's here too (2026-12-01).
+        escOpensMenu: true,
     },
     /**
      * Spinda's Café (doc 45 §4.1). A world scene for the Stadium's reasons:
@@ -236,8 +240,11 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'restaurant',
         locationKey: 'story.party.location.restaurant',
         hubMenu: true,
-        // Escape is the solo pause here (restaurant.scene.ts).
-        escOpensMenu: false,
+        // Between services Escape opens the menu as on every town map.
+        // During one it is the solo pause (restaurant.scene.ts), and the
+        // scene vetoes the menu then (`hubMenuAllowed`), so one press is
+        // never both.
+        escOpensMenu: true,
     },
     /**
      * Marowak's Colosseum (doc 64 §7). Phase 1 is a solo run, so it is not a

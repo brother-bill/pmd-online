@@ -1008,7 +1008,7 @@ describe('Settings opens on the account', () => {
             ['Move', 'Arrow keys / WASD'],
             ['Attack', 'Space'],
             ['Quick moves', 'Hold Q → direction'],
-            ['Menu / Items', 'Tab / Esc'],
+            ['Menu / Items', 'Esc'],
             ['Aim / target', 'Hold Z / C / R'],
             ['Run', 'Shift / B'],
             ['Message history', 'T'],

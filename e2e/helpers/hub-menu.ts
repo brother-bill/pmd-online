@@ -8,19 +8,21 @@ interface HubMenuState {
 }
 
 /**
- * Open the Tab / START menu the way a player does, with one Tab press.
+ * Open the town menu the way a keyboard player does, with one Escape press
+ * (the game's menu key since 2026-12-01; Tab is the browser's and moves
+ * focus).
  *
- * Tab TOGGLES the menu, so it is pressed only when the menu's own gate says
+ * Escape TOGGLES the menu, so it is pressed only when the menu's own gate says
  * it would open (`__pmdTestApi.hubMenu().canOpen`), and the press is judged by
  * the menu's state, never by whether it has painted yet. The three specs
- * that open it used to press Tab again whenever the menu was not visible
+ * that open it used to press the key again whenever the menu was not visible
  * within a second. On a loaded runner the open could take longer than that
  * to paint, so the second press closed it, and the two went on alternating
  * until the 30s retry ran out (story-dev-panel, nightly).
  *
  * A press can still go unanswered if the scene's veto shuts between the read
  * and the key (a cutscene starting, say). Then the gate is waited on again
- * and Tab is pressed again, up to three times. The state is read again
+ * and Escape is pressed again, up to three times. The state is read again
  * before each press, so a late open is never toggled shut.
  */
 export async function openHubMenu(page: Page): Promise<Locator> {
@@ -37,7 +39,7 @@ export async function openHubMenu(page: Page): Promise<Locator> {
             { timeout: 30_000 },
         );
         if ((await read()).open) break;
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
         const opened = await page
             .waitForFunction(() => (window as any).__pmdTestApi.hubMenu().open, null, { timeout: 5_000 })
             .then(

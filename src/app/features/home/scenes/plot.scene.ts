@@ -1225,17 +1225,18 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override isUiCaptured(): boolean {
-        // A Decorate swap's held 3D picture ignores input (`View3dHandoverService`).
-        return super.isUiCaptured() || this.editor.open() || this.handover.holding();
+        // A Decorate swap's held 3D picture ignores input (`View3dHandoverService`),
+        // and so does the walk while the 3D camp's buttons hold focus (F6 / R↑).
+        return super.isUiCaptured() || this.editor.open() || this.handover.holding() || this.camp3dWalk.hudFocus();
     }
 
     /**
-     * …and the editor vetoes the Tab menu for the same reason: it owns the
+     * …and the editor vetoes the town menu for the same reason: it owns the
      * keyboard and the pad while it is up (doc 22 §5.5), so a second menu
      * over it would answer the same arrows.
      */
     protected override hubMenuAllowed(): boolean {
-        return super.hubMenuAllowed() && !this.editor.open() && !this.handover.holding();
+        return super.hubMenuAllowed() && !this.editor.open() && !this.handover.holding() && !this.camp3dWalk.hudFocus();
     }
 
     /**

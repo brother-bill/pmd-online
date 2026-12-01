@@ -201,27 +201,28 @@ describe('scene registry — where the Tab menu lives', () => {
 
 
 /**
- * Escape opens the Tab menu on a town map (the square's Escape → audio
- * settings handler is gone; Settings is a row of the menu). Not everywhere
- * the menu lives: two town rooms already answer Escape themselves, and one
- * press must never both leave the Stadium (or pause the café) and open the
- * menu over whatever comes next.
+ * Escape opens the town menu on every town map (the square's Escape → audio
+ * settings handler is gone; Settings is a row of the menu). It is the
+ * game's one menu key, and Tab is the browser's (owner 2026-12-01). A scene
+ * that binds Escape for something else must veto the menu whenever that
+ * binding is live, so one press never both pauses the café (or acts on a
+ * floor) and opens the menu over whatever comes next.
  */
-describe('scene registry — where Escape opens the Tab menu', () => {
+describe('scene registry — where Escape opens the town menu', () => {
     /**
      * Every scene source that binds Escape, and the scene it is — the
      * `ENTER_BINDINGS` table's twin, and exhaustive in both directions the
      * same way. The café polls a key object rather than listening for the
-     * event, so the scan matches both spellings.
+     * event, so the scan matches both spellings. `vetoed` names the scene
+     * hook that keeps the menu shut while the binding is live.
      */
-    const ESC_BINDINGS: readonly { file: string; scene: Scenes }[] = [
-        { file: 'features/rhythm/scenes/club.scene.ts', scene: Scenes.Club },
-        { file: 'features/restaurant/scenes/restaurant.scene.ts', scene: Scenes.Restaurant },
+    const ESC_BINDINGS: readonly { file: string; scene: Scenes; vetoed?: string }[] = [
+        { file: 'features/restaurant/scenes/restaurant.scene.ts', scene: Scenes.Restaurant, vetoed: 'hubMenuAllowed' },
         { file: 'features/dungeon/scenes/dungeon.scene.ts', scene: Scenes.Dungeon },
         { file: 'features/colosseum/scenes/colosseum.scene.ts', scene: Scenes.Colosseum },
     ];
 
-    it('opens it on the square, both districts, the plot and the house', () => {
+    it('opens it on every town map, the Stadium and the café included', () => {
         const opens: readonly Scenes[] = [
             Scenes.HubWorld,
             Scenes.HomeRoom,
@@ -229,6 +230,8 @@ describe('scene registry — where Escape opens the Tab menu', () => {
             Scenes.Plot,
             Scenes.DistrictNorth,
             Scenes.DistrictSouth,
+            Scenes.Club,
+            Scenes.Restaurant,
             Scenes.GuildHall,
             Scenes.RegionSaltlight,
             Scenes.RegionSkyreach,
@@ -240,14 +243,9 @@ describe('scene registry — where Escape opens the Tab menu', () => {
         for (const key of opens) expect(sceneEscOpensMenu(key), key).toBe(true);
         const declared = SCENE_REGISTRY.filter(entry => entry.escOpensMenu).map(e => e.key);
         expect(declared.sort()).toEqual([...opens].sort());
-    });
-
-    it('leaves Escape to the Stadium (leave) and the café (pause)', () => {
-        expect(sceneEscOpensMenu(Scenes.Club)).toBe(false);
-        expect(sceneEscOpensMenu(Scenes.Restaurant)).toBe(false);
-        // Still menu scenes: Tab and START open it there as before.
-        expect(sceneHasHubMenu(Scenes.Club)).toBe(true);
-        expect(sceneHasHubMenu(Scenes.Restaurant)).toBe(true);
+        // Every scene with the menu opens it on Escape: one key for the game.
+        const menus = SCENE_REGISTRY.filter(entry => entry.hubMenu).map(e => e.key);
+        expect(menus.sort()).toEqual([...opens].sort());
     });
 
     it('is only declared on a scene that has the menu at all', () => {
@@ -259,14 +257,21 @@ describe('scene registry — where Escape opens the Tab menu', () => {
         }
     });
 
-    it('lists every scene source that binds Escape, and none of them opens the menu on it', () => {
+    it('lists every scene source that binds Escape, and each that opens the menu on it vetoes the menu itself', () => {
         const bound = /\.on\(\s*['"]keydown-ESC['"]|KeyCodes\.ESC\b/;
         const binding = sourceFiles('').filter(file =>
             bound.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
         );
         expect(binding.sort()).toEqual(ESC_BINDINGS.map(e => e.file).sort());
-        for (const { file, scene } of ESC_BINDINGS) {
-            expect(sceneEscOpensMenu(scene), `${file} binds Escape`).toBe(false);
+        for (const { file, scene, vetoed } of ESC_BINDINGS) {
+            if (!vetoed) {
+                expect(sceneEscOpensMenu(scene), `${file} binds Escape`).toBe(false);
+                continue;
+            }
+            const source = readFileSync(join(appRoot, 'src/app', file), 'utf8');
+            expect(source, `${file} vetoes the menu while its Escape is live`).toMatch(
+                new RegExp(`override ${vetoed}\\(\\): boolean \\{\\s*return super\\.${vetoed}\\(\\) && !this\\.kitchen;`),
+            );
         }
     });
 });

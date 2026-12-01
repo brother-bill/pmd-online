@@ -18,7 +18,7 @@ import type { UnstuckReport } from '../../lib/turn-system/unstuck';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
- * The ground (Tab) menu's half of the 2026-10-06 co-op ticket:
+ * The ground (Esc / START) menu's half of the 2026-10-06 co-op ticket:
  *
  *  - Esc, and pad B, with the menu CLOSED take back a buffered action
  *    first — the "existing cancel/back binding" — and only open the menu
@@ -80,6 +80,29 @@ function render(opts: { canRest?: boolean } = {}) {
     };
 }
 
+describe('the ground menu\'s keys (owner 2026-12-01: one menu key for the game)', () => {
+    it('opens on Esc and START, never on Tab, which stays the browser\'s and moves focus', () => {
+        const view = render();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(tab);
+        view.fixture.detectChanges();
+        expect(tab.defaultPrevented).toBe(false);
+        expect(view.open()).toBe(false);
+        view.key('Escape');
+        expect(view.open()).toBe(true);
+        // Tab with the menu up does not close it either.
+        const again = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(again);
+        view.fixture.detectChanges();
+        expect(again.defaultPrevented).toBe(false);
+        expect(view.open()).toBe(true);
+        view.key('Escape');
+        expect(view.open()).toBe(false);
+        view.press('dungeonGroundMenuToggle');
+        expect(view.open()).toBe(true);
+    });
+});
+
 describe('the ground menu cancels a buffered action on Esc / pad B', () => {
     it('Esc with the menu closed takes the buffered pick back and does NOT open the menu', () => {
         const view = render();
@@ -105,7 +128,7 @@ describe('the ground menu cancels a buffered action on Esc / pad B', () => {
 
     it('with the menu OPEN, Esc closes the menu and leaves the buffered pick alone', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         expect(view.open()).toBe(true);
         view.actions.park({ type: 'wait' });
         view.key('Escape');
@@ -119,7 +142,7 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
 
     it('is Moves, Items, Party, Co-op, Options: no Wait, Throw, Status or Unstuck', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         const rows = labels(view);
         expect(rows.slice(0, 5)).toEqual(['Moves', 'Items', 'Party', 'dungeon.hud.menu.coop', 'Options']);
         for (const gone of ['Wait', 'Throw', 'story.status.open', 'story.party.status.open', 'dungeon.hud.menu.unstuck']) {
@@ -130,13 +153,13 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
 
     it('still ends on Rest when a run can be parked', () => {
         const view = render({ canRest: true });
-        view.key('Tab');
+        view.key('Escape');
         expect(labels(view)[5]).toContain('Rest');
     });
 
     it('greys Items out while the bag is empty (Throw lives in the item submenu now)', () => {
         const view = render();
-        view.key('Tab');
+        view.key('Escape');
         const items = view.rows()[1];
         expect(items.textContent).toContain('Items');
         expect(items.matches('[aria-disabled="true"], :disabled, .disabled')).toBe(true);

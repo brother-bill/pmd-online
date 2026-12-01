@@ -33,7 +33,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void, di
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
-            { provide: DungeonActionService, useValue: { submitAction } },
+            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => dialogUp } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },

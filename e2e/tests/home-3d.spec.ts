@@ -1278,7 +1278,7 @@ test('Settings → Video swaps the open camp\'s model tier live, then Reset to A
         const state = (window as any).__pmdTestApi.camp3d.state();
         return { preset: state.graphics.preset, tier: state.graphics.settings?.modelTier, libraryTier: state.models?.tier };
     });
-    // Tab toggles the menu, so it is opened on the menu's own state
+    // Escape toggles the menu, so it is opened on the menu's own state
     // (`openHubMenu`), never pressed again because a slow frame had not
     // painted it within a second. Inside Settings the controls are driven
     // by keyboard, as a pad or keyboard player drives them: beside the open

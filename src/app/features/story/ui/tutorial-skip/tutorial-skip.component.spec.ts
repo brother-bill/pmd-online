@@ -33,9 +33,13 @@ function render() {
 afterEach(() => TestBed.resetTestingModule());
 
 describe('tutorial skip launcher and Beach-only menu', () => {
-    it('opens the Beach menu with Tab and keeps subsequent Tab available for focus', () => {
+    it('opens the Beach menu with Escape, the game\'s menu key, and leaves Tab to move focus (owner 2026-12-01)', () => {
         const view = render();
-        const open = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        const first = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(first); view.fixture.detectChanges();
+        expect(first.defaultPrevented).toBe(false);
+        expect(view.host.querySelector('section')).toBeNull();
+        const open = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
         document.dispatchEvent(open); view.fixture.detectChanges();
         expect(open.defaultPrevented).toBe(true);
         expect(view.host.querySelector('section')).not.toBeNull();
@@ -43,6 +47,10 @@ describe('tutorial skip launcher and Beach-only menu', () => {
         document.dispatchEvent(tab);
         expect(tab.defaultPrevented).toBe(false);
         expect(view.request).not.toHaveBeenCalled();
+        // Escape again closes it.
+        const close = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.dispatchEvent(close); view.fixture.detectChanges();
+        expect(view.host.querySelector('section')).toBeNull();
     });
 
     it('leaves Hub menus and dialog focus ownership untouched', () => {

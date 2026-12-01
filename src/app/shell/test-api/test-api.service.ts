@@ -1259,10 +1259,10 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
-             * The Tab / START menu: is it up, and would Tab open it now?
+             * The Esc / START menu: is it up, and would Escape open it now?
              * `canOpen` is the component's own gate (the scene has the menu,
              * no dialog is open, the scene's veto is quiet) and is false
-             * while the menu is up. Tab TOGGLES, so a spec waits on
+             * while the menu is up. Escape TOGGLES, so a spec waits on
              * `canOpen` and presses once: pressing again because the menu
              * had not painted within a second closed it on a slow runner
              * (`e2e/helpers/hub-menu.ts`).

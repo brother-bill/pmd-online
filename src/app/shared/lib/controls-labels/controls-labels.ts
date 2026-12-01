@@ -32,6 +32,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: 'story.controls.action.homeCameraRecentre',
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT]: 'story.controls.action.campCameraTurnLeft',
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]: 'story.controls.action.campCameraTurnRight',
+    [INPUT_ACTIONS.CAMP_HUD_FOCUS]: 'story.controls.action.campHudFocus',
     [INPUT_ACTIONS.HOME_EDITOR]: 'story.controls.action.homeEditor',
     [INPUT_ACTIONS.HOME_VIEW_3D]: 'story.controls.action.homeView3d',
     [INPUT_ACTIONS.HOME_CONTROLS]: 'story.controls.action.homeControls',
@@ -195,6 +196,7 @@ export const BINDABLE_PAD_BUTTONS: readonly number[] = Object.keys(PAD_NAME_KEYS
 const STICK_NAME_KEYS: Readonly<Record<number, string>> = {
     [PAD_STICK.RIGHT_LEFT]: 'story.controls.pad.rightStickLeft',
     [PAD_STICK.RIGHT_RIGHT]: 'story.controls.pad.rightStickRight',
+    [PAD_STICK.RIGHT_UP]: 'story.controls.pad.rightStickUp',
 };
 
 type Translate = (key: string, params?: object) => string;

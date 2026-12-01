@@ -45,7 +45,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
-            { provide: DungeonActionService, useValue: { submitAction } },
+            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
@@ -92,7 +92,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
     }
     /** Tab → Items: the bag page, as the player opens it. */
     function openBag() {
-        key('Tab');
+        key('Escape');
         click('Items');
     }
     /** Bag rows by accessible name, the way a screen reader finds them. */

@@ -120,7 +120,7 @@ export class TutorialSkipComponent {
     /**
      * The menu's shortcut line for the device the player last USED
      * (`InputDeviceService`, never a pad's mere presence): START/A/B on a pad,
-     * Tab/Enter/Esc on a keyboard, nothing on touch, where the buttons are
+     * Esc/Enter on a keyboard, nothing on touch, where the buttons are
      * the whole story. Read at render so a language switch re-reads it.
      */
     protected menuHint(): string {
@@ -135,7 +135,9 @@ export class TutorialSkipComponent {
 
     onKey(event: KeyboardEvent): void {
         if (!this.ownsBeachInput() || event.defaultPrevented || event.repeat) return;
-        if (event.key === 'Tab' && !this.controls.menuOpen()) {
+        // Escape is the game's menu key, as in town and in a dungeon; Tab
+        // is the browser's and moves focus (owner 2026-12-01).
+        if (event.key === 'Escape' && !this.controls.menuOpen()) {
             event.preventDefault();
             this.controls.openMenu();
         } else if (event.key === 'Escape' && this.controls.menuOpen()) {

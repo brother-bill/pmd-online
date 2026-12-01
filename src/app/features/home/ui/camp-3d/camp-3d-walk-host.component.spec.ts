@@ -9,7 +9,8 @@ import { Camp3dWalkService, type PlotFacts } from '../../services/camp-3d-walk.s
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { INPUT_ACTIONS, PAD_STICK, type InputAction } from '../../../../shared/config/input-bindings.config';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { Camp3dWalkHostComponent } from './camp-3d-walk-host.component';
@@ -36,7 +37,10 @@ async function render() {
         fail: vi.fn(),
         viewReady: vi.fn(),
         plotFacts: vi.fn((): PlotFacts | null => FACTS),
+        setHudFocus: vi.fn(),
     };
+    // Touch unless a spec says otherwise: there the dock carries no "[F6] On-screen buttons".
+    const device = signal<'keyboard' | 'gamepad' | 'touch'>('touch');
     const prefetch = { prefetch: vi.fn(async () => undefined) };
     const boundPrompt = vi.fn((label: string) => (binding() ? `[${binding()}] ${label}` : label));
     TestBed.configureTestingModule({
@@ -44,8 +48,17 @@ async function render() {
         deferBlockBehavior: DeferBlockBehavior.Manual,
         providers: [
             { provide: Camp3dWalkService, useValue: walk },
-            { provide: InputDeviceService, useValue: { boundPrompt } },
-            { provide: InputBindingsService, useValue: { keysFor: () => ['j'], bindings: signal({}) } },
+            { provide: InputDeviceService, useValue: { boundPrompt, device } },
+            {
+                provide: InputBindingsService,
+                useValue: {
+                    keysFor: (action: InputAction) => (action === INPUT_ACTIONS.CAMP_HUD_FOCUS ? ['F6'] : ['j']),
+                    buttonsFor: (action: InputAction) => (action === INPUT_ACTIONS.CAMP_HUD_FOCUS ? [PAD_STICK.RIGHT_UP] : []),
+                    actionFor: (event: KeyboardEvent, among: readonly InputAction[]) =>
+                        (event.key === 'F6' && among.includes(INPUT_ACTIONS.CAMP_HUD_FOCUS) ? INPUT_ACTIONS.CAMP_HUD_FOCUS : null),
+                    bindings: signal({}),
+                },
+            },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: ModelPrefetchService, useValue: prefetch },
         ],
@@ -55,7 +68,7 @@ async function render() {
     fixture.detectChanges();
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch, hudPanel: TestBed.inject(View3dHudPanelService) };
+    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch, device, hudPanel: TestBed.inject(View3dHudPanelService) };
 }
 
 /** A camp with a house and a bench in its yard: the two slots worth fetching ahead. */
@@ -203,5 +216,190 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         await block.render(DeferBlockState.Loading);
         expect(getComputedStyle(el).color).toBe('rgb(255, 255, 255)');
         expect(getComputedStyle(el).pointerEvents).toBe('none');
+    });
+});
+
+/**
+ * The row's keyboard and pad path (ticket 5258): Tab is the browser's, so a
+ * keyboard reaches the row by Tab as it reaches any control, and F6 (or the
+ * right stick pushed up) takes focus straight there and holds the walk
+ * until B, Escape or the same key hands it back.
+ */
+describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () => {
+    let restoreMetadata: () => void;
+    beforeAll(() => { restoreMetadata = skipDeferredMetadata(Camp3dWalkHostComponent); });
+    afterAll(() => restoreMetadata());
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        document.body.querySelectorAll('[data-spec-outside]').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    /** The view's row, as the mounted view draws it (the view itself is behind the @defer). */
+    function plantRow(el: HTMLElement): HTMLElement {
+        const row = document.createElement('app-view-3d-camera-tools');
+        row.innerHTML = `
+            <button type="button" class="lib-game-scroll-strip__arrow" tabindex="-1">‹</button>
+            <button type="button" data-command="turnLeft">Turn camera left</button>
+            <button type="button" data-command="turnRight">Turn camera right</button>`;
+        el.appendChild(row);
+        return row;
+    }
+
+    /** A control outside the row that had focus before (the dock's 2D view, say). */
+    function outside(): HTMLButtonElement {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset['specOutside'] = '';
+        document.body.appendChild(button);
+        button.focus();
+        return button;
+    }
+
+    function press(key: string): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        document.dispatchEvent(event);
+        return event;
+    }
+
+    it('F6 takes focus to the row\'s first button and holds the walk; F6 again hands it back', async () => {
+        const { fixture, el, walk } = await render();
+        const row = plantRow(el);
+        const before = outside();
+        const event = press('F6');
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(row.querySelector('[data-command="turnLeft"]'));
+        expect(walk.setHudFocus).toHaveBeenLastCalledWith(true);
+        expect(fixture.componentInstance.focusHeld()).toBe(true);
+        // The row takes the pad's walk and the arrows (the dev hub's claim).
+        expect(TestBed.inject(DialogService).drivesInput(row.querySelector('button'))).toBe(true);
+        press('F6');
+        expect(document.activeElement).toBe(before);
+        expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
+        expect(TestBed.inject(DialogService).drivesInput(row.querySelector('button'))).toBe(false);
+    });
+
+    it('Escape leaves the mode, back where focus was, and opens nothing else on that press', async () => {
+        const { fixture, el, walk } = await render();
+        plantRow(el);
+        const before = outside();
+        press('F6');
+        const escape = press('Escape');
+        // Prevented, so the town menu's Escape (`escapeOpens`) stands down.
+        expect(escape.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(before);
+        expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
+        expect(fixture.componentInstance.focusHeld()).toBe(false);
+        // Outside the mode Escape is not this host's.
+        expect(press('Escape').defaultPrevented).toBe(false);
+    });
+
+    it('B is the claim\'s cancel: it hands focus back too', async () => {
+        const { fixture, el } = await render();
+        plantRow(el);
+        const claim = vi.spyOn(TestBed.inject(DialogService), 'claimInput');
+        const before = outside();
+        press('F6');
+        claim.mock.calls[0][0].cancel();
+        expect(document.activeElement).toBe(before);
+        expect(fixture.componentInstance.focusHeld()).toBe(false);
+    });
+
+    it('focus leaving the row any other way ends the mode without pulling focus back', async () => {
+        const { fixture, el, walk } = await render();
+        const row = plantRow(el);
+        press('F6');
+        // Inside the row is still the mode: the d-pad's walk moves between its buttons.
+        row.querySelector<HTMLButtonElement>('[data-command="turnRight"]')!.focus();
+        expect(fixture.componentInstance.focusHeld()).toBe(true);
+        const elsewhere = outside();
+        expect(fixture.componentInstance.focusHeld()).toBe(false);
+        expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
+        expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('ends with the view: the camp back in 2D leaves no hold on the walk', async () => {
+        const { fixture, el, open, walk } = await render();
+        plantRow(el);
+        press('F6');
+        open.set(false);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(fixture.componentInstance.focusHeld()).toBe(false);
+        expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
+        // …and F6 is not taken in 2D.
+        expect(press('F6').defaultPrevented).toBe(false);
+    });
+
+    it('leaves F6 alone in a text field and under an open dialog', async () => {
+        const { el } = await render();
+        plantRow(el);
+        const field = document.createElement('input');
+        field.dataset['specOutside'] = '';
+        document.body.appendChild(field);
+        field.focus();
+        const typed = new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true });
+        field.dispatchEvent(typed);
+        expect(typed.defaultPrevented).toBe(false);
+        const release = TestBed.inject(DialogService).holdModal();
+        expect(press('F6').defaultPrevented).toBe(false);
+        release();
+    });
+
+    it('the right stick pushed up enters the mode once per push, and again leaves it', async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+            frames.push(callback);
+            return frames.length;
+        });
+        let y = 0;
+        const stick = () => ({
+            axes: [0, 0, 0, y], buttons: [], connected: true, id: 'pad', index: 0, mapping: 'standard', timestamp: 0,
+        }) as unknown as Gamepad;
+        const had = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [stick()] });
+        try {
+            const { fixture, el } = await render();
+            const row = plantRow(el);
+            const tick = () => frames.splice(0).forEach(frame => frame(0));
+            tick();
+            expect(fixture.componentInstance.focusHeld()).toBe(false);
+            y = -1;
+            tick();
+            expect(fixture.componentInstance.focusHeld()).toBe(true);
+            expect(row.contains(document.activeElement)).toBe(true);
+            // Held up: still one push.
+            tick();
+            tick();
+            expect(fixture.componentInstance.focusHeld()).toBe(true);
+            y = 0;
+            tick();
+            y = -1;
+            tick();
+            expect(fixture.componentInstance.focusHeld()).toBe(false);
+        } finally {
+            if (had) Object.defineProperty(navigator, 'getGamepads', had);
+            else delete (navigator as { getGamepads?: unknown }).getGamepads;
+        }
+    });
+
+    it('off touch the dock names the way there with its key, "[F6] On-screen buttons", and a press of it enters too', async () => {
+        const { fixture, el, device, boundPrompt } = await render();
+        const row = plantRow(el);
+        const dock = renderDock();
+        // A second root fixture takes the first one's place in the document; the game mounts both.
+        if (!el.isConnected) document.body.appendChild(el);
+        expect(dock.buttons().map(button => button.getAttribute('aria-label'))).toEqual(['story.home.view3d.to-2d']);
+        device.set('keyboard');
+        fixture.detectChanges();
+        dock.fixture.detectChanges();
+        const named = dock.buttons().find(button => button.getAttribute('aria-label') === 'story.home.view3d.camp.hud-focus');
+        expect(named, 'the dock carries the way to the row').toBeDefined();
+        expect(boundPrompt).toHaveBeenCalledWith('story.home.view3d.camp.hud-focus', INPUT_ACTIONS.CAMP_HUD_FOCUS);
+        expect(named!.getAttribute('aria-keyshortcuts')).toBe('F6');
+        named!.focus();
+        named!.click();
+        expect(document.activeElement).toBe(row.querySelector('[data-command="turnLeft"]'));
+        expect(fixture.componentInstance.focusHeld()).toBe(true);
     });
 });

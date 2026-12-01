@@ -320,10 +320,12 @@ export class ControlsDialogComponent {
      * An action whose feature is switched off is not listed: a row for a
      * control that does nothing anywhere is a puzzle, not a setting. Today
      * that is only the home's 2D/3D toggle and its camera, and the camp's
-     * camera (`BALANCE.home3dEnabled`, and a camp in `CAMP_3D_TERRAINS`).
+     * camera and its row's focus key (`BALANCE.home3dEnabled`, and a camp in
+     * `CAMP_3D_TERRAINS`).
      */
     private readonly offered = (action: InputAction): boolean => {
-        if (CAMP_3D_CAMERA_ACTIONS.includes(action) && !HOME_3D_CAMERA_ACTIONS.includes(action)) {
+        if ((CAMP_3D_CAMERA_ACTIONS.includes(action) && !HOME_3D_CAMERA_ACTIONS.includes(action))
+            || action === INPUT_ACTIONS.CAMP_HUD_FOCUS) {
             return this.home3d.enabled() && CAMP_3D_TERRAINS.length > 0;
         }
         return (action !== INPUT_ACTIONS.HOME_VIEW_3D && !HOME_3D_CAMERA_ACTIONS.includes(action)) || this.home3d.enabled();

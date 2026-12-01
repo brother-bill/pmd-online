@@ -148,7 +148,7 @@ describe('hub move menu', () => {
             fixture.detectChanges();
         };
         const open = async () => {
-            key('Tab');
+            key('Escape');
             await fixture.whenStable();
             fixture.detectChanges();
             const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.moves')!;
@@ -191,7 +191,7 @@ describe('hub move menu', () => {
         const fixture = harness({ scene: sceneStream(Scenes.Plot) });
         const root = fixture.nativeElement as HTMLElement;
         try {
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             await fixture.whenStable();
             fixture.detectChanges();
             const row = (label: string) =>
@@ -220,7 +220,7 @@ describe('hub menu — rank line', () => {
         });
         const root = fixture.nativeElement as HTMLElement;
         try {
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             await fixture.whenStable();
             await vi.waitFor(() => {
                 fixture.detectChanges();
@@ -250,7 +250,7 @@ describe('hub menu — Bag counter', () => {
         });
         const root = fixture.nativeElement as HTMLElement;
         try {
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             await fixture.whenStable();
             const bagRow = () =>
                 [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
@@ -288,7 +288,7 @@ describe('hub menu — Bag pages', () => {
         const pages = TestBed.inject(DialogPageInputService);
         const first = () => root.querySelector('.item-entry .item-name')?.textContent?.trim();
         try {
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             await fixture.whenStable();
             const bagRow = () =>
                 [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
@@ -332,7 +332,7 @@ describe('hub menu — Bag pages', () => {
  * question the overlay's switch answered for it — the bug being that the
  * switch answered "the square, and nowhere else".
  */
-describe('hub menu — where Tab opens it', () => {
+describe('hub menu — where it opens', () => {
     const townSide = [
         Scenes.HubWorld,
         Scenes.DistrictNorth,
@@ -341,7 +341,7 @@ describe('hub menu — where Tab opens it', () => {
         Scenes.Plot,
         Scenes.HomeRoom,
     ];
-    // The dungeon's Tab is the ground menu's (dungeon-ground-menu.component),
+    // The dungeon's Escape is the ground menu's (dungeon-ground-menu.component),
     // and the pre-game scenes have no bag, team or leader to show.
     const elsewhere = [Scenes.Dungeon, Scenes.MainMenu, Scenes.PersonalityQuiz, Scenes.Title];
 
@@ -365,9 +365,9 @@ describe('hub menu — where Tab opens it', () => {
             try {
                 fixture.detectChanges();
                 expect(fixture.componentInstance.canOpen(), String(key)).toBe(false);
-                // …and Tab is passed on rather than swallowed: the key still
-                // has to move focus wherever this menu does not exist.
-                const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+                // …and Escape is passed on rather than swallowed: the
+                // surface that owns it there still has to hear it.
+                const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
                 fixture.componentInstance.onGlobalKeydown(event);
                 fixture.detectChanges();
                 expect(event.defaultPrevented, String(key)).toBe(false);
@@ -393,7 +393,7 @@ describe('hub menu — where Tab opens it', () => {
         }
     });
 
-    it('refuses while a dialog owns the keyboard, and leaves Tab to it', () => {
+    it('refuses while a dialog owns the keyboard, and leaves Escape to it', () => {
         const fixture = harness({
             scene: sceneStream(Scenes.HubWorld),
             hasOpenDialogs: () => true,
@@ -401,7 +401,7 @@ describe('hub menu — where Tab opens it', () => {
         try {
             fixture.detectChanges();
             expect(fixture.componentInstance.canOpen()).toBe(false);
-            const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+            const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
             fixture.componentInstance.onGlobalKeydown(event);
             expect(event.defaultPrevented).toBe(false);
         } finally {
@@ -420,7 +420,7 @@ describe('hub menu — where Tab opens it', () => {
         const fixture = harness({ scene, hubMenu: { setOpen: open } });
         const root = fixture.nativeElement as HTMLElement;
         try {
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             await fixture.whenStable();
             fixture.detectChanges();
             expect(root.querySelector('.ground-menu')).not.toBeNull();
@@ -440,7 +440,7 @@ describe('hub menu — where Tab opens it', () => {
 });
 
 /**
- * The pad's START is the same door as Tab (doc 08) — it goes through the same
+ * The pad's START is the same door as Escape (doc 08) — it goes through the same
  * `toggleMenu`, so the gate has to hold for a pad player too.
  */
 describe('hub menu — START on a pad', () => {
@@ -503,7 +503,7 @@ describe('hub menu — the main page', () => {
         const root = fixture.nativeElement as HTMLElement;
         try {
             fixture.detectChanges();
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             fixture.detectChanges();
             expect(mainLabels(root)).toEqual(MAIN_LABELS);
             // No row of this menu opens the Register any more — Chansey's
@@ -514,7 +514,7 @@ describe('hub menu — the main page', () => {
                 fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
                 fixture.detectChanges();
                 if (!root.querySelector('.ground-menu')) {
-                    fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+                    fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
                     fixture.detectChanges();
                 }
             }
@@ -531,7 +531,7 @@ describe('hub menu — the main page', () => {
         const root = fixture.nativeElement as HTMLElement;
         try {
             fixture.detectChanges();
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             fixture.detectChanges();
             expect(mainLabels(root)).toEqual([...MAIN_LABELS, 'devTools.open']);
             root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-dev-tools"]')!.click();
@@ -549,7 +549,7 @@ describe('hub menu — the main page', () => {
         const root = fixture.nativeElement as HTMLElement;
         try {
             fixture.detectChanges();
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             fixture.detectChanges();
             const rows = [...root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item')];
             expect(rows).toHaveLength(MAIN_LABELS.length);
@@ -578,7 +578,7 @@ describe('hub menu — Team page', () => {
         fixture: ReturnType<typeof harness>,
         key: (value: string) => void,
     ): Promise<void> {
-        key('Tab');
+        key('Escape');
         await vi.waitFor(() => {
             fixture.detectChanges();
             const title = (fixture.nativeElement as HTMLElement).querySelector('.menu-title')?.textContent ?? '';
@@ -605,7 +605,7 @@ describe('hub menu — Team page', () => {
         };
         try {
             fixture.detectChanges();
-            send('keydown', 'Tab');
+            send('keydown', 'Escape');
             await vi.waitFor(() => {
                 fixture.detectChanges();
                 expect(root.querySelector('.menu-title')?.textContent ?? '').not.toContain('Rescue Team');
@@ -738,7 +738,7 @@ describe('hub menu — Team page records', () => {
         const row = (label: string) =>
             [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
         const openTeam = async () => {
-            key('Tab');
+            key('Escape');
             // The party is read on open; the records sit after it.
             await vi.waitFor(() => {
                 fixture.detectChanges();
@@ -808,7 +808,7 @@ describe('hub menu — Team page records', () => {
 describe('hub menu — Your card', () => {
     async function openTeam(fixture: ReturnType<typeof harness>, key: (value: string) => void) {
         const root = fixture.nativeElement as HTMLElement;
-        key('Tab');
+        key('Escape');
         await vi.waitFor(() => {
             fixture.detectChanges();
             expect(root.textContent).not.toContain('Rescue Team');
@@ -921,7 +921,7 @@ describe('hub menu — Settings', () => {
                 .find(b => b.textContent?.trim() === 'story.hub_menu.settings');
         try {
             fixture.detectChanges();
-            key('Tab');
+            key('Escape');
             for (let i = 0; i < 5; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
@@ -934,7 +934,7 @@ describe('hub menu — Settings', () => {
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             fixture.detectChanges();
             expect(openDialog).toHaveBeenCalledTimes(2);
-            key('Tab');
+            key('Escape');
             row()!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
             expect(openDialog).toHaveBeenLastCalledWith(AUDIO_SETTINGS_DIALOG);
@@ -998,16 +998,45 @@ describe('hub menu — Escape', () => {
         }
     });
 
-    it('leaves Escape to the Stadium and the café, which answer it themselves', () => {
+    it('opens it in the Stadium and the café too: one menu key for the game (owner 2026-12-01)', async () => {
         for (const key of [Scenes.Club, Scenes.Restaurant]) {
             const { fixture, event, opened } = pressEscape({ scene: sceneStream(key) });
             try {
-                expect(opened, key).toBe(false);
-                // Passed on, not swallowed: the scene's own leave / pause
-                // listens on window, after this.
+                expect(opened, key).toBe(true);
+                expect(event.defaultPrevented, key).toBe(true);
+                await fixture.whenStable();
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('leaves Escape to the café\'s pause while a service vetoes the menu', () => {
+        const { fixture, event, opened } = pressEscape({
+            scene: sceneStream(Scenes.Restaurant),
+            hubMenu: { sceneAllows: () => false },
+        });
+        try {
+            expect(opened).toBe(false);
+            // Passed on, not swallowed: the café's pause reads its own key.
+            expect(event.defaultPrevented).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('never opens on Tab, which is the browser\'s everywhere: it moves focus (owner 2026-12-01)', () => {
+        for (const key of [Scenes.HubWorld, Scenes.Plot, Scenes.Club, Scenes.Restaurant, Scenes.MainMenu]) {
+            const fixture = harness({ scene: sceneStream(key) });
+            try {
+                fixture.detectChanges();
+                const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+                fixture.componentInstance.onGlobalKeydown(event);
+                fixture.detectChanges();
                 expect(event.defaultPrevented, key).toBe(false);
-                // …and Tab still opens the menu there, as before.
-                expect(fixture.componentInstance.canOpen(), key).toBe(true);
+                expect((fixture.nativeElement as HTMLElement).querySelector('.ground-menu'), key).toBeNull();
             } finally {
                 fixture.destroy();
                 TestBed.resetTestingModule();
@@ -1129,7 +1158,7 @@ describe('hub menu — Online', () => {
         };
         try {
             fixture.detectChanges();
-            key('Tab');
+            key('Escape');
             expect(zosmaRow(root)).toBeUndefined();
             expect(mainLabels(root)).toEqual(MAIN_LABELS);
             // Keyboard: down three from Bag, Enter.
@@ -1144,7 +1173,7 @@ describe('hub menu — Online', () => {
             fixture.detectChanges();
             expect(openDialog).toHaveBeenCalledTimes(2);
             // Pointer / touch.
-            key('Tab');
+            key('Escape');
             button(root, 'story.hub_menu.online')!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
             expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
@@ -1167,7 +1196,7 @@ describe('hub menu — Online', () => {
         };
         try {
             fixture.detectChanges();
-            key('Tab');
+            key('Escape');
             // The main page does not grow a row for the world.
             expect(mainLabels(root)).toEqual(MAIN_LABELS);
             for (let i = 0; i < 3; i++) key('ArrowDown');
@@ -1190,14 +1219,14 @@ describe('hub menu — Online', () => {
             expect(openDialog).toHaveBeenCalledTimes(2);
             expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
             // Pointer / touch: Online, then Zosma.
-            key('Tab');
+            key('Escape');
             button(root, 'story.hub_menu.online')!.click();
             fixture.detectChanges();
             zosmaRow(root)!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
             expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
             // Back from the page lands on the Online row.
-            key('Tab');
+            key('Escape');
             for (let i = 0; i < 3; i++) key('ArrowDown');
             key('Enter');
             key('Backspace');
@@ -1220,7 +1249,7 @@ describe('hub menu — Online', () => {
         const root = fixture.nativeElement as HTMLElement;
         try {
             fixture.detectChanges();
-            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             fixture.detectChanges();
             button(root, 'story.hub_menu.online')!.click();
             fixture.detectChanges();
@@ -1240,7 +1269,7 @@ describe('hub menu — Wiki', () => {
         const openJournal = vi.fn(async () => undefined);
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openJournal });
         const root: HTMLElement = fixture.nativeElement;
-        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' })); fixture.detectChanges();
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' })); fixture.detectChanges();
         const wiki = [...root.querySelectorAll<HTMLButtonElement>('button')]
             .find(button => button.textContent?.trim() === 'story.hub_menu.wiki');
         expect(wiki).toBeDefined();
@@ -1251,7 +1280,7 @@ describe('hub menu — Wiki', () => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
             fixture.detectChanges();
         };
-        key('Tab'); key('ArrowUp'); key('ArrowUp'); key('Enter');
+        key('Escape'); key('ArrowUp'); key('ArrowUp'); key('Enter');
         expect(openJournal).toHaveBeenCalledTimes(2);
         pad.next({ type: 'down', action: 'hubMenuToggle' });
         pad.next({ type: 'down', action: 'hubMenuUp' });
@@ -1269,7 +1298,7 @@ describe('tutorial skip menu row', () => {
     it('offers only the eligible owner action and closes the menu before requesting', async () => {
         const eligible = signal(true), request = vi.fn(async () => undefined);
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), tutorialSkip: { eligible, busy: () => false, request } });
-        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
         await fixture.whenStable(); fixture.detectChanges();
         const row = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')]
             .find(button => button.textContent?.includes('story.tutorial.skip.label'))!;
@@ -1277,7 +1306,7 @@ describe('tutorial skip menu row', () => {
         expect(request).toHaveBeenCalledOnce();
         expect((fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).toBeNull();
         eligible.set(false);
-        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
         await fixture.whenStable(); fixture.detectChanges();
         expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('story.tutorial.skip.label');
     });
@@ -1298,7 +1327,7 @@ describe('hub menu — the portrait sheet', () => {
         };
         const open = async () => {
             fixture.detectChanges();
-            key('Tab');
+            key('Escape');
             await vi.waitFor(() => {
                 fixture.detectChanges();
                 expect(document.querySelector('.ground-menu .menu-title')?.textContent ?? '').not.toContain('Rescue Team');

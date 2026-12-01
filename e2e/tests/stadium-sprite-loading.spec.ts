@@ -300,9 +300,9 @@ test.describe('Stadium sprite loading at rendered frames', () => {
                 await barrier.install();
                 await enter(page);
                 await heldFrames(page, barrier);
-                // One Tab press once the menu's own gate is open, judged by
-                // the menu's state (`openHubMenu`). A press before the gate
-                // opens is dropped, and Tab toggles.
+                // One Escape press once the menu's own gate is open, judged
+                // by the menu's state (`openHubMenu`). A press before the gate
+                // opens is dropped, and Escape toggles.
                 const menu = await openHubMenu(page);
                 await page.keyboard.press('Escape');
                 await expect(menu).toBeHidden();
