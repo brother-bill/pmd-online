@@ -612,7 +612,8 @@ describe('WorldRoom (doc 50 §7)', () => {
             await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
             const first = h.socket();
             first.frame({ t: 'bye', reason: 'restart' });
-            expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            // A relay restart (owner 2026-12-02): "restarting", retried every 2 s.
+            expect(h.room.status()).toEqual({ state: 'restarting' });
             expect(first.closedWith).toBe(1000);
 
             await vi.advanceTimersByTimeAsync(longestWait);
@@ -673,6 +674,93 @@ describe('WorldRoom (doc 50 §7)', () => {
             const count = h.sockets.length;
             await vi.advanceTimersByTimeAsync(longestWait * 4);
             expect(h.sockets).toHaveLength(count);
+        });
+
+        describe('a relay restart (1012, or bye{restart}; owner 2026-12-02)', () => {
+            const { restartRetryMs, restartJitterMs, restartWindowMs } = BALANCE.worldAvailability;
+            // random() is 0.5 in the harness: half the jitter.
+            const wait = restartRetryMs + restartJitterMs / 2;
+
+            it('reads restarting on a 1012 close and tries again every 2 s, past the five-try limit', async () => {
+                const h = harness();
+                await h.openIn('hub');
+                h.socket().drop(1012);
+                expect(h.room.status()).toEqual({ state: 'restarting' });
+                for (let attempt = 1; attempt <= BALANCE.worldReconnectMaxTries + 3; attempt++) {
+                    const before = h.sockets.length;
+                    await vi.advanceTimersByTimeAsync(wait - 1);
+                    expect(h.sockets).toHaveLength(before);
+                    await vi.advanceTimersByTimeAsync(1);
+                    expect(h.sockets).toHaveLength(before + 1);
+                    // The pod is still down: refused at the door (1006).
+                    h.socket().drop();
+                    expect(h.room.status()).toEqual({ state: 'restarting' });
+                }
+            });
+
+            it('is back in, with resume, when the relay answers inside the window, and a later drop is a plain one', async () => {
+                const h = harness();
+                await h.openIn('hub');
+                h.socket().drop(1012);
+                await vi.advanceTimersByTimeAsync(wait * 3);
+                h.socket().open();
+                expect(h.socket().sent[0]).toMatchObject({ t: 'hello', resume: 'r.tok' });
+                h.socket().frame(WELCOME);
+                expect(h.room.status()).toEqual({ state: 'open' });
+                h.socket().drop();
+                expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            });
+
+            it('gives up as closed(relay-restart) once two minutes have passed', async () => {
+                const h = harness();
+                await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+                h.socket().drop(1012);
+                while (h.room.status().state === 'restarting') {
+                    await vi.advanceTimersByTimeAsync(wait);
+                    h.socket().drop();
+                }
+                expect(h.room.status()).toEqual({ state: 'closed', reason: 'relay-restart' });
+                expect(h.statuses.filter(s => s.state === 'restarting').length).toBeGreaterThan(40);
+                expect(h.events.at(-1)).toBe('leave alice');
+                const count = h.sockets.length;
+                await vi.advanceTimersByTimeAsync(restartWindowMs);
+                expect(h.sockets).toHaveLength(count);
+            });
+
+            it('treats bye{restart} the same, so a 1012 after it is not missed', async () => {
+                const h = harness();
+                await h.openIn('hub');
+                h.socket().frame({ t: 'bye', reason: 'restart' });
+                expect(h.room.status()).toEqual({ state: 'restarting' });
+                await vi.advanceTimersByTimeAsync(wait);
+                expect(h.sockets).toHaveLength(2);
+            });
+
+            it('keeps a socket lost while away parked, with no restart regime on the return', async () => {
+                const h = harness();
+                await h.openIn('hub');
+                h.room.setRoom(null, 'tiny-woods');
+                h.socket().drop(1012);
+                expect(h.room.status()).toEqual({ state: 'parked' });
+                h.room.setRoom('hub');
+                await vi.advanceTimersByTimeAsync(0);
+                h.socket().drop();
+                expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            });
+        });
+
+        it('counts its connection attempts and keeps the last close code for a report', async () => {
+            const h = harness();
+            expect(h.room.linkFacts).toEqual({ attempts: 1, lastCloseCode: null });
+            await h.openIn('hub');
+            h.socket().drop(1011);
+            expect(h.room.linkFacts).toEqual({ attempts: 1, lastCloseCode: 1011 });
+            for (let attempt = 1; attempt <= BALANCE.worldReconnectMaxTries; attempt++) {
+                await vi.advanceTimersByTimeAsync(longestWait);
+                h.socket().drop();
+            }
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'lost' });
+            expect(h.room.linkFacts).toEqual({ attempts: 1 + BALANCE.worldReconnectMaxTries, lastCloseCode: 1006 });
         });
 
         it('waits a jittered, bounded delay between attempts', async () => {

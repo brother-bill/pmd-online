@@ -39,11 +39,11 @@ export class FakeWorldSocket implements WorldSocket {
         this.raw(JSON.stringify(frame));
     }
 
-    /** The connection dropping without a goodbye (an error, then a close). */
-    drop(): void {
+    /** The connection dropping without a goodbye (an error, then a close: 1006 unless told otherwise). */
+    drop(code = 1006): void {
         this.readyState = 3;
         this.onerror?.(new Event('error'));
-        this.onclose?.({ code: 1006 } as CloseEvent);
+        this.onclose?.({ code } as CloseEvent);
     }
 
     framesOf(t: string): Record<string, unknown>[] {

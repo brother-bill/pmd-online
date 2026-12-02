@@ -216,6 +216,8 @@ describe('issue report', () => {
                 rejoinHistory: [],
                 degraded: { tripped: [], active: [] },
             },
+            // No world handed over: off, with no history.
+            world: { state: 'off', reason: null, unavailable: null, transitions: [] },
             // No attempts handed over: an empty list, not a guess.
             attempts: [],
             log: {
@@ -341,6 +343,50 @@ describe('issue report', () => {
         expect(files.map(file => file.filename)).toEqual(['issue-summary.json', 'mp-event-log.json']);
         expect(JSON.parse(files[0].data)).toEqual(summary);
         expect(JSON.parse(files[1].data)).toEqual(log);
+    });
+
+    it('carries the world state, why Zosma reads unavailable, and its last five changes (owner 2026-12-02)', () => {
+        const { input } = scene();
+        const T = Date.UTC(2026, 11, 2, 18, 40);
+        const transitions = [
+            { at: T, state: 'connecting', reason: null },
+            { at: T + 1_000, state: 'in', reason: null },
+            { at: T + 60_000, state: 'connecting', reason: null },
+            { at: T + 70_000, state: 'lost', reason: 'lost' },
+            { at: T + 90_000, state: 'connecting', reason: null },
+            { at: T + 99_000, state: 'lost', reason: 'lost' },
+        ];
+        const summary = buildIssueReportSummary({
+            ...input,
+            world: { state: { state: 'lost', reason: 'lost' }, transitions, unavailable: 'socket-lost' },
+        });
+        expect(summary.world).toEqual({
+            state: 'lost',
+            reason: 'lost',
+            unavailable: 'socket-lost',
+            transitions: transitions.slice(-5).map(t => ({ at: new Date(t.at).toISOString(), state: t.state, reason: t.reason })),
+        });
+        expect(issueReportTags(summary)).toMatchObject({ 'world.state': 'lost:lost', 'world.unavailable': 'socket-lost' });
+    });
+
+    it('writes down nothing about the world that is not one of its words, and reads off with none handed over', () => {
+        const { input } = scene();
+        const summary = buildIssueReportSummary({
+            ...input,
+            world: {
+                state: { state: 'refused', reason: 'Team Bolt' },
+                transitions: [{ at: -1, state: 'wss://world.test', reason: 'p-bob' }],
+                unavailable: 'Brave Charizard',
+            },
+        });
+        expect(summary.world).toEqual({
+            state: 'refused',
+            reason: null,
+            unavailable: null,
+            transitions: [{ at: null, state: 'off', reason: null }],
+        });
+        expect(buildIssueReportSummary(input).world).toEqual({ state: 'off', reason: null, unavailable: null, transitions: [] });
+        expect(issueReportTags(buildIssueReportSummary(input))).toMatchObject({ 'world.state': 'off', 'world.unavailable': 'none' });
     });
 
     it('the copy fallback holds the message, the summary and the log', () => {

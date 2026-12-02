@@ -834,6 +834,37 @@ export const BALANCE = {
     worldReconnectMaxMs: 5_000,
     worldReconnectMaxTries: 5,
     /**
+     * Zosma when it reads "unavailable" (owner 2026-12-02, after a player saw
+     * it for a while and nothing said why). `GET /worlds` that has not
+     * answered in `directoryTimeoutMs` is one failed attempt, and a failed
+     * attempt is tried once more after `directoryRetryMs` before the row
+     * gives up. The last good directory is still shown, marked stale, for
+     * `directoryStaleMs` after it loaded, so one slow answer is not
+     * "unavailable". While the row is unavailable for a reason that can pass
+     * (the directory, or a socket the room gave up on) it checks again by
+     * itself: after `recheckMinMs`, doubling to `recheckMaxMs`.
+     * `transitionCap` is how many world state changes the issue report
+     * carries (`WorldAvailabilityService`, `PartySessionService`).
+     *
+     * A relay that is restarting (a socket closed with 1012, Service
+     * Restart, or a `bye{restart}`: owner 2026-12-02) reads "Zosma is
+     * restarting…", not "unavailable": `WorldRoom` tries again every
+     * `restartRetryMs`, plus up to `restartJitterMs` so a pod's players do
+     * not all knock on the same millisecond, for `restartWindowMs` after
+     * the restart began, and only then gives up (`relay-restart`).
+     */
+    worldAvailability: {
+        directoryTimeoutMs: 4_000,
+        directoryRetryMs: 1_000,
+        directoryStaleMs: 60_000,
+        recheckMinMs: 15_000,
+        recheckMaxMs: 60_000,
+        transitionCap: 5,
+        restartRetryMs: 2_000,
+        restartJitterMs: 500,
+        restartWindowMs: 120_000,
+    },
+    /**
      * How long the relay's `resume` token is good for (doc 50 §8: the server
      * signs it for 10 min). A socket that died while its player was away in a
      * dungeon reconnects on the return to town (§7a.5), usually long after;

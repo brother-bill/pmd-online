@@ -80,7 +80,7 @@ async function setup() {
             { provide: ChatService, useValue: chat },
             { provide: PartyInviteService, useValue: invites },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
-            { provide: WorldDirectoryService, useValue: { load: async () => null } },
+            { provide: WorldDirectoryService, useValue: { load: async () => null, worlds: signal(null), stale: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: () => true } },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             {

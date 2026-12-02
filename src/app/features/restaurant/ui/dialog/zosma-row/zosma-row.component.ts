@@ -91,6 +91,9 @@ interface WorldCount {
                 @case ('join') {
                 @if (v.population !== null) {
                 <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity, v.name) }" />
+                @if (v.stale) {
+                &ngsp;<span class="stale">{{ t('story.zosma.row.stale') }}</span>
+                }
                 }
                 }
                 @case ('in') {
@@ -129,6 +132,11 @@ interface WorldCount {
                 </button>
                 }
                 @case ('connecting') {
+                <button type="button" libGameBtn variant="secondary" class="leave" (click)="leave()">
+                    {{ t('story.zosma.row.cancel') }}
+                </button>
+                }
+                @case ('restarting') {
                 <button type="button" libGameBtn variant="secondary" class="leave" (click)="leave()">
                     {{ t('story.zosma.row.cancel') }}
                 </button>
@@ -205,6 +213,7 @@ interface WorldCount {
             .gloss,
             .sep,
             .cap,
+            .stale,
             .solo-hint {
                 color: rgba(255, 255, 255, 0.72);
             }
@@ -284,8 +293,18 @@ export class ZosmaRowComponent {
     readonly rosterRequested = output();
 
     private readonly configured = this.config.configured();
-    /** undefined until `GET /worlds` has answered this dialog at least once. */
-    private readonly worlds = signal<WorldDirectory | null | undefined>(undefined);
+    /** `GET /worlds` has answered since this dialog opened. */
+    private readonly answered = signal(false);
+    /**
+     * The service's directory (fresh, or stale through a failed load). Until
+     * this dialog's own load answers, a failure from before reads as "not
+     * asked yet" rather than "unavailable"; a directory from before is shown
+     * at once. The service's own re-checks land here too.
+     */
+    private readonly worlds = computed<WorldDirectory | null | undefined>(() => {
+        const worlds = this.directory.worlds();
+        return this.answered() ? worlds : (worlds ?? undefined);
+    });
     /** What the last Join asked for, so a refusal names that world and Retry asks again. */
     protected readonly requested = signal('auto');
 
@@ -298,6 +317,7 @@ export class ZosmaRowComponent {
             worldId: this.session.worldId(),
             rosterSize: this.session.worldRoster().length,
             directory: this.worlds(),
+            stale: this.directory.stale(),
             requested: this.requested(),
         }),
     );
@@ -359,6 +379,8 @@ export class ZosmaRowComponent {
                 return '';
             case 'connecting':
                 return this.t('story.zosma.row.connecting', { world: view.name });
+            case 'restarting':
+                return this.t('story.zosma.row.restarting', { world: view.name });
             case 'sign-in':
                 return this.t('story.zosma.row.signed-out', { world: view.name });
             case 'full':
@@ -388,7 +410,7 @@ export class ZosmaRowComponent {
     }
 
     private refresh(): void {
-        void this.directory.load().then(worlds => this.worlds.set(worlds));
+        void this.directory.load().then(() => this.answered.set(true));
     }
 }
 

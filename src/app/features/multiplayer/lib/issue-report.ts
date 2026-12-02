@@ -35,6 +35,7 @@ import {
     type MessageRate,
 } from './link-health';
 import { parseReportTag } from './party-report-tag';
+import { WORLD_UNAVAILABLE_CAUSE } from './world-availability';
 
 /** What the event log knows, as `MpEventLogService.summary()` reports it. */
 export interface IssueReportLogFacts {
@@ -92,6 +93,28 @@ export interface IssueReportInput {
     intentDelivery?: IssueReportIntentDelivery | null;
     /** The co-op turn clock now (`IssueSummaryService`); ignored off a floor. */
     turnClock?: IssueReportTurnClock | null;
+    /** Zosma's side now (`PartySessionService.worldState`, `worldTransitions`, `WorldAvailabilityService`). */
+    world?: IssueReportWorldInput;
+}
+
+/** What the session knows about Zosma, handed over as it is. */
+export interface IssueReportWorldInput {
+    state: { state: string; reason?: string; restarting?: true };
+    transitions: readonly { at: number; state: string; reason: string | null }[];
+    /** Why the Zosma row reads "unavailable" now (`WorldUnavailableCause`), or null. */
+    unavailable: string | null;
+}
+
+/**
+ * Zosma in a report (owner 2026-12-02): where the world side stands, why the
+ * row reads "unavailable" if it does, and its last few state changes, oldest
+ * first. Closed words and times only.
+ */
+export interface IssueReportWorld {
+    state: string;
+    reason: string | null;
+    unavailable: string | null;
+    transitions: { at: string | null; state: string; reason: string | null }[];
 }
 
 /**
@@ -185,6 +208,7 @@ export interface IssueReportSummary {
     /** The co-op turn clock; null off a floor. */
     turnClock: IssueReportTurnClock | null;
     health: IssueReportHealth;
+    world: IssueReportWorld;
     /** `exportJoinAttempts`: the same snapshot Party Status copies, minus anything identifying. */
     attempts: IssueReportAttempt[];
     log: {
@@ -513,6 +537,30 @@ function health(facts: Partial<LinkHealthFacts> | undefined): IssueReportHealth 
     };
 }
 
+const WORLD_STATES = ['off', 'connecting', 'in', 'refused', 'lost'] as const;
+/** Every reason a refused or lost world can carry (`WorldSessionState`). */
+const WORLD_REASONS = [
+    'auth', 'full', 'closed', 'version', 'banned', 'moved', 'abuse', 'idle', 'lost', 'unavailable',
+    'relay-restart', 'restarting',
+] as const;
+
+/** Zosma's state and transitions, copied out of an allow-list (`IssueReportWorld`). */
+function world(input: IssueReportWorldInput | undefined): IssueReportWorld {
+    const unavailable = input?.unavailable;
+    return {
+        state: oneOfOr(input?.state.state, WORLD_STATES, 'off') ?? 'off',
+        reason: oneOfOr(input?.state.reason ?? (input?.state.restarting ? 'restarting' : undefined), WORLD_REASONS, null),
+        unavailable: typeof unavailable === 'string' && WORLD_UNAVAILABLE_CAUSE.test(unavailable) ? unavailable : null,
+        transitions: (Array.isArray(input?.transitions) ? input.transitions : [])
+            .slice(-BALANCE.worldAvailability.transitionCap)
+            .map(step => ({
+                at: isoTime(step?.at),
+                state: oneOfOr(step?.state, WORLD_STATES, 'off') ?? 'off',
+                reason: oneOfOr(step?.reason, WORLD_REASONS, null),
+            })),
+    };
+}
+
 /** Party Status's "Copy diagnostics": the exported attempts and nothing else. */
 export function formatAttemptExport(attempts: readonly IssueReportAttempt[]): string {
     return JSON.stringify({ attempts }, null, 2);
@@ -576,6 +624,7 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
         intentDelivery: onFloor ? intentDelivery(input.intentDelivery) : null,
         turnClock: onFloor ? turnClock(input.turnClock) : null,
         health: health(input.log.health),
+        world: world(input.world),
         attempts: exportJoinAttempts(input.attempts),
         log: {
             entries: count(input.log.entries),
@@ -648,6 +697,8 @@ export function issueReportTags(summary: IssueReportSummary): Record<string, str
         party_tag: summary.reportTag ?? 'none',
         relay_protocol: worstRelayProtocol(summary),
         degraded: summary.health.degraded.tripped.length > 0 ? summary.health.degraded.tripped.join(',') : 'none',
+        'world.state': summary.world.reason === null ? summary.world.state : `${summary.world.state}:${summary.world.reason}`,
+        'world.unavailable': summary.world.unavailable ?? 'none',
     };
 }
 

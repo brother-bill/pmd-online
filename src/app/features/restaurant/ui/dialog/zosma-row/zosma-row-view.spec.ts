@@ -1,4 +1,9 @@
 import type { WorldDirectory } from '@singularity/pmd-contracts';
+import type { WorldSessionState } from '../../../../multiplayer/services/party-session.service';
+import {
+    worldUnavailableCause,
+    type DirectoryFailureCause,
+} from '../../../../multiplayer/lib/world-availability';
 import { autoWorld, worldCountTone, zosmaRowView, zosmaShown, type ZosmaRowInput } from './zosma-row-view';
 
 /**
@@ -92,6 +97,60 @@ describe('the Zosma row', () => {
             capacity: 50,
         });
         expect(view({ state: { state: 'connecting' } })).toEqual({ kind: 'connecting', name: 'Zosma' });
+    });
+});
+
+describe('a relay restart (owner 2026-12-02)', () => {
+    it('says the world is restarting, not unavailable, while the room retries', () => {
+        expect(view({ state: { state: 'connecting', restarting: true }, requested: 'zosma' })).toEqual({
+            kind: 'restarting', name: 'Zosma',
+        });
+        expect(view({ state: { state: 'connecting' } })).toEqual({ kind: 'connecting', name: 'Zosma' });
+    });
+
+    it('falls back to unavailable once the restart outlasts its window', () => {
+        expect(view({ state: { state: 'lost', reason: 'relay-restart' } })).toEqual({ kind: 'unavailable', name: 'Zosma' });
+    });
+});
+
+describe('the row and the "Town world unavailable" report agree', () => {
+    it('marks a count kept through a failed load as stale, and only then', () => {
+        expect(view({ stale: true })).toEqual({
+            kind: 'join', worldId: 'zosma', name: 'Zosma', population: 23, capacity: 50, stale: true,
+        });
+        expect(view({ stale: false })).not.toHaveProperty('stale');
+    });
+
+    it('reports a cause exactly when the row says unavailable, over every state', () => {
+        const states: WorldSessionState[] = [
+            { state: 'off' },
+            { state: 'connecting' },
+            { state: 'connecting', restarting: true },
+            { state: 'in' },
+            ...(['auth', 'full', 'closed', 'version', 'banned'] as const).map(reason => ({ state: 'refused' as const, reason })),
+            ...(['moved', 'abuse', 'idle', 'lost', 'unavailable', 'relay-restart'] as const).map(reason => ({ state: 'lost' as const, reason })),
+        ];
+        // The row's directory, and what the service holds for it.
+        const directories: { row: ZosmaRowInput['directory']; worlds: WorldDirectory | null; failure: DirectoryFailureCause | null }[] = [
+            { row: undefined, worlds: null, failure: null },
+            { row: null, worlds: null, failure: 'directory-timeout' },
+            { row: [ZOSMA], worlds: [ZOSMA], failure: null },
+            { row: [ZOSMA], worlds: [ZOSMA], failure: 'directory-http-503' },
+        ];
+        for (const configured of [true, false]) {
+            for (const signedIn of [true, false]) {
+                for (const state of states) {
+                    for (const directory of directories) {
+                        const shown = view({ configured, signedIn, state, directory: directory.row }).kind;
+                        const cause = worldUnavailableCause({
+                            configured, signedIn, state, directory: directory.worlds, directoryFailure: directory.failure,
+                        });
+                        expect({ configured, signedIn, state, directory, unavailable: cause !== null })
+                            .toEqual({ configured, signedIn, state, directory, unavailable: shown === 'unavailable' });
+                    }
+                }
+            }
+        }
     });
 });
 
