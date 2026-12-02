@@ -16,7 +16,9 @@ describe('spar combatant reset', () => {
             statuses: [{ type: 'poison', turnsLeft: -1 }] as EntityStatus[],
             updateStatusIndicator: vi.fn(),
         };
-        const engine = new TurnEngine(store as never, grid, {} as never, player as never, {} as never);
+        // An open arena floor: a reset stands the fighter back up on a walkable tile.
+        const floor = { getTileAt: () => ({ type: 2, roomIndex: 0 }) };
+        const engine = new TurnEngine(store as never, grid, floor as never, player as never, {} as never);
         const tracker = engine['ppTracker'];
         tracker.initEntity(player.id, player.moves);
         tracker.applyPpSnapshot(player.id, [0, 1]);

@@ -6478,15 +6478,19 @@ export class TurnEngine implements TurnEngineContext {
         // revives use the plain-seed half restore.
         this.ppTracker.restorePPFraction(adapter.id, 0.5);
         const occupant = this.entityGrid.getAt(adapter.position);
-        if (!occupant) {
-            this.entityGrid.add(adapter);
-        } else if (occupant !== adapter) {
-            // Somebody walked onto our tile while we lay there — which is
-            // the whole point of a dead player not reserving one — so stand
-            // up on the NEAREST free tile instead of inside their body.
+        if (occupant !== adapter) {
+            // Stand up on the NEAREST free, walkable tile (the tile we fell
+            // on counts). Somebody may have walked onto it while we lay
+            // there, which is the whole point of a dead player not reserving
+            // one; and the tile may not be floor at all on this build of the
+            // floor (owner, 2026-12-02: a rescued pair both stood inside a
+            // wall). `findNearestFreeTile` checks both.
             const pos = this.findNearestFreeTile(adapter, adapter.position);
             if (pos) {
-                adapter.warpTo(pos);
+                if (pos.x !== adapter.position.x || pos.y !== adapter.position.y) adapter.warpTo(pos);
+                this.entityGrid.add(adapter);
+            } else if (!occupant) {
+                // Nothing standable nearby: back on our own tile, as before.
                 this.entityGrid.add(adapter);
             }
         }

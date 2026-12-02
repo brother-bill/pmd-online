@@ -3,6 +3,34 @@ import { CARDINAL_FIRST_OFFSETS } from '../../../shared/lib/grid/grid-util';
 import type { GridPos } from './protocol';
 
 /**
+ * The closest tile to `at` that `standable` accepts (`at` itself counts),
+ * by expanding Chebyshev rings in a fixed scan order: no RNG draw, so two
+ * clients asking the same question of the same board get the same answer.
+ * Null when nothing within `maxRadius` will do.
+ *
+ * For a tile that came from somewhere other than this client's own floor:
+ * a host's snapshot, a remembered rejoin spot, a body that lay where it
+ * fell while the floor was rebuilt (owner, 2026-12-02: a rescued pair both
+ * stood inside a wall).
+ */
+export function nearestStandableTile(
+    at: GridPos,
+    standable: (x: number, y: number) => boolean,
+    maxRadius = 8,
+): GridPos | null {
+    if (standable(at.x, at.y)) return { x: at.x, y: at.y };
+    for (let radius = 1; radius <= maxRadius; radius++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+            for (let dy = -radius; dy <= radius; dy++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+                if (standable(at.x + dx, at.y + dy)) return { x: at.x + dx, y: at.y + dy };
+            }
+        }
+    }
+    return null;
+}
+
+/**
  * Deterministic spawn tile for EVERY party member: rank the party by
  * sorted peer id; rank 0 takes the seeded tile, rank k takes the k-th
  * tile of a fixed-order BFS ring around it. Identical on all clients
