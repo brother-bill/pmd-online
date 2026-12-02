@@ -132,6 +132,8 @@ describe('save database closed under the tab', () => {
         expect(isDatabaseClosedError(closedError())).toBe(true);
         expect(isDatabaseClosedError(new SaveNotWrittenError())).toBe(true);
         expect(isDatabaseClosedError(new Error('RxStorageInstanceDexie is closed pmd_online_db-pmdProfile'))).toBe(true);
+        expect(isDatabaseClosedError({ name: 'BulkError', failures: [closedError()] })).toBe(true);
+        expect(isDatabaseClosedError({ name: 'BulkError', failures: [new Error('QuotaExceededError')] })).toBe(false);
         expect(isDatabaseClosedError(new Error('QuotaExceededError'))).toBe(false);
         expect(isDatabaseClosedError('Database has been closed')).toBe(false);
     });

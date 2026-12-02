@@ -317,6 +317,8 @@ export function isDatabaseClosedError(error: unknown, depth = 0): boolean {
         isRecord(parameters) ? parameters['error'] : undefined,
         ...(Array.isArray(error['errors']) ? (error['errors'] as unknown[]) : []),
         ...(isRecord(parameters) && Array.isArray(parameters['errors']) ? (parameters['errors'] as unknown[]) : []),
+        // Dexie's BulkError keeps the failure of each write it carried here.
+        ...(Array.isArray(error['failures']) ? (error['failures'] as unknown[]) : []),
     ];
     return nested.some(inner => isDatabaseClosedError(inner, depth + 1));
 }
