@@ -122,6 +122,7 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |
 | [`generate-favicons.sh`](generate-favicons.sh) | — (`bash scripts/generate-favicons.sh`) | The favicon set, from [`assets/favicon-source.png`](assets/favicon-source.png); needs ImageMagick 6 |
 | [`export-boot-wordmark.sh`](export-boot-wordmark.sh) | — | The loading screen's wordmark, cut from the title film's logo render; needs ImageMagick 6 |
+| [`audio/encode-mp3-twins.ts`](audio/encode-mp3-twins.ts) | — | An MP3 twin of each CDN Ogg sound it is given (default: the `.mp3` keys on `PENDING_UPLOAD`; a batch with `--keys <file>`), into `cdn-upload/` for the owner's upload. For Safari on iOS before 18.4, which decodes no Ogg; needs ffmpeg with LAME |
 
 ## Validators
 
