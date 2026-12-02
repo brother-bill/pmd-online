@@ -18193,7 +18193,9 @@
             "zoneBrowserHint": "Dev and e2e builds only."
         },
         "pokemon": {
-            "viewerHint": "Any species, coat and animation, its portraits, and on a floor: the leader swap, particles and the tileset. On a floor, press"
+            "viewerHint": "Any species, coat and animation, its portraits, and on a floor: the leader swap, particles and the tileset. On a floor, press",
+            "cosmetics": "Cosmetics preview",
+            "cosmeticsHint": "Any Pokémon in any hat, glasses and neck piece: all eight facings side by side, the anchor dots, nudges per facing with Export, and a sweep across species or pieces."
         },
         "progress": {
             "reset": "Reset dungeon progression",

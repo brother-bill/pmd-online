@@ -9,7 +9,7 @@ import { LuminosityHighPassShader } from 'three/addons/shaders/LuminosityHighPas
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BLOOM_HIGH_PASS_FRAGMENT, BLOOM_HIGH_PASS_UNIFORMS, BLOOM_MAX_UNIFORM } from './bloom-prefilter';
-import { createStagePost, STAGE_POST_AFTER_LAYER, type StagePostNumbers, type StagePostOptions } from './stage-post';
+import { createStagePost, halfFloatColorBuffers, STAGE_POST_AFTER_LAYER, type StagePostNumbers, type StagePostOptions } from './stage-post';
 
 /**
  * The stage sets' post chain (#4819: the camp's, shared with the room):
@@ -26,10 +26,62 @@ const NUMBERS: StagePostNumbers = {
     bloom: { strength: 0.3, radius: 0.4, threshold: 0.9, maxLuminance: 3.5 },
 };
 
+/** WebGL2's constants the half-float probe reads. */
+const GL = {
+    TEXTURE_2D: 0x0de1,
+    RGBA16F: 0x881a,
+    FRAMEBUFFER: 0x8d40,
+    DRAW_FRAMEBUFFER: 0x8ca9,
+    READ_FRAMEBUFFER: 0x8ca8,
+    DRAW_FRAMEBUFFER_BINDING: 0x8ca6,
+    READ_FRAMEBUFFER_BINDING: 0x8caa,
+    TEXTURE_BINDING_2D: 0x8069,
+    COLOR_ATTACHMENT0: 0x8ce0,
+    FRAMEBUFFER_COMPLETE: 0x8cd5,
+    FRAMEBUFFER_INCOMPLETE_ATTACHMENT: 0x8cd6,
+} as const;
+
+/**
+ * A WebGL2 context for the half-float probe: it offers `extensions`,
+ * answers `status` for the trial framebuffer, and records its bindings.
+ */
+function context(extensions: readonly string[] = ['EXT_color_buffer_float'], status: number = GL.FRAMEBUFFER_COMPLETE) {
+    const sceneTarget = { name: 'scene target' };
+    const readTarget = { name: 'read target' };
+    const sceneTexture = { name: 'scene texture' };
+    const trialTexture = { name: 'trial texture' };
+    const trialFramebuffer = { name: 'trial framebuffer' };
+    const bindings = new Map<number, unknown>([
+        [GL.DRAW_FRAMEBUFFER_BINDING, sceneTarget],
+        [GL.READ_FRAMEBUFFER_BINDING, readTarget],
+        [GL.TEXTURE_BINDING_2D, sceneTexture],
+    ]);
+    const gl = {
+        ...GL,
+        isContextLost: vi.fn(() => false),
+        getExtension: vi.fn((name: string) => (extensions.includes(name) ? {} : null)),
+        getParameter: vi.fn((name: number) => bindings.get(name) ?? null),
+        createTexture: vi.fn(() => trialTexture),
+        createFramebuffer: vi.fn(() => trialFramebuffer),
+        bindTexture: vi.fn((_target: number, texture: unknown) => bindings.set(GL.TEXTURE_BINDING_2D, texture)),
+        texStorage2D: vi.fn(),
+        bindFramebuffer: vi.fn((target: number, framebuffer: unknown) => {
+            if (target !== GL.READ_FRAMEBUFFER) bindings.set(GL.DRAW_FRAMEBUFFER_BINDING, framebuffer);
+            if (target !== GL.DRAW_FRAMEBUFFER) bindings.set(GL.READ_FRAMEBUFFER_BINDING, framebuffer);
+        }),
+        framebufferTexture2D: vi.fn(),
+        checkFramebufferStatus: vi.fn(() => status),
+        deleteFramebuffer: vi.fn(),
+        deleteTexture: vi.fn(),
+    };
+    return { gl, bindings, sceneTarget, readTarget, sceneTexture, trialTexture, trialFramebuffer };
+}
+
 /** What the chain asks of a renderer, recorded: its targets, clears, draws and the switches it holds for the after-output draw. */
-function renderer() {
+function renderer(webgl = context().gl) {
     const draws: { root: THREE.Object3D; layers: number; background: unknown; autoClear: boolean; shadows: boolean }[] = [];
     const gl = {
+        getContext: () => webgl,
         autoClear: true,
         shadowMap: { autoUpdate: true },
         getPixelRatio: () => 1,
@@ -56,7 +108,8 @@ async function build(options: Partial<StagePostOptions> = {}, gl: FakeRenderer =
     const addPass = vi.spyOn(EffectComposer.prototype, 'addPass');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();
-    const post = await createStagePost(gl as unknown as THREE.WebGLRenderer, scene, camera, { numbers: NUMBERS, hiddenFromAo: () => [], ...options });
+    // The renderer's context draws into half-float targets (`context()`), so the chain is built.
+    const post = (await createStagePost(gl as unknown as THREE.WebGLRenderer, scene, camera, { numbers: NUMBERS, hiddenFromAo: () => [], ...options }))!;
     const pass = gtao.mock.contexts[0] as unknown as GTAOPass & { _overrideVisibility(): void; _restoreVisibility(): void };
     const composer = addPass.mock.contexts[0] as unknown as ComposerLike;
     gtao.mockRestore();
@@ -235,5 +288,80 @@ describe('createStagePost', () => {
         post.dispose();
         expect(targets.mock.calls.length).toBeGreaterThanOrEqual(3);
         expect(materials).toHaveBeenCalled();
+    });
+});
+
+/**
+ * The chain's own gate (iOS audit A4): asked of the view's context before
+ * the half-float target is built. An older iPhone's GPU may not draw into
+ * one at all, and three would build the target anyway and draw black.
+ */
+describe('halfFloatColorBuffers', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const ask = (gl: unknown) => halfFloatColorBuffers(gl as WebGL2RenderingContext);
+
+    it('says yes to a complete RGBA16F framebuffer, with either extension', () => {
+        for (const extension of ['EXT_color_buffer_float', 'EXT_color_buffer_half_float']) {
+            const { gl, trialTexture } = context([extension]);
+            expect(ask(gl), extension).toBe(true);
+            expect(gl.texStorage2D).toHaveBeenCalledWith(GL.TEXTURE_2D, 1, GL.RGBA16F, 1, 1);
+            expect(gl.framebufferTexture2D).toHaveBeenCalledWith(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, trialTexture, 0);
+        }
+    });
+
+    it('says no, building nothing, to a GPU with neither extension', () => {
+        const { gl } = context([]);
+        expect(ask(gl)).toBe(false);
+        expect(gl.createTexture).not.toHaveBeenCalled();
+        expect(gl.createFramebuffer).not.toHaveBeenCalled();
+    });
+
+    it('says no to a framebuffer the driver calls incomplete, whatever it advertised', () => {
+        expect(ask(context(['EXT_color_buffer_float'], GL.FRAMEBUFFER_INCOMPLETE_ATTACHMENT).gl)).toBe(false);
+    });
+
+    it('leaves the context as it found it: both framebuffers and the texture bound back, the trial objects deleted', () => {
+        for (const status of [GL.FRAMEBUFFER_COMPLETE, GL.FRAMEBUFFER_INCOMPLETE_ATTACHMENT]) {
+            const { gl, bindings, sceneTarget, readTarget, sceneTexture, trialTexture, trialFramebuffer } = context(['EXT_color_buffer_float'], status);
+            ask(gl);
+            expect(bindings.get(GL.DRAW_FRAMEBUFFER_BINDING)).toBe(sceneTarget);
+            expect(bindings.get(GL.READ_FRAMEBUFFER_BINDING)).toBe(readTarget);
+            expect(bindings.get(GL.TEXTURE_BINDING_2D)).toBe(sceneTexture);
+            expect(gl.deleteFramebuffer).toHaveBeenCalledWith(trialFramebuffer);
+            expect(gl.deleteTexture).toHaveBeenCalledWith(trialTexture);
+        }
+    });
+
+    it('says no to WebGL1, a lost context and a context that throws, and binds back even then', () => {
+        const { RGBA16F: _rgba16f, ...webgl1 } = context().gl;
+        expect(ask(webgl1)).toBe(false);
+
+        const lost = context().gl;
+        lost.isContextLost.mockReturnValue(true);
+        expect(ask(lost)).toBe(false);
+        expect(lost.createTexture).not.toHaveBeenCalled();
+
+        const throwing = context();
+        throwing.gl.texStorage2D.mockImplementation(() => {
+            throw new Error('INVALID_OPERATION');
+        });
+        expect(ask(throwing.gl)).toBe(false);
+        expect(throwing.bindings.get(GL.DRAW_FRAMEBUFFER_BINDING)).toBe(throwing.sceneTarget);
+        expect(throwing.gl.deleteTexture).toHaveBeenCalledWith(throwing.trialTexture);
+    });
+
+    it('is asked first by createStagePost: no half-float targets is a null chain, with no addon loaded and nothing built', async () => {
+        const addPass = vi.spyOn(EffectComposer.prototype, 'addPass');
+        const afterScene = vi.fn();
+        const post = await createStagePost(renderer(context([]).gl) as unknown as THREE.WebGLRenderer, new THREE.Scene(), new THREE.PerspectiveCamera(), {
+            numbers: NUMBERS,
+            hiddenFromAo: () => [],
+            afterScene,
+        });
+        expect(post).toBeNull();
+        expect(addPass).not.toHaveBeenCalled();
+        // The view's own pass (the camp's mist, with its own addon) is never asked for either.
+        expect(afterScene).not.toHaveBeenCalled();
     });
 });
