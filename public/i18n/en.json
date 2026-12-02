@@ -7295,6 +7295,7 @@
                 "retrySignOut": "Try again",
                 "guest": "Guest",
                 "guestNumber": "Sign in to get your player name and number, the one other players see.",
+                "keepSaveIos": "On iPhone and iPad, Safari can clear a save after 7 days without a visit. Signing in, or adding the game to your Home Screen, keeps it safe.",
                 "timePlayed": "Time played: {{hours}} h {{minutes}} min",
                 "timePlayedMinutes": "Time played: {{minutes}} min"
             },

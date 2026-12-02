@@ -102,7 +102,7 @@ every API below. They differ from iOS only where a row says so.
 | F5 | The tileset's HEAD probe and atlas batch have no bound, and a failed tileset throws out of `buildDungeon` | a degraded link at a floor change | blocks play | ticket T1 |
 | F6 | Front-door gesture gate: an awaited `play()` that never settles keeps "press anything" up for good | a film stream that stalls after `canplay` | blocks play (stall only) | ticket T2 |
 | A1 | The 3D chunk (three.js core) uses class static blocks; iOS 16.0–16.3 cannot parse it | iOS 16.0–16.3 | degrades (every 3D view falls back to 2D) | ticket T3 |
-| A2 | Nothing asks for persistent storage; Add to Home Screen opens a Safari tab, so a guest's save is deleted after 7 days of Safari use without a visit | iOS Safari guests (not signed in) | degrades (save lost) | tickets T4, T5 |
+| A2 | Nothing asks for persistent storage; Add to Home Screen opens a Safari tab, so a guest's save is deleted after 7 days of Safari use without a visit | iOS Safari guests (not signed in) | degrades (save lost) | **fixed** (T4, T5, ticket 5293) |
 | A3 | Music's gesture retry listens to `pointerdown`/`keydown` only, and re-parks a track that failed to decode or load | iPhones (device check); any track whose file fails | degrades (silence, refetch per tap) | ticket T6 |
 | A4 | The 3D post chain renders to a half-float MSAA target without checking that the GPU can | 3D camp and room with AO or bloom on (device check) | degrades (black view, then 2D) | ticket T7 |
 | Ogg | 307 battle sound keys (the kitchen's 10 among them), 3 fanfares, the quiz music were Ogg only | iOS 16 through 18.3 | degrades (silent) | fixed by #2122, files uploaded (#2125); MP3 only since 2026-12-02 |
@@ -273,6 +273,28 @@ The scan of the e2e build found:
   eviction. Whether a granted `persist()` also lifts the ITP 7-day rule in a
   Safari tab is **device check**: T5 records `persisted()` in the device
   report, so it is measured, not assumed.
+- **Done (ticket 5293):**
+  - T4: `site.webmanifest` has `display: standalone`, `start_url`, `scope`
+    and `id` (all `/`), and `index.html` has `apple-mobile-web-app-capable`
+    (with `mobile-web-app-capable` and the Home Screen title). The status bar
+    is `black`, so the page starts below it as in a Safari tab: the portrait
+    canvas strip and the band sheet keep their geometry, and the insets the
+    overlays already read stay what they were. Sign-in returns to a path of
+    this origin, inside the scope, so it comes back into the app window.
+    `src/home-screen-app.spec.ts` pins it.
+  - T5: `StoragePersistenceService` calls `navigator.storage.persist()` once
+    a page load, after the first save (the first profile with a finished
+    quiz), unless `persisted()` already says yes. The device report carries
+    `persisted()` as `persist=1|0`. api-time skips a key it does not read,
+    so it is stored from the day api-time reads it.
+  - A guest on iOS or iPadOS in a browser tab sees one line under Settings →
+    Account's "saved on this device only": signing in or adding the game to
+    the Home Screen keeps the save (`story.settings.account.keepSaveIos`,
+    en/es/ja; `HOME_SCREEN_SAVE_HINT`).
+  - Still **device check**: the Home Screen app's status bar and safe areas
+    on a notched iPhone, Google's sign-in button (a popup) inside the
+    standalone window, and `persisted()` in a tab and from the icon
+    (section 6, item 5).
 
 ### Web Audio unlock on first touch (finding A3)
 

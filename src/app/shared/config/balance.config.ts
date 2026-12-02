@@ -1530,7 +1530,8 @@ export const BALANCE = {
         /**
          * The report waits this long at most for `navigator.userAgentData`'s
          * platform version (asked at boot, normally answered long before),
-         * then goes without it.
+         * then goes without it. `navigator.storage.persisted()`, read at the
+         * report, has the same bound.
          */
         platformVersionWaitMs: 500,
     },

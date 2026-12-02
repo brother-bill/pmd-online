@@ -4745,6 +4745,7 @@
                 "retrySignOut": "もう一度試す",
                 "guest": "ゲスト",
                 "guestNumber": "ログインすると、ほかのプレイヤーに表示される プレイヤー名と番号が もらえます。",
+                "keepSaveIos": "iPhone と iPad の Safari は、7日間 訪れなかった サイトの 進行状況を 消すことが あります。ログインするか、ゲームを ホーム画面に 追加すると、進行状況が 守られます。",
                 "timePlayed": "プレイ時間: {{hours}}時間{{minutes}}分",
                 "timePlayedMinutes": "プレイ時間: {{minutes}}分"
             },
