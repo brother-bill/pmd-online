@@ -22,6 +22,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { TranslationPack } from '@singularity/pmd-contracts';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
+import { QUIZ_LENGTHS } from './features/story/scenes/personality-quiz/quiz-sitting';
 import { STORY_MARKS, parseStoryMarkup, storyMarkupCounts, storyMarkupProblems } from './features/story/ui/dialog/story-text-dialog/story-markup';
 import { KITCHEN_KEYS } from './features/restaurant/scenes/input/kitchen-bindings';
 import type { StationTag } from './features/restaurant/scenes/stations/station-tags';
@@ -383,6 +384,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // ── the front door ──
     'natures.*': one(Object.keys(QUIZ_CONFIG.nature_to_pokemon)),
     'personality_quiz.questions.*': { open: SUBTREE_READS['personality_quiz.questions'] },
+    // The length choice before the first question (quiz-sitting.ts).
+    'personality_quiz.modes.*': one(QUIZ_LENGTHS),
+    'personality_quiz.modes.*_line': one(QUIZ_LENGTHS),
     'species.*': {
         open: '`speciesName()` shows the species as written when the pack has no row — the pack translates the names it has',
     },

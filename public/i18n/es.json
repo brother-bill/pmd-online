@@ -9348,10 +9348,11 @@
     },
     "personality_quiz": {
         "modes": {
-            "normal": "Test normal",
-            "normal_count": "10 preguntas",
-            "full": "Test completo",
-            "full_count": "64 preguntas"
+            "prompt": "¿Qué test prefieres?",
+            "standard": "Normal (10 preguntas)",
+            "standard_line": "El test de siempre, rápido de responder.",
+            "long": "Largo (25 preguntas)",
+            "long_line": "Más preguntas, para un resultado más firme."
         },
         "nature_descriptions": {
             "Hardy": "Parece que tu naturaleza es... ¡Fuerte!-¡Tienes muchísima determinación! No te quejas ni te lamentas, y nunca necesitas ayuda con nada. Además, tienes un gran sentido de la responsabilidad. Avanzas hacia tus metas con constancia y sin reclamar la atención de nadie por el camino. Tu espíritu incansable es lo único que necesitas para llegar hasta ellas. Pero ¡cuidado! Si trabajas demasiado tiempo por tu cuenta, podrías agotarte. Recuerda que a veces necesitas la ayuda de tus amigos. Así que una persona fuerte y decidida como tú...",

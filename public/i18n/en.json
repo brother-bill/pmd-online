@@ -612,10 +612,11 @@
     },
     "personality_quiz": {
         "modes": {
-            "normal": "Normal Quiz",
-            "normal_count": "10 questions",
-            "full": "Full Quiz",
-            "full_count": "64 questions"
+            "prompt": "How long a quiz would you like?",
+            "standard": "Standard (10 questions)",
+            "standard_line": "The usual quiz, quick to answer.",
+            "long": "Long (25 questions)",
+            "long_line": "More questions, for a more settled result."
         },
         "nature_descriptions": {
             "Hardy": "You seem to be... The Hardy Type!-You're so determined! You don't whine or feel sorry for yourself, and you never need help with anything. You also have a strong sense of responsibility. You work toward your goals steadily and never require attention along the way. Your resilient spirit is the only thing you need to guide you toward your goals. But be careful! You risk wearing yourself out if you work too long all on your own! You should recognize that sometimes you need help from friends. So, a hardy, determined type like you...",

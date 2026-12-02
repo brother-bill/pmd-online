@@ -77,6 +77,17 @@ import type { Page, Route } from '@playwright/test';
  * up on it, then holds the late load's request unanswered while Play and an
  * answer are pressed: both must do their job and nothing may be reported.
  * The held request is then let through and the quiz still advances.
+ *
+ * ## Standard or Long (owner 2026-12-02)
+ *
+ * The quiz opens on a choice of length, in the same answer menu: Standard
+ * (10 questions, the quiz as it was) holds the cursor and the focus, and Long
+ * asks 25. The first test takes Standard with Enter and counts ten
+ * questions; its screenshot of the choice is `quiz-length-choice.png` in the
+ * test's output folder. The third takes Long with the arrow key, reloads
+ * after one answer, and Play comes back to a Long quiz with no second
+ * choice: 25 questions. The rules themselves (Standard identical to the old
+ * code, no repeats, every nature reachable) are `quiz-sitting.spec.ts`'s.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -90,6 +101,55 @@ const PHONE = { label: '360x780 portrait', width: 360, height: 780 } as const;
 const IPAD = { label: '768x1024 iPad portrait', width: 768, height: 1024 } as const;
 
 const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
+
+/** The quiz's answer rows: the length choice's two, then each question's. */
+function quizOptions(page: Page) {
+    return page.locator('app-personality-quiz-overlay [role="option"]');
+}
+
+/** The box under the rows: the choice's prompt, then each question. */
+function quizText(page: Page) {
+    return page.locator('app-personality-quiz-overlay .menu-overlay-description');
+}
+
+/** The length choice is up: Standard then Long, Standard holding the focus. */
+async function expectLengthChoice(page: Page): Promise<void> {
+    const options = quizOptions(page);
+    await expect(options).toHaveCount(2, { timeout: 30_000 });
+    await expect(options.nth(0)).toHaveText(/standard \(10 questions\)/i);
+    await expect(options.nth(1)).toHaveText(/long \(25 questions\)/i);
+    await expect(options.nth(0)).toBeFocused();
+    await expect(quizText(page)).toContainText(/how long a quiz/i);
+    await expect(quizText(page)).toContainText(/the usual quiz/i);
+}
+
+/**
+ * Answer the first option of every question until the quiz completes, and
+ * return how many questions were asked. Waits on the question itself, not
+ * the answer label: different questions can share a first answer ("Yes.").
+ */
+async function answerToTheEnd(page: Page): Promise<number> {
+    const firstOption = page.locator('app-personality-quiz-overlay button').first();
+    const question = quizText(page);
+    let asked = 0;
+    for (let i = 0; i < 40; i++) {
+        if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) break;
+        const before = await question.textContent().catch(() => null);
+        if (await firstOption.click({ timeout: 2000 }).then(() => true, () => false)) asked++;
+        await expect
+            .poll(
+                async () =>
+                    (await question.textContent().catch(() => null)) !== before ||
+                    (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())),
+                { timeout: 5_000 },
+            )
+            .toBeTruthy();
+    }
+    await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
+        timeout: 15_000,
+    });
+    return asked;
+}
 
 interface Box { x: number; y: number; width: number; height: number; right: number; bottom: number }
 
@@ -279,36 +339,21 @@ test.describe('personality quiz through the real scenes', () => {
                 timeout: 30_000,
             });
 
+            // The length choice comes first, Standard preselected; Enter
+            // takes it, from the keyboard focus the menu opened with.
+            await expectLengthChoice(page);
+            await page.screenshot({ path: test.info().outputPath('quiz-length-choice.png') });
+            const choice = await quizText(page).textContent();
+            await page.keyboard.press('Enter');
+            await expect(quizText(page)).not.toHaveText(choice ?? '');
+
             // The first question, at the phone and the iPad, then back here
             await expectDockFitsEverywhere(page);
 
             // Answer the questions through the real DOM menu: always pick the
-            // first option. The quiz picks 10 random questions; after the last
-            // answer the scene computes the nature and completes the quiz.
-            const firstOption = page.locator('app-personality-quiz-overlay button').first();
-            const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
-            for (let i = 0; i < 30; i++) {
-                if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
-                    break;
-                }
-                // Different questions can have the same first answer ("Yes.").
-                // Wait for the question itself, not the answer label, to advance.
-                const asked = await question.textContent().catch(() => null);
-                await firstOption.click({ timeout: 2000 }).catch(() => undefined);
-                await expect
-                    .poll(
-                        async () =>
-                            (await question.textContent().catch(() => null)) !== asked ||
-                            (await page.evaluate(() =>
-                                (window as any).__pmdTestApi.isQuizCompleted(),
-                            )),
-                        { timeout: 5_000 },
-                    )
-                    .toBeTruthy();
-            }
-            await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
-                timeout: 15_000,
-            });
+            // first option. Standard asks 10; after the last answer the scene
+            // computes the nature and completes the quiz.
+            expect(await answerToTheEnd(page)).toBe(10);
 
             // The starter reveal (nature, species, then the line saying the
             // quiz can be retaken at the tent: 3 lines) plays first. Advance
@@ -442,6 +487,9 @@ test.describe('personality quiz through the real scenes', () => {
                     () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
                     { timeout: 30_000 },
                 );
+                // Standard, by click: that press has no blip either.
+                await expectLengthChoice(page);
+                await quizOptions(page).first().click();
                 // The blip's late load is out, and the link is sitting on it.
                 await expect.poll(() => held.length, { message: 'no late load of Confirm.mp3' }).toBeGreaterThan(0);
 
@@ -470,6 +518,50 @@ test.describe('personality quiz through the real scenes', () => {
             mode = 'pass';
             for (const route of held.splice(0)) await route.fallback().catch(() => undefined);
             await page.unroute(isConfirmBlip, onBlip);
+        }
+    });
+    test('Long asks 25, and a reload mid-quiz comes back to a Long quiz', async ({ game }) => {
+        await game.skipWithoutAssets();
+        try {
+            await game.freshSave(async page => {
+                const toQuiz = async () => {
+                    await page.getByRole('option', { name: /^play$/i }).click();
+                    await page.waitForFunction(
+                        () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+                        { timeout: 30_000 },
+                    );
+                };
+                await toQuiz();
+                await expectLengthChoice(page);
+
+                // Long, the way a keyboard or a pad reaches it: one step down.
+                await page.keyboard.press('ArrowDown');
+                await expect(quizOptions(page).nth(1)).toBeFocused();
+                await expect(quizText(page)).toContainText(/more settled result/i);
+                const choice = await quizText(page).textContent();
+                await page.keyboard.press('Enter');
+                await expect(quizText(page)).not.toHaveText(choice ?? '');
+
+                // One answer, then the tab reloads in the middle of the quiz.
+                const first = await quizText(page).textContent();
+                await page.locator('app-personality-quiz-overlay button').first().click();
+                await expect(quizText(page)).not.toHaveText(first ?? '');
+                await openApp(page);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(false);
+
+                // Play goes straight back into a Long quiz: no second choice,
+                // and 25 questions from the top.
+                await toQuiz();
+                await expect(quizText(page)).not.toContainText(/how long a quiz/i, { timeout: 30_000 });
+                expect(await answerToTheEnd(page)).toBe(25);
+                expect(
+                    await page.evaluate(() => sessionStorage.getItem('pmd-quiz-length-in-progress')),
+                    'the finished quiz still claims a length in progress',
+                ).toBeNull();
+            });
+        } finally {
+            // Never leave a length in progress for the next test's quiz.
+            await game.page.evaluate(() => sessionStorage.removeItem('pmd-quiz-length-in-progress'));
         }
     });
 });
