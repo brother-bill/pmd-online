@@ -8773,6 +8773,7 @@
         "story.party.status.report.protocol.tcp": ["2e9430507b92dee1","2e9430507b92dee1"],
         "story.party.status.report.protocol.udp": ["dc4030f9688d6e67","dc4030f9688d6e67"],
         "story.party.status.report.proxy-note": ["3a21b72ed65890b6","3a21b72ed65890b6"],
+        "story.party.status.report.queued-ping": ["7aa1ed150ec8df79","7aa1ed150ec8df79"],
         "story.party.status.report.relay": ["0140a462cae32db2","0140a462cae32db2"],
         "story.party.status.report.relay-protocol.tcp": ["2e9430507b92dee1","2e9430507b92dee1"],
         "story.party.status.report.relay-protocol.tls": ["d1c18ec0b1092683","d1c18ec0b1092683"],

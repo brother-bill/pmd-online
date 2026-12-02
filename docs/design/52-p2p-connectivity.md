@@ -742,3 +742,57 @@ endpoint answers.
   the real layout first and keep to the narrowest equivalent. The status,
   quota, relay-range and TLS statements in the header, §2.2, §2.3 and §2.6
   were checked against the deployment on 2026-10-04 and 2026-10-07.
+
+## §7 Two home networks on a TCP relay (2026-12-02, ticket 5337 follow-up)
+
+A pair on two home networks in Germany, no VPN, ended on our relay over TCP
+on one side and a server-reflexive UDP candidate on the other (ICE round
+trip 44–45 ms), with 40 s answers in signaling and constant reconnects. A
+pair on ONE network ended relay↔relay. What the code did, and what changed:
+
+- **Route choice.** api-time hands out `turn:…:3478?transport=udp`, then
+  `?transport=tcp` (`PMD_TURN_URLS`, §2.4); `turns:` stays off until phase B.
+  `iceTransportPolicy` is `all`, and Trystero adds four Google/Cloudflare
+  STUN servers in front, so IPv6 host and srflx candidates are gathered
+  wherever the device has IPv6. A host candidate goes out as an mDNS name,
+  which a peer on another network cannot resolve, so the direct IPv6 route a
+  DS-Lite home needs is its IPv6 srflx candidate. The fixed 2 s gather cap
+  could send a description before its UDP relay or IPv6 srflx existed; the
+  far page then had only TCP to pair with. The cap is now adaptive
+  (`boundIceGathering`): at 2 s only with a complete set (a srflx, a UDP
+  relay when UDP TURN is configured, an IPv6 srflx once IPv6 was seen), from
+  `partyIceGatherExtendedCapMs` (5 s) with anything routable, 10 s at most.
+  `ice-gather` now says how each relay reached TURN
+  (`relay:2 (udp:1 tcp:1)`), and `ice-route` names the pair
+  (`relayed tcp relay↔srflx`).
+- **coturn and IPv6.** §2.2's smoke checks reached coturn over IPv6, and
+  relay allocations are IPv4 (`relay-ip`), which a DS-Lite client reaches
+  through its carrier's NAT. Whether `turn.pmd-online.com` has an AAAA
+  record, and whether the live listener binds IPv6, is a deployment question
+  this repository cannot read; it is filed for the owner.
+- **A better route later** (`peer-link-upkeep.ts`). Trystero 0.26 drops
+  every offer and answer once its data channel is open, and every signal
+  from a live peer, so an ICE restart cannot go through signaling. The side
+  that offered the connection restarts once, `partyIceRestartAfterMs` (20 s)
+  into a link that is still relayed, and sends the restart's offer and
+  answer over a negotiated channel on the link itself. The old pair carries
+  the party until a new one is nominated; an unanswered restart is rolled
+  back after `partyIceRestartTimeoutMs`. Each step is an `ice-restart` entry.
+- **40 s answers.** The answerer's own work is bounded at 10 s. Trystero
+  re-sends an offer on a relay twice (2 s, ~4.8 s) and then drops it there
+  until the next announcement, which Nostr sends every 60 s after the first
+  ~7 s, and a side holding an unanswered answering slot (23.3 s) ignores new
+  offers from that peer. One lost exchange therefore costs up to a minute.
+  `signaling-clock.ts` now writes a `signal` entry per exchange: the offer to
+  its answer, the relay that carried it, and whether the answering tab was
+  hidden. A hidden tab with no live link no longer takes the relay-reconnect
+  lock (§3.2), and one whose last link drops while hidden lets it go, so its
+  sockets come back in the background and a teammate's offer reaches it.
+- **The rejoin window** no longer closes on a pairing in progress (an offer
+  inside Trystero's 57 s TTL, an exchange answered within 23 s, a connection
+  still checking): it is extended 15 s at a time, to 90 s at most.
+- **The game ping** rides a negotiated, unordered channel of its own and is
+  echoed from that channel's handler, so it no longer waits behind
+  snapshots on Trystero's one ordered channel. The ping through that channel
+  stays in the diagnostics as "behind queued game traffic", beside the ICE
+  round trip.

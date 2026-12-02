@@ -123,6 +123,8 @@ export class PartyRejoinService {
     private followWaiters: (() => void)[] = [];
 
     private windowTimer: ReturnType<typeof setTimeout> | null = null;
+    /** When the current window opened: the hard cap (`partyRejoinWindowCapMs`) runs from here. */
+    private windowOpenedAt: number | null = null;
     private whereWaitTimer: ReturnType<typeof setTimeout> | null = null;
     private whereResendTimer: ReturnType<typeof setInterval> | null = null;
     private attempted = false;
@@ -354,10 +356,14 @@ export class PartyRejoinService {
         const cycle = ++this.cycle;
         this.activeSessionEpoch = this.session.connectionEpoch();
         this.clearWindow();
+        this.windowOpenedAt = Date.now();
         this.windowTimer = setTimeout(
             () => this.windowClosed(remembered, cycle),
             BALANCE.partyRejoinWindowMs,
         );
+        // A hidden tab that just lost its link is the one a teammate's
+        // offer has to reach now (`visibilityChanged`).
+        this.releaseRelayLockWhileHidden('link lost');
     }
 
     /** Open ONE room for the remembered code and wait for somebody in it. */
@@ -392,6 +398,7 @@ export class PartyRejoinService {
             this.settle('rejoined');
             return;
         }
+        this.windowOpenedAt = Date.now();
         this.windowTimer = setTimeout(
             () => this.windowClosed(remembered, cycle),
             BALANCE.partyRejoinWindowMs,
@@ -413,6 +420,19 @@ export class PartyRejoinService {
         }
         if (this.session.hasLivePeers()) {
             this.settle('rejoined');
+            return;
+        }
+        // A pairing still under way is never left a few seconds from done
+        // (ticket 5337 follow-up: answers took 40 s in signaling, and the
+        // 45 s window closed on each one just before it connected, which
+        // forced one more reconnect). Extended a step at a time while it
+        // progresses, and never past the hard cap from the window's start.
+        const openFor = Date.now() - (this.windowOpenedAt ?? Date.now());
+        const left = BALANCE.partyRejoinWindowCapMs - openFor;
+        if (left > 0 && this.eventLog.pairingInProgress()) {
+            const step = Math.min(BALANCE.partyRejoinExtendMs, left);
+            this.eventLog.rejoin(`extend ${Math.round(step / 1000)}s (pairing in progress, open ${Math.round(openFor / 1000)}s)`);
+            this.windowTimer = setTimeout(() => this.windowClosed(remembered, cycle), step);
             return;
         }
         this.activeSessionEpoch = null;
@@ -637,7 +657,11 @@ export class PartyRejoinService {
      *
      * The cost, accepted for the backgrounded-iPhone case (owner, 2026-09-30):
      * a hidden DESKTOP tab whose relay socket drops cannot be found by a
-     * teammate's reload until it is brought back. Every take and release is a
+     * teammate's reload until it is brought back. Since 2026-12-02 that cost
+     * is paid only while a link is live: a page hidden with no live link
+     * does not take the lock, and one whose last link goes while hidden lets
+     * it go (`releaseRelayLockWhileHidden`), because then a teammate's offer
+     * is exactly what the page is waiting for. Every take and release is a
      * `relay-lock` entry in the multiplayer event log, with the socket counts,
      * so a report shows when that happened.
      */
@@ -646,6 +670,13 @@ export class PartyRejoinService {
         this.eventLog.relaySockets(this.relaySockets);
         if (this.document.visibilityState === 'hidden') {
             if (this.holdingRelayLock || !this.session.isActive()) return;
+            // No live link: somebody may be trying to reach this tab now (a
+            // teammate's reload, a dropped link), and a socket parked by the
+            // lock cannot carry their offer until the player comes back.
+            if (!this.session.hasLivePeers()) {
+                this.eventLog.system('party', 'relay-lock', { detail: `not taken (no live links) ${this.relayCounts()}` });
+                return;
+            }
             this.holdingRelayLock = true;
             this.relayReconnect.pause();
             this.eventLog.system('party', 'relay-lock', { detail: `pause ${this.relayCounts()}` });
@@ -659,6 +690,21 @@ export class PartyRejoinService {
         }
         const links = this.session.hasLivePeers() ? 'links live' : 'no live links';
         this.eventLog.system('party', 'relay-lock', { detail: `resume ${this.relayCounts()} ${links}` });
+        this.relayReconnect.resume();
+    }
+
+    /**
+     * The party's last link went while the page is hidden: let go of the
+     * relay lock, so a socket that closed in the background reconnects on
+     * its own backoff and the teammate's offer can reach this tab before
+     * the player brings it back (ticket 5337 follow-up: the answering side
+     * should answer while hidden). Taken again on the next hide with links.
+     */
+    private releaseRelayLockWhileHidden(why: string): void {
+        if (!this.holdingRelayLock || this.document.visibilityState !== 'hidden') return;
+        this.holdingRelayLock = false;
+        if (this.document.defaultView?.navigator.onLine === false) return;
+        this.eventLog.system('party', 'relay-lock', { detail: `resume hidden (${why}) ${this.relayCounts()}` });
         this.relayReconnect.resume();
     }
 

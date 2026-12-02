@@ -60,6 +60,23 @@ describe('party connection report formatting', () => {
         expect(report).toContain('Loss proxy (ICE consent checks): 13 of 14 replies received; this is not packet loss.');
     });
 
+    it('puts the queued ping beside the probe’s game ping, and only when the probe gave it (ticket 5337 follow-up)', () => {
+        const members = [{ peerId: 'TRANSPORT_PEER_ID_SECRET', name: 'Ash', species: 'Eevee' }];
+        const probed = formatConnectionReport(
+            diagnostics({ peers: [{ ...diagnostics().peers[0], pingRttMs: 44, queuedPingRttMs: 385, pingPath: 'probe' }] }),
+            members,
+            t,
+        );
+        expect(probed).toContain('Game ping round trip: 44 ms');
+        expect(probed).toContain('Game ping behind queued game traffic: 385 ms');
+        const queuedOnly = formatConnectionReport(
+            diagnostics({ peers: [{ ...diagnostics().peers[0], queuedPingRttMs: 64, pingPath: 'channel' }] }),
+            members,
+            t,
+        );
+        expect(queuedOnly).not.toContain('behind queued game traffic');
+    });
+
     it('omits relay URLs, transport IDs, absent or departed peers, and flattens control characters in names', () => {
         const report = formatConnectionReport(
             diagnostics({

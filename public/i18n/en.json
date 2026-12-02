@@ -7086,6 +7086,7 @@
                     "ice-rtt-unavailable": "ICE RTT unavailable (the browser did not report the selected-pair round trip).",
                     "game-ping": "Game ping round trip: {{ms}} ms",
                     "game-ping-unavailable": "Game ping RTT unavailable (no recent game-ping response was measured).",
+                    "queued-ping": "Game ping behind queued game traffic: {{ms}} ms",
                     "jitter": "Jitter proxy (game-ping variation): {{ms}} ms across {{samples}} samples",
                     "jitter-unavailable": "Jitter proxy unavailable (at least two game-ping samples are needed).",
                     "loss": "Loss proxy (ICE consent checks): {{answered}} of {{sent}} replies received; this is not packet loss.",
