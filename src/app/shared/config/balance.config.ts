@@ -1034,6 +1034,16 @@ export const BALANCE = {
     crashReportMaxDistinctPerSession: 20,
 
     /**
+     * The share of devices whose daily count of errors dropped as not the
+     * game's (a browser extension, an injected script: `foreign-reports.ts`)
+     * is sent, as one "filtered N foreign reports" event. Enough that a filter
+     * swallowing a real fault shows up in its sample messages, few enough that
+     * an extension on every player's browser stays a handful of events a day.
+     * The event carries the rate, so its count scales back up. Not balance.
+     */
+    crashReportForeignSummarySampleRate: 0.2,
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
