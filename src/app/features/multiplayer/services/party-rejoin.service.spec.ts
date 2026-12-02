@@ -150,6 +150,50 @@ describe('PartyRejoinService', () => {
         vi.useRealTimers();
     });
 
+    describe('a link lost in play takes the rejoin path (Sentry 2026-12-02)', () => {
+        const lose = (cause: 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled' | 'graceful', peersLeft = 0): void => {
+            (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
+            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number }) => void })
+                .onLinkLost({ cause, peersLeft });
+            TestBed.tick();
+        };
+
+        beforeEach(() => {
+            session.joinParty('QK7PW3');
+            session.peerAppears();
+        });
+
+        it('holds the room it is in, without leaving or rejoining, and settles when the teammate is back', async () => {
+            const leaves = session.leaves;
+            lose('ice-disconnected');
+            expect(rejoin.status()).toBe('rejoining');
+            expect(rejoin.lostLink()).toBe(true);
+            expect(rejoin.code()).toBe('QK7PW3');
+            expect(session.leaves).toBe(leaves);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 1_000);
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+        });
+
+        it('ends empty with Try again when nobody comes back in the window, the code kept', async () => {
+            lose('unbound');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('empty');
+            expect(session.isActive()).toBe(false);
+            expect(recallParty()?.code).toBe('QK7PW3');
+            expect(rejoin.canTryAgain()).toBe(true);
+            rejoin.tryAgain();
+            await Promise.resolve();
+            expect(rejoin.lostLink()).toBe(false);
+            expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
+        });
+
+        it('leaves the party alone when teammates are still linked', () => {
+            lose('ice-failed', 1);
+            expect(rejoin.status()).toBe('idle');
+        });
+    });
+
     describe('trying the remembered room — one window', () => {
         it('does nothing at all when no party was remembered', () => {
             rejoin.attemptRejoin();
