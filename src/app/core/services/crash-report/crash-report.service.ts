@@ -10,7 +10,7 @@ import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene
 import { isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError } from '../app-update/app-update.service';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
-import { SaveDatabaseDeletedService, isSaveStorageDeletedError } from '../database/save-database-deleted';
+import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
 // the dedupe and session bound, feedback) is ngx-utils' `CrashReportService`,
@@ -178,6 +178,13 @@ export class CrashReportService extends SharedCrashReportService {
             // Deleted under an open save: that save is closed (#3123).
             console.error('[crash-report] (save database deleted)', { where }, error);
             this.reportSaveClosed('write', { at: where, change: 'delete' });
+            return true;
+        }
+        if (this.closedSave.isClosed() && isIndexedDbError(error)) {
+            // Every request in flight when the save closed fails with it (the
+            // aborts a site-data clear leaves after an open that had already
+            // finished): already reported, as the closed save.
+            console.error('[crash-report] (save database closed: an IndexedDB error after it)', { where }, error);
             return true;
         }
         if (!isDatabaseClosedError(error)) return false;

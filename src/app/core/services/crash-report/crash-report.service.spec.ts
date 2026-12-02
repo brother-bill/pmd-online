@@ -257,6 +257,30 @@ describe('CrashReportService (pmd-online)', () => {
         expect(exception).toHaveBeenCalledOnce();
     });
 
+    it('once the save is closed, the IndexedDB errors its close leaves are not sent either (a clear after the open)', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const deleted = TestBed.inject(SaveDatabaseDeletedService);
+        deleted.beginOpen();
+        deleted.endOpen('open');
+        const exception = vi.spyOn(reports, 'captureException');
+        const degradation = vi.spyOn(reports, 'captureDegradation');
+
+        // What a site-data clear leaves when the open had already finished:
+        // Dexie hears the close first, then the aborted requests reject.
+        reports.reportSaveClosed('close', { collection: 'quizAnswers' });
+        reports.captureUnhandled(abortedRequest());
+        reports.reportRejection('save/profile')(abortedRequest());
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(degradation).toHaveBeenCalledOnce();
+        expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, expect.objectContaining({ via: 'close' }));
+        // Anything else is still a fault.
+        reports.captureUnhandled(new TypeError('x is undefined'));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
     it('an IndexedDB error with no deletion known is still sent', () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const reports = withLoader(deferredLoader().load);
