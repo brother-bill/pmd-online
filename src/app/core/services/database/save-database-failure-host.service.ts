@@ -22,10 +22,12 @@ import { SaveDatabaseFailureDialogComponent } from '../../../shared/components/d
  * that could not open either) and reports that one itself.
  *
  * It also puts the save CLOSING under a running tab on screen
- * (`SaveDatabaseClosedService`, #3123): one prompt, saying from what time
- * progress was not kept, whose only answer is Reload. Nothing can be flushed
- * first: the server save is built by reading the same closed database, so
- * the honest thing is to say so and reload, which reopens it. It cannot be
+ * (`SaveDatabaseClosedService`, #3123), once it is closed for good: one
+ * prompt, saying from what time progress was not kept, whose only answer is
+ * Reload. A close the tab is reopening from (the browser's, PMD-ONLINE-G)
+ * shows nothing unless that reopen fails. Nothing can be flushed first: the
+ * server save is built by reading the same closed database, so the honest
+ * thing is to say so and reload, which reopens it. It cannot be
  * dismissed (no X, B and Escape do nothing): playing on behind it would only
  * be more progress lost, which is how PMD-ONLINE-5 and -8 went unnoticed.
  */
@@ -55,7 +57,9 @@ export class SaveDatabaseFailureHostService {
         );
         effect(
             () => {
-                const closedAt = this.closedSave.closedAt();
+                // Only closed for good: a save the tab is reopening
+                // (`state() === 'reopening'`) asks the player nothing.
+                const closedAt = this.closedSave.state() === 'closed' ? this.closedSave.closedAt() : null;
                 if (closedAt === null || this.askedToReload || this.showing) return;
                 this.askedToReload = true;
                 void this.askToReload(closedAt);

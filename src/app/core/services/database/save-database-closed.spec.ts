@@ -78,7 +78,7 @@ describe('save database closed under the tab', () => {
      * into `watchSaveConnection`. `reached` counts the writes that got to
      * the storage at all.
      */
-    function closableSaveStorage(isClosed: () => boolean, onClosed: (via: SaveClosedVia, detail: SaveClosedDetail) => void) {
+    function closableSaveStorage(writable: () => boolean | Promise<boolean>, onClosed: (via: SaveClosedVia, detail: SaveClosedDetail) => void) {
         const base = saveTestStorage();
         const closeListeners: (() => void)[] = [];
         const state = { reached: 0, closedUnder: false };
@@ -100,7 +100,7 @@ describe('save database closed under the tab', () => {
             },
         };
         return {
-            storage: closedSaveGuard(dexieLike, isClosed),
+            storage: closedSaveGuard(dexieLike, writable),
             state,
             closeUnder(silently = false) {
                 state.closedUnder = true;
@@ -132,6 +132,8 @@ describe('save database closed under the tab', () => {
         expect(isDatabaseClosedError(closedError())).toBe(true);
         expect(isDatabaseClosedError(new SaveNotWrittenError())).toBe(true);
         expect(isDatabaseClosedError(new Error('RxStorageInstanceDexie is closed pmd_online_db-pmdProfile'))).toBe(true);
+        expect(isDatabaseClosedError({ name: 'BulkError', failures: [closedError()] })).toBe(true);
+        expect(isDatabaseClosedError({ name: 'BulkError', failures: [new Error('QuotaExceededError')] })).toBe(false);
         expect(isDatabaseClosedError(new Error('QuotaExceededError'))).toBe(false);
         expect(isDatabaseClosedError('Database has been closed')).toBe(false);
     });
@@ -141,7 +143,7 @@ describe('save database closed under the tab', () => {
         let answer!: (reload: boolean) => void;
         confirm.mockImplementation(() => new Promise(resolve => (answer = resolve)));
         host.installHost();
-        const save = closableSaveStorage(() => closed.isClosed(), (via, detail) => reports.reportSaveClosed(via, detail));
+        const save = closableSaveStorage(() => closed.writable(), (via, detail) => reports.reportSaveClosed(via, detail));
         const { db, notes } = await openNotes(save.storage);
 
         await notes.insert({ id: 'before', text: 'kept' });
@@ -184,7 +186,7 @@ describe('save database closed under the tab', () => {
         const { host, closed, reports, errors, degradations, confirm } = make();
         confirm.mockResolvedValue(true);
         host.installHost();
-        const save = closableSaveStorage(() => closed.isClosed(), (via, detail) => reports.reportSaveClosed(via, detail));
+        const save = closableSaveStorage(() => closed.writable(), (via, detail) => reports.reportSaveClosed(via, detail));
         const { db, notes } = await openNotes(save.storage);
 
         save.closeUnder(true);
