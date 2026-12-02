@@ -1075,8 +1075,20 @@ export class DungeonPlayer {
         }
     }
 
-    /** Expanding teleport ring at take-off and landing (update-driven). */
+    /**
+     * Expanding teleport ring at take-off and landing (update-driven).
+     *
+     * The frame listener ends with the RING, however the ring goes. A scene
+     * that shuts down inside the ring's 350ms destroys it with the rest of
+     * its display list, but `scene.events` outlives the visit, so the
+     * listener used to stay. On the scene's next run it called `setRadius`
+     * on a destroyed circle, whose geometry is null, and the throw inside
+     * Phaser's frame step stopped the game loop for good: a party guest
+     * following the next runStart froze in the square with the dungeon's
+     * HUD up (e2e `boss-scene-party`, 2026-12-02).
+     */
     private spawnWarpRing(x: number, y: number): void {
+        const events = this.scene.events;
         const ring = this.scene.add
             .circle(x, y, 4)
             .setStrokeStyle(2, 0x80d8ff, 1)
@@ -1087,12 +1099,10 @@ export class DungeonPlayer {
             const t = Math.min(1, elapsed / 350);
             ring.setRadius(4 + (this.TILE_SIZE - 4) * t);
             ring.setAlpha(1 - t);
-            if (t >= 1) {
-                this.scene.events.off('update', step);
-                ring.destroy();
-            }
+            if (t >= 1) ring.destroy();
         };
-        this.scene.events.on('update', step);
+        ring.once(Phaser.GameObjects.Events.DESTROY, () => events.off('update', step));
+        events.on('update', step);
     }
 
     /**
