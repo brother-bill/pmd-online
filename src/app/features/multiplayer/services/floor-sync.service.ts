@@ -14,6 +14,7 @@ import {
     floorItemAt,
     floorItemLedger,
     floorStateHash,
+    floorTrapAt,
     floorTrapLedger,
     trapReportWatermark,
     stairsTransitionWatermark,
@@ -167,6 +168,13 @@ export interface ReplicatedTrap {
     status?: string[];
     /** Stat-stage / travel-speed deltas it actually applied to one. */
     boosts?: Record<string, number>;
+    /**
+     * What the floor agreed about this tile once the resolution was applied
+     * (receive side only; never sent). It carries the two facts the event
+     * alone cannot: how many of a Summon Trap's uses are gone, and whether
+     * this spring was its last (`FloorTrapState.uses` / `gone`).
+     */
+    ledger?: FloorTrapState;
 }
 
 /**
@@ -2217,7 +2225,7 @@ export class FloorSyncService {
      * has smashed) and the other cannot is exactly the bug this ledger
      * exists to prevent, and it is invisible from inside one browser.
      */
-    trapLedger(): { x: number; y: number; trapType: string; gone: boolean }[] {
+    trapLedger(): { x: number; y: number; trapType: string; gone: boolean; uses?: number }[] {
         if (!this.state) return [];
         return floorTrapLedger(this.state)
             .map(entry => ({
@@ -2225,6 +2233,7 @@ export class FloorSyncService {
                 y: entry.at.y,
                 trapType: entry.trap.trapType,
                 gone: entry.trap.gone === true,
+                ...(entry.trap.uses !== undefined ? { uses: entry.trap.uses } : {}),
             }))
             .sort((a, b) => a.x - b.x || a.y - b.y);
     }
@@ -3276,6 +3285,16 @@ export class FloorSyncService {
                 for (const reportId of [...this.pendingTrapReports.keys()]) {
                     if (reportId <= body.reportId) this.pendingTrapReports.delete(reportId);
                 }
+                // Our own sim already ran this one, so nothing is replayed.
+                // The one thing it could not know is the floor's COUNT of a
+                // trap with a use limit: a teammate may have sprung the same
+                // Summon Trap before this report was ordered, and then the
+                // floor has spent a trap we still hold armed. The ledger's
+                // entry goes to the scene the way a snapshot's does.
+                const entry = floorTrapAt(this.state, body.at);
+                if (applied && entry?.uses !== undefined) {
+                    this.onFloorTrapsSynced?.([{ at: { ...body.at }, trap: entry }]);
+                }
             } else if (applied) {
                 // Everyone EXCEPT the reporter, whose own sim already ran it.
                 this.onTrapResolved?.({
@@ -3287,6 +3306,7 @@ export class FloorSyncService {
                     targetEnemyId: body.targetEnemyId,
                     status: body.status,
                     boosts: body.boosts,
+                    ledger: floorTrapAt(this.state, body.at),
                 });
             }
         }

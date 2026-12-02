@@ -2,6 +2,8 @@ import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { TrapType, TRAP_DEFS } from '../../../../shared/config/trap-table';
+import { enemySpringsTrap } from '../../../../shared/config/trap-rules';
+import { isEnemy } from './entity-queries';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { pick, randInt } from '../../../../shared/lib/util/rng';
 import { CombatResolver } from './combat-resolver';
@@ -323,9 +325,17 @@ export class TrapEffectHandler {
      * Random Trap: fires some OTHER trap's effect. Tiles and Random itself
      * are excluded — a Wonder Tile boon from a hazard would be a strange
      * gift, and self-recursion would be a hang.
+     *
+     * Sprung by a WILD Pokémon it also never picks a trap a wild Pokémon
+     * cannot spring by stepping on it (`enemySpringsTrap`: Summon, Pokémon,
+     * Trigger), or the Random Trap would be the back door to the corridor
+     * that keeps refilling itself (owner 2026-12-02). Still exactly one
+     * seeded draw either way.
      */
     random(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        const choice = pick(RANDOM_TRAP_CHOICES);
+        const choice = pick(
+            isEnemy(entity) ? RANDOM_TRAP_CHOICES.filter(enemySpringsTrap) : RANDOM_TRAP_CHOICES,
+        );
         context.addMessage('dungeon.log.trap.random', { trap: indefiniteTrap(choice) });
         return this.applyTrapEffect(choice, entity, context);
     }

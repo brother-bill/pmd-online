@@ -1884,6 +1884,60 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(applied).toHaveLength(1);
         });
 
+        /**
+         * The Summon Trap is spent after `BALANCE.trapSummonUses` springs
+         * (owner 2026-12-02), by the floor's count. A teammate's spring comes
+         * with what the floor made of it, and our own report, which is never
+         * replayed, still brings the floor's count back to the scene: the
+         * teammate may have sprung the same trap first.
+         */
+        it('a Summon Trap’s spring carries the floor’s count, to the reporter as well', () => {
+            followFloor('aaa-host');
+            const applied: { outcome: string; ledger?: { gone?: boolean; uses?: number } }[] = [];
+            sync.onTrapResolved = trap =>
+                void applied.push({ outcome: trap.outcome, ledger: trap.ledger });
+            const synced: { at: GridPos; trap: { trapType: string; gone?: boolean; uses?: number } }[][] = [];
+            sync.onFloorTrapsSynced = ledger => void synced.push(ledger);
+            const sprung = (seq: number, byPeerId: string, reportId: number): FloorEvent => ({
+                seq,
+                floor: 1,
+                body: { kind: 'trapResolved', byPeerId, reportId, at: TILE, trapType: 'Summon', outcome: 'sprung' },
+            });
+
+            // A teammate springs it: one use gone, the trap still there
+            session.onFloorEvent!(sprung(1, PEER, 1), 'aaa-host');
+            expect(applied).toEqual([
+                { outcome: 'sprung', ledger: { trapType: 'Summon', gone: undefined, uses: 1 } },
+            ]);
+            expect(synced).toEqual([]);
+
+            // Ours is ordered second: nothing is replayed, and the scene is
+            // told the floor now counts the trap spent
+            session.onFloorEvent!(sprung(2, SELF, 1), 'aaa-host');
+            expect(applied).toHaveLength(1);
+            expect(synced).toEqual([
+                [{ at: TILE, trap: { trapType: 'Summon', gone: true, uses: BALANCE.trapSummonUses } }],
+            ]);
+            expect(sync.trapLedger()).toEqual([
+                { x: TILE.x, y: TILE.y, trapType: 'Summon', gone: true, uses: BALANCE.trapSummonUses },
+            ]);
+        });
+
+        it('our own report of a trap without a use limit still syncs nothing', () => {
+            followFloor('aaa-host');
+            const synced: unknown[] = [];
+            sync.onFloorTrapsSynced = ledger => void synced.push(ledger);
+            session.onFloorEvent!(
+                {
+                    seq: 1,
+                    floor: 1,
+                    body: { kind: 'trapResolved', byPeerId: SELF, reportId: 1, at: TILE, trapType: 'Slow', outcome: 'sprung' },
+                },
+                'aaa-host',
+            );
+            expect(synced).toEqual([]);
+        });
+
         it('a joiner’s snapshot hands the scene the traps to reveal and remove', () => {
             followFloor('aaa-host');
             const synced: { at: GridPos; trap: { trapType: string; gone?: boolean } }[][] = [];

@@ -16703,6 +16703,7 @@
                 "pitfall": "{{name}} fell through a hole in the floor!",
                 "alarm": "The trap let out a piercing alarm!",
                 "nothing-appeared": "…but nothing appeared.",
+                "spent": "The {{trap}} is spent. It crumbled away.",
                 "scrambled-out": "{{name}} scrambled back out of the hole!",
                 "grudge": "A grudge settled over the floor!",
                 "grudge-drained": "{{name}}'s grudge drained {{killer}}'s {{move}} of all its PP!"

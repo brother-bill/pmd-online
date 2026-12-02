@@ -1036,6 +1036,7 @@
         "dungeon.log.trap.self-destruct": ["3e8a71f6cf8ecf54","3e8a71f6cf8ecf54"],
         "dungeon.log.trap.sensed": ["66df9e2d13768126","66df9e2d13768126"],
         "dungeon.log.trap.smashed": ["aa13b1bfc02df9e1","aa13b1bfc02df9e1"],
+        "dungeon.log.trap.spent": ["98db6ca765252ba3","98db6ca765252ba3"],
         "dungeon.log.trap.sprung": ["66c9090100a29ff6","66c9090100a29ff6"],
         "dungeon.log.trap.stats-nullified": ["c728ac068a797944","c728ac068a797944"],
         "dungeon.log.trap.sticky-bag": ["4de323ac6cae75fa","4de323ac6cae75fa"],

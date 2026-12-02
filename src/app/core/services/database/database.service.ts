@@ -522,6 +522,13 @@ export interface PmdRunState {
     pitParty?: PmdPitPartyMember[];
     /** Looted "x,y" tiles on the current floor — resume must not respawn them. */
     lootedTiles?: string[];
+    /**
+     * "x,y" → times sprung, for the current floor's traps with a use limit
+     * (v15: the Summon Trap, `BALANCE.trapSummonUses`). The floor is rebuilt
+     * from its seed on resume with every trap unsprung, so without this a
+     * spent trap would be armed again. Absent on older saves = none sprung.
+     */
+    trapUses?: Record<string, number>;
     /** Money found during the run — run-locked (collapse loses it). */
     money?: number;
     /** ISO week of a parked weekly raid (v5); stale weeks are not resumable. */
@@ -902,6 +909,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // `parkedDescentBeat` infers from the floor)
             // v14 added optional cafeMeal (a Zosma café meal, doc 75 §4.3 —
             // absent means the run took no meal, which those saves did not)
+            // v15 added optional trapUses (a Summon Trap's spent uses on the
+            // parked floor — absent means none was sprung, which is what a
+            // floor resumed from those saves has always assumed)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -917,6 +927,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 12: (d: unknown) => d,
                 13: (d: unknown) => d,
                 14: (d: unknown) => d,
+                15: (d: unknown) => d,
             },
         },
     };

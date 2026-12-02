@@ -47,6 +47,12 @@ export const AppEvents = {
      *  takes its sprite away. A sprung trap does NOT send this: it stays
      *  armed and fires again for whoever steps on it next. */
     TRAP_DESTROYED: 'trap-destroyed',
+    /** A trap with a use limit sprang for the last time (the Summon Trap,
+     *  `BALANCE.trapSummonUses`) and is off the floor: the scene takes its
+     *  sprite away. Unlike TRAP_DESTROYED it is not reported to the party as
+     *  a smash: the spring that spent it is already on the wire, and the
+     *  shared ledger counts it to the same answer. */
+    TRAP_SPENT: 'trap-spent',
     /** Floor items were destroyed by something that is NOT a pick-up (the
      *  Pokémon trap turning them into enemies) — re-render, and in a party
      *  claim the tiles so they vanish for everyone. */
@@ -279,6 +285,7 @@ export interface EventMap {
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_REVEALED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_DESTROYED]: { x: number; y: number; trapType: string };
+    [AppEvents.TRAP_SPENT]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ITEMS_CONSUMED]: {
         tiles: { x: number; y: number; itemKey: string; count: number }[];
         /** `pickup`: an ally's Pickup ability took them (a pickup, with its
