@@ -14,12 +14,19 @@ describe('hub rescue lifecycle', () => {
     });
     it('delegates cancelled collapse settlement to the durable save owner', async () => {
         const settleFrozenCollapse = vi.fn().mockResolvedValue(true);
+        const confirm = vi.fn(async () => true);
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 }, save: { settleFrozenCollapse },
             rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] },
-            dialogService: { confirm: async () => true },
+            dialogService: { confirm },
+            trans: { instant: (key: string) => key },
         }) as HubWorldScene;
         expect(await HubWorldScene.prototype['resolveRescueStatus'].call(scene, state)).toBe('expired');
+        // Withdrawn is said as withdrawn, and the offer that came back is named.
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'story.rescue.ended.withdrawn-title',
+            body: 'story.rescue.ended.withdrawn-body story.rescue.ended.offer-back',
+        }));
         expect(settleFrozenCollapse).toHaveBeenCalledWith(state, expect.any(Function));
         const ownsAccount = settleFrozenCollapse.mock.calls[0][1] as () => boolean;
         expect(ownsAccount()).toBe(true);
@@ -36,7 +43,7 @@ describe('hub rescue lifecycle', () => {
         const clearRunState = vi.fn();
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => active },
-            run: { isActive: () => false }, awaitRejoinFollow: async () => {},
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} },
             db: { listRunStates: async () => [state], clearRunState }, save: { mutateProfile, bankToStorage: vi.fn() },
             rescue: { listMine: async () => { await gate; return [{ id: 42, status: 'cancelled' }]; } },
             dialogService: { confirm: async () => true },
@@ -62,7 +69,7 @@ describe('hub rescue lifecycle', () => {
             .mockImplementationOnce(async () => { await newGate; return []; });
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => true },
-            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, db: { listRunStates },
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} }, db: { listRunStates },
         }) as HubWorldScene;
         const old = HubWorldScene.prototype['resolveFrozenRun'].call(scene);
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -83,7 +90,7 @@ describe('hub rescue lifecycle', () => {
         const open = vi.fn().mockReturnValueOnce({ closed: dialogs[0] }).mockReturnValueOnce({ closed: dialogs[1] });
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => true },
-            run: { isActive: () => false }, awaitRejoinFollow: async () => {},
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} },
             db: { listRunStates: async () => [{ ...state, status: 'active' }] }, dialogService: { open },
         }) as HubWorldScene;
         const old = HubWorldScene.prototype['resolveFrozenRun'].call(scene);

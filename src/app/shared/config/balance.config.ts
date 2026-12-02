@@ -973,6 +973,13 @@ export const BALANCE = {
         /** What a difficulty-1 rescue pays when it is not a seed: the next rung of the ladder. */
         rescueStandInItem: 'max_elixir',
     },
+    /**
+     * How long an SOS stays on the board before api-time expires it
+     * (`RESCUE_JOB_LIFETIME_MS`, 48 hours). The server does not send the
+     * deadline yet, so this mirror is for SHOWING time left only: the
+     * server's expiry is what settles the run (`resolveRescueStatus`).
+     */
+    rescueJobLifetimeMs: 48 * 60 * 60 * 1000,
     /** Regular-floor level range above the dungeon's recommended level. */
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */
