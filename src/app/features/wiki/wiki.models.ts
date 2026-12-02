@@ -17,8 +17,11 @@ export interface WikiLink {
  * stays plain data with no HTML.
  */
 export interface WikiFigure {
-    /** `planting-timelapse`: the planting guide's time-lapse of one flower bed (`PlantingTimelapseComponent`). */
-    kind: 'planting-timelapse';
+    /**
+     * `planting-timelapse`: the planting guide's time-lapse of one flower bed (`PlantingTimelapseComponent`).
+     * `damage-calculator`: the damage calculator (`damage-calculator/`), a form the reader loads with `@defer`.
+     */
+    kind: 'planting-timelapse' | 'damage-calculator';
     /** Shown under the figure, in words. */
     caption: string;
     /**

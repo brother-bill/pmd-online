@@ -1,0 +1,59 @@
+// Laid out inside the reader's page (wiki.component.scss): its colors, its
+// rem sizes, its one focus ring (src/styles.scss). Three groups side by side
+// where they fit, one column on a phone.
+:host { display: block; width: 100%; }
+
+.calc-intro { margin-bottom: 1rem; }
+
+.calc-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1rem;
+}
+
+.calc-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid #69778b;
+    background: #182436;
+}
+
+legend { padding-inline: 0.4rem; font-weight: 700; color: var(--pmd-gold); }
+
+.calc-field { display: flex; flex-direction: column; gap: 0.3rem; }
+
+.calc-label, .calc-field > span { color: #cbd5e3; font-size: 0.95rem; }
+
+select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.4rem;
+    color: inherit;
+    font: inherit;
+    background: #101a28;
+    border: 1px solid #69778b;
+}
+
+.calc-choices { display: flex; flex-direction: column; gap: 0.25rem; }
+
+.calc-actions, .calc-share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+
+.calc-result { margin-top: 1.5rem; }
+.calc-result h4 { font-size: 1.1rem; margin-block: 1.25rem 0.5rem; }
+
+.calc-summary { padding: 1rem; border-left: 4px solid var(--pmd-gold); background: #223247; }
+.calc-summary p { margin-bottom: 0.5rem; }
+.calc-summary p:last-child { margin-bottom: 0; }
+.calc-range { font-size: 1.4rem; font-weight: 700; }
+
+.calc-steps li { overflow-wrap: anywhere; }
+.calc-note { color: #cbd5e3; font-size: 0.95rem; }
+.calc-share a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (forced-colors: active) {
+    .calc-group, .calc-summary, select { border-color: CanvasText; }
+}

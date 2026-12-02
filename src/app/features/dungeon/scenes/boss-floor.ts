@@ -91,7 +91,7 @@ import type {
 import { iqMoneyMultiplier } from '../lib/turn-system/iq-skills';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { assignArenaSlots } from '../../multiplayer/lib/mp-spawn';
-import { bossHpMultiplier, entrantPeers, runEntrants } from '../../multiplayer/lib/run-entrants';
+import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import type { DueStoryBeat } from '../../story/lib/story-director';
@@ -897,7 +897,7 @@ export class BossFloor {
         if (!manager || !opts.alive()) return null;
 
         const stats = createEntityStats(species, opts.level);
-        stats.maxHp = Math.round(stats.maxHp * opts.hpScale);
+        stats.maxHp = scaledBossMaxHp(stats.maxHp, opts.hpScale);
         stats.hp = opts.hp !== undefined ? Math.min(stats.maxHp, Math.max(1, opts.hp)) : stats.maxHp;
 
         const driver = new PMDAnimationDriver(this.host.stage, manager);

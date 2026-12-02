@@ -37,6 +37,7 @@ import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -1162,7 +1163,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
-            ] },
+            ], links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
             { title: 'A worked example', paragraphs: [
                 `A level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.attacker} uses ${DAMAGE_EXAMPLE.move} on a level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.defender}. The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
                 `The middle is ${round2(EXAMPLE_MID)}. The PMD factor for Electric on Water is ×${DAMAGE_EXAMPLE.pmdFactor}, so: ${round2(EXAMPLE_MID)} × ${DAMAGE_EXAMPLE.pmdFactor} ÷ ${DAMAGE_EXAMPLE.mainlineFactor} = ${round2(EXAMPLE_ADJUSTED)}.`,
@@ -1174,7 +1175,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Erratic Player IQ skill makes these ×1.7, ×0.5 and ×0.25.',
             ], table: TYPE_CHART,
             difference: 'Type matters much less than in the main series: the wrong type costs you about 30% of your damage, not half or all of it.',
-            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.' },
+            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.',
+            links: [section(CALCULATOR_SECTION_ID, 'See a type matchup’s effect in the damage calculator')] },
             { title: 'STAB and the regular attack', paragraphs: [
                 'A move that matches one of the attacker’s types gets ×1.5 (×2 with Adaptability).',
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
@@ -1203,6 +1205,25 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Story bosses have ×${BALANCE.bossHpMultiplier} HP, plus ${BALANCE.bossHpPerExtraMember} for each extra teammate in the run.`,
                 `Raid bosses have ×${BALANCE.raidBossHpMultiplier} HP, plus ${BALANCE.raidBossHpPerExtraMember} for each extra member, and hit ×${BALANCE.raidBossEnrageDamage} harder below ${percent(BALANCE.raidBossEnrageAtHpFraction)} HP.`,
             ] },
+        ],
+    },
+    {
+        id: CALCULATOR_SECTION_ID, title: 'Damage calculator',
+        summary: 'Pick two Pokémon and a move to see the damage, the hits to defeat, and each step of how the game works it out.',
+        sources: [
+            'src/app/features/wiki/damage-calculator/damage-calculator.ts',
+            'src/app/features/wiki/damage-calculator/damage-steps.ts',
+            'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+            'src/app/features/dungeon/lib/turn-system/landed-damage.ts',
+        ],
+        topics: [
+            { title: 'Try a matchup', paragraphs: [
+                `It starts where a new player does: a level-${BALANCE.starterLevel} starter against an enemy on the first floor of Tiny Woods. Change the Pokémon, levels, move, ability, held item, stat stages or weather, or swap sides to see how hard the enemy hits back.`,
+                'It runs the same damage code as the dungeon, so its numbers are the game’s numbers. Each step shows its own number: the move’s power, Attack against Defense, the level, the same-type bonus, the type matchup and the random spread. Use the link under the result to share a matchup.',
+            ], figure: {
+                kind: 'damage-calculator',
+                caption: 'Damage, hits to defeat and every step, worked out by the game’s own damage code.',
+            } },
         ],
     },
     {
