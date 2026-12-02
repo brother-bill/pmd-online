@@ -314,7 +314,7 @@
                 "label": "Saltar tutorial",
                 "menu": "Menú del tutorial",
                 "title": "¿Saltar el tutorial?",
-                "warning": "Omitirás la recompensa del tutorial: {{money}} Poké, {{rp}} RP y materiales de fabricación iniciales ({{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal). Conservas los objetos, el dinero, los niveles y los movimientos que ya ganaste en la mazmorra. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
+                "warning": "Recibirás igualmente todo lo que da el tutorial: {{money}} Poké, {{rp}} RP, materiales de fabricación iniciales ({{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal), su Manzana, Baya Aranja y Semilla Revivir, y la experiencia de sus combates. Conservas los objetos, el dinero, los niveles y los movimientos que ya ganaste en la mazmorra. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
                 "confirm": "Saltar tutorial",
                 "cancel": "Seguir jugando",
                 "busy": "Terminando de saltar el tutorial…",
