@@ -353,7 +353,7 @@ describe('a leader whose sprite fails to load still plays', () => {
         expect(stepRight(h)).toHaveLength(1);
     });
 
-    it('a manager evicted under a live leader: the base coat, loaded fresh', async () => {
+    it('a manager evicted under a live leader: the base coat, loaded fresh, in silence', async () => {
         const h = harness(groudon());
 
         await descend(h, () => {
@@ -364,7 +364,9 @@ describe('a leader whose sprite fails to load still plays', () => {
         await vi.waitFor(() =>
             expect(h.body().played).toContain(`${GROUDON}_0000_Idle_down`),
         );
-        expect(breadcrumbs()).toEqual([expect.stringContaining('destroyed-manager')]);
+        // An eviction is the scene's lifecycle, not missing art: no
+        // breadcrumb (launch day, 2026-12-02: Mudkip's six reports).
+        expect(breadcrumbs()).toEqual([]);
         expect(stepRight(h)).toHaveLength(1);
     });
 

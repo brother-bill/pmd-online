@@ -306,3 +306,120 @@ export function guardTextureUploads(
         if (target.createTexture2D === guarded) target.createTexture2D = original;
     };
 }
+
+/**
+ * A shader program the GPU would not build (PMD-ONLINE-27, Firefox on
+ * Linux: `Vertex Shader failed:` with an empty log, from Phaser's
+ * `ShaderProgramFactory.createShaderProgram`).
+ */
+export interface ShaderFailure {
+    /** Phaser's program key: the base shader, its additions and features. */
+    readonly program: string;
+    /** The context was lost when it failed: Phaser restores it and rebuilds, nothing about our shaders. */
+    readonly contextLost: boolean;
+    readonly error: string;
+}
+
+/** Phaser 4.2.1's three compile and link messages (`WebGLProgramWrapper._completeProgram`). */
+export function isShaderBuildError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : '';
+    return /^(Vertex |Fragment |Link )Shader failed:/.test(message);
+}
+
+/**
+ * What the factory hands back in place of a program that would not build:
+ * a program that is still compiling. Every Phaser caller already reads that
+ * as "not ready, skip this draw" (`ProgramManager.getCurrentProgramSuite`
+ * returns null, and each render node draws nothing that frame), which is
+ * the one way to draw without the effect rather than throw from inside the
+ * frame step. A throw there stops Phaser's loop for good, since
+ * `RequestAnimationFrame.step` asks for the next frame after the callback.
+ */
+const NOT_BUILT = Object.freeze({ compiling: true, checkParallelCompile: () => undefined });
+
+type GetShaderProgram = (base: { name?: string }, additions?: unknown[], features?: string[]) => unknown;
+
+/**
+ * Catch a shader program the GPU would not build. `onFailed` hears each
+ * one; the draws that needed it are skipped. A program that failed on a
+ * live context is never tried again in this game (a driver that cannot
+ * compile it now will not on the next frame, and retrying would recompile
+ * every frame); one that failed on a lost context is tried again, since
+ * Phaser rebuilds everything when the context comes back. Any other throw
+ * passes through. Returns the undo; a renderer without the factory
+ * (Canvas) is left alone.
+ */
+export function guardShaderPrograms(
+    renderer: object | null | undefined,
+    onFailed: (failure: ShaderFailure) => void,
+): () => void {
+    const target = renderer as
+        | {
+              gl?: WebGlContext | null;
+              shaderProgramFactory?: { getShaderProgram?: GetShaderProgram; getKey?: GetShaderProgram };
+          }
+        | null
+        | undefined;
+    const factory = target?.shaderProgramFactory;
+    const original = factory?.getShaderProgram;
+    if (!factory || typeof original !== 'function') return () => undefined;
+    const failed = new Set<string>();
+    const keyOf = (args: Parameters<GetShaderProgram>): string => {
+        try {
+            const key = factory.getKey?.(...args);
+            if (typeof key === 'string') return key;
+        } catch {
+            // The base name below.
+        }
+        return args[0]?.name ?? 'unknown';
+    };
+    const guarded: GetShaderProgram = function (this: unknown, ...args) {
+        const key = keyOf(args);
+        if (failed.has(key)) return NOT_BUILT;
+        try {
+            return original.apply(this, args);
+        } catch (error) {
+            if (!isShaderBuildError(error)) throw error;
+            let contextLost = true;
+            try {
+                contextLost = target?.gl?.isContextLost() ?? true;
+            } catch {
+                // A context that cannot answer is as good as lost.
+            }
+            if (!contextLost) failed.add(key);
+            onFailed({ program: key, contextLost, error: describeError(error) });
+            return NOT_BUILT;
+        }
+    };
+    factory.getShaderProgram = guarded;
+    return () => {
+        if (factory.getShaderProgram === guarded) factory.getShaderProgram = original;
+    };
+}
+
+/**
+ * The handled report for a shader failure, or null when this one says
+ * nothing new: once per program on a live context, and once per game for
+ * a lost one (a lost context fails every program the next frame asks for).
+ */
+export function shaderFailureReport(
+    failure: ShaderFailure,
+    renderer: string | null,
+    reported: Set<string>,
+): { where: string; message: string; tags: Record<string, string> } | null {
+    const dedupe = failure.contextLost ? '(context lost)' : failure.program;
+    if (reported.has(dedupe)) return null;
+    reported.add(dedupe);
+    return {
+        where: 'shader-build-failed',
+        message: failure.contextLost
+            ? 'A shader program failed while the WebGL context was lost'
+            : 'A shader program would not build; drawing without it',
+        tags: {
+            program: tag(failure.program),
+            context_lost: String(failure.contextLost),
+            gpu_renderer: tag(renderer ?? 'unknown'),
+            error: tag(failure.error),
+        },
+    };
+}

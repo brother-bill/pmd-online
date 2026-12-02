@@ -208,6 +208,58 @@ describe('the fallback chain', () => {
         expect(faults).toEqual([]);
     });
 
+    it('a manager evicted under a live sprite reloads its coat in silence', async () => {
+        const { fake, faults } = sceneWith();
+        const manager = await loaded(fake);
+        const { driver, body } = drive(fake, manager);
+        manager.destroy();
+
+        driver.setIdle('down');
+        await settle();
+
+        expect(body.played).toContain('0025_0000_Idle_down');
+        expect(faults).toEqual([]);
+    });
+
+    it('a manager evicted on a scene that has shut down is cancelled: no report, no fallback load', async () => {
+        const { fake, faults } = sceneWith();
+        const manager = await loaded(fake);
+        const { driver, body } = drive(fake, manager);
+        const loadsBefore = fake.loads.length;
+        // Phaser.Scenes.SHUTDOWN; the sprites are not destroyed yet.
+        (fake.scene as unknown as { sys: object }).sys = { settings: { status: 8 } };
+        manager.destroy();
+
+        driver.setIdle('down');
+        await settle();
+
+        expect(faults).toEqual([]);
+        expect(body.texture).not.toBe(SPRITE_PLACEHOLDER_TEXTURE);
+        expect(fake.loads.length).toBe(loadsBefore);
+    });
+
+    it("a manifest whose default form has no art draws its first form, not a fallback (Oricorio 0741, Gimmighoul 0999)", async () => {
+        // The CDN's shape on 2026-12-02: default_variant 0000, variants 0001 and its shiny.
+        const manifest = makeSpriteManifest(ANIMS, { id: '0741', name: 'Oricorio', variants: ['0001', '0001/0001'] });
+        const fake = fakePhaserScene(manifest);
+        manifest.default_variant = '0000';
+        const faults: SpriteFault[] = [];
+        const game = {};
+        (fake.scene as unknown as { game: object }).game = game;
+        provideSpriteFallback(game, { resolveUrl: rel => rel, report: fault => void faults.push(fault) });
+
+        const manager = await loaded(fake, '0741');
+        expect(manager.getDefaultVariantId()).toBe('0001');
+        expect(manager.getCurrentVariantId()).toBe('0001');
+        expect(manager.fault()).toBeUndefined();
+        const { driver, body } = drive(fake, manager);
+        driver.setIdle('down');
+        await settle();
+
+        expect(body.played).toContain('0741_0001_Idle_down');
+        expect(faults).toEqual([]);
+    });
+
     it('the managers a fallback built are freed with the sprite', async () => {
         const { fake } = sceneWith();
         fake.seedJson('pokemon_0025_manifest', undefined);
