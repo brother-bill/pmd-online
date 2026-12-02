@@ -123,6 +123,17 @@ describe('roomFrame (doc 58 §1.2)', () => {
             .toEqual({ ...ghost, x: ghost.x - ROOM_ORIGIN.x, y: ghost.y - ROOM_ORIGIN.y });
     });
 
+    it('stands, faces and walks a ghost where its 2D body is drawn, not on the raw report', () => {
+        // Mid-glide: the report says (40, 64) walking left, the 2D body is
+        // still at (31, 60) and has just turned up-left (owner 2026-12-01).
+        const drawn = { x: 31, y: 60, dir: 'up-left' as const, moving: true };
+        const [ghost] = roomFrame(input({ peers: [peer()], ghostDrawn: id => (id === 'mate' ? drawn : undefined) })).ghosts;
+        expect(ghost).toMatchObject({ x: 31 - ROOM_ORIGIN.x, y: 60 - ROOM_ORIGIN.y, dir: 'up-left', moving: true });
+        // No 2D body yet (its sheet still loading): the report stands in.
+        const [raw] = roomFrame(input({ peers: [peer()], ghostDrawn: () => undefined })).ghosts;
+        expect(raw).toMatchObject({ x: 40 - ROOM_ORIGIN.x, y: 64 - ROOM_ORIGIN.y, dir: 'left', moving: true });
+    });
+
     it('dresses a ghost in its town coat and faces down when its dir is junk', () => {
         const [ghost] = roomFrame(input({
             peers: [peer({ shiny: 1, mega: 'Mega', dir: 'sideways', mv: 0 })],

@@ -3,7 +3,9 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phas
 import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
-import { PeerGhostLayer, drawnGhostBox, ghostAtPoint } from './peer-ghosts';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { plotFrame } from '../../../home/scenes/plot-frame';
+import { PeerGhostLayer, drawnGhostBox, easeGhostToward, ghostAtPoint } from './peer-ghosts';
 import type { GhostSprite, PeerGhostOptions } from './peer-ghosts';
 
 const peer: PeerPresence = {
@@ -159,6 +161,91 @@ describe('what a click on a ghost hits (the player card, parent #4541)', () => {
         expect(f.layer.bodyAt({ x: 10, y: 10 })).toBeNull();
         expect(f.layer.boxOf('peer')).toBeNull();
         expect(f.layer.standing()).toEqual([]);
+        f.layer.reset();
+    });
+});
+
+describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp)', () => {
+    const frameMs = BALANCE.townGhostEaseFrameMs;
+
+    it('is drawn at in-between points over successive frames, closing on the report', () => {
+        let at = { x: 100, y: 100 };
+        const xs: number[] = [];
+        for (let frame = 0; frame < 8; frame++) {
+            at = easeGhostToward(at, { x: 140, y: 100 }, frameMs);
+            xs.push(at.x);
+        }
+        // 0.25 of the gap a 60 fps frame: the 2D rooms' lerp, unchanged.
+        expect(xs[0]).toBeCloseTo(110, 6);
+        for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+        expect(xs.at(-1)).toBeLessThan(140);
+        expect(xs.at(-1)).toBeGreaterThan(135);
+    });
+
+    it('traces the same curve at 30, 60 and 144 fps', () => {
+        const after = (fps: number, ms: number) => {
+            let at = { x: 0, y: 0 };
+            for (let t = 0; t < Math.round((ms * fps) / 1000); t++) at = easeGhostToward(at, { x: 60, y: 30 }, 1000 / fps);
+            return at;
+        };
+        // A sixth of a second: 5, 10 and 24 whole frames, still mid-glide.
+        const at60 = after(60, 1000 / 6);
+        expect(at60.x).toBeLessThan(57);
+        for (const fps of [30, 144]) {
+            const at = after(fps, 1000 / 6);
+            expect(at.x).toBeCloseTo(at60.x, 6);
+            expect(at.y).toBeCloseTo(at60.y, 6);
+        }
+        // No time, no move; a junk delta is no time.
+        expect(easeGhostToward({ x: 5, y: 5 }, { x: 50, y: 5 }, 0)).toEqual({ x: 5, y: 5, warped: false });
+        expect(easeGhostToward({ x: 5, y: 5 }, { x: 50, y: 5 }, Number.NaN)).toEqual({ x: 5, y: 5, warped: false });
+    });
+
+    it('snaps on a warp rather than skating across the map', () => {
+        const far = BALANCE.townGhostWarpPx + 1;
+        expect(easeGhostToward({ x: 0, y: 0 }, { x: far, y: 0 }, frameMs)).toEqual({ x: far, y: 0, warped: true });
+        expect(easeGhostToward({ x: 0, y: 0 }, { x: BALANCE.townGhostWarpPx, y: 0 }, frameMs).warped).toBe(false);
+    });
+
+    it('the 2D body glides and the 3D camp frame draws that same body, mid-glide and snapped', async () => {
+        const f = await setup();
+        const onPlot = { ...peer, location: 'plot', homeOwner: 'owner', homeRoom: '', x: 100, y: 100, dir: 'right', mv: 1 } satisfies PeerPresence;
+        f.layer.render([onPlot]);
+        f.complete(f.manager);
+        await f.pending;
+        const camp = (peers: PeerPresence[]) => plotFrame({
+            plotKey: 'owner', selfId: 'me', roomKey: '', terrainId: 'forest',
+            leader: { species: 'Pikachu', variant: {}, x: 0, y: 0, dir: 'down', moving: false, running: false, sitting: false },
+            peers, residents: [], prompt: null, camera: { x: 0, y: 0, following: true },
+            ghostDrawn: id => {
+                const body = f.layer.drawn(id);
+                return body ? { x: body.x, y: body.y, dir: body.direction, moving: body.walking } : undefined;
+            },
+        }).ghosts[0];
+
+        // Two reports 50 ms apart (the plot's presence send), a 60 fps frame each step.
+        const drawnXs: number[] = [];
+        for (const report of [124, 148]) {
+            for (let frame = 0; frame < 3; frame++) {
+                const next = { ...onPlot, x: report };
+                f.layer.render([next], BALANCE.townGhostEaseFrameMs);
+                const ghost = camp([next]);
+                expect(ghost.x).toBe(f.layer.drawn('peer')!.x);
+                expect(ghost).toMatchObject({ dir: 'right', moving: true });
+                drawnXs.push(ghost.x);
+            }
+        }
+        expect(drawnXs[0]).toBeGreaterThan(100);
+        for (let i = 1; i < drawnXs.length; i++) expect(drawnXs[i]).toBeGreaterThan(drawnXs[i - 1]);
+        // Never on a report: always between where it was and the newest one.
+        expect(drawnXs.every(x => x !== 124 && x < 148)).toBe(true);
+        // A step no larger than a frame's share of the widest gap it chased.
+        for (let i = 1; i < drawnXs.length; i++) expect(drawnXs[i] - drawnXs[i - 1]).toBeLessThan(48 * BALANCE.townGhostEaseShare);
+
+        // A warp (a room change, a visit swap) snaps both views at once.
+        const warped = { ...onPlot, x: 148 + BALANCE.townGhostWarpPx + 40, y: 300 };
+        f.layer.render([warped], BALANCE.townGhostEaseFrameMs);
+        expect(camp([warped])).toMatchObject({ x: warped.x, y: 300 });
         f.layer.reset();
     });
 });

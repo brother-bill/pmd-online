@@ -55,7 +55,7 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
     return {
         terrainId: input.terrainId,
         leader: { ...leader },
-        ghosts: ghostFrames(input.peers, input, input.ghostAnimation),
+        ghosts: ghostFrames(input.peers, input, input),
         residents: input.residents.map((resident): WalkKeyedActorFrame => ({ ...resident })),
         prompt: prompt?.visible && prompt.text.trim()
             ? { text: prompt.text, x: anchor.x, y: anchor.y, ...(prompt.target ? { target: prompt.target } : {}) }

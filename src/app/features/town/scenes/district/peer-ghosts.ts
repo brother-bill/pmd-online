@@ -13,6 +13,7 @@ import { HUB_NPC_ANIMATIONS } from '../../../../shared/config/sprite-animation-s
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import type { GhostLabelView } from './town-peers';
 
 /**
@@ -184,17 +185,47 @@ export interface PeerGhostOptions {
 const GHOST_ALPHA = 0.85;
 const GHOST_SHADOW_ALPHA = 0.4;
 
-/**
- * How far a peer may jump before the ghost SNAPS instead of sliding.
- *
- * A scene change or a visit swap moves a peer further in one presence tick
- * than any walk can, and easing across that reads as a body skating over the
- * map. World px, so it is the same distance in a district and in the club.
- */
-const WARP_DISTANCE_PX = 160;
+/** Where a ghost stands after one frame of easing, and whether it got there by a warp. */
+export interface GhostEaseStep {
+    readonly x: number;
+    readonly y: number;
+    readonly warped: boolean;
+}
 
-/** How much of the gap to the peer's last reported position to close a frame. */
-const GHOST_LERP = 0.25;
+/**
+ * One frame of a town ghost's glide toward its peer's last report: the share
+ * of the gap `BALANCE.townGhostEaseShare` closes per
+ * `townGhostEaseFrameMs`, scaled to this frame's `deltaMs` so the glide is
+ * the same at any frame rate. A gap wider than `townGhostWarpPx` is a warp (a
+ * scene change, a visit swap moves a peer further in one presence tick than
+ * any walk can, and easing across that reads as a body skating over the map),
+ * and the ghost snaps there instead. World px, so it is the same distance in
+ * a district, the plot and the club.
+ *
+ * Pure and exported for its spec: the 2D body is placed with it, and the
+ * camp's and the house's 3D views draw that same body's position
+ * (`PeerGhostLayer.drawn`), so there is one glide, not two.
+ */
+export function easeGhostToward(
+    from: { readonly x: number; readonly y: number },
+    to: { readonly x: number; readonly y: number },
+    deltaMs: number,
+): GhostEaseStep {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    if (dx * dx + dy * dy > BALANCE.townGhostWarpPx * BALANCE.townGhostWarpPx) return { x: to.x, y: to.y, warped: true };
+    const frames = Number.isFinite(deltaMs) && deltaMs > 0 ? deltaMs / BALANCE.townGhostEaseFrameMs : 0;
+    const share = 1 - Math.pow(1 - BALANCE.townGhostEaseShare, frames);
+    return { x: from.x + dx * share, y: from.y + dy * share, warped: false };
+}
+
+/** A ghost's body as it is drawn this frame: what a 3D view of the same room draws for it. */
+export interface DrawnGhost {
+    readonly x: number;
+    readonly y: number;
+    readonly direction: Direction8;
+    readonly walking: boolean;
+}
 
 export class PeerGhostLayer {
     private readonly ghosts = new Map<string, PeerGhost>();
@@ -273,8 +304,12 @@ export class PeerGhostLayer {
      * Deliberately simpler than the dungeon's interpolation buffer: a room you
      * stand and talk in is not a floor where a mispredicted step costs a turn,
      * so a direct lerp reads fine and is a third of the code.
+     *
+     * `deltaMs` is the game time since the last call (the scene's `update`
+     * delta), which keeps the glide frame-rate independent
+     * (`easeGhostToward`); left out, it is one 60 fps frame.
      */
-    render(peers: readonly PeerPresence[]): void {
+    render(peers: readonly PeerPresence[], deltaMs: number = BALANCE.townGhostEaseFrameMs): void {
         const present = new Set(peers.map(peer => peer.peerId));
         for (const peer of peers) this.wanted.set(peer.peerId, peer);
         for (const peerId of this.wanted.keys()) {
@@ -310,19 +345,15 @@ export class PeerGhostLayer {
                 void this.spawn(peer);
                 continue;
             }
-            this.step(ghost, peer);
+            this.step(ghost, peer, deltaMs);
         }
     }
 
     /** One body, one presence tick. */
-    private step(ghost: PeerGhost, peer: PeerPresence): void {
+    private step(ghost: PeerGhost, peer: PeerPresence, deltaMs: number): void {
         ghost.accessories = ghost.driver.setAccessories(parseAccessoryIds(peer.accessories));
         // Ease toward the last reported position; a warp snaps instead.
-        const dx = peer.x - ghost.sprite.x;
-        const dy = peer.y - ghost.sprite.y;
-        const warped = dx * dx + dy * dy > WARP_DISTANCE_PX * WARP_DISTANCE_PX;
-        const x = warped ? peer.x : ghost.sprite.x + dx * GHOST_LERP;
-        const y = warped ? peer.y : ghost.sprite.y + dy * GHOST_LERP;
+        const { x, y } = easeGhostToward(ghost.sprite, peer, deltaMs);
         ghost.sprite.setPosition(x, y);
         ghost.shadow.x = x;
         ghost.shadow.y = y;
@@ -479,6 +510,18 @@ export class PeerGhostLayer {
         const label = this.ghosts.get(peerId)?.label;
         if (typeof label?.y !== 'number' || typeof label.displayHeight !== 'number') return null;
         return label.y - label.displayHeight;
+    }
+
+    /**
+     * One peer's body as drawn this frame (world px, the facing and walk it
+     * plays), or undefined when none is standing here yet (its sheet still
+     * loading, or never arrived). The plot's 3D frames read it, so the
+     * camp's and the house's 3D views draw the same glide as the 2D room.
+     */
+    drawn(peerId: string): DrawnGhost | undefined {
+        const ghost = this.ghosts.get(peerId);
+        if (!ghost || ghost.sprite.active === false) return undefined;
+        return { x: ghost.sprite.x, y: ghost.sprite.y, direction: ghost.direction, walking: ghost.walking };
     }
 
     /** Every drawn body's position (world px), by peer: where a walk-up to it measures from. */
