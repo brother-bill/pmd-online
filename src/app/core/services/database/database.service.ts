@@ -38,7 +38,7 @@ import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
-import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedVia } from './save-database-closed';
+import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 
 interface QuizAnswer {
     id: string;
@@ -976,7 +976,7 @@ export class DatabaseService {
     private readonly storage = closedSaveGuard(
         validatedSaveStorage(
             getRxStorageDexie({
-                onCreate: dexie => watchSaveConnection(dexie, via => this.saveConnectionClosed(via)),
+                onCreate: (dexie, name) => watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail)),
             }),
         ) as RxStorage<unknown, unknown>,
         () => this.closedSave.isClosed(),
@@ -1058,8 +1058,8 @@ export class DatabaseService {
      * (the open's own migrations, a recreate or a clear removing it) the
      * closes are this tab's own work.
      */
-    private saveConnectionClosed(via: SaveClosedVia): void {
-        if (this.database) this.crashReports.reportSaveClosed(via);
+    private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
+        if (this.database) this.crashReports.reportSaveClosed(via, detail);
     }
 
     /**

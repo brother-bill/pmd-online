@@ -209,6 +209,8 @@ describe('CrashReportService (pmd-online)', () => {
         expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, {
             via: 'write',
             at: 'dungeon/quicksave',
+            build: 'dev',
+            visibility: 'visible',
         });
     });
 
