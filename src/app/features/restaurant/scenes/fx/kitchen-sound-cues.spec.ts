@@ -58,7 +58,7 @@ describe('KITCHEN_SFX (the stand-in table)', () => {
     });
 
     it('queues only what the audio cache does not already hold', () => {
-        const queued: [string, string][] = [];
+        const queued: [string, string | string[]][] = [];
         queueKitchenSfx(
             { audio: (key, url) => queued.push([key, url]) },
             path => `cdn/${path}`,

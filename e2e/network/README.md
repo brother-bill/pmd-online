@@ -226,6 +226,29 @@ Trystero's own wait would have been 15 s for the offer and 15 s again for the
 answer (`bounded-ice-gathering.spec.ts` drives the installed Trystero's
 `peer.mjs` to show both).
 
+### The cap waits for one routable candidate (2026-12-02)
+
+The cap used to send whatever had been gathered, even nothing. Without
+trickling, a candidate gathered after the description has gone never
+reaches the far page, so a description with no srflx or relay candidate
+cannot connect. The attempt then fails ICE at 15 s, and Trystero tries
+again only after its own timers let it go, about 20 s an attempt. Deploy
+run 46789465463 failed this way (`cafe-song-party`, "A never met the other
+player" after 45 s). On a loaded runner each page took 4.6 s to gather its
+one relay candidate (relay-only, the suite's loopback TURN), so both the
+offer and the answer left at 2 s with no candidates. The second attempt
+linked 58 s after Join. The same failure reproduced 3 of 3 times on two CPUs,
+with four busy loops beside the browsers and 10x CPU throttling on both pages.
+
+Now, at the cap, a description goes only if it holds a srflx or relay
+candidate. Without one, it goes at the first one gathered, when gathering
+ends, or at `BALANCE.partyIceGatherBackstopMs` (10 s, under Trystero's
+15 s), whichever comes first. A connection with no STUN or TURN server
+counts a host candidate. Nothing changes where a routable candidate comes
+within 2 s, which is every row above: with TURN unreachable, STUN still
+answers. Under the same load, two runs linked 10-20 s after Join, on the
+first attempt.
+
 ## Why loss-10 could end on A's relay (#1358's 1 of 33)
 
 Reproduced on 2026-11-08 with the row's own steps (`Topology`,

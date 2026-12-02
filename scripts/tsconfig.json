@@ -47,6 +47,7 @@
     "include": [
         "*.ts",
         "assets/*.ts",
+        "audio/*.ts",
         "lib/*.ts",
         "site-pages/**/*.ts",
         "../e2e/reporters/*.ts"
