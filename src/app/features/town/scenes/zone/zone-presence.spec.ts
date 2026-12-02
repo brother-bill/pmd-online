@@ -20,7 +20,7 @@ describe('zone presence', () => {
         const sceneStatus = {
             localStatus: { ...wire, accessories: '', zoneId: '' },
             localPresenceRevision: { update: vi.fn() },
-            broadcastPresence: vi.fn(), syncWorldRoom: vi.fn(),
+            presencePacer: { request: vi.fn() }, syncWorldRoom: vi.fn(),
         };
         PartySessionService.prototype.updateLocalStatus.call(sceneStatus as unknown as PartySessionService,
             { location: 'zone', zoneId: 'fixture-zone' });
@@ -28,7 +28,8 @@ describe('zone presence', () => {
         PartySessionService.prototype.updateLocalStatus.call(sceneStatus as unknown as PartySessionService,
             { location: 'hub' });
         expect(sceneStatus.localStatus.zoneId).toBe('');
-        expect(sceneStatus.broadcastPresence).toHaveBeenCalledTimes(2);
+        // Each was a change, so each asked the pacer for a send.
+        expect(sceneStatus.presencePacer.request).toHaveBeenCalledTimes(2);
     });
 
     it('renders only peers that explicitly stand in this zone', () => {

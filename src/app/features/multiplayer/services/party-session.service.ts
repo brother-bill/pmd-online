@@ -239,6 +239,9 @@ import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene
 import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-barrier';
 import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { channelSend, classifySendFailure, settledPartySend, type PartyChannel } from './party-channel';
+import { PresencePacer, peersWithRoom } from '../lib/presence-pacer';
+import { mplog, sid } from '../lib/mp-debug';
+import { sendBacklogBytes } from '../lib/observed-peer-connection';
 
 /**
  * What a starter's mission-plan request gathered (`collectMissionOffers`):
@@ -750,6 +753,10 @@ export class PartySessionService {
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
+    /** Presence on change, the latest record at most once per `partyPresenceMinGapMs`. */
+    private readonly presencePacer = new PresencePacer(BALANCE.partyPresenceMinGapMs, () => this.broadcastPresence());
+    /** Presence sends withheld from a backed-up peer (`partyPresenceBacklogBytes`), this session. */
+    private presenceSkips = 0;
     private sendRttProbeAction?: (payload: RttProbePayload, to: string) => void;
     private sendRttReplyAction?: (payload: RttProbePayload, to: string) => void;
     private sendRunStartAction?: (payload: RunStartPayload) => void;
@@ -1339,7 +1346,31 @@ export class PartySessionService {
         const rttProbe = makeAction<RttProbePayload>('rttProbe');
         const rttReply = makeAction<RttProbePayload>('rttReply');
         const runStart = makeAction<RunStartPayload>('runStart');
-        this.sendPresenceAction = payload => void presence.send(payload);
+        // Presence is replaceable: a peer whose channel is already backed up
+        // is skipped (the pacer sends the latest record again after the
+        // gap), so it never queues in front of an intent or a snapshot.
+        this.sendPresenceAction = payload => {
+            let connections: Record<string, unknown> | null = null;
+            try {
+                connections = room.getPeers();
+            } catch {
+                connections = null;
+            }
+            const admitted = connections
+                ? Object.fromEntries(Object.entries(connections).filter(([id]) => !this.refusedPeers.has(id)))
+                : null;
+            const route = admitted
+                ? peersWithRoom(admitted, sendBacklogBytes, BALANCE.partyPresenceBacklogBytes)
+                : null;
+            if (!route || route.skipped.length === 0) {
+                void presence.send(payload);
+                return;
+            }
+            this.presenceSkips += route.skipped.length;
+            mplog('presence', `held back from ${route.skipped.map(sid).join(',')}: send backlog over ${BALANCE.partyPresenceBacklogBytes} bytes`);
+            this.presencePacer.retry();
+            for (const target of route.clear) void presence.send(payload, { target });
+        };
         this.sendRttProbeAction = (payload, to) =>
             void rttProbe.send(payload, { target: to });
         this.sendRttReplyAction = (payload, to) =>
@@ -1851,6 +1882,7 @@ export class PartySessionService {
             this.rttTimer = undefined;
         }
         this.sendPresenceAction = undefined;
+        this.presencePacer.stop();
         this.sendRttProbeAction = undefined;
         this.sendRttReplyAction = undefined;
         this.sendRunStartAction = undefined;
@@ -2610,9 +2642,13 @@ export class PartySessionService {
         if (this.localStatus.location === 'dungeon' && next.location !== 'dungeon') {
             this.applyTownVitals(next);
         }
+        // The scenes push every tick; only a CHANGE is news, and the pacer
+        // sends the latest change at most once per gap. The heartbeat keeps
+        // an unchanged record alive.
+        if (samePresence(this.localStatus, next)) return;
         this.localStatus = next;
         this.localPresenceRevision.update(value => value + 1);
-        this.broadcastPresence();
+        this.presencePacer.request();
         // After the record, so arriving in a room announces where we now are
         // rather than the last record from wherever we came from.
         this.syncWorldRoom();
@@ -3080,8 +3116,14 @@ export class PartySessionService {
     }
 
     private broadcastPresence(): void {
+        this.presencePacer.noteSent();
         this.sendPresenceAction?.(this.localStatus);
         this.sendWorldPresence();
+    }
+
+    /** Presence sends withheld from a backed-up peer this session (the connection report). */
+    presenceSendsHeldBack(): number {
+        return this.presenceSkips;
     }
 
     /**
@@ -3299,4 +3341,17 @@ export class PartySessionService {
             /* identity stays default */
         }
     }
+}
+
+/** Two presence records that would read the same on every screen. */
+function samePresence(a: PresencePayload, b: PresencePayload): boolean {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const key of keys) {
+        const left = (a as unknown as Record<string, unknown>)[key];
+        const right = (b as unknown as Record<string, unknown>)[key];
+        if (left === right) continue;
+        if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
+        if (JSON.stringify(left) !== JSON.stringify(right)) return false;
+    }
+    return true;
 }
