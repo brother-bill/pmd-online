@@ -19,6 +19,7 @@ import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
+import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
@@ -225,6 +226,41 @@ export const UNMODELLED_STATUSES: readonly string[] = ['Cross-Eyed', 'Transforme
 
 // ─── Traps ───
 
+/** "It works twice, then it is spent." for a trap with a use limit, else nothing. */
+function trapUsesNote(type: TrapType): string {
+    const uses = trapUseLimit(type);
+    if (uses === undefined) return '';
+    return ` It works ${uses === 1 ? 'once' : uses === 2 ? 'twice' : `${uses} times`}, then it is spent and disappears.`;
+}
+
+/** The traps a wild Pokémon walks over without setting off (`enemySpringsTrap`). */
+const PLAYER_ONLY_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
+    def => def.kind === 'trap' && !enemySpringsTrap(def.type),
+).map(def => def.type);
+
+/** " Wild Pokémon do not set it off." for a trap only the player's side springs. */
+function wildNote(type: TrapType): string {
+    return PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
+}
+
+/** "Enemies spring traps too, except …" as the trap rules have it today. */
+const ENEMY_TRAP_RULE =
+    PLAYER_ONLY_TRAPS.length === 0
+        ? 'Enemies spring traps too.'
+        : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+
+/** The traps that are spent after a number of uses (`trapUseLimit`). */
+const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
+    def => trapUseLimit(def.type) !== undefined,
+).map(def => def.type);
+
+/** "A sprung trap stays armed …", with the traps that do not as the exception. */
+const TRAP_REARM_RULE =
+    'A sprung trap stays armed and works again on the next step.' +
+    (LIMITED_TRAPS.length === 0
+        ? ''
+        : ` The ${listAnd(LIMITED_TRAPS.map(type => trapDisplayName(type)))} ${LIMITED_TRAPS.length === 1 ? 'is the exception: it is' : 'are the exceptions: they are'} spent after a set number of uses.`);
+
 /** What each trap does. The spec requires one entry per `TRAP_DEFS` row. */
 const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Warp]: 'Sends the stepper to a random spot on the floor.',
@@ -233,7 +269,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Trip]: 'Knocks one item loose: a bag item if the leader trips, otherwise the held item.',
     [TrapType.Mud]: `Lowers one of the stepper’s stats by ${BALANCE.trapMudStages} stage.`,
     [TrapType.Grimy]: 'Turns food in the bag grimy. Grimy food may poison or sleep you.',
-    [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.`,
+    [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.${trapUsesNote(TrapType.Summon)}${wildNote(TrapType.Summon)}`,
     [TrapType.Pitfall]: 'Drops the stepper to the next floor, alone.',
     [TrapType.Gust]: 'Blows the stepper back.',
     [TrapType.Slumber]: 'Puts the stepper to sleep.',
@@ -243,10 +279,10 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Explosion]: `A ${BALANCE.trapExplosionRadius}-tile blast for ${percent(BALANCE.trapExplosionHpFraction)} of each victim’s max HP (at least ${BALANCE.trapBlastMinDamage}).`,
     [TrapType.PpZero]: 'Empties the PP of one of the stepper’s moves.',
     [TrapType.Chestnut]: `A flat ${BALANCE.trapChestnutDamage} damage.`,
-    [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.`,
+    [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.${wildNote(TrapType.Pokemon)}`,
     [TrapType.Random]: 'Fires another trap’s effect at random.',
     [TrapType.Sticky]: 'Glues one bag pile, or the stepper’s held item, shut. Only a Cleanse Orb frees it.',
-    [TrapType.Trigger]: 'Alerts everything nearby to where you are.',
+    [TrapType.Trigger]: `Springs the floor’s Monster House if it has one. If not, one enemy appears beside the stepper.${wildNote(TrapType.Trigger)}`,
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
         : 'Every enemy on the floor bears a grudge: knocking one out empties the PP of the move that did it. The regular attack has no PP, so it is safe.',
@@ -1112,7 +1148,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Sandstorm and hail chip 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist them. Sun and rain boost Fire and Water. Fog halves Electric damage and how far enemies see. Cloudy weakens every move that is not Normal.`,
             ], difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
             { title: 'Enemies and allies', bullets: [
-                'Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. They spring traps too.',
+                `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
                 'Early enemies never use very strong moves.',
                 'You can give each ally standing orders and hand the lead to an ally mid-floor.',
                 'A move that hits an area also hits your partner. The menu warns you first.',
@@ -1131,7 +1167,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Deeper dungeons lay nastier traps.',
                 'Flying types and Levitate float over ground traps.',
                 'Trap Seer reveals a trap instead of springing it, Trap Buster can destroy one, and Trap Avoider keeps allies off them.',
-                'Enemies spring traps too.',
+                ENEMY_TRAP_RULE,
+                TRAP_REARM_RULE,
             ], table: TRAP_TABLE_WIKI },
             { title: 'The Wonder Tile', paragraphs: [
                 'The Wonder Tile is always visible and never used up. It clears every stat change, yours included, and ends any condition with a timer. It leaves your own guards alone, and conditions with no timer, like poison and burn.',

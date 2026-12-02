@@ -59,7 +59,7 @@ describe('a story run parks and comes back as itself (R73)', () => {
             run,
             dungeonTurnStore: store,
             db: { saveRunState },
-            dungeonState: { getLootedTiles: () => [] },
+            dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },
             snapshotPartyVitals: () => [],
         } as unknown as DungeonScene;
         await DungeonScene.prototype['quicksaveRun'].call(scene);

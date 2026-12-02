@@ -2972,6 +2972,13 @@ export class DungeonScene extends BaseScene {
                     this.itemManager?.clear();
                     this.itemManager?.renderItems(this.dungeonState.getItemLocations());
                 }
+                // …and it laid every trap again with all its uses. A Summon
+                // Trap this run already spent stays spent, and one sprung
+                // once comes back seen, with one use left.
+                if (resume.trapUses) {
+                    this.dungeonState.restoreTrapUses(resume.trapUses);
+                    this.drawVisibleTraps();
+                }
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.resumed', {
                     floor: resume.floor,
                 });
@@ -5146,6 +5153,15 @@ export class DungeonScene extends BaseScene {
             );
         });
 
+        // A Summon Trap sprang for the last time (`BALANCE.trapSummonUses`):
+        // it is off the tile state already, so the sprite goes too. Nothing
+        // is reported from here: the spring that spent it went out as an
+        // ordinary `sprung` report, and the shared ledger counts it to the
+        // same limit for everyone else (`applyReplicatedTrap`).
+        this.onBus(AppEvents.TRAP_SPENT, data => {
+            this.objectManager?.removeObject(data.x, data.y);
+        });
+
         // Floor items an ally's Pickup took, or the Pokémon trap ate:
         // re-render, and in a party claim the tiles so the stack vanishes
         // for everyone (doc 10 §2). Only a pickup sounds like one, here and
@@ -7275,9 +7291,11 @@ export class DungeonScene extends BaseScene {
      */
     private applyReplicatedTrap(trap: ReplicatedTrap): void {
         const { x, y } = trap.at;
-        if (trap.outcome === 'smashed') {
+        if (trap.outcome === 'smashed' || trap.ledger?.gone) {
             // Gone for good — off the tile state, not merely off the screen,
-            // or we would still spring a trap that no longer exists.
+            // or we would still spring a trap that no longer exists. Smashed,
+            // or SPENT: this spring was a Summon Trap's last, by the floor's
+            // own count (`FloorTrapState.uses`).
             this.dungeonState.clearTrap(x, y);
             this.objectManager?.removeObject(x, y);
         } else {
@@ -7286,6 +7304,7 @@ export class DungeonScene extends BaseScene {
             // the tile (authority bucket 1). `revealTrap` returns null when
             // this client has no trap there at all — nothing to draw then.
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
+            this.adoptTrapUses(x, y, trap.ledger?.uses);
         }
         if (!trap.targetEnemyId) return;
         const status = trap.status ?? [];
@@ -7301,7 +7320,7 @@ export class DungeonScene extends BaseScene {
      * only carries what the party has walked onto since.
      */
     private reconcileFloorTraps(
-        ledger: { at: GridPosition; trap: { trapType: string; gone?: boolean } }[],
+        ledger: { at: GridPosition; trap: { trapType: string; gone?: boolean; uses?: number } }[],
     ): void {
         for (const entry of ledger) {
             const { x, y } = entry.at;
@@ -7311,6 +7330,24 @@ export class DungeonScene extends BaseScene {
                 continue;
             }
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, entry.trap.trapType);
+            this.adoptTrapUses(x, y, entry.trap.uses);
+        }
+    }
+
+    /**
+     * Take the floor's count of a trap's uses (the Summon Trap,
+     * `BALANCE.trapSummonUses`) over our own, when it is the higher one.
+     *
+     * Our own springs are counted by our own engine as they happen, and a
+     * teammate's reach us here. A count that has reached the limit by the
+     * floor's reckoning spends the trap on this client as well, which is the
+     * case of two players each springing it once before either heard of the
+     * other's.
+     */
+    private adoptTrapUses(x: number, y: number, uses: number | undefined): void {
+        if (!uses) return;
+        if (this.dungeonState.syncTrapUses(x, y, uses)?.spent) {
+            this.objectManager?.removeObject(x, y);
         }
     }
 
@@ -10079,6 +10116,9 @@ export class DungeonScene extends BaseScene {
             // Resume rebuilds this floor from the seed — without the looted
             // ledger, every park/resume respawned the items already taken
             lootedTiles: this.dungeonState.getLootedTiles(),
+            // …and every trap with all its uses: a Summon Trap spent before
+            // the park would be armed again after it
+            trapUses: this.dungeonState.getTrapUses(),
             // Mid-run money stays run-locked while parked (no bank runs)
             money: this.dungeonTurnStore.runMoney(),
             ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),

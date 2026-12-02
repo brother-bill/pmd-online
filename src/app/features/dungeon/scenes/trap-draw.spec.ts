@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { AppEvents } from '../../../shared/events';
 import { TrapType, trapObjectKey } from '../../../shared/config/trap-table';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { DungeonStateManager } from '../lib/dungeon-state';
 
 /**
  * A sprung trap gets a sprite on its tile (doc 30 §1.2; the drawing half of
@@ -21,17 +23,26 @@ function fakeScene() {
             drawn.add(`${x},${y}`);
         }),
         hasObjectAt: (x: number, y: number) => drawn.has(`${x},${y}`),
+        removeObject: vi.fn((x: number, y: number) => {
+            drawn.delete(`${x},${y}`);
+        }),
     };
     const handlers = new Map<string, (data: unknown) => void>();
+    const dungeonState = new DungeonStateManager();
+    const reportTrap = vi.fn();
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         // The developer gate, shut: a player's floor.
         debugTools: { canUseDevTools: () => false, isOn: () => false },
         objectManager,
+        dungeonState,
+        // In a party, so anything that reports a trap would be seen to
+        session: { isActive: () => true, selfId: 'me' },
+        floorSync: { reportTrap },
         // Only the bus registrations are under test; the keyboard is absent
         input: { keyboard: undefined },
         onBus: (event: string, handler: (data: unknown) => void) => handlers.set(event, handler),
     }) as unknown as DungeonScene;
-    return { scene, objectManager, handlers };
+    return { scene, objectManager, handlers, dungeonState, reportTrap };
 }
 
 describe('a sprung trap is drawn on its tile (doc 30 §1.2)', () => {
@@ -59,5 +70,122 @@ describe('a sprung trap is drawn on its tile (doc 30 §1.2)', () => {
         trigger({ x: 2, y: 1, trapType: TrapType.Mud });
 
         expect(objectManager.createObjectFromConfig).toHaveBeenCalledOnce();
+    });
+});
+
+/**
+ * A Summon Trap is spent after `BALANCE.trapSummonUses` springs (owner
+ * 2026-12-02). The engine counts our own springs and takes the trap off the
+ * tile state (`summon-trap.spec.ts`); the reducer counts the party's
+ * (`floor-sim.spec.ts`). This is the scene's part: the sprite goes, and a
+ * teammate's springs reach our floor through the shared ledger.
+ */
+describe('a spent Summon Trap leaves the floor on screen too (owner 2026-12-02)', () => {
+    const USES = BALANCE.trapSummonUses;
+    type Ledger = { trapType: string; gone?: boolean; uses?: number };
+    type TrapScene = {
+        setupEventHandlers(): void;
+        applyReplicatedTrap(trap: {
+            at: { x: number; y: number };
+            trapType: string;
+            outcome: 'sprung' | 'revealed' | 'smashed';
+            ledger?: Ledger;
+        }): void;
+        reconcileFloorTraps(ledger: { at: { x: number; y: number }; trap: Ledger }[]): void;
+    };
+
+    function floorWithSummonTrap() {
+        const fake = fakeScene();
+        fake.dungeonState.setTrapAt(2, 1, TrapType.Summon);
+        const scene = fake.scene as unknown as TrapScene;
+        scene.setupEventHandlers();
+        const trapOnTile = () => fake.dungeonState.getTileStateAt(2, 1)?.hasTrap;
+        return { ...fake, scene, trapOnTile, sprite: () => fake.scene.trapSpriteAt(2, 1) };
+    }
+
+    it('TRAP_SPENT takes the sprite away and reports nothing to the party', () => {
+        const { handlers, objectManager, reportTrap, sprite } = floorWithSummonTrap();
+        handlers.get(AppEvents.TRAP_TRIGGERED)!({ x: 2, y: 1, trapType: TrapType.Summon });
+        expect(sprite()).toBe(true);
+
+        handlers.get(AppEvents.TRAP_SPENT)!({ x: 2, y: 1, trapType: TrapType.Summon });
+
+        expect(objectManager.removeObject).toHaveBeenCalledExactlyOnceWith(2, 1);
+        expect(sprite()).toBe(false);
+        // The spring that spent it is already on the wire as `sprung`; a
+        // `smashed` on top of it would be a second report of one event.
+        expect(reportTrap).not.toHaveBeenCalled();
+    });
+
+    it('a teammate’s spring that leaves uses reveals the trap and counts against ours', () => {
+        const { scene, dungeonState, trapOnTile, sprite } = floorWithSummonTrap();
+
+        scene.applyReplicatedTrap({
+            at: { x: 2, y: 1 },
+            trapType: TrapType.Summon,
+            outcome: 'sprung',
+            ledger: { trapType: TrapType.Summon, uses: 1 },
+        });
+
+        expect(trapOnTile()).toEqual({ trapType: TrapType.Summon, revealed: true });
+        expect(sprite()).toBe(true);
+        expect(dungeonState.getTrapUses()).toEqual({ '2,1': 1 });
+        // Our own next spring is therefore the floor's second
+        expect(dungeonState.useTrap(2, 1)?.spent).toBe(USES === 2);
+    });
+
+    it('a teammate’s spring that spends it takes the trap off our floor', () => {
+        const { scene, handlers, trapOnTile, sprite } = floorWithSummonTrap();
+        handlers.get(AppEvents.TRAP_TRIGGERED)!({ x: 2, y: 1, trapType: TrapType.Summon });
+
+        scene.applyReplicatedTrap({
+            at: { x: 2, y: 1 },
+            trapType: TrapType.Summon,
+            outcome: 'sprung',
+            ledger: { trapType: TrapType.Summon, uses: USES, gone: true },
+        });
+
+        expect(trapOnTile()).toBeUndefined();
+        expect(sprite()).toBe(false);
+    });
+
+    it('the ledger a joiner adopts spends, counts and reveals in one pass', () => {
+        const { scene, dungeonState, sprite } = floorWithSummonTrap();
+        dungeonState.setTrapAt(4, 1, TrapType.Summon);
+        dungeonState.setTrapAt(6, 1, TrapType.Summon);
+
+        scene.reconcileFloorTraps([
+            { at: { x: 2, y: 1 }, trap: { trapType: TrapType.Summon, uses: USES, gone: true } },
+            { at: { x: 4, y: 1 }, trap: { trapType: TrapType.Summon, uses: 1 } },
+        ]);
+
+        expect(dungeonState.getTileStateAt(2, 1)?.hasTrap).toBeUndefined();
+        expect(sprite()).toBe(false);
+        expect(dungeonState.getTileStateAt(4, 1)?.hasTrap).toEqual({
+            trapType: TrapType.Summon,
+            revealed: true,
+        });
+        expect(dungeonState.getTrapUses()).toEqual({ '4,1': 1 });
+        // Nobody has touched the third: still hidden, all its uses left
+        expect(dungeonState.getTileStateAt(6, 1)?.hasTrap).toEqual({
+            trapType: TrapType.Summon,
+            revealed: false,
+        });
+    });
+
+    it('our own count reaching the floor’s limit through the ledger spends it here', () => {
+        // Two players each sprang it once before either heard of the other:
+        // ours is counted 1 locally, the floor's count comes back as 2.
+        const { scene, dungeonState, handlers, trapOnTile, sprite } = floorWithSummonTrap();
+        handlers.get(AppEvents.TRAP_TRIGGERED)!({ x: 2, y: 1, trapType: TrapType.Summon });
+        dungeonState.useTrap(2, 1);
+        expect(trapOnTile()).toBeDefined();
+
+        scene.reconcileFloorTraps([
+            { at: { x: 2, y: 1 }, trap: { trapType: TrapType.Summon, uses: USES, gone: true } },
+        ]);
+
+        expect(trapOnTile()).toBeUndefined();
+        expect(sprite()).toBe(false);
     });
 });

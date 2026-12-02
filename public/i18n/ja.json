@@ -10265,6 +10265,7 @@
                 "pitfall": "{{name}}は ゆかの あなに おちた！",
                 "alarm": "ワナが けたたましい おとを ならした！",
                 "nothing-appeared": "…しかし なにも あらわれなかった。",
+                "spent": "{{trap}}は ちからを つかいはたして くずれさった。",
                 "scrambled-out": "{{name}}は あなから はいあがった！",
                 "grudge": "フロアに うらみが たちこめた！",
                 "grudge-drained": "{{name}}の うらみで {{killer}}の {{move}}の PPが 0に なった！"

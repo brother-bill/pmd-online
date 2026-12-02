@@ -10265,6 +10265,7 @@
                 "pitfall": "¡{{name}} cayó por un agujero del suelo!",
                 "alarm": "¡La trampa soltó una alarma estridente!",
                 "nothing-appeared": "…pero no apareció nada.",
+                "spent": "{{trap}} se ha agotado y se deshizo.",
                 "scrambled-out": "¡{{name}} salió trepando del agujero!",
                 "grudge": "¡Un rencor se cierne sobre el piso!",
                 "grudge-drained": "¡El rencor de {{name}} dejó sin PP {{move}} de {{killer}}!"

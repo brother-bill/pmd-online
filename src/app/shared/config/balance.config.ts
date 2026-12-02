@@ -2961,6 +2961,42 @@ export const BALANCE = {
     /** Summon Trap: how many enemies appear around the stepper (inclusive). */
     trapSummonMin: 1,
     trapSummonMax: 3,
+    /**
+     * Summon Trap: how many times it springs before it is spent and leaves
+     * the floor (owner 2026-12-02: "ideally a summon trap only works 1 or
+     * twice and that's it"). Every other trap stays armed for as long as the
+     * floor lasts; this one called up to three more enemies each time, so
+     * an armed-forever one refilled the floor to
+     * `maxEnemiesAfterReinforcements` as fast as the party could clear it.
+     *
+     * The count is the floor's, not the stepper's: it travels in the party's
+     * trap ledger (`FloorTrapState.uses`) and in the quicksave
+     * (`PmdRunState.trapUses`). 0 turns the limit off and restores the
+     * armed-forever trap. Read through `trapUseLimit` (`trap-rules.ts`).
+     */
+    trapSummonUses: 2,
+    /**
+     * Does a WILD Pokémon's step spring these three traps? `false` for all
+     * of them (owner 2026-12-02): only the player's side sets them off, as
+     * in the original games, where wild Pokémon never trigger a trap. A wild
+     * Pokémon walks over the plate and nothing happens: no reveal, no log
+     * line, no use spent.
+     *
+     * These are the three whose effect lands on the FLOOR rather than on
+     * the stepper, so an enemy pacing a corridor out of sight used them
+     * against the player:
+     *  - Summon: 1 to 3 more enemies per step, up to the floor's enemy cap;
+     *  - Pokémon: up to `trapPokemonMaxSpawns` of the floor's unclaimed
+     *    items turned into enemies per step, loot the player never saw;
+     *  - Trigger: the Monster House sprung before the party reached it, or,
+     *    on a floor without one, one more enemy per step.
+     * A Random Trap sprung by a wild Pokémon never picks one that is off
+     * here either. Every other trap still catches whoever stands on it.
+     * Read through `enemySpringsTrap` (`trap-rules.ts`).
+     */
+    trapSummonEnemiesSpring: false,
+    trapPokemonEnemiesSpring: false,
+    trapTriggerEnemiesSpring: false,
     /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */

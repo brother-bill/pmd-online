@@ -86,6 +86,11 @@ export interface RunResume {
     shopTheftValue?: number;
     /** Looted "x,y" tiles on the saved floor — no respawn on resume. */
     lootedTiles?: string[];
+    /**
+     * "x,y" → times sprung, for the saved floor's traps with a use limit
+     * (the Summon Trap). A spent one stays spent on resume.
+     */
+    trapUses?: Record<string, number>;
     /** Run-locked money found before the park. */
     money?: number;
     /** Pit resumes rebuild the level-5 copies from this, not the roster. */

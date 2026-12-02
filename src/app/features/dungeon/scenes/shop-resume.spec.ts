@@ -32,7 +32,7 @@ describe('shop state across save/resume', () => {
             run,
             dungeonTurnStore: store,
             db: { saveRunState },
-            dungeonState: { getLootedTiles: () => [] },
+            dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },
             snapshotPartyVitals: () => [],
             auth: { isSignedIn: () => true },
             nameText: (key: string) => key,

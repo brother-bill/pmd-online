@@ -3847,6 +3847,7 @@ export class HubWorldScene extends DistrictScene {
                 shopHostile: state.shopHostile,
                 shopTheftValue: state.shopTheftValue,
                 lootedTiles: state.lootedTiles,
+                trapUses: state.trapUses,
             });
         }
         await this.changeScene();
@@ -4357,6 +4358,7 @@ export class HubWorldScene extends DistrictScene {
             shopTheftValue: state.shopTheftValue,
             pitParty: state.pitParty,
             lootedTiles: state.lootedTiles,
+            trapUses: state.trapUses,
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
@@ -4418,6 +4420,7 @@ export class HubWorldScene extends DistrictScene {
             shopHostile: state.shopHostile,
             shopTheftValue: state.shopTheftValue,
             lootedTiles: state.lootedTiles,
+            trapUses: state.trapUses,
             restedBellyBonus: state.restedBellyBonus,
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
         });
