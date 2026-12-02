@@ -86,6 +86,19 @@
         "step_download": "ゲームをダウンロード中…",
         "step_start": "起動中…"
     },
+    "render_failure": {
+        "title": "PMD Online の グラフィックを 開始できません",
+        "bodyNoWebgl": "ブラウザが、ゲームの えがくのに つかう WebGL を つかわせてくれなかったので、ゲームを 開始できません。",
+        "bodyBlocked": "ブラウザが、ゲームの がぞうを WebGL に 読みこむのを ブロックしたので、ゲームを 開始できません。たいていは プライバシーや フィンガープリント対策の 設定が げんいんです。",
+        "steps": {
+            "firefoxFingerprinting": "Firefox：フィンガープリント対策が ゲームを ブロックすることが あります。アドレスバーの 盾アイコンを クリックして、このサイトの 強化型トラッキング防止機能を オフに。about:config で privacy.resistFingerprinting を オンにしていたら、false に もどしてね。",
+            "privacy": "canvas や WebGL の フィンガープリントを ブロックする プライバシー設定や 拡張機能が ゲームを 止めることが あります。このサイトを 許可するか、ここでは オフにしてね。",
+            "otherBrowser": "それでも だめなら、ブラウザを 更新するか、Chrome、Edge、Firefox、Safari など ほかの ブラウザで ゲームを ひらいてね。"
+        },
+        "retry": "再試行",
+        "canvas": "シンプルな グラフィックで あそぶ",
+        "canvasNote": "シンプルな グラフィックは WebGL を つかいません。昼と夜の ライティングや 色の 効果は なくなり、コロシアムなど 一部の 場所は うごかないことが あります。"
+    },
     "app_update": {
         "title": "PMD Online の新しいバージョンが利用できます",
         "description": "再読み込みすると新しいバージョンで遊べます。進行状況は保存されています。",
