@@ -23,6 +23,7 @@ import {
     checkoutSheet,
     commitShopTheft,
     payShopDebt,
+    putBackShopItem,
     putBackShopItems,
 } from '../kecleon-shop';
 import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
@@ -129,7 +130,7 @@ import {
 import { addCombatBonus } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
-import type { DungeonTurnStore } from './dungeon-turn.store';
+import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { alliesFrontToBack } from './ally-order';
@@ -951,7 +952,11 @@ export class TurnEngine implements TurnEngineContext {
             // the debt being written off (the sheet's canPay says so too).
             this.addMessage('dungeon.log.shop.short');
         }
-        const returned = putBackShopItems(this.store, this.dungeonState);
+        this.announceShopReturn(putBackShopItems(this.store, this.dungeonState));
+    }
+
+    /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
+    private announceShopReturn(returned: UnpaidItem[]): void {
         for (const entry of returned) {
             EventBus.emit(AppEvents.ITEM_DROPPED, {
                 x: entry.from.x,
@@ -993,6 +998,18 @@ export class TurnEngine implements TurnEngineContext {
         // Sticky items can't be got out of the bag at all (doc 30 §1.2 / G5).
         if (slot.sticky) {
             this.addMessage('dungeon.log.bag.sticky', { item: name });
+            return;
+        }
+        // A ware still on his ledger is his: laying it down is putting it
+        // BACK, never a sale (player report 2026-12-02 — it was bought from
+        // you and stayed owed, so the stairs made you a thief). The held copy
+        // goes first even if you own others of the item; the next lay-down
+        // sells one of those. A stack with some of it spent cannot go back
+        // whole, and is not bought from you either: it stays owed.
+        if (this.store.unpaidItems().some(entry => entry.itemKey === itemKey)) {
+            const returned = putBackShopItem(this.store, this.dungeonState, itemKey);
+            if (returned) this.announceShopReturn([returned]);
+            else this.addMessage('dungeon.log.shop.still-owed', { item: name });
             return;
         }
         const dungeonLevel = this.shopDungeonLevel();

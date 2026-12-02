@@ -8,7 +8,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveSlotsStub } from '../../../services/save-slots.testing';
 import type { SaveSlotPointer } from '../../../../../core/services/save-slots/save-slot-pointer';
-import type { SaveSlotResetBlock, SaveSlotSwitchBlock } from '../../../services/save-slots.service';
+import type { SaveResetOutcome, SaveSlotResetBlock, SaveSlotSwitchBlock } from '../../../services/save-slots.service';
 import { ResetSaveDialogComponent } from '../reset-save-dialog/reset-save-dialog.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
 
@@ -28,16 +28,16 @@ describe('Settings → Save slots', () => {
     let open: ReturnType<typeof vi.fn>;
     let stub: ReturnType<typeof saveSlotsStub>;
     let switchTo: ReturnType<typeof vi.fn<(slot: 1 | 2) => Promise<boolean>>>;
-    let resetActive: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
+    let resetActive: ReturnType<typeof vi.fn<() => Promise<SaveResetOutcome>>>;
 
     async function render(
         pointer?: SaveSlotPointer,
         block: SaveSlotSwitchBlock | null = null,
-        options: { resetBlock?: SaveSlotResetBlock | null; accountBackup?: boolean } = {},
+        options: { resetBlock?: SaveSlotResetBlock | null; accountBackup?: boolean; account?: boolean } = {},
     ): Promise<HTMLElement> {
         stub = saveSlotsStub({ ...(pointer ? { pointer } : {}), block, ...options });
         switchTo = vi.fn((_slot: 1 | 2) => Promise.resolve(false));
-        resetActive = vi.fn(() => Promise.resolve(false));
+        resetActive = vi.fn((): Promise<SaveResetOutcome> => Promise.resolve('failed'));
         stub.switchTo = switchTo;
         stub.resetActive = resetActive;
         TestBed.configureTestingModule({
@@ -149,7 +149,7 @@ describe('Settings → Save slots', () => {
                 ResetSaveDialogComponent,
                 expect.objectContaining({
                     role: 'alertdialog',
-                    data: { slot: 2, otherSlot: 1, teamName: 'Team Ember', rosterCount: 2, accountBackup: true },
+                    data: { slot: 2, otherSlot: 1, teamName: 'Team Ember', rosterCount: 2, accountBackup: true, account: false },
                 }),
                 { prompt: true },
             );
@@ -167,7 +167,52 @@ describe('Settings → Save slots', () => {
             expect(resetActive).not.toHaveBeenCalled();
         });
 
-        it('points a signed-in player to Discord instead, the button still findable', async () => {
+        it('offers a signed-in player the reset of the slot on their account too, and says so', async () => {
+            const host = await render({ active: 1, started: [1, 2] }, null, { account: true });
+            resetActive.mockResolvedValue('reset');
+            const button = resetButton(host);
+            expect(button.getAttribute('aria-disabled')).toBeNull();
+            expect(host.querySelector('#save-reset-status')?.textContent).toContain('on this device and on your account');
+
+            button.click();
+            await TestBed.inject(ApplicationRef).whenStable();
+
+            expect(open).toHaveBeenCalledWith(
+                ResetSaveDialogComponent,
+                expect.objectContaining({ data: expect.objectContaining({ slot: 1, otherSlot: 2, account: true }) }),
+                { prompt: true },
+            );
+            expect(resetActive).toHaveBeenCalledTimes(1);
+            // The page reloads; what is said meanwhile is that it is erasing.
+            expect(host.querySelector('[role="status"]')?.textContent).toContain('Erasing Slot 1');
+        });
+
+        it('tells a signed-in player nothing was erased anywhere when the server did not answer', async () => {
+            const host = await render(undefined, null, { account: true });
+            resetButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(resetActive).toHaveBeenCalledTimes(1);
+            const status = host.querySelector('[role="status"]')?.textContent ?? '';
+            expect(status).toContain('nothing was erased, on this device or on your account');
+        });
+
+        it('says the save changed elsewhere when the reset was refused as superseded', async () => {
+            const host = await render(undefined, null, { account: true });
+            resetActive.mockResolvedValue('superseded');
+            resetButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(host.querySelector('[role="status"]')?.textContent).toContain('changed in another tab or on another device');
+        });
+
+        it('says nothing was erased when api-time has no reset route yet', async () => {
+            const host = await render(undefined, null, { account: true });
+            resetActive.mockResolvedValue('unavailable');
+            resetButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(host.querySelector('[role="status"]')?.textContent).toContain('the server cannot reset a save yet');
+        });
+
+        it('points a signed-in player to Discord once the server has no reset route, the button still findable', async () => {
             const host = await render(undefined, null, { resetBlock: 'signedIn' });
             const button = resetButton(host);
             expect(button.getAttribute('aria-disabled')).toBe('true');
