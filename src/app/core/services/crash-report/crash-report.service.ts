@@ -10,6 +10,7 @@ import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene
 import { isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError } from '../app-update/app-update.service';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
+import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
 // the dedupe and session bound, feedback) is ngx-utils' `CrashReportService`,
@@ -86,6 +87,10 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - A cutscene stopped because its scene shut down (`CutsceneCancelledError`,
  *    `cutscene-run.ts`) is not sent: the story stopped where it was and its
  *    beat stays due, which is the intended outcome, not a fault.
+ *  - The browser deleting the save while it was opening (PMD-ONLINE-14,
+ *    `save-database-deleted.ts`): the raw IndexedDB errors that throws go to
+ *    devtools only, since the open reports the deletion once, as a
+ *    degradation. Deleted under an open save, it is the closed save above.
  *  - The browser refusing to start media before a gesture
  *    (`isMediaStartRefusal`, PMD-ONLINE-10) is not sent either. Every
  *    `play()` the app makes catches its own refusal; this is the backstop
@@ -121,6 +126,7 @@ export function saveClosedTags(
 @Injectable({ providedIn: 'root' })
 export class CrashReportService extends SharedCrashReportService {
     private readonly closedSave = inject(SaveDatabaseClosedService);
+    private readonly deletedSave = inject(SaveDatabaseDeletedService);
     private readonly appUpdate = inject(AppUpdateService);
     private readonly build = inject(BuildVersionService);
 
@@ -162,6 +168,25 @@ export class CrashReportService extends SharedCrashReportService {
             return true;
         }
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
+        if (this.deletedSave.absorbs(error)) {
+            // The browser deleted the save while it was opening
+            // (PMD-ONLINE-14): the open reports that once, as a degradation.
+            console.warn('[crash-report] (save deleted while opening, not reported: the open reports it)', { where }, error);
+            return true;
+        }
+        if (isSaveStorageDeletedError(error)) {
+            // Deleted under an open save: that save is closed (#3123).
+            console.error('[crash-report] (save database deleted)', { where }, error);
+            this.reportSaveClosed('write', { at: where, change: 'delete' });
+            return true;
+        }
+        if (this.closedSave.isClosed() && isIndexedDbError(error)) {
+            // Every request in flight when the save closed fails with it (the
+            // aborts a site-data clear leaves after an open that had already
+            // finished): already reported, as the closed save.
+            console.error('[crash-report] (save database closed: an IndexedDB error after it)', { where }, error);
+            return true;
+        }
         if (!isDatabaseClosedError(error)) return false;
         console.error('[crash-report] (save database closed)', { where }, error);
         this.reportSaveClosed('write', { at: where });

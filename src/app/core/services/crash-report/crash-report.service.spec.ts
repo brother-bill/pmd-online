@@ -6,7 +6,8 @@ import { CrashReportService, SENTRY_SDK_LOADER, type SentrySdk } from './crash-r
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
-import { SAVE_CLOSED_REPORT } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService } from '../database/save-database-closed';
+import { SaveDatabaseDeletedService } from '../database/save-database-deleted';
 import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { AppUpdateService } from '../app-update/app-update.service';
 
@@ -209,6 +210,106 @@ describe('CrashReportService (pmd-online)', () => {
         expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, {
             via: 'write',
             at: 'dungeon/quicksave',
+            build: 'dev',
+            visibility: 'visible',
+        });
+    });
+
+    /** What Chrome rejects with when the player clears the site's data (PMD-ONLINE-14). */
+    function deletedByUser(): Error {
+        return Object.assign(new Error('Database deleted by request of the user'), { name: 'UnknownError' });
+    }
+
+    /** Dexie's wrapper over a request of a transaction the deletion aborted (e2e, 2026-12-02). */
+    function abortedRequest(): Error {
+        const inner = Object.assign(new Error('The transaction was aborted, so the request cannot be fulfilled.'), { name: 'AbortError' });
+        return Object.assign(new Error(inner.message), { name: 'AbortError', inner });
+    }
+
+    it('the save deleted while it opens: the raw IndexedDB errors are not sent, the open reports it (PMD-ONLINE-14)', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const deleted = TestBed.inject(SaveDatabaseDeletedService);
+        const exception = vi.spyOn(reports, 'captureException');
+        const degradation = vi.spyOn(reports, 'captureDegradation');
+        deleted.beginOpen();
+
+        reports.captureUnhandled(deletedByUser());
+        expect(deleted.deletion()).toEqual({ via: 'error', detail: { change: 'delete' } });
+        // Once a deletion is known, every IndexedDB error of the open is its noise.
+        reports.captureUnhandled(abortedRequest());
+        reports.reportRejection('save/profile')(abortedRequest());
+        deleted.endOpen('failed');
+        reports.captureUnhandled(abortedRequest());
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(degradation).not.toHaveBeenCalled();
+        expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
+        expect(warn).toHaveBeenCalledWith(
+            '[crash-report] (save deleted while opening, not reported: the open reports it)',
+            { where: 'unhandled' },
+            expect.anything(),
+        );
+
+        // Anything else is still a fault.
+        reports.captureUnhandled(new TypeError('x is undefined'));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
+    it('once the save is closed, the IndexedDB errors its close leaves are not sent either (a clear after the open)', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const deleted = TestBed.inject(SaveDatabaseDeletedService);
+        deleted.beginOpen();
+        deleted.endOpen('open');
+        const exception = vi.spyOn(reports, 'captureException');
+        const degradation = vi.spyOn(reports, 'captureDegradation');
+
+        // What a site-data clear leaves when the open had already finished:
+        // Dexie hears the close first, then the aborted requests reject.
+        reports.reportSaveClosed('close', { collection: 'quizAnswers' });
+        reports.captureUnhandled(abortedRequest());
+        reports.reportRejection('save/profile')(abortedRequest());
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(degradation).toHaveBeenCalledOnce();
+        expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, expect.objectContaining({ via: 'close' }));
+        // Anything else is still a fault.
+        reports.captureUnhandled(new TypeError('x is undefined'));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
+    it('an IndexedDB error with no deletion known is still sent', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        TestBed.inject(SaveDatabaseDeletedService).beginOpen();
+        const exception = vi.spyOn(reports, 'captureException');
+        reports.captureUnhandled(abortedRequest());
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
+    it('the save deleted under an OPEN save is the closed save: one degradation, every write refused (#3123)', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const deleted = TestBed.inject(SaveDatabaseDeletedService);
+        deleted.beginOpen();
+        deleted.endOpen('open');
+        const exception = vi.spyOn(reports, 'captureException');
+        const degradation = vi.spyOn(reports, 'captureDegradation');
+
+        reports.reportRejection('save/roster')(deletedByUser());
+        reports.captureUnhandled(deletedByUser());
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(true);
+        expect(degradation).toHaveBeenCalledOnce();
+        expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, {
+            via: 'write',
+            at: 'save/roster',
+            change: 'delete',
             build: 'dev',
             visibility: 'visible',
         });
