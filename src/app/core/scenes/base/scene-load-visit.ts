@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { SceneLoadCancelled } from './scene-load-cancelled';
+import { capQueuedFileTimeouts, queuedTimedFiles } from '../../boot/boot-file-retry';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 export { SceneLoadCancelled } from './scene-load-cancelled';
 
@@ -42,9 +44,23 @@ export class SceneLoadVisit {
         });
     }
 
-    /** Loader completion belongs to this visit, never a later restart's batch. */
+    /**
+     * Loader completion belongs to this visit, never a later restart's batch.
+     *
+     * Every file queued for the batch gets the scene's request bound
+     * (`BALANCE.sceneLoading.fileTimeoutMs`) first. Phaser gives each file
+     * `timeout: 0`, and `BaseScene.preload` only bounds what was queued
+     * before an async `onPreload`'s first await, so a mid-scene batch (the
+     * dungeon's tileset, at entry and at every floor change) had no bound:
+     * one hung request held COMPLETE, and the floor stayed black for good
+     * (iPhone audit F5). A timed-out file is a load error, as in preload.
+     * The queue is read through `queuedTimedFiles`, so a list of any other
+     * shape caps nothing and the loader's own start error still surfaces.
+     */
     start(): Promise<void> {
         this.check();
+        const queued = (this.scene.load as Partial<Phaser.Loader.LoaderPlugin>).list;
+        capQueuedFileTimeouts(queuedTimedFiles(queued), BALANCE.sceneLoading.fileTimeoutMs);
         return new Promise<void>((resolve, reject) => {
             const cleanup = () => {
                 this.scene.load.off('complete', complete);

@@ -71,7 +71,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import type { Direction8 } from '../../../shared/types/grid';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
-import { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.service';
+import { DungeonLoaderService, TILESET_STAND_IN } from '../lib/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
@@ -1355,7 +1355,8 @@ export class DungeonScene extends BaseScene {
      * A story run's own tileset may not be on the CDN yet: it wears the one
      * it names as its stand-in (`StoryRunDef.fallbackTileset`) rather than
      * fail the build. Any other run wears `own` without a request, and one
-     * whose tileset is missing fails loudly at the build as before.
+     * whose tileset will not load gets a stand-in at the build
+     * (`tilesetStandIns`), said once there.
      *
      * Wearing the stand-in is said once a session (R73): the player sees
      * another dungeon's walls, and nothing told anyone the art was missing.
@@ -1372,6 +1373,35 @@ export class DungeonScene extends BaseScene {
             { 'run.id': runId ?? '', 'tileset.missing': own, 'tileset.standIn': fallback },
         );
         return fallback;
+    }
+
+    /**
+     * Who wears a floor whose own tileset will not load, in order: the story
+     * run's named stand-in, a tileset already in the texture cache (at a
+     * floor change, the floor being left: no request at all), then
+     * `TILESET_STAND_IN`. `loadOrStandIn` skips the one that failed.
+     */
+    private tilesetStandIns(): string[] {
+        const storyFallback = storyRun(this.run.dungeon()?.id)?.fallbackTileset;
+        return [
+            ...(storyFallback ? [storyFallback] : []),
+            ...this.dungeonLoader.loadedNames(),
+            TILESET_STAND_IN,
+        ];
+    }
+
+    /**
+     * A floor built on a stand-in is said once a session per pair, as
+     * `chooseVisitTileset`'s is: `captureDegradation` dedupes on the message,
+     * which names the tileset that failed and the one worn instead.
+     */
+    private reportTilesetStandIn(missing: string, standIn: string): void {
+        const runId = this.run.dungeon()?.id ?? '';
+        this.crashReports.captureDegradation(
+            'dungeon/tileset-stand-in',
+            `Tileset ${missing} did not load; the floor was built on ${standIn}`,
+            { 'run.id': runId, 'tileset.missing': missing, 'tileset.standIn': standIn },
+        );
     }
 
     override onInit() {
@@ -6702,9 +6732,16 @@ export class DungeonScene extends BaseScene {
         this.storyGuestScenePending = false;
         this.clearTutorialCoach();
         const tutorial = this.run.isTutorial?.() && floorNumber === 1;
-        // Ensure tileset is loaded
-        const loaded = await this.dungeonLoader.load(this, mapName);
-        if (!loaded) throw new Error(`Tileset not found: ${mapName}`);
+        // Ensure tileset is loaded. One that will not (a 404, a failed or
+        // timed-out request) is worn by a stand-in, so the floor still
+        // builds (iPhone audit F5); only when nothing loads at all is there
+        // no floor to build.
+        const tileset = await this.dungeonLoader.loadOrStandIn(this, mapName, this.tilesetStandIns());
+        if (!tileset) throw new Error(`Tileset not found: ${mapName}, and no stand-in loaded`);
+        if (tileset.standInFor) {
+            this.reportTilesetStandIn(tileset.standInFor, tileset.mapName);
+            mapName = tileset.mapName;
+        }
 
         // A dojo bout replaces PIGO generation outright — one symmetric mat,
         // no stairs, no items, no monster house (dojo-arena-builder).
