@@ -96,6 +96,20 @@ export function readSaveOwner(): number | null {
     return readOwnerRecord()?.userId ?? null;
 }
 
+/**
+ * The slot in use holds nobody's save any more: it was erased on this device
+ * (Settings → Reset this save), and what starts there is a new guest's, which
+ * the first account to sign in adopts. Another account's parked save is not
+ * this save, and stays parked.
+ */
+export function clearSaveOwner(): void {
+    try {
+        storage()?.removeItem(slotScopedKey(SAVE_OWNER_KEY));
+    } catch {
+        /* storage disabled: there was no owner on record to forget */
+    }
+}
+
 /** The save is `userId`'s. Also ends a pending restore: the same write. */
 export function writeSaveOwner(userId: number): void {
     try {

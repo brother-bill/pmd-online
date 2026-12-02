@@ -50,13 +50,24 @@ describe('populationStats', () => {
         expect(rows).not.toMatch(/trainer/i);
     });
 
-    it('says "1,234 rescue teams" and "37 players online" as two stats, in American English', () => {
-        expect(populationStats({ rescueTeams: 1234, online: 37 }, t, 'en')).toEqual(['1,234 rescue teams', '37 players online']);
+    it('never calls the game-wide count "online": nobody is to expect to see those players', () => {
+        const rows = JSON.stringify(en['population']);
+        expect(rows).not.toMatch(/online/i);
+    });
+
+    it('tells a player how to meet anyone: a party, or Chimecho and Zosma', () => {
+        expect(t(POPULATION_KEYS.badgeHint)).toContain('Chimecho');
+        expect(t(POPULATION_KEYS.soloHint)).toMatch(/party/);
+        expect(t(POPULATION_KEYS.soloHint)).toMatch(/Zosma/);
+    });
+
+    it('says "1,234 rescue teams" and "37 playing now" as two stats, in American English', () => {
+        expect(populationStats({ rescueTeams: 1234, online: 37 }, t, 'en')).toEqual(['1,234 rescue teams', '37 playing now']);
     });
 
     it('hides the online count under three', () => {
         expect(populationStats({ rescueTeams: 40, online: 2 }, t, 'en')).toEqual(['40 rescue teams']);
-        expect(populationStats({ rescueTeams: 40, online: 3 }, t, 'en')).toEqual(['40 rescue teams', '3 players online']);
+        expect(populationStats({ rescueTeams: 40, online: 3 }, t, 'en')).toEqual(['40 rescue teams', '3 playing now']);
     });
 
     it('leaves out an online count api-time could not take', () => {
@@ -78,7 +89,7 @@ describe('populationStats', () => {
 
 describe('populationLine', () => {
     it('joins the two stats for the title footer', () => {
-        expect(populationLine({ rescueTeams: 1234, online: 37 }, t, 'en')).toBe('1,234 rescue teams · 37 players online');
+        expect(populationLine({ rescueTeams: 1234, online: 37 }, t, 'en')).toBe('1,234 rescue teams · 37 playing now');
     });
 
     it('is empty with no count', () => {

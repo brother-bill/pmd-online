@@ -21,7 +21,9 @@
  *    nothing and are skipped;
  *  - tilesets: every dungeon's and story run's `tilesets/<name>/
  *    dungeon-atlas.png` and `.json` (a run's `fallbackTileset` too);
- *  - maps: every CDN image a Tiled map in `public/maps/` names.
+ *  - maps: every CDN image a Tiled map in `public/maps/` names;
+ *  - battle: every battle sound's MP3 twin (`BATTLE_SFX_TWIN_KEYS`), whose
+ *    path `BattleSfxService` builds at run time.
  *
  * Paths on `PENDING_UPLOAD` (asked for today, staged on the owner's machine,
  * waiting on an upload only the owner can run) are reported as pending and do
@@ -54,6 +56,7 @@ import { STORY_PROPS } from '../src/app/features/story/scenes/story-backdrops.ts
 import { CRACKED_BELL_SHEET, OLD_WELL_STAND_IN, oldWellSheet } from '../src/app/features/town/scenes/hub-world/square-old-well.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { assetBase, resolveAssetBase } from './assets/asset-base.ts';
+import { BATTLE_SFX_TWIN_KEYS, battleTwinPath } from './audio/battle-sfx-twins.ts';
 import {
     PENDING_UPLOAD,
     appPaths,
@@ -70,7 +73,7 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** One path to ask for, and why. */
 interface Probe {
     readonly key: string;
-    readonly group: 'static' | 'objects' | 'models' | 'tilesets' | 'maps';
+    readonly group: 'static' | 'objects' | 'models' | 'tilesets' | 'maps' | 'battle';
     readonly why: string;
 }
 
@@ -245,7 +248,10 @@ async function main(): Promise<void> {
         probes.push(probe);
     };
     for (const ref of scan.refs) if (ref.where === 'cdn') add({ key: ref.key, group: 'static', why: ref.at });
-    [...objectProbes(), ...models.probes, ...tilesetProbes(), ...mapImages(paths.publicDir)].forEach(add);
+    const battleProbes = BATTLE_SFX_TWIN_KEYS.map(
+        (key): Probe => ({ key: battleTwinPath(key), group: 'battle', why: 'BATTLE_SFX_TWIN_KEYS (scripts/audio/battle-sfx-twins.ts)' }),
+    );
+    [...objectProbes(), ...models.probes, ...tilesetProbes(), ...mapImages(paths.publicDir), ...battleProbes].forEach(add);
 
     const statuses = await mapLimit(probes, 12, probe => head(`${base}/${probe.key}`));
     const live = new Set<string>();

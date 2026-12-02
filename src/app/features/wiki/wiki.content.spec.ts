@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
-import { isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
+import { WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
     BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
@@ -485,6 +485,16 @@ describe('player wiki claims', () => {
     it('keeps the boss-drop gap honest', () => {
         for (const level of [5, 40, 90]) expect(bossDropItem(level, 0, false).qty).toBeGreaterThan(0);
         expect(prose('gaps')).toContain('A boss drops a Reviver Seed only the first time you beat it');
+    });
+
+    it('says plainly that the game is solo until you team up, and what "playing now" counts (owner 2026-12-02)', () => {
+        const topic = section('multiplayer').topics.find(t => t.title === 'Solo, party or Zosma')!;
+        const text = [...(topic.bullets ?? []), topic.note ?? ''].join(' ');
+        expect(section('multiplayer').topics[0]).toBe(topic);
+        expect(text).toMatch(/Solo is how every game starts/);
+        expect(text).toMatch(/party is private/);
+        expect(text).toContain(`In Zosma: 23 of ${WORLD_CAPACITY_DEFAULT}`);
+        expect(text).toMatch(/"Playing now".*counts everyone with the game open/);
     });
 
     it('describes Zosma, and keeps Team Talk in the party', () => {

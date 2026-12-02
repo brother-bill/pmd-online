@@ -1395,13 +1395,19 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'multiplayer', title: 'Playing together',
-        summary: 'A party connects players directly. Zosma, the public town, adds everyone else.',
+        summary: 'You play solo until you team up: a party for friends, or Zosma, the shared town, to meet anyone.',
         sources: [
             'src/app/features/multiplayer/services/party-session.service.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/lib/world-room.ts',
+            'src/app/shared/lib/population/population.ts',
         ],
         topics: [
+            { title: 'Solo, party or Zosma', bullets: [
+                'Solo is how every game starts. Your town is yours alone: no other player walks in it.',
+                'A party is private. Only friends you share its code with, or invite, can join it, and you all see each other in town and in dungeons.',
+                `Zosma is the one shared town. Anyone signed in can join it from Chimecho, up to ${WORLD_CAPACITY_DEFAULT} at a time, and its row says how many are in it: "In Zosma: 23 of ${WORLD_CAPACITY_DEFAULT}". When it is full, the next world opens beside it.`,
+            ], note: '"Playing now", on the title and in the square, counts everyone with the game open, solo players too. You see only the players in your party or in Zosma with you.' },
             { title: 'Starting a party', paragraphs: [
                 `Talk to Chimecho in the square to open Play Together. Start a party and share its code, or type in a friend’s. A party holds up to ${BALANCE.partyMaxPlayers} players.`,
                 `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel.`,

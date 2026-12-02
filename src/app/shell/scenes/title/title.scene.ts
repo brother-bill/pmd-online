@@ -230,7 +230,7 @@ export class TitleScene extends BaseScene {
         this.footer = footer;
         this.layoutLines = layout;
 
-        // "1,234 rescue teams · 37 players online" over the legal line (#3524), read
+        // "1,234 rescue teams · 37 playing now" over the legal line (#3524), read
         // while this screen is up; `onUpdate` redraws it when a count lands.
         this.stopWatchingPopulation = this.population.watch();
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stopWatchingPopulation());

@@ -7497,7 +7497,7 @@
             "team_log": "チームのきろく",
             "level": "Lv.{{level}}",
             "team_hint": "なかまを えらぶと ステータスが みられます。パーティの いれかえは ラッキーの ところで。",
-            "online": "オンライン",
+            "online": "マルチプレイ",
             "wiki": "ウィキ",
             "back": "もどる",
             "close": "とじる"
@@ -7506,16 +7506,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "こうかい ワールド Zosma",
-                "gloss": "（みんなの オンラインの まち）",
+                "gloss": "（みんなが あつまる まち）",
                 "you-are-in": "はいっています",
-                "online": "にん オンライン",
-                "capacity": "さいだい {{capacity}}にん",
-                "full-tag": "まんいん",
-                "online-aria": {
-                    "one": "{{count}}にん オンライン、さいだい {{capacity}}にん",
-                    "other": "{{count}}にん オンライン、さいだい {{capacity}}にん"
+                "in-world": "{{world}}に いる ひと：",
+                "capacity": "にん（さいだい {{capacity}}にん）",
+                "full-tag": "にん（まんいん）",
+                "count-aria": {
+                    "one": "{{world}}に {{count}}にん、さいだい {{capacity}}にん",
+                    "other": "{{world}}に {{count}}にん、さいだい {{capacity}}にん"
                 },
-                "online-aria-full": "{{count}}にん オンライン、まんいんです",
+                "count-aria-full": "{{world}}に {{count}}にん、まんいんです",
                 "connecting": "{{world}}に はいっています…",
                 "signed-out": "{{world}}に はいるには サインインしてね",
                 "full": "{{world}}は まんいんです",
@@ -7527,15 +7527,16 @@
                 "leave": "でる",
                 "cancel": "やめる",
                 "retry": "もういちど",
-                "roster": "だれが いる？",
+                "roster": "{{world}}に だれが いる？",
                 "sign-in": "サインイン",
-                "stats": "あそんでいる みんな"
+                "stats": "ゲーム ぜんたい"
             },
             "roster": {
                 "title": "いま いる ひと",
                 "list": "この ワールドの プレイヤー",
                 "count": "{{count}}にん",
                 "not-in": "ワールドに はいると、だれが いるか わかります。",
+                "only-you": "いまは あなただけ。この ワールドに はいった ひとだけが うつります。ともだちと あそぶなら パーティに さそおう",
                 "you": "あなた",
                 "your-party": "あなたの パーティ",
                 "muted": "ミュートちゅう",
@@ -10987,11 +10988,12 @@
             "one": "{{count}} きゅうじょたい",
             "other": "{{count}} きゅうじょたい"
         },
-        "playersOnline": {
-            "one": "{{count}}にん オンライン",
-            "other": "{{count}}にん オンライン"
+        "playingNow": {
+            "one": "いま {{count}}にんが プレイちゅう",
+            "other": "いま {{count}}にんが プレイちゅう"
         },
-        "online": "{{count}}にん オンライン"
+        "badgeHint": "みんな じぶんの まちに いるよ。チリーンに はなしかけて いっしょに あそぼう",
+        "soloHint": "なかまに ならないかぎり ひとりで あそびます。ともだちを パーティに さそうか、Zosmaに はいって ほかの プレイヤーに あおう"
     },
     "transfer": {
         "pane": {

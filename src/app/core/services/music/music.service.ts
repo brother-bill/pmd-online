@@ -1,5 +1,6 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { loopSeam, musicTrackPath } from '../../../shared/config/music-registry';
+import { loopSeam, musicTrackSources } from '../../../shared/config/music-registry';
+import { mediaAudioSupport, pickPlayableSource } from '../../../shared/lib/audio/playable-source';
 import type { LoopSeam } from '../../../shared/config/music-registry';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
@@ -559,12 +560,21 @@ export class MusicService {
     private element(track: string): HTMLAudioElement {
         const el = new Audio();
         el.crossOrigin = 'anonymous';
-        el.src = this.trackUrl(track);
+        el.src = this.trackUrl(track, el);
         return el;
     }
 
-    private trackUrl(track: string): string {
-        return this.assets.getAssetUrl(musicTrackPath(track));
+    /**
+     * The first of the track's files the element can play (an Ogg track's
+     * MP3 twin on iOS before 18.4, PMD-ONLINE-11), else its own file, which
+     * is what it always fetched: an element that answers `canPlayType` with
+     * nothing (jsdom, a browser that plays neither) behaves as before.
+     */
+    private trackUrl(track: string, el: HTMLAudioElement): string {
+        const sources = musicTrackSources(track);
+        const probe = sources.length > 1 && typeof el.canPlayType === 'function';
+        const path = probe ? pickPlayableSource(sources, mediaAudioSupport(el)) : null;
+        return this.assets.getAssetUrl(path ?? sources[0]);
     }
 
     /** Done with this element: stop it and hand its nodes back to the graph. */

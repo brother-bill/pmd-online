@@ -100,6 +100,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     </li>
                     }
                 </ul>
+                @if (onlyYou()) {
+                <!-- Only you: say who shows up here, and how to play with a friend
+                     (owner 2026-12-02: players took the game-wide count for this list). -->
+                <p class="notice only-you">{{ t('story.zosma.roster.only-you') }}</p>
+                }
                 } @else {
                 <p class="notice">{{ t('story.zosma.roster.not-in') }}</p>
                 }
@@ -241,6 +246,9 @@ export class WorldRosterDialogComponent {
         full: 'story.zosma.invite.status.full',
         'no-answer': 'story.zosma.invite.status.no-answer',
     };
+
+    /** Nobody in this world but you: the roster says who shows up here, and how to meet a friend. */
+    protected readonly onlyYou = computed(() => this.session.worldRoster().length <= 1);
 
     protected readonly rows = computed(() => {
         const selfId = this.session.worldSelfId();
