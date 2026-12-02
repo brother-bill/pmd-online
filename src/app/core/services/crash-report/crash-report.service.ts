@@ -7,7 +7,7 @@ import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
-import { isMediaStartRefusal } from '../../boot/boot-sequence';
+import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
@@ -155,6 +155,9 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    `play()` the app makes catches its own refusal; this is the backstop
  *    for one that slips past (Phaser's, or a call added later), and a
  *    console note is all it leaves.
+ *  - A pending `play()` the page overtook by taking off or swapping its
+ *    element's source (`isMediaPlayInterrupted`, PMD-ONLINE-1Q) is not sent:
+ *    the browser's `AbortError` there means the play is no longer wanted.
  *  - The offline shell's worker taken away (`AppUpdateService`, 2026-12-02)
  *    is one warning per build per device, with the worker's own error text
  *    (`reportWorkerFailure`).
@@ -248,6 +251,12 @@ export class CrashReportService extends SharedCrashReportService {
             // asked has its poster or its "press anything", and the sound
             // starts on the next gesture. Devtools gets a note.
             console.info('[crash-report] media start refused by the browser (autoplay policy), not reported', { where }, error);
+            return true;
+        }
+        if (isMediaPlayInterrupted(error)) {
+            // A pending play() the page overtook by swapping the element's
+            // source (PMD-ONLINE-1Q): the play nobody wanted any more.
+            console.info('[crash-report] media play() interrupted by a source change, not reported', { where }, error);
             return true;
         }
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();

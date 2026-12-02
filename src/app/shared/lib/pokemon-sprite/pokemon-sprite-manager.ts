@@ -154,9 +154,21 @@ export class PokemonSpriteManager {
         return this.currentVariant;
     }
 
-    /** The manifest's default (base) variant, once the manifest is known. */
+    /**
+     * The manifest's default (base) variant, once the manifest is known —
+     * or its first variant when the default has no art. Five CDN manifests
+     * name a `default_variant` they do not carry (2026-12-02: Pyroar 0668,
+     * Oricorio 0741, Falinks 0870, Gimmighoul 0999, Miraidon 1008, whose
+     * base forms have no sprite), and drawing that id was a
+     * `missing-variant` fallback to the Substitute doll for a species whose
+     * other form was right there. The same rule as `sprite-still.ts`.
+     */
     getDefaultVariantId(): string | undefined {
-        return this.manifest?.default_variant;
+        const manifest = this.manifest;
+        if (!manifest) return undefined;
+        return manifest.variants[manifest.default_variant]
+            ? manifest.default_variant
+            : (Object.keys(manifest.variants)[0] ?? manifest.default_variant);
     }
 
     /**
@@ -361,6 +373,7 @@ export class PokemonSpriteManager {
 
         const initialVariant =
             pickSpriteVariant(this.getAvailableVariants(), variant)?.id ??
+            this.getDefaultVariantId() ??
             this.manifest.default_variant;
         if (this.loadedVariants.size === 0) this.currentVariant = initialVariant;
         await this.loadVariant(initialVariant);
