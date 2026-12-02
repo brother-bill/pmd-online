@@ -1,4 +1,5 @@
 import { waitOrSkip } from './retry-with-backoff';
+import { isRecord } from '../../shared/lib/util/is-record';
 
 /**
  * The loading screen's own downloads, retried with backoff (2026-10-28).
@@ -83,4 +84,26 @@ export function capQueuedFileTimeouts(files: Iterable<TimedFile>, ms: number): v
     for (const file of files) {
         if (!((file.xhrSettings.timeout ?? 0) > 0)) file.xhrSettings.timeout = ms;
     }
+}
+
+/**
+ * The files a loader's queue holds, read without trusting its shape.
+ *
+ * Phaser 4's `LoaderPlugin.list` is a native `Set`, but a mid-scene batch
+ * reads it at whatever moment the scene asks, and what sits there is not
+ * always that: a `Phaser.Structs.Set` (an `entries` array, not iterable),
+ * nothing at all, or a stand-in that only carries a `size`. Iterating any of
+ * those threw "files is not iterable" before `load.start()` ran, which
+ * replaced the loader's own error with this one (PR 2131). So an unknown
+ * shape is an empty queue, and an entry without request settings is skipped:
+ * capping is a bound on top of the load, never a reason for it to fail.
+ */
+export function queuedTimedFiles(list: unknown): TimedFile[] {
+    if (list === null || typeof list !== 'object') return [];
+    let entries: unknown[] = [];
+    if (Symbol.iterator in list) entries = [...(list as Iterable<unknown>)];
+    else if (Array.isArray((list as { entries?: unknown }).entries)) {
+        entries = (list as { entries: unknown[] }).entries;
+    }
+    return entries.filter((file): file is TimedFile => isRecord(file) && isRecord(file['xhrSettings']));
 }

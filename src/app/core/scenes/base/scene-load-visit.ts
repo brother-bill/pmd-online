@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { SceneLoadCancelled } from './scene-load-cancelled';
-import { capQueuedFileTimeouts } from '../../boot/boot-file-retry';
+import { capQueuedFileTimeouts, queuedTimedFiles } from '../../boot/boot-file-retry';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export { SceneLoadCancelled } from './scene-load-cancelled';
@@ -54,11 +54,13 @@ export class SceneLoadVisit {
      * dungeon's tileset, at entry and at every floor change) had no bound:
      * one hung request held COMPLETE, and the floor stayed black for good
      * (iPhone audit F5). A timed-out file is a load error, as in preload.
+     * The queue is read through `queuedTimedFiles`, so a list of any other
+     * shape caps nothing and the loader's own start error still surfaces.
      */
     start(): Promise<void> {
         this.check();
         const queued = (this.scene.load as Partial<Phaser.Loader.LoaderPlugin>).list;
-        if (queued) capQueuedFileTimeouts(queued, BALANCE.sceneLoading.fileTimeoutMs);
+        capQueuedFileTimeouts(queuedTimedFiles(queued), BALANCE.sceneLoading.fileTimeoutMs);
         return new Promise<void>((resolve, reject) => {
             const cleanup = () => {
                 this.scene.load.off('complete', complete);
