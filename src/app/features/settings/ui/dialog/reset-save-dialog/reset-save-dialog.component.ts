@@ -30,6 +30,11 @@ export interface ResetSaveDialogData {
     readonly rosterCount: number;
     /** The save was backed up to an account once (`SaveSlotsService.hasAccountBackup`). */
     readonly accountBackup: boolean;
+    /**
+     * The player is signed in, so the reset empties the slot's copy on their
+     * account too (`SaveSlotsService.resetsAccountCopy`). Absent: a guest's.
+     */
+    readonly account?: boolean;
 }
 
 /** True when the player typed the team name and pressed Erase; anything else is a cancel. */
@@ -51,10 +56,13 @@ export function sameTeamName(typed: string, name: string): boolean {
  * sure prompt").
  *
  * It names the slot and the team, says plainly that this cannot be undone,
- * what goes (the save on this device), what stays (the other slot, the
- * settings, anything an account keeps) and, when this save was backed up to
- * an account once, that the backup stays and can come back. Nothing here
- * promises more than `SaveSlotsService.resetActive` does.
+ * what goes and what stays. For a guest: the save on this device goes; the
+ * other slot, the settings and anything an account keeps stay, and when this
+ * save was backed up to an account once, that the backup stays and can come
+ * back. For a signed-in player (`account`): the slot goes on this device AND
+ * on their account, every device starts it over, and the other slot is
+ * untouched in both places. Nothing here promises more than
+ * `SaveSlotsService.resetActive` does.
  *
  * ## The second step: type the team name
  *
@@ -89,10 +97,10 @@ export function sameTeamName(typed: string, name: string): boolean {
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <form class="form" novalidate (submit)="onSubmit($event)">
                 <div id="pmd-reset-save-body" class="body">
-                    <p>{{ t('saveSlots.reset.confirm.body', bodyParams) }}</p>
+                    <p>{{ t(data.account ? 'saveSlots.reset.confirm.bodyAccount' : 'saveSlots.reset.confirm.body', bodyParams) }}</p>
                     <p class="warning"><strong>{{ t('saveSlots.reset.confirm.undo') }}</strong></p>
-                    <p>{{ t('saveSlots.reset.confirm.kept', { other: data.otherSlot }) }}</p>
-                    @if (data.accountBackup) {
+                    <p>{{ t(data.account ? 'saveSlots.reset.confirm.keptAccount' : 'saveSlots.reset.confirm.kept', keptParams) }}</p>
+                    @if (data.accountBackup && !data.account) {
                         <p>{{ t('saveSlots.reset.confirm.backup') }}</p>
                     }
                 </div>
@@ -247,6 +255,7 @@ export class ResetSaveDialogComponent {
         team: this.data.teamName,
         count: this.data.rosterCount,
     };
+    protected readonly keptParams = { slot: this.data.slot, other: this.data.otherSlot };
 
     protected readonly draft = signal('');
     protected readonly keyboardOpen = signal(false);

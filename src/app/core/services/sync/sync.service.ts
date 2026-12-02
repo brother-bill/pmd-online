@@ -52,12 +52,17 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import {
+    adoptedRevisionKey,
     isSuperseded,
     parkRevisionNotice,
+    parseAdoptedRecord,
+    readAdoptedRecord,
     readAdoptedRevision,
+    responseIsPerSlot,
     responseRevision,
     takeRevisionNotice,
     writeAdoptedRevision,
+    type AdoptedRevision,
     type ServerSave,
 } from './save-revision';
 import {
@@ -88,6 +93,31 @@ const AWAY_NOTICES = {
  * deliberately. `save-conflict-dialog` reads team name, party size, money
  * and progress off these.
  */
+/**
+ * The line a device or tab says after it started a save slot over because
+ * the slot was reset somewhere else: the player's own reset from Settings on
+ * another device or tab, or the Guild's. (`transfer.sync.startedOver` is the
+ * older line, for an api-time that cannot reset one slot and so only ever
+ * reset for an admin.)
+ */
+export const SLOT_RESET_ELSEWHERE_NOTICE = 'transfer.sync.slotReset';
+
+/**
+ * How the player's reset of the slot in use ended on the server
+ * (`SyncService.resetSlot`):
+ *
+ * - `reset`: api-time emptied the slot, and the local copy was handed to the
+ *   caller's clear. The page is the caller's to reload.
+ * - `unavailable`: api-time has no reset route (404 or 405, a backend from
+ *   before api-time #750). Nothing changed anywhere.
+ * - `superseded`: the slot was replaced since this page adopted it (another
+ *   device or tab, an admin), so the reset was refused and the slot's
+ *   current save adopted instead. Nothing was erased.
+ * - `failed`: no answer (offline, a timeout, a 5xx), a refused session, or
+ *   cookies that turned out to be another account's. Nothing changed.
+ */
+export type SlotResetOutcome = 'reset' | 'unavailable' | 'superseded' | 'failed';
+
 export interface SaveConflict {
     /** The snapshot the server holds — the one a blind push would destroy. */
     readonly server: PmdSaveBlob;
@@ -238,6 +268,26 @@ export class SyncService {
     private readonly slot = activeSaveSlot();
 
     /**
+     * The revision THIS PAGE last adopted for its slot (`save-revision.ts`),
+     * read once at construction and moved only by this page's own answers.
+     * Not re-read from localStorage at each push, because another tab of this
+     * device shares that storage: a tab that reset the slot records the new
+     * revision there, and a page still holding the old save that read it back
+     * would send it as its base, and api-time would take the old save back.
+     * Held here, its push is refused `save.superseded` instead. A record for
+     * another account (or none) falls back to storage, as before.
+     */
+    private revisionBase: AdoptedRevision | null = readAdoptedRecord(this.slot);
+
+    /**
+     * Has this page's slot been reset under it (`resetSlot` here, or another
+     * tab's reset, `revisionChangedElsewhere`)? From then on no push leaves
+     * this page and none in flight is acted on: what it holds is the save the
+     * reset threw away, and the page is about to reload.
+     */
+    private slotResetHere = false;
+
+    /**
      * Has api-time said, this session, that it keeps save slots (a GET or PUT
      * answering with this slot's `slot`)? Slot 1 never needs it. Any other
      * slot pushes only once it is true: an api-time from before slots strips
@@ -317,9 +367,15 @@ export class SyncService {
         // knows whose they are now, which is the point.
         const sessions = this.auth.sessionStarted$.subscribe(() => this.sessionChanged());
         const elsewhere = this.auth.sessionChangedElsewhere$.subscribe(() => this.sessionChanged());
+        // Another tab of this device resetting this slot (`resetSlot` there,
+        // or its adopting a reset from the server): the save this page plays
+        // was just deleted under it.
+        const onStorage = (event: StorageEvent) => this.revisionChangedElsewhere(event);
+        if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
             elsewhere.unsubscribe();
+            if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
         });
         // A remembered session means reconciliation is OWED, and it is owed
         // before any push. Starting it here rather than from a caller is what
@@ -609,6 +665,9 @@ export class SyncService {
         // an empty database until the restore lands, and reloads straight
         // after it. Nothing it could send is a save anybody played.
         if (this.db.recreated()) return 'failed';
+        // The slot was reset under this page: what it holds is the save the
+        // reset threw away (`slotResetHere`).
+        if (this.slotResetHere) return 'failed';
         // The story browser's dev slot (`StoryDevStateService`) is never a
         // save anybody played, so no path pushes it, reconciliation included.
         if (this.storyDev.active()) return 'failed';
@@ -644,6 +703,9 @@ export class SyncService {
                 { body: payload, query: { fork: options.fork ? 'true' : undefined } },
                 { http: this.http, timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
             );
+            // Answered after this slot was reset (here or in another tab):
+            // nothing it says is about the save this page will reload into.
+            if (this.slotResetHere) return 'failed';
             if (res.status !== null && isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
             // The session is over and its renewal was refused: nothing was
             // stored, and nothing is sent again until the auth state changes.
@@ -685,7 +747,7 @@ export class SyncService {
                 // otherwise, which is what api-time stores verbatim.
                 this.rememberSynced(echoedSavedAt(body) ?? blob.savedAt, kept);
                 // The revision the stored save is at now — the base of the next PUT.
-                writeAdoptedRevision(responseRevision(body), this.userId());
+                this.adoptRevision(responseRevision(body), this.userId());
                 // The unlock audit ledger rides the checkpoint (owner
                 // 2026-09-21). Here rather than on its own timer because a
                 // successful PUT is proof of the two things a flush needs — a
@@ -853,7 +915,7 @@ export class SyncService {
                 if (!parsed.success) return this.cloudSaveUnreadable(new CloudSaveUnreadableError(parsed.error));
                 blob = oneSlot(parsed.data);
             }
-            return { blob, revision: responseRevision(body) };
+            return { blob, revision: responseRevision(body), perSlot: responseIsPerSlot(body) };
         } catch {
             return null;
         }
@@ -895,9 +957,50 @@ export class SyncService {
 
     // ─── the revision handshake (#2669) ───
 
-    /** The revision this device last adopted for the signed-in account; null if never recorded. */
+    /**
+     * The revision this page last adopted for its slot and the signed-in
+     * account (`revisionBase`); null if never recorded. A base recorded for
+     * another account is not this one's, and this device's record for the
+     * account is read instead.
+     */
     private adoptedRevision(): number | null {
-        return readAdoptedRevision(this.userId());
+        const userId = this.userId();
+        const base = this.revisionBase;
+        if (base && (base.userId === null || userId === null || base.userId === userId)) return base.revision;
+        return readAdoptedRevision(userId, this.slot);
+    }
+
+    /**
+     * Record `revision` as adopted for this slot, on this page and on the
+     * device. `reset` says the slot's save was thrown away to adopt it,
+     * which another tab of the slot reads as its save gone.
+     */
+    private adoptRevision(revision: number, userId: number | null, reset = false): void {
+        this.revisionBase = { revision, userId, reset };
+        writeAdoptedRevision(revision, userId, { slot: this.slot, reset });
+    }
+
+    /**
+     * Another tab recorded a revision for this slot (a `storage` event
+     * fires only in the OTHER tabs). One that threw the slot's save away
+     * (`reset`) at a revision this page has not adopted deleted the
+     * database this page plays: stop pushing, and reload into the empty
+     * save with the line said. Anything else changes nothing here; a stale
+     * push is refused by api-time and adopted as usual.
+     */
+    private revisionChangedElsewhere(event: StorageEvent): void {
+        if (event.key !== adoptedRevisionKey(this.slot) || this.slotResetHere) return;
+        const record = parseAdoptedRecord(event.newValue);
+        if (!record?.reset) return;
+        const userId = this.userId();
+        if (record.userId !== null && userId !== null && record.userId !== userId) return;
+        const base = this.adoptedRevision();
+        if (base !== null && record.revision <= base) return;
+        this.slotResetHere = true;
+        this.revisionBase = record;
+        this.notices.show(SLOT_RESET_ELSEWHERE_NOTICE);
+        parkRevisionNotice(SLOT_RESET_ELSEWHERE_NOTICE);
+        this.reloadPage();
     }
 
     private userId(): number | null {
@@ -978,8 +1081,9 @@ export class SyncService {
     }
 
     /**
-     * Replace this device's save with the server's, because an admin replaced
-     * the server's (a restore, a fix). Silent but not unannounced: the notice
+     * Replace this device's save with the server's, because it was replaced
+     * behind this device's back (an admin's restore or fix, or the player's
+     * reset of this slot elsewhere). Silent but not unannounced: the notice
      * banner says what happened.
      *
      * A null blob is a reset — "start over". The local save is thrown away
@@ -995,22 +1099,120 @@ export class SyncService {
     ): Promise<void> {
         if (server.blob) {
             await this.restoreFromServer(server.blob, userId);
-            writeAdoptedRevision(server.revision, userId);
+            this.adoptRevision(server.revision, userId);
             this.notices.show('transfer.sync.adopted');
             return;
         }
-        // Another slot reads "no save" whenever it has never been pushed, which
-        // is not the reset this branch is for: an admin reset empties every
-        // slot, and slot 1 carries it out. Never wipe a slot on that silence.
-        if (localIsFresh || this.slot !== DEFAULT_SAVE_SLOT) {
-            writeAdoptedRevision(server.revision, userId);
+        if (localIsFresh || !this.slotResetBy(server)) {
+            this.adoptRevision(server.revision, userId);
+            return;
+        }
+        const notice = server.perSlot ? SLOT_RESET_ELSEWHERE_NOTICE : 'transfer.sync.startedOver';
+        // Another tab of this device took this very reset already, and threw
+        // the database both tabs share away. Deleting it again would pull the
+        // empty one out from under that tab: reload into it instead.
+        const device = readAdoptedRecord(this.slot);
+        if (device?.reset && device.revision >= server.revision && (device.userId === null || device.userId === userId)) {
+            this.slotResetHere = true;
+            this.revisionBase = device;
+            parkRevisionNotice(notice);
+            this.reloadPage();
             return;
         }
         if (await this.db.recreate()) {
-            writeAdoptedRevision(server.revision, userId);
-            parkRevisionNotice('transfer.sync.startedOver');
+            this.adoptRevision(server.revision, userId, true);
+            parkRevisionNotice(notice);
         }
         this.reloadPage();
+    }
+
+    /**
+     * Is a null blob at a revision this device has not adopted this slot's
+     * save reset? Always for slot 1. Another slot reads "no save" whenever it
+     * has never been pushed, which is not a reset, so it is one only when the
+     * answer speaks for its slot (`perSlot`: an api-time that resets one slot
+     * at a time) and this device has synced the slot before (a base or a
+     * stamp recorded for it). Never wipe a slot on silence.
+     */
+    private slotResetBy(server: ServerSave): boolean {
+        if (this.slot === DEFAULT_SAVE_SLOT) return true;
+        if (!server.perSlot) return false;
+        return this.adoptedRevision() !== null || readLastSynced() !== null;
+    }
+
+    /**
+     * The player's Settings → Reset this save, for a signed-in player: reset
+     * the slot this page plays on api-time (`POST /pmd/save/reset`), then
+     * hand the local copy to `clearLocal` (the caller's: it throws the slot's
+     * database away and resolves true once the empty one is open) and record
+     * the new revision. The page is the caller's to reload.
+     *
+     * The push gate is held throughout, and from the moment the request is
+     * built no push leaves this page or is acted on (`slotResetHere`): a
+     * checkpoint landing after the reset would be refused anyway, and its
+     * adoption would race the clear. The revision is recorded only after
+     * the clear: recorded first, a reload in between would find the old save
+     * at the new revision and push it back. Not recorded at all (a clear that
+     * failed), the next boot finds the slot replaced and empties it then.
+     *
+     * Another device or tab still holding the old save sends the old revision
+     * with its next push and is refused `save.superseded`, then adopts the
+     * empty slot (`adoptServerSave`). Another tab of THIS device hears it
+     * sooner, from the record (`revisionChangedElsewhere`).
+     */
+    resetSlot(clearLocal: () => Promise<boolean>): Promise<SlotResetOutcome> {
+        return this.hold(this.runSlotReset(clearLocal));
+    }
+
+    private async runSlotReset(clearLocal: () => Promise<boolean>): Promise<SlotResetOutcome> {
+        const account = this.userId();
+        if (!this.auth.isSignedIn() || account === null || this.slotResetHere) return 'failed';
+        const session = this.session;
+        this.slotResetHere = true;
+        let reset = false;
+        try {
+            const res = await pmdRoute(
+                pmdSave.pmdResetSaveSlot,
+                { body: { slot: this.slot, expectedAccountId: account, basedOnRevision: this.adoptedRevision() ?? 0 } },
+                { http: this.http, schema: SAVE_ANSWER, timeoutMs: SAVE_SYNC.resetTimeoutMs, session: this.auth },
+            );
+            if (!res.ok) {
+                // An api-time from before the route (#750): nothing to reset with.
+                if (res.status === 404 || res.status === 405) return 'unavailable';
+                if (res.refusal === 'signed-out') {
+                    this.pauseForAuth(session);
+                    return 'failed';
+                }
+                if (res.status === 409 && isAccountMismatch(res.body)) {
+                    this.sessionNotOurs();
+                    return 'failed';
+                }
+                if (res.status === 409 && isSuperseded(res.body)) {
+                    // The slot moved since this page adopted it: what the
+                    // player saw is not what they would erase. Catch up
+                    // first; they can ask again about the save as it is.
+                    this.slotResetHere = false;
+                    await this.adoptSuperseded();
+                    return 'superseded';
+                }
+                return 'failed';
+            }
+            reset = true;
+            this.noteSlotEcho(res.data);
+            let cleared = false;
+            try {
+                cleared = await clearLocal();
+            } catch {
+                cleared = false;
+            }
+            if (cleared) this.adoptRevision(responseRevision(res.data), account, true);
+            return 'reset';
+        } catch {
+            return 'failed';
+        } finally {
+            // Refused or unanswered, nothing changed: pushes go on as before.
+            if (!reset) this.slotResetHere = false;
+        }
     }
 
     /**
@@ -1145,7 +1347,7 @@ export class SyncService {
         // Every branch below ends agreeing with THIS revision — in sync,
         // pushed over it, restored from it, or put to the player with it
         // on screen — so it is the base of the next PUT.
-        writeAdoptedRevision(pulled.revision, userId);
+        this.adoptRevision(pulled.revision, userId);
 
         const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
@@ -1273,7 +1475,7 @@ export class SyncService {
         if (mine && kept && (await this.unpark(mine))) return 'unparked';
         // From here this account starts from the server's revision, whatever
         // happens next. (The owner's was kept with its save.)
-        writeAdoptedRevision(pulled.revision, userId);
+        this.adoptRevision(pulled.revision, userId);
         const local = await this.buildSaveBlob();
         if (session !== this.session) return null;
         if (pulled.blob) {
@@ -1317,7 +1519,7 @@ export class SyncService {
     ): Promise<SyncOutcome | 'unparked' | null> {
         const mine = readParkedSave(userId);
         if (mine && (await this.unpark(mine))) return 'unparked';
-        writeAdoptedRevision(pulled.revision, userId);
+        this.adoptRevision(pulled.revision, userId);
         const previous = pending.from !== null && pending.from !== userId ? readParkedSave(pending.from) : null;
         if (pulled.blob) {
             await this.restoreFromServer(pulled.blob, userId);
@@ -1377,7 +1579,7 @@ export class SyncService {
         if (!this.beginRestore(parked.userId)) return false;
         await this.save.importBlob(parsed.data);
         if (parked.stamp) writeLastSynced(parked.stamp);
-        if (parked.revision !== null) writeAdoptedRevision(parked.revision, parked.userId);
+        if (parked.revision !== null) this.adoptRevision(parked.revision, parked.userId);
         writeSaveOwner(parked.userId);
         removeParkedSave(parked.userId);
         this.notices.show(UNPARKED_NOTICE);
