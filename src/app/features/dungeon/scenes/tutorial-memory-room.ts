@@ -59,15 +59,19 @@ export class TutorialMemoryRoom {
         return this.loading ??= this.loadChild();
     }
 
-    /** Await at the scene's approach seam so dialog/reward failures propagate. */
+    /**
+     * The scene starts by itself, from wherever the leader stands in the room
+     * (owner 2026-12-02: players did not find the one tile that used to start
+     * it, and the circling child read as walking past them). Await at the
+     * scene's seam so dialog/reward failures propagate.
+     */
     async update(playerPos: GridPosition): Promise<void> {
-        const approach = this.room.approachAt;
-        if (this.state !== 'armed' || playerPos.x !== approach.x || playerPos.y !== approach.y) return;
+        if (this.state !== 'armed') return;
         this.state = 'presenting';
         await this.start();
         if (this.isDestroyed()) return;
         this.stopCircuit();
-        this.actor?.faceToward({ x: tileToWorld(approach.x), y: tileToWorld(approach.y) });
+        this.actor?.faceToward({ x: tileToWorld(playerPos.x), y: tileToWorld(playerPos.y) });
 
         const { script, child, say } = this.deps;
         const speak = script.as({ ...child, name: child.species });
