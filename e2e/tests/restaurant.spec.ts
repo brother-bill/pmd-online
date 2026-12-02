@@ -27,6 +27,7 @@ import {
   cellClientPoint,
   chefPace,
   kitchenGrid,
+  standChefAwayFrom,
   tap,
   waitChefHolding,
   walkerPace,
@@ -490,6 +491,10 @@ async function sprintAndClickOnShift(page: Page): Promise<void> {
     (s) => s.kind === 'crate' && s.crate === 'steak'
   );
   expect(crate, "day 1's steak crate").toBeDefined();
+  // The trials above leave the chef where the machine's timing put it, and a
+  // chef already in reach of the crate is served with no walk (the deploy
+  // runner, run 46789465463: moved 0). This click's subject is the walk.
+  await standChefAwayFrom(page, grid, crate!.c, 3, 'the steak crate');
   const point = await cellClientPoint(
     page,
     grid,
@@ -502,7 +507,7 @@ async function sprintAndClickOnShift(page: Page): Promise<void> {
   await waitChefHolding(page, true, 'a click on the steak crate');
   const took = (await cafe(page))!.chefs[0];
   console.log(
-    `[cafe-click] click walked the chef from (${before.x},${before.y}) to (${took.x},${took.y}) facing ${took.face}`
+    `[cafe-click] click walked the chef from (${before.x},${before.y}) to (${took.x},${took.y}) facing ${took.face}; the click walk: ${JSON.stringify((await kitchenGrid(page)).clickTrace)}`
   );
   expect(
     Math.hypot(took.x - before.x, took.y - before.y),
