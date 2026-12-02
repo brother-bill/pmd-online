@@ -53,12 +53,13 @@ export async function retryBootFiles(
  * (404, 410), which no retry changes. Such a file is left out at once rather
  * than waited on for every round: a missing file is not a slow network.
  *
- * What made it matter (PMD-ONLINE-11, 2026-12-02): an iPhone before iOS 18.4
- * cannot play the UI blips' Ogg and loads their MP3 instead, and until the
- * owner uploads those the CDN answers 404. Retried, the five of them held
- * an iPhone's loading screen through all three rounds (1 + 3 + 9 seconds)
- * for files that would never come. A timeout (status 0) or a 5xx is still
- * retried: those are the link.
+ * What made it matter (PMD-ONLINE-11, 2026-12-02): the UI blips' MP3s
+ * answered 404 until the owner uploaded them, and retried, the five of them
+ * held an iPhone's loading screen through all three rounds (1 + 3 + 9
+ * seconds) for files that would never come. Every sound is one MP3 now, but
+ * a file missing from the CDN still never holds the boot, and is never
+ * retried. A timeout (status 0) or a 5xx is still retried: those are the
+ * link.
  */
 export function isMissingFile(status: number | null | undefined): boolean {
     return status === 404 || status === 410;

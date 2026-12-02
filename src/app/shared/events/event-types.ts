@@ -151,7 +151,7 @@ export interface EventMap {
          *  animating — a column shortened to a single flash (A5). */
         flashFrame?: number;
     };
-    /** Combat audio cues, mapped to sound/battle/DUN_*.ogg by BattleSfxService. */
+    /** Combat audio cues, mapped to sound/battle/DUN_*.mp3 by BattleSfxService. */
     [AppEvents.PLAY_BATTLE_SFX]: {
         kind: 'use' | 'hit' | 'miss' | 'critical';
         moveName?: string;

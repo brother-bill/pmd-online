@@ -47,10 +47,7 @@ function stubFetch() {
     return pending;
 }
 
-function fakeScene(
-    cached: string[] = [],
-    { webAudio = true, deviceAudio }: { webAudio?: boolean; deviceAudio?: Record<string, boolean> } = {},
-) {
+function fakeScene(cached: string[] = [], { webAudio = true } = {}) {
     const keys = new Map<string, unknown>(cached.map(key => [key, {}]));
     const plays: { key: string; volume?: number }[] = [];
     const decodeAudioData = vi.fn((data: ArrayBuffer) => Promise.resolve({ decoded: data } as unknown as AudioBuffer));
@@ -63,8 +60,6 @@ function fakeScene(
         },
         sound: {
             ...(webAudio ? { context: { decodeAudioData } } : {}),
-            // Phaser's `game.device.audio`, the flags its loader picks a source by.
-            ...(deviceAudio ? { game: { device: { audio: deviceAudio } } } : {}),
             play: vi.fn((key: string, opts?: { volume?: number }) => {
                 if (!keys.has(key)) throw new Error(`Audio key "${key}" not found in cache`);
                 plays.push({ key, volume: opts?.volume });
@@ -111,7 +106,7 @@ describe('UiSfxService — a UI blip never throws into a click', () => {
 
         expect(() => sfx.play('menuClick', undefined, scene)).not.toThrow();
         expect(raw.sound.play).not.toHaveBeenCalled();
-        expect(pending.map(p => p.url)).toEqual([`https://cdn.test/${UI_SFX_ASSETS.menuClick[0]}`]);
+        expect(pending.map(p => p.url)).toEqual([`https://cdn.test/${UI_SFX_ASSETS.menuClick}`]);
         expect(pending[0].signal).toBeInstanceOf(AbortSignal);
 
         // The blip that missed is dropped, not played on arrival…
@@ -125,31 +120,18 @@ describe('UiSfxService — a UI blip never throws into a click', () => {
         expect(plays.map(p => p.key)).toEqual(['menuClick']);
     });
 
-    it('loads the source Phaser would pick: the MP3 on an iPhone before iOS 18.4, the Ogg elsewhere', async () => {
+    it('loads the one MP3 a key names, the same file on every device', () => {
         const pending = stubFetch();
-        const iPhone = fakeScene([], { deviceAudio: { ogg: false, mp3: true, m4a: true } });
-        const desktop = fakeScene([], { deviceAudio: { ogg: true, mp3: true } });
+        const { scene } = fakeScene();
         const sfx = setup();
 
-        sfx.play('textSpeak', undefined, iPhone.scene);
-        sfx.play('menuCancel', undefined, desktop.scene);
+        sfx.play('textSpeak', undefined, scene);
+        sfx.play('menuCancel', undefined, scene);
 
         expect(pending.map(p => p.url)).toEqual([
             'https://cdn.test/sound/menu/Speak.mp3',
-            'https://cdn.test/sound/menu/Cancel.ogg',
+            'https://cdn.test/sound/menu/Cancel.mp3',
         ]);
-        pending[0].answer();
-        await settle();
-        expect(iPhone.raw.cache.audio.add).toHaveBeenCalledWith('textSpeak', expect.anything());
-    });
-
-    it('fetches nothing on a device that plays none of the sources', () => {
-        const pending = stubFetch();
-        const { scene } = fakeScene([], { deviceAudio: { ogg: false, mp3: false } });
-        const sfx = setup();
-
-        expect(sfx.play('menuSelect', undefined, scene)).toBe(false);
-        expect(pending).toEqual([]);
     });
 
     it('asks for a missing key once while its load is in flight (a stalled request)', () => {

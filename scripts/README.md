@@ -122,8 +122,8 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |
 | [`generate-favicons.sh`](generate-favicons.sh) | — (`bash scripts/generate-favicons.sh`) | The favicon set, from [`assets/favicon-source.png`](assets/favicon-source.png); needs ImageMagick 6 |
 | [`export-boot-wordmark.sh`](export-boot-wordmark.sh) | — | The loading screen's wordmark, cut from the title film's logo render; needs ImageMagick 6 |
-| [`audio/encode-mp3-twins.ts`](audio/encode-mp3-twins.ts) | — | An MP3 twin of each CDN Ogg sound it is given (default: the `.mp3` keys on `PENDING_UPLOAD`; a batch with `--keys <file>`), into `cdn-upload/` for the owner's upload. For Safari on iOS before 18.4, which decodes no Ogg; needs ffmpeg with LAME |
-| [`audio/list-battle-sfx-keys.ts`](audio/list-battle-sfx-keys.ts) | — | Prints every `sound/battle` key the game can ask for whose Ogg the CDN carries (every dex move's sound and every cue key the client names), the list [`audio/battle-sfx-twins.ts`](audio/battle-sfx-twins.ts) holds for the MP3 twins |
+| [`audio/encode-mp3.ts`](audio/encode-mp3.ts) | `encode:mp3 -- <source> <key>.mp3` (`--from-cdn <key>.mp3` encodes the rip's Ogg of that key) | A sound's MP3, the one audio format the game ships, into `cdn-upload/` for the owner's upload. Writes the LAME gapless header and fails a file that does not start on its source's first sample or has a different length; needs ffmpeg with LAME |
+| [`audio/list-battle-sfx-keys.ts`](audio/list-battle-sfx-keys.ts) | — | Prints every `sound/battle` key the game can ask for whose MP3 the CDN carries (every dex move's sound and every cue key the client names), the list [`audio/battle-sfx-keys.ts`](audio/battle-sfx-keys.ts) holds, and names any that has only the rip's Ogg |
 
 ## Validators
 

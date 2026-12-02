@@ -112,8 +112,8 @@ describe('capQueuedFileTimeouts — a bound each boot file actually obeys', () =
 });
 
 describe('isMissingFile', () => {
-    // An iPhone before iOS 18.4 loads the UI blips' MP3 twins, which answer
-    // 404 until they are uploaded: no retry round would change that answer.
+    // A boot file the CDN does not have (the UI blips' MP3s, before their
+    // upload): no retry round would change that answer.
     it('is a 404 or a 410, never a timeout or a server error', () => {
         expect(isMissingFile(404)).toBe(true);
         expect(isMissingFile(410)).toBe(true);

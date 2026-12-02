@@ -9,7 +9,7 @@ import { BattleSfxService } from './battle-sfx.service';
 import { AssetService } from '../asset.service';
 import { SceneService } from '../scene/scene.service';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
-import { FANFARE_SOURCES } from '../../../shared/config/sfx-sources.config';
+import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 
 describe('battle impact audio', () => {
     function setup() {
@@ -40,11 +40,8 @@ describe('battle impact audio', () => {
         service.playCritical();
 
         for (const key of ['DUN_Hit_Super_Effective', 'DUN_Slash']) {
-            // The Ogg, then its MP3 twin for a browser without Ogg (iOS before 18.4).
-            expect(scene.load.audio).toHaveBeenCalledWith(key, [
-                `https://assets.tahatime.com/sound/battle/${key}.ogg`,
-                `https://assets.tahatime.com/sound/battle/${key}.mp3`,
-            ]);
+            // One MP3 a sound, on every browser.
+            expect(scene.load.audio).toHaveBeenCalledWith(key, `https://assets.tahatime.com/sound/battle/${key}.mp3`);
             cached.add(key);
         }
         expect(scene.sound.play).not.toHaveBeenCalled();
@@ -74,23 +71,28 @@ describe('battle impact audio', () => {
 
     it('plays a one-shot from outside sound/battle by its own path and key', async () => {
         const { service, scene, loader, cached } = setup();
-        const done = service.playAsset('fanfareItem', FANFARE_SOURCES.item, { volume: 0.5 });
+        const done = service.playAsset('fanfareItem', FANFARE_PATHS.item, { volume: 0.5 });
 
-        expect(scene.load.audio).toHaveBeenCalledWith('fanfareItem', [
-            'https://assets.tahatime.com/sound/fanfare/Item.ogg',
-            'https://assets.tahatime.com/sound/fanfare/Item.mp3',
-        ]);
+        expect(scene.load.audio).toHaveBeenCalledWith('fanfareItem', 'https://assets.tahatime.com/sound/fanfare/Item.mp3');
         cached.add('fanfareItem');
         loader.emit('complete');
         await done;
         expect(scene.sound.play).toHaveBeenCalledWith('fanfareItem', { volume: 0.5 });
     });
 
-    it('loads a one-shot named by one path from that path alone', () => {
-        const { service, scene } = setup();
-        void service.playAsset('fanfareRewardJingle', 'sound/fanfare/blue_rescue_team/2-8-jingle-reward.mp3');
-        expect(scene.load.audio).toHaveBeenCalledWith('fanfareRewardJingle', [
-            'https://assets.tahatime.com/sound/fanfare/blue_rescue_team/2-8-jingle-reward.mp3',
-        ]);
+    it('a sound the CDN does not have costs one request: the 404 is negative-cached, never retried', async () => {
+        const { service, scene, loader } = setup();
+        service.playMove('Ember');
+        loader.emit('loaderror');
+        await Promise.resolve();
+        // The move's own sound failed, so its fallback is asked for once.
+        expect(scene.load.audio.mock.calls.map(([key]) => key)).toEqual(['DUN_Ember', 'DUN_Attack']);
+        loader.emit('loaderror');
+        await Promise.resolve();
+
+        service.playMove('Ember');
+        await Promise.resolve();
+        expect(scene.load.audio).toHaveBeenCalledTimes(2);
+        expect(scene.sound.play).not.toHaveBeenCalled();
     });
 });

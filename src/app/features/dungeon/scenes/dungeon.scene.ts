@@ -39,7 +39,7 @@ import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
-import { FANFARE_SOURCES } from '../../../shared/config/sfx-sources.config';
+import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
@@ -1333,12 +1333,9 @@ export class DungeonScene extends BaseScene {
 
         // Dungeon-only fanfares. The UI blips (textSpeak/menu*) used to be
         // re-loaded here too, which made them audible ONLY in the dungeon —
-        // they now come from the preloader's game-global queueUiSfx(). Each
-        // is an Ogg then its MP3 twin, and Phaser fetches the first the
-        // device plays (`FANFARE_SOURCES`, PMD-ONLINE-11).
-        const fanfareUrl = (path: string) => this.assetService.getAssetUrl(path);
-        this.load.audio('fanfareItem', FANFARE_SOURCES.item.map(fanfareUrl));
-        this.load.audio('fanfareFloor', FANFARE_SOURCES.newArea.map(fanfareUrl));
+        // they now come from the preloader's game-global queueUiSfx().
+        this.load.audio('fanfareItem', this.assetService.getAssetUrl(FANFARE_PATHS.item));
+        this.load.audio('fanfareFloor', this.assetService.getAssetUrl(FANFARE_PATHS.newArea));
 
         // 3) finally queue + START tileset load (this starts the single loader pass)
         await this.dungeonLoader.load(this, this.currentMapName);
