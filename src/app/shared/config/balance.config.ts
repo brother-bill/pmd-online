@@ -681,19 +681,12 @@ export const BALANCE = {
     mpDiagnosticAttemptExportCap: 4,
     mpConnectivityBreadcrumbCap: 64,
     /**
-     * Connectivity OUTCOME telemetry (`MpEventLogService`), beside the
-     * failure warnings, so Sentry holds a failure RATE and not only failures.
-     * The share of sessions, decided once per page session, that send one
-     * info-level `Party connection paired` with the time to first peer as a
-     * bucket. Not gameplay RNG: `Math.random` decides it.
-     */
-    connectivityOutcomeSampleRate: 0.2,
-    /**
      * A `join` attempt (never a `create`) that still has no peer this long
      * after it began, while at least one relay socket is open, is reported
      * as the `no-peer` failure: a wrong code, or a host that is gone, raises
      * nothing else (Trystero's `onJoinError` needs an SDP exchange first).
-     * Telemetry only; the join dialog does not change.
+     * The join notice changes at the same moment, open relay or not, from
+     * "waiting" to what the player can do (`MpEventLogService.joinUnanswered`).
      */
     partyJoinNoPeerMs: 30_000,
     /**

@@ -26,8 +26,16 @@ export {
 } from '@singularity/ngx-utils';
 
 export interface ConnectivityBreadcrumb {
-    event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected';
+    event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected' | 'paired' | 'link-drop';
     attempt: number;
+    /**
+     * Enum and bucket facts for `paired` and `link-drop`, the party events
+     * that are normal outcomes and so ride on the next report as breadcrumbs
+     * instead of opening issues of their own (PMD-ONLINE-H, PMD-ONLINE-K).
+     * Only `CONNECTIVITY_FACT_KEYS` are kept, and only short enum-like values
+     * (`CONNECTIVITY_FACT_VALUE`): never a name, an id, a code or a URL.
+     */
+    facts?: Record<string, string>;
 }
 
 const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
@@ -36,7 +44,28 @@ const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
     'socket-change',
     'pairing-failed',
     'peer-connected',
+    'paired',
+    'link-drop',
 ];
+
+/** The facts a connectivity breadcrumb may carry; anything else is dropped. */
+const CONNECTIVITY_FACT_KEYS: readonly string[] = [
+    'ttfp', 'route', 'turn', 'intent', 'relay_gathered', 'local_types',
+    'cause', 'recovered', 'recover_ms', 'was_host', 'migration_ms', 'peers',
+];
+
+/** An enum or a bucket (`direct-nat`, `1-3s`, `>30s`, `host,srflx`), never free text. */
+const CONNECTIVITY_FACT_VALUE = /^[a-z0-9<>+,.-]{1,32}$/i;
+
+function connectivityFacts(facts: Record<string, string> | undefined): Record<string, string> {
+    const kept: Record<string, string> = {};
+    if (!facts) return kept;
+    for (const key of CONNECTIVITY_FACT_KEYS) {
+        const value = facts[key];
+        if (typeof value === 'string' && CONNECTIVITY_FACT_VALUE.test(value)) kept[key] = value;
+    }
+    return kept;
+}
 
 /**
  * Where the game's reports go (`provideCrashReporting` in
@@ -77,8 +106,10 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    on fails the same way, and the player is already being asked to reload,
  *    so none is sent as an error; the first marks it closed and is reported
  *    once, as a degradation (`reportSaveClosed`).
- *  - Party connectivity breadcrumbs, allow-listed so nothing but the event
- *    and the attempt number is recorded (`connectivityBreadcrumb`).
+ *  - Party connectivity breadcrumbs, allow-listed so nothing but the event,
+ *    the attempt number and a few enum facts is recorded
+ *    (`connectivityBreadcrumb`). A pairing and a graceful link drop are
+ *    breadcrumbs, not issues: they are what a working party does.
  *  - A lazy chunk that failed to load (PMD-ONLINE-7) is still sent, and asks
  *    `AppUpdateService.chunkFailed` whether this tab is an old build, which
  *    puts the update prompt up. Every failed import ends here, whoever
@@ -133,7 +164,7 @@ export class CrashReportService extends SharedCrashReportService {
             category: 'connectivity',
             message: value.event,
             timestamp: Date.now() / 1000,
-            data: { attempt: value.attempt },
+            data: { ...connectivityFacts(value.facts), attempt: value.attempt },
         });
     }
 
