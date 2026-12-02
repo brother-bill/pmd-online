@@ -33,6 +33,7 @@ import {
 import { INTRO_BGM, MENU_BGM, TITLE_BGM, musicTrackPath } from '../src/app/shared/config/music-registry.ts';
 import { UI_SFX_ASSETS } from '../src/app/shared/config/ui-sfx.config.ts';
 import { MENU_BORDER_PATH } from '../src/app/shared/config/menu-border.config.ts';
+import { PENDING_UPLOAD } from './assets/asset-refs.ts';
 import { assetBase } from './assets/asset-base.ts';
 
 const ASSET_BASE = assetBase();
@@ -47,7 +48,7 @@ const paths = [
         bootWordmarkPath(1),
         bootWordmarkPath(2),
         MENU_BORDER_PATH,
-        ...Object.values(UI_SFX_ASSETS),
+        ...Object.values(UI_SFX_ASSETS).flat(),
         ...Array.from({ length: MENU_BACKGROUND_COUNT }, (_, i) => menuBackgroundPath(i + 1)),
         titleScreenPosterPath(),
         ...[INTRO_BGM, TITLE_BGM, MENU_BGM].map(musicTrackPath),
@@ -73,9 +74,18 @@ async function headOk(url: string): Promise<boolean> {
     return false;
 }
 
-const missing = (
+const absent = (
     await Promise.all(paths.map(async path => ((await headOk(`${ASSET_BASE}/${path}`)) ? null : path)))
 ).filter((path): path is string => path !== null);
+
+// A key waiting on the owner's upload (`PENDING_UPLOAD`) is reported, not
+// failed: the UI blips' MP3 twins are a second source the boot falls back to
+// only where the Ogg cannot play, and the boot does not wait on their 404.
+// `audit-asset-refs.ts` fails once one answers, so the list only shrinks.
+for (const path of absent.filter(key => Object.hasOwn(PENDING_UPLOAD, key))) {
+    console.warn(`… ${path}: pending upload (${PENDING_UPLOAD[path]})`);
+}
+const missing = absent.filter(key => !Object.hasOwn(PENDING_UPLOAD, key));
 
 if (missing.length > 0) {
     console.error(`✗ ${missing.length} boot asset(s) missing on ${ASSET_BASE}:`);

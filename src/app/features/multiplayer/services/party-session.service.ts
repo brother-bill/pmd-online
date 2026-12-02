@@ -1217,7 +1217,10 @@ export class PartySessionService {
         // candidates, and an answerer that checks no pair until its own
         // wait is over (`boundIceGathering`, see `trickleIce` below).
         const watched = this.eventLog.peerConnectionClass();
-        const observed = watched && boundIceGathering(watched, BALANCE.partyIceGatherCapMs);
+        const observed = watched && boundIceGathering(watched, {
+            capMs: BALANCE.partyIceGatherCapMs,
+            backstopMs: BALANCE.partyIceGatherBackstopMs,
+        });
         const testIce = this.testIceServers;
         const config: JoinRoomConfig = {
             appId: APP_ID,

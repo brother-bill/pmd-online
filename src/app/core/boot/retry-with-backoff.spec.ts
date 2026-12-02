@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { retryWithBackoff, waitOrSkip } from './retry-with-backoff';
-import { capQueuedFileTimeouts, retryBootFiles } from './boot-file-retry';
+import { capQueuedFileTimeouts, isMissingFile, retryBootFiles } from './boot-file-retry';
 import type { BootFile } from './boot-file-retry';
 
 /**
@@ -108,5 +108,17 @@ describe('capQueuedFileTimeouts — a bound each boot file actually obeys', () =
         const files = [{ xhrSettings: { timeout: 0 } }, { xhrSettings: { timeout: 0 } }, { xhrSettings: { timeout: 3_000 } }];
         capQueuedFileTimeouts(new Set(files), 30_000);
         expect(files.map(file => file.xhrSettings.timeout)).toEqual([30_000, 30_000, 3_000]);
+    });
+});
+
+describe('isMissingFile', () => {
+    // An iPhone before iOS 18.4 loads the UI blips' MP3 twins, which answer
+    // 404 until they are uploaded: no retry round would change that answer.
+    it('is a 404 or a 410, never a timeout or a server error', () => {
+        expect(isMissingFile(404)).toBe(true);
+        expect(isMissingFile(410)).toBe(true);
+        for (const status of [0, 200, 403, 429, 500, 502, 503, null, undefined]) {
+            expect(isMissingFile(status), String(status)).toBe(false);
+        }
     });
 });

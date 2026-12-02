@@ -11,6 +11,8 @@ import { importInstalledTrysteroCore } from '../../../../testing/installed-tryst
  */
 
 const CAP = BALANCE.partyIceGatherCapMs;
+const BACKSTOP = BALANCE.partyIceGatherBackstopMs;
+const BOUNDS = { capMs: CAP, backstopMs: BACKSTOP };
 const TRYSTERO_ICE_TIMEOUT_MS = 15_000;
 /**
  * The end-of-candidates event goes one task after the cap, once Trystero's
@@ -24,6 +26,12 @@ const SDP_SO_FAR = [
     'a=ice-ufrag:abcd',
     'a=candidate:1 1 udp 2113937151 1f0c2d3e.local 50000 typ host generation 0',
     'a=candidate:2 1 udp 1677729535 203.0.113.21 50000 typ srflx raddr 0.0.0.0 rport 0 generation 0',
+].join('\r\n');
+/** What a loaded page has gathered at the cap: its host line only, no srflx or relay yet. */
+const HOST_SO_FAR = [
+    'v=0',
+    'a=ice-ufrag:abcd',
+    'a=candidate:1 1 udp 2113937151 1f0c2d3e.local 50000 typ host generation 0',
 ].join('\r\n');
 const UDP_RELAY = 'candidate:3 1 udp 50340095 203.0.113.10 60000 typ relay raddr 203.0.113.21 rport 50000 generation 0';
 const TCP_RELAY = 'candidate:4 1 udp 16785407 203.0.113.10 60002 typ relay raddr 203.0.113.21 rport 50001 generation 0';
@@ -102,6 +110,10 @@ class StalledGathering extends EventTarget {
         return [];
     }
 
+    getConfiguration(): RTCConfiguration {
+        return this.configuration ?? {};
+    }
+
     close(): void {
         this.signalingState = 'closed';
         this.connectionState = 'closed';
@@ -117,6 +129,14 @@ class StalledGathering extends EventTarget {
     complete(): void {
         this.iceGatheringState = 'complete';
         this.dispatchEvent(new Event('icegatheringstatechange'));
+    }
+}
+
+/** The same connection, slower: at the cap it has gathered only its host candidate. */
+class SlowGathering extends StalledGathering {
+    override async setLocalDescription(): Promise<void> {
+        await super.setLocalDescription();
+        this.localDescription = { ...this.localDescription!, sdp: HOST_SO_FAR };
     }
 }
 
@@ -155,13 +175,64 @@ describe('boundIceGathering', () => {
     afterEach(() => vi.useRealTimers());
 
     it('sends the offer of a peer whose TURN never answers at the cap, with what it has gathered', async () => {
-        const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), CAP));
+        const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), BOUNDS));
         await vi.advanceTimersByTimeAsync(CAP - 1);
         expect(sent.at).toBeNull();
         await vi.advanceTimersByTimeAsync(1 + AFTER_CAP);
         expect(sent.at).toBeLessThanOrEqual(CAP + AFTER_CAP);
         expect(sent.signal).toEqual({ type: 'offer', sdp: SDP_SO_FAR });
         peer.destroy();
+    });
+
+    it('does not send at the cap with nothing another network can reach: the first relay candidate goes with it', async () => {
+        const { peer, sent } = await offerFrom(boundIceGathering(asClass(SlowGathering), BOUNDS));
+        const pc = StalledGathering.built[0];
+        await vi.advanceTimersByTimeAsync(CAP + AFTER_CAP + 2_000);
+        expect(sent.at).toBeNull();
+        const gatheredAt = CAP + AFTER_CAP + 2_000;
+        pc.relay(UDP_RELAY);
+        await vi.advanceTimersByTimeAsync(AFTER_CAP);
+        expect(sent.at).toBeGreaterThanOrEqual(gatheredAt);
+        expect(sent.at).toBeLessThanOrEqual(gatheredAt + AFTER_CAP);
+        expect(sent.signal?.sdp).toContain(UDP_RELAY);
+        peer.destroy();
+    });
+
+    it('answers the same way: no answer without a routable candidate in it', async () => {
+        const { peer, answers, pc } = await answererOf(boundIceGathering(asClass(SlowGathering), BOUNDS));
+        await vi.advanceTimersByTimeAsync(CAP + AFTER_CAP + 1_000);
+        expect(answers).toEqual([]);
+        // The offer's candidates still wait with the answer.
+        expect(pc.added).toEqual([]);
+        pc.relay(UDP_RELAY);
+        await vi.advanceTimersByTimeAsync(AFTER_CAP);
+        expect(answers).toHaveLength(1);
+        expect(answers[0]!.sdp).toContain(UDP_RELAY);
+        expect(pc.added.map(candidate => candidate.candidate)).toEqual([OFFER_HOST, OFFER_SRFLX]);
+        peer.destroy();
+    });
+
+    it('sends with what it has at the backstop when nothing routable is ever gathered, still before Trystero’s 15 s', async () => {
+        const { peer, sent } = await offerFrom(boundIceGathering(asClass(SlowGathering), BOUNDS));
+        await vi.advanceTimersByTimeAsync(BACKSTOP - 1);
+        expect(sent.at).toBeNull();
+        await vi.advanceTimersByTimeAsync(1 + AFTER_CAP);
+        expect(sent.at).toBe(BACKSTOP + AFTER_CAP);
+        expect(sent.signal).toEqual({ type: 'offer', sdp: HOST_SO_FAR });
+        expect(BACKSTOP).toBeLessThan(TRYSTERO_ICE_TIMEOUT_MS);
+        peer.destroy();
+    });
+
+    it('takes a host candidate as routable only on a connection with no STUN or TURN server', async () => {
+        const Bounded = boundIceGathering(asClass(SlowGathering), BOUNDS);
+        const waits = { none: new Bounded({ iceServers: [] }), stun: new Bounded({ iceServers: [{ urls: 'stun:stun.example.org' }] }) };
+        const done: string[] = [];
+        for (const [name, pc] of Object.entries(waits)) {
+            void pc.setLocalDescription().then(() => done.push(name));
+        }
+        await vi.advanceTimersByTimeAsync(CAP);
+        expect(done).toEqual(['none']);
+        for (const pc of Object.values(waits)) pc.close();
     });
 
     it('is what does it: unbounded, the same connection waits Trystero’s whole 15 s', async () => {
@@ -175,7 +246,7 @@ describe('boundIceGathering', () => {
 
     it('caps an answer the same way', async () => {
         const { default: makePeer } = await importInstalledTrysteroCore<{ default: MakePeer }>('peer.mjs');
-        const peer = makePeer(false, { trickleIce: false, turnConfig, rtcPolyfill: boundIceGathering(asClass(StalledGathering), CAP) });
+        const peer = makePeer(false, { trickleIce: false, turnConfig, rtcPolyfill: boundIceGathering(asClass(StalledGathering), BOUNDS) });
         const answers: Signal[] = [];
         peer.setHandlers({ signal: signal => answers.push(signal) });
         void peer.signal({ type: 'offer', sdp: 'v=0' });
@@ -187,7 +258,7 @@ describe('boundIceGathering', () => {
     });
 
     it('sends once gathering ends, with the TCP relay candidate that came after the UDP one', async () => {
-        const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), CAP));
+        const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), BOUNDS));
         const pc = StalledGathering.built[0];
         await vi.advanceTimersByTimeAsync(300);
         pc.relay(UDP_RELAY);
@@ -205,7 +276,7 @@ describe('boundIceGathering', () => {
     });
 
     it('says nothing once gathering has ended, or the connection has closed', async () => {
-        const Bounded = boundIceGathering(asClass(StalledGathering), CAP);
+        const Bounded = boundIceGathering(asClass(StalledGathering), BOUNDS);
         const ended = new Bounded() as unknown as StalledGathering;
         const closed = new Bounded() as unknown as StalledGathering;
         const ends: string[] = [];
@@ -223,7 +294,7 @@ describe('boundIceGathering', () => {
         expect(ends).toEqual([]);
     });
     it('checks nothing while it gathers for its answer: the offer goes in without its candidates, and they follow the answer', async () => {
-        const { peer, answers, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), CAP));
+        const { peer, answers, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), BOUNDS));
         expect(pc.remoteDescription?.sdp).not.toContain('a=candidate:');
         expect(pc.remoteDescription?.sdp).not.toContain('a=end-of-candidates');
         expect(pc.remoteDescription?.sdp).toContain('a=mid:0');
@@ -240,7 +311,7 @@ describe('boundIceGathering', () => {
     });
 
     it('holds them until the cap when gathering never ends', async () => {
-        const { peer, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), CAP));
+        const { peer, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), BOUNDS));
         await vi.advanceTimersByTimeAsync(CAP - 1);
         expect(pc.added).toEqual([]);
         await vi.advanceTimersByTimeAsync(1);
@@ -249,7 +320,7 @@ describe('boundIceGathering', () => {
     });
 
     it('holds a candidate a trickling peer sends meanwhile with them', async () => {
-        const { peer, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), CAP));
+        const { peer, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), BOUNDS));
         const trickled = { candidate: UDP_RELAY.replace('203.0.113.21', '203.0.113.22'), sdpMid: '0', sdpMLineIndex: 0 };
         await peer.signal({ type: 'candidate', sdp: JSON.stringify(trickled) });
         expect(pc.added).toEqual([]);
@@ -270,7 +341,7 @@ describe('boundIceGathering', () => {
     });
 
     it('leaves the offering side’s remote answer whole', async () => {
-        const Bounded = boundIceGathering(asClass(StalledGathering), CAP);
+        const Bounded = boundIceGathering(asClass(StalledGathering), BOUNDS);
         const pc = new Bounded() as unknown as StalledGathering;
         const answer = { type: 'answer' as const, sdp: OFFER };
         await (pc as unknown as RTCPeerConnection).setRemoteDescription(answer);
