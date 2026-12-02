@@ -273,7 +273,8 @@ let nextDialogId = 0;
 
             .notice,
             .count,
-            .note {
+            .note,
+            .hint-text {
                 margin: 0;
                 font-size: 12px;
             }
@@ -298,8 +299,6 @@ let nextDialogId = 0;
 
             .hint-text {
                 flex: 1 1 200px;
-                margin: 0;
-                font-size: 12px;
                 color: var(--pmd-warn);
             }
 
