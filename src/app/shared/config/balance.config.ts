@@ -714,6 +714,22 @@ export const BALANCE = {
      * to the party. `partyPresenceStaleMs` is three of these missed.
      */
     partyPresenceIntervalMs: 3_000,
+    /**
+     * Presence is sent on change, the LATEST record at most once per this
+     * gap (`PresencePacer`): five a second while walking, nothing between
+     * heartbeats while standing still. The scenes push every 50-100 ms, and
+     * each push used to be a send into the one ordered, reliable channel an
+     * intent waits behind (launch-day reports 2026-12-02: a 44 ms ICE round
+     * trip, a 385 ms game ping, and presences landing eight at once).
+     */
+    partyPresenceMinGapMs: 200,
+    /**
+     * A peer whose data channel holds more than this unsent is skipped by
+     * presence (replaceable state; the next send carries it) instead of
+     * queueing more in front of the intents and snapshots that cannot be
+     * replaced. Trystero's own backpressure starts at 64 KiB.
+     */
+    partyPresenceBacklogBytes: 8 * 1024,
     /** Co-op voting deadline from the first arrival; solo choices have no deadline. */
     partyVoteTimeoutMs: 20_000,
     /** Ballot retries and host/deadline polling, until the host result arrives. */
@@ -6861,6 +6877,24 @@ export const GIFTS = {
  */
 export const FRIENDS = {
     requestTimeoutMs: 6_000,
+    /**
+     * The menu's pending-request badge (Escape menu → Friends, owner
+     * 2026-12-02). While a signed-in player stands in a town scene the two
+     * lists are re-read every `badgePollMs`, and again when the menu opens or
+     * the tab comes back into view, but never twice inside `badgeMinGapMs`:
+     * one GET pair every five minutes at most from the poll, and a menu
+     * opened and shut ten times in a minute asks twice, not ten times.
+     * A 429 still waits out its own Retry-After (`FriendsService.refresh`).
+     */
+    badgePollMs: 5 * 60_000,
+    badgeMinGapMs: 30_000,
+    /**
+     * A friend's home picked from the menu outside the camp walks home
+     * first, and the camp begins the visit once it is standing. A visit
+     * still owed after this long (the walk home failed, or went elsewhere)
+     * is dropped rather than sprung on a later, unrelated arrival.
+     */
+    menuVisitTtlMs: 30_000,
 } as const;
 
 /**

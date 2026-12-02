@@ -35,6 +35,10 @@ import { WorldMapService } from '../../services/world-map.service';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { FriendsService } from '../../../multiplayer/services/friends.service';
+import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -50,6 +54,7 @@ const MAIN_LABELS = [
     'story.hub_menu.moves',
     'story.hub_menu.team',
     'story.hub_menu.online',
+    'story.hub_menu.friends',
     'story.hub_menu.wiki',
     'story.hub_menu.settings',
 ];
@@ -88,6 +93,10 @@ function harness(options: {
     devTools?: boolean;
     /** The UI blip guard; a bare spy when absent. */
     uiSfx?: { play: (key: string, opts?: { volume?: number }) => boolean };
+    /** Signed in to an account; false (a guest) when absent. */
+    signedIn?: WritableSignal<boolean>;
+    /** The friends lists' stand-in; no requests waiting when absent. */
+    friends?: Partial<{ pendingCount: () => number; watch: () => () => void; refreshIfStale: () => Promise<void> }>;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -102,6 +111,7 @@ function harness(options: {
         { provide: HANDBOOK, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
             setOpen: vi.fn(), sceneAllows: () => true, canOpenOwnCard: signal(false), openOwnCard: vi.fn(() => false),
+            setFriendRequests: vi.fn(), cutscene: signal(false),
             ...options.hubMenu,
         } },
         { provide: SceneService, useValue: {
@@ -130,6 +140,13 @@ function harness(options: {
         } },
         { provide: WorldMapService, useValue: { isOpen: options.worldMapOpen ?? (() => false) } },
         { provide: AssetGalleryService, useValue: { open: options.galleryOpen ?? (() => false) } },
+        { provide: PmdAuthService, useValue: { isSignedIn: options.signedIn ?? signal(false) } },
+        { provide: FriendsService, useValue: {
+            pendingCount: () => 0,
+            watch: vi.fn(() => vi.fn()),
+            refreshIfStale: vi.fn(async () => undefined),
+            ...options.friends,
+        } },
         { provide: TouchDeviceService, useValue: {
             isTouchDevice: options.portrait ?? signal(false),
             isPortraitTouch: options.portrait ?? signal(false),
@@ -491,11 +508,13 @@ describe('hub menu — START on a pad', () => {
 /** The main page's row labels, top to bottom. */
 function mainLabels(root: HTMLElement): string[] {
     return [...root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item')]
-        .map(b => b.textContent?.trim() ?? '');
+        // A row's name, without what it carries beside it (Friends' count or
+        // its "Account needed").
+        .map(b => (b.querySelector('.item-name') ?? b).textContent?.trim() ?? '');
 }
 
 /**
- * Six rows (doc 59 §3.2, regrouped 2026-10-28): Bag, Moves, Team, Online,
+ * Seven rows (doc 59 §3.2, regrouped 2026-10-28; Friends 2026-12-02): Bag, Moves, Team, Online, Friends,
  * Wiki, Settings. The Register, the Status row, the Team Name row, the two
  * log rows, Co-op, Zosma, Options and Controls are not on the main page —
  * folded into the Team and Online pages and the settings dialog, or left to
@@ -529,7 +548,7 @@ describe('hub menu — its blips', () => {
 });
 
 describe('hub menu — the main page', () => {
-    it('lists Bag, Moves, Team, Online, Wiki and Settings, in that order', async () => {
+    it('lists Bag, Moves, Team, Online, Friends, Wiki and Settings, in that order', async () => {
         const openDialog = vi.fn();
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });
         const root = fixture.nativeElement as HTMLElement;
@@ -954,7 +973,7 @@ describe('hub menu — Settings', () => {
         try {
             fixture.detectChanges();
             key('Escape');
-            for (let i = 0; i < 5; i++) key('ArrowDown');
+            for (let i = 0; i < 6; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(AUDIO_SETTINGS_DIALOG);
@@ -1431,6 +1450,224 @@ describe('hub menu — the portrait sheet', () => {
             expect(document.querySelector('.pmd-band-sheet-pane')).toBeNull();
         } finally {
             fixture.destroy();
+        }
+    });
+});
+
+/**
+ * Friends (owner 2026-12-02): a main-page row that opens the friends list,
+ * with a red count of requests waiting on it, and the same count on the HUD
+ * dock while the menu is shut. Listed signed out too, saying an account is
+ * needed. The count stays fresh through `FriendsService.watch` (a slow
+ * poll), armed only for a signed-in player in a town scene.
+ */
+describe('hub menu — Friends', () => {
+    const friendsRow = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-friends"]');
+    const dockButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-testid="hub-dock-friends"]');
+
+    it('opens the friends list by keyboard, by pad and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog, signedIn: signal(true) });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            fixture.detectChanges();
+            key('Escape');
+            for (let i = 0; i < 4; i++) key('ArrowDown');
+            expect(friendsRow(root)?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(friendsRow(root)?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+
+            key('Escape');
+            friendsRow(root)!.click();
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('carries the waiting count as text, says it in its name, and re-reads the lists on open', async () => {
+        const pending = signal(2);
+        const refreshIfStale = vi.fn(async () => undefined);
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            signedIn: signal(true),
+            friends: { pendingCount: pending, refreshIfStale },
+            instant: enInstant,
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            expect(refreshIfStale).toHaveBeenCalledOnce();
+            const row = friendsRow(root)!;
+            expect(row.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
+            expect(row.querySelector('app-count-badge')?.getAttribute('aria-hidden')).toBe('true');
+            expect(row.getAttribute('aria-label')).toBe('Friends, 2 requests waiting');
+
+            pending.set(1);
+            fixture.detectChanges();
+            expect(row.getAttribute('aria-label')).toBe('Friends, 1 request waiting');
+
+            // None waiting: no badge, and the name is the row's own.
+            pending.set(0);
+            fixture.detectChanges();
+            expect(row.querySelector('[data-testid="count-badge"]')).toBeNull();
+            expect(row.getAttribute('aria-label')).toBe('Friends');
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('is listed signed out, saying an account is needed, with no count and no poll', async () => {
+        const openDialog = vi.fn();
+        const watch = vi.fn(() => vi.fn());
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            openDialog,
+            signedIn: signal(false),
+            friends: { pendingCount: () => 3, watch },
+            instant: enInstant,
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            const row = friendsRow(root)!;
+            expect(row.disabled).toBe(false);
+            expect(row.querySelector('.friends-account')?.textContent?.trim()).toBe('Account needed');
+            expect(row.getAttribute('aria-label')).toBe('Friends, needs an account');
+            expect(row.querySelector('[data-testid="count-badge"]')).toBeNull();
+            expect(dockButton(root)).toBeNull();
+            expect(watch).not.toHaveBeenCalled();
+            // It still opens the list, whose signed-out face offers Sign in.
+            row.click();
+            expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('polls only while a signed-in player is in a town scene, and stops on leaving it', async () => {
+        const stop = vi.fn();
+        const watch = vi.fn(() => stop);
+        const scene = sceneStream(Scenes.HubWorld);
+        const signedIn = signal(true);
+        const fixture = harness({ scene, signedIn, friends: { watch } });
+        try {
+            fixture.detectChanges();
+            TestBed.tick();
+            expect(watch).toHaveBeenCalledOnce();
+            scene.set({ scene: { key: Scenes.Dungeon } });
+            TestBed.tick();
+            expect(stop).toHaveBeenCalledOnce();
+            scene.set({ scene: { key: Scenes.Plot } });
+            TestBed.tick();
+            expect(watch).toHaveBeenCalledTimes(2);
+            signedIn.set(false);
+            TestBed.tick();
+            expect(stop).toHaveBeenCalledTimes(2);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('publishes the count for the touch deck\'s START, and 0 off the town', async () => {
+        const setFriendRequests = vi.fn();
+        const scene = sceneStream(Scenes.HubWorld);
+        const fixture = harness({
+            scene,
+            signedIn: signal(true),
+            friends: { pendingCount: () => 2 },
+            hubMenu: { setFriendRequests },
+        });
+        try {
+            fixture.detectChanges();
+            TestBed.tick();
+            expect(setFriendRequests).toHaveBeenLastCalledWith(2);
+            scene.set({ scene: { key: Scenes.Dungeon } });
+            TestBed.tick();
+            expect(setFriendRequests).toHaveBeenLastCalledWith(0);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('shows a dock button while requests wait and the menu is shut, which opens the list', async () => {
+        const openDialog = vi.fn();
+        const pending = signal(2);
+        const cutscene = signal(false);
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            openDialog,
+            signedIn: signal(true),
+            friends: { pendingCount: pending },
+            hubMenu: { cutscene },
+            instant: enInstant,
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            // The dock renders its items elsewhere; here the template stays
+            // in place, so the test reads it through the dock's registry.
+            const dock = TestBed.inject(HudDockService);
+            const render = () => {
+                fixture.detectChanges();
+                const host = document.createElement('div');
+                for (const item of dock.endItems()) {
+                    const view = item.template.createEmbeddedView({});
+                    view.detectChanges();
+                    host.append(...view.rootNodes);
+                }
+                return host;
+            };
+            let host = render();
+            const button = dockButton(host)!;
+            expect(button).not.toBeNull();
+            expect(button.getAttribute('aria-label')).toBe('Friends, 2 requests waiting');
+            expect(button.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
+            button.click();
+            expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
+
+            // The open menu shows the row instead, and a cutscene hides it.
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            host = render();
+            expect(dockButton(host)).toBeNull();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            cutscene.set(true);
+            host = render();
+            expect(dockButton(host)).toBeNull();
+            cutscene.set(false);
+            pending.set(0);
+            host = render();
+            expect(dockButton(host)).toBeNull();
+            expect(root.querySelector('[data-testid="hub-dock-friends"]')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
         }
     });
 });

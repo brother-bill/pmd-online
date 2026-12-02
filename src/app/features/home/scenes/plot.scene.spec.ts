@@ -173,6 +173,8 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             createCampScenery: vi.fn(async () => undefined),
             loadFriendPlots: vi.fn(async () => undefined),
             saySettledLine: vi.fn(async () => undefined),
+            // The Escape menu's Friends list: no visit owed here.
+            visitRequests: { setDoor: () => () => undefined, takeOwed: () => null },
             time: { addEvent: vi.fn() },
             input: { on: vi.fn(), keyboard: { on: vi.fn() } },
             events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
@@ -974,6 +976,8 @@ describe('the outdoor plot and the camp 3D view', () => {
             createCampScenery: vi.fn(async () => undefined),
             loadFriendPlots: vi.fn(async () => undefined),
             saySettledLine: vi.fn(async () => undefined),
+            // The Escape menu's Friends list: no visit owed here.
+            visitRequests: { setDoor: () => () => undefined, takeOwed: () => null },
             time: { addEvent: vi.fn() },
             input: { on: vi.fn(), keyboard: { on: keydown } },
             events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },

@@ -951,6 +951,23 @@ export class MpEventLogService {
     }
 
     /**
+     * A floor that stopped agreeing with its host (2026-12-02), as one
+     * breadcrumb on the next report: what was seen (`hash-mismatch`, the
+     * periodic hash disagreed; `desync`, the stream could not be applied)
+     * and both round numbers, ours and the host's when the hash carried it.
+     * Rounds only: never an id, a name or the desync's own text, and the
+     * event log line beside it says the same.
+     */
+    noteFloorDesync(cause: 'hash-mismatch' | 'desync', round: number | undefined, hostRound?: number): void {
+        const facts: Record<string, string> = { cause };
+        if (round !== undefined) facts['round'] = String(round);
+        if (hostRound !== undefined) facts['host_round'] = String(hostRound);
+        this.push({ room: 'party', dir: 'sys', kind: 'floor-desync', detail: Object.entries(facts).map(([k, v]) => `${k}=${v}`).join(' ') });
+        if (this.attemptOrdinal < 1) return;
+        this.crashReports.connectivityBreadcrumb({ event: 'floor-desync', attempt: this.attemptOrdinal, facts });
+    }
+
+    /**
      * Floor sync's state as it stands: its host, the reason for a desync and
      * whether it is recovering. `FloorSyncService` calls this whenever one of
      * them changes; only a change is logged or counted.
