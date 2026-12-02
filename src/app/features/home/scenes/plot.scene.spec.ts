@@ -1263,6 +1263,19 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
         expect(f.image).toHaveBeenLastCalledWith(twigs.x, twigs.y, getItemDef('twigs')!.texture);
     });
 
+    it("the day timer's no-op roll keeps the record of the morning that rolled", async () => {
+        const f = pickupFixture();
+        const lastRoll = () => Reflect.get(f.scene, 'lastRoll') as { rolled: boolean; dayKey: string } | undefined;
+        f.nextDay();
+        await f.call('rollGardenDay');
+        expect(lastRoll()).toMatchObject({ rolled: true, dayKey: '2026-11-03' });
+
+        // The next tick on the same day finds the pointer already there.
+        await f.call('rollGardenDay');
+        expect(f.garden.rollToToday).toHaveBeenCalledTimes(2);
+        expect(lastRoll()).toMatchObject({ rolled: true, dayKey: '2026-11-03' });
+    });
+
     it('no furniture verb dispatches to pickup: the case exists and spends nothing', () => {
         const f = pickupFixture();
         const interaction = {

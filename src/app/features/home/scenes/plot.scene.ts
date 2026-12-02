@@ -737,7 +737,11 @@ export class PlotScene extends DistrictScene {
     private pickupSprites = new Map<string, { node: CampPickupNode; sprite: PickupSprite }>();
     /** True while a take is in flight: one press, one take. */
     private pickupBusy = false;
-    /** What the last roll did — `__pmdTestApi.gardenState()` reads it. */
+    /**
+     * What the last roll did — `__pmdTestApi.gardenState()` reads it. The
+     * stage's roll, or the last one since that moved the pointer: the day
+     * timer's no-op roll (`rollGardenDay`) never overwrites it.
+     */
     private lastRoll?: GardenRollReport;
 
     // ─── walk-up verbs (doc 31 §2.3, D2) ───
@@ -2500,7 +2504,13 @@ export class PlotScene extends DistrictScene {
         // our garden. (The day timer's rolls are the settled scene's own.)
         if (stage && !this.stageOwns(stage)) return;
         this.gardenDay = report.dayKey;
-        this.lastRoll = report;
+        // The day timer rolls every `gardenDayCheckMs` and nearly always
+        // finds the pointer already there. That no-op is not a morning, and
+        // recording it erased the last roll that WAS one: a morning rolled
+        // by sleep or the test API a moment before, its seedling on the
+        // plot, read back as a garden that never rolled (garden-breeding on
+        // the deploy runner, where a tick landed inside the roll's redraw).
+        if (stage || report.rolled) this.lastRoll = report;
         // The pickups stand on the garden's day: read once when the plot
         // stages, and again whenever the day moved, which is regrowth.
         if (stage || report.rolled) {
