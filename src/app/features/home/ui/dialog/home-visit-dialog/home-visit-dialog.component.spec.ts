@@ -11,7 +11,11 @@ import { HomeService } from '../../../services/home.service';
 import { HomeVisitStore } from '../../../services/home-visit.store';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
-import { HomeVisitDialogComponent } from './home-visit-dialog.component';
+import { HOME_VISIT_FACE, HomeVisitDialogComponent, provideFriendsDialog } from './home-visit-dialog.component';
+import { FRIENDS_DIALOG } from '../../../../../core/dialogs/friends.dialog';
+import type { DialogRegistration } from '../../../../../core/services/dialog/dialog-key';
+import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
+import { HomeVisitRequestService } from '../../../services/home-visit-request.service';
 import type { PlayerCard } from '@singularity/pmd-contracts';
 import { environment } from '../../../../../../environments/environment';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
@@ -673,6 +677,81 @@ describe('home-visit dialog Friends tab', () => {
         await settle();
         expect(q('.visited-name')!.textContent!.trim()).toBe('story.home.visit.friends.visiting|Team 328');
         expect(q('.visited button')!.getAttribute('aria-label')).toBe('story.friends.action.add-name|Team 328');
+    });
+
+    /**
+     * The Escape menu's Friends list (owner 2026-12-02): this dialog on its
+     * Friends face, which is what `provideFriendsDialog` registers
+     * `FRIENDS_DIALOG` as. The same rows and actions as the tab above; only
+     * the frame around them and where a Visit goes differ.
+     */
+    describe('the Friends face (Escape menu)', () => {
+        function openFace(): void {
+            const ref = TestBed.inject(DialogService).open(HomeVisitDialogComponent, {
+                providers: [{ provide: HOME_VISIT_FACE, useValue: 'friends' }],
+            });
+            ref.closed.subscribe(value => closed.push(value));
+        }
+
+        it('is registered as FRIENDS_DIALOG on its Friends face', () => {
+            const provider = provideFriendsDialog() as { useValue: DialogRegistration };
+            expect(provider.useValue.key).toBe(FRIENDS_DIALOG);
+            expect(provider.useValue.component).toBe(HomeVisitDialogComponent);
+            expect(provider.useValue.defaults?.providers).toEqual([{ provide: HOME_VISIT_FACE, useValue: 'friends' }]);
+        });
+
+        it('is the Friends tab alone: titled Friends, no tabs, no door footer', async () => {
+            openFace();
+            await settle();
+            const container = q('cdk-dialog-container')!;
+            expect(container.getAttribute('aria-label')).toBe('story.friends.menu.title');
+            expect(q('h2.title')!.textContent!.trim()).toBe('story.friends.menu.title');
+            expect(qa('[role="tab"]')).toHaveLength(0);
+            expect(q('.tab-panel')!.hasAttribute('role')).toBe(false);
+            expect(q('.tab-panel')!.hasAttribute('aria-labelledby')).toBe(false);
+            expect(q('fieldset.visibility')).toBeNull();
+            // The same list, in the same order, with My deeds under it.
+            expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 2', 'Team 328', 'Team 3']);
+            expect(q('[data-slot="my-deeds"]')).not.toBeNull();
+            expect(qa('[role="status"]')).toHaveLength(1);
+        });
+
+        it('a friend\'s card closes the list and asks for the visit from wherever the player stands', async () => {
+            const request = vi.spyOn(TestBed.inject(HomeVisitRequestService), 'request').mockResolvedValue(undefined);
+            openFace();
+            await settle();
+            cards()[1].click();
+            await settle();
+            expect(closed).toEqual([undefined]);
+            expect(request).toHaveBeenCalledWith({ kind: 'async', userId: '328', teamName: 'Team 328' });
+        });
+
+        it('accepts a request in place, as the tab does', async () => {
+            openFace();
+            await settle();
+            cards()[0].click();
+            await settle();
+            lists = { ...lists, incoming: [], friends: [...lists.friends, { ...card(2), since: '2026-10-15' }] };
+            actionButtons()[0].click();
+            await settle();
+            expect(sentTo('POST', `${base}/requests/41/accept`)).toBeDefined();
+            expect(notice()).toBe('story.friends.outcome.success');
+        });
+
+        it('signed out: says friends need an account, and Sign in opens the sign-in dialog', async () => {
+            signedIn.set(false);
+            user.set(null);
+            const openSignIn = vi.spyOn(TestBed.inject(AuthFlowHostService), 'openSignIn').mockResolvedValue(undefined);
+            openFace();
+            await settle();
+            expect(q('.rows .empty')!.textContent!.trim()).toBe('story.friends.menu.signed-out');
+            const signIn = q<HTMLButtonElement>('.sign-in-action')!;
+            expect(signIn.textContent!.trim()).toBe('story.friends.menu.sign-in');
+            expect(signIn.hasAttribute('libgamebtn')).toBe(true);
+            signIn.click();
+            expect(openSignIn).toHaveBeenCalledOnce();
+            expect(requests.filter(isFriends)).toEqual([]);
+        });
     });
 });
 

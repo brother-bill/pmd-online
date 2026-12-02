@@ -6839,6 +6839,24 @@ export const GIFTS = {
  */
 export const FRIENDS = {
     requestTimeoutMs: 6_000,
+    /**
+     * The menu's pending-request badge (Escape menu → Friends, owner
+     * 2026-12-02). While a signed-in player stands in a town scene the two
+     * lists are re-read every `badgePollMs`, and again when the menu opens or
+     * the tab comes back into view, but never twice inside `badgeMinGapMs`:
+     * one GET pair every five minutes at most from the poll, and a menu
+     * opened and shut ten times in a minute asks twice, not ten times.
+     * A 429 still waits out its own Retry-After (`FriendsService.refresh`).
+     */
+    badgePollMs: 5 * 60_000,
+    badgeMinGapMs: 30_000,
+    /**
+     * A friend's home picked from the menu outside the camp walks home
+     * first, and the camp begins the visit once it is standing. A visit
+     * still owed after this long (the walk home failed, or went elsewhere)
+     * is dropped rather than sprung on a later, unrelated arrival.
+     */
+    menuVisitTtlMs: 30_000,
 } as const;
 
 /**

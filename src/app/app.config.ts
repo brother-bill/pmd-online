@@ -41,6 +41,7 @@ import { provideStorageDialog } from './features/town/ui/dialog/storage-dialog/s
 import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table-dialog.component';
 import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
 import { provideFriendAreasDialog } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
@@ -151,6 +152,7 @@ export const appConfig: ApplicationConfig = {
         provideTableDialog(),
         provideCraftingDialog(),
         provideFriendAreasDialog(),
+        provideFriendsDialog(),
         provideShopDialog(),
         provideBulletinBoardDialog(),
         provideAudioSettingsDialog(),

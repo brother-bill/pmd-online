@@ -113,6 +113,8 @@ import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog
 import { HomeResidentsService } from '../services/home-residents.service';
 import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
 import { HomeVisitStore } from '../services/home-visit.store';
+import type { VisitTarget } from '../services/home-visit.store';
+import { HomeVisitRequestService } from '../services/home-visit-request.service';
 import { HomeVisitDialogComponent } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { FRIEND_AREAS_DIALOG } from '../../../core/dialogs/friend-areas.dialog';
 import type { FriendAreasResult } from '../../../core/dialogs/friend-areas.dialog';
@@ -544,6 +546,9 @@ export class PlotScene extends DistrictScene {
     private readonly handover = inject(View3dHandoverService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
+    /** A visit asked for from the Escape menu's Friends list (`visitFromMenu`). */
+    private readonly visitRequests = inject(HomeVisitRequestService);
+    private releaseVisitDoor?: () => void;
     private readonly bindings = inject(InputBindingsService);
     private readonly sheetLoader = inject(SheetLoaderService);
     /**
@@ -1657,9 +1662,17 @@ export class PlotScene extends DistrictScene {
             // The friend plots are a network read: the signs stand up when it
             // answers, and the fade-in never waits on it.
             void this.loadFriendPlots(stage).catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
+            // The Escape menu's Friends list begins a visit here, in place,
+            // as the road sign does (`HomeVisitRequestService`).
+            this.releaseVisitDoor?.();
+            this.releaseVisitDoor = this.visitRequests.setDoor(target => this.visitFromMenu(target));
             // A camp we arrived on by restarting the scene (a visit begun, or a
             // visit ended) owes the player the line that says where they are.
-            void this.saySettledLine(stage);
+            // Then a visit picked from the menu away from home, which walked
+            // the player here to begin it.
+            void this.saySettledLine(stage)
+                .then(() => this.beginOwedVisit(stage))
+                .catch(this.crashReports.reportRejection('PlotScene.beginOwedVisit'));
         }
 
         // HubWorldPlayer owns movement. The placement overlay owns its
@@ -4885,6 +4898,32 @@ export class PlotScene extends DistrictScene {
         return true;
     }
 
+    /**
+     * A visit picked from the Escape menu's Friends list while standing here:
+     * the road sign's own path (`beginVisit`), with the sign's busy flag held
+     * so nothing else opens over the knock.
+     */
+    private async visitFromMenu(target: VisitTarget): Promise<void> {
+        if (this.visitBusy || this.dialogBusy || this.departing) return;
+        this.dialogBusy = true;
+        try {
+            await this.beginVisit(target);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /**
+     * The visit the menu asked for elsewhere in town, which walked the player
+     * home: begun once this stage has settled and said its line, and only if
+     * this stage still owns the scene and no visit is up already.
+     */
+    private async beginOwedVisit(stage: StagingTicket): Promise<void> {
+        if (!this.stageOwns(stage) || this.visits.visit()) return;
+        const owed = this.visitRequests.takeOwed();
+        if (owed) await this.visitFromMenu(owed);
+    }
+
     private async openVisitDialog(): Promise<void> {
         if (this.visitBusy) return;
         this.dialogBusy = true;
@@ -7127,6 +7166,8 @@ export class PlotScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.stagingGeneration++;
+        this.releaseVisitDoor?.();
+        this.releaseVisitDoor = undefined;
         // A room left any way but its door (a warp, a run, a summons, the
         // test reset) ends the visit too: the choice carried in through the
         // camp's door goes with it, or the NEXT visit opened in 3D against a
