@@ -312,6 +312,8 @@
         "devTools.network.meterOn": [null,null],
         "devTools.open": [null,null],
         "devTools.openHint": [null,null],
+        "devTools.pokemon.cosmetics": [null,null],
+        "devTools.pokemon.cosmeticsHint": [null,null],
         "devTools.pokemon.viewerHint": [null,null],
         "devTools.progress.clearAll": [null,null],
         "devTools.progress.clearNext": [null,null],
