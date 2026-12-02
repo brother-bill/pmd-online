@@ -20,6 +20,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
@@ -615,6 +616,7 @@ export class HubMenuComponent {
     private readonly journal = inject(HANDBOOK);
     protected readonly tutorialSkip = inject(TutorialSkipState);
     private readonly sceneService = inject(SceneService);
+    private readonly uiSfx = inject(UiSfxService);
     private readonly dialogService = inject(DialogService);
     protected readonly devTools = inject(DEV_TOOLS);
     private readonly destroyRef = inject(DestroyRef);
@@ -1252,12 +1254,13 @@ export class HubMenuComponent {
         }
     }
 
+    /**
+     * Through `UiSfxService`, the one guard for a UI blip: it never throws,
+     * and a blip the boot gave up on (an iPhone before iOS 18.4 that found
+     * no file it could decode, a failed download) is loaded again in the
+     * background instead of staying silent for the session.
+     */
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {
-        try {
-            const scene = this.sceneService.getCurrentScene();
-            scene?.sound?.play(type, { volume: UI_SFX_VOLUME.menuNav });
-        } catch {
-            /* sound not loaded — ignore */
-        }
+        this.uiSfx.play(type, { volume: UI_SFX_VOLUME.menuNav });
     }
 }

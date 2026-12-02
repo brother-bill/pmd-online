@@ -101,7 +101,7 @@ class HeadlessCamp3dScene extends Camp3dScene {
         } as unknown as THREE.WebGLRenderer;
     }
 
-    protected override loadPost(): Promise<CampPost> {
+    protected override loadPost(): Promise<CampPost | null> {
         return Promise.resolve(HeadlessCamp3dScene.post);
     }
 
@@ -1694,6 +1694,23 @@ describe('Camp3dScene — video settings (#3531)', () => {
         // The sky, the pond, the billboards and the fire at the least.
         expect(programs).toEqual(expect.arrayContaining(['camp-3d-sky', 'camp-3d-pond']));
         expect(programs.length).toBeGreaterThan(3);
+        scene.dispose();
+    });
+
+    it('draws straight at High and Ultra, asking once, on a GPU without half-float targets (iOS audit A4)', async () => {
+        // The chain's answer there (`createStagePost`, `halfFloatColorBuffers`): no chain.
+        const load = vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadPost(): Promise<CampPost | null> }, 'loadPost').mockResolvedValue(null);
+        const { scene } = build({ graphics: graphicsPreset('high') });
+        await run(scene, 2);
+        expect(load).toHaveBeenCalledOnce();
+        const internal = scene as unknown as { rendered: ReturnType<typeof vi.fn> };
+        const drawn = internal.rendered.mock.calls.length;
+        expect(drawn).toBeGreaterThan(0);
+        scene.setGraphics(graphicsPreset('ultra'));
+        tick!(1000);
+        expect(internal.rendered.mock.calls.length).toBe(drawn + 1);
+        expect(load).toHaveBeenCalledOnce();
+        expect(HeadlessCamp3dScene.post.render).not.toHaveBeenCalled();
         scene.dispose();
     });
 

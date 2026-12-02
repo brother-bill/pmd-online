@@ -3,6 +3,7 @@ import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
+import { capQueuedFileTimeouts } from '../../../core/boot/boot-file-retry';
 import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate } from '../config/boss-encounters.config';
 import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossFormeOf, drawsForme } from '../lib/boss/boss-phases';
 import { floorEncounterBeats } from './floor-encounter';
@@ -2470,6 +2471,11 @@ export class BossFloor {
         if (!this.host.stage.textures.exists(key)) {
             await new Promise<void>(resolve => {
                 this.host.stage.load.image(key, this.host.assetService.getAssetUrl(`item/${key}.png`));
+                // The victory cutscene awaits this chest, and a mid-scene
+                // load gets no request bound from Phaser (`timeout: 0`): a
+                // hung request held the cutscene for good. Timed out, the
+                // chest is skipped as a missing one is.
+                capQueuedFileTimeouts(this.host.stage.load.list, BALANCE.sceneLoading.fileTimeoutMs);
                 this.host.stage.load.once('complete', () => resolve());
                 this.host.stage.load.once('loaderror', () => resolve());
                 this.host.stage.load.start();

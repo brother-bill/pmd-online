@@ -37,7 +37,8 @@ describe('shop state across save/resume', () => {
             auth: { isSignedIn: () => true },
             nameText: (key: string) => key,
             dialogService: { confirm: async () => true },
-            pickRescueReward: async () => null,
+            trans: { instant: (key: string) => key },
+            pickRescueOffer: async () => null,
             saveService: { getProfile: async () => ({ teamName: 'Rescuers' }) },
             rescue: { post: async () => ({ kind: 'posted', job: { id: 1 } }) },
         } as unknown as DungeonScene;
