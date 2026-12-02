@@ -82,16 +82,12 @@ export const CDN_ROOTS: readonly string[] = [
  * answers 200 (the audit says which) and `--write` records it.
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    // PMD-ONLINE-11 (2026-12-02): the UI blips' MP3 twins, for Safari on iOS
-    // before 18.4, which decodes no Ogg. Encoded from the CDN's own Ogg and
-    // staged in `cdn-upload/` (its README says how).
-    'sound/menu/Select.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-    'sound/menu/Confirm.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-    'sound/menu/Cancel.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-    'sound/menu/Speak.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-    // The same for the fanfares, the quiz music and every battle sound the
-    // game can ask for (`BATTLE_SFX_TWIN_KEYS`, built at run time, so the
-    // audit asks for them as its `battle` group).
+    // PMD-ONLINE-11 (2026-12-02): MP3 twins for Safari on iOS before 18.4,
+    // which decodes no Ogg, encoded from the CDN's own Ogg and staged in
+    // `cdn-upload/` (its README says how). The UI blips' four went up on
+    // 2026-12-02; these are the fanfares, the quiz music and every battle
+    // sound the game can ask for (`BATTLE_SFX_TWIN_KEYS`, built at run time,
+    // so the audit asks for them as its `battle` group).
     'sound/fanfare/Item.mp3': 'fanfare for iOS before 18.4, staged in cdn-upload/',
     'sound/fanfare/NewArea.mp3': 'fanfare for iOS before 18.4, staged in cdn-upload/',
     'sound/fanfare/LevelUp.mp3': 'fanfare for iOS before 18.4, staged in cdn-upload/',

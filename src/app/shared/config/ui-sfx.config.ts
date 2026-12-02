@@ -31,10 +31,9 @@ export const UI_SFX_VOLUME = {
  * (PMD-ONLINE-11, 2026-12-02): Safari on iOS before 18.4 decodes no Ogg, so
  * an iPhone loaded none of these and had no UI sound. Phaser loads the first
  * source the device can play (`playable-source.ts`), so every other browser
- * still fetches the Ogg. The MP3s wait on the owner's upload
- * (`PENDING_UPLOAD`, `cdn-upload/README.md`); until then an iPhone's request
- * for one is a 404, which the boot does not wait on (`isMissingFile`), and
- * it stays as quiet as it was.
+ * still fetches the Ogg. The MP3s went up to the CDN on 2026-12-02. A boot
+ * file that answers 404 is still left out at once rather than retried
+ * (`isMissingFile`).
  *
  * Scene-specific one-shots (fanfares, battle SFX) do NOT belong here; they
  * are loaded by the scene that owns them.
