@@ -6,6 +6,7 @@ vi.mock('phaser', async () =>
 );
 import { AssetService } from '../../../../core/services/asset.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonLoaderService } from './dungeon-loader.service';
 
 /**
@@ -265,4 +266,149 @@ describe('DungeonLoaderService', () => {
         expect(loader.get(MAP)).toBe(incoming);
     });
 
+});
+
+/**
+ * iPhone audit F5: the tileset's HEAD probe and its atlas batch had no time
+ * limit, and a tileset that did not load threw "Tileset not found" out of
+ * the floor build. Both now carry the scene's file bound, and a tileset
+ * that does not load is worn by a stand-in.
+ */
+describe('DungeonLoaderService on a degraded link (iPhone audit F5)', () => {
+    const LIMIT = BALANCE.sceneLoading.fileTimeoutMs;
+    const STAND_IN = 'ConcealedRuins';
+
+    /** A HEAD that never answers, until its signal aborts it. */
+    function hangingFetch() {
+        const signals: AbortSignal[] = [];
+        const fetchHead = vi.fn((_url: string, init?: RequestInit) => new Promise<{ ok: boolean }>((_resolve, reject) => {
+            const signal = init?.signal;
+            if (signal) signals.push(signal);
+            signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+        }));
+        return { fetchHead, signals };
+    }
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it('a HEAD probe that hangs answers false at the scene file bound, and aborts its requests', async () => {
+        vi.useFakeTimers();
+        const { loader } = setup();
+        const { fetchHead, signals } = hangingFetch();
+        vi.stubGlobal('fetch', fetchHead);
+
+        let answer: boolean | undefined;
+        void loader.exists(MAP).then(value => (answer = value));
+        await vi.advanceTimersByTimeAsync(LIMIT - 1);
+        expect(answer).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(answer).toBe(false);
+        expect(signals).toHaveLength(2);
+        expect(signals.every(signal => signal.aborted)).toBe(true);
+    });
+
+    it('a cancelled caller still aborts the bounded probe', async () => {
+        const { loader } = setup();
+        const { fetchHead, signals } = hangingFetch();
+        vi.stubGlobal('fetch', fetchHead);
+        const caller = new AbortController();
+
+        const answer = loader.exists(MAP, caller.signal);
+        caller.abort();
+
+        expect(await answer).toBe(false);
+        expect(signals.every(signal => signal.aborted)).toBe(true);
+    });
+
+    it('gives every file of the tileset batch the scene file bound before the loader starts', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+        const { fake, loader } = setup();
+        // Phaser's queue: each file carries its own `timeout: 0`.
+        const list = new Set<{ key: string; xhrSettings: { timeout?: number } }>();
+        const load = fake.scene.load as unknown as {
+            list: typeof list;
+            atlas: (key: string, image: string, json: string) => void;
+            image: (key: string, url: string) => void;
+        };
+        load.list = list;
+        const atlas = load.atlas;
+        const image = load.image;
+        load.atlas = (key, png, json) => { list.add({ key, xhrSettings: { timeout: 0 } }); atlas(key, png, json); };
+        load.image = (key, url) => { list.add({ key, xhrSettings: { timeout: 0 } }); image(key, url); };
+        // Another file already given a bound keeps its own.
+        list.add({ key: 'bounded', xhrSettings: { timeout: 5 } });
+        let atStart: Record<string, number | undefined> = {};
+        const start = fake.scene.load.start.bind(fake.scene.load);
+        vi.spyOn(fake.scene.load, 'start').mockImplementation(() => {
+            atStart = Object.fromEntries([...list].map(file => [file.key, file.xhrSettings.timeout]));
+            start();
+            return fake.scene.load;
+        });
+
+        expect((await loader.load(fake.scene, MAP))?.state).toBe('loaded');
+        expect(atStart).toEqual({ bounded: 5, [ATLAS]: LIMIT, [IMAGE]: LIMIT });
+    });
+
+    it('wears the first stand-in that loads when the tileset itself fails', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+        const { fake, loader } = setup();
+        fake.failLoads(ATLAS);
+
+        const choice = await loader.loadOrStandIn(fake.scene, MAP, [MAP, STAND_IN, 'TinyWoods']);
+
+        expect(choice).toEqual({ mapName: STAND_IN, standInFor: MAP });
+        expect(loader.get(STAND_IN)?.state).toBe('loaded');
+        expect(loader.loadedNames()).toEqual([STAND_IN]);
+    });
+
+    it('wears a stand-in when the HEAD probe times out, at one bound per tileset', async () => {
+        vi.useFakeTimers();
+        const { fake, loader } = setup();
+        const { fetchHead } = hangingFetch();
+        vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) =>
+            url.includes(`/${MAP}/`) ? fetchHead(url, init) : Promise.resolve({ ok: true })));
+
+        let choice: Awaited<ReturnType<DungeonLoaderService['loadOrStandIn']>> | 'pending' = 'pending';
+        void loader.loadOrStandIn(fake.scene, MAP, [STAND_IN]).then(value => (choice = value));
+        await vi.advanceTimersByTimeAsync(LIMIT);
+
+        expect(choice).toEqual({ mapName: STAND_IN, standInFor: MAP });
+        expect(loader.get(MAP)?.state).toBe('error');
+    });
+
+    it('asks for no stand-in when the tileset loads', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+        const { fake, loader } = setup();
+
+        expect(await loader.loadOrStandIn(fake.scene, MAP, [STAND_IN])).toEqual({ mapName: MAP });
+        expect(fake.loads.map(file => file.key)).toEqual([ATLAS, IMAGE]);
+    });
+
+    it('tries no stand-in, not even a cached one, when the scene shut down mid-load', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+        const { fake, loader } = setup();
+        expect((await loader.load(fake.scene, STAND_IN))?.state).toBe('loaded');
+        fake.deferLoads(true);
+        const started = new Promise<void>(resolve => {
+            vi.spyOn(fake.scene.load, 'start').mockImplementation(() => { resolve(); return fake.scene.load; });
+        });
+
+        const choice = loader.loadOrStandIn(fake.scene, MAP, [STAND_IN]);
+        await started;
+        fake.fireSceneEvent('shutdown');
+
+        expect(await choice).toBeUndefined();
+    });
+
+    it('answers undefined when neither the tileset nor any stand-in loads', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+        const { fake, loader } = setup();
+
+        expect(await loader.loadOrStandIn(fake.scene, MAP, [STAND_IN])).toBeUndefined();
+        expect(loader.loadedNames()).toEqual([]);
+    });
 });

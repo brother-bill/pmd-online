@@ -63,9 +63,11 @@ function fixture() {
             isTutorial: () => true, isActive: () => active, isDojo: () => false,
             isPit: () => false, isRaid: () => false, dl: () => 3,
             runSeed: () => seed, floorSeed: () => 42, stairsLeadToBoss: vi.fn(() => false),
-            endRun: vi.fn(),
+            endRun: vi.fn(), dungeon: () => undefined,
         },
-        dungeonLoader: { load: async () => true, atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
+        dungeonLoader: {
+            load: async () => true, loadOrStandIn: async (_scene: unknown, mapName: string) => ({ mapName }),
+            loadedNames: () => [], atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
         tutorialSkip: { action: {} },
         tutorialChildFound: false,
         battleSfx: { preload: vi.fn(), play: vi.fn(async () => undefined) },
