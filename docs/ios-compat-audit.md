@@ -57,11 +57,20 @@ every API below. They differ from iOS only where a row says so.
   474 output JavaScript files with acorn, walked them for syntax newer than
   iOS 16.0, and traced which chunks reach the hits through static imports.
   The CSS bundle was grepped for features newer than iOS 16.0.
-- **No WebKit run.** The repository's Playwright config has no WebKit project
-  (it is commented out at `e2e/playwright.config.ts:141`). A fleet job may run
-  only one to three named spec files through that config, and a hand-written
-  browser harness is not allowed. So this audit has no WebKit evidence.
-- **Playwright WebKit on Linux is not iOS anyway.** It is the WPE/GTK
+- **The rest is code reading.** Every finding below cites the file and line
+  it was read from.
+- **No browser runs; the WebKit part of the brief was dropped.** The brief
+  asked for Playwright WebKit runs of the boot, the quiz, a dungeon floor,
+  the 3D camp and a party join. There are none, by direction:
+  - The repository's Playwright config has no WebKit project (it is
+    commented out at `e2e/playwright.config.ts:141`).
+  - A fleet job may run only one to three named spec files through that
+    config, and a hand-written browser harness is not allowed.
+
+  So every claim about a Safari version rests on documented support data,
+  and every claim about the game rests on its code. No e2e spec ran for this
+  audit: the suite runs in CI at deploy, which gates it.
+- **Playwright WebKit on Linux would not have been iOS anyway.** It is the WPE/GTK
   MiniBrowser on GStreamer. It decodes Ogg, so it would not have reproduced
   the quiz freeze. It also has none of the following:
   - iOS's autoplay and gesture rules
