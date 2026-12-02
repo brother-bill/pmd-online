@@ -51,7 +51,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
-import { BATTLE_SFX_TWIN_KEYS, battleTwinPath } from '../audio/battle-sfx-twins.ts';
 
 /** The CDN's top-level folders the client fetches from by a fixed key. */
 export const CDN_ROOTS: readonly string[] = [

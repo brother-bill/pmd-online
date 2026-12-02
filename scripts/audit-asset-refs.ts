@@ -22,8 +22,9 @@
  *  - tilesets: every dungeon's and story run's `tilesets/<name>/
  *    dungeon-atlas.png` and `.json` (a run's `fallbackTileset` too);
  *  - maps: every CDN image a Tiled map in `public/maps/` names;
- *  - battle: every battle sound's MP3 twin (`BATTLE_SFX_TWIN_KEYS`), whose
- *    path `BattleSfxService` builds at run time.
+ *  - battle: every battle sound's MP3 (`BATTLE_SFX_KEYS`, through the
+ *    game's own `battleSfxPath`), whose path `BattleSfxService` builds at
+ *    run time.
  *
  * Paths on `PENDING_UPLOAD` (asked for today, staged on the owner's machine,
  * waiting on an upload only the owner can run) are reported as pending and do
@@ -56,7 +57,8 @@ import { STORY_PROPS } from '../src/app/features/story/scenes/story-backdrops.ts
 import { CRACKED_BELL_SHEET, OLD_WELL_STAND_IN, oldWellSheet } from '../src/app/features/town/scenes/hub-world/square-old-well.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { assetBase, resolveAssetBase } from './assets/asset-base.ts';
-import { BATTLE_SFX_TWIN_KEYS, battleTwinPath } from './audio/battle-sfx-twins.ts';
+import { battleSfxPath } from '../src/app/shared/config/sfx-paths.config.ts';
+import { BATTLE_SFX_KEYS } from './audio/battle-sfx-keys.ts';
 import {
     PENDING_UPLOAD,
     appPaths,
@@ -248,8 +250,8 @@ async function main(): Promise<void> {
         probes.push(probe);
     };
     for (const ref of scan.refs) if (ref.where === 'cdn') add({ key: ref.key, group: 'static', why: ref.at });
-    const battleProbes = BATTLE_SFX_TWIN_KEYS.map(
-        (key): Probe => ({ key: battleTwinPath(key), group: 'battle', why: 'BATTLE_SFX_TWIN_KEYS (scripts/audio/battle-sfx-twins.ts)' }),
+    const battleProbes = BATTLE_SFX_KEYS.map(
+        (key): Probe => ({ key: battleSfxPath(key), group: 'battle', why: 'BATTLE_SFX_KEYS (scripts/audio/battle-sfx-keys.ts)' }),
     );
     [...objectProbes(), ...models.probes, ...tilesetProbes(), ...mapImages(paths.publicDir), ...battleProbes].forEach(add);
 

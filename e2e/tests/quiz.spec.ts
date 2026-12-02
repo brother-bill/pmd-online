@@ -73,7 +73,7 @@ import type { Page, Route } from '@playwright/test';
  * which throws on a key the cache lacks, AFTER saving the answer and BEFORE
  * showing the next question, so a player whose boot gave up on the file
  * (a slow or failing link) could not get past the first question. The
- * second test boots with `Confirm.ogg` refused, which is how the boot gives
+ * second test boots with `Confirm.mp3` refused, which is how the boot gives
  * up on it, then holds the late load's request unanswered while Play and an
  * answer are pressed: both must do their job and nothing may be reported.
  * The held request is then let through and the quiz still advances.
@@ -407,7 +407,7 @@ test.describe('personality quiz through the real scenes', () => {
     test('a press before the menu blip has loaded still works, and reports nothing', async ({ game }) => {
         await game.skipWithoutAssets();
         const page = game.page;
-        const isConfirmBlip = (url: URL) => url.pathname.endsWith('/sound/menu/Confirm.ogg');
+        const isConfirmBlip = (url: URL) => url.pathname.endsWith('/sound/menu/Confirm.mp3');
         // 'refuse' while the save's boot runs, so the preloader gives up on
         // menuConfirm and menuClick; 'hold' once on the menu, so the late
         // load hangs the way a stalled link does; 'pass' for the closing boot.
@@ -443,7 +443,7 @@ test.describe('personality quiz through the real scenes', () => {
                     { timeout: 30_000 },
                 );
                 // The blip's late load is out, and the link is sitting on it.
-                await expect.poll(() => held.length, { message: 'no late load of Confirm.ogg' }).toBeGreaterThan(0);
+                await expect.poll(() => held.length, { message: 'no late load of Confirm.mp3' }).toBeGreaterThan(0);
 
                 // An answer while it is held: the quiz shows its next question.
                 const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
