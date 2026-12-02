@@ -108,7 +108,7 @@ M4A, Opus, WebM, FLAC or audio sprite. The game has no Pokémon cries.
 | Group | Format | Count | Loaded by | iOS 16 / 17 / 18.0–18.3 | current, Android |
 |---|---|---|---|---|---|
 | UI blips (Select, Confirm, Cancel, Speak; `menuClick` reuses Confirm) | Ogg, then an MP3 twin | 5 keys, 4 files each | `ui-sfx.config.ts:43`, preloader, `UiSfxService` late load | MP3 plays (twins uploaded with #2118) | Ogg |
-| Battle, cutscene, pickup and grey-patch sounds | Ogg only | 759 files under `sound/battle/`; 34 static keys plus `DUN_<Move_Name>` | `BattleSfxService.ensureLoaded`, `battle-sfx.service.ts` | **silent** | plays |
+| Battle, cutscene, pickup and gray-patch sounds | Ogg only | 759 files under `sound/battle/`; 34 static keys plus `DUN_<Move_Name>` | `BattleSfxService.ensureLoaded`, `battle-sfx.service.ts` | **silent** | plays |
 | Café kitchen sounds | Ogg only (reuse `sound/battle` files) | 10 keys | `kitchen-sfx.config.ts:57` | **silent** | plays |
 | Fanfares Item, NewArea, LevelUp | Ogg only | 3 | `dungeon.scene.ts:1336`, `level-up-panel.component.ts:52`, `reward-scene.service.ts:64` | **silent** | plays |
 | Personality quiz music | Ogg only | 1 | `music-registry.ts:344`, an `HTMLAudioElement` | **silent** | plays |
