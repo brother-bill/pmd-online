@@ -38,7 +38,7 @@ export function presenceSessionId(storage: Pick<Storage, 'getItem' | 'setItem'> 
 }
 
 /**
- * "37 online" (#3524): this tab says it is being played.
+ * "37 playing now" (#3524): this tab says it is being played.
  *
  * Proof of play is getting past the title screen: the first scene after
  * "Press START" (the main menu, or wherever `?title=0` lands) starts the

@@ -48,7 +48,7 @@ import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamep
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { BootWatchService } from '../../../core/services/boot-watch/boot-watch.service';
 import { addFrontDoorPrompt, frontDoorPromptText, gateLayout, pulseFrontDoorPrompt } from '../title/front-door-prompt';
-import { capQueuedFileTimeouts, retryBootFiles } from '../../../core/boot/boot-file-retry';
+import { capQueuedFileTimeouts, isMissingFile, retryBootFiles } from '../../../core/boot/boot-file-retry';
 import type { BootFileLoader } from '../../../core/boot/boot-file-retry';
 
 /**
@@ -420,8 +420,14 @@ export class PreloaderScene extends Scene {
     private async awaitPhaserLoader(report: (fraction: number) => void): Promise<void> {
         const loader = this.load;
         const failed: { type: string; key: string; url: string }[] = [];
+        const notThere: string[] = [];
         let roundStartedAt = Date.now();
         const onError = (file: Phaser.Loader.File) => {
+            // A 404 is an answer, not a slow link: no round would change it.
+            if (isMissingFile(file.xhrLoader?.status)) {
+                notThere.push(file.key);
+                return;
+            }
             failed.push({ type: file.type, key: file.key, url: String(file.url) });
             // Only a timeout says anything certain about the link: a quick
             // failure may be a 404, and a missing file is not a slow network.
@@ -456,6 +462,7 @@ export class PreloaderScene extends Scene {
         loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
         loader.off(Phaser.Loader.Events.PROGRESS, report);
         if (missing.length) console.info(`[Boot] gave up on ${missing.map(file => file.key).join(', ')}`);
+        if (notThere.length) console.info(`[Boot] not on the CDN: ${notThere.join(', ')}`);
     }
 
     /**

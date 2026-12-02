@@ -704,6 +704,13 @@ export const BALANCE = {
      */
     partyIceGatherCapMs: 2_000,
     /**
+     * Past the cap, a description that holds no srflx or relay candidate yet
+     * waits for its first one (without trickling, a description without one
+     * cannot connect), but never longer than this from the start, under
+     * Trystero's own 15 s (`boundIceGathering`).
+     */
+    partyIceGatherBackstopMs: 10_000,
+    /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered
      * or not (and, for the floor host, how long migration took).
@@ -1503,8 +1510,8 @@ export const BALANCE = {
 
     /**
      * The player counter (#3524): the heartbeat that says "I am playing",
-     * the "1,234 rescue teams · 37 players online" counts on the title and
-     * in the Zosma row, and the square's "37 online" badge
+     * the "1,234 rescue teams · 37 playing now" counts on the title and
+     * in the Zosma row, and the square's "37 playing now" badge
      * (`PresenceHeartbeatService`, `PopulationService`).
      */
     presence: {
@@ -1517,7 +1524,7 @@ export const BALANCE = {
         /** An online count below this is left out of the counts and the square's badge. */
         liveCountShownFrom: 3,
         /**
-         * The square's "37 online" badge (owner 2026-11-03): up this long
+         * The square's "37 playing now" badge (owner 2026-11-03): up this long
          * once the square is seen, then a fade (none under reduced motion).
          */
         hubOnlineBadge: { shownMs: 5_000, fadeMs: 800 },

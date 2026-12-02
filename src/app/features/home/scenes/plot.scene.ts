@@ -454,6 +454,14 @@ type PickupSprite = Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
  * on the same instance) AND the visit operation the stage was reset under
  * (a visit begun or ended while the stage was still in flight).
  */
+/**
+ * How a `createStructure` call ended: still loading its sheets, drawn, or
+ * which guard stopped it (no door anchor, no sheet in the manifest, a sheet
+ * that failed to load, a visit or a newer draw that took over, a stage that
+ * moved, or a texture gone from the registry).
+ */
+type StructureOutcome = 'loading' | 'drawn' | 'no-door' | 'no-sheet' | 'load-failed' | 'left' | 'stage-moved' | 'no-texture';
+
 interface StagingTicket {
     readonly generation: number;
     readonly owner: number;
@@ -584,6 +592,8 @@ export class PlotScene extends DistrictScene {
      */
     private houseVisuals?: HouseVisualController;
     private structureLoad = 0;
+    /** How the latest `createStructure` ended, for the probe (`debugBase().houseOutcome`). */
+    private structureOutcome: StructureOutcome | 'none' = 'none';
     /** The camp's own scenery — PMDO's `Decorations`, minus what the yard took. */
     private campProps?: DistrictPropSet;
     /** The camp's animated layer, where it has one (the spring's pool). */
@@ -2234,11 +2244,13 @@ export class PlotScene extends DistrictScene {
     private async createStructure(stage?: StagingTicket): Promise<void> {
         const visit = districtArtVisit(this);
         const load = ++this.structureLoad;
+        const note = (outcome: StructureOutcome) => { if (load === this.structureLoad) this.structureOutcome = outcome; };
+        note('loading');
         // Destroying the sprite also releases it from the house controller.
         this.structureSprite?.destroy();
         this.structureSprite = undefined;
         const at = this.anchors.door;
-        if (!at) return;
+        if (!at) return note('no-door');
         const house = this.viewStructure();
         this.structure = house;
         if (!this.sheetLoader.exists('objects', house.sheet)) {
@@ -2251,19 +2263,20 @@ export class PlotScene extends DistrictScene {
                     .setOrigin(0.5, 1)
                     .setDepth(50);
             }
-            return;
+            return note('no-sheet');
         }
         // One frame, held — unless the sheet is an authored one, whose frame
         // the house controller picks by name; nothing plays through `anims`.
-        if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0))) return;
-        if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return;
+        if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0))) return note('load-failed');
+        if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return note('left');
         const visual = await this.loadHouseVisual(house);
-        if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return;
+        if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return note('left');
         // Staged for a visit that has since been begun or ended: the house
         // read above is the old visit's, and the next stage draws its own.
-        if (stage && !this.stageOwns(stage)) return;
+        if (stage && !this.stageOwns(stage)) return note('stage-moved');
         const texture = this.sheetLoader.textureKey('objects', house.sheet);
-        if (!this.textures.exists(texture)) return;
+        if (!this.textures.exists(texture)) return note('no-texture');
+        note('drawn');
         this.structureSprite = this.add
             .sprite(at.x, at.y, texture, visual ? houseFrameName(visual, 0, 0) : stillFrameName(house.sheet))
             // Its drawn doorway on the door point, which is the middle for
@@ -3503,6 +3516,12 @@ export class PlotScene extends DistrictScene {
         water: boolean;
         house: string | null;
         houseDrawn: boolean;
+        /**
+         * How the latest structure draw ended (`createStructure`): why a
+         * house is not standing, when it is not. A spec's failed
+         * `houseDrawn` poll prints it with the rest of the base.
+         */
+        houseOutcome: StructureOutcome | 'none';
         door: MapPoint | null;
         /**
          * Where this camp DECLARES the player arrives, straight off the
@@ -3543,6 +3562,7 @@ export class PlotScene extends DistrictScene {
             water: this.terrain.water,
             house: this.structure?.id ?? null,
             houseDrawn: !!this.structureSprite,
+            houseOutcome: this.structureOutcome,
             door: this.anchors.door ? { ...this.anchors.door } : null,
             spawn: { ...this.descriptor.spawnDefault },
             anchors: Object.fromEntries(

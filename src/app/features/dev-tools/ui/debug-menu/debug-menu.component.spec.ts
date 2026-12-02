@@ -23,7 +23,6 @@ import { StoryStateService } from '../../../story/services/story-state.service';
 import { DEV_HUB_DEFAULT_WIDTH, DEV_HUB_WIDTHS, DEV_HUB_WIDTH_KEY, DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
 import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../../../core/services/dev-state/dev-tool-toggles';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
-import { SaveSlotsService } from '../../../settings/services/save-slots.service';
 import { RestaurantRecordsService } from '../../../restaurant/services/restaurant-records.service';
 import type { CafeDevAction, CafeDevRefusal } from '../../services/cafe-dev-actions';
 import { RestaurantSessionService } from '../../../restaurant/services/restaurant-session.service';
@@ -131,7 +130,6 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
             { provide: RestaurantSessionService, useValue: { state: kitchenState } },
             { provide: TownLightingService, useValue: { pinnedHour: signal(undefined), setDevHour: vi.fn() } },
             { provide: StoryDirectorService, useValue: storyDirector },
-            { provide: SaveSlotsService, useValue: { pointer: signal({ devUnlocked: false }) } },
             // Every label is a key: the echo makes them readable here.
             { provide: TranslationService, useValue: keyEchoTranslation() },
             // The live Garden panel reads the layout and the garden's day as it mounts.

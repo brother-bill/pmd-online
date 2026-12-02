@@ -28,6 +28,23 @@
  * description goes with what has been gathered. Only for a room that does
  * not trickle: a trickling one would hold its first candidates back too.
  *
+ * The cap never sends a description with nothing another network can
+ * reach. Without trickling, a candidate gathered after the description has
+ * gone never reaches the far page, so a description with no srflx or relay
+ * candidate (or none at all) cannot connect, and Trystero only tries again
+ * once its own timers let the attempt go: about 20 s an attempt, after
+ * ICE gives up at 15 s. A device or network whose first routable candidate
+ * takes longer than the cap paid that on every attempt, and two players
+ * could go a minute without meeting (deploy run 46789465463: a loaded
+ * runner took 4.6 s to gather each page's one relay candidate, so both
+ * descriptions left at 2 s with no candidates and the e2e's 45 s ran out;
+ * `cafe-song-party.spec.ts`). So when the cap comes with no routable
+ * candidate yet, the wait goes on until the first one is gathered,
+ * gathering ends, the connection closes, or `backstopMs` have passed since
+ * the call, and the description then goes as at the cap. A connection with
+ * no STUN or TURN server can only gather host candidates, so there any
+ * candidate counts.
+ *
  * The answering side also holds the offer's candidates back until that same
  * wait ends (`setRemoteDescription` takes the offer without them, and they
  * are added after), so it checks no pair before its own gathering is over.
@@ -39,7 +56,10 @@
  * relay its first candidate; e2e/network/README.md). The offering side
  * never checks before the answer comes, by which time it has gathered.
  */
-export function boundIceGathering(base: typeof RTCPeerConnection, capMs: number): typeof RTCPeerConnection {
+export function boundIceGathering(
+    base: typeof RTCPeerConnection,
+    { capMs, backstopMs }: { capMs: number; backstopMs: number },
+): typeof RTCPeerConnection {
     return class BoundedGatheringPeerConnection extends base {
         private endGatheringWait: (() => void) | undefined;
         /** The remote offer's candidates, while this side gathers for its answer. */
@@ -95,16 +115,30 @@ export function boundIceGathering(base: typeof RTCPeerConnection, capMs: number)
             for (const candidate of held) await super.addIceCandidate(candidate).catch(() => undefined);
         }
 
-        /** Resolves when gathering ends, the connection closes, or `capMs` pass. */
+        /**
+         * Resolves when gathering ends, the connection closes, or `capMs`
+         * pass with a routable candidate gathered: past the cap without one,
+         * at the first one, or at `backstopMs`.
+         */
         private gatheringEndsOrCap(): Promise<void> {
             this.endGatheringWait?.();
             return new Promise(resolve => {
+                let pastCap = false;
+                let routable = false;
                 const onState = () => {
                     if (this.iceGatheringState === 'complete') end(false);
                 };
+                const onCandidate = (event: Event) => {
+                    const line = (event as RTCPeerConnectionIceEvent).candidate?.candidate;
+                    if (!line || !this.reachesOtherNetworks(line)) return;
+                    routable = true;
+                    if (pastCap) end(true);
+                };
                 const end = (capped: boolean) => {
                     clearTimeout(cap);
+                    clearTimeout(backstop);
                     this.removeEventListener('icegatheringstatechange', onState);
+                    this.removeEventListener('icecandidate', onCandidate);
                     if (this.endGatheringWait === endNow) this.endGatheringWait = undefined;
                     resolve();
                     // After Trystero's continuation has attached its listener.
@@ -113,10 +147,32 @@ export function boundIceGathering(base: typeof RTCPeerConnection, capMs: number)
                     }, 0);
                 };
                 const endNow = () => end(false);
-                const cap = setTimeout(() => end(true), capMs);
+                const cap = setTimeout(() => {
+                    pastCap = true;
+                    if (routable || this.holdsRoutableCandidate()) end(true);
+                }, capMs);
+                const backstop = setTimeout(() => end(true), Math.max(capMs, backstopMs));
                 this.addEventListener('icegatheringstatechange', onState);
+                this.addEventListener('icecandidate', onCandidate);
                 this.endGatheringWait = endNow;
             });
+        }
+
+        /** Whether the description gathered so far carries a candidate another network can reach. */
+        private holdsRoutableCandidate(): boolean {
+            const sdp = this.localDescription?.sdp ?? '';
+            return sdp.split(/\r?\n/).some(line => line.startsWith('a=candidate:') && this.reachesOtherNetworks(line));
+        }
+
+        /**
+         * A srflx or relay candidate. With no STUN or TURN server configured
+         * the connection can gather nothing but host candidates, so any
+         * candidate is as good as it gets.
+         */
+        private reachesOtherNetworks(line: string): boolean {
+            if (/\btyp (?:srflx|relay)\b/.test(line)) return true;
+            const servers = typeof this.getConfiguration === 'function' ? this.getConfiguration().iceServers : undefined;
+            return servers !== undefined && servers.length === 0 && /\btyp host\b/.test(line);
         }
     };
 }

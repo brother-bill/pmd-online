@@ -347,6 +347,62 @@ export async function cellClientPoint(
     throw new Error(`${what}: every candidate cell is off the canvas, under the HUD${forTap ? " or in the stick's zone" : ''}`);
 }
 
+/** Cells between two grid cells, the machine's reach measure (`cellChebyshev`). */
+function chebyshev(grid: Pick<KitchenGridView, 'w'>, a: number, b: number): number {
+    return Math.max(Math.abs((a % grid.w) - (b % grid.w)), Math.abs(Math.floor(a / grid.w) - Math.floor(b / grid.w)));
+}
+
+/**
+ * Stand the local chef at least `cells` cells from grid cell `station`
+ * (Chebyshev, the machine's reach), so a click on that station has to WALK
+ * the chef there. A chef already in reach is served where it stands, with no
+ * walk and only the turn (`planKitchenWalk`), and the trials before this
+ * leave the chef wherever the machine's timing put it: on the deploy runner
+ * (run 46789465463) it was in reach of the steak crate, and the click took a
+ * steak having moved 0 units. Already that far: nothing. Otherwise a real
+ * click on the nearest floor cell that far (on the canvas) walks it there,
+ * and this waits for the machine to show it standing for a whole tick.
+ */
+export async function standChefAwayFrom(page: Page, grid: KitchenGridView, station: number, cells: number, what: string): Promise<void> {
+    const readChef = () =>
+        page.evaluate(() => {
+            const s = (window as unknown as PaceWindow).__pmdTestApi.restaurantState();
+            const c = s?.chefs[s.self];
+            return s && c ? { x: c.x, y: c.y, move: c.move, tick: s.tick } : null;
+        });
+    const cellOf = (at: { x: number; y: number }) => Math.floor(at.y / CELL_UNITS) * grid.w + Math.floor(at.x / CELL_UNITS);
+    const start = await readChef();
+    if (!start) throw new Error(`standChefAwayFrom ${what}: no chef`);
+    const from = cellOf(start);
+    if (chebyshev(grid, from, station) >= cells) return;
+    const away: number[] = [];
+    for (let cell = 0; cell < grid.way.length; cell++) {
+        if (grid.way[cell] === '.' && chebyshev(grid, cell, station) >= cells) away.push(cell);
+    }
+    away.sort((a, b) => chebyshev(grid, a, from) - chebyshev(grid, b, from) || a - b);
+    const point = await cellClientPoint(page, grid, away, `floor ${cells} cells from ${what}`);
+    await page.mouse.click(point.x, point.y);
+    let stoodAt = -1;
+    await expect
+        .poll(
+            async () => {
+                const at = await readChef();
+                if (!at || at.move !== 0 || chebyshev(grid, cellOf(at), station) < cells) {
+                    stoodAt = -1;
+                    return false;
+                }
+                if (stoodAt < 0) stoodAt = at.tick;
+                return at.tick > stoodAt;
+            },
+            {
+                message: `the click on cell ${point.cell} stood the chef ${cells} cells from ${what} (it stood at (${start.x},${start.y}))`,
+                timeout: 15_000,
+                intervals: [50],
+            },
+        )
+        .toBe(true);
+}
+
 /** A real tap: one touch down and up through CDP, as `Touchscreen.tap` sends it. */
 export async function tap(cdp: CDPSession, point: { x: number; y: number }): Promise<void> {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y }] });

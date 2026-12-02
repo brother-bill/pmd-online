@@ -248,13 +248,13 @@ async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): P
 }
 
 /**
- * The world roster, the way a player opens it: Escape, the menu's Online
+ * The world roster, the way a player opens it: Escape, the menu's Multiplayer
  * row, then its Zosma row. `openHubMenu` presses Escape once the menu would
  * open, never again once it has: Escape is the MENU's key and would close it.
  */
 async function openRoster(page: Page): Promise<Locator> {
     await openHubMenu(page);
-    await hubMenuRow(page, 'Online').click();
+    await hubMenuRow(page, 'Multiplayer').click();
     await hubMenuRow(page, 'Zosma').click();
     const roster = page.locator('app-world-roster-dialog');
     await expect(roster).toBeVisible();
@@ -334,12 +334,12 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         await relay?.stop();
     });
 
-    test('the Zosma row counts rescue teams and players online, and glosses what Zosma is', async () => {
+    test('the Zosma row counts rescue teams and players playing now, and glosses what Zosma is', async () => {
         const roster = await openRoster(a.page);
         const row = roster.locator('app-zosma-row');
-        await expect(row.locator('.stats li')).toHaveText(['1,234 rescue teams', '37 players online']);
+        await expect(row.locator('.stats li')).toHaveText(['1,234 rescue teams', '37 playing now']);
         // A short gloss beside the name replaced the "What is Zosma?" disclosure (owner, 2026-11-22).
-        await expect(row.locator('.head')).toContainText('(shared online town)');
+        await expect(row.locator('.head')).toContainText('(the shared town where players meet)');
         await expect(row.locator('details')).toHaveCount(0);
         await closeRoster(roster);
     });

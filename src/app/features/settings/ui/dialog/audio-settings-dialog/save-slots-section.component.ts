@@ -7,15 +7,19 @@ import {
     inject,
     signal,
 } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SAVE_SLOT_IDS } from '@singularity/pmd-contracts';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
+import { DEFAULT_TEAM_NAME } from '../../../../../shared/lib/team/team-name';
 import {
     SaveSlotsService,
     type SaveSlotSwitchBlock,
 } from '../../../services/save-slots.service';
+import { openResetSaveDialog } from '../reset-save-dialog/reset-save-dialog.component';
 
 /** Why a switch is refused right now, as a sentence the player can act on. */
 const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
@@ -23,12 +27,21 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
     mapPreview: 'saveSlots.block.mapPreview',
     inRun: 'saveSlots.block.inRun',
     switching: 'saveSlots.block.switching',
+    resetting: 'saveSlots.block.resetting',
 };
+
+/** Why a reset is refused when a switch is not: the save is backed up to an account. */
+const SIGNED_IN_KEY = 'saveSlots.reset.signedIn';
 
 /**
  * Settings → Save slots (owner 2026-11-03): the two saves, which one is in
- * use, and the way to the other. Slot 2 shows as locked, with what opens it,
- * until the first campaign is finished (or Dev tools → Time and previews opens it).
+ * use, and the way to the other, open to every player from the first boot
+ * (owner 2026-12-02). Under them, Reset this save (owner 2026-12-02): erase
+ * the slot in use on this device and start over at the personality quiz,
+ * asked first by `ResetSaveDialogComponent` (the slot and team named, the
+ * team's name typed). It is refused, said in words under it, wherever a
+ * switch is, and for a signed-in player, whose save is backed up to their
+ * account (`SaveSlotResetBlock`): they are pointed to Discord instead.
  *
  * A row per slot in a list named by the heading, each with its state in
  * words; the one action per row is a real `libGameBtn`, and the switch is
@@ -52,7 +65,7 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
                         <strong>{{ slotName(slot) }}</strong>
                         <span class="slot-detail">{{ statusText(slot) }}</span>
                     </span>
-                    @if (slot !== slots.active && slots.unlocked(slot)) {
+                    @if (slot !== slots.active) {
                         <button
                             type="button"
                             libGameBtn
@@ -71,6 +84,25 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
             <p id="save-slots-block" class="chat-hint account-hint">{{ reason }}</p>
         }
         <p class="chat-hint account-hint">{{ t('saveSlots.hint') }}</p>
+        <div class="account-row reset-row" data-testid="save-slot-reset">
+            <span class="account-status" id="save-reset-status">
+                <strong>{{ t('saveSlots.reset.title') }}</strong>
+                <span class="slot-detail">{{ t('saveSlots.reset.detail', { slot: slots.active }) }}</span>
+            </span>
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="save-slot-reset"
+                [attr.aria-describedby]="resetDescribedBy()"
+                [attr.aria-disabled]="slots.resetBlock() ? 'true' : null"
+                (click)="reset()">
+                {{ t('saveSlots.reset.button', { slot: slots.active }) }}
+            </button>
+        </div>
+        @if (slots.resetBlock() === 'signedIn') {
+            <p id="save-reset-block" class="chat-hint account-hint">{{ t(signedInKey) }}</p>
+        }
         <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
     `,
     styles: [
@@ -136,11 +168,14 @@ export class SaveSlotsSectionComponent {
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
 
+    private readonly save = inject(SaveService);
+
     protected readonly slotIds = SAVE_SLOT_IDS;
+    protected readonly signedInKey = SIGNED_IN_KEY;
     protected readonly notice = signal('');
 
     constructor() {
-        void this.slots.refresh().catch(() => undefined);
+        this.slots.refresh();
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {
@@ -151,10 +186,9 @@ export class SaveSlotsSectionComponent {
         return this.t('saveSlots.slotName', { slot });
     }
 
-    /** The slot's state in words: in use, kept, empty, or locked with what opens it. */
+    /** The slot's state in words: in use, kept, or empty. */
     protected statusText(slot: SaveSlotId): string {
         if (slot === this.slots.active) return this.t('saveSlots.status.active');
-        if (!this.slots.unlocked(slot)) return this.t('saveSlots.status.locked');
         return this.slots.started(slot) ? this.t('saveSlots.status.saved') : this.t('saveSlots.status.empty');
     }
 
@@ -166,6 +200,58 @@ export class SaveSlotsSectionComponent {
     protected describedBy(slot: SaveSlotId): string {
         const status = `save-slot-${slot}-status`;
         return this.slots.switchBlock() ? `${status} save-slots-block` : status;
+    }
+
+    protected resetDescribedBy(): string {
+        const block = this.slots.resetBlock();
+        if (block === 'signedIn') return 'save-reset-status save-reset-block';
+        return block ? 'save-reset-status save-slots-block' : 'save-reset-status';
+    }
+
+    /**
+     * Reset this save: say why not, or ask (the slot and team named, the
+     * team's name typed), then erase and reload. A refusal after the
+     * question changed nothing, and says so here with focus kept on the
+     * button.
+     */
+    protected async reset(): Promise<void> {
+        const block = this.slots.resetBlock();
+        if (block) {
+            this.notice.set(this.t(block === 'signedIn' ? SIGNED_IN_KEY : BLOCK_KEYS[block]));
+            return;
+        }
+        let teamName = DEFAULT_TEAM_NAME;
+        let rosterCount = 0;
+        try {
+            const [profile, roster] = await Promise.all([this.save.getProfile(), this.save.getRoster()]);
+            teamName = profile.teamName.trim() || DEFAULT_TEAM_NAME;
+            rosterCount = roster.length;
+        } catch {
+            // An unreadable save is still one a player may want gone: ask
+            // about it under the name every new team starts with.
+        }
+        const active = this.slots.active;
+        const ref = openResetSaveDialog(this.dialogs, {
+            slot: active,
+            otherSlot: SAVE_SLOT_IDS.find(id => id !== active) ?? active,
+            teamName,
+            rosterCount,
+            accountBackup: this.slots.hasAccountBackup(),
+        });
+        // A no (Cancel, Escape, the X) changes nothing; the dialog hands
+        // focus back to this button as it closes.
+        if ((await firstValueFrom(ref.closed)) !== true) return;
+        this.notice.set(this.t('saveSlots.reset.notice.erasing', { slot: active }));
+        if (await this.slots.resetActive()) return;
+        this.notice.set(this.t('saveSlots.reset.notice.failed'));
+        this.focusReset();
+    }
+
+    /** Back on the reset button once its dialog is gone, so the player is where they were. */
+    private focusReset(): void {
+        afterNextRender(() => {
+            this.element.nativeElement.querySelector<HTMLElement>('.save-slot-reset')?.focus();
+        }, { injector: this.injector });
     }
 
     protected async switchTo(slot: SaveSlotId): Promise<void> {
