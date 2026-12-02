@@ -1488,8 +1488,8 @@ export const BALANCE = {
 
     /**
      * The player counter (#3524): the heartbeat that says "I am playing",
-     * the "1,234 rescue teams · 37 players online" counts on the title and
-     * in the Zosma row, and the square's "37 online" badge
+     * the "1,234 rescue teams · 37 playing now" counts on the title and
+     * in the Zosma row, and the square's "37 playing now" badge
      * (`PresenceHeartbeatService`, `PopulationService`).
      */
     presence: {
@@ -1502,7 +1502,7 @@ export const BALANCE = {
         /** An online count below this is left out of the counts and the square's badge. */
         liveCountShownFrom: 3,
         /**
-         * The square's "37 online" badge (owner 2026-11-03): up this long
+         * The square's "37 playing now" badge (owner 2026-11-03): up this long
          * once the square is seen, then a fade (none under reduced motion).
          */
         hubOnlineBadge: { shownMs: 5_000, fadeMs: 800 },

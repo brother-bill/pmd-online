@@ -14,7 +14,9 @@ import type { Population } from '../../../../shared/lib/population/population';
 import { HubOnlineBadgeComponent } from './hub-online-badge.component';
 
 const ROWS: Record<string, string> = {
-    'population.online': '{{count}} online',
+    'population.playingNow.one': '{{count}} playing now',
+    'population.playingNow.other': '{{count}} playing now',
+    'population.badgeHint': 'Each in their own town. Talk to Chimecho to team up.',
 };
 
 const { shownMs, fadeMs } = BALANCE.presence.hubOnlineBadge;
@@ -70,9 +72,16 @@ describe('HubOnlineBadgeComponent (#3524, owner 2026-11-03)', () => {
         setReducedMotionOverride(undefined);
     });
 
-    it('says only "37 online" on entering the square: no rescue teams, no town count', () => {
+    it('says "37 playing now", never "online", and under it how to meet anyone (owner 2026-12-02)', () => {
+        const { el } = mount();
+        expect(el()?.querySelector('.count')?.textContent?.trim()).toBe('37 playing now');
+        expect(el()?.querySelector('.hint')?.textContent?.trim()).toBe('Each in their own town. Talk to Chimecho to team up.');
+        expect(el()?.textContent).not.toMatch(/online/i);
+    });
+
+    it('says only "37 playing now" as its count on entering the square: no rescue teams, no town count', () => {
         const { el, fixture } = mount();
-        expect(el()?.textContent?.trim()).toBe('37 online');
+        expect(el()?.querySelector('.count')?.textContent?.trim()).toBe('37 playing now');
         expect(el()?.dataset['state']).toBe('entering');
         expect(fixture.componentInstance.state()).toBe('entering');
     });
@@ -84,7 +93,7 @@ describe('HubOnlineBadgeComponent (#3524, owner 2026-11-03)', () => {
         expect(el()).toBeNull();
         dialogOpen.set(false);
         fixture.detectChanges();
-        expect(el()?.textContent?.trim()).toBe('37 online');
+        expect(el()?.querySelector('.count')?.textContent?.trim()).toBe('37 playing now');
     });
 
     it('hides while a town cutscene runs or a dialog opens over it', () => {
@@ -141,7 +150,7 @@ describe('HubOnlineBadgeComponent (#3524, owner 2026-11-03)', () => {
         expect(el()).toBeNull();
         population.set({ rescueTeams: 9, online: 4 });
         fixture.detectChanges();
-        expect(el()?.textContent?.trim()).toBe('4 online');
+        expect(el()?.querySelector('.count')?.textContent?.trim()).toBe('4 playing now');
         tick(shownMs);
         expect(el()?.dataset['state']).toBe('fading');
     });
@@ -152,12 +161,12 @@ describe('HubOnlineBadgeComponent (#3524, owner 2026-11-03)', () => {
         expect(el()).toBeNull();
         population.set({ rescueTeams: 40, online: floor });
         fixture.detectChanges();
-        expect(el()?.textContent?.trim()).toBe(`${floor} online`);
+        expect(el()?.querySelector('.count')?.textContent?.trim()).toBe(`${floor} playing now`);
     });
 
     it('is a readout: nothing focusable, no pointer, not a live region', () => {
         const { el, fixture } = mount();
-        expect(el()?.tagName).toBe('P');
+        expect([...(el()?.children ?? [])].map(child => child.tagName)).toEqual(['P', 'P']);
         expect(el()?.hasAttribute('tabindex')).toBe(false);
         expect(el()?.getAttribute('aria-live')).toBeNull();
         expect(getComputedStyle(fixture.nativeElement as HTMLElement).pointerEvents).toBe('none');
