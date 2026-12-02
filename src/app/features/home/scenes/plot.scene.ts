@@ -4919,9 +4919,9 @@ export class PlotScene extends DistrictScene {
      * this stage still owns the scene and no visit is up already.
      */
     private async beginOwedVisit(stage: StagingTicket): Promise<void> {
-        if (!this.stageOwns(stage) || this.visits.visit()) return;
+        if (!this.stageOwns(stage)) return;
         const owed = this.visitRequests.takeOwed();
-        if (owed) await this.visitFromMenu(owed);
+        if (owed && !this.visits.visit()) await this.visitFromMenu(owed);
     }
 
     private async openVisitDialog(): Promise<void> {
