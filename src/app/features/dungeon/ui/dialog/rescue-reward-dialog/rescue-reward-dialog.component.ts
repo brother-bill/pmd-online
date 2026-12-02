@@ -22,11 +22,14 @@ import { describeItem } from '../../../../../shared/config/item-registry';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
-/** One bag stack the rescued player can give from (unstuck copies only). */
+/** One item the rescued player can give: unstuck bag copies plus storage's. */
 export interface RescueRewardOption {
     itemId: string;
     name: string;
     count: number;
+    /** Of `count`, how many are in the bag and how many in storage. */
+    bag?: number;
+    storage?: number;
 }
 
 export interface RescueRewardData {
@@ -35,6 +38,13 @@ export interface RescueRewardData {
     options: RescueRewardOption[];
     /** The purse, for the Poké choice. */
     money: number;
+    /** The Persian Bank, which the Poké choice also draws on (purse first). */
+    bank?: number;
+    /**
+     * The item the SOS offered, by name, which already went to the rescuer
+     * with the rescue; null when the SOS offered nothing.
+     */
+    offered?: string | null;
     /** The server's cap on a Poké thank-you (`RESCUE_THANKS_POKE_CAP`). */
     pokeCap: number;
     /** Send the gift; the dialog only shows what came back. */
@@ -54,6 +64,8 @@ interface GiftCell {
     itemId: string;
     name: string;
     count: number;
+    bag?: number;
+    storage?: number;
 }
 
 /** Messages the status line can show, by what the send came back with. */
@@ -68,10 +80,12 @@ const OUTCOME_KEYS = {
 
 /**
  * The rescue thank-you picker (#2027; owner decision 2026-10-13): once an
- * SOS is answered, the rescued player picks ONE item from their bag, or an
- * amount of Poké up to the server cap, and sends it to the rescuer — or
- * skips. It used to be the posting-time "attach a reward" picker; that
- * flow is gone and this dialog asks after the rescue instead.
+ * SOS is answered, the rescued player picks ONE item from their bag or
+ * storage, or an amount of Poké (purse, then bank) up to the server cap,
+ * and sends it to the rescuer — or skips. An item offered on the SOS
+ * itself (owner 2026-12-02, `RescueOfferEscrowService`) already went to
+ * the rescuer with the rescue: the dialog says so, and this is one more
+ * gift. With nothing anywhere to give it is a sentence and one button.
  *
  * ## The pick is an icon grid
  *
@@ -117,7 +131,12 @@ const OUTCOME_KEYS = {
     ],
     template: `
         <app-pmd-dialog-frame [title]="t('story.rescue.thanks.title')" [subtitle]="subtitle" scroll="none">
-            <div class="pane">
+            @if (data.offered) {
+            <p class="offered" role="note">{{ t('story.rescue.thanks.offer-sent', { item: data.offered }) }}</p>
+            }
+            <!-- Hidden rather than inside an if block: the icon grid reads its
+                 required input during the first render of the footer. -->
+            <div class="pane" [hidden]="cells.length === 0">
                 <ul
                     class="grid"
                     ngGrid
@@ -156,14 +175,15 @@ const OUTCOME_KEYS = {
                         </span>
                         }
                     </li>
-                    } @empty {
-                    <li class="grid-row" ngGridRow>
-                        <span class="cell empty" ngGridCell>{{ t('story.rescue.thanks.empty') }}</span>
-                    </li>
                     }
                 </ul>
                 <app-pmd-cursor-rail [list]="grid" />
             </div>
+            @if (cells.length === 0) {
+            <!-- Nothing anywhere to give (owner 2026-12-02): a kind sentence
+                 and ONE button, never an empty picker. -->
+            <p class="nothing" role="note">{{ nothingText }}</p>
+            }
 
             <!-- ONE footer element, outside every control-flow block: content
                  inside an if block cannot reach the frame's footer slot. -->
@@ -193,6 +213,10 @@ const OUTCOME_KEYS = {
                     @if (phase() === 'done') {
                     <button #doneButton type="button" libGameBtn (click)="close()">
                         {{ t('story.rescue.thanks.done') }}
+                    </button>
+                    } @else if (cells.length === 0) {
+                    <button type="button" libGameBtn class="nothing-ok" cdkFocusInitial (click)="skip()">
+                        {{ t('story.rescue.thanks.nothing-ok') }}
                     </button>
                     } @else {
                     <!-- aria-disabled, never [disabled]: the button stays a
@@ -274,15 +298,19 @@ const OUTCOME_KEYS = {
                 padding: 0;
             }
 
-            .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
-                color: rgba(255, 255, 255, 0.75);
+            .pane[hidden] {
+                display: none;
+            }
+
+            .offered,
+            .nothing {
+                margin: 0 0 8px;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
+                line-height: 1.35;
+            }
+
+            .offered {
+                color: var(--pmd-ok);
             }
 
             /* 44 authored px against the 24 CSS-px minimum of 2.5.8. */
@@ -417,7 +445,9 @@ export class RescueRewardDialogComponent {
     private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
 
     protected readonly poke = POKE;
-    protected readonly maxPoke = Math.max(0, Math.min(this.data.pokeCap, Math.floor(this.data.money)));
+    /** Purse and bank together; the send takes the purse first. */
+    private readonly pokeHeld = Math.max(0, Math.floor(this.data.money)) + Math.max(0, Math.floor(this.data.bank ?? 0));
+    protected readonly maxPoke = Math.max(0, Math.min(this.data.pokeCap, this.pokeHeld));
     protected readonly maxPokeText = String(this.maxPoke);
 
     protected readonly subtitle = this.data.rescuerName
@@ -427,10 +457,15 @@ export class RescueRewardDialogComponent {
     /** Poké first (when there is any to give), then the bag in its own order. */
     protected readonly cells: GiftCell[] = [
         ...(this.maxPoke >= 1
-            ? [{ key: POKE, itemId: POKE_ITEM_ID, name: this.t('story.rescue.thanks.poke-cell'), count: this.data.money }]
+            ? [{ key: POKE, itemId: POKE_ITEM_ID, name: this.t('story.rescue.thanks.poke-cell'), count: this.pokeHeld }]
             : []),
         ...this.data.options.map(option => ({ key: option.itemId, ...option })),
     ];
+
+    /** What the dialog says when there is nothing anywhere to give. */
+    protected readonly nothingText = this.data.offered
+        ? this.t('story.rescue.thanks.nothing-offered', { item: this.data.offered })
+        : this.t('story.rescue.thanks.nothing');
 
     protected readonly chosen = signal<string | null>(null);
     protected readonly amount = signal(Math.min(this.maxPoke, 100));
@@ -473,8 +508,15 @@ export class RescueRewardDialogComponent {
 
     protected cellLabel(cell: GiftCell): string {
         return cell.key === POKE
-            ? this.t('story.rescue.thanks.poke-label', { money: String(cell.count) })
-            : this.t('story.rescue.thanks.item-label', { item: cell.name, count: String(cell.count) });
+            ? this.t('story.rescue.thanks.poke-label', {
+                  money: String(Math.max(0, Math.floor(this.data.money))),
+                  bank: String(Math.max(0, Math.floor(this.data.bank ?? 0))),
+              })
+            : this.t('story.rescue.thanks.item-label', {
+                  item: cell.name,
+                  bag: String(cell.bag ?? cell.count),
+                  storage: String(cell.storage ?? 0),
+              });
     }
 
     protected showsIcon(itemId: string): boolean {

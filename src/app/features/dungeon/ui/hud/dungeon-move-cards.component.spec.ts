@@ -11,7 +11,7 @@ import { castMoveSlot, moveCastRefusal } from './move-cast';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action.service';
-import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 
@@ -58,7 +58,8 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
             },
             { provide: PhoneLayoutService, useValue: { phone: signal(gates.phone ?? false), portrait: signal(false) } },
             { provide: DungeonActionService, useValue: { submitAction } },
-            { provide: SceneService, useValue: { getCurrentScene: () => ({ sound: { play } }) } },
+            // The blips go through the one UI-sound guard, which never throws.
+            { provide: UiSfxService, useValue: { play } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => gates.dialog ?? false, confirm } },
             {
                 provide: TranslationService,

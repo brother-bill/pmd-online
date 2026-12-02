@@ -68,7 +68,8 @@ describe('claimRewardScene', () => {
                 species: 'Pikachu',
                 lines: [
                     { key: 'story.reward.thanks.rescue.1', emotion: 'Joyous' },
-                    { key: 'story.reward.thanks.rescue.2' },
+                    // The SOS offer is named in the thanks (owner 2026-12-02)
+                    { key: 'story.reward.thanks.rescue.offer', params: { item: 'joy_seed' } },
                 ],
             },
         ]);

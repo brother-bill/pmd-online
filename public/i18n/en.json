@@ -1522,11 +1522,10 @@
                 "subtitle": "Your team was rescued! Send your rescuer a thank-you gift?",
                 "subtitle-named": "{{name}} rescued your team! Send them a thank-you gift?",
                 "choices": "Thank-you gifts",
-                "empty": "There's nothing in your bag or purse to send.",
                 "poke-cell": "Poké",
-                "poke-label": "Poké, {{money}} in your purse",
+                "poke-label": "Poké: {{money}} in your purse, {{bank}} in the bank",
                 "poke-info": "Send some Poké, up to {{max}}.",
-                "item-label": "{{item}}, {{count}} in your bag",
+                "item-label": "{{item}}: {{bag}} in your bag, {{storage}} in storage",
                 "amount-label": "How much Poké? (1 to {{max}})",
                 "amount-invalid": "Enter an amount from 1 to {{max}}.",
                 "prompt": "Choose a gift",
@@ -1545,7 +1544,42 @@
                     "not-rescued": "This rescue isn't confirmed yet. Nothing was taken.",
                     "not-your-job": "Only the rescued team can send thanks for this rescue. Nothing was taken."
                 },
-                "received": "{{fromName}} of {{teamName}} sent you {{gift}} as thanks!"
+                "received": "{{fromName}} of {{teamName}} sent you {{gift}} as thanks!",
+                "offer-sent": "Your SOS offer, {{item}}, already went to your rescuer with the rescue. You can add one more gift if you like.",
+                "nothing": "You have nothing to give right now, and that's all right. Your rescuer still earns the board's rescue reward.",
+                "nothing-offered": "Your SOS offer, {{item}}, already went to your rescuer. There's nothing else to give right now, and that's all right.",
+                "nothing-ok": "OK"
+            },
+            "sos": {
+                "title": "Send an SOS?",
+                "body-board": "Your team collapsed on B{{floor}}F of {{dungeon}}. Post an SOS on the bulletin board so another player can come and save you? Abandoning applies the normal collapse penalty.",
+                "body-guest": "Your team collapsed on B{{floor}}F of {{dungeon}}. The rescue board needs you signed in, so your SOS goes out as a code instead: give it to a friend with the game and they can come and get you. Abandoning applies the normal collapse penalty.",
+                "post": "Post SOS",
+                "code": "Get a rescue code",
+                "abandon": "Abandon run"
+            },
+            "code": {
+                "title": "Your team’s SOS code",
+                "body": "Give this to anyone with the game. They can reach you without signing in, and send back an all-clear code when they do. It is on the bulletin board any time you need it again.",
+                "board-down": "The board couldn't be reached, so your SOS went out as a code. Give it to anyone with the game: they can reach you offline, and send back an all-clear code when they do."
+            },
+            "offer": {
+                "title": "Offer a thank-you?",
+                "intro": "Rescuers see your offer on the board before they take your SOS. One item goes to whoever saves you. It is set aside until then, and comes back to storage if no one does.",
+                "list": "Items you can offer",
+                "none": "No item",
+                "none-detail": "Post the SOS without an offer",
+                "from-bag": "{{count}} in your bag",
+                "from-storage": "{{count}} in storage"
+            },
+            "ended": {
+                "expired-title": "No rescue came…",
+                "expired-body": "The SOS expired. Your team was carried home, and the collapse penalty applies.",
+                "withdrawn-title": "SOS withdrawn",
+                "withdrawn-body": "Your SOS was withdrawn. Your team was carried home, and the collapse penalty applies.",
+                "offer-back": "Your offer, {{item}}, is back in storage.",
+                "ok": "OK",
+                "close": "Close"
             }
         },
         "campaign": {
@@ -10774,7 +10808,8 @@
                 },
                 "rescue": {
                     "1": "You came all that way for us… Thank you, {{player}}!",
-                    "2": "We'll never forget it. Please, take this with our thanks."
+                    "2": "We'll never forget it. Please, take this with our thanks.",
+                    "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!"
                 }
             },
             "handout": {
@@ -16376,6 +16411,31 @@
         },
         "speaker": {
             "everyone": "Everyone"
+        },
+        "expeditions": {
+            "label": "Expedition board",
+            "title": "Expeditions in progress",
+            "floor": "B{{floor}}F",
+            "pit-level": "Lv {{level}} copies",
+            "belly": "belly {{belly}}",
+            "awaiting": "🆘 awaiting rescue",
+            "rescued": "💖 rescued!",
+            "rescued-by": "💖 rescued by {{name}}!",
+            "offer": "🎁 Offering {{item}} to your rescuer",
+            "offer-given": "🎁 {{item}} went to your rescuer",
+            "offer-returns": "Your offer, {{item}}, goes back to storage.",
+            "sos-left": "On the board: {{time}} left",
+            "accept": "Accept & return",
+            "resume": "Resume",
+            "give-up": "Give up",
+            "abandon": "Abandon",
+            "later": "Later",
+            "already-rescued": "You were rescued! Choose Accept & return to go on.",
+            "aria": {
+                "resume": "Resume {{name}}",
+                "give-up": "Give up on {{name}}",
+                "abandon": "Abandon {{name}}"
+            }
         }
     },
     "species": {
@@ -17225,7 +17285,9 @@
                 "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
                 "reclaim-unavailable": "Your rescue claim ran out, and the board could not be reached to claim it again. Reach the team on another run to try again.",
                 "sos-failed": "The SOS couldn't be sent. The collapse stands.",
-                "aok-minted": "Send them the all-clear code. It is waiting on the bulletin board."
+                "aok-minted": "Send them the all-clear code. It is waiting on the bulletin board.",
+                "offered": "Your SOS offers {{item}} to whoever rescues you.",
+                "offer-failed": "That item couldn't be set aside, so your SOS offers nothing. You can thank your rescuer after the rescue."
             },
             "boss": {
                 "teleported": "{{name}} teleported across the arena!",
