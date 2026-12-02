@@ -3901,6 +3901,12 @@ export class PlotScene extends DistrictScene {
         return renderGardenPhrase(phrase, (key, params) => this.storyText(key, params));
     }
 
+    /** A click or a tap on the prompt: what `HOME_INTERACT` does (`DistrictScene.pressPrompt`). */
+    protected override pressPrompt(): void {
+        if (!this.interactPrompt?.visible) return;
+        this.interact();
+    }
+
     private interact(): void {
         if (this.dialogBusy || this.departing || this.isUiCaptured()) return;
         // A visit in flight owns the scene; `sayLines` clears `dialogBusy`

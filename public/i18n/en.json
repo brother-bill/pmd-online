@@ -7252,7 +7252,8 @@
                 "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
                 "connected": "Connected to party {{code}}: another player is linked.",
                 "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
-                "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later."
+                "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later.",
+                "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Strict networks (some mobile, school and work networks) can block this. Choose Retry, or try another network, for example Wi-Fi instead of mobile data."
             },
             "dialog": {
                 "label": "Play together",
@@ -7273,7 +7274,8 @@
                 "created": "Party created! Code: {{code}}",
                 "no-signaling": "Could not reach the signaling network.",
                 "bad-code": "Codes are 6 letters/numbers, e.g. QK7PW3.",
-                "left": "Left the party."
+                "left": "Left the party.",
+                "retry": "Retry"
             },
             "desync": {
                 "title": "The floor went out of sync",
@@ -7471,6 +7473,12 @@
                     "history": {
                         "label": "Message history",
                         "keyboard": "T"
+                    },
+                    "talk": {
+                        "label": "Talk / Interact",
+                        "keyboard": "E or Space, or click the prompt",
+                        "gamepad": "Ⓧ in town · Ⓐ in a dungeon",
+                        "touch": "Tap the prompt"
                     }
                 },
                 "change": "Change controls…"
@@ -10444,7 +10452,8 @@
                 "colosseumItem": "Colosseum: use a seed or orb next turn",
                 "campCameraTurnLeft": "3D camera: turn left",
                 "campCameraTurnRight": "3D camera: turn right",
-                "campHudFocus": "3D camp: go to the on-screen buttons"
+                "campHudFocus": "3D camp: go to the on-screen buttons",
+                "dungeonTalk": "Talk to who the prompt names"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -18205,7 +18214,7 @@
     "save_closed": {
         "title": "Your save was closed",
         "body": "Your save was closed by another tab or the browser, so nothing since {{time}} has been saved. Reload to keep playing.",
-        "note": "This can happen when the game is opened in another tab or when the browser clears site data. Reloading reopens your save as it was at {{time}}.",
+        "note": "This happens when a newer version of the game, opened in another tab, updates your save, or when the browser clears site data. Reloading reopens your save as it was at {{time}}.",
         "reload": "Reload"
     },
     "spriteViewer": {

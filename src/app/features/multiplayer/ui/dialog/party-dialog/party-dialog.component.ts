@@ -87,6 +87,7 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
     if (linked) return 'story.party.join.connected';
     if (unanswered === 'no-peer') return 'story.party.join.no-peer';
     if (unanswered === 'no-relay') return 'story.party.join.no-relay';
+    if (unanswered === 'no-route') return 'story.party.join.no-route';
     return 'story.party.join.waiting';
 }
 
@@ -210,6 +211,9 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                  "waiting" until a teammate's link is live, then "connected"
                  once — a single announcement, not one per transport step. -->
             <p class="notice join-notice" role="status">{{ text }}</p>
+            @if (canRetryJoin()) {
+            <button type="button" libGameBtn variant="secondary" class="retry-join" (click)="retryJoin()">{{ t('story.party.dialog.retry') }}</button>
+            }
             } @else if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
@@ -509,7 +513,7 @@ export class PartyDialogComponent {
 
     protected async create(): Promise<void> {
         this.joinedCode.set(null);
-        const code = await this.session.createParty();
+        const code = await this.session.createParty({ retryOnce: true });
         this.notice.set(
             code
                 ? this.t('story.party.dialog.created', { code })
@@ -523,8 +527,25 @@ export class PartyDialogComponent {
             this.notice.set(this.t('story.party.dialog.bad-code'));
             return;
         }
+        await this.openJoin(code);
+    }
+
+    /**
+     * Retry is offered once the join notice says what went wrong
+     * (`joinUnanswered`) and nobody is linked: it opens the same code afresh,
+     * with its own one automatic retry, as Join did.
+     */
+    protected readonly canRetryJoin = computed(() =>
+        this.joinNotice() !== null && !this.session.hasLivePeers() && this.session.joinUnanswered() !== null);
+
+    protected async retryJoin(): Promise<void> {
+        const code = this.joinedCode();
+        if (code !== null) await this.openJoin(code);
+    }
+
+    private async openJoin(code: string): Promise<void> {
         this.joinedCode.set(null);
-        const joined = await this.session.joinParty(code);
+        const joined = await this.session.joinParty(code, 'join', { retryOnce: true });
         this.joinedCode.set(joined ? code : null);
         this.notice.set(joined ? '' : this.t('story.party.dialog.no-signaling'));
     }

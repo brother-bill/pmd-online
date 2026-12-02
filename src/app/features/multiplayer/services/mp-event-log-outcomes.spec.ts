@@ -93,7 +93,13 @@ const TAG_VALUES: Record<string, RegExp> = {
     recover_ms: /^(none|<1s|1-3s|3-10s|10-30s|>30s)$/,
     was_host: /^(yes|no)$/,
     migration_ms: /^(none|<1s|1-3s|3-10s|10-30s|>30s)$/,
-    reason: /^(password|pairing|join-error|unavailable|no-peer|graceful|ice-disconnected|ice-failed|unknown|stalled)$/,
+    reason: /^(password|pairing|join-error|unavailable|no-peer|graceful|ice-disconnected|ice-failed|unbound|stalled)$/,
+    stage: /^(signaling|announced|pairing|connected)$/,
+    local_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
+    remote_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
+    relay_candidates: /^\d+$/,
+    transports_tried: /^(stun|stun,turn)$/,
+    turn_in_room: /^(yes|no|unknown)$/,
     cause: /^graceful$/,
     peers: /^\d$/,
     transport: /^(turn|p2p|turn-not-gathered|stun-only|unknown)$/,
@@ -264,7 +270,9 @@ describe('MpEventLogService — connectivity outcomes', () => {
             vi.advanceTimersByTime(1);
             expect(noPeer()).toEqual([{
                 turn: 'none', intent: 'join', relay_gathered: 'no', local_types: 'none', sockets_open: '1+',
-                reason: 'no-peer', peers: '0', transport: 'stun-only',
+                reason: 'no-peer', peers: '0', transport: 'stun-only', stage: 'announced',
+                local_candidates: 'host:0 srflx:0 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
             }]);
             expectPrivateTags(noPeer()[0]);
             // Telemetry only: the attempt the dialog shows records no failure.
@@ -320,6 +328,70 @@ describe('MpEventLogService — connectivity outcomes', () => {
             log.endAttempt();
             vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
             expect(noPeer()).toEqual([]);
+        });
+    });
+
+    describe('the pairing failure (Sentry 2026-12-02)', () => {
+        const pairing = () => sent('Party connection failed: pairing');
+
+        it('says whether TURN was in play: the turn-creds outcome, the relay candidates, the stage reached', async () => {
+            log.turnCredentials('ok ttl=3600');
+            log.beginAttempt('join');
+            log.noteTurn(true);
+            openSockets(1);
+            const stuck = vi.fn();
+            log.onJoinStuck = stuck;
+            new Observed();
+            const pc = FakePeerConnection.built.at(-1)!;
+            pc.gather(['host', 'srflx', 'relay', 'relay']);
+            pc.ice('checking');
+            pc.ice('failed');
+            await flush();
+            const [tags] = pairing();
+            expect(tags).toMatchObject({
+                turn: 'ok', turn_in_room: 'yes', transports_tried: 'stun,turn', transport: 'turn',
+                relay_gathered: 'yes', relay_candidates: '2', local_candidates: 'host:1 srflx:1 relay:2',
+                stage: 'pairing', reason: 'pairing',
+            });
+            expectPrivateTags(tags);
+            // The player hears it now, and the session gets its one retry.
+            expect(log.joinUnanswered()).toBe('no-route');
+            expect(stuck).toHaveBeenCalledExactlyOnceWith('no-route');
+            // …and the no-peer wait does not overwrite it later.
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
+            expect(log.joinUnanswered()).toBe('no-route');
+        });
+
+        it('a guest (signed out) reads as STUN only, with no relay candidate', async () => {
+            log.turnCredentials('signed-out');
+            log.beginAttempt('join');
+            log.noteTurn(false);
+            openSockets(1);
+            log.pairingFailure('pairing');
+            expect(pairing()[0]).toMatchObject({
+                turn: 'signed-out', turn_in_room: 'no', transports_tried: 'stun', transport: 'stun-only',
+                relay_candidates: '0', stage: 'pairing',
+            });
+        });
+
+        it('is no join failure for the notice once a teammate is linked', async () => {
+            log.beginAttempt('join');
+            openSockets(1);
+            await connect(ALICE);
+            const stuck = vi.fn();
+            log.onJoinStuck = stuck;
+            log.pairingFailure('pairing');
+            expect(log.joinUnanswered()).toBeNull();
+            expect(stuck).not.toHaveBeenCalled();
+        });
+
+        it('no relay open at the no-peer check asks for the retry too', () => {
+            log.beginAttempt('join');
+            openSockets(0, 3);
+            const stuck = vi.fn();
+            log.onJoinStuck = stuck;
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
+            expect(stuck).toHaveBeenCalledExactlyOnceWith('no-relay');
         });
     });
 
@@ -402,6 +474,39 @@ describe('MpEventLogService — connectivity outcomes', () => {
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             expect(dropped('ice-failed').map(tags => tags['route'])).toEqual(['relayed']);
             expect(dropped('ice-disconnected')).toHaveLength(1);
+        });
+
+        it('a connection the observer was not watching still gets a cause (was "unknown", Sentry 2026-12-02)', async () => {
+            // A Trystero shared peer carried over a leave and rejoin: built
+            // before this attempt, so nothing observes it.
+            const pc = new FakePeerConnection();
+            pc.iceConnectionState = 'connected';
+            pc.connectionState = 'connected';
+            log.bindPeerConnection(ALICE, pc);
+            log.system('party', 'peerJoin', { peer: ALICE });
+            const lost = vi.fn();
+            log.onLinkLost = lost;
+            pc.ice('disconnected');
+            log.system('party', 'peerLeave', { peer: ALICE });
+            expect(entries('link-drop')).toEqual([{ peer: 'P1', detail: 'ice-disconnected' }]);
+            expect(lost).toHaveBeenCalledExactlyOnceWith({ cause: 'ice-disconnected', peersLeft: 0 });
+        });
+
+        it('a peer Trystero listed no connection for is unbound, never unknown', () => {
+            log.system('party', 'peerJoin', { peer: ALICE });
+            log.system('party', 'peerLeave', { peer: ALICE });
+            expect(entries('link-drop')).toEqual([{ peer: 'P1', detail: 'unbound' }]);
+            vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
+            expect(dropped('unbound')).toHaveLength(1);
+            expect(dropped('unknown')).toEqual([]);
+        });
+
+        it('a teammate leaving is no lost link: the rejoin path is not asked', async () => {
+            const lost = vi.fn();
+            log.onLinkLost = lost;
+            await connect(ALICE);
+            log.system('party', 'peerLeave', { peer: ALICE });
+            expect(lost).not.toHaveBeenCalled();
         });
 
         it('a link that dropped and came back reads by its latest transitions', async () => {
