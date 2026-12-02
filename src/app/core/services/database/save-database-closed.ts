@@ -6,13 +6,25 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * The save database closed under a running tab (ticket #3123).
  *
  * IndexedDB can take a database away from a page that holds it open: another
- * tab opening it at a newer version (Dexie closes on `versionchange`), a
- * delete from another tab or from the browser's site-data settings, or a
- * storage eviction. RxDB's Dexie storage has no way back from that inside
- * the page, so every write from then on throws Dexie's `DatabaseClosedError`
- * (or RxDB's own "RxStorageInstanceDexie is closed"). Before this, each one
- * reached the crash reporter on its own and the player was told nothing,
- * while their progress silently stopped being kept.
+ * connection opening it at a higher IndexedDB version (Dexie closes on
+ * `versionchange`), a delete from the browser's site-data settings, or the
+ * browser closing it itself (eviction, a storage backend that went away).
+ * RxDB's Dexie storage has no way back from that inside the page, so every
+ * write from then on throws Dexie's `DatabaseClosedError` (or RxDB's own
+ * "RxStorageInstanceDexie is closed"). Before this, each one reached the
+ * crash reporter on its own and the player was told nothing, while their
+ * progress silently stopped being kept.
+ *
+ * What does NOT close it (PMD-ONLINE-G, launch day 2026-12-01): a second tab
+ * of the game, of the same build or of a newer one. Every collection is its
+ * own IndexedDB database named `rxdb-dexie-<db>--<schema version>--<name>`
+ * and always opened at the same IndexedDB version (RxDB's Dexie storage
+ * declares `version(1)`), so a build with the same schemas opens exactly
+ * what this tab holds, at the version it holds it. A schema bump does not
+ * upgrade the old database either: it opens a NEW one under the new
+ * version's name, and the migration ends with the old one's `remove()`,
+ * which in this storage clears its table and never deletes the database.
+ * `e2e/tests/save-closed-two-tabs.spec.ts` holds both halves in a browser.
  *
  * What it does instead: `CrashReportService.reportSaveClosed` marks the save
  * closed (`closedAt`) on whichever comes first, Dexie saying its connection
@@ -49,6 +61,24 @@ export class SaveDatabaseClosedService {
 export type SaveClosedVia = 'write' | 'versionchange' | 'close';
 
 /**
+ * What else the tab could tell about the close, sent as the report's tags
+ * beside `via` (PMD-ONLINE-G arrived with only the trigger and the release
+ * to go on). Each is absent when that path cannot know it.
+ */
+export interface SaveClosedDetail {
+    /** The collection whose connection went: the last part of its Dexie database's name. */
+    collection?: string;
+    /**
+     * For a `versionchange`: whether the other connection is upgrading the
+     * database (`upgrade`, a higher version) or deleting it (`delete`, no
+     * version: the browser's site-data settings, or a page that deletes it).
+     */
+    change?: 'upgrade' | 'delete';
+    /** For a failed write: where the write came from (its `where`). */
+    at?: string;
+}
+
+/**
  * The one report a closed save sends, whichever way it was found: a
  * degradation (`CrashReportService.captureDegradation`), not an error. The
  * game copes with it by asking for the reload.
@@ -57,8 +87,16 @@ export const SAVE_CLOSED_REPORT = { where: 'save/closed', message: 'Save databas
 
 /** The two events of a Dexie connection that mean it is going away (`Dexie.on`). */
 export interface SaveConnectionEvents {
-    on(event: 'versionchange', listener: () => void): void;
+    /** Dexie hands on IndexedDB's own event: `newVersion` is null for a delete. */
+    on(event: 'versionchange', listener: (event?: { newVersion?: number | null }) => void): void;
     on(event: 'close', listener: () => void): void;
+}
+
+/** `rxdb-dexie-pmd_online_db--9--pmdTownRecords` → `pmdTownRecords`; undefined for any other name. */
+export function saveCollectionOf(dexieName: string | undefined): string | undefined {
+    if (!dexieName?.startsWith('rxdb-dexie-')) return undefined;
+    const parts = dexieName.split('--');
+    return parts.length >= 3 ? parts[parts.length - 1] : undefined;
 }
 
 /**
@@ -66,18 +104,32 @@ export interface SaveConnectionEvents {
  * so the prompt does not wait for the next write to find out. Called from
  * the Dexie storage's `onCreate`, once per collection database.
  *
- * - `versionchange`: another tab is deleting or upgrading this database (a
- *   newer build's migration removes the old version's), and Dexie's own
- *   handler closes the connection to let it.
- * - `close`: the browser closed it (site data cleared, storage evicted).
+ * - `versionchange`: another connection is upgrading this database to a
+ *   higher IndexedDB version or deleting it, and Dexie's own handler closes
+ *   the connection to let it. No build of the game does either today (see
+ *   the top of this file), so this is the browser's site-data settings, a
+ *   devtools delete, or Dexie patching a schema it found short of its
+ *   declared indexes (it bumps the version to add them).
+ * - `close`: the browser closed it (site data cleared, storage evicted, its
+ *   storage backend lost).
  *
  * Neither fires for a `close()` this tab makes itself, nor for one already
  * closed; `DatabaseService` still ignores both while no save is open (the
  * open's own migrations, a recreate).
  */
-export function watchSaveConnection(db: SaveConnectionEvents, closed: (via: SaveClosedVia) => void): void {
-    db.on('versionchange', () => closed('versionchange'));
-    db.on('close', () => closed('close'));
+export function watchSaveConnection(
+    db: SaveConnectionEvents,
+    dexieName: string | undefined,
+    closed: (via: SaveClosedVia, detail: SaveClosedDetail) => void,
+): void {
+    const collection = saveCollectionOf(dexieName);
+    const named: SaveClosedDetail = collection ? { collection } : {};
+    db.on('versionchange', event => {
+        const newVersion = event?.newVersion;
+        const change = newVersion === null ? 'delete' : typeof newVersion === 'number' ? 'upgrade' : undefined;
+        closed('versionchange', change ? { ...named, change } : named);
+    });
+    db.on('close', () => closed('close', named));
 }
 
 /** What a write gets once the save is known closed. Dexie's own message, so `isDatabaseClosedError` knows it. */

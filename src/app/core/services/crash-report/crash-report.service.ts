@@ -7,8 +7,9 @@ import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
+import { isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError } from '../app-update/app-update.service';
-import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedVia } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
 // the dedupe and session bound, feedback) is ngx-utils' `CrashReportService`,
@@ -85,15 +86,43 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - A cutscene stopped because its scene shut down (`CutsceneCancelledError`,
  *    `cutscene-run.ts`) is not sent: the story stopped where it was and its
  *    beat stays due, which is the intended outcome, not a fault.
+ *  - The browser refusing to start media before a gesture
+ *    (`isMediaStartRefusal`, PMD-ONLINE-10) is not sent either. Every
+ *    `play()` the app makes catches its own refusal; this is the backstop
+ *    for one that slips past (Phaser's, or a call added later), and a
+ *    console note is all it leaves.
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
  * so `CrashReportingErrorHandler` reports through this same instance.
  */
+/**
+ * The tags of `SAVE_CLOSED_REPORT`: the trigger, what the tab knew about it,
+ * and the tab's own build and visibility. `build` is `version.json` as this
+ * tab read it at boot, repeated as a tag because the release is only set
+ * when the stamp had landed before the first report. `visibility` says
+ * whether the player was looking (a background tab is where a browser
+ * closes storage on its own).
+ */
+export function saveClosedTags(
+    via: SaveClosedVia,
+    detail: SaveClosedDetail,
+    tab: { build: string; visibility: string },
+): Record<string, string> {
+    const tags: Record<string, string> = { via };
+    if (detail.at) tags['at'] = detail.at;
+    if (detail.collection) tags['collection'] = detail.collection;
+    if (detail.change) tags['change'] = detail.change;
+    tags['build'] = tab.build;
+    tags['visibility'] = tab.visibility;
+    return tags;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CrashReportService extends SharedCrashReportService {
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly appUpdate = inject(AppUpdateService);
+    private readonly build = inject(BuildVersionService);
 
     /** Allow-listed facts only. Recording never fetches the lazy SDK. */
     connectivityBreadcrumb(value: ConnectivityBreadcrumb): void {
@@ -115,17 +144,27 @@ export class CrashReportService extends SharedCrashReportService {
      * every write and puts the reload prompt up, and is reported once, as a
      * degradation; the rest change nothing.
      */
-    reportSaveClosed(via: SaveClosedVia, at?: string): void {
+    reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
         if (!this.closedSave.markClosed()) return;
-        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, at ? { via, at } : { via });
+        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, saveClosedTags(via, detail, {
+            build: this.build.version(),
+            visibility: typeof document === 'undefined' ? 'unknown' : document.visibilityState,
+        }));
     }
 
     protected override interceptDeduplicated(error: unknown, where: string): boolean {
         if (isCutsceneCancelled(error)) return true;
+        if (isMediaStartRefusal(error)) {
+            // The browser's autoplay policy, not a fault: the screen that
+            // asked has its poster or its "press anything", and the sound
+            // starts on the next gesture. Devtools gets a note.
+            console.info('[crash-report] media start refused by the browser (autoplay policy), not reported', { where }, error);
+            return true;
+        }
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
         if (!isDatabaseClosedError(error)) return false;
         console.error('[crash-report] (save database closed)', { where }, error);
-        this.reportSaveClosed('write', where);
+        this.reportSaveClosed('write', { at: where });
         return true;
     }
 }

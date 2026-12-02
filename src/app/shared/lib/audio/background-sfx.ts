@@ -38,6 +38,17 @@
  *   rebuilt behind our back (Phaser's `setAudioContext`) cannot play at
  *   the default gain of 1.
  *
+ * - Phaser's own return-to-the-tab nudge (`onGameVisible`: 100ms later,
+ *   `context.suspend()` then `context.resume()`, for iOS) is swapped for one
+ *   that catches both promises and waits for the first gesture. Phaser's
+ *   leaves both uncaught on every return to the tab, the loading screen
+ *   included, and a resume the browser refuses before a gesture is an
+ *   unhandled rejection: Firefox rejects a blocked audio start with
+ *   "NotAllowedError: The play method is not allowed by the user agent",
+ *   which is what Sentry PMD-ONLINE-10 recorded. Before that first gesture
+ *   there is nothing to wake anyway; Phaser's own unlock and the boot gate
+ *   start the sound on it.
+ *
  * Music does not go through Phaser (MusicService, AudioGraphService) and
  * keeps playing through a background tab at its own gain.
  */
@@ -51,10 +62,26 @@ export interface GuardedSoundManager {
     volume: number;
     pauseOnBlur: boolean;
     /** Web Audio only; the HTML5 fallback manager has none. */
-    context?: { readonly state: string; resume?(): Promise<void> };
+    context?: { readonly state: string; resume?(): Promise<void>; suspend?(): Promise<void> };
     /** True until Phaser's own first-gesture unlock has run. */
     locked?: boolean;
+    /** Web Audio only: Phaser's handler for the game's `VISIBLE` event. */
+    onGameVisible?: () => void;
+    /** The game whose `VISIBLE` event that handler is registered on. */
+    game?: { events: GameEventsLike };
 }
+
+/** The slice of Phaser's game `EventEmitter` the visibility swap needs. */
+export interface GameEventsLike {
+    on(event: string, fn: () => void, context?: unknown): unknown;
+    off(event: string, fn: () => void, context?: unknown): unknown;
+}
+
+/** `Phaser.Core.Events.VISIBLE`, the event Phaser's sound manager wakes the context on. */
+export const PHASER_GAME_VISIBLE = 'visible';
+
+/** Phaser's wait before its iOS suspend/resume on return (`onGameVisible`). */
+export const VISIBLE_NUDGE_DELAY_MS = 100;
 
 export interface BackgroundSfxOptions {
     /** The player's effective SFX gain (master × sfx), read at play time. */
@@ -110,12 +137,45 @@ export function guardBackgroundSfx(
     };
     doc.addEventListener('visibilitychange', onVisibility);
     syncGain();
+    const restoreVisibleNudge = quietVisibleNudge(manager);
 
     return () => {
+        restoreVisibleNudge();
         doc.removeEventListener('visibilitychange', onVisibility);
         manager.play = originalPlay;
         if (originalSprite) manager.playAudioSprite = originalSprite;
         manager.pauseOnBlur = originalPauseOnBlur;
+    };
+}
+
+/**
+ * Replace Phaser's `onGameVisible` listener with the same iOS nudge, minus
+ * its two uncaught promises, and none at all while the manager is still
+ * locked (no gesture yet: the browser would refuse the resume). Returns the
+ * undo. A manager with no such listener (the HTML5 fallback) is left alone.
+ */
+function quietVisibleNudge(manager: GuardedSoundManager): () => void {
+    const events = manager.game?.events;
+    const original = manager.onGameVisible;
+    if (!events || !original) return () => undefined;
+    const ignore = (): void => undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onVisible = (): void => {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = setTimeout(() => {
+            timer = undefined;
+            const context = manager.context;
+            if (!context || manager.locked) return;
+            void context.suspend?.().catch(ignore);
+            void context.resume?.().catch(ignore);
+        }, VISIBLE_NUDGE_DELAY_MS);
+    };
+    events.off(PHASER_GAME_VISIBLE, original, manager);
+    events.on(PHASER_GAME_VISIBLE, onVisible);
+    return () => {
+        if (timer !== undefined) clearTimeout(timer);
+        events.off(PHASER_GAME_VISIBLE, onVisible);
+        events.on(PHASER_GAME_VISIBLE, original, manager);
     };
 }
 

@@ -12,12 +12,14 @@ import {
     SaveNotWrittenError,
     closedSaveGuard,
     isDatabaseClosedError,
+    saveCollectionOf,
     watchSaveConnection,
+    type SaveClosedDetail,
     type SaveClosedVia,
 } from './save-database-closed';
 import { SaveDatabaseFailureHostService } from './save-database-failure-host.service';
 import { saveTestStorage, uniqueDbName } from './save-database.testing';
-import { CrashReportService } from '../crash-report/crash-report.service';
+import { CrashReportService, saveClosedTags } from '../crash-report/crash-report.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 
@@ -76,7 +78,7 @@ describe('save database closed under the tab', () => {
      * into `watchSaveConnection`. `reached` counts the writes that got to
      * the storage at all.
      */
-    function closableSaveStorage(isClosed: () => boolean, onClosed: (via: SaveClosedVia) => void) {
+    function closableSaveStorage(isClosed: () => boolean, onClosed: (via: SaveClosedVia, detail: SaveClosedDetail) => void) {
         const base = saveTestStorage();
         const closeListeners: (() => void)[] = [];
         const state = { reached: 0, closedUnder: false };
@@ -86,6 +88,7 @@ describe('save database closed under the tab', () => {
                 const instance = await base.createStorageInstance(params);
                 watchSaveConnection(
                     { on: (event: string, listener: () => void) => { if (event === 'close') closeListeners.push(listener); } },
+                    `rxdb-dexie-${params.databaseName}--${params.schema.version}--${params.collectionName}`,
                     onClosed,
                 );
                 const bulkWrite = instance.bulkWrite.bind(instance);
@@ -138,7 +141,7 @@ describe('save database closed under the tab', () => {
         let answer!: (reload: boolean) => void;
         confirm.mockImplementation(() => new Promise(resolve => (answer = resolve)));
         host.installHost();
-        const save = closableSaveStorage(() => closed.isClosed(), via => reports.reportSaveClosed(via));
+        const save = closableSaveStorage(() => closed.isClosed(), (via, detail) => reports.reportSaveClosed(via, detail));
         const { db, notes } = await openNotes(save.storage);
 
         await notes.insert({ id: 'before', text: 'kept' });
@@ -155,7 +158,7 @@ describe('save database closed under the tab', () => {
         expect(prompt).toMatchObject({ body: `save_closed.body ${time}`, confirmLabel: 'save_closed.reload', notice: true });
         expect(prompt.cancelLabel).toBeUndefined();
         expect(degradations).toHaveBeenCalledTimes(1);
-        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'close' });
+        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'close', collection: '_rxdb_internal', build: 'dev', visibility: 'visible' });
 
         // Every write after it is refused before the storage, and reported nowhere.
         const refused = notes.insert({ id: 'after', text: 'lost' });
@@ -181,7 +184,7 @@ describe('save database closed under the tab', () => {
         const { host, closed, reports, errors, degradations, confirm } = make();
         confirm.mockResolvedValue(true);
         host.installHost();
-        const save = closableSaveStorage(() => closed.isClosed(), via => reports.reportSaveClosed(via));
+        const save = closableSaveStorage(() => closed.isClosed(), (via, detail) => reports.reportSaveClosed(via, detail));
         const { db, notes } = await openNotes(save.storage);
 
         save.closeUnder(true);
@@ -193,7 +196,7 @@ describe('save database closed under the tab', () => {
         expect(closed.isClosed()).toBe(true);
         expect(save.state.reached).toBe(reached);
         expect(degradations).toHaveBeenCalledTimes(1);
-        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'write', at: 'hub/owed-grants' });
+        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'write', at: 'hub/owed-grants', build: 'dev', visibility: 'visible' });
         expect(errors).not.toHaveBeenCalled();
         expect(confirm).toHaveBeenCalledTimes(1);
 
@@ -220,14 +223,15 @@ describe('save database closed under the tab', () => {
         const reports = TestBed.inject(CrashReportService);
         const reportSaveClosed = vi.spyOn(reports, 'reportSaveClosed');
         // What `watchSaveConnection` calls from the Dexie storage's `onCreate`.
-        const connectionClosed = (via: SaveClosedVia) => (db as unknown as { saveConnectionClosed(via: SaveClosedVia): void }).saveConnectionClosed(via);
+        const connectionClosed = (via: SaveClosedVia, detail: SaveClosedDetail = {}) =>
+            (db as unknown as { saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail): void }).saveConnectionClosed(via, detail);
 
         connectionClosed('versionchange');
         expect(reportSaveClosed).not.toHaveBeenCalled();
 
         (db as unknown as { database: object }).database = {};
-        connectionClosed('versionchange');
-        expect(reportSaveClosed).toHaveBeenCalledWith('versionchange');
+        connectionClosed('versionchange', { collection: 'pmdProfile', change: 'upgrade' });
+        expect(reportSaveClosed).toHaveBeenCalledWith('versionchange', { collection: 'pmdProfile', change: 'upgrade' });
     });
 
     it('stops starting guarded save writes once the save is closed', async () => {
@@ -239,5 +243,43 @@ describe('save database closed under the tab', () => {
         TestBed.inject(SaveDatabaseClosedService).markClosed();
         expect(await db.withSaveMutation(db.saveGeneration, () => true, write)).toBeNull();
         expect(write).toHaveBeenCalledTimes(1);
+    });
+    it('says which collection went and whether the other connection upgraded or deleted it', () => {
+        const listeners = new Map<string, (event?: { newVersion?: number | null }) => void>();
+        const seen: [SaveClosedVia, SaveClosedDetail][] = [];
+        watchSaveConnection(
+            { on: (event: string, listener: (event?: { newVersion?: number | null }) => void) => void listeners.set(event, listener) },
+            'rxdb-dexie-pmd_online_db--9--pmdTownRecords',
+            (via, detail) => seen.push([via, detail]),
+        );
+        listeners.get('versionchange')!({ newVersion: 11 });
+        listeners.get('versionchange')!({ newVersion: null });
+        listeners.get('versionchange')!();
+        listeners.get('close')!();
+        expect(seen).toEqual([
+            ['versionchange', { collection: 'pmdTownRecords', change: 'upgrade' }],
+            ['versionchange', { collection: 'pmdTownRecords', change: 'delete' }],
+            ['versionchange', { collection: 'pmdTownRecords' }],
+            ['close', { collection: 'pmdTownRecords' }],
+        ]);
+        expect(saveCollectionOf('rxdb-dexie-pmd_online_db--0--_rxdb_internal')).toBe('_rxdb_internal');
+        expect(saveCollectionOf('some-other-db')).toBeUndefined();
+        expect(saveCollectionOf(undefined)).toBeUndefined();
+    });
+
+    it('tags the report with the trigger, what the tab knew of it, its build and whether it was in view', () => {
+        expect(saveClosedTags('versionchange', { collection: 'pmdProfile', change: 'delete' }, { build: '2026.12.01+0cc5503', visibility: 'hidden' })).toEqual({
+            via: 'versionchange',
+            collection: 'pmdProfile',
+            change: 'delete',
+            build: '2026.12.01+0cc5503',
+            visibility: 'hidden',
+        });
+        expect(saveClosedTags('write', { at: 'hub/owed-grants' }, { build: 'dev', visibility: 'visible' })).toEqual({
+            via: 'write',
+            at: 'hub/owed-grants',
+            build: 'dev',
+            visibility: 'visible',
+        });
     });
 });

@@ -188,6 +188,32 @@ export function isAutoplayBlocked(error: unknown): boolean {
 }
 
 /**
+ * The browser refusing to start media for want of a gesture, recognized
+ * from the error alone, wherever it surfaced: the crash reporter's test for
+ * a refusal that must not be sent as a fault (PMD-ONLINE-10).
+ *
+ * Narrower than `isAutoplayBlocked` on purpose. That one classifies the
+ * rejection of a `play()` the caller made, so any `NotAllowedError` there
+ * IS the autoplay policy. A report can come from anywhere, and the same
+ * name is what a clipboard write, a passkey prompt or a wake lock rejects
+ * with, which are worth hearing about. So it also takes the message, which
+ * names the play method in Chrome (`play() failed because the user didn't
+ * interact with the document first`, `play() can only be initiated by a
+ * user gesture`) and in Firefox (`The play method is not allowed by the
+ * user agent or the platform in the current context`; Firefox also rejects
+ * a Web Audio start it blocks with that same error). Safari's refusal is the
+ * generic "The request is not allowed by the user agent", shared with
+ * every other permission refusal, so Safari's is not recognized here. That
+ * is why every `play()` in the app is still caught where it is made.
+ */
+export function isMediaStartRefusal(error: unknown): boolean {
+    const refusal = error as { name?: unknown; message?: unknown } | null | undefined;
+    if (refusal?.name !== 'NotAllowedError') return false;
+    const message = refusal.message;
+    return typeof message === 'string' && /\bplay\b/i.test(message);
+}
+
+/**
  * One attempt to start audible playback, and the state it left us in.
  *
  * Kept separate from whatever it is playing (the intro video, or the title
