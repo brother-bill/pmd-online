@@ -24,6 +24,8 @@ import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
 import { shuffleInPlace } from '../../../../shared/lib/util/rng';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
+import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -34,6 +36,7 @@ export class PersonalityQuizScene extends BaseScene {
     private readonly dialogService = inject(DialogService);
     private readonly guildRegistry = inject(RegistryService);
     private readonly storyState = inject(StoryStateService);
+    private readonly uiSfx = inject(UiSfxService);
 
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
@@ -126,7 +129,10 @@ export class PersonalityQuizScene extends BaseScene {
         await this.databaseService.saveQuizAnswer(questionId, parseInt(optionId));
 
         this.currentQuestionIndex++;
-        this.sound.play('menuClick', { volume: 0.33 });
+        // Through the guard: a raw play threw here when the blip had not
+        // loaded (PMD-ONLINE-11), and the throw stopped the quiz before the
+        // next question, so a player on a slow link could not finish it.
+        this.uiSfx.play('menuClick', { volume: UI_SFX_VOLUME.menuNav }, this);
 
         if (this.currentQuestionIndex < this.selectedQuestionIds.length) {
             this.updateMenuOptions();
