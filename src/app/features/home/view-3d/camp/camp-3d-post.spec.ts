@@ -19,8 +19,31 @@ import { createCampPost, type CampMist } from './camp-3d-post';
  * renderer with no GPU: the passes' own set-up needs none.
  */
 
-function renderer(): THREE.WebGLRenderer {
+/** A WebGL2 context that draws into half-float targets: the chain's first question (`halfFloatColorBuffers`). */
+function halfFloatContext() {
+    const COMPLETE = 0x8cd5;
     return {
+        RGBA16F: 0x881a,
+        FRAMEBUFFER_COMPLETE: COMPLETE,
+        isContextLost: () => false,
+        getExtension: () => ({}),
+        getParameter: () => null,
+        createTexture: () => ({}),
+        createFramebuffer: () => ({}),
+        bindTexture: () => undefined,
+        texStorage2D: () => undefined,
+        bindFramebuffer: () => undefined,
+        framebufferTexture2D: () => undefined,
+        checkFramebufferStatus: () => COMPLETE,
+        deleteFramebuffer: () => undefined,
+        deleteTexture: () => undefined,
+    };
+}
+
+function renderer(): THREE.WebGLRenderer {
+    const gl = halfFloatContext();
+    return {
+        getContext: () => gl,
         getPixelRatio: () => 1,
         getSize: (target: THREE.Vector2) => target.set(640, 360),
     } as unknown as THREE.WebGLRenderer;
@@ -52,7 +75,7 @@ async function build(hidden: THREE.Object3D[] = [], mist = mistState()) {
     const addPass = vi.spyOn(EffectComposer.prototype, 'addPass');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();
-    const post = await createCampPost(renderer(), scene, camera, () => hidden, mist, 0.4);
+    const post = (await createCampPost(renderer(), scene, camera, () => hidden, mist, 0.4))!;
     const passes = { gtao: gtao.mock.contexts[0] as unknown as GtaoHooks, bloom: bloom.mock.contexts[0] as UnrealBloomPass };
     const composer = addPass.mock.contexts[0] as unknown as ComposerLike;
     vi.restoreAllMocks();

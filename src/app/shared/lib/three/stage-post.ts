@@ -14,7 +14,10 @@ import { stageGradeUniforms } from './stage-grade';
  * here, the first time a view asks for the chain, and a view asks only when
  * a setting wants AO or bloom (`Camp3dScene.ensurePost`,
  * `Home3dScene.ensurePost`). So a preset with neither never downloads them,
- * and the view renders straight to the canvas instead. The chunk specs
+ * and the view renders straight to the canvas instead. So does a GPU that
+ * cannot draw into the half-float target (iOS audit A4): `createStagePost`
+ * asks the context first (`halfFloatColorBuffers`) and answers `null`,
+ * having built nothing, and the view keeps drawing straight. The chunk specs
  * (`camp-3d-chunk.spec.ts`, `home-3d-chunk.spec.ts`) hold this file and the
  * addons out of both views' chunks.
  *
@@ -143,12 +146,63 @@ interface GtaoVisibility {
     _restoreVisibility(): void;
 }
 
+/**
+ * Can this context draw into a half-float color buffer, the chain's target
+ * (`HalfFloatType`, so `RGBA16F`)? WebGL2 makes that format renderable only
+ * with `EXT_color_buffer_float` or `EXT_color_buffer_half_float`, and an
+ * older iPhone's GPU may offer neither. three builds the target anyway, and
+ * every frame drawn through it is an incomplete framebuffer: black. So it
+ * needs one of the two extensions (asking for one is what enables it), and
+ * then a 1x1 `RGBA16F` texture on a trial framebuffer, which must be
+ * complete.
+ *
+ * It runs on the view's own context, between draws, and leaves the context
+ * as it found it. The read and draw framebuffers and the active unit's
+ * texture are bound back to what they were, so three's state cache still
+ * holds, and the trial objects are deleted. Unknown (no WebGL2, a lost
+ * context, a throw) means no.
+ */
+export function halfFloatColorBuffers(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+    const gl2 = gl as WebGL2RenderingContext;
+    try {
+        // WebGL1 has no RGBA16F, and three r185 never runs there anyway.
+        if (typeof gl2.RGBA16F !== 'number' || gl2.isContextLost()) return false;
+        if (!gl2.getExtension('EXT_color_buffer_float') && !gl2.getExtension('EXT_color_buffer_half_float')) return false;
+        const drawFramebuffer = gl2.getParameter(gl2.DRAW_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+        const readFramebuffer = gl2.getParameter(gl2.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+        const boundTexture = gl2.getParameter(gl2.TEXTURE_BINDING_2D) as WebGLTexture | null;
+        const texture = gl2.createTexture();
+        const framebuffer = gl2.createFramebuffer();
+        try {
+            gl2.bindTexture(gl2.TEXTURE_2D, texture);
+            gl2.texStorage2D(gl2.TEXTURE_2D, 1, gl2.RGBA16F, 1, 1);
+            gl2.bindFramebuffer(gl2.FRAMEBUFFER, framebuffer);
+            gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT0, gl2.TEXTURE_2D, texture, 0);
+            return gl2.checkFramebufferStatus(gl2.FRAMEBUFFER) === gl2.FRAMEBUFFER_COMPLETE;
+        } finally {
+            gl2.bindFramebuffer(gl2.DRAW_FRAMEBUFFER, drawFramebuffer);
+            gl2.bindFramebuffer(gl2.READ_FRAMEBUFFER, readFramebuffer);
+            gl2.bindTexture(gl2.TEXTURE_2D, boundTexture);
+            gl2.deleteFramebuffer(framebuffer);
+            gl2.deleteTexture(texture);
+        }
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The chain at the view's numbers, or `null` on a GPU that cannot draw into
+ * its half-float target (`halfFloatColorBuffers`). That is asked first, so a
+ * `null` has loaded no addon and built nothing, and the view draws straight.
+ */
 export async function createStagePost(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.Camera,
     options: StagePostOptions,
-): Promise<StagePost> {
+): Promise<StagePost | null> {
+    if (!halfFloatColorBuffers(renderer.getContext())) return null;
     const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { FullScreenQuad }, afterScene] = await Promise.all([
         import('three/addons/postprocessing/EffectComposer.js'),
         import('three/addons/postprocessing/RenderPass.js'),
