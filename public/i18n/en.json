@@ -18204,7 +18204,7 @@
     "save_closed": {
         "title": "Your save was closed",
         "body": "Your save was closed by another tab or the browser, so nothing since {{time}} has been saved. Reload to keep playing.",
-        "note": "This can happen when the game is opened in another tab or when the browser clears site data. Reloading reopens your save as it was at {{time}}.",
+        "note": "This happens when a newer version of the game, opened in another tab, updates your save, or when the browser clears site data. Reloading reopens your save as it was at {{time}}.",
         "reload": "Reload"
     },
     "spriteViewer": {
