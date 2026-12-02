@@ -1,4 +1,4 @@
-import { computed, inject, type Provider } from '@angular/core';
+import { computed, inject, linkedSignal, type Provider } from '@angular/core';
 import { LIB_GAME_GLYPH_DEVICE, LibGamepadInputDevice } from '@singularity/ngx-ui';
 import { InputDeviceService, type InputDevice } from './input-device.service';
 
@@ -43,6 +43,33 @@ export function provideInputGlyphDevice(): Provider {
         useFactory: () => {
             const device = inject(InputDeviceService);
             return computed(() => inputGlyphDevice(device.device()));
+        },
+    };
+}
+
+/**
+ * `provideInputGlyphDevice`, except that a turn to touch does not take the
+ * glyph away: it keeps drawing for the key or pad device it drew last, and
+ * its host hides it in place (`visibility: hidden`). For a glyph whose
+ * width the layout around it depends on. The device turns to touch on the
+ * pointerdown of the very tap that is pressing a control, so a glyph that
+ * went away then moved that control under the finger: the Trade Post's
+ * tab strip lost its Q and E cues, its tabs rewrapped, and "Go to Your
+ * stall" jumped 48 px between the touch and the click (deploy run
+ * 46745527820). A host made while the device is already touch draws
+ * nothing, as with `provideInputGlyphDevice`, so a phone keeps no room for
+ * a glyph it never showed.
+ */
+export function provideHeldInputGlyphDevice(): Provider {
+    return {
+        provide: LIB_GAME_GLYPH_DEVICE,
+        useFactory: () => {
+            const device = inject(InputDeviceService);
+            const held = linkedSignal<InputDevice, InputDevice>({
+                source: device.device,
+                computation: (now, previous) => (now === 'touch' && previous ? previous.value : now),
+            });
+            return computed(() => inputGlyphDevice(held()));
         },
     };
 }
