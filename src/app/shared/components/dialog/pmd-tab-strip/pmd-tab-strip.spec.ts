@@ -135,8 +135,14 @@ describe('PmdTabStripComponent', () => {
         return root().querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
     }
 
+    /** The cues a player can see (not held hidden through touch). */
     function cues(): string[] {
-        return [...root().querySelectorAll<HTMLElement>('.cue')].map(el => el.textContent!.trim());
+        return [...root().querySelectorAll<HTMLElement>('.cue:not(.held)')].map(el => el.textContent!.trim());
+    }
+
+    /** The cues held in place, hidden, on touch: what they would print. */
+    function heldCues(): string[] {
+        return [...root().querySelectorAll<HTMLElement>('.cue.held')].map(el => el.textContent!.trim());
     }
 
     async function padPress(action: string): Promise<void> {
@@ -393,7 +399,38 @@ describe('PmdTabStripComponent', () => {
         devices.use('touch');
         await settle();
         expect(cues()).toEqual([]);
+        expect(root().querySelector('.sr-only')).toBeNull();
         expect(root().querySelector('[role="tablist"]')!.getAttribute('aria-describedby')).toBeNull();
+        // …but the cues it showed keep their room, hidden: the device turns
+        // to touch on the pointerdown of a tap, and cues that went then let
+        // the tabs rewrap and moved the dialog under the finger (the Trade
+        // Post's "Go to Your stall", deploy run 46745527820).
+        expect(heldCues()).toEqual(['LB', 'RB']);
+        for (const cue of root().querySelectorAll<HTMLElement>('.cue.held')) {
+            expect(cue.getAttribute('aria-hidden')).toBe('true');
+        }
+
+        // Back on keys: the same room, drawn again.
+        devices.use('keyboard');
+        await settle();
+        expect(cues()).toEqual(['Q', 'E']);
+        expect(heldCues()).toEqual([]);
+    });
+
+    it('keeps no room for cues on a strip made on touch', async () => {
+        (fixture.nativeElement as HTMLElement).remove();
+        devices.use('touch');
+        fixture = TestBed.createComponent(HostComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        await settle();
+        expect(root().querySelectorAll('.cue')).toHaveLength(0);
+        // A key pressed later shows them; touch after that holds their room.
+        devices.use('keyboard');
+        await settle();
+        expect(cues()).toEqual(['Q', 'E']);
+        devices.use('touch');
+        await settle();
+        expect(heldCues()).toEqual(['Q', 'E']);
     });
 });
 

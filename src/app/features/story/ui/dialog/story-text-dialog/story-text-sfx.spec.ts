@@ -44,6 +44,7 @@ interface Played {
 function hubScene(cache = preloadedKeys()) {
     const plays: Played[] = [];
     const scene = {
+        cache: { audio: { exists: (key: string) => cache.has(key) } },
         sound: {
             play(key: string, opts?: { volume?: number }) {
                 if (!cache.has(key)) {
