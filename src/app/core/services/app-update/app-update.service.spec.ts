@@ -77,7 +77,7 @@ describe('AppUpdateService', () => {
         expect(checkForUpdate).toHaveBeenCalledTimes(3);
     });
 
-    it('offers a ready version, reloads only when asked, and Later puts the prompt away', () => {
+    it('offers a ready version, reloads only when asked, and Later puts the prompt away', async () => {
         const { service, versionUpdates, reload } = setup();
         service.start();
         expect(service.prompting()).toBe(false);
@@ -91,7 +91,7 @@ describe('AppUpdateService', () => {
         // A newer deploy asks again.
         versionUpdates.next({ type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'ghi' } });
         expect(service.prompting()).toBe(true);
-        service.reload();
+        await service.reload();
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
@@ -226,6 +226,38 @@ describe('AppUpdateService', () => {
             expect(reload).toHaveBeenCalledOnce();
         });
 
+        it('Reload still goes ahead when the browser never answers the unregister, after a bound', async () => {
+            const { service, versionUpdates, reload } = withBuilds('2026.12.01+0000000', NEWEST);
+            unregister.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+            service.start();
+            versionUpdates.next({ type: 'VERSION_INSTALLATION_FAILED', version, error: 'Hash mismatch' });
+            await settle();
+            const pressed = service.reload();
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.reloadWaitMs - 1);
+            expect(reload).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            await pressed;
+            expect(reload).toHaveBeenCalledOnce();
+        });
+
+        it('a report that throws never stops the worker being taken away', async () => {
+            const made = setup();
+            const build = TestBed.inject(BuildVersionService);
+            vi.spyOn(build, 'version').mockReturnValue(NEWEST);
+            vi.spyOn(build, 'load').mockResolvedValue();
+            vi.spyOn(build, 'servedVersion').mockResolvedValue(NEWEST);
+            made.service.reportWorkerFailuresTo(() => {
+                throw new Error('tracker down');
+            });
+            made.service.start();
+            made.versionUpdates.next({ type: 'VERSION_INSTALLATION_FAILED', version, error: 'Hash mismatch' });
+            await settle();
+            expect(unregister).toHaveBeenCalledTimes(1);
+            expect(deleteCache).toHaveBeenCalled();
+            await made.service.reload();
+            expect(made.reload).toHaveBeenCalledOnce();
+        });
+
         it('says whether the quota looked full, and holds a report found before anyone listens', async () => {
             Object.defineProperty(navigator, 'storage', {
                 configurable: true,
@@ -335,7 +367,7 @@ describe('AppUpdateService', () => {
             expect(service.prompting()).toBe(true);
             expect(reload).not.toHaveBeenCalled();
             // Reload is the player's press.
-            service.reload();
+            await service.reload();
             expect(reload).toHaveBeenCalledOnce();
         });
 

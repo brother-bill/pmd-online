@@ -167,7 +167,16 @@ export class AppUpdateService {
      * a press during that cannot be answered from the old worker's cache.
      */
     async reload(): Promise<void> {
-        if (this.dropping) await this.dropping;
+        const dropping = this.dropping;
+        if (dropping) {
+            // Bounded: a browser whose unregister never answers still reloads.
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const bound = new Promise<void>(resolve => {
+                timer = setTimeout(resolve, BALANCE.appUpdate.reloadWaitMs);
+            });
+            await Promise.race([dropping.catch(() => undefined), bound]);
+            clearTimeout(timer);
+        }
         this.reloadPage();
     }
 
@@ -178,7 +187,7 @@ export class AppUpdateService {
      */
     reportWorkerFailuresTo(report: (failure: WorkerFailureReport) => void): void {
         this.reportWorkerFailure = report;
-        for (const failure of this.pendingReports.splice(0)) report(failure);
+        for (const failure of this.pendingReports.splice(0)) this.report(failure);
     }
 
     /**
@@ -334,8 +343,15 @@ export class AppUpdateService {
     }
 
     private report(failure: WorkerFailureReport): void {
-        if (this.reportWorkerFailure) this.reportWorkerFailure(failure);
-        else this.pendingReports.push(failure);
+        if (!this.reportWorkerFailure) {
+            this.pendingReports.push(failure);
+            return;
+        }
+        try {
+            this.reportWorkerFailure(failure);
+        } catch {
+            /* a report that cannot be sent never stops the worker being taken away */
+        }
     }
 
     private serviceWorkers(): ServiceWorkerContainer | undefined {

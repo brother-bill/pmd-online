@@ -1549,6 +1549,12 @@ export const BALANCE = {
          * `navigator.storage.estimate()` puts usage at this share of it or more.
          */
         quotaFullShare: 0.9,
+        /**
+         * Reload pressed while the worker is being taken away waits for the
+         * unregister and the cache deletes, so the old worker cannot answer
+         * the navigation, but never longer than this (`AppUpdateService.reload`).
+         */
+        reloadWaitMs: 5_000,
     },
 
     /**

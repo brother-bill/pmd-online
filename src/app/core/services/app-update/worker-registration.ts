@@ -64,7 +64,7 @@ function localStorageOrNull(): Storage | null {
  */
 export function workerRegistrationGate(
     appRef: Pick<ApplicationRef, 'whenStable'>,
-    build: Pick<BuildVersionService, 'load' | 'version'>,
+    build: { load(): Promise<void>; version(): string },
     storage: () => Storage | null = localStorageOrNull,
 ): Observable<boolean> {
     const ready = async (): Promise<boolean> => {
