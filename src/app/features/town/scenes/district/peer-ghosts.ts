@@ -75,9 +75,34 @@ export function drawnGhostBox(sprite: Pick<GhostSprite, 'visible' | 'active' | '
 }
 
 /**
- * The peer whose drawn body holds `point` (world px), or null. Where two
- * overlap, the one drawn on top (the higher depth, the later on a tie):
- * the body the player sees under the pointer is the one they meant.
+ * What a click or a tap on a walker hits (a peer's ghost, your own walker):
+ * its drawn box less the frame's margins (`BALANCE.clickWalk.walkerHitInset`),
+ * so the body is hit and not the empty air round it. The card still anchors
+ * on the whole drawn box (`drawnGhostBox`). Null when nothing is drawn.
+ */
+export function walkerHitBox(sprite: Pick<GhostSprite, 'visible' | 'active' | 'getBounds'>): GhostBox | null {
+    const box = drawnGhostBox(sprite);
+    if (!box) return null;
+    const inset = BALANCE.clickWalk.walkerHitInset;
+    const width = box.right - box.left;
+    const height = box.bottom - box.top;
+    return {
+        left: box.left + width * inset.side,
+        right: box.right - width * inset.side,
+        top: box.top + height * inset.top,
+        bottom: box.bottom - height * inset.bottom,
+    };
+}
+
+/** `point` is inside `box`, edges included. */
+export function inGhostBox(point: { x: number; y: number }, box: GhostBox | null): boolean {
+    return !!box && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+}
+
+/**
+ * The peer whose body holds `point` (world px, `walkerHitBox`), or null.
+ * Where two overlap, the one drawn on top (the higher depth, the later on
+ * a tie): the body the player sees under the pointer is the one they meant.
  */
 export function ghostAtPoint(
     point: { x: number; y: number },
@@ -86,8 +111,7 @@ export function ghostAtPoint(
     let hit: string | null = null;
     let hitDepth = -Infinity;
     for (const [peerId, sprite] of bodies) {
-        const box = drawnGhostBox(sprite);
-        if (!box || point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom) continue;
+        if (!inGhostBox(point, walkerHitBox(sprite))) continue;
         if (sprite.depth >= hitDepth) {
             hit = peerId;
             hitDepth = sprite.depth;

@@ -5640,6 +5640,14 @@ export const BALANCE = {
          */
         targetHitRadiusPx: 16,
         /**
+         * A walker's click box (a peer's ghost, or your own walker): its
+         * drawn frame with this share of each side cut off, so the hit is
+         * the body and not the frame's empty margin. A PMD frame is padded
+         * round its Pokémon, and the full frame of someone standing at the
+         * bulletin board covered the board (owner report 2026-12-02).
+         */
+        walkerHitInset: { side: 0.2, top: 0.25, bottom: 0.1 },
+        /**
          * A walk that has got no nearer its next corner by `stuckProgressPx`
          * for this long ends: a body the route did not know about (a peer's
          * ghost has none, but a keeper mid-swap can) is holding the walker.
