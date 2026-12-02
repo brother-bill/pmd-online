@@ -4,6 +4,7 @@ import {
     DestroyRef,
     ElementRef,
     Injector,
+    type OnInit,
     afterNextRender,
     computed,
     inject,
@@ -478,7 +479,7 @@ const FOCUSABLE_SELECTOR = [
         `,
     ],
 })
-export class PmdTabStripComponent<K extends string = string> {
+export class PmdTabStripComponent<K extends string = string> implements OnInit {
     readonly tabs = input.required<readonly PmdTab<K>[]>();
     readonly selected = input.required<K>();
     /**
@@ -587,13 +588,28 @@ export class PmdTabStripComponent<K extends string = string> {
         return typeof value === 'string' ? value : key;
     };
 
-    constructor() {
+    /**
+     * True from `ngOnInit` (the required inputs are bound) until destroy.
+     * The document and pad listeners are global, so a press could otherwise
+     * reach a strip whose `tabs` is not set yet, or one already torn down:
+     * NG0950 from `cycle()` under `onDocumentKeydown` (PMD-ONLINE-1F,
+     * launch day 2026-12-02).
+     */
+    private live = false;
+
+    /**
+     * The global listeners are armed here, not in the constructor: a
+     * constructor runs before Angular binds `tabs` and `selected`, and a
+     * keydown landing in between read them unset.
+     */
+    ngOnInit(): void {
+        this.live = true;
         const holders = padHolders.get(this.gamepad) ?? 0;
         if (holders === 0) this.registerPad();
         padHolders.set(this.gamepad, holders + 1);
 
         const pad = this.gamepad.buttonEvents().subscribe(event => {
-            if (event.type !== 'down') return;
+            if (!this.live || event.type !== 'down') return;
             if (event.action !== PAD.PREV && event.action !== PAD.NEXT) return;
             // Pad actions are global and every strip in the app sees this
             // one, so the dialog that the pad is actually driving is the
@@ -604,6 +620,7 @@ export class PmdTabStripComponent<K extends string = string> {
 
         this.documentRef.addEventListener('keydown', this.onDocumentKeydown, true);
         this.destroyRef.onDestroy(() => {
+            this.live = false;
             this.documentRef.removeEventListener('keydown', this.onDocumentKeydown, true);
             pad.unsubscribe();
             const left = (padHolders.get(this.gamepad) ?? 1) - 1;
@@ -721,7 +738,7 @@ export class PmdTabStripComponent<K extends string = string> {
      * someone's team name before it is a shortcut (`acceptsTypedText`).
      */
     private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
-        if (event.defaultPrevented || event.isComposing) return;
+        if (!this.live || event.defaultPrevented || event.isComposing) return;
         if (!this.drives()) return;
         if (acceptsTypedText(event.target)) return;
         const action = this.bindings.actionFor(event, DIALOG_TAB_ACTIONS);

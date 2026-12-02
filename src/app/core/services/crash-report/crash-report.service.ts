@@ -355,6 +355,8 @@ export class CrashReportService extends SharedCrashReportService {
         }
         if (!isDatabaseClosedError(error)) return false;
         console.error('[crash-report] (save database closed)', { where }, error);
+        // A read too: RxDB's COL21 on a closed collection counts (PMD-ONLINE-1J,
+        // `getTownRecords`). Still `write`: a failed call, whichever it was.
         this.reportSaveClosed('write', { at: where });
         return true;
     }

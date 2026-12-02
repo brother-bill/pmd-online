@@ -151,8 +151,13 @@ export class SaveDatabaseClosedService {
     }
 }
 
-/** How the tab learnt the save had closed. */
-export type SaveClosedVia = 'write' | 'versionchange' | 'close';
+/**
+ * How the tab learnt the save had closed. `write` is any call that failed
+ * with a closed-save error, a read included (COL21, `isCollectionClosedError`);
+ * `collection` is RxDB closing one of the save's collections under the tab
+ * (`watchSaveCollections`).
+ */
+export type SaveClosedVia = 'write' | 'versionchange' | 'close' | 'collection';
 
 /**
  * What else the tab could tell about the close, sent as the report's tags
@@ -258,6 +263,57 @@ export function watchSaveConnection(
     });
 }
 
+/** The slice of an `RxCollection` `watchSaveCollections` reads. */
+export interface WatchedSaveCollection {
+    readonly name: string;
+    /** RxDB runs these after it closed the collection because its meta document was deleted. */
+    readonly onRemove: (() => void | Promise<void>)[];
+}
+
+/**
+ * Listen for RxDB closing one of the save's collections under the tab
+ * (PMD-ONLINE-1J, launch day 2026-12-02: COL21 from `getTownRecords`).
+ *
+ * This is NOT the Dexie connection going (`watchSaveConnection`, which stays
+ * open here). Each collection listens to the database's internal store for
+ * the DELETE of its own meta document (`<name>-<schema version>`), and on
+ * one closes itself and runs `onRemove` (rxdb's `rx-collection.js`,
+ * `listenToRemoveSub`). With `multiInstance` (the default, kept) that store's
+ * changes reach every tab of the origin, so the delete can come from another
+ * tab: a newer build migrating the collection to its next schema version
+ * (`rx-migration-remove-collection-meta`), or a recovery screen's
+ * `removeRxDatabase`. From then on every call on the collection, read or
+ * write, throws COL21 before it reaches the storage, and nothing in the page
+ * can reopen it short of a reload.
+ *
+ * `onRemove` does not run for a `close()` this tab makes itself (a recreate
+ * closes first, which drops the listener), so it is only ever the other
+ * tab's doing.
+ */
+export function watchSaveCollections<T extends { [K in keyof T]: WatchedSaveCollection }>(
+    collections: T,
+    closed: (via: SaveClosedVia, detail: SaveClosedDetail) => void,
+): void {
+    for (const collection of Object.values(collections) as WatchedSaveCollection[]) {
+        collection.onRemove.push(() => closed('collection', { collection: collection.name }));
+    }
+}
+
+/**
+ * RxDB's COL21: "The RxCollection is closed or removed already, either from
+ * this JavaScript realm or from another, like a browser tab"
+ * (`ensureRxCollectionIsNotClosed`, rxdb 16, thrown by `find`, `findOne`,
+ * `insert`, `upsert` and the rest on a collection whose `closed` is set).
+ * Read by its code, which the production build keeps (only the dev-mode
+ * plugin adds the sentence).
+ */
+export function isCollectionClosedError(error: unknown): boolean {
+    if (!isRecord(error)) return false;
+    if (error['code'] === 'COL21') return true;
+    const message = error['message'];
+    return typeof message === 'string' && message.includes('RxError (COL21)');
+}
+
 /** What a write gets once the save is known closed. Dexie's own message, so `isDatabaseClosedError` knows it. */
 export class SaveNotWrittenError extends Error {
     constructor() {
@@ -296,7 +352,7 @@ export function closedSaveGuard<Internals, Options>(
     });
 }
 
-/** Dexie's own message for it, and RxDB's for a storage instance it already closed. */
+/** Dexie's own message for it, and RxDB's for a storage instance it already closed. A closed RxDB collection (COL21) counts too. */
 const CLOSED_MESSAGES = ['Database has been closed', 'RxStorageInstanceDexie is closed'];
 
 /**
@@ -308,6 +364,7 @@ const CLOSED_MESSAGES = ['Database has been closed', 'RxStorageInstanceDexie is 
 export function isDatabaseClosedError(error: unknown, depth = 0): boolean {
     if (depth > 4 || !isRecord(error)) return false;
     if (error['name'] === 'DatabaseClosedError') return true;
+    if (isCollectionClosedError(error)) return true;
     const message = error['message'];
     if (typeof message === 'string' && CLOSED_MESSAGES.some(text => message.includes(text))) return true;
     const parameters = error['parameters'];

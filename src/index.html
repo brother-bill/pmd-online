@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no">
     <head>
         <meta charset="utf-8" />
         <title>PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game</title>
@@ -27,6 +27,20 @@
             name="description"
             content="Play Pokémon Mystery Dungeon online with friends: a free, unofficial fan game in your browser. Co-op dungeons for up to eight players, no download." />
         <link rel="canonical" href="https://pmd-online.com/" />
+        <!--
+            No page translation for the app (PMD-ONLINE-1N, launch day
+            2026-12-02: "Failed to execute 'insertBefore' on 'Node'" in
+            Angular's renderer). Google Translate, and Chrome's built-in
+            offer that uses it, rewrites text nodes in place (wrapping them
+            in <font>), so a node Angular inserts before or removes is no
+            longer where Angular left it, and the render throws. The game has
+            its own language picker (Settings > Language, en/es/ja). The
+            static pages beside the game (/about/, /guide/, /wiki/<page>/,
+            scripts/site-pages) have heads of their own and stay translatable.
+            translate="no" on <html> is the standard attribute; the meta is
+            Google's own opt-out, which also stops Chrome offering it.
+        -->
+        <meta name="google" content="notranslate" />
         <meta name="theme-color" content="#212121" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="PMD Online" />
