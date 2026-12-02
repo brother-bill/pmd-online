@@ -650,6 +650,7 @@ export class FloorSyncService {
         // Verbatim, deliberately: keeping our own locally seeded roster entry
         // would make our state hash disagree with the host's from the first
         // comparison, and the repair for THAT is another snapshot.
+        const ownSeat = this.state.peers[this.session.selfId];
         this.state = snapshot;
         this.streamAuthor = fromPeerId;
         const seenOfSelf = snapshot.intentSeen?.[this.session.selfId] ?? 0;
@@ -708,6 +709,7 @@ export class FloorSyncService {
         this.onFloorAdopted?.(snapshot, reason);
         if (reason === 'resync') this.endResync(true);
         this.refreshRoundSignals();
+        if (reason !== 'cold-join') this.reseatIfUnseated(ownSeat);
         // A handover renumbered what we held for the new host; a cold join
         // held everything it queued before this floor existed (`submitIntent`).
         this.sweepIntentOutbox();
@@ -802,6 +804,34 @@ export class FloorSyncService {
     noteUnstuck(detail: string): void {
         this.lastUnstuck = detail;
     }
+
+    /**
+     * The floor we just took has no seat for us (launch day 2026-12-02): a
+     * link drop long enough for the host's presence sweep let us go
+     * (`peerLeftFloor`), we played on alone as our own floor's host, and the
+     * rejoin's handover gave us the host's floor without us on it. Only a
+     * `peerMoved` seats a player, and the scene reports a move only when its
+     * tile CHANGES, so nothing ever put us back: the host's round never
+     * counted our turns again, our own gate stayed open (no seat, no
+     * allowance), and we played on at our own turn count while the host
+     * waited.
+     *
+     * So report the tile we last stood on, in place (a free step, `peerMoved`
+     * spends nothing when the tile is the same), and hold the turn gate shut
+     * until the host's seat for us arrives (`reseating`). The outbox retries
+     * the report like any intent. A cold join is seated by its own spawn
+     * report, and has no seat of its own to bring.
+     */
+    private reseatIfUnseated(ownSeat: FloorSimState['peers'][string] | undefined): void {
+        if (!this.state || this.host || !ownSeat || this.state.peers[this.session.selfId]) return;
+        mplog('resync', `not seated on ${sid(this.state.hostId)}'s floor — re-seating at ${ownSeat.pos.x},${ownSeat.pos.y}`);
+        this.reseating = true;
+        this.refreshRoundSignals();
+        this.reportMove({ ...ownSeat.pos }, ownSeat.roomIndex === 0xff ? undefined : ownSeat.roomIndex);
+    }
+
+    /** A re-seat is in flight (`reseatIfUnseated`): our turn gate stays shut until the host seats us. */
+    private reseating = false;
 
     /** Settle a resync in flight, if there is one. */
     private endResync(healed: boolean): void {
@@ -1702,6 +1732,15 @@ export class FloorSyncService {
             if ((this.handover || this.resyncing) && this.state) this.requestSnapshot(this.state.floor);
             // …and the scene stops calling `reevaluateHost` while we catch up.
             if (this.coldJoinPending()) this.followColdJoinElection(true);
+            // The scene's presence tick is the usual caller, and it skips
+            // the call for a whole boss intro or cutscene
+            // (`syncFloorProtocol`): two hosts left by a link drop there
+            // stayed two hosts until the scene ended (launch day
+            // 2026-12-02). The heal is the WRONG host demoting itself and
+            // taking the rightful one's floor, so the sweep asks only while
+            // we host; promotion stays the scene's (and the arrival
+            // grace's) to time.
+            else if (this.host) this.reevaluateHost();
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
         }, FLOOR_SWEEP_INTERVAL_MS);
@@ -1845,6 +1884,7 @@ export class FloorSyncService {
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
+        this.reseating = false;
         this.intentOutbox = createOutbox();
         this.intentSeen = {};
         this.intentAhead = {};
@@ -4033,6 +4073,7 @@ export class FloorSyncService {
         // An arbitrary age used to reopen input after five seconds and let a
         // guest act again while the host was merely lagged.
         const me = this.state.peers[this.session.selfId];
+        if (me) this.reseating = false;
         // Danger-scoped gate (2026-07-15): only ENGAGED players wait for
         // the round — in combat range, or having already acted this round.
         // Cleared floors/free-roamers act freely (the "stuck in turn-based
@@ -4045,6 +4086,7 @@ export class FloorSyncService {
             (engagedNow.has(this.session.selfId) || this.pendingSpends.length > 0);
         const canAct =
             !this.isCatchingUp() &&
+            !this.reseating &&
             (!me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance);
         if (this._myTurn() !== canAct) {
             mplog(
