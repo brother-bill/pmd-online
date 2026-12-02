@@ -14,6 +14,7 @@ import { renderScaleOf } from './device-pixel-canvas';
 import { claimHudClearance } from './hud-clearance';
 import { inkCentredTop, textInkRows } from './ink-bounds';
 import type { RenderScale } from './device-pixel-canvas';
+import { isCanvasRenderer } from '../rendering/canvas-renderer';
 import {
     bubbleShift,
     bubbleWrapWidth,
@@ -449,7 +450,9 @@ export function createSpeechBubble(
 
     // Origin (0,0) of the container = the tail tip; the box floats above it
     const graphics = scene.add.graphics();
-    const useFrame = !!options.frame && !!scene.textures?.exists(options.frame.key);
+    // NineSlice draws nothing on Phaser's Canvas renderer (its `renderCanvas`
+    // is a no-op), so there the bubble keeps the drawn frame, which does.
+    const useFrame = !!options.frame && !!scene.textures?.exists(options.frame.key) && !isCanvasRenderer(scene);
     let frameObject: Phaser.GameObjects.NineSlice | null = null;
     // In frame px (one is `sizing.unit` world px); the world-px box is these × unit.
     let boxWUnits = 0;

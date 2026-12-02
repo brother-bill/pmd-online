@@ -594,6 +594,20 @@ describe('createSpeechBubble — the doc 31 §7 nine-patch seam', () => {
         expect(rects.some(d => d.args[1] === -unit && d.args[3] === unit)).toBe(true);
         expect(rects.every(d => d.args[1] >= -5 * unit)).toBe(true);
     });
+
+    it('draws its own frame on the Canvas renderer, where a NineSlice renders nothing', () => {
+        const { scene, draws, nineSlices } = stubScene({ textures: ['ui-menu-border'] });
+        Object.assign(scene, { sys: { game: { renderer: { type: 1 } } } });
+        const bubble = createSpeechBubble(scene, 'hi', {
+            zoom: 4,
+            textSizeWorldPx: 8,
+            reducedMotion: true,
+            frame: { key: 'ui-menu-border', corner: 8 },
+        });
+        expect(nineSlices).toHaveLength(0);
+        expect(bubble.metrics().nineSlice).toBe(false);
+        expect(draws.some(d => d.op === 'fillRect')).toBe(true);
+    });
 });
 
 /**

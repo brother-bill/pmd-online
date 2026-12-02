@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { RenderScale } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { addPaintingFrame } from './district-painting-frame';
+import { fillGradientRect } from '../../../shared/lib/rendering/gradient-fill';
 
 /**
  * Outdoor maps smaller than the camera (owner, 2026-10-21).
@@ -418,8 +419,8 @@ export function mountLetterboxBackdrop(
         objects.push(copy);
         mirrors.push(copy);
         const [tl, tr, bl, br] = band.alphas;
-        fades.fillGradientStyle(m, m, m, m, tl, tr, bl, br);
-        fades.fillRect(band.fade.x, band.fade.y, band.fade.w, band.fade.h);
+        // Flat bands on Canvas, where Phaser's gradient fill misreads its commands.
+        fillGradientRect(fades, scene, band.fade, [m, m, m, m], [tl, tr, bl, br]);
     }
     return { objects, mirrors };
 }

@@ -47,6 +47,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
+import { fillGradientRect } from '../../../shared/lib/rendering/gradient-fill';
 import { AppEvents } from '../../../shared/events';
 import { mountSceneChat } from '../../multiplayer/lib/chat/scene-chat-layer';
 import type { SceneChatBody, SceneChatLayer } from '../../multiplayer/lib/chat/scene-chat-layer';
@@ -844,8 +845,8 @@ export class ClubScene extends BaseScene {
         // Back wall: a vertical gradient rather than a flat fill, so the room
         // has a ceiling that falls away instead of a lid.
         const wall = this.add.graphics().setDepth(DEPTH.wall);
-        wall.fillGradientStyle(0x1b0d3c, 0x1b0d3c, 0x0a0520, 0x0a0520, 1);
-        wall.fillRect(0, 0, width, FLOOR_Y);
+        // (Banded on Canvas: `gradient-fill.ts`.)
+        fillGradientRect(wall, this, { x: 0, y: 0, w: width, h: FLOOR_Y }, [0x1b0d3c, 0x1b0d3c, 0x0a0520, 0x0a0520]);
         // Floor slab under the tiles, so the grout between them is not the
         // camera's background colour.
         wall.fillStyle(0x07041a, 1).fillRect(0, FLOOR_Y, width, height - FLOOR_Y);
@@ -983,10 +984,8 @@ export class ClubScene extends BaseScene {
         // effect the six cones already provide; 340px of it reads the same
         // and is what the cones are rising out of.
         const haze = this.add.graphics().setDepth(DEPTH.haze).setBlendMode(Phaser.BlendModes.ADD);
-        haze.fillGradientStyle(0x000000, 0x000000, 0x2a0b4a, 0x2a0b4a, 0.42);
-        haze.fillRect(0, FLOOR_Y - 260, width, 260);
-        haze.fillGradientStyle(0x2a0b4a, 0x2a0b4a, 0x000000, 0x000000, 0.42);
-        haze.fillRect(0, FLOOR_Y, width, 120);
+        fillGradientRect(haze, this, { x: 0, y: FLOOR_Y - 260, w: width, h: 260 }, [0x000000, 0x000000, 0x2a0b4a, 0x2a0b4a], 0.42);
+        fillGradientRect(haze, this, { x: 0, y: FLOOR_Y, w: width, h: 120 }, [0x2a0b4a, 0x2a0b4a, 0x000000, 0x000000], 0.42);
 
         const ball = this.add
             .circle(STAGE_CX, RIG_Y + 90, 44, 0xd8d0ff)
@@ -1081,8 +1080,7 @@ export class ClubScene extends BaseScene {
         // of it reads as a reflection in a polished floor rather than as a
         // second Pokémon standing on its head.
         const sheen = this.add.graphics().setDepth(DEPTH.sheen);
-        sheen.fillGradientStyle(0x000000, 0x000000, 0x0d0726, 0x0d0726, 0.55);
-        sheen.fillRect(0, FLOOR_Y, width, height - FLOOR_Y);
+        fillGradientRect(sheen, this, { x: 0, y: FLOOR_Y, w: width, h: height - FLOOR_Y }, [0x000000, 0x000000, 0x0d0726, 0x0d0726], 0.55);
     }
 
     private updateFloor(time: number, pulse: number): void {
