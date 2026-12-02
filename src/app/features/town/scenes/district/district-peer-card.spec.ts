@@ -258,6 +258,104 @@ describe('a peer as a walk-up: [E] and the pad open their card', () => {
     });
 });
 
+describe('a player standing on a walk-up never blocks it (owner 2026-12-02)', () => {
+    /**
+     * The square's bulletin board: painted on the map, so it has no body and
+     * a click means it near its point; offered only 24 px out, as the
+     * square's is (`squarePromptReachPx.board`). FRIEND stands right on it.
+     */
+    const BOARD = { key: 'board', x: FRIEND.x, y: FRIEND.y, reachPx: 24 };
+
+    it('[E] at the board opens the board, with a peer standing on its point', () => {
+        const h = standIn({ stations: [BOARD] });
+        h.sprite.y = BOARD.y - 20;
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('board');
+        h.call('interactWithNearestStation');
+        expect(h.scene.openStation).toHaveBeenCalledWith('board');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('…even with the peer nearer the walker than the board is', () => {
+        const h = standIn({ stations: [BOARD], peers: [{ ...FRIEND, y: BOARD.y - 10 }] });
+        h.sprite.y = BOARD.y - 20;
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('board');
+    });
+
+    it('a road in reach keeps the prompt over a nearer peer', () => {
+        const h = standIn();
+        h.sprite.y = FRIEND.y - 5;
+        Object.assign(h.scene, { nearestExitTarget: () => ({ key: 'exit:west', x: FRIEND.x, y: FRIEND.y + 40 }) });
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('exit:west');
+    });
+
+    it('the peer has the prompt again once the board is out of reach', () => {
+        const h = standIn({ stations: [BOARD] });
+        // 30 px off: past the board's 24, inside the map's 56.
+        h.sprite.y = BOARD.y - 30;
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('peer:friend');
+    });
+
+    it('a click on the board walks up to it, never the card of whoever stands there', () => {
+        const h = standIn({ stations: [BOARD] });
+        // Inside FRIEND's body and 4 px off the board's point.
+        expect(h.call('clickWalkTo', { x: BOARD.x + 2, y: BOARD.y - 4 })).toBe(true);
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('board');
+        // Arrived in reach, it is used as [E] would use it.
+        h.scene.clickWalk.cancel();
+        Object.assign(h.sprite, { x: BOARD.x, y: BOARD.y - 20 });
+        h.call('onClickWalkEnd', { key: 'board', point: { x: BOARD.x, y: BOARD.y } }, 'reached');
+        expect(h.scene.openStation).toHaveBeenCalledWith('board');
+    });
+
+    it('a tap on the board walks up to it as a click does', () => {
+        const h = standIn({ stations: [BOARD] });
+        const handlers = new Map<string, (pointer: unknown) => void>();
+        const canvas = document.createElement('canvas');
+        Object.assign(h.scene, {
+            game: { ...h.scene.game, canvas },
+            input: { on: (event: string, handler: (pointer: unknown) => void) => handlers.set(event, handler), setDefaultCursor: vi.fn() },
+            cameras: { main: { ...h.scene.cameras.main, getWorldPoint: (x: number, y: number) => ({ x, y }) } },
+        });
+        h.call('installClickWalk');
+        handlers.get('pointerdown')!({ wasTouch: true, button: 0, x: BOARD.x, y: BOARD.y - 4, downElement: canvas });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('board');
+    });
+
+    it('a click on the peer clear of the board still opens their card', () => {
+        const h = standIn({ stations: [BOARD] });
+        // Their body, 21 px off the board's point: past its 16 px hit.
+        h.call('clickWalkTo', { x: BOARD.x + 8, y: BOARD.y - 20 });
+        expect(h.card.target()?.peerId).toBe('friend');
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+    });
+
+    it('your own walker on the board does not block it either', () => {
+        const h = standIn({ stations: [BOARD], peers: [] });
+        Object.assign(h.sprite, {
+            x: BOARD.x, y: BOARD.y, visible: true, active: true,
+            getBounds: () => ({ x: h.sprite.x - 16, y: h.sprite.y - 32, width: 32, height: 40 }),
+        });
+        Object.assign(h.scene, { leader: { id: 'leader-1', species: 'Eevee', dexNo: 133 } });
+        h.call('clickWalkTo', { x: BOARD.x, y: BOARD.y - 4 });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('board');
+    });
+
+    it('a peer is hit on their body, not the empty margin of their frame', () => {
+        const h = standIn();
+        // FRIEND's frame is 434..466 wide; 2 px inside its left edge is margin.
+        h.call('clickWalkTo', { x: 436, y: 440 });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(true);
+    });
+});
+
 describe('the card closes', () => {
     it('when their ghost despawns (they left the room, or were muted and hidden)', () => {
         const h = standIn();

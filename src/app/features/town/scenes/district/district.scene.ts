@@ -158,7 +158,7 @@ import { makeWalkUpMarkerLabel, makeWalkUpPromptClickable, WALK_UP_MARKER, WalkU
 import { cropToView, mountLetterboxBackdrop, outdoorFitZoom, paintingViewRect } from '../../../../core/scenes/district-kit/district-letterbox';
 import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
-import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
+import { PeerGhostLayer, drawnGhostBox, inGhostBox, walkerHitBox } from './peer-ghosts';
 import type { DrawnGhost } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
 import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions } from '../../services/player-card/player-card.service';
@@ -2308,8 +2308,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     // ─── the walk-up prompt ───
 
     /**
-     * Walk-up targets on this map — the stations and this visit's
-     * interactables, in one list; nearest within the radius wins.
+     * Walk-up targets on this map: the stations, this visit's interactables
+     * and the peers' ghosts, in one list. `updatePrompt` offers the nearest
+     * world target in reach, and a peer only when none is.
      */
     protected promptTargets(): DistrictPromptTarget[] {
         return [
@@ -2354,14 +2355,18 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // always yielded to it would never say where it goes (seen live on
         // the Forest camp, 2026-11-13). The last steps INTO a road are always
         // nearer the road than anything beside it.
-        const targets = this.promptTargets();
+        //
+        // The map comes before the players on it: a peer has the prompt only
+        // when no station, townsfolk, sign or road is in reach. Someone
+        // standing on the bulletin board is nearer than the board's point,
+        // and by nearest alone they made it unusable (owner 2026-12-02).
+        const world: DistrictPromptTarget[] = [];
+        const peers: DistrictPromptTarget[] = [];
+        for (const target of this.promptTargets()) (peerIdOfPromptKey(target.key) === null ? world : peers).push(target);
         const exit = this.nearestExitTarget(sprite.x, sprite.y);
-        const nearest = nearestWithin(
-            sprite.x,
-            sprite.y,
-            BALANCE.walkUpPromptRadiusPx,
-            exit ? [...targets, exit] : targets,
-        );
+        if (exit) world.push(exit);
+        const radius = BALANCE.walkUpPromptRadiusPx;
+        const nearest = nearestWithin(sprite.x, sprite.y, radius, world) ?? nearestWithin(sprite.x, sprite.y, radius, peers);
         this.nearestTarget = nearest?.key ?? null;
         // A player card up hides the prompt: it would draw under the card's
         // text (owner 2026-11-20, '[E] Milotic' behind the card). So does a
@@ -2438,17 +2443,27 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected clickWalkTo(at: MapPoint): boolean {
         if (!this.clickWalkAllowed()) return false;
-        // A click on the walker itself opens the player's own card.
-        if (this.ownCardAt(at) && this.openOwnCard('pointer')) return true;
-        // A peer's ghost is never walked to: the click opens their card
-        // where they stand, and the walker stays put.
-        const peerId = this.peerCardAt(at);
-        if (peerId !== null && this.openPeerCard(peerId, 'pointer')) return true;
+        // A keeper, a townsfolk or a sign under the click wins over any
+        // walker drawn across it, the player's own included: someone
+        // standing at the bulletin board must never make it unusable
+        // (owner 2026-12-02). A walker with nothing behind it still opens
+        // their card.
+        const walkUp = this.walkUpClickTargetAt(at);
+        if (!walkUp) {
+            // A click on the walker itself opens the player's own card.
+            if (this.ownCardAt(at) && this.openOwnCard('pointer')) return true;
+            // A peer's ghost is never walked to: the click opens their card
+            // where they stand, and the walker stays put.
+            const peerId = this.peerCardAt(at);
+            if (peerId !== null && this.openPeerCard(peerId, 'pointer')) return true;
+        }
         const ground = this.stageGround();
         const sprite = this.player.sprite;
         if (!ground) return false;
         const from = { x: sprite.x, y: sprite.y };
-        const target = this.clickTargetAt(at);
+        // A road's mouth is ground a body can stand on, so a walker in it
+        // keeps the click; only bare road walks to the road.
+        const target = walkUp ?? this.clickTargetAt(at);
         if (target) {
             this.clickWalk.start(ground, from, target.point, {
                 target,
@@ -2472,15 +2487,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * on its mouth or its marked path, and only when nothing else is.
      */
     protected clickTargetAt(at: MapPoint): ClickWalkTarget | null {
-        // A peer is no walk-up for a click (`peerCardAt` answers for their
-        // body), so a click beside a ghost walks there rather than up to them.
-        const candidates: ClickCandidate[] = this.promptTargets().filter(target => peerIdOfPromptKey(target.key) === null).map(target => ({
-            key: target.key,
-            point: { x: target.x, y: target.y },
-            box: this.walkUpBox(target.key),
-            ...(target.reachPx !== undefined ? { reachPx: target.reachPx } : {}),
-        }));
-        const hit = pickClickTarget(at, candidates);
+        const hit = this.walkUpClickTargetAt(at);
         if (hit || !this.exitPromptsShown()) return hit;
         for (const sign of this.exitSignsHere) {
             if (!inRect(at, sign.trigger) && !inRect(at, sign.path)) continue;
@@ -2491,6 +2498,22 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             };
         }
         return null;
+    }
+
+    /**
+     * The station, townsfolk or sign a click at `at` is on (its drawn box,
+     * or near its point when it has no body), or null. No road and no peer:
+     * a peer is no walk-up for a click (`peerCardAt` answers for their body),
+     * so a click beside a ghost walks there rather than up to them.
+     */
+    private walkUpClickTargetAt(at: MapPoint): ClickWalkTarget | null {
+        const candidates: ClickCandidate[] = this.promptTargets().filter(target => peerIdOfPromptKey(target.key) === null).map(target => ({
+            key: target.key,
+            point: { x: target.x, y: target.y },
+            box: this.walkUpBox(target.key),
+            ...(target.reachPx !== undefined ? { reachPx: target.reachPx } : {}),
+        }));
+        return pickClickTarget(at, candidates);
     }
 
     /** The drawn box of a walk-up's body, when it has a visible one. */
@@ -3011,12 +3034,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return this.peerCardsEnabled();
     }
 
-    /** A click at `at` (world px) is on the walker's drawn body, where the own card opens. */
+    /** A click at `at` (world px) is on the walker's body (`walkerHitBox`), where the own card opens. */
     private ownCardAt(at: MapPoint): boolean {
         const sprite = this.player?.sprite;
         if (!this.ownCardEnabled() || !sprite) return false;
-        const box = drawnGhostBox(sprite);
-        return !!box && at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
+        return inGhostBox(at, walkerHitBox(sprite));
     }
 
     /** How many times this visit's look studio has greeted (`visitLookStudio`), and for which visit. */
@@ -3173,9 +3195,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /**
      * Every drawn ghost as a walk-up, so `[E]` opens their card. They join
-     * the stations and townsfolk in one list (`updatePrompt`), so a keeper
-     * nearer than a peer keeps the prompt, and a peer only has it when
-     * nothing on the map is closer.
+     * the stations and townsfolk in one list, but `updatePrompt` offers a
+     * peer only when no world target (a station, a townsfolk, a sign, a
+     * road) is in reach at all, however near the peer stands.
      */
     private peerPromptTargets(): DistrictPromptTarget[] {
         if (!this.peerCardsEnabled()) return [];
