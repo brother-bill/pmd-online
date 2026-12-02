@@ -346,7 +346,7 @@ interface StarterCard {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                padding: 4px 6px;
+                padding: 5px 6px;
                 text-align: start;
             }
 
