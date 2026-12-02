@@ -16,6 +16,8 @@ const SERVER = {
     preset: /^[a-z0-9][a-z0-9-]{0,23}$/,
     app: /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/,
     pv: /^\d{1,5}(?:\.\d{1,5}){0,3}$/,
+    // Not read by api-time yet (its parser skips it): the pattern its flags use.
+    persist: /^[01]$/,
 } as const;
 
 const DESKTOP: DeviceFacts = {
@@ -28,6 +30,7 @@ const DESKTOP: DeviceFacts = {
     preset: '3d-high',
     appVersion: '2026.11.29+abc1234',
     platformVersion: '15.0.0',
+    persisted: true,
 };
 
 /** The report's keys, as the server reads them. */
@@ -57,6 +60,7 @@ describe('deviceReportHeader', () => {
             preset: '3d-high',
             app: '2026.11.29+abc1234',
             pv: '15.0.0',
+            persist: '1',
         });
         // ASCII on the wire: the renderer's spaces and brackets and the build's `+` are encoded.
         expect(value).toMatch(/^[\x21-\x7E]+$/);
@@ -161,6 +165,18 @@ describe('deviceReportHeader', () => {
             expect(read(deviceReportHeader({ ...DESKTOP, platformVersion: null })).pv).toBeUndefined();
             expect(read(deviceReportHeader({ platformVersion: '' })).pv).toBeUndefined();
             expect(read(deviceReportHeader({ platformVersion: 'Windows 11' })).pv).toBeUndefined();
+        });
+    });
+
+    describe('persist', () => {
+        it('says whether the browser keeps the storage from eviction', () => {
+            expect(read(deviceReportHeader({ persisted: true })).persist).toBe('1');
+            expect(read(deviceReportHeader({ persisted: false })).persist).toBe('0');
+        });
+
+        it('is left out where the browser has no navigator.storage.persisted', () => {
+            expect(read(deviceReportHeader({ ...DESKTOP, persisted: null })).persist).toBeUndefined();
+            expect(read(deviceReportHeader({ viewportWidth: 1280 })).persist).toBeUndefined();
         });
     });
 

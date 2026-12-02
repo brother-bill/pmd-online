@@ -44,7 +44,7 @@ export type EvolutionSceneResult = 'watched' | 'skipped';
 
 /**
  * Both sounds are on the CDN already (checked 2026-11-06): the PMDO dump's
- * evolution start (`sound/battle/EVT_Evolution_Start.ogg`) under the glow,
+ * evolution start (`sound/battle/EVT_Evolution_Start.mp3`) under the glow,
  * and Blue Rescue Team's "Jingle ~ Evolution" (3 s) on the reveal, mixed at
  * the reward jingle's level.
  */

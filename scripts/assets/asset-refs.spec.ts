@@ -71,6 +71,28 @@ test('none of the keys reported missing on 2026-11-28 is named as a live asset a
     assert.ok(readCdnKeyList(paths.keyList).keys.includes('ui/type-icons.png'));
 });
 
+test('every sound the client names is an MP3: the Ogg twins are retired (2026-12-02)', () => {
+    const paths = appPaths(APP);
+    const refs = scanAssetRefs(clientSourceFiles(paths.src), APP, siteRootsOf(paths.publicDir)).refs;
+    // One format, one file a sound. An Ogg named again would be a second
+    // encoding of a sound the CDN already serves as MP3, and Safari on iOS
+    // before 18.4 cannot decode it.
+    assert.deepEqual(refs.filter(ref => /\.ogg$/i.test(ref.key)).map(ref => `${ref.key} (${ref.at})`), []);
+    const keys = new Set(refs.map(ref => ref.key));
+    for (const key of [
+        'sound/menu/Select.mp3',
+        'sound/menu/Confirm.mp3',
+        'sound/menu/Cancel.mp3',
+        'sound/menu/Speak.mp3',
+        'sound/fanfare/Item.mp3',
+        'sound/fanfare/NewArea.mp3',
+        'sound/fanfare/LevelUp.mp3',
+        'feature/personality-quiz/quiz-music.mp3',
+    ]) {
+        assert.ok(keys.has(key), key);
+    }
+});
+
 test('a reference is a path under a known root with an asset extension, nothing else', () => {
     const site = new Set(['maps', 'zone-ambience']);
     assert.equal(classifyPath('feature/world-map/backdrop.png', site), 'cdn');

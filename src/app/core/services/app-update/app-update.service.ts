@@ -3,6 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { SwUpdate } from '@angular/service-worker';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
+import { recordWorkerFailedBuild, workerRetiredFor } from './worker-registration';
 
 /**
  * A lazy chunk that did not load, as each engine words it: Chromium's
@@ -14,6 +15,45 @@ import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-v
 export function isStaleChunkError(error: unknown): boolean {
     const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
     return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(message);
+}
+
+/**
+ * Why the worker was taken away, as the crash report carries it (owner,
+ * 2026-12-02): sent once per build per device, never per reload.
+ */
+export interface WorkerFailureReport {
+    /** `VERSION_INSTALLATION_FAILED` or `UNRECOVERABLE_STATE`. */
+    readonly event: string;
+    /** The worker's own words: the file that failed, its hash, or the quota. */
+    readonly error: string;
+    /** The build it failed on (the served `version.json`, else the booted one). */
+    readonly build: string;
+    /** `navigator.userAgent`'s browser and major version, e.g. `Chrome 131`. */
+    readonly browser: string;
+    /** `full` at `BALANCE.appUpdate.quotaFullShare` of the quota or more. */
+    readonly quota: 'full' | 'ok' | 'unknown';
+    readonly usageBytes: number | null;
+    readonly quotaBytes: number | null;
+    /** A worker controlled the page when this tab booted / when it failed. */
+    readonly controlledAtBoot: boolean;
+    readonly controlledNow: boolean;
+}
+
+/** The browser and its major version out of a user agent string, or `unknown`. */
+export function browserLabel(userAgent: string): string {
+    const engines: readonly [string, RegExp][] = [
+        ['Edge', /Edg(?:e|A|iOS)?\/(\d+)/],
+        ['Opera', /OPR\/(\d+)/],
+        ['Samsung Internet', /SamsungBrowser\/(\d+)/],
+        ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/],
+        ['Chrome', /(?:Chrome|CriOS)\/(\d+)/],
+        ['Safari', /Version\/(\d+).*Safari\//],
+    ];
+    for (const [name, pattern] of engines) {
+        const match = pattern.exec(userAgent);
+        if (match) return `${name} ${match[1]}`;
+    }
+    return 'unknown';
 }
 
 /** How the prompt reloads the page; specs pass their own. */
@@ -39,11 +79,20 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   (`VERSION_INSTALLATION_FAILED`: a file that would not download or did not
  *   match its hash) would otherwise leave the tab on the old build forever,
  *   and `unrecoverable` means the cached build cannot be served whole any
- *   more. Either way the worker is unregistered, so the next load comes from
- *   the network, and the prompt asks for that reload. Nothing here ever
- *   reloads by itself, so a fault that recurs cannot loop: the player
- *   chooses the moment, and is never pulled out of a dungeon by a deploy
- *   (the static page handoff below is the one exception, off the game).
+ *   more. Either way the worker is unregistered and its caches deleted, so
+ *   the next load comes from the network. Nothing here ever reloads by
+ *   itself: the player chooses the moment, and is never pulled out of a
+ *   dungeon by a deploy (the static page handoff below is the one
+ *   exception, off the game).
+ * - **The prompt only when a reload changes something** (owner, 2026-12-02:
+ *   a player already on the newest build was asked to reload on every
+ *   load). A worker that fails in THIS browser fails again after the
+ *   reload, so a dropped worker puts the prompt up only when the server
+ *   serves another build than the one this tab booted, or, once per build,
+ *   when the tab booted from the worker's cache. The build it failed on is
+ *   remembered (`worker-registration.ts`): no worker registers again on
+ *   that build, and one report says why it failed, once per build per
+ *   device. A newer deploy tries the worker once more.
  * - **A static page the worker answered** (#5123): a worker from before
  *   `ngsw-config.json` excluded `/about/`, `/guide/`, `/wiki/<page>/` and the
  *   language trees answers them with the cached game.
@@ -64,6 +113,16 @@ export class AppUpdateService {
     private readonly build = inject(BuildVersionService);
     /** A `chunkFailed` check under way: a burst of failed chunks asks the server once. */
     private checkingChunk: Promise<void> | null = null;
+    /** A worker being taken away; Reload waits for it, so the old worker cannot answer. */
+    private dropping: Promise<void> | null = null;
+    /** The worker already failed on the build this tab booted: no checks, no worker. */
+    private workerRetired = false;
+    /** Whether a worker answered this tab's navigation (read before anything registers). */
+    private readonly controlledAtBoot = !!this.serviceWorkers()?.controller;
+    /** Builds reported from this tab when there is no storage to remember them in. */
+    private readonly reportedHere = new Set<string>();
+    private reportWorkerFailure: ((report: WorkerFailureReport) => void) | null = null;
+    private readonly pendingReports: WorkerFailureReport[] = [];
 
     private readonly ready = signal(false);
     private readonly dismissed = signal(false);
@@ -79,17 +138,20 @@ export class AppUpdateService {
 
         const versions = updates.versionUpdates.subscribe(event => {
             if (event.type === 'VERSION_READY') this.offer();
-            else if (event.type === 'VERSION_INSTALLATION_FAILED') void this.dropWorker();
+            else if (event.type === 'VERSION_INSTALLATION_FAILED') void this.workerFailed(event.type, event.error);
         });
-        const broken = updates.unrecoverable.subscribe(() => void this.dropWorker());
+        const broken = updates.unrecoverable.subscribe(event => void this.workerFailed(event.type, event.reason));
 
-        const check = () => void updates.checkForUpdate().catch(() => undefined);
+        const check = () => {
+            if (!this.workerRetired) void updates.checkForUpdate().catch(() => undefined);
+        };
         const timer = setInterval(check, BALANCE.appUpdate.checkIntervalMs);
         const onVisible = () => {
             if (this.document.visibilityState === 'visible') check();
         };
         this.document.addEventListener('visibilitychange', onVisible);
         check();
+        void this.retireIfFailedHere();
 
         this.destroyRef.onDestroy(() => {
             versions.unsubscribe();
@@ -99,9 +161,33 @@ export class AppUpdateService {
         });
     }
 
-    /** Reload now: the navigation is served the newest build. */
-    reload(): void {
+    /**
+     * Reload now: the navigation is served the newest build. A worker still
+     * being taken away is gone first (unregistered, its caches deleted), so
+     * a press during that cannot be answered from the old worker's cache.
+     */
+    async reload(): Promise<void> {
+        const dropping = this.dropping;
+        if (dropping) {
+            // Bounded: a browser whose unregister never answers still reloads.
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const bound = new Promise<void>(resolve => {
+                timer = setTimeout(resolve, BALANCE.appUpdate.reloadWaitMs);
+            });
+            await Promise.race([dropping.catch(() => undefined), bound]);
+            clearTimeout(timer);
+        }
         this.reloadPage();
+    }
+
+    /**
+     * Where the once-per-build worker failure report goes. `CrashReportService`
+     * calls this (it already depends on this service, so this one cannot
+     * inject it); a failure found before then waits for it.
+     */
+    reportWorkerFailuresTo(report: (failure: WorkerFailureReport) => void): void {
+        this.reportWorkerFailure = report;
+        for (const failure of this.pendingReports.splice(0)) this.report(failure);
     }
 
     /**
@@ -166,15 +252,117 @@ export class AppUpdateService {
         this.ready.set(true);
     }
 
-    /** The cached build can no longer be trusted: take the worker away, then ask for the reload. */
-    private async dropWorker(): Promise<void> {
-        const container = this.document.defaultView?.navigator.serviceWorker;
+    /** One drop at a time: events that arrive while one runs share it. */
+    private workerFailed(event: string, error: string): Promise<void> {
+        if (this.dropping) return this.dropping;
+        const drop = this.dropWorker(event, error).finally(() => {
+            if (this.dropping === drop) this.dropping = null;
+        });
+        this.dropping = drop;
+        return drop;
+    }
+
+    /**
+     * The cached build can no longer be trusted: remember the build it failed
+     * on, say why (once), take the worker and its caches away, and ask for
+     * the reload only when it would bring another build than this tab's.
+     */
+    private async dropWorker(event: string, error: string): Promise<void> {
+        const booted = this.build.version();
+        // Measured before the caches go, which changes the figure.
+        const [served, estimate] = await Promise.all([this.build.servedVersion(), this.storageEstimate()]);
+        const failedOn = served ?? (booted !== DEV_BUILD_VERSION ? booted : null);
+        const record = failedOn === null ? 'unsaved' : recordWorkerFailedBuild(this.storage(), failedOn);
+        if (failedOn !== null && (record === 'recorded' || (record === 'unsaved' && !this.reportedHere.has(failedOn)))) {
+            this.reportedHere.add(failedOn);
+            this.report({
+                event,
+                error,
+                build: failedOn,
+                browser: browserLabel(this.document.defaultView?.navigator.userAgent ?? ''),
+                ...estimate,
+                controlledAtBoot: this.controlledAtBoot,
+                controlledNow: !!this.serviceWorkers()?.controller,
+            });
+        }
+        await this.removeWorker();
+        // Gone for the rest of this tab: a check would wait on a worker forever.
+        this.workerRetired = true;
+
+        // A reload changes something when the server has another build than
+        // the one this tab booted, or when the tab came from the worker's
+        // cache (once per build: a worker that keeps answering after it was
+        // unregistered must not bring the prompt back on every load). The
+        // same build from the network, or a server that cannot say, is the
+        // loop the owner saw: no prompt, the worker is simply gone.
+        const newerServed = served !== null && booted !== DEV_BUILD_VERSION && served !== booted;
+        const fromCache = served !== null && this.controlledAtBoot && record === 'recorded';
+        if (newerServed || fromCache) this.offer();
+    }
+
+    /**
+     * The build this tab booted is one this device's worker already failed
+     * on: none was registered (`workerRegistrationGate`), and any left from
+     * before is taken away now, quietly, with no more update checks.
+     */
+    private async retireIfFailedHere(): Promise<void> {
+        await this.build.load();
+        if (!workerRetiredFor(this.storage(), this.build.version())) return;
+        this.workerRetired = true;
+        await this.removeWorker();
+    }
+
+    /** Unregister every worker of this origin and delete the caches it kept (`ngsw:` names). */
+    private async removeWorker(): Promise<void> {
         try {
-            const registrations = (await container?.getRegistrations()) ?? [];
+            const registrations = (await this.serviceWorkers()?.getRegistrations()) ?? [];
             await Promise.all(registrations.map(registration => registration.unregister()));
         } catch {
-            /* nothing more to do here: the prompt still offers the reload */
+            /* nothing more to do here: the next load still asks the network first */
         }
-        this.offer();
+        try {
+            const caches = this.document.defaultView?.caches;
+            if (!caches) return;
+            const names = await caches.keys();
+            await Promise.all(names.filter(name => name.startsWith('ngsw:')).map(name => caches.delete(name)));
+        } catch {
+            /* cache storage refused: the unregistered worker no longer answers anyway */
+        }
+    }
+
+    private async storageEstimate(): Promise<Pick<WorkerFailureReport, 'quota' | 'usageBytes' | 'quotaBytes'>> {
+        try {
+            const estimate = await this.document.defaultView?.navigator.storage?.estimate();
+            const usage = estimate?.usage ?? null;
+            const quota = estimate?.quota ?? null;
+            if (usage === null || quota === null || quota <= 0) return { quota: 'unknown', usageBytes: usage, quotaBytes: quota };
+            return { quota: usage / quota >= BALANCE.appUpdate.quotaFullShare ? 'full' : 'ok', usageBytes: usage, quotaBytes: quota };
+        } catch {
+            return { quota: 'unknown', usageBytes: null, quotaBytes: null };
+        }
+    }
+
+    private report(failure: WorkerFailureReport): void {
+        if (!this.reportWorkerFailure) {
+            this.pendingReports.push(failure);
+            return;
+        }
+        try {
+            this.reportWorkerFailure(failure);
+        } catch {
+            /* a report that cannot be sent never stops the worker being taken away */
+        }
+    }
+
+    private serviceWorkers(): ServiceWorkerContainer | undefined {
+        return this.document.defaultView?.navigator.serviceWorker;
+    }
+
+    private storage(): Storage | null {
+        try {
+            return this.document.defaultView?.localStorage ?? null;
+        } catch {
+            return null;
+        }
     }
 }

@@ -324,6 +324,8 @@ import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
+import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
+import { getItemDef } from '../../../../shared/config/item-registry';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,
@@ -406,6 +408,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
     private readonly rescueThanks = inject(RescueThanksService);
+    private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly battleSfx = inject(BattleSfxService);
@@ -3874,6 +3877,7 @@ export class HubWorldScene extends DistrictScene {
                 shopHostile: state.shopHostile,
                 shopTheftValue: state.shopTheftValue,
                 lootedTiles: state.lootedTiles,
+                trapUses: state.trapUses,
             });
         }
         await this.changeScene();
@@ -4203,6 +4207,10 @@ export class HubWorldScene extends DistrictScene {
         const alive = () => this.hubVisitId === visit && this.auth.accountVersion === account && this.scene.isActive();
         await this.awaitRejoinFollow();
         if (this.run.isActive() || !alive()) return;
+        // An SOS offer a closed tab left between its writes is finished
+        // before anything here resumes or settles its run.
+        await this.rescueOffers.reconcile(() => this.auth.accountVersion === account);
+        if (!alive()) return;
         for (;;) {
             const states = await this.db.listRunStates();
             if (!alive()) return;
@@ -4225,7 +4233,7 @@ export class HubWorldScene extends DistrictScene {
                     if (rescueStatus === 'expired') continue; // penalty applied
                     const job = mine.find(job => job.id === state.rescueJobId);
                     rows.push({ state, rescueStatus, mayWithdraw: job?.postedByMe !== false,
-                        rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt } });
+                        rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt, createdAt: job.createdAt } });
                 } else {
                     rows.push({ state });
                 }
@@ -4251,7 +4259,13 @@ export class HubWorldScene extends DistrictScene {
                 const answered = rows.find(row => row.state === result.state);
                 if (answered?.rescueStatus === 'rescued' && result.state.rescueJobId != null) {
                     try {
-                        await this.rescueThanks.offer(result.state.rescueJobId, answered.rescueJob?.claimedByName ?? null);
+                        // The SOS offer already went to the rescuer with the
+                        // rescue; the picker says so and offers one more gift.
+                        await this.rescueThanks.offer(
+                            result.state.rescueJobId,
+                            answered.rescueJob?.claimedByName ?? null,
+                            result.state.rescueRewardItem ?? null,
+                        );
                     } catch (error) {
                         this.crashReports.reportRejection('hub/rescue-thanks-offer')(error);
                     }
@@ -4360,11 +4374,17 @@ export class HubWorldScene extends DistrictScene {
         const account = this.auth.accountVersion;
         if (!(await this.settleCollapse(state))) return 'waiting';
         if (this.hubVisitId !== visit || this.auth.accountVersion !== account || !this.scene.isActive()) return 'expired';
+        // Withdrawn (here or on another device) is not "expired", and an
+        // offered item that came back says where it went.
+        const withdrawn = job?.status === 'cancelled';
+        const say = (key: string, params?: Record<string, string>) => this.storyText(key, params);
+        const offered = state.rescueRewardItem ? getItemDef(state.rescueRewardItem)?.name ?? state.rescueRewardItem : null;
         await this.dialogService.confirm({
-            title: 'No rescue came…',
-            body: 'The SOS expired. Your team was carried home — the collapse penalty applies.',
-            confirmLabel: 'OK',
-            cancelLabel: 'Close',
+            title: say(withdrawn ? 'story.rescue.ended.withdrawn-title' : 'story.rescue.ended.expired-title'),
+            body: say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body') +
+                (offered ? ` ${say('story.rescue.ended.offer-back', { item: offered })}` : ''),
+            confirmLabel: say('story.rescue.ended.ok'),
+            cancelLabel: say('story.rescue.ended.close'),
         });
         return 'expired';
     }
@@ -4384,6 +4404,7 @@ export class HubWorldScene extends DistrictScene {
             shopTheftValue: state.shopTheftValue,
             pitParty: state.pitParty,
             lootedTiles: state.lootedTiles,
+            trapUses: state.trapUses,
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
@@ -4445,6 +4466,7 @@ export class HubWorldScene extends DistrictScene {
             shopHostile: state.shopHostile,
             shopTheftValue: state.shopTheftValue,
             lootedTiles: state.lootedTiles,
+            trapUses: state.trapUses,
             restedBellyBonus: state.restedBellyBonus,
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
         });

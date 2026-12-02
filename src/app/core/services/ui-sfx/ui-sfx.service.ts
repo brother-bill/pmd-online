@@ -4,7 +4,6 @@ import { AssetService } from '../asset.service';
 import { SceneService } from '../scene/scene.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { UI_SFX_ASSETS } from '../../../shared/config/ui-sfx.config';
-import { pickPlayableSource, type AudioSupport } from '../../../shared/lib/audio/playable-source';
 
 /** The slice of a Phaser scene a UI blip touches (keeps the guard testable). */
 export type UiSfxScene = Pick<Phaser.Scene, 'sound' | 'cache'>;
@@ -17,19 +16,6 @@ interface DecodingSoundManager {
 function decoderOf(sound: unknown): DecodingSoundManager | null {
     const context = (sound as Partial<DecodingSoundManager> | null)?.context;
     return typeof context?.decodeAudioData === 'function' ? (sound as DecodingSoundManager) : null;
-}
-
-/**
- * The device's audio flags, read where Phaser's loader reads them
- * (`game.device.audio`), so the late load fetches the same source the boot
- * would have. A manager with no game (a spec's stand-in) is taken to play
- * the first source, which is what the late load fetched before there were
- * two.
- */
-function supportOf(sound: unknown): AudioSupport | null {
-    const game = (sound as { game?: { device?: { audio?: unknown } } } | null)?.game;
-    const audio = game?.device?.audio;
-    return audio && typeof audio === 'object' ? (audio as AudioSupport) : null;
 }
 
 function isUiSfxAsset(key: string): key is keyof typeof UI_SFX_ASSETS {
@@ -103,13 +89,6 @@ export class UiSfxService {
         // hand a fetched file to, and its no-audio manager plays nothing.
         const decoder = decoderOf(scene.sound);
         if (!decoder) return;
-        const sources = UI_SFX_ASSETS[key];
-        const support = supportOf(scene.sound);
-        // The source Phaser would pick, never one the device cannot decode:
-        // an Ogg fetched on an iPhone before iOS 18.4 is a download that
-        // `decodeAudioData` then rejects, three times a key.
-        const path = support ? pickPlayableSource(sources, support) : sources[0];
-        if (!path) return;
         const tried = this.attempts.get(key) ?? 0;
         if (tried >= BALANCE.uiSfxLateLoad.attempts) return;
         this.attempts.set(key, tried + 1);
@@ -119,7 +98,7 @@ export class UiSfxService {
         // the scene was loading, for the whole timeout. The cache is the
         // game's, so the key is there for every scene once it decodes.
         const cache = scene.cache.audio;
-        void this.fetchAndDecode(decoder, path)
+        void this.fetchAndDecode(decoder, UI_SFX_ASSETS[key])
             .then(buffer => {
                 if (!cache.exists(key)) cache.add(key, buffer);
             })

@@ -13,10 +13,13 @@ import { WikiPlantingGuideButtonComponent } from './planting-guide-button/planti
 import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
 import { OnlineUnavailableComponent } from '../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../shared/lib/http/online-features';
+import { DamageCalculatorComponent } from './damage-calculator/damage-calculator.component';
+import { fragmentSectionId } from './damage-calculator/calculator-link';
 
 @Component({
     selector: 'app-wiki',
     imports: [
+        DamageCalculatorComponent,
         NgTemplateOutlet,
         OnlineUnavailableComponent,
         PlantingTimelapseComponent,
@@ -53,8 +56,12 @@ export class WikiComponent implements OnInit {
             ?? this.element.nativeElement;
     }
 
-    /** Focus names the destination; only the reader's declared owner scrolls. */
-    private scrollTo(id: string): void {
+    /**
+     * Focus names the destination; only the reader's declared owner scrolls.
+     * A calculator link (`damage-calculator?a=…`) names its section.
+     */
+    private scrollTo(fragment: string): void {
+        const id = fragmentSectionId(fragment);
         const host = this.element.nativeElement;
         const target = [...host.querySelectorAll<HTMLElement>('[id]')].find(node => node.id === id)
             ?? host.querySelector<HTMLElement>('#wiki-title');

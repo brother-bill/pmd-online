@@ -11,6 +11,8 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne } from './terrain-traversal';
 import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
+import { enemySpringsTrap } from '../../../../shared/config/trap-rules';
+import { isEnemy } from './entity-queries';
 import { indefiniteItem, indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { who } from './log-ref';
 
@@ -290,11 +292,16 @@ export class TileInteractionHandler {
      *    consumed, and it fires for whoever stands on it, every time;
      *  - anything airborne floats over ground traps (and notices them);
      *  - Trap Seer and Trap Avoider reveal instead of trigger;
-     *  - Trap Buster gets its roll to smash the trap before it fires — and
-     *    smashing is the ONLY thing that takes a trap off the floor.
+     *  - Trap Buster gets its roll to smash the trap before it fires;
+     *  - a WILD Pokémon does not spring the traps that call more of them
+     *    (Summon, Pokémon, Trigger: `enemySpringsTrap`, owner 2026-12-02).
+     *    Only the player's side does, as in the original games.
      *
      * Springing a trap does not use it up: a revealed trap is one you can
      * see and walk around, not one that has stopped working (2026-09-22).
+     * The one exception is a trap with a use limit (the Summon Trap,
+     * `BALANCE.trapSummonUses`), which the engine counts and takes off the
+     * floor once the spring has resolved (`TurnEngine.resolveTrap`).
      *
      * Every roll here comes from the seeded gameplay stream, so an enemy
      * tripping a trap replays identically on every peer (doc 10 §2).
@@ -313,6 +320,14 @@ export class TileInteractionHandler {
             // built, and a second create would orphan the first.
             return { type: 'trap', trapType: trap.trapType };
         }
+
+        // A wild Pokémon walks straight over the traps that call more wild
+        // Pokémon, as if the plate were not there: no reveal, no log line,
+        // no roll and no use spent. Before this an enemy pacing a corridor
+        // out of sight sprang a Summon Trap on every pass and kept the floor
+        // at its enemy cap (owner 2026-12-02; `summon-trap.spec.ts`
+        // has the numbers).
+        if (isEnemy(entity) && !enemySpringsTrap(trap.trapType)) return { type: 'none' };
 
         // Already seen — but NOT already spent. A trap stays armed until
         // something disarms it: stepping back onto one springs it again, for

@@ -4177,6 +4177,9 @@ export class TurnEngine implements TurnEngineContext {
             status: result.status,
             boosts: result.boosts,
         });
+        // After the report, before the board effects: a Summon Trap's last
+        // spring says it is spent, then the Pokémon it called arrive.
+        this.spendTrapUse(pos);
 
         // Trip trap: the knocked-out stack lands on the floor. Nothing
         // consumed `droppedItemKey` before 2026-07-27, so the item was
@@ -4194,6 +4197,31 @@ export class TurnEngine implements TurnEngineContext {
 
         this.store.syncEntities(this.snapshotEntities());
         return false;
+    }
+
+    /**
+     * Count this spring against the trap's use limit, and take a spent trap
+     * off the floor (owner 2026-12-02: a Summon Trap "only works 1 or twice
+     * and that's it", `BALANCE.trapSummonUses`).
+     *
+     * The tile's OWN trap is what is counted, so a Random Trap that fired a
+     * summon stays a Random Trap with nothing spent. A trap without a limit
+     * is not counted at all (`DungeonStateManager.useTrap` answers null).
+     *
+     * In a party this is the stepper's own count. The spring is already on
+     * its way to the host as a `trapSprung` report, the floor reducer counts
+     * the same spring to the same limit (`FloorTrapState.uses`), and every
+     * other client takes the trap off its floor from that ledger, so no
+     * second report is sent from here.
+     *
+     * (`?.` on the state's own method: spec harnesses hand this engine a
+     * partial dungeon state, the same tolerance the shop reads keep.)
+     */
+    private spendTrapUse(pos: GridPosition): void {
+        const used = this.dungeonState.useTrap?.(pos.x, pos.y);
+        if (!used?.spent) return;
+        this.addMessage('dungeon.log.trap.spent', { trap: trapDisplayName(used.trapType) });
+        EventBus.emit(AppEvents.TRAP_SPENT, { x: pos.x, y: pos.y, trapType: used.trapType });
     }
 
     /**
@@ -4336,6 +4364,15 @@ export class TurnEngine implements TurnEngineContext {
      * (the item "turns into" the Pokémon); otherwise they crowd in around the
      * victim. Host-only, and announced like a reinforcement so a party's
      * puppets receive the same mobs (doc 10 §2).
+     *
+     * Two bounds, both pinned in `summon-trap.spec.ts`:
+     *  - the floor's enemy cap (`BALANCE.maxEnemiesAfterReinforcements`)
+     *    holds for a summon exactly as it does for a reinforcement, so a
+     *    trap sprung on a full floor calls nothing ("nothing appeared");
+     *  - nothing is summoned ONTO a trap: not the tile that just sprang
+     *    (its stepper may have left it, and a spent trap is no longer in
+     *    the tile state to be seen), and not any other trap in the square.
+     *    The Pokémon Trap's bodies stand where the items were instead.
      */
     private async summonFromTrap(
         pos: GridPosition,
@@ -4377,6 +4414,9 @@ export class TurnEngine implements TurnEngineContext {
                 target.radius,
                 this.enemies.length,
                 this.spawnerOptions,
+                target.item
+                    ? undefined
+                    : tile => (tile.x === pos.x && tile.y === pos.y) || this.hasTrapAt(tile),
             );
             if (!enemy || !this.addEnemy(enemy)) continue;
             spawned++;

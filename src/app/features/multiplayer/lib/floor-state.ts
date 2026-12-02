@@ -5,6 +5,7 @@ import { initialMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
 import { teamsForSeats } from './dojo-ruleset';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
+import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { advanceScene, type FloorSceneState } from './scene-sync';
 
 /**
@@ -113,12 +114,27 @@ export interface ShopDebtEntry {
 export interface FloorTrapState {
     trapType: string;
     /**
-     * Smashed off the floor for good (Trap Buster). A SPRUNG trap never sets
-     * this — it stays armed and fires again for the next thing that steps on
-     * it (2026-09-22) — so this is the one flag that empties a trap tile, and
-     * the one trap fact a teammate can physically walk into.
+     * Off the floor for good: smashed (Trap Buster), or SPENT, a trap with a
+     * use limit having sprung for the last time (`uses`). An ordinary sprung
+     * trap never sets this — it stays armed and fires again for the next
+     * thing that steps on it (2026-09-22) — so this is the one flag that
+     * empties a trap tile, and the one trap fact a teammate can physically
+     * walk into.
      */
     gone?: boolean;
+    /**
+     * Times this trap has sprung, counted only for a trap with a use limit
+     * (`trapUseLimit`: the Summon Trap, `BALANCE.trapSummonUses`, owner
+     * 2026-12-02). Absent on every other trap, and on a ledger written
+     * before the limit existed.
+     *
+     * The count is the FLOOR's. Each client's engine counts its own party's
+     * springs as they happen; this is where they add up in the host's order,
+     * and the reducer sets `gone` on the spring that reaches the limit, so
+     * every peer takes the trap off its floor at the same event and a late
+     * joiner inherits a spent trap as spent.
+     */
+    uses?: number;
 }
 
 /**
@@ -1334,6 +1350,15 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             if (body.reportId <= seen) return next;
             const key = tileKey(body.at);
             const prev = next.traps?.[key];
+            // A trap with a use limit counts this spring, and the one that
+            // reaches the limit spends it (owner 2026-12-02). Counted here,
+            // in the host's order, so two players who each sprang it once
+            // add up to the same total on every peer. A trap already gone
+            // counts nothing more: its last state is its state.
+            const limit = trapUseLimit(body.trapType);
+            const counts = limit !== undefined && body.outcome === 'sprung' && prev?.gone !== true;
+            const uses = counts ? (prev?.uses ?? 0) + 1 : prev?.uses;
+            const spent = limit !== undefined && uses !== undefined && uses >= limit;
             return {
                 ...next,
                 traps: {
@@ -1344,7 +1369,11 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         // the same tile (a stale retry that jumped the
                         // watermark, a Wonder Tile's own scenery) must not
                         // put a destroyed trap back on the floor.
-                        gone: prev?.gone === true || body.outcome === 'smashed' ? true : undefined,
+                        gone:
+                            prev?.gone === true || body.outcome === 'smashed' || spent
+                                ? true
+                                : undefined,
+                        ...(uses !== undefined ? { uses } : {}),
                     },
                 },
                 trapReports: { ...(next.trapReports ?? {}), [body.byPeerId]: body.reportId },
@@ -1765,6 +1794,13 @@ export function floorStateHash(
             for (let i = 0; i < key.length; i++) mix(key.charCodeAt(i));
             for (let i = 0; i < trap.trapType.length; i++) mix(trap.trapType.charCodeAt(i));
             mix(trap.gone === true ? 1 : 0);
+            // The use count, mixed only when a trap HAS one (the same
+            // conditional trick as the ledger itself), so a floor with no
+            // sprung Summon Trap hashes the bytes it always did. Two clients
+            // that disagree on how many uses are left would otherwise look
+            // identical until one of them walked onto a trap the other had
+            // already spent.
+            if (trap.uses !== undefined) mix(0x75736573 ^ trap.uses);
         }
     }
     const reporters = Object.keys(state.trapReports ?? {}).sort();

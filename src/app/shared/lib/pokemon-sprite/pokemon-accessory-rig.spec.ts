@@ -5,7 +5,7 @@ import { ACCESSORIES } from '../../config/accessories.config';
 import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { dungeonActorDepth, dungeonPropDepth } from './dungeon-depth';
 import { PokemonAccessoryRig, accessoryDepth } from './pokemon-accessory-rig';
-import type { OffsetData } from '../sprites/accessory-pose';
+import type { CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
 import { PMDAnimationDriver } from './pmd-animation-driver';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
@@ -38,10 +38,16 @@ function rigScene() {
     });
     let offsets: OffsetData | undefined = walkOffsets;
     const readOffsets = vi.fn(() => offsets);
+    let fit: CosmeticBodyFit | undefined;
+    const readFit = vi.fn(() => fit);
     const mount = (defs = [ACCESSORIES[0]]) => new PokemonAccessoryRig(
-        scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets,
+        scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets, readFit,
     );
-    return { scene, body, events, images, mount, readOffsets, setOffsets: (value: OffsetData | undefined) => { offsets = value; } };
+    return {
+        scene, body, events, images, mount, readOffsets, readFit,
+        setOffsets: (value: OffsetData | undefined) => { offsets = value; },
+        setFit: (value: CosmeticBodyFit | undefined) => { fit = value; },
+    };
 }
 
 function makeImage() {
@@ -87,11 +93,26 @@ describe('PokemonAccessoryRig', () => {
         f.body.frame = { name: 'Walk-Anim_004_001.png' };
         f.events.emit('postupdate');
         expect(f.images[0].setPosition).toHaveBeenLastCalledWith(98, 174);
-        expect(f.images[0].setDepth).toHaveBeenLastCalledWith(accessoryDepth(10, 'behind'));
+        // A hat sits over the head facing away too (the placement audit, 2026-12-02).
+        expect(f.images[0].setDepth).toHaveBeenLastCalledWith(accessoryDepth(10, 'front'));
         f.body.y = 210;
         f.events.emit('postupdate');
         expect(f.images[0].setPosition).toHaveBeenLastCalledWith(98, 184);
         expect(f.readOffsets).toHaveBeenLastCalledWith('Walk', 'Walk_Anim_0025_0000');
+    });
+
+    it('re-seats a worn piece the frame the body\'s measured seats arrive, and reads them by texture', () => {
+        const f = rigScene();
+        f.mount();
+        // Default seat: head (15,14), straw hat (0,-5) → (98, 178) as above.
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(98, 178);
+        // The table lands: the hat's slot seat facing down is 10px over the dot, 1px right.
+        const hat = Array.from({ length: 8 }, () => ({ x: 1, y: -10 }));
+        f.setFit({ hat });
+        f.events.emit('postupdate');
+        // Its own offset is kept: -5 is 2 under the default seat's -7, so it lands at -10 + 2 = -8.
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(100, 172);
+        expect(f.readFit).toHaveBeenLastCalledWith('Walk_Anim_0025_0000');
     });
 
     it('hides missing data, recovers when it arrives, and respects visibility', () => {
