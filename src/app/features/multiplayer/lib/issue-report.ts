@@ -25,6 +25,16 @@ import {
     type RelaySocketState,
 } from './connection-diagnostics';
 import type { MpLogEntry, MpLogRoom } from '../../../shared/lib/net/mp-event-log';
+import {
+    LINK_DEGRADED_KINDS,
+    MESSAGE_KINDS,
+    OTHER_MESSAGE_KIND,
+    type LinkDegradedKind,
+    type LinkHealthFacts,
+    type LinkPingStats,
+    type MessageRate,
+} from './link-health';
+import { parseReportTag } from './party-report-tag';
 
 /** What the event log knows, as `MpEventLogService.summary()` reports it. */
 export interface IssueReportLogFacts {
@@ -40,6 +50,8 @@ export interface IssueReportLogFacts {
     recoveries: number;
     /** The connectivity line (doc 52 §4). Absent reads as nothing known. */
     connectivity?: IssueReportConnectivity;
+    /** Link health (`MpLogSummary.health`). Absent reads as nothing known. */
+    health?: LinkHealthFacts;
 }
 
 /**
@@ -49,6 +61,8 @@ export interface IssueReportLogFacts {
  */
 export interface IssueReportConnectivity {
     routes: { peer: string; route: IceRoute }[];
+    /** How each relayed link reached its TURN server, by the same key as `routes`. */
+    relayProtocols?: { peer: string; protocol: RelayProtocol }[];
     localCandidates: CandidateType[];
     turn: boolean | null;
     rejoin: string | null;
@@ -76,7 +90,44 @@ export interface IssueReportInput {
     attempts?: readonly JoinAttemptDiagnostics[];
     /** `FloorSyncService.intentDeliveryStats()`; ignored off a floor. */
     intentDelivery?: IssueReportIntentDelivery | null;
+    /** The co-op turn clock now (`IssueSummaryService`); ignored off a floor. */
+    turnClock?: IssueReportTurnClock | null;
 }
+
+/**
+ * The co-op turn clock (doc 51 §1): the floor's round, how many players it
+ * is waiting on, and how long the longest of them has been waited for.
+ */
+export interface IssueReportTurnClock {
+    round: number;
+    waitingOn: number;
+    waitedMs: number;
+}
+
+type RelayProtocol = 'udp' | 'tcp' | 'tls';
+
+/**
+ * Link health (owner 2026-12-02), copied out of the event log's facts:
+ * messages per second by kind over the last 30 s, each data channel's send
+ * buffer, link drops by cause, rejoin statuses and their history, and the
+ * degraded kinds (`LinkHealthMonitor`). Numbers and closed words only.
+ */
+export interface IssueReportHealth {
+    rates: MessageRate[];
+    buffered: { peer: string; currentBytes: number | null; maxBytes: number }[];
+    drops: Record<LinkDropCauseKey, number>;
+    rejoins: Record<RejoinCountKey, number>;
+    /** Session milliseconds of each rejoin status change, oldest first. */
+    rejoinHistory: { t: number; state: string }[];
+    degraded: { tripped: LinkDegradedKind[]; active: LinkDegradedKind[] };
+}
+
+type LinkDropCauseKey = 'graceful' | 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled';
+type RejoinCountKey = 'rejoining' | 'rejoined' | 'empty' | 'offline' | 'full';
+const DROP_CAUSE_KEYS: readonly LinkDropCauseKey[] = ['graceful', 'ice-disconnected', 'ice-failed', 'unbound', 'stalled'];
+const REJOIN_COUNT_KEYS: readonly RejoinCountKey[] = ['rejoining', 'rejoined', 'empty', 'offline', 'full'];
+/** How many kinds a report lists: the busiest first. */
+const RATE_KINDS_CAP = 40;
 
 /**
  * Upstream delivery health on this floor (`FloorSyncService.
@@ -103,10 +154,20 @@ export interface IssueReportLink {
     jitterMs: number | null;
     /** The ICE route kind; null for the Zosma relay, which is not a peer link. */
     route: IceRoute | null;
+    /** How a relayed link reaches its TURN server; null when not relayed or unread. */
+    relayProtocol: RelayProtocol | null;
+    /** The game ping over the whole session (`samples`, `medianMs` above are the last twelve). */
+    session: LinkPingStats | null;
 }
 
 export interface IssueReportSummary {
     build: string;
+    /**
+     * The party's random report tag (`party-report-tag.ts`): the same on
+     * every member's report of one party, so two can be matched. Null when
+     * this device never held one.
+     */
+    reportTag: string | null;
     party: { active: boolean; size: number };
     inWorld: boolean;
     location: PresenceLocation | 'unknown';
@@ -121,6 +182,9 @@ export interface IssueReportSummary {
     connectivity: IssueReportConnectivity;
     /** Upstream intent delivery; null off a floor. */
     intentDelivery: IssueReportIntentDelivery | null;
+    /** The co-op turn clock; null off a floor. */
+    turnClock: IssueReportTurnClock | null;
+    health: IssueReportHealth;
     /** `exportJoinAttempts`: the same snapshot Party Status copies, minus anything identifying. */
     attempts: IssueReportAttempt[];
     log: {
@@ -200,6 +264,11 @@ export interface IssueReportAttempt {
     turn: JoinAttemptDiagnostics['turn'];
     connectedPeers: number;
     failure: RecordedJoinFailure | null;
+    /**
+     * Time in signaling: the attempt's start to the first connection that
+     * began pairing (an offer answered). Null when none did.
+     */
+    signalingMs: number | null;
     /** False when this browser could not be watched at all — then no connection list means nothing. */
     observerAvailable: boolean;
     connections: IssueReportAttemptConnection[];
@@ -222,11 +291,17 @@ const count = (value: unknown): number =>
 const measure = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
 
+const RELAY_PROTOCOLS: readonly RelayProtocol[] = ['udp', 'tcp', 'tls'];
+
 const connectivity = (facts: IssueReportConnectivity | undefined): IssueReportConnectivity => ({
     routes: (facts?.routes ?? []).map(link => ({
         peer: LINK_ALIAS.test(link.peer) ? link.peer : '[peer]',
         route: ROUTES.includes(link.route) ? link.route : 'unknown',
     })),
+    relayProtocols: (Array.isArray(facts?.relayProtocols) ? facts.relayProtocols : []).flatMap(link => {
+        const protocol = oneOfOr(link?.protocol, RELAY_PROTOCOLS, null);
+        return protocol ? [{ peer: LINK_ALIAS.test(link.peer) ? link.peer : '[peer]', protocol }] : [];
+    }),
     localCandidates: CANDIDATE_TYPES.filter(type => facts?.localCandidates?.includes(type)),
     turn: typeof facts?.turn === 'boolean' ? facts.turn : null,
     rejoin: typeof facts?.rejoin === 'string' && REJOIN_OUTCOME.test(facts.rejoin) ? facts.rejoin : null,
@@ -377,11 +452,65 @@ export function exportJoinAttempts(attempts: readonly JoinAttemptDiagnostics[] |
             turn: oneOfOr(attempt.turn, TURN_OUTCOMES, null),
             connectedPeers: count(attempt.connectedPeers),
             failure: oneOfOr(attempt.failure, FAILURES, null),
+            signalingMs: signalingMs(attempt),
             observerAvailable: attempt.observerAvailable === true,
             connections: (Array.isArray(attempt.connections) ? attempt.connections : [])
                 .slice(0, BALANCE.mpDiagnosticConnectionCap)
                 .map((connection: LooseConnection) => exportConnection(connection, attempt.startedAt)),
         }));
+}
+
+/** The attempt's start to its first connection's pairing start; null when none paired. */
+function signalingMs(attempt: JoinAttemptDiagnostics): number | null {
+    const start = measure(attempt.startedAt);
+    if (start === null) return null;
+    let first: number | null = null;
+    for (const connection of Array.isArray(attempt.connections) ? attempt.connections : []) {
+        const at = measure(connection?.pairingStartedAt);
+        if (at !== null && (first === null || at < first)) first = at;
+    }
+    return first === null ? null : Math.max(0, first - start);
+}
+
+const pingStats = (stats: Partial<LinkPingStats> | undefined): LinkPingStats | null =>
+    stats && count(stats.samples) > 0
+        ? { samples: count(stats.samples), minMs: measure(stats.minMs), medianMs: measure(stats.medianMs), maxMs: measure(stats.maxMs) }
+        : null;
+
+/** Messages per second: a non-negative number to two places. */
+const rate = (value: unknown): number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : 0;
+
+const turnClock = (clock: IssueReportTurnClock | null | undefined): IssueReportTurnClock | null =>
+    clock ? { round: count(clock.round), waitingOn: count(clock.waitingOn), waitedMs: count(clock.waitedMs) } : null;
+
+/** The link health facts, copied out of an allow-list (`IssueReportHealth`). */
+function health(facts: Partial<LinkHealthFacts> | undefined): IssueReportHealth {
+    const drops = (facts?.drops ?? {}) as Record<string, unknown>;
+    const rejoins = (facts?.rejoins ?? {}) as Record<string, unknown>;
+    const kinds = (value: unknown): LinkDegradedKind[] =>
+        LINK_DEGRADED_KINDS.filter(kind => Array.isArray(value) && value.includes(kind));
+    return {
+        rates: (Array.isArray(facts?.rates) ? facts.rates : [])
+            .filter(entry =>
+                (entry?.room === 'party' || entry?.room === 'world') &&
+                (MESSAGE_KINDS.includes(entry.kind) || entry.kind === OTHER_MESSAGE_KIND))
+            .slice(0, RATE_KINDS_CAP)
+            .map(entry => ({ room: entry.room, kind: entry.kind, sendPerS: rate(entry.sendPerS), recvPerS: rate(entry.recvPerS) })),
+        buffered: (Array.isArray(facts?.buffered) ? facts.buffered : [])
+            .slice(0, BALANCE.mpDiagnosticConnectionCap)
+            .map(link => ({ peer: safeAlias(String(link?.peer)), currentBytes: measure(link?.currentBytes), maxBytes: count(link?.maxBytes) })),
+        drops: Object.fromEntries(DROP_CAUSE_KEYS.map(cause => [cause, count(drops[cause])])) as Record<LinkDropCauseKey, number>,
+        rejoins: Object.fromEntries(REJOIN_COUNT_KEYS.map(status => [status, count(rejoins[status])])) as Record<RejoinCountKey, number>,
+        rejoinHistory: (Array.isArray(facts?.rejoinHistory) ? facts.rejoinHistory : [])
+            .slice(-BALANCE.partyLinkHealth.rejoinHistoryCap)
+            .flatMap(step =>
+                typeof step?.state === 'string' && (step.state === 'idle' || REJOIN_OUTCOME.test(step.state))
+                    ? [{ t: count(step.t), state: step.state }]
+                    : [],
+            ),
+        degraded: { tripped: kinds(facts?.degraded?.tripped), active: kinds(facts?.degraded?.active) },
+    };
 }
 
 /** Party Status's "Copy diagnostics": the exported attempts and nothing else. */
@@ -392,9 +521,17 @@ export function formatAttemptExport(attempts: readonly IssueReportAttempt[]): st
 export function buildIssueReportSummary(input: IssueReportInput): IssueReportSummary {
     const onFloor = input.location === 'dungeon' && input.floor >= 1;
     const routes = new Map<string, IceRoute>();
+    const relayProtocols = new Map<string, RelayProtocol>();
     for (const peer of input.diagnostics?.peers ?? []) {
         const route = ROUTES.includes(peer.route) ? peer.route : 'unknown';
-        routes.set(safeAlias(input.alias(peer.peerId)), route);
+        const alias = safeAlias(input.alias(peer.peerId));
+        routes.set(alias, route);
+        const protocol = route === 'relayed' ? oneOfOr(peer.relayProtocol, RELAY_PROTOCOLS, null) : null;
+        if (protocol) relayProtocols.set(alias, protocol);
+    }
+    const sessionPings = new Map<string, LinkPingStats | null>();
+    for (const ping of Array.isArray(input.log.health?.pings) ? input.log.health.pings : []) {
+        if (ROOMS.includes(ping?.room)) sessionPings.set(`${ping.room}:${safeAlias(String(ping.peer))}`, pingStats(ping));
     }
 
     const links: IssueReportLink[] = input.log.rtt
@@ -410,16 +547,22 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
                 medianMs: measure(link.medianMs),
                 jitterMs: measure(link.jitterMs),
                 route,
+                relayProtocol: link.room === 'party' ? (relayProtocols.get(peer) ?? null) : null,
+                session: sessionPings.get(`${link.room}:${peer}`) ?? null,
             };
         });
     // A teammate whose route is known but who has not answered a ping yet.
     for (const [peer, route] of routes) {
-        links.push({ room: 'party', peer, samples: null, medianMs: null, jitterMs: null, route });
+        links.push({
+            room: 'party', peer, samples: null, medianMs: null, jitterMs: null, route,
+            relayProtocol: relayProtocols.get(peer) ?? null, session: null,
+        });
     }
 
     const host = input.log.host;
     return {
         build: input.build,
+        reportTag: parseReportTag(input.log.health?.reportTag),
         party: { active: input.inParty, size: input.inParty ? count(input.connectedPeers) + 1 : 1 },
         inWorld: input.inWorld,
         location: PRESENCE_LOCATIONS.includes(input.location) ? input.location : 'unknown',
@@ -431,6 +574,8 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
         recoveries: count(input.log.recoveries),
         connectivity: connectivity(input.log.connectivity),
         intentDelivery: onFloor ? intentDelivery(input.intentDelivery) : null,
+        turnClock: onFloor ? turnClock(input.turnClock) : null,
+        health: health(input.log.health),
         attempts: exportJoinAttempts(input.attempts),
         log: {
             entries: count(input.log.entries),
@@ -462,6 +607,18 @@ function relayGathered(candidates: readonly CandidateType[]): 'yes' | 'no' | 'un
     return candidates.includes('relay') ? 'yes' : 'no';
 }
 
+/** Worst first: TCP and TLS to the TURN server are a firewall or a VPN in the way. */
+const RELAY_SEVERITY: readonly RelayProtocol[] = ['tcp', 'tls', 'udp'];
+
+/** The worst TURN transport any link used, live or from the connectivity line; `none` with no relayed link. */
+function worstRelayProtocol(summary: IssueReportSummary): RelayProtocol | 'none' {
+    const seen = new Set<RelayProtocol | null>([
+        ...summary.links.map(link => link.relayProtocol),
+        ...(summary.connectivity.relayProtocols ?? []).map(link => link.protocol),
+    ]);
+    return RELAY_SEVERITY.find(protocol => seen.has(protocol)) ?? 'none';
+}
+
 /** Intents the resend loop gave up on, bucketed; `none` off a floor. */
 function giveUpBucket(delivery: IssueReportIntentDelivery | null): 'none' | '0' | '1-2' | '3+' {
     if (!delivery) return 'none';
@@ -488,6 +645,9 @@ export function issueReportTags(summary: IssueReportSummary): Record<string, str
         turn: turn === null ? 'unknown' : turn ? 'yes' : 'no',
         relay_gathered: relayGathered(summary.connectivity.localCandidates),
         'intent.giveups': giveUpBucket(summary.intentDelivery),
+        party_tag: summary.reportTag ?? 'none',
+        relay_protocol: worstRelayProtocol(summary),
+        degraded: summary.health.degraded.tripped.length > 0 ? summary.health.degraded.tripped.join(',') : 'none',
     };
 }
 

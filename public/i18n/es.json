@@ -4609,7 +4609,8 @@
                         "events-heading": "Eventos multijugador recientes (últimos {{count}})",
                         "events-none": "No hay eventos multijugador registrados.",
                         "last-unstuck": "Último uso de Desatascar en este piso: {{detail}}"
-                    }
+                    },
+                    "health-heading": "Estado del enlace (datos para los desarrolladores)"
                 },
                 "conn": {
                     "self": "Este dispositivo",
@@ -4716,6 +4717,13 @@
                         "unavailable": "no disponibles"
                     },
                     "unknown": "desconocido"
+                },
+                "health": {
+                    "tcp": "Retransmitida por TCP: un cortafuegos o una VPN está ralentizando esta conexión.",
+                    "ping": "Ping alto con un compañero: los turnos pueden ir con retraso.",
+                    "buffer": "Los mensajes se están acumulando en esta conexión.",
+                    "rejoins": "Esta conexión se corta y se vuelve a unir una y otra vez.",
+                    "hash": "Tu partida se desincronizó del anfitrión y se está poniendo al día."
                 }
             },
             "follow": {

@@ -138,9 +138,14 @@ const TAG_VALUES: Record<string, RegExp> = {
     turn_in_room: /^(yes|no|unknown)$/,
 };
 
+/** Present only once the party has a report tag (a create mints one; a join hears it). */
+const OPTIONAL_TAGS: Record<string, RegExp> = { party_tag: /^[0-9a-f]{8}$/ };
+
 function expectEnumTags(tags: Record<string, string> | undefined): void {
-    expect(Object.keys(tags ?? {}).sort()).toEqual(Object.keys(TAG_VALUES).sort());
-    for (const [key, value] of Object.entries(tags ?? {})) expect(value).toMatch(TAG_VALUES[key]);
+    const keys = Object.keys(tags ?? {}).filter(key => !(key in OPTIONAL_TAGS));
+    expect(keys.sort()).toEqual(Object.keys(TAG_VALUES).sort());
+    for (const [key, pattern] of Object.entries(OPTIONAL_TAGS)) if (tags?.[key] !== undefined) expect(tags[key]).toMatch(pattern);
+    for (const [key, value] of Object.entries(tags ?? {})) expect(value).toMatch(TAG_VALUES[key] ?? OPTIONAL_TAGS[key]);
 }
 
 /** Let a `getStats` read land. */
@@ -231,7 +236,10 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
                 reason: 'pairing', peers: '0', transport: 'stun-only',
                 stage: 'pairing', local_candidates: 'host:2 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
+                // A create mints the party's report tag (owner 2026-12-02).
+                party_tag: log.reportTag(),
             });
+            expect(log.reportTag()).toMatch(/^[0-9a-f]{8}$/);
         });
 
         it('a join with TURN credentials that DID gather a relay candidate', async () => {

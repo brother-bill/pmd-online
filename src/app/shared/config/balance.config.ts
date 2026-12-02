@@ -681,6 +681,49 @@ export const BALANCE = {
     mpDiagnosticAttemptExportCap: 4,
     mpConnectivityBreadcrumbCap: 64,
     /**
+     * Heartbeat folding in the event log (owner 2026-12-02, ticket 5337's
+     * reports dropped 2,297 and 5,622 entries): consecutive `presence`,
+     * `rttProbe` and `rttReply` entries of one room, direction and peer
+     * become ONE line with a count and a span. A burst ends at a gap longer
+     * than `mpLogBurstGapMs` (a missed heartbeat shows as a break) or once
+     * it spans `mpLogBurstSpanMs`, so the timeline still shows when they ran.
+     */
+    mpLogBurstGapMs: 10_000,
+    mpLogBurstSpanMs: 60_000,
+    /**
+     * Party link health (owner 2026-12-02): the numbers the issue report and
+     * the copied connection report carry beyond the event log, and the one
+     * automatic "Party link degraded" report per kind per session
+     * (`LinkHealthMonitor`). No traffic of its own: every input is a ping,
+     * a send or an event the party already has.
+     *  - `rateWindowMs`: messages per second by kind, over this window.
+     *  - `pingWindowMs` / `pingMedianMs` / `pingMinSamples`: degraded when a
+     *    link's game ping median over the window is above the bound, the
+     *    link has been measured for the whole window, and the window holds
+     *    at least that many samples (a ping is every `partyPingProbeMs`).
+     *  - `bufferedBytes` / `bufferedForMs`: degraded when a data channel's
+     *    `bufferedAmount` stays above the bound that long. Trystero waits
+     *    on backpressure above its own 64 KiB low-water mark.
+     *  - `rejoinCount` / `rejoinWindowMs`: that many rejoins inside the window.
+     *  - `hashHintMs`: how long a state-hash mismatch keeps the Co-op hint up.
+     *  - `reportSampleRate`: the share of first trips that are sent (0..1);
+     *    a trip not sampled is not retried later in the session.
+     *  - `rejoinHistoryCap`: rejoin status changes a report keeps.
+     */
+    partyLinkHealth: {
+        rateWindowMs: 30_000,
+        pingWindowMs: 30_000,
+        pingMedianMs: 300,
+        pingMinSamples: 4,
+        bufferedBytes: 65_536,
+        bufferedForMs: 10_000,
+        rejoinCount: 3,
+        rejoinWindowMs: 300_000,
+        hashHintMs: 60_000,
+        reportSampleRate: 1.0,
+        rejoinHistoryCap: 16,
+    },
+    /**
      * A `join` attempt (never a `create`) that still has no peer this long
      * after it began, while at least one relay socket is open, is reported
      * as the `no-peer` failure: a wrong code, or a host that is gone, raises

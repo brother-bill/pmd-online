@@ -68,6 +68,8 @@ export interface PeerConnectionReport {
     detail: string;
     /** `ice-route` only: the route, for the summary. */
     route?: IceRoute;
+    /** `ice-route` only: how a relayed link reaches its TURN server. */
+    relayProtocol?: PeerLinkStats['relayProtocol'];
 }
 
 export interface PeerConnectionSink {
@@ -79,6 +81,11 @@ export interface PeerConnectionSink {
     gathered(counts: CandidateCounts): void;
     /** One entry for a connection that has started pairing. */
     report(pc: RTCPeerConnection, report: PeerConnectionReport): void;
+    /**
+     * The connection's data channel, made or received: watched or not, so
+     * its `bufferedAmount` can be read for a report. Nothing else on it is.
+     */
+    dataChannel?(pc: RTCPeerConnection, channel: RTCDataChannel): void;
 }
 
 export const emptyCandidateCounts = (): CandidateCounts => ({ host: 0, srflx: 0, prflx: 0, relay: 0 });
@@ -153,6 +160,19 @@ export function observePeerConnections(
         constructor(configuration?: RTCConfiguration) {
             super(configuration);
             this.attachObserver();
+            // Trystero takes an answered connection's channel from
+            // `ondatachannel`; a listener hears the same event beside it.
+            this.addEventListener('datachannel', event => {
+                const channel = (event as RTCDataChannelEvent).channel;
+                if (channel) sink.dataChannel?.(this, channel);
+            });
+        }
+
+        // The offering side makes its channel itself.
+        override createDataChannel(label: string, init?: RTCDataChannelInit): RTCDataChannel {
+            const channel = super.createDataChannel(label, init);
+            sink.dataChannel?.(this, channel);
+            return channel;
         }
 
         // A pooled offer can be checked out by a later room. Adopt it only
@@ -237,8 +257,8 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
     let heldGather: string | null = null;
     let readConnected = false;
 
-    const report = (kind: PeerConnectionReportKind, detail: string, route?: IceRoute): void =>
-        { if (active) sink.report(pc, route ? { kind, detail, route } : { kind, detail }); };
+    const report = (kind: PeerConnectionReportKind, detail: string, link?: PeerLinkStats): void =>
+        { if (active) sink.report(pc, link ? { kind, detail, route: link.route, relayProtocol: link.relayProtocol } : { kind, detail }); };
 
     const startPairing = (): void => {
         if (pairing) return;
@@ -285,7 +305,7 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
         report('ice-remote', formatCandidateCounts(countStatsCandidates(stats, 'remote-candidate')));
         if (!withRoute) return;
         const link = summarizeLinkStats(stats);
-        report('ice-route', formatRoute(link), link.route);
+        report('ice-route', formatRoute(link), link);
     };
 
     listen('icecandidate', event => {

@@ -5,6 +5,14 @@ import type {
     RelaySocketState,
 } from '../../../lib/connection-diagnostics';
 import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
+import type { IssueReportSummary } from '../../../lib/issue-report';
+
+/**
+ * What the copied report adds from the anonymised issue summary
+ * (`IssueSummaryService`): the party's report tag, each link's session ping
+ * and TURN transport, and the link health numbers. Aliases and numbers only.
+ */
+export type ConnectionReportHealth = Pick<IssueReportSummary, 'reportTag' | 'links' | 'health' | 'turnClock' | 'attempts'>;
 
 export interface ConnectionReportMember {
     peerId: string;
@@ -178,6 +186,7 @@ export function formatConnectionReport(
     diagnostics: PartyConnectionDiagnostics,
     currentMembers: readonly ConnectionReportMember[],
     t: ConnectionReportTranslate,
+    health?: ConnectionReportHealth,
 ): string {
     const lines = [
         t('story.party.status.report.title'),
@@ -236,8 +245,54 @@ export function formatConnectionReport(
 
     lines.push('', t('story.party.status.report.proxy-note'));
     if (diagnostics.game !== undefined) lines.push('', ...gameLines(diagnostics.game, t));
+    if (health !== undefined) lines.push('', t('story.party.status.report.health-heading'), ...healthLines(health));
     if (diagnostics.recentEvents !== undefined) lines.push('', ...eventLines(diagnostics.recentEvents, t));
     return lines.join('\n');
+}
+
+const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
+const orNone = (parts: readonly string[]): string => (parts.length > 0 ? parts.join(', ') : 'none');
+
+/**
+ * The link health section (owner 2026-12-02), one fact per line, in the
+ * log's own words like the event lines below it: these are numbers for
+ * whoever reads the report, and the report tag is what matches it with a
+ * teammate's.
+ */
+export function healthLines(health: ConnectionReportHealth): string[] {
+    const lines = [`report tag: ${health.reportTag ?? 'none'}`];
+    for (const link of health.links) {
+        const session = link.session;
+        const ping = session
+            ? `ping min ${session.minMs ?? '?'} / median ${session.medianMs ?? '?'} / max ${session.maxMs ?? '?'} ms over ${session.samples}`
+            : 'ping not measured';
+        const route = link.route === null ? '' : ` · ${link.route}${link.relayProtocol ? ` ${link.relayProtocol}` : ''}`;
+        lines.push(`${link.room} ${link.peer}: ${ping}${route}`);
+    }
+    const rates = health.health.rates.map(rate => `${rate.kind} ${rate.sendPerS}↑ ${rate.recvPerS}↓`);
+    lines.push(`messages/s, last 30s: ${orNone(rates)}`);
+    const buffers = health.health.buffered.map(
+        link => `${link.peer} now ${link.currentBytes ?? '?'} B, max ${link.maxBytes} B`,
+    );
+    lines.push(`send buffer: ${orNone(buffers)}`);
+    const drops = Object.entries(health.health.drops).filter(([, n]) => n > 0).map(([cause, n]) => `${cause} ${n}`);
+    lines.push(`link drops: ${orNone(drops)}`);
+    const rejoins = Object.entries(health.health.rejoins).filter(([, n]) => n > 0).map(([status, n]) => `${status} ${n}`);
+    lines.push(`rejoins: ${orNone(rejoins)}`);
+    lines.push(`rejoin history: ${orNone(health.health.rejoinHistory.map(step => `+${seconds(step.t)} ${step.state}`))}`);
+    const signaling = health.attempts.map(
+        attempt => `#${attempt.ordinal} ${attempt.signalingMs === null ? 'never paired' : `${attempt.signalingMs} ms`}`,
+    );
+    lines.push(`signaling: ${orNone(signaling)}`);
+    const clock = health.turnClock;
+    lines.push(
+        clock
+            ? `turn clock: round ${clock.round}, waiting on ${clock.waitingOn}, ${seconds(clock.waitedMs)} waited`
+            : 'turn clock: off a floor',
+    );
+    const { tripped, active } = health.health.degraded;
+    lines.push(`degraded: ${orNone(active)} now, ${orNone(tripped)} this session`);
+    return lines;
 }
 
 /** How many event-log entries a report carries (owner playtest 2026-10-06). */
@@ -323,6 +378,8 @@ export function formatEventLine(entry: MpLogEntry): string {
     ];
     if (entry.seq !== undefined) parts.push(`#${entry.seq}`);
     if (entry.peer !== undefined) parts.push(entry.peer);
+    // A folded heartbeat burst (`HeartbeatFolder`).
+    if (entry.count !== undefined) parts.push(`×${entry.count} over ${((entry.spanMs ?? 0) / 1000).toFixed(1)}s`);
     const line = parts.join(' ');
     return entry.detail ? `${line} — ${oneLine(entry.detail)}` : line;
 }

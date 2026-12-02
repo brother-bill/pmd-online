@@ -3965,6 +3965,7 @@ export class FloorSyncService {
         if (this.state.seq !== seq) return;
         if (floorStateHash(this.state, { scene: this.partySpeaksScene() }) !== remoteHash) {
             mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
+            this.eventLog.noteHashMismatch();
             this.requestSnapshot(this.state.floor);
         }
     }

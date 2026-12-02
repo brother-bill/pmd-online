@@ -1,22 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
-    buildIssueReportSummary,
     formatIssueReportText,
     issueReportAttachments,
     issueReportTags,
     type IssueReportSummary,
 } from '../../../multiplayer/lib/issue-report';
-import type {
-    JoinAttemptDiagnostics,
-    PartyConnectionDiagnostics,
-} from '../../../multiplayer/lib/connection-diagnostics';
 import type { MpLogEntry } from '../../../../shared/lib/net/mp-event-log';
-import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import { CrashReportService, type FeedbackOutcome } from '../../../../core/services/crash-report/crash-report.service';
-import { FloorSyncService } from '../../../multiplayer/services/floor-sync.service';
+import { IssueSummaryService } from '../../../multiplayer/services/issue-summary.service';
 import { MpEventLogService } from '../../../multiplayer/services/mp-event-log.service';
-import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 
 /** One report, taken at the moment the player pressed Send. */
 export interface IssueReport {
@@ -39,55 +32,21 @@ export const ISSUE_REPORT_NO_MESSAGE = '(no message: sent with the log only)';
  */
 @Injectable({ providedIn: 'root' })
 export class IssueReportService {
-    private readonly session = inject(PartySessionService);
+    private readonly summaries = inject(IssueSummaryService);
     private readonly eventLog = inject(MpEventLogService);
-    private readonly build = inject(BuildVersionService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly floorSync = inject(FloorSyncService);
 
     /**
-     * The report as it stands now. The ICE routes are read from the party's
-     * links, so this awaits. The connection attempts are read in or out of a
-     * party: a join that failed or ended is the report most worth having.
+     * The report as it stands now (`IssueSummaryService.summary`, which
+     * reads the party's links and so awaits), and the event log beside it.
      */
     async prepare(message: string): Promise<IssueReport> {
-        const inParty = this.session.isActive();
-        let diagnostics: PartyConnectionDiagnostics | null = null;
-        try {
-            diagnostics = await this.session.connectionDiagnostics();
-        } catch {
-            // The routes are one field of many: report without them.
-        }
-        const attempts = diagnostics?.attempts ?? this.storedAttempts();
-        const { location, floor } = this.session.localWhereabouts();
-        const summary = buildIssueReportSummary({
-            build: this.build.version(),
-            inParty,
-            connectedPeers: this.session.peers().length,
-            inWorld: this.session.inWorld(),
-            location,
-            floor,
-            log: this.eventLog.summary(),
-            diagnostics,
-            alias: peerId => this.eventLog.alias(peerId),
-            attempts,
-            // Read wherever we are; the summary keeps it only on a floor.
-            intentDelivery: this.floorSync.intentDeliveryStats(),
-        });
+        const summary = await this.summaries.summary();
         return {
             message: message.trim().slice(0, BALANCE.issueReportMaxChars),
             summary,
             log: this.eventLog.snapshot(),
         };
-    }
-
-    /** The event log's own copy, when the live read failed. */
-    private storedAttempts(): JoinAttemptDiagnostics[] {
-        try {
-            return this.eventLog.attemptSnapshots();
-        } catch {
-            return [];
-        }
     }
 
     send(report: IssueReport): Promise<FeedbackOutcome> {

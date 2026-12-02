@@ -15,6 +15,16 @@ import {
 } from '../lib/connection-diagnostics';
 import { attachMpLogSink } from '../lib/mp-debug';
 import {
+    LinkHealthMonitor,
+    MessageRateWindow,
+    SessionPingStats,
+    type LinkDegradedKind,
+    type LinkHealthFacts,
+    type RejoinStep,
+} from '../lib/link-health';
+import { mergeReportTag, mintReportTag, parseReportTag } from '../lib/party-report-tag';
+import {
+    HeartbeatFolder,
     MpEventLog,
     PeerAliases,
     mplogDetail,
@@ -63,6 +73,17 @@ const FAILURE_CATEGORIES: readonly JoinFailureCategory[] = ['password', 'pairing
 
 /** Where every connectivity report is filed in Sentry. */
 const CONNECTIVITY_WHERE = 'party/connectivity';
+
+/** Every `LinkDropCause`, so a report's drop counts always list all of them. */
+const DROP_CAUSES: readonly LinkDropCause[] = ['graceful', 'ice-disconnected', 'ice-failed', 'unbound', 'stalled'];
+
+/** The rejoin statuses counted (`RejoinStatus` but `idle`); a follow outcome is history only. */
+const REJOIN_COUNTED: readonly string[] = ['rejoining', 'rejoined', 'empty', 'offline', 'full'];
+
+/** How often a party send may read the data channels' buffers. */
+const BUFFER_READ_GAP_MS = 250;
+
+type RelayProtocol = 'udp' | 'tcp' | 'tls';
 
 /**
  * A connected peer whose link went away, held for
@@ -146,6 +167,8 @@ export interface MpLogConnectivity {
     routes: { peer: string; route: IceRoute }[];
     /** Every local candidate type any connection gathered this session, pooled offers included. */
     localCandidates: CandidateType[];
+    /** How each relayed link reaches its TURN server, by the same key as `routes`. */
+    relayProtocols?: { peer: string; protocol: RelayProtocol }[];
     /** Whether the party room holds TURN credentials; null before any party join. */
     turn: boolean | null;
     /** The last `rejoin` entry's detail (a status or a follow outcome), or null if none ran. */
@@ -172,6 +195,18 @@ export interface MpLogSummary {
     desyncs: number;
     recoveries: number;
     connectivity: MpLogConnectivity;
+    /** Link health (owner 2026-12-02): session pings, message rates, buffers, drops, rejoins, the report tag. */
+    health: LinkHealthFacts;
+}
+
+/**
+ * What the Co-op panel's hint reads (`MpEventLogService.linkHint`): the
+ * kinds degraded now, and whether a live link is relayed over TCP or TLS,
+ * which is a firewall or a VPN in the way.
+ */
+export interface PartyLinkHint {
+    kinds: LinkDegradedKind[];
+    relayedOverTcp: boolean;
 }
 
 /**
@@ -198,6 +233,18 @@ export interface MpLogSummary {
 @Injectable({ providedIn: 'root' })
 export class MpEventLogService {
     private readonly crashReports = inject(CrashReportService);
+    private readonly _reportTag = signal<string | null>(null);
+    /**
+     * The party's report tag (`party-report-tag.ts`): minted on a create,
+     * heard on a join, kept after the party ends until the next one begins,
+     * so a report sent just after leaving still matches its teammate's.
+     */
+    readonly reportTag = this._reportTag.asReadonly();
+    /**
+     * A party link stayed degraded (`LinkHealthMonitor`): once per kind per
+     * session, sampled. One listener, set by `PartyLinkHealthService.start`.
+     */
+    onLinkDegraded?: (kind: LinkDegradedKind) => void;
     private attemptOrdinal = 0;
     private readonly _attemptsRecorded = signal(0);
     /** Join attempts begun this session, so a screen can offer their diagnostics. */
@@ -260,6 +307,9 @@ export class MpEventLogService {
 
     beginAttempt(intent: 'create' | 'join'): void {
         this.endAttempt();
+        // A new party's tag: made by its creator, heard by a joiner (`hearReportTag`).
+        this._reportTag.set(intent === 'create' ? mintReportTag() : null);
+        if (intent === 'create') this.push({ room: 'party', dir: 'sys', kind: 'report-tag', detail: this._reportTag() ?? '' });
         this._attemptsRecorded.set(this.attemptOrdinal + 1);
         this.attemptLocalTypes.clear();
         this.currentAttempt = { ordinal: ++this.attemptOrdinal, intent, startedAt: Date.now(), endedAt: null,
@@ -269,7 +319,7 @@ export class MpEventLogService {
         this._joinUnanswered.set(null);
         const attempt = this.currentAttempt;
         if (intent === 'join') this.noPeerTimer = setTimeout(() => this.checkNoPeer(attempt), BALANCE.partyJoinNoPeerMs);
-        this.crashReports.connectivityBreadcrumb({ event: 'attempt-start', attempt: this.attemptOrdinal });
+        this.breadcrumb({ event: 'attempt-start', attempt: this.attemptOrdinal });
     }
 
     /**
@@ -309,7 +359,7 @@ export class MpEventLogService {
                 if (snapshot.stats === 'pending') snapshot.stats = 'unavailable';
             }
             this.endedAttempt = this.attemptSnapshots().find(a => a.ordinal === this.currentAttempt?.ordinal) ?? null;
-            this.crashReports.connectivityBreadcrumb({ event: 'attempt-end', attempt: this.currentAttempt.ordinal });
+            this.breadcrumb({ event: 'attempt-end', attempt: this.currentAttempt.ordinal });
         }
         this.currentAttempt = null;
         for (const entry of this.watched.values()) entry.detach();
@@ -337,7 +387,7 @@ export class MpEventLogService {
         const attempt = this.currentAttempt;
         if (!attempt || attempt.failure === category || !FAILURE_CATEGORIES.includes(category)) return;
         if (category !== 'no-peer') attempt.failure = category;
-        this.crashReports.connectivityBreadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
+        this.breadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
         this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party connection failed: ${category}`,
             this.failureTags(attempt, category));
         // A teammate answered and no path connected: the player hears it now
@@ -413,6 +463,7 @@ export class MpEventLogService {
             // last fetch's outcome (`turn-creds`), `none` if none ran.
             turn_in_room: this.turnPresent === null ? 'unknown' : this.turnPresent ? 'yes' : 'no',
             sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
+            ...this.tagFact(),
         };
     }
 
@@ -474,7 +525,7 @@ export class MpEventLogService {
     }
 
     private sendPaired(peer: string, attempt: number, facts: Record<string, string>): void {
-        this.crashReports.connectivityBreadcrumb({
+        this.breadcrumb({
             event: 'paired',
             attempt,
             facts: { ...facts, route: this.routes.get(peer) ?? 'unknown' },
@@ -519,6 +570,9 @@ export class MpEventLogService {
         this.linkSnapshots.delete(peerId);
         this.endFallbackLink(peerId);
         const cause: LinkDropCause = this.stalledLinks.delete(peerId) ? 'stalled' : linkDropCause(snapshot ?? fallback);
+        this.dropCounts[cause] += 1;
+        this.linkConnections.delete(peerId);
+        this.health.forget(alias);
         this.linkDrops.set(peerId, {
             cause,
             route: this.routes.get(alias) ?? snapshot?.link.route ?? 'unknown',
@@ -591,9 +645,10 @@ export class MpEventLogService {
             was_host: drop.wasHost ? 'yes' : 'no',
             ...(drop.wasHost ? { migration_ms: drop.migrationMs === null ? 'none' : durationBucket(drop.migrationMs) } : {}),
             peers: String(drop.peersLeft),
+            ...this.tagFact(),
         };
         if (drop.cause === 'graceful') {
-            this.crashReports.connectivityBreadcrumb({
+            this.breadcrumb({
                 event: 'link-drop',
                 attempt: this.attemptOrdinal,
                 facts: { ...tags, cause: drop.cause },
@@ -635,7 +690,7 @@ export class MpEventLogService {
             catch { /* An unavailable map is explicit, not an empty map. */ }
             if (JSON.stringify(states) === JSON.stringify(attempt.sockets)) return;
             attempt.sockets = states;
-            this.crashReports.connectivityBreadcrumb({ event: 'socket-change', attempt: attempt.ordinal });
+            this.breadcrumb({ event: 'socket-change', attempt: attempt.ordinal });
         };
         sample();
         this.socketTimer = setInterval(sample, BALANCE.mpDiagnosticSocketPollMs);
@@ -668,6 +723,21 @@ export class MpEventLogService {
     private readonly localTypes = new Set<CandidateType>();
     private turnPresent: boolean | null = null;
     private lastRejoin: string | null = null;
+    /** Link health (owner 2026-12-02); see `link-health.ts`. */
+    private readonly folder = new HeartbeatFolder(BALANCE.mpLogBurstGapMs, BALANCE.mpLogBurstSpanMs);
+    private readonly rates = new MessageRateWindow();
+    private readonly sessionPings = new Map<string, { room: MpLogRoom; peer: string; stats: SessionPingStats }>();
+    private readonly health = new LinkHealthMonitor();
+    private readonly dropCounts = Object.fromEntries(DROP_CAUSES.map(cause => [cause, 0])) as Record<LinkDropCause, number>;
+    private readonly rejoinCounts = new Map<string, number>();
+    private readonly rejoinHistory: RejoinStep[] = [];
+    private readonly relayProtocols = new Map<string, RelayProtocol>();
+    /** Each linked peer's connection, by id, for its data channel's buffer. */
+    private readonly linkConnections = new Map<string, object>();
+    private readonly dataChannels = new WeakMap<object, Pick<RTCDataChannel, 'bufferedAmount'>>();
+    /** The largest send buffer read on each link this session, by alias. */
+    private readonly bufferedMax = new Map<string, number>();
+    private lastBufferRead = 0;
     private readonly pcSink: PeerConnectionSink = {
         observing: pc => this.watched.has(pc),
         scope: () => this.currentAttempt ?? (this.attemptOrdinal === 0 ? this : null),
@@ -692,6 +762,7 @@ export class MpEventLogService {
             }
         },
         report: (pc, report) => this.notePeerConnection(pc, report),
+        dataChannel: (pc, channel) => this.dataChannels.set(pc, channel),
     };
 
     /** Everything held, oldest first — a signal for a view that shows the log. */
@@ -701,6 +772,10 @@ export class MpEventLogService {
     });
 
     constructor() {
+        this.health.onTrip = (kind, send) => {
+            this.push({ room: 'party', dir: 'sys', kind: 'link-degraded', detail: send ? kind : `${kind} unsampled` });
+            if (send) this.onLinkDegraded?.(kind);
+        };
         const detach = attachMpLogSink({
             line: (tag, args) => this.system('party', tag, { detail: mplogDetail(args, this.aliases) }),
             peer: id => void this.aliases.alias(id),
@@ -741,10 +816,102 @@ export class MpEventLogService {
             connectivity: {
                 routes: [...this.routes].map(([peer, route]) => ({ peer, route })),
                 localCandidates: CANDIDATE_TYPES.filter(type => this.localTypes.has(type)),
+                relayProtocols: [...this.relayProtocols].map(([peer, protocol]) => ({ peer, protocol })),
                 turn: this.turnPresent,
                 rejoin: this.lastRejoin,
             },
+            health: this.healthFacts(),
         };
+    }
+
+    private healthFacts(): LinkHealthFacts {
+        const now = Date.now();
+        const current = new Map<string, number | null>();
+        for (const [peerId, connection] of this.linkConnections) {
+            const channel = this.dataChannels.get(connection);
+            current.set(this.aliases.alias(peerId), this.readBuffered(channel));
+        }
+        const buffered = new Set([...this.bufferedMax.keys(), ...current.keys()]);
+        return {
+            reportTag: this._reportTag(),
+            pings: [...this.sessionPings.values()].map(({ room, peer, stats }) => ({ room, peer, ...stats.stats() })),
+            rates: this.rates.rates(now),
+            buffered: [...buffered].map(peer => ({
+                peer,
+                currentBytes: current.get(peer) ?? null,
+                maxBytes: Math.max(this.bufferedMax.get(peer) ?? 0, current.get(peer) ?? 0),
+            })),
+            drops: { ...this.dropCounts },
+            rejoins: Object.fromEntries(this.rejoinCounts),
+            rejoinHistory: this.rejoinHistory.map(step => ({ ...step })),
+            degraded: { tripped: this.health.tripped(), active: this.health.active(now) },
+        };
+    }
+
+    /**
+     * The Co-op panel's hint: what is degraded now, and whether a live link
+     * is relayed over TCP or TLS. Read on the panel's own clock; it sends nothing.
+     */
+    linkHint(now = Date.now()): PartyLinkHint {
+        let relayedOverTcp = false;
+        for (const peerId of this.linkedPeers) {
+            const alias = this.aliases.alias(peerId);
+            const protocol = this.relayProtocols.get(alias);
+            if (this.routes.get(alias) === 'relayed' && (protocol === 'tcp' || protocol === 'tls')) relayedOverTcp = true;
+        }
+        return { kinds: this.health.active(now), relayedOverTcp };
+    }
+
+    /**
+     * The party's tag as a teammate handed it (the `diagTag` channel). Kept
+     * when there is none yet; when two differ, the lower wins on every
+     * member (`mergeReportTag`).
+     */
+    hearReportTag(tag: string | null): void {
+        const next = mergeReportTag(this._reportTag(), parseReportTag(tag));
+        if (next === this._reportTag()) return;
+        this._reportTag.set(next);
+        this.push({ room: 'party', dir: 'sys', kind: 'report-tag', detail: next ?? '' });
+    }
+
+    /** The floor's state hash disagreed with the host's (`FloorSyncService`). */
+    noteHashMismatch(): void {
+        this.push({ room: 'party', dir: 'sys', kind: 'hash-mismatch' });
+        this.health.hashMismatch(Date.now());
+    }
+
+    /** The party's report tag as a Sentry tag, when there is one. */
+    private tagFact(): { party_tag?: string } {
+        const tag = this._reportTag();
+        return tag === null ? {} : { party_tag: tag };
+    }
+
+    /** Every connectivity breadcrumb carries the party's report tag, when there is one. */
+    private breadcrumb(value: Parameters<CrashReportService['connectivityBreadcrumb']>[0]): void {
+        const tag = this._reportTag();
+        this.crashReports.connectivityBreadcrumb(tag === null ? value : { ...value, facts: { ...value.facts, party_tag: tag } });
+    }
+
+    private readBuffered(channel: Pick<RTCDataChannel, 'bufferedAmount'> | undefined): number | null {
+        const bytes = channel?.bufferedAmount;
+        return typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
+    }
+
+    /**
+     * Read every linked data channel's send buffer: a property read, no
+     * traffic. Done as the party sends (at most every `BUFFER_READ_GAP_MS`)
+     * and on each ping, which is when a buffer that is not draining grows.
+     */
+    private sampleBuffers(now: number): void {
+        if (now - this.lastBufferRead < BUFFER_READ_GAP_MS) return;
+        this.lastBufferRead = now;
+        for (const [peerId, connection] of this.linkConnections) {
+            const bytes = this.readBuffered(this.dataChannels.get(connection));
+            if (bytes === null) continue;
+            const alias = this.aliases.alias(peerId);
+            this.bufferedMax.set(alias, Math.max(this.bufferedMax.get(alias) ?? 0, bytes));
+            this.health.buffered(alias, bytes, now);
+        }
     }
 
     /**
@@ -763,6 +930,9 @@ export class MpEventLogService {
     /** We sent `kind` in `room`, to `target` or to everyone. */
     send(room: MpLogRoom, kind: string, payload: unknown, target?: string | string[] | null): void {
         this.traffic[room].send += 1;
+        const now = Date.now();
+        this.rates.record(room, 'send', kind, now);
+        if (room === 'party') this.sampleBuffers(now);
         this.push({
             room,
             dir: 'send',
@@ -775,6 +945,7 @@ export class MpEventLogService {
     /** `peerId` sent us `kind` in `room`. `bytes` is the payload's size when the caller has measured it. */
     recv(room: MpLogRoom, kind: string, payload: unknown, peerId: string, bytes?: number): void {
         this.traffic[room].recv += 1;
+        this.rates.record(room, 'recv', kind, Date.now());
         this.push({ room, dir: 'recv', kind, ...payloadFacts(kind, payload, bytes), peer: this.aliases.alias(peerId) });
     }
 
@@ -797,6 +968,7 @@ export class MpEventLogService {
         if (room !== 'party') return;
         if (kind === 'leave') {
             this.linkedPeers.clear();
+            this.linkConnections.clear();
             this.linkSnapshots.clear();
             for (const peer of [...this.fallbackLinks.keys()]) this.endFallbackLink(peer);
             this.stalledLinks.clear();
@@ -823,6 +995,15 @@ export class MpEventLogService {
         const kept = this.rttSamples.get(key) ?? { room, peer, samples: [] };
         kept.samples = [...kept.samples, ms].slice(-RTT_SAMPLES_KEPT);
         this.rttSamples.set(key, kept);
+        const session = this.sessionPings.get(key) ?? { room, peer, stats: new SessionPingStats() };
+        session.stats.add(ms);
+        this.sessionPings.set(key, session);
+        if (room === 'party') {
+            const now = Date.now();
+            this.health.rtt(peer, ms, now);
+            this.lastBufferRead = 0;
+            this.sampleBuffers(now);
+        }
         this.push({ room, dir: 'sys', kind: 'rtt', peer, detail: `${Math.round(ms)}ms` });
     }
 
@@ -858,6 +1039,7 @@ export class MpEventLogService {
      * (`pc3`); they, and its route, move to the peer's alias now.
      */
     bindPeerConnection(peerId: string, connection: object): void {
+        this.linkConnections.set(peerId, connection);
         const observed = this.watched.get(connection);
         if (observed) {
             observed.snapshot.peer = this.aliases.alias(peerId);
@@ -870,7 +1052,7 @@ export class MpEventLogService {
             this.followUnwatched(peerId, connection);
         }
         if (this.currentAttempt) {
-            this.crashReports.connectivityBreadcrumb({ event: 'peer-connected', attempt: this.currentAttempt.ordinal });
+            this.breadcrumb({ event: 'peer-connected', attempt: this.currentAttempt.ordinal });
         }
         this.adoptConnectionLabel(peerId, connection);
         // Called on every `onPeerJoin`, a refused peer's too: it paired.
@@ -885,10 +1067,17 @@ export class MpEventLogService {
         if (label === undefined) return;
         const alias = this.aliases.alias(peerId);
         this.log.rewrite(entry => (entry.peer === label ? { ...entry, peer: alias } : entry));
+        // The rewrite replaced entries an open burst may point at.
+        this.folder.reset();
         const route = this.routes.get(label);
         if (route !== undefined) {
             this.routes.delete(label);
             this.routes.set(alias, route);
+        }
+        const protocol = this.relayProtocols.get(label);
+        if (protocol !== undefined) {
+            this.relayProtocols.delete(label);
+            this.relayProtocols.set(alias, protocol);
         }
         this.revision.update(value => value + 1);
     }
@@ -934,6 +1123,10 @@ export class MpEventLogService {
     rejoin(detail: string): void {
         if (detail !== 'idle') this.lastRejoin = detail;
         this.push({ room: 'party', dir: 'sys', kind: 'rejoin', detail });
+        this.rejoinHistory.push({ t: this.now(), state: detail });
+        this.rejoinHistory.splice(0, Math.max(0, this.rejoinHistory.length - BALANCE.partyLinkHealth.rejoinHistoryCap));
+        if (REJOIN_COUNTED.includes(detail)) this.rejoinCounts.set(detail, (this.rejoinCounts.get(detail) ?? 0) + 1);
+        if (detail === 'rejoining') this.health.rejoin(Date.now());
     }
 
     private notePeerConnection(pc: object, report: PeerConnectionReport): void {
@@ -946,6 +1139,10 @@ export class MpEventLogService {
             this.pcLabels.set(pc, peer);
         }
         if (report.route) this.routes.set(peer, report.route);
+        if (report.route) {
+            if (report.route === 'relayed' && report.relayProtocol) this.relayProtocols.set(peer, report.relayProtocol);
+            else this.relayProtocols.delete(peer);
+        }
         this.push({ room: 'party', dir: 'sys', kind: report.kind, peer, detail: report.detail });
         if (report.route) this.flushPaired(peer);
     }
@@ -983,7 +1180,9 @@ export class MpEventLogService {
     }
 
     private push(entry: Omit<MpLogEntry, 't'>): void {
-        this.log.push({ t: this.now(), ...entry });
+        const full: MpLogEntry = { t: this.now(), ...entry };
+        // A heartbeat that continues its burst raises that line's count instead.
+        if (!this.folder.fold(full)) this.log.push(full);
         this.revision.update(value => value + 1);
     }
 
