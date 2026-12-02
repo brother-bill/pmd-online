@@ -100,7 +100,7 @@ async function setup(opts: { confirm?: boolean } = {}) {
             { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
             { provide: TurnCredentialsService, useValue: { prefetch } },
             // The Zosma row's services; with no world configured it renders nothing.
-            { provide: WorldDirectoryService, useValue: { load: async () => null } },
+            { provide: WorldDirectoryService, useValue: { load: async () => null, worlds: signal(null), stale: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
             { provide: DialogRef, useValue: { close } },
             {

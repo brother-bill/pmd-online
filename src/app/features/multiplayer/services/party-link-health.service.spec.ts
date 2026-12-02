@@ -36,6 +36,7 @@ const SUMMARY = {
         rejoinHistory: [],
         degraded: { tripped: ['ping'], active: ['ping'] },
     },
+    world: { state: 'off', reason: null, unavailable: null, transitions: [] },
     attempts: [],
     log: { entries: 0, dropped: 0, sessionMs: 0, traffic: { party: { send: 0, recv: 0 }, world: { send: 0, recv: 0 } } },
 } satisfies IssueReportSummary;

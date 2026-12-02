@@ -83,6 +83,11 @@ export type WorldCloseReason =
     | Exclude<WorldByeReason, 'restart'>
     /** `worldReconnectMaxTries` attempts in a row never reached `welcome`. */
     | 'lost'
+    /**
+     * The relay said it was restarting (a 1012 close, or `bye{restart}`) and
+     * no attempt reached `welcome` within `worldAvailability.restartWindowMs`.
+     */
+    | 'relay-restart'
     /** `leave()` was called. */
     | 'left';
 
@@ -105,12 +110,26 @@ export type WorldRoomStatus =
     /** `attempt` counts from 1 up to `BALANCE.worldReconnectMaxTries`. */
     | { state: 'reconnecting'; attempt: number }
     /**
+     * The relay is restarting (a 1012 close, or `bye{restart}`): trying
+     * again every `worldAvailability.restartRetryMs` until a `welcome`, or
+     * until `restartWindowMs` has passed (then `closed{relay-restart}`).
+     */
+    | { state: 'restarting' }
+    /**
      * The socket died while we were away in a dungeon, and stays down until
      * `setRoom` puts us back in a public room (§7a.5). The seat may be lost by
      * then; the reconnect finds out.
      */
     | { state: 'parked' }
     | { state: 'closed'; reason: WorldCloseReason };
+
+/** `WorldRoom.linkFacts`: the socket side of a "Town world unavailable" report. */
+export interface WorldLinkFacts {
+    /** Connection attempts started, the first one included. */
+    attempts: number;
+    /** The last close code heard, or null before any close. */
+    lastCloseCode: number | null;
+}
 
 /** The part of a browser `WebSocket` this room uses, so a spec can hand it a fake. */
 export interface WorldSocket {
@@ -156,6 +175,8 @@ export function worldRoomKeyFor(location: string): WorldRoomKey | null {
 const SOCKET_CONNECTING = 0;
 const SOCKET_OPEN = 1;
 const NORMAL_CLOSURE = 1000;
+/** WebSocket close code 1012, Service Restart: the relay going down for a deploy (owner 2026-12-02). */
+const SERVICE_RESTART = 1012;
 
 /** The contract's one `state` action (`WorldStateFrameSchema.a`). */
 const STATE_ACTION = 'presence';
@@ -220,6 +241,12 @@ export class WorldRoom implements Room {
     private epoch = 0;
     /** Attempts since the last `welcome` that ended without one. */
     private failures = 0;
+    /** Connection attempts this room has started, the first one included (`linkFacts`). */
+    private attemptsMade = 0;
+    /** The code of the last socket close this room heard, or null before any (`linkFacts`). */
+    private lastCloseCode: number | null = null;
+    /** When the relay said it was restarting, until the next `welcome`; null otherwise. */
+    private restartSince: number | null = null;
     private closed = false;
     private welcomed = false;
     /** The first `peers` after a reconnect is a full snapshot: members it omits left while we were away. */
@@ -265,6 +292,16 @@ export class WorldRoom implements Room {
     /** This connection's peer id from `welcome`, or `null` before the first one. */
     get selfId(): string | null {
         return this.self;
+    }
+
+    /**
+     * What a "Town world unavailable" report says about the socket (owner
+     * 2026-12-02): how many connections this room started and the code of
+     * the last close it heard (1006 is a drop with no close frame). Numbers
+     * only; never the URL or a token.
+     */
+    get linkFacts(): WorldLinkFacts {
+        return { attempts: this.attemptsMade, lastCloseCode: this.lastCloseCode };
     }
 
     /** The world `welcome` placed us in. */
@@ -458,6 +495,7 @@ export class WorldRoom implements Room {
 
     private async connect(): Promise<void> {
         const epoch = ++this.epoch;
+        this.attemptsMade += 1;
         // Past its lifetime (a long run while parked): a fresh ticket, not a refusal.
         if (this.resumeToken !== null && Date.now() - this.resumeAt > BALANCE.worldResumeTtlMs) {
             this.resumeToken = null;
@@ -502,8 +540,12 @@ export class WorldRoom implements Room {
             if (current() && typeof event.data === 'string') this.receive(event.data);
         };
         // An error is always followed by a close, which is where it is handled.
-        socket.onclose = () => {
-            if (current()) this.connectionLost();
+        socket.onclose = event => {
+            if (!current()) return;
+            const code: unknown = (event as Partial<CloseEvent> | undefined)?.code;
+            this.lastCloseCode = typeof code === 'number' && Number.isSafeInteger(code) ? code : null;
+            if (this.lastCloseCode === SERVICE_RESTART) this.relayRestarting();
+            else this.connectionLost();
         };
     }
 
@@ -516,6 +558,10 @@ export class WorldRoom implements Room {
         this.dropSocket();
         if (this.away !== null) {
             this.park();
+            return;
+        }
+        if (this.restartSince !== null) {
+            this.retryRestart();
             return;
         }
         if (this.failures >= BALANCE.worldReconnectMaxTries) {
@@ -534,6 +580,32 @@ export class WorldRoom implements Room {
     }
 
     /**
+     * The relay said it is restarting (a 1012 close, Service Restart, or
+     * `bye{restart}`; owner 2026-12-02): the window starts at the first word
+     * of it, and every attempt that fails inside it waits only
+     * `restartRetryMs` (`retryRestart`).
+     */
+    private relayRestarting(): void {
+        this.restartSince ??= Date.now();
+        this.connectionLost();
+    }
+
+    /** Inside the restart window: "restarting", and again in about 2 s. Past it: closed for good. */
+    private retryRestart(): void {
+        const { restartRetryMs, restartJitterMs, restartWindowMs } = BALANCE.worldAvailability;
+        if (this.restartSince !== null && Date.now() - this.restartSince >= restartWindowMs) {
+            this.finish('relay-restart');
+            return;
+        }
+        this.setStatus({ state: 'restarting' });
+        if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+        this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            void this.connect();
+        }, restartRetryMs + this.random() * restartJitterMs);
+    }
+
+    /**
      * Away in a dungeon with no socket: no retry until `setRoom` returns us to
      * a public room. Nobody in the room is shown while away anyway (§5.1).
      */
@@ -543,6 +615,8 @@ export class WorldRoom implements Room {
         this.epoch++;
         this.dropSocket();
         this.parked = true;
+        // The return to town is long after any restart: a plain reconnect then.
+        this.restartSince = null;
         this.setStatus({ state: 'parked' });
     }
 
@@ -601,7 +675,7 @@ export class WorldRoom implements Room {
                 this.refused(frame.reason);
                 return;
             case 'bye':
-                if (frame.reason === 'restart') this.connectionLost();
+                if (frame.reason === 'restart') this.relayRestarting();
                 else this.finish(frame.reason);
                 return;
         }
@@ -638,6 +712,7 @@ export class WorldRoom implements Room {
         if (this.welcomed) return;
         this.welcomed = true;
         this.failures = 0;
+        this.restartSince = null;
         this.self = frame.self;
         this.worldInfo = frame.world;
         this.worldChoice = frame.world.id;

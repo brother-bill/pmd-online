@@ -620,6 +620,55 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
         });
     });
 
+    describe('what a "Town world unavailable" report reads (owner 2026-12-02)', () => {
+        it('keeps the last five world state changes, with no repeats, and the room’s socket facts', async () => {
+            const h = harness();
+            expect(h.session.worldTransitions()).toEqual([]);
+            await h.enterWorld();
+            expect(h.session.worldTransitions().map(t => t.state)).toEqual(['connecting', 'in']);
+            expect(h.session.worldRequested()).toBe('auto');
+
+            h.socket().drop(1011);
+            for (let attempt = 1; attempt <= BALANCE.worldReconnectMaxTries; attempt++) {
+                await vi.advanceTimersByTimeAsync(BALANCE.worldReconnectMaxMs);
+                h.socket().drop();
+            }
+            expect(h.session.worldState()).toEqual({ state: 'lost', reason: 'lost' });
+            // Each reconnect is `connecting` again, which is not a new transition.
+            expect(h.session.worldTransitions().map(t => [t.state, t.reason])).toEqual([
+                ['connecting', null], ['in', null], ['connecting', null], ['lost', 'lost'],
+            ]);
+            expect(h.session.worldLinkFacts()).toEqual({ attempts: 1 + BALANCE.worldReconnectMaxTries, lastCloseCode: 1006 });
+            expect(h.session.worldTransitions().every(t => typeof t.at === 'number' && t.at > 0)).toBe(true);
+
+            h.session.joinWorld('chertan');
+            expect(h.session.worldRequested()).toBe('chertan');
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ t: 'refuse', reason: 'banned' });
+            expect(h.session.worldTransitions().map(t => [t.state, t.reason])).toEqual([
+                ['in', null], ['connecting', null], ['lost', 'lost'], ['connecting', null], ['refused', 'banned'],
+            ]);
+            // A new room's attempts; the last close code heard is kept.
+            expect(h.session.worldLinkFacts()).toEqual({ attempts: 1, lastCloseCode: 1006 });
+        });
+
+        it('reads a relay restart as connecting-and-restarting, then lost(relay-restart) after its window', async () => {
+            const h = harness();
+            await h.enterWorld();
+            h.socket().drop(1012);
+            expect(h.session.worldState()).toEqual({ state: 'connecting', restarting: true });
+            expect(h.session.worldTransitions().at(-1)).toMatchObject({ state: 'connecting', reason: 'restarting' });
+            const { restartRetryMs, restartJitterMs } = BALANCE.worldAvailability;
+            while (h.session.worldState().state === 'connecting') {
+                await vi.advanceTimersByTimeAsync(restartRetryMs + restartJitterMs);
+                h.socket().drop();
+            }
+            expect(h.session.worldState()).toEqual({ state: 'lost', reason: 'relay-restart' });
+            expect(h.session.worldLinkFacts().lastCloseCode).toBe(1006);
+        });
+    });
+
     describe('player cards (#4541)', () => {
         it('asks the world room for a peer’s card token, and has none without a world', async () => {
             const h = harness();
