@@ -6,7 +6,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { LOADING_PLACE_KEYS } from '../../../../shared/config/loading-titles';
 import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
 import { SQUARE_ROADS } from '../../../town/scenes/hub-world/square-stations';
-import { QUIZ_RETAKE_PLACE_KEYS, quizRevealLines } from './quiz-reveal';
+import { QUIZ_RETAKE_PLACE_KEYS, quizNatureLines, quizStarterLines } from './quiz-reveal';
 import type { QuizRevealTranslate } from './quiz-reveal';
 
 /**
@@ -30,6 +30,12 @@ function translator(pack: Pack): QuizRevealTranslate {
 }
 
 const REVEAL = { natureLabel: 'Hardy', species: 'Pikachu', dexNo: 25 };
+
+/** The nature, then (after the starter choice) who the player is and the retake line. */
+const quizRevealLines = (t: QuizRevealTranslate, reveal: typeof REVEAL) => [
+    ...quizNatureLines(t, reveal),
+    ...quizStarterLines(t, reveal),
+];
 
 describe('the quiz reveal', () => {
     it('ends on a narrator line naming the tent and the grounds, in English', () => {
