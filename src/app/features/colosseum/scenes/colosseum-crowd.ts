@@ -8,6 +8,8 @@ import { createSceneEmoteStage } from '../../multiplayer/lib/emote/scene-emote-s
 import type { ColosseumSide } from '../lib/colosseum-types';
 import type { Stand } from './colosseum-layout';
 import { CHEER_HOPS, cheerHop, crowdSheetKey, type CrowdBody, type CrowdPlan, type CrowdTraits } from './colosseum-crowd-plan';
+import { isCanvasRenderer } from '../../../shared/lib/rendering/canvas-renderer';
+import { SpriteCrowdLayer } from './colosseum-crowd-sprites';
 
 /**
  * The stands, alive (doc 64 §8.2; owner 2026-10-27: "the crowd all jumps up
@@ -46,6 +48,13 @@ import { CHEER_HOPS, cheerHop, crowdSheetKey, type CrowdBody, type CrowdPlan, ty
  * calm (`setCalm`): resting bodies hold still, and each stand is shown as a
  * texture redrawn only while a body in it is reacting (at most every
  * `CROWD_BAKE_MS`), so a frame costs four quads whatever the head count.
+ *
+ * On Phaser's Canvas renderer ("Play with simple graphics") a
+ * `SpriteGPULayer` cannot be built (it reads `renderer.renderNodes`), so
+ * each stand is a `SpriteCrowdLayer` instead: the same members on plain
+ * sprites, moved on the CPU (`colosseum-crowd-sprites.ts`), the row shade
+ * drawn by the Canvas tint (`canvas-tint.ts`). There is no texture to bake:
+ * calm only rests the bodies.
  */
 
 /**
@@ -91,13 +100,27 @@ type CrowdMember = Omit<Partial<Phaser.Types.GameObjects.SpriteGPULayer.Member>,
 
 const toMember = (m: CrowdMember) => m as unknown as Partial<Phaser.Types.GameObjects.SpriteGPULayer.Member>;
 
+/** What the crowd asks of a stand: the GPU layer, or its Canvas stand-in. */
+interface CrowdLayer {
+    readonly timeElapsed: number;
+    addMember(member: Partial<Phaser.Types.GameObjects.SpriteGPULayer.Member>): unknown;
+    editMember(index: number, member: Partial<Phaser.Types.GameObjects.SpriteGPULayer.Member>): unknown;
+    setVisible(visible: boolean): unknown;
+    destroy(): void;
+}
+
 /**
  * One stand's bodies: a `SpriteGPULayer` on screen, and the texture (`view`)
- * it is drawn into instead while the crowd is calm.
+ * it is drawn into instead while the crowd is calm. On Canvas, a
+ * `SpriteCrowdLayer` (`sprites`) and no texture.
  */
 interface Bowl {
-    layer: Phaser.GameObjects.SpriteGPULayer;
-    view: Phaser.GameObjects.RenderTexture;
+    layer: CrowdLayer;
+    /** The WebGL layer (null on Canvas). */
+    gpu: Phaser.GameObjects.SpriteGPULayer | null;
+    /** The Canvas stand (null on WebGL). */
+    sprites: SpriteCrowdLayer | null;
+    view: Phaser.GameObjects.RenderTexture | null;
     bakedAt: number;
     count: number;
     /** Calm: a member moves until then. */
@@ -190,11 +213,15 @@ export class ColosseumCrowd {
     /** Each loop's first frame (a still body, and a gasp, hold it). */
     private loopFirst = new Map<string, string>();
     private seatedPlan: CrowdPlan | null = null;
+    /** Phaser's Canvas renderer: sprite stands, no baked textures. */
+    private readonly canvas: boolean;
 
     constructor(
         private readonly scene: Phaser.Scene,
         private readonly opts: CrowdOptions,
-    ) {}
+    ) {
+        this.canvas = isCanvasRenderer(scene);
+    }
 
     get size(): number {
         return this.bodies.length;
@@ -280,6 +307,23 @@ export class ColosseumCrowd {
         const bowlOf = new Map<Stand, Bowl>();
         for (const stand of new Set(planned.map(p => p.b.stand))) {
             const here = planned.filter(p => p.b.stand === stand);
+            if (this.canvas) {
+                const sprites = new SpriteCrowdLayer(this.scene, CROWD_PACK).setDepth(this.opts.depth);
+                if (animations.length > 0) sprites.setAnimations(animations);
+                const bowl: Bowl = {
+                    layer: sprites,
+                    gpu: null,
+                    sprites,
+                    view: null,
+                    bakedAt: -Infinity,
+                    count: 0,
+                    liveUntil: Infinity,
+                    dirty: false,
+                };
+                this.bowls.push(bowl);
+                bowlOf.set(stand, bowl);
+                continue;
+            }
             const layer = this.scene.add.spriteGPULayer(CROWD_PACK, here.length).setDepth(this.opts.depth);
             if (animations.length > 0) layer.setAnimations(animations);
             const x0 = Math.floor(Math.min(...here.map(p => p.b.x)) - 40);
@@ -292,7 +336,7 @@ export class ColosseumCrowd {
             // (it never reads a draw offset or its own x/y), so the view's
             // camera is scrolled to the stand instead.
             view.camera.setScroll(x0, y0);
-            const bowl: Bowl = { layer, view, bakedAt: -Infinity, count: 0, liveUntil: Infinity, dirty: true };
+            const bowl: Bowl = { layer, gpu: layer, sprites: null, view, bakedAt: -Infinity, count: 0, liveUntil: Infinity, dirty: true };
             this.bowls.push(bowl);
             bowlOf.set(stand, bowl);
         }
@@ -428,12 +472,12 @@ export class ColosseumCrowd {
         return true;
     }
 
-    /** Live: the layers draw to the screen. Calm or still: their textures do. */
+    /** Live: the layers draw to the screen. Calm or still: their textures do (never on Canvas, which has none). */
     private show(): void {
-        const baked = this.calm || this.opts.reducedMotion;
+        const baked = (this.calm || this.opts.reducedMotion) && !this.canvas;
         for (const bowl of this.bowls) {
             bowl.layer.setVisible(!baked);
-            bowl.view.setVisible(baked);
+            bowl.view?.setVisible(baked);
         }
     }
 
@@ -452,6 +496,7 @@ export class ColosseumCrowd {
             if (calm) this.bake(bowl, this.now);
         }
         this.show();
+        this.tickSprites(this.now);
     }
 
     /** A body at rest with no motion: its loop's first frame, on its seat. */
@@ -475,6 +520,8 @@ export class ColosseumCrowd {
             this.baked = true;
             return;
         }
+        // Canvas: each stand's clock moves its sprites (the layer's runs on its own).
+        this.tickSprites(time);
         // The layers' clocks run on their own (`preUpdate`, the scene's
         // update list). One pass over the bodies: reactions due now start,
         // finished ones go back to rest (O(bodies) a frame, whatever the
@@ -521,9 +568,16 @@ export class ColosseumCrowd {
     private bake(bowl: Bowl, time: number): void {
         bowl.bakedAt = time;
         bowl.dirty = false;
+        // A Canvas stand is drawn live: there is no texture to bake.
+        if (!bowl.view || !bowl.gpu) return;
         bowl.view.clear();
-        bowl.view.draw(bowl.layer);
+        bowl.view.draw(bowl.gpu);
         bowl.view.render();
+    }
+
+    /** Canvas: advance each sprite stand to `time` (a no-op on WebGL). */
+    private tickSprites(time: number): void {
+        for (const bowl of this.bowls) bowl.sprites?.tick(time);
     }
 
     private cue(body: Body, at: number, member: CrowdMember, ms: number): void {
@@ -647,7 +701,7 @@ export class ColosseumCrowd {
     private clear(): void {
         for (const bowl of this.bowls) {
             bowl.layer.destroy();
-            bowl.view.destroy();
+            bowl.view?.destroy();
         }
         this.bowls = [];
         for (const s of this.shadows) s.destroy();

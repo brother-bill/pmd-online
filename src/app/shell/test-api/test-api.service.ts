@@ -2035,6 +2035,13 @@ export class TestApiService implements TestApiHookSink {
                 return captureRenderGraph(game);
             },
 
+            /**
+             * The live renderer's `type`: `Phaser.WEBGL` (2) or `Phaser.CANVAS`
+             * (1, the render-failure page's "Play with simple graphics"); null
+             * before a scene exists.
+             */
+            rendererType: (): number | null => this.scenes.getCurrentScene()?.game?.renderer?.type ?? null,
+
             // ─── emotes (doc 23 §11) ───
             /**
              * Play an emote as the local player, by registry id

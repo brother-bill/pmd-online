@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { lightingAtTime, mixTint } from '../../../shared/lib/lighting/lighting-clock';
+import { lightMapAmbient } from '../../../shared/lib/lighting/light-map';
+import { isCanvasRenderer } from '../../../shared/lib/rendering/canvas-renderer';
 import { acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, lightingCache, lightingCanvas } from '../../../shared/lib/lighting/lighting-textures';
 import { composeLightingTint, lightingCrossfadeMode, TownLighting } from '../../../shared/lib/lighting/town-lighting';
 import type { LightingFrame, LightingProfile, LightingRegistration, LightingSurfaceDraw, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
@@ -9,6 +11,9 @@ import type { DistrictDescriptor, DistrictWorldArt } from './district-descriptor
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 
 let rasterSerial = 0;
+
+/** `Phaser.BlendModes.MULTIPLY` (this file imports Phaser's types only). */
+const MULTIPLY_BLEND = 2;
 
 /**
  * What the lighting reads the hour from: the town's shared clock, or one
@@ -122,10 +127,24 @@ export function rasterTileWindows(
     }
 }
 
+/**
+ * The Canvas renderer's night (`shared/lib/rendering/canvas-renderer.ts`):
+ * Canvas draws no tint, so the per-sprite day/night grade `TownLighting`
+ * gives a map shows nothing there. On Canvas a map that has no light map of
+ * its own lights as one instead: the profile goes `lightMap` (no tint, no
+ * dusk bake, no window glow) and one MULTIPLY rectangle of the light map's
+ * ambient (`lightMapAmbient`) lies over the world at the light map's depth,
+ * under the world's UI, as the square's flat fallback draws it. It reaches
+ * well past the map, so a letterbox's mirrored margin darkens with it.
+ */
+export const CANVAS_NIGHT_REACH_PX = 16_384;
+
 /** Adapts tile/painted maps to the service-free renderer; owns all per-visit work. */
 export class DistrictLighting {
     private readonly renderer: TownLighting;
     private readonly profile: LightingProfile;
+    /** The Canvas renderer's night: one MULTIPLY ambient rectangle (null on WebGL, and where the map has its own light map). */
+    private readonly canvasNight: Phaser.GameObjects.Rectangle | null = null;
     private readonly releases: (() => void)[] = [];
     private readonly pending: Promise<unknown>[] = [];
     private readonly pairs: TilePair[] = [];
@@ -138,6 +157,11 @@ export class DistrictLighting {
         this.prepareDeferredArt();
         const frame = lightingAtTime(this.clock.now(), this.profile);
         this.renderer.update(frame);
+        if (this.canvasNight) {
+            const ambient = this.profile.alwaysDaytime ? 0xffffff : lightMapAmbient(frame);
+            this.canvasNight.setVisible(ambient !== 0xffffff).setFillStyle(ambient, 1);
+            return;
+        }
         this.renderTiles(frame);
     };
     private readonly sleep = (): void => this.suspend();
@@ -149,7 +173,16 @@ export class DistrictLighting {
     }
 
     private constructor(private readonly scene: Phaser.Scene, profile: LightingProfile, private readonly clock: LightingClock) {
-        this.profile = clock.profile(profile);
+        // Before the clock's profile, whose live getters (always daytime,
+        // reduced motion) a spread afterward would freeze.
+        const canvasNight = isCanvasRenderer(scene) && !profile.lightMap;
+        this.profile = clock.profile(canvasNight ? { ...profile, lightMap: true } : profile);
+        if (canvasNight) {
+            const reach = CANVAS_NIGHT_REACH_PX;
+            this.canvasNight = scene.add.rectangle(-reach, -reach, reach * 3, reach * 3, 0xffffff, 1)
+                .setOrigin(0, 0).setDepth(DISTRICT_LIGHTING_DEPTHS.lightMap).setName('light-map:canvas')
+                .setBlendMode(MULTIPLY_BLEND).setVisible(false);
+        }
         this.renderer = new TownLighting(scene, this.profile, clock.now);
         active.set(scene, this);
         this.releases.push(clock.subscribe(this.tick));
@@ -303,6 +336,7 @@ export class DistrictLighting {
         if (this.dead) return;
         this.suspended = true;
         this.renderer.suspend();
+        this.canvasNight?.setVisible(false);
         for (const pair of this.pairs) {
             for (const tile of pair.tiles) tile.source.tint = tile.tint;
             pair.dusk?.setVisible(false);
@@ -315,6 +349,7 @@ export class DistrictLighting {
         this.suspend();
         this.dead = true;
         this.renderer.destroy();
+        this.canvasNight?.destroy();
         for (const pair of this.pairs) pair.dusk?.destroy();
         for (const image of this.emissions) image.destroy();
         for (const release of this.releases) release();

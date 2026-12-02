@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
-import { openApp } from '../helpers/boot';
+import { HUB_ASSET, assetsReachable, enterNorth, openApp, playFromMenu, waitForChatLayer } from '../helpers/boot';
+import { waitForPlayerControl } from '../helpers/walk';
 
 /**
  * A browser that cannot draw the game with WebGL gets a page saying so, not
@@ -14,10 +15,16 @@ import { openApp } from '../helpers/boot';
  *   it is the guard on the live renderer that has to catch it.
  *
  * Each asserts the page, its focus, ONE handled report, and no uncaught
- * error. The first then takes the page's Canvas renderer and sees the game
- * boot on it. `webgl-support.spec.ts` and `render-failure-page.component.spec.ts`
- * hold the rest (the probe's verdicts, the creation-time catch, the steps
- * per browser).
+ * error. The first then takes the page's Canvas renderer ("Play with simple
+ * graphics") and plays on it: the main menu, the square with its chat layer
+ * built, the Guild Grounds, and Marowak's Colosseum with its crowd seated,
+ * the scenes that met Canvas's gaps (`shared/lib/rendering/canvas-renderer.ts`:
+ * the crowd's GPU layer threw, NineSlice and gradient fills drew nothing or
+ * garbage), with nothing uncaught on the way. `test.slow()`: every frame of
+ * that walk is painted by the CPU. `webgl-support.spec.ts` and
+ * `render-failure-page.component.spec.ts` hold the rest (the probe's verdicts,
+ * the creation-time catch, the steps per browser), and each fallback has its
+ * own unit spec.
  *
  * COLD BOOT: the subject is the boot itself, in a browser whose WebGL is
  * patched by an init script before any of the app's code runs. The shared
@@ -40,6 +47,7 @@ function watch(page: Page) {
 }
 
 test('no WebGL: the page instead of a dead splash, and the game on Canvas from it (PMD-ONLINE-1M)', async ({ page }) => {
+    test.slow(); // a cold boot and three scenes (the square, the Guild Grounds, the Colosseum), every frame painted by the CPU
     await page.addInitScript(() => {
         const getContext = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
@@ -68,6 +76,42 @@ test('no WebGL: the page instead of a dead splash, and the game on Canvas from i
             message: 'the Canvas game never reached a scene',
         })
         .not.toBeNull();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.rendererType?.() ?? null), 'Phaser.CANVAS').toBe(1);
+
+    // The rest plays the game on Canvas, which needs the CDN's art.
+    test.skip(!(await assetsReachable(page, [HUB_ASSET, 'feature/district/north.png'])), 'game asset CDN unreachable here');
+
+    // The main menu's Play, into the square (the quiz and entry beats spent).
+    await playFromMenu(page);
+    await waitForChatLayer(page);
+    expect(uncaught, 'nothing uncaught in the square').toEqual([]);
+
+    // The Guild Grounds, then Hitmonchan's gate into the Colosseum.
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.arrange(async () => {
+            await api.markStoryBeat('act1.lugia');
+            await api.markStoryBeat('square.dojo');
+        });
+        api.colosseumGate(true);
+    });
+    await enterNorth(page);
+    await waitForPlayerControl(page, 60_000);
+    await page.evaluate(() => {
+        void (window as any).__pmdTestApi.openDistrictStation('colosseum');
+    });
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'ColosseumScene', undefined, {
+        timeout: 60_000,
+    });
+    await expect(page.getByTestId('colosseum-panel')).toHaveAttribute('data-phase', 'start', { timeout: 60_000 });
+    // The stands seated on plain sprites, where the GPU layer used to throw.
+    await expect
+        .poll(() => page.evaluate(() => (window as any).__pmdTestApi.colosseumState()?.crowdCast?.bodies ?? 0), {
+            message: 'the crowd never took its seats on Canvas',
+            timeout: 60_000,
+        })
+        .toBeGreaterThan(0);
+    expect(uncaught, 'nothing uncaught in the Colosseum').toEqual([]);
 });
 
 test('a browser that refuses texture uploads: the page, not an uncaught SecurityError (PMD-ONLINE-1D)', async ({ page }) => {

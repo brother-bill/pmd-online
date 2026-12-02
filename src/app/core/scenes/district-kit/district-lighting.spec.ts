@@ -351,3 +351,82 @@ describe('district lighting integration', () => {
     });
 
 });
+
+/**
+ * The Canvas renderer draws no tint, so a map's night there is the light
+ * map's MULTIPLY ambient over the world, not a per-sprite grade
+ * (`CANVAS_NIGHT_REACH_PX`'s doc).
+ */
+describe('district lighting on the Canvas renderer', () => {
+    function canvasScene() {
+        const fixture = sceneFixture();
+        (fixture.scene.game.renderer as unknown as { type: number }).type = 1;
+        const rects: Record<string, unknown>[] = [];
+        Object.assign(fixture.scene.add, {
+            rectangle: vi.fn((x: number, y: number, w: number, h: number, color: number) => {
+                const rect: Record<string, unknown> = {
+                    x, y, w, h, color, visible: true, destroyed: false,
+                    setOrigin: () => rect,
+                    setDepth: (depth: number) => Object.assign(rect, { depth }),
+                    setName: (name: string) => Object.assign(rect, { name }),
+                    setBlendMode: (blendMode: number) => Object.assign(rect, { blendMode }),
+                    setVisible: (visible: boolean) => Object.assign(rect, { visible }),
+                    setFillStyle: (fill: number) => Object.assign(rect, { color: fill }),
+                    destroy: () => Object.assign(rect, { destroyed: true }),
+                };
+                rects.push(rect);
+                return rect;
+            }),
+        });
+        return { ...fixture, rects };
+    }
+
+    it('lays one MULTIPLY ambient over the world by night, and leaves every sprite untinted', () => {
+        const { scene, rects } = canvasScene(), time = clock();
+        const lighting = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        const sprite = new LightingSpriteFixture();
+        lighting.register({ sprite: sprite.asSprite(), kind: 'actor' });
+        lighting.mount({ tileLayers: [] });
+        expect(rects).toHaveLength(1);
+        const night = rects[0]!;
+        expect(night).toMatchObject({ name: 'light-map:canvas', blendMode: 2, depth: DISTRICT_LIGHTING_DEPTHS.lightMap, visible: true });
+        expect(night['color']).not.toBe(0xffffff);
+        // It reaches past any map, so a letterbox's mirrored margin darkens with it.
+        expect(night['x']).toBeLessThan(-8000);
+        expect(night['w']).toBeGreaterThan(30_000);
+        expect(sprite.tintTopLeft, 'no per-sprite grade on Canvas').toBe(0xffffff);
+        lighting.destroy();
+        expect(night['destroyed']).toBe(true);
+    });
+
+    it('follows the hour, and hides while asleep and when the profile is always daytime', () => {
+        const { scene, rects, events } = canvasScene(), time = clock();
+        const brightness = (color: unknown) => [16, 8, 0].reduce((sum, shift) => sum + (((color as number) >> shift) & 255), 0);
+        time.set(12);
+        const lighting = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        lighting.mount({ tileLayers: [] });
+        const night = rects[0]!;
+        const noon = brightness(night['color']);
+        time.set(22); scene.game.events.emit('focus');
+        expect(night['visible']).toBe(true);
+        expect(brightness(night['color']), 'night is darker than noon').toBeLessThan(noon);
+        events.emit('sleep');
+        expect(night['visible']).toBe(false);
+        events.emit('wake');
+        expect(night['visible']).toBe(true);
+        time.daytime(true);
+        expect(night['visible']).toBe(false);
+        lighting.destroy();
+    });
+
+    it('a map with its own light map (the square, a zone) gets none, and WebGL never does', () => {
+        const canvas = canvasScene(), time = clock();
+        DistrictLighting.create(canvas.scene, { lighting: { lightMap: true } }, time as unknown as TownLightingService)!.destroy();
+        expect(canvas.rects).toHaveLength(0);
+        const { scene } = sceneFixture();
+        const add = vi.fn();
+        Object.assign(scene.add, { rectangle: add });
+        DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!.destroy();
+        expect(add).not.toHaveBeenCalled();
+    });
+});

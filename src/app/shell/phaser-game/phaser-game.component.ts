@@ -82,6 +82,7 @@ import { keepGameClockRealTime } from '../../shared/lib/time/game-clock';
 import { keepTweensOffClockSteps } from '../../shared/lib/time/tween-clock';
 import { guardBackgroundSfx } from '../../shared/lib/audio/background-sfx';
 import { installDevicePixelCanvas } from '../../shared/lib/canvas-text/device-pixel-canvas';
+import { installCanvasTint } from '../../shared/lib/rendering/canvas-tint';
 import { setCanvasTextScale } from '../../shared/lib/canvas-text/screen-text-size';
 import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
@@ -417,6 +418,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private restoreGameClock?: () => void;
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
+    private releaseCanvasTint?: () => void;
     private releaseSfxGuard?: () => void;
     private releaseTextureGuard?: () => void;
     private releaseShaderGuard?: () => void;
@@ -447,6 +449,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.restoreGameClock,
             this.restoreTweenClock,
             this.releaseDevicePixels,
+            this.releaseCanvasTint,
             this.releaseSfxGuard,
         ]) {
             release?.();
@@ -455,6 +458,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.restoreGameClock = undefined;
         this.restoreTweenClock = undefined;
         this.releaseDevicePixels = undefined;
+        this.releaseCanvasTint = undefined;
         this.releaseSfxGuard = undefined;
     }
 
@@ -502,8 +506,12 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
     /**
      * The player's choice from the render-failure page: the game on Phaser's
-     * Canvas renderer, which draws without WebGL and without tint, the
-     * lighting and some effects (and the Colosseum's crowd, which needs it).
+     * Canvas renderer, which draws without WebGL. Its gaps have fallbacks
+     * (`shared/lib/rendering/canvas-renderer.ts` lists them): tint from
+     * pre-tinted frames (`installCanvasTint`, below), the Colosseum's crowd
+     * on plain sprites, drawn frames for NineSlices, banded gradients, and
+     * a district's night as a MULTIPLY overlay. Filters, particle tints and
+     * the 3D views (fishing among them, WebGL2 only) stay off.
      */
     protected playOnCanvas(): void {
         this.renderFailure.set(null);
@@ -603,6 +611,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // or 0.67 — the grain on every world label and bubble (R22). The game
         // size above is untouched; see device-pixel-canvas.ts
         this.releaseDevicePixels = installDevicePixelCanvas(this.game);
+        // …and on the Canvas renderer ("Play with simple graphics"), which
+        // draws no tint, a tinted sprite is drawn from a tinted copy of its
+        // frame: the black shadows and silhouettes, hit flashes, the stairs'
+        // and the sides' colors (canvas-tint.ts; a no-op on WebGL)
+        this.releaseCanvasTint = installCanvasTint(this.game);
         // …and a sprite whose art cannot be drawn falls back (base coat →
         // Substitute → placeholder) through the asset base every other load
         // uses, leaving one warning per distinct failure rather than a throw
