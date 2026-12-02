@@ -602,9 +602,10 @@ describe('DungeonScene scripted tutorial floor', () => {
         (scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService.open.mockReturnValue({ closed, close });
         await call(scene, 'armTutorialMemoryRoom');
         const presenting = call(scene, 'pollTutorialMemoryRoom');
-        // update awaits the already loaded child before opening its owned dialog.
-        await Promise.resolve();
-        await Promise.resolve();
+        // update awaits the already loaded child, and the leader's mark,
+        // before opening its owned dialog.
+        const open = (scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService.open;
+        await vi.waitFor(() => expect(open).toHaveBeenCalled());
         expect(close).not.toHaveBeenCalled();
         call(scene, 'onShutdown');
         await presenting;

@@ -4788,6 +4788,14 @@
                 "restart": "Reiniciar ahora"
             },
             "controls": {
+                "ref": {
+                    "talk": {
+                        "label": "Hablar / Interactuar",
+                        "keyboard": "E o Espacio, o haz clic en el aviso",
+                        "gamepad": "Ⓧ en el pueblo · Ⓐ en una mazmorra",
+                        "touch": "Toca el aviso"
+                    }
+                },
                 "change": "Cambiar controles…"
             },
             "version": {
@@ -7582,7 +7590,8 @@
                 "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno",
                 "campCameraTurnLeft": "Cámara 3D del campamento: girar a la izquierda",
                 "campCameraTurnRight": "Cámara 3D del campamento: girar a la derecha",
-                "campHudFocus": "Campamento 3D: ir a los botones en pantalla"
+                "campHudFocus": "Campamento 3D: ir a los botones en pantalla",
+                "dungeonTalk": "Hablar con quien indica el aviso"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
