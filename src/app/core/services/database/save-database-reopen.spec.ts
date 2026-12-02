@@ -365,7 +365,7 @@ describe('save database reopened after the browser closed it', () => {
             await settle();
             expect(closed.state()).toBe('closed');
             expect(confirm).toHaveBeenCalledTimes(1);
-            expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, expect.objectContaining({ via: 'write', change: 'delete' }));
+            expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, expect.objectContaining({ via: 'close', change: 'delete', reopen: 'deleted', at: 'hub/owed-grants' }));
         });
 
         it('a reopen that worked is reported once a page, as information, and never hides a later failure', async () => {

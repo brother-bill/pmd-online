@@ -267,11 +267,17 @@ export class CrashReportService extends SharedCrashReportService {
      * goes to devtools only and does not end the reopen.
      */
     reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
-        // A write the close failed is the reopen's to settle, but a save
-        // deleted under the tab has nothing left to reopen.
-        if (via === 'write' && detail.change !== 'delete' && this.closedSave.state() === 'reopening') {
-            console.warn('[crash-report] (save database reopening)', detail);
-            return;
+        if (via === 'write' && this.closedSave.state() === 'reopening') {
+            // A write the close failed is the reopen's to settle.
+            if (detail.change !== 'delete') {
+                console.warn('[crash-report] (save database reopening)', detail);
+                return;
+            }
+            // But a save deleted under the tab (site data cleared) has
+            // nothing left to reopen: closed for good now, reported as the
+            // browser's close that started the reopen, with what it was.
+            via = 'close';
+            detail = { ...detail, reopen: 'deleted' };
         }
         if (!this.closedSave.markClosed()) return;
         this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, this.saveClosedTags(via, detail));
