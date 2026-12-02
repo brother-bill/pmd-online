@@ -14,12 +14,16 @@ import {
     effect,
     inject,
     isDevMode,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
 import { BootScene } from '../scenes/boot/boot.scene';
 import { SceneCatalog } from '../../core/scenes/scene-catalog';
 import { warmDungeonAtIdle } from './dungeon-warmup';
+import { whenIdle } from './when-idle';
+import { loadCosmeticFit } from '../../shared/lib/sprites/cosmetic-fit';
+import { BALANCE } from '../../shared/config/balance.config';
 import { PreloaderScene } from '../scenes/preloader/preloader.scene';
 import { IntroScene } from '../../features/story/scenes/intro/intro.scene';
 import { IntroSkipComponent } from '../../features/story/ui/intro-skip/intro-skip.component';
@@ -91,6 +95,19 @@ import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
 import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
+import { BootWatchService } from '../../core/services/boot-watch/boot-watch.service';
+import { retireBootSplash } from '../../core/boot/boot-splash';
+import { prefersReducedMotion } from '../../shared/lib/motion/reduced-motion';
+import { RenderFailurePageComponent } from './render-failure/render-failure-page.component';
+import {
+    createGameOrFailure,
+    describeError,
+    gpuFacts,
+    guardTextureUploads,
+    probeWebGl,
+    renderFailureReport,
+    type RenderFailure,
+} from './webgl-support';
 
 @Component({
     selector: 'app-phaser-game',
@@ -124,6 +141,7 @@ import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon
         Colosseum3dHostComponent,
         IssueReportShortcutComponent,
         IntroSkipComponent,
+        RenderFailurePageComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -154,6 +172,16 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly homeEditor = inject(HomeEditorStore);
     private readonly rhythm = inject(RhythmService);
     private readonly dungeon = inject(DungeonTurnStore);
+    private readonly bootWatch = inject(BootWatchService);
+
+    /**
+     * Why this browser cannot draw the game with WebGL, while the
+     * render-failure page is up instead of it (`webgl-support.ts`); null
+     * otherwise, including once the player chose the Canvas renderer.
+     */
+    protected readonly renderFailure = signal<RenderFailure | null>(null);
+    /** The one handled report a session sends for it, whatever the page's later fate. */
+    private renderFailureReported = false;
 
     /** The report shortcut's routes — the Controls screen's, remaps included. */
     protected readonly reportBinding = computed(() =>
@@ -209,7 +237,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
     private config: Phaser.Types.Core.GameConfig = {
         parent: 'game-container',
-        type: Phaser.AUTO, // todo detect WebGL vs Canvas
+        // WebGL, asked for outright. `probeWebGl` has already said it is
+        // there; AUTO would quietly fall back to Canvas instead, which this
+        // game supports only as the player's own choice from the
+        // render-failure page (`playOnCanvas`).
+        type: Phaser.WEBGL,
         // never add zoom to this config. set it on camera in runtime
         scale: {
             width: 1920,
@@ -267,6 +299,14 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             () => this.sceneService.currentScene()?.scene.key,
             inject(SceneCatalog),
             inject(Injector),
+        );
+        // Where each body's hat and glasses sit, facing by facing
+        // (`cosmetic-fit.ts`): a lazy chunk, fetched at the first idle. A
+        // worn piece sits on its slot's default seat until it lands and is
+        // re-seated the frame it does; a failed fetch leaves the defaults.
+        this.cancelCosmeticFit = whenIdle(
+            () => void loadCosmeticFit().catch(this.crashReports.reportRejection('cosmetic-fit/load')),
+            BALANCE.sceneLoading.prefetchIdleTimeoutMs,
         );
         // Match the game's internal aspect to the VIEWPORT so FIT fills the
         // window edge-to-edge instead of pillarboxing it (no grey side bars
@@ -374,18 +414,40 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
     private releaseSfxGuard?: () => void;
+    private releaseTextureGuard?: () => void;
     private readonly cancelDungeonWarmup: () => void;
+    private readonly cancelCosmeticFit: () => void;
 
     ngOnDestroy() {
         this.cancelDungeonWarmup();
+        this.cancelCosmeticFit();
         window.removeEventListener('resize', this.onViewportResize);
         this.boxObserver?.disconnect();
-        this.releaseKeyboardScope?.();
-        this.restoreGameClock?.();
-        this.restoreTweenClock?.();
-        this.releaseDevicePixels?.();
-        this.releaseSfxGuard?.();
+        this.releaseGameHooks();
+        this.releaseTextureGuard?.();
         clearTimeout(this.resizeDebounce);
+    }
+
+    /**
+     * Undo what `startGame` installed on its game (a prototype patch among
+     * them). Not the texture guard: it sits on that game's own renderer, and
+     * a game stopped mid-boot still has uploads queued that it must catch.
+     */
+    private releaseGameHooks(): void {
+        for (const release of [
+            this.releaseKeyboardScope,
+            this.restoreGameClock,
+            this.restoreTweenClock,
+            this.releaseDevicePixels,
+            this.releaseSfxGuard,
+        ]) {
+            release?.();
+        }
+        this.releaseKeyboardScope = undefined;
+        this.restoreGameClock = undefined;
+        this.restoreTweenClock = undefined;
+        this.releaseDevicePixels = undefined;
+        this.releaseSfxGuard = undefined;
     }
 
     /**
@@ -415,6 +477,70 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
     ngOnInit() {
         window.addEventListener('resize', this.onViewportResize);
+        // No WebGL, or a browser that will not let a picture into it: the
+        // page, not a splash that never lifts (PMD-ONLINE-1M, -1D).
+        const failure = probeWebGl(document);
+        if (failure) {
+            this.showRenderFailure(failure);
+            return;
+        }
+        this.startGame(Phaser.WEBGL);
+    }
+
+    /** Try again: a reload, since turning acceleration or a setting on takes one anyway. */
+    protected retryRenderer(): void {
+        this.bootWatch.reload();
+    }
+
+    /**
+     * The player's choice from the render-failure page: the game on Phaser's
+     * Canvas renderer, which draws without WebGL and without tint, the
+     * lighting and some effects (and the Colosseum's crowd, which needs it).
+     */
+    protected playOnCanvas(): void {
+        this.renderFailure.set(null);
+        this.startGame(Phaser.CANVAS);
+    }
+
+    /**
+     * The page, and one handled report with the GPU facts. A game already
+     * built (a texture upload refused during its own boot) is stopped: its
+     * loop destroys it on the first step, canvas and all.
+     */
+    private showRenderFailure(failure: RenderFailure): void {
+        this.releaseGameHooks();
+        const game = this.game;
+        this.game = undefined;
+        game?.destroy(true);
+        // The splash and the slow-boot watch belong to a boot that is over.
+        retireBootSplash(document, { reducedMotion: prefersReducedMotion() });
+        this.bootWatch.finish();
+        this.renderFailure.set(failure);
+        if (this.renderFailureReported) return;
+        this.renderFailureReported = true;
+        const report = renderFailureReport(failure, gpuFacts(document));
+        this.crashReports.captureDegradation(report.where, report.message, report.tags);
+    }
+
+    /**
+     * A texture upload the browser refused (`guardTextureUploads`). While
+     * Phaser is still booting, the game cannot start: the page. Once it is
+     * running, that one picture stays blank and is reported once; the player
+     * plays on rather than losing the game to it.
+     */
+    private onTextureBlocked(game: Phaser.Game, error: unknown): void {
+        // A game already stopped for this: its queued uploads say nothing new.
+        if (game !== this.game) return;
+        if (!game.isRunning) {
+            this.showRenderFailure({ reason: 'blocked', stage: 'texture', error: describeError(error) });
+            return;
+        }
+        this.crashReports.captureDegradation('texture-upload-blocked', 'A texture upload was blocked by the browser', {
+            error: describeError(error).slice(0, 200),
+        });
+    }
+
+    private startGame(type: number): void {
         // The front door, in the order it happens (doc 40): Boot → Preloader
         // → Intro → Title → MainMenu. Every one of them is DI-constructed so
         // its `inject()` calls resolve; the preloader registers the three it
@@ -425,7 +551,16 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.injectableService.createInjectableClass(MainMenuScene),
         ]);
         this.config.scene = new BootScene(preloader, this.assetService);
-        this.game = new Phaser.Game({ ...this.config });
+        const built = createGameOrFailure(() => new Phaser.Game({ ...this.config, type }));
+        if ('failure' in built) {
+            this.showRenderFailure(built.failure);
+            return;
+        }
+        const game = built.game;
+        this.game = game;
+        // Phaser's first uploads (its default textures) run from an image's
+        // onload after the constructor returns, out of reach of the catch.
+        this.releaseTextureGuard = guardTextureUploads(game.renderer, error => this.onTextureBlocked(game, error));
         // The walker's keys (SPACE, arrows, WASD) are captured window-wide
         // the moment a scene builds its player; scope the preventDefault so
         // a focused control keeps its own keyboard behaviour (2.1.1)

@@ -9,6 +9,7 @@
  * finder's index, `liveSpawnIndex`: the dungeon gate's tier and share), and
  * the dungeons before and after it.
  */
+import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
 import { TIER_WORDS, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
 import { itemListNode } from '../../core/head.ts';
@@ -89,7 +90,7 @@ export const WHERE_POKEMON_LIVE_PATH = '/wiki/where-pokemon-live/';
 
 /** `Common, 7.7%`: the finder's words for one species in one dungeon. */
 export function howCommon(dungeonId: string, species: string): string {
-    const row = liveSpawnIndex().dungeonById.get(dungeonId)?.rows.find(r => r.species === species);
+    const row = liveSpawnIndex(DUNGEON_SPAWN_TABLES).dungeonById.get(dungeonId)?.rows.find(r => r.species === species);
     return row ? `${TIER_WORDS[row.tier]}, ${percentText(row.share)}` : 'Does not appear';
 }
 

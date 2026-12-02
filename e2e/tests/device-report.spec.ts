@@ -35,6 +35,9 @@ const SERVER: Record<string, RegExp> = {
     preset: /^[a-z0-9][a-z0-9-]{0,23}$/,
     app: /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/,
     pv: /^\d{1,5}(?:\.\d{1,5}){0,3}$/,
+    // navigator.storage.persisted() (iPhone audit T5): sent before api-time
+    // reads it, which its parser allows (a key it does not read is skipped).
+    persist: /^[01]$/,
 };
 
 interface ApiCall {
@@ -109,6 +112,8 @@ test('a signed-in boot reports its device on GET /pmd/save, and on nothing else'
         pad: '0',
     });
     expect(report['app'], 'the build').toBeDefined();
+    const persisted = await page.evaluate(() => navigator.storage.persisted());
+    expect(report['persist'], 'navigator.storage.persisted()').toBe(persisted ? '1' : '0');
     expect(report['preset'], 'the view and graphics preset').toMatch(device.webgl2 ? /^(?:2d|3d-[a-z]+)$/ : /^2d$/);
     if (device.renderer) expect(report['gl']).toBe(device.renderer.slice(0, 200).trim());
 

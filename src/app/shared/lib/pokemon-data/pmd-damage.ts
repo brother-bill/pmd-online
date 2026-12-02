@@ -8,6 +8,14 @@ import type { TypeName } from '@pkmn/data';
 // this file, e.g. `validate:evolution-edges`) resolves a deep path only by
 // its real filename, while the bundler and tsc accept either spelling.
 import { calculate, Pokemon, Move, Field } from '@smogon/calc/dist/adaptable.js';
+import type { Result } from '@smogon/calc/dist/adaptable.js';
+// The calculator's own steps, read back for `explainPMDDamage`'s trace only:
+// the same modules `calculate` runs (gen 9 dispatches to gen789), never a
+// copy of their arithmetic.
+import {
+    calculateAttackSMSSSV, calculateBasePowerSMSSSV, calculateDefenseSMSSSV,
+} from '@smogon/calc/dist/mechanics/gen789.js';
+import { getBaseDamage, getStabMod } from '@smogon/calc/dist/mechanics/util.js';
 
 import { BALANCE } from '../../config/balance.config';
 
@@ -41,6 +49,89 @@ export function calculatePMDDamage(
     moveName: string,
     context: Partial<PMDDamageContext> = {},
     genNum = 9,
+): PMDDamageResult {
+    return computePMDDamage(attackerName, defenderName, moveName, context, genNum, null);
+}
+
+/** A PMD multiplier the formula applied after the type swap, by name. */
+export type PMDDamageModifierId =
+    | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
+    | 'weather' | 'intimidate' | 'plus-minus' | 'attack-bonus' | 'defense-bonus' | 'move-rule';
+
+/**
+ * The numbers one `calculatePMDDamage` call worked with, in the order it
+ * used them: what the wiki's damage calculator shows a player step by step.
+ * Recorded by the same code that computes the damage (never recomputed
+ * beside it), so the explanation cannot drift from the hit.
+ */
+export interface PMDDamageTrace {
+    /** `formula`: the power formula below. `fixed`: a fixed-damage or one-hit-KO move. */
+    path: 'formula' | 'fixed';
+    /** The type this use hit with, which STAB and both type charts read. */
+    moveType: string;
+    category: 'Physical' | 'Special' | 'Status';
+    /** The attacker's level, the formula's first input. */
+    level: number;
+    /** `⌊2 × level ÷ 5⌋ + 2`, the first factor of the main-series base damage. */
+    levelTerm?: number;
+    /** The move's power for this use, as the main-series calculator read it. */
+    power?: number;
+    /** Which stat attacked and which defended, and their values (stages, abilities and crit included). */
+    attackStat?: 'atk' | 'spa' | 'def';
+    attack?: number;
+    defenseStat?: 'def' | 'spd';
+    defense?: number;
+    /** `getBaseDamage(level, power, attack, defense)`, before any modifier. */
+    baseDamage?: number;
+    /** The same-type bonus inside the main-series range (1 when none). */
+    stab: number;
+    /** The main-series calculator's range: random 85–100%, STAB, type, crit, weather and abilities in it. */
+    mainlineRange?: readonly [number, number];
+    /** The middle of that range, where PMD's adjustments start. */
+    middle?: number;
+    mainlineTypeFactor: number;
+    pmdTypeFactor: number;
+    /** `middle × PMD factor ÷ main-series factor`. */
+    afterType?: number;
+    /** Every other PMD multiplier that was not ×1, with the running value after it. */
+    modifiers: { id: PMDDamageModifierId; factor: number; value: number }[];
+    /** The number the 16 rolls spread around. */
+    beforeSpread?: number;
+    /** A fixed-damage move's number, before its STAB and type (Magnitude only). */
+    fixedDamage?: number;
+}
+
+export interface PMDDamageExplanation {
+    result: PMDDamageResult;
+    trace: PMDDamageTrace;
+}
+
+/**
+ * `calculatePMDDamage`, plus the trace of how it got there. The same code
+ * path: the result is the one `calculatePMDDamage` returns for these inputs.
+ */
+export function explainPMDDamage(
+    attackerName: string,
+    defenderName: string,
+    moveName: string,
+    context: Partial<PMDDamageContext> = {},
+    genNum = 9,
+): PMDDamageExplanation {
+    const trace: PMDDamageTrace = {
+        path: 'formula', moveType: 'Normal', category: 'Physical', level: 0,
+        stab: 1, mainlineTypeFactor: 1, pmdTypeFactor: 1, modifiers: [],
+    };
+    const result = computePMDDamage(attackerName, defenderName, moveName, context, genNum, trace);
+    return { result, trace };
+}
+
+function computePMDDamage(
+    attackerName: string,
+    defenderName: string,
+    moveName: string,
+    context: Partial<PMDDamageContext>,
+    genNum: number,
+    trace: PMDDamageTrace | null,
 ): PMDDamageResult {
     const gen = gens.get(genNum);
 
@@ -188,6 +279,13 @@ export function calculatePMDDamage(
         const immune = !context.typeless && defender.types.some(type =>
             (gen.types.get(move.type)?.effectiveness?.[type] ?? 1) === 0);
         const damage = immune ? 0 : resolved.fixedDamage;
+        if (trace) {
+            Object.assign(trace, {
+                path: 'fixed', moveType: move.type, category: move.category, level: attacker.level,
+                fixedDamage: resolved.fixedDamage, stab: 1,
+                mainlineTypeFactor: immune ? 0 : 1, pmdTypeFactor: immune ? 0 : 1,
+            });
+        }
         return {
             damage: [damage, damage],
             damageRolls: Array.from({ length: 16 }, () => damage),
@@ -211,6 +309,12 @@ export function calculatePMDDamage(
         }
         const damage = Math.max(1, Math.floor(resolved.fixedDamage * effectiveness *
             (stab ? STANDARD_STAB : 1)));
+        if (trace) {
+            Object.assign(trace, {
+                path: 'fixed', moveType: move.type, category: move.category, level: attacker.level,
+                fixedDamage: resolved.fixedDamage, stab: stab ? STANDARD_STAB : 1, pmdTypeFactor: effectiveness,
+            });
+        }
         return {
             damage: [damage, damage],
             damageRolls: Array.from({ length: 16 }, () => damage),
@@ -224,6 +328,7 @@ export function calculatePMDDamage(
 
     // Get base calculation from @smogon/calc
     const result = calculate(gen, attacker, defender, move, field);
+    if (trace) traceMainline(trace, gen, result, context.isCritical ?? false);
 
     // Extract the mainline damage range
     const [minDmg, maxDmg] = result.range();
@@ -254,11 +359,23 @@ export function calculatePMDDamage(
     // cannot recover a half-damage roll; the final minimum below makes it 1.
     const typeAdjustment = mainlineTypeEff > 0 ? pmdTypeEff / mainlineTypeEff : pmdTypeEff;
     const adjustedDamage = midDamage * typeAdjustment;
+    if (trace) {
+        Object.assign(trace, {
+            mainlineRange: [minDmg, maxDmg], middle: midDamage,
+            mainlineTypeFactor: mainlineTypeEff, pmdTypeFactor: pmdTypeEff, afterType: adjustedDamage,
+        });
+    }
+    // Each multiplier below that is not ×1 is named in the trace with the
+    // running value after it. Called AFTER the multiplication it names.
+    const traced = (id: PMDDamageModifierId, factor: number): void => {
+        if (trace && factor !== 1) trace.modifiers.push({ id, factor, value: penalizedDamage });
+    };
 
     // 2. Apply non-team penalty (Y divisor)
     const isTeamMember = context.isTeamMember ?? true;
     const teamPenalty = isTeamMember ? 1.0 : 340 / 256;
     let penalizedDamage = adjustedDamage / teamPenalty;
+    traced('not-team', 1 / teamPenalty);
 
     // 2b. Typeless: undo the STAB the calc already applied. It reads STAB off
     // the ORIGINAL species types (`hasOriginalType`), which the instance-level
@@ -266,9 +383,9 @@ export function calculatePMDDamage(
     // mutate the shared dex entry for every other lookup. Dividing it back out
     // is exact: STAB is a flat 1.5, or 2 under Adaptability.
     if (context.typeless && attacker.hasOriginalType(move.type)) {
-        penalizedDamage /= attacker.hasAbility('Adaptability')
-            ? ADAPTABILITY_STAB
-            : STANDARD_STAB;
+        const undone = attacker.hasAbility('Adaptability') ? ADAPTABILITY_STAB : STANDARD_STAB;
+        penalizedDamage /= undone;
+        traced('typeless-stab', 1 / undone);
     }
 
     // 3. PMD pinch abilities: below 25% HP, matching-type moves deal DOUBLE
@@ -281,6 +398,7 @@ export function calculatePMDDamage(
         (context.attackerHpFraction ?? 1) < PINCH_HP_FRACTION
     ) {
         penalizedDamage *= PINCH_MULTIPLIER;
+        traced('pinch', PINCH_MULTIPLIER);
     }
 
     // 4. Status-gated abilities, PMD semantics. PMD statuses never reach
@@ -293,6 +411,7 @@ export function calculatePMDDamage(
         normalizeAbility(context.attackerAbility) === 'guts'
     ) {
         penalizedDamage *= GUTS_MULTIPLIER;
+        traced('guts', GUTS_MULTIPLIER);
     }
     if (
         isPhysical &&
@@ -300,6 +419,7 @@ export function calculatePMDDamage(
         normalizeAbility(context.defenderAbility) === 'marvelscale'
     ) {
         penalizedDamage /= MARVEL_SCALE_DEF_MULTIPLIER;
+        traced('marvel-scale', 1 / MARVEL_SCALE_DEF_MULTIPLIER);
     }
 
     // 4b. EoS-only weather (doc 17). `@smogon/calc` has no Field for these,
@@ -307,13 +427,16 @@ export function calculatePMDDamage(
     // not the attacker, so a Normal-type firing Thunderbolt in fog is still
     // halved. Fog: Electric moves ×0.5. Cloudy: everything that is not
     // Normal ×0.75.
-    penalizedDamage *= pmdWeatherScalar(context.weather, attackType);
+    const weatherScalar = pmdWeatherScalar(context.weather, attackType);
+    penalizedDamage *= weatherScalar;
+    traced('weather', weatherScalar);
 
     // 5. PMD Intimidate is a flat defender-side physical reduction (NOT the
     // mainline on-entry Attack drop — which @smogon/calc, being a single-
     // turn calculator, never applies at all).
     if (isPhysical && normalizeAbility(context.defenderAbility) === 'intimidate') {
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
+        traced('intimidate', INTIMIDATE_PHYS_MULTIPLIER);
     }
 
     // (Rivalry is NOT here. It is applied by @smogon/calc, off the real
@@ -325,6 +448,7 @@ export function calculatePMDDamage(
     // is really there (the calc cannot see a second Pokémon at all).
     if (move.category === 'Special') {
         penalizedDamage *= context.pairSpecialScalar ?? 1;
+        traced('plus-minus', context.pairSpecialScalar ?? 1);
     }
 
     // 6. Raw-stat channel: vitamins and held bands mutate entity.stats,
@@ -340,12 +464,23 @@ export function calculatePMDDamage(
             (phys ? context.attackerCombatBonuses?.atk : context.attackerCombatBonuses?.spAtk) ?? 0;
         const defBonus =
             (phys ? context.defenderCombatBonuses?.def : context.defenderCombatBonuses?.spDef) ?? 0;
-        if (atkBonus !== 0 && atkStat > 0) penalizedDamage *= (atkStat + atkBonus) / atkStat;
-        if (defBonus !== 0 && defStat > 0) penalizedDamage *= defStat / (defStat + defBonus);
+        if (atkBonus !== 0 && atkStat > 0) {
+            penalizedDamage *= (atkStat + atkBonus) / atkStat;
+            traced('attack-bonus', (atkStat + atkBonus) / atkStat);
+        }
+        if (defBonus !== 0 && defStat > 0) {
+            penalizedDamage *= defStat / (defStat + defBonus);
+            traced('defense-bonus', defStat / (defStat + defBonus));
+        }
     }
 
     // 3. Generate PMD damage rolls with +/-12.5% variance (16 rolls)
-    const rolls = generatePMDRolls(penalizedDamage * resolved.scalar);
+    if (resolved.scalar !== 1) {
+        penalizedDamage *= resolved.scalar;
+        traced('move-rule', resolved.scalar);
+    }
+    if (trace) trace.beforeSpread = penalizedDamage;
+    const rolls = generatePMDRolls(penalizedDamage);
     const pmdMin = Math.max(1, Math.floor(rolls[0]));
     const pmdMax = Math.max(1, Math.floor(rolls[rolls.length - 1]));
 
@@ -374,6 +509,36 @@ export function calculatePMDDamage(
         isSTAB,
         description,
     };
+}
+
+/**
+ * The main-series half of the trace: the move's power, the two stats and the
+ * base damage, read off the calculator's own functions over the very
+ * Pokémon, move and field clones its `calculate` just used (`Result` keeps
+ * them). The desc they write to is a scratch one: nothing here reaches the
+ * damage, which is already computed.
+ */
+function traceMainline(trace: PMDDamageTrace, gen: Result['gen'], result: Result, isCritical: boolean): void {
+    const { attacker, defender, move, field } = result;
+    const desc = { attackerName: attacker.name, defenderName: defender.name, moveName: move.name };
+    const power = calculateBasePowerSMSSSV(gen, attacker, defender, move, field, false, desc);
+    const attack = calculateAttackSMSSSV(gen, attacker, defender, move, field, desc, isCritical);
+    const defense = calculateDefenseSMSSSV(gen, attacker, defender, move, field, desc, isCritical);
+    Object.assign(trace, {
+        path: 'formula',
+        moveType: move.type,
+        category: move.category,
+        level: attacker.level,
+        // getBaseDamage's first factor, named so a player can follow it.
+        levelTerm: Math.floor((2 * attacker.level) / 5 + 2),
+        power,
+        attackStat: move.named('Body Press') ? 'def' : move.category === 'Special' ? 'spa' : 'atk',
+        attack,
+        defenseStat: move.overrideDefensiveStat === 'def' || move.category === 'Physical' ? 'def' : 'spd',
+        defense,
+        baseDamage: getBaseDamage(attacker.level, power, attack, defense),
+        stab: getStabMod(attacker, move, desc) / 4096,
+    } satisfies Partial<PMDDamageTrace>);
 }
 
 /**

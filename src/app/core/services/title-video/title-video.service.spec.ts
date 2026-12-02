@@ -77,6 +77,7 @@ describe('TitleVideoService: the film has a soundtrack', () => {
             // The unbuffered film is skipped; this stands in for title music.
             attempt: play,
             showPrompt: prompt,
+            limitMs: BALANCE.titleSequence.playStartCapMs,
         }));
         await vi.advanceTimersByTimeAsync(cap - 1);
         expect(prompt).not.toHaveBeenCalled();
@@ -105,7 +106,12 @@ describe('TitleVideoService: the film has a soundtrack', () => {
         const prompt = vi.fn((retry: () => void) => { tap = retry; });
 
         // The preloader's gate, as it calls it (`openTheDoor`).
-        const outcome = playWithGestureGate({ unlock: () => graph.unlock(), attempt: () => service.play(), showPrompt: prompt });
+        const outcome = playWithGestureGate({
+            unlock: () => graph.unlock(),
+            attempt: () => service.play(),
+            showPrompt: prompt,
+            limitMs: BALANCE.titleSequence.playStartCapMs,
+        });
         await Promise.resolve();
         await Promise.resolve();
         // Refused: the "press anything" prompt stands, nothing has moved on.

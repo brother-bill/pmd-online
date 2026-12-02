@@ -8,8 +8,13 @@
  * Form-encoded, version 1, the format api-time's `device-report.ts` parses:
  *
  * ```
- * v=1&vw=1280&vh=720&dpr=2&touch=0&pad=1&gl=ANGLE+(...)&preset=3d-high&app=2026.11.29%2Babc1234&pv=15.0.0
+ * v=1&vw=1280&vh=720&dpr=2&touch=0&pad=1&gl=ANGLE+(...)&preset=3d-high&app=2026.11.29%2Babc1234&pv=15.0.0&persist=1
  * ```
+ *
+ * `persist` (`navigator.storage.persisted()`, iPhone audit A2/T5) is newer
+ * than api-time's parser, which skips a key it does not read, so the report
+ * is recorded as before and `persist` is kept from the day api-time reads it
+ * (`1` or `0`, the same as `touch`).
  *
  * Every key is held here to the pattern the server validates it with, and a
  * value that would not pass is left out rather than sent: the server keeps a
@@ -46,6 +51,8 @@ export interface DeviceFacts {
     readonly appVersion?: string | null;
     /** `navigator.userAgentData`'s high-entropy `platformVersion`. */
     readonly platformVersion?: string | null;
+    /** `navigator.storage.persisted()`: is this origin's storage kept from eviction. */
+    readonly persisted?: boolean | null;
 }
 
 /** The server's own patterns (api-time `device-report.ts`), so nothing is sent that it would drop. */
@@ -109,6 +116,7 @@ export function deviceReportHeader(facts: DeviceFacts): string {
         ['preset', matching(facts.preset, PRESET)],
         ['app', matching(facts.appVersion, APP_VERSION)],
         ['pv', matching(facts.platformVersion, PLATFORM_VERSION)],
+        ['persist', flag(facts.persisted)],
     ];
     const params = new URLSearchParams([['v', '1']]);
     for (const [key, value] of entries) {

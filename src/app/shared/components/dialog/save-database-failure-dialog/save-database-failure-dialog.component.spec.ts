@@ -104,6 +104,26 @@ describe('SaveDatabaseFailureDialogComponent', () => {
         expect(text).toContain("clear this site's data in your browser's settings");
     });
 
+    it('says the browser deleted the save when it did, and still offers Reload (PMD-ONLINE-15)', async () => {
+        expect((await render()).el.textContent).not.toContain('deleted');
+        TestBed.resetTestingModule();
+        const deleted = new SaveDatabaseOpenError(
+            'UnknownError',
+            'quizAnswers',
+            'Database deleted by request of the user',
+            undefined,
+            false,
+            true,
+        );
+        const { el, button, reload } = await render({ failure: deleted });
+        expect(el.textContent).toContain("Your browser deleted this site's data while the game was opening your save.");
+        expect(el.textContent).toContain('Reload to start with a fresh save on this device');
+        // Not the broken-storage advice: the storage works, it was emptied.
+        expect(el.textContent).not.toContain("couldn't open this site's storage at all");
+        button(/^\s*Reload\s*$/)!.click();
+        expect(reload).toHaveBeenCalledOnce();
+    });
+
     it('says so too when the storage fails on the restore\'s own open', async () => {
         const { button, settle, el, openFailure } = await render({ restores: false });
         openFailure.set(new SaveDatabaseOpenError('UnknownError', null, 'Internal error.', undefined, true));

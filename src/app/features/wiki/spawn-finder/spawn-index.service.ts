@@ -1,9 +1,12 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { DungeonSpawnTablesService } from '../../dungeon/services/dungeon-spawn-tables.service';
 import type { SpawnIndex } from '../lib/spawn-index';
 
 /**
- * Loads the finder's data on demand: one `import()` of
- * `spawn-finder-data.ts`, shared by every finder on the page. A failed load
+ * Loads the finder's data on demand: the spawn tables through
+ * `DungeonSpawnTablesService` (the one `import()` of them, shared with the
+ * floor build) and one `import()` of `spawn-finder-data.ts`, shared by every
+ * finder on the page. A failed load
  * is not kept, so the next call asks again.
  *
  * A class so a spec can provide a stand-in. A spec that starts the real
@@ -12,6 +15,7 @@ import type { SpawnIndex } from '../lib/spawn-index';
  */
 @Injectable({ providedIn: 'root' })
 export class WikiSpawnIndexService {
+    private readonly spawnTables = inject(DungeonSpawnTablesService);
     private pending: Promise<SpawnIndex> | null = null;
 
     load(): Promise<SpawnIndex> {
@@ -26,6 +30,7 @@ export class WikiSpawnIndexService {
 
     /** The dynamic import itself; a spec overrides it to fail or to delay. */
     protected importIndex(): Promise<SpawnIndex> {
-        return import('./spawn-finder-data').then(m => m.liveSpawnIndex());
+        return Promise.all([this.spawnTables.load(), import('./spawn-finder-data')])
+            .then(([tables, data]) => data.liveSpawnIndex(tables));
     }
 }

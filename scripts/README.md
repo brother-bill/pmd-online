@@ -122,8 +122,8 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |
 | [`generate-favicons.sh`](generate-favicons.sh) | — (`bash scripts/generate-favicons.sh`) | The favicon set, from [`assets/favicon-source.png`](assets/favicon-source.png); needs ImageMagick 6 |
 | [`export-boot-wordmark.sh`](export-boot-wordmark.sh) | — | The loading screen's wordmark, cut from the title film's logo render; needs ImageMagick 6 |
-| [`audio/encode-mp3-twins.ts`](audio/encode-mp3-twins.ts) | — | An MP3 twin of each CDN Ogg sound it is given (default: the `.mp3` keys on `PENDING_UPLOAD`; a batch with `--keys <file>`), into `cdn-upload/` for the owner's upload. For Safari on iOS before 18.4, which decodes no Ogg; needs ffmpeg with LAME |
-| [`audio/list-battle-sfx-keys.ts`](audio/list-battle-sfx-keys.ts) | — | Prints every `sound/battle` key the game can ask for whose Ogg the CDN carries (every dex move's sound and every cue key the client names), the list [`audio/battle-sfx-twins.ts`](audio/battle-sfx-twins.ts) holds for the MP3 twins |
+| [`audio/encode-mp3.ts`](audio/encode-mp3.ts) | `encode:mp3 -- <source> <key>.mp3` (`--from-cdn <key>.mp3` encodes the rip's Ogg of that key) | A sound's MP3, the one audio format the game ships, into `cdn-upload/` for the owner's upload. Writes the LAME gapless header and fails a file that does not start on its source's first sample or has a different length; needs ffmpeg with LAME |
+| [`audio/list-battle-sfx-keys.ts`](audio/list-battle-sfx-keys.ts) | — | Prints every `sound/battle` key the game can ask for whose MP3 the CDN carries (every dex move's sound and every cue key the client names), the list [`audio/battle-sfx-keys.ts`](audio/battle-sfx-keys.ts) holds, and names any that has only the rip's Ogg |
 
 ## Validators
 
@@ -155,6 +155,7 @@ to act on.
 | [`audit-item-assets.ts`](audit-item-assets.ts) | `audit:items` (also in `validate:content`) | Every item, dish, badge and object texture the registries name, HEAD-checked on the CDN |
 | [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) `--dry-run` | `audit:sprites` | Dex numbers with no sprite manifest on the CDN; writes nothing (without the flag it is `sync:sprite-coverage`, above) |
 | [`audit-sleep-animations.ts`](audit-sleep-animations.ts) | `audit:sleep-anims` | Species with no sleep pose, and what they show instead |
+| [`audit-cosmetic-placement.ts`](audit-cosmetic-placement.ts) | `audit:cosmetics` | How far a hat, glasses and a neck piece land from the crown, the eyes and the neck on every body, facing and frame, ranked, with counts by cause and before/after contact sheets; `--write` regenerates `cosmetic-fit.generated.ts` |
 | [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
 | [`audit-placeholder-art.ts`](audit-placeholder-art.ts) | `audit:placeholders` | Furniture with placeholder art, by shelf (doc 31 §7) |
 | [`audit-furniture-projection.ts`](audit-furniture-projection.ts) | `audit:furniture-projection` | Every furniture row against the home projection rules (doc 56 §1) |

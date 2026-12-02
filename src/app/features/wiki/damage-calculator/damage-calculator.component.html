@@ -1,0 +1,168 @@
+@let current = inputs();
+<p class="calc-intro">{{ t('story.wiki.calculator.intro') }}</p>
+<div class="calc-form">
+    <fieldset class="calc-group">
+        <legend>{{ t('story.wiki.calculator.attacker') }}</legend>
+        <ng-container *ngTemplateOutlet="fighterFields; context: { $implicit: 'attacker', who: current.attacker }" />
+    </fieldset>
+    <fieldset class="calc-group">
+        <legend>{{ t('story.wiki.calculator.defender') }}</legend>
+        <ng-container *ngTemplateOutlet="fighterFields; context: { $implicit: 'defender', who: current.defender }" />
+    </fieldset>
+    <fieldset class="calc-group calc-battle">
+        <legend>{{ t('story.wiki.calculator.battle') }}</legend>
+        <label class="calc-field">
+            <span>{{ t('story.wiki.calculator.move') }}</span>
+            <select data-calc="move" (change)="setMove($any($event.target).value)">
+                @if (knownMoves().length) {
+                    <optgroup [label]="t('story.wiki.calculator.move-known')">
+                        @for (move of knownMoves(); track move) {
+                            <option [value]="move" [selected]="move === current.move">{{ move }}</option>
+                        }
+                    </optgroup>
+                }
+                <optgroup [label]="t('story.wiki.calculator.move-other')">
+                    @for (move of otherMoves(); track move) {
+                        <option [value]="move" [selected]="move === current.move">{{ move }}</option>
+                    }
+                </optgroup>
+            </select>
+        </label>
+        <div class="calc-choices" role="radiogroup" aria-labelledby="calc-side-label">
+            <span id="calc-side-label" class="calc-label">{{ t('story.wiki.calculator.side') }}</span>
+            <label libGameChoice>
+                <input type="radio" libGameRadio name="calc-side" value="team"
+                    [checked]="current.side === 'team'" (change)="setSide('team')" />
+                {{ t('story.wiki.calculator.side-team') }}
+            </label>
+            <label libGameChoice>
+                <input type="radio" libGameRadio name="calc-side" value="foe"
+                    [checked]="current.side === 'foe'" (change)="setSide('foe')" />
+                {{ t('story.wiki.calculator.side-foe') }}
+            </label>
+        </div>
+        <div class="calc-choices" role="radiogroup" aria-labelledby="calc-foe-label">
+            <span id="calc-foe-label" class="calc-label">{{ t('story.wiki.calculator.foe') }}</span>
+            @for (kind of foeKinds; track kind) {
+                <label libGameChoice>
+                    <input type="radio" libGameRadio name="calc-foe" [value]="kind"
+                        [checked]="current.foe === kind" (change)="setFoe(kind)" />
+                    @switch (kind) {
+                        @case ('wild') { {{ t('story.wiki.calculator.foe-wild') }} }
+                        @case ('boss') { {{ t('story.wiki.calculator.foe-boss') }} }
+                        @case ('raid') { {{ t('story.wiki.calculator.foe-raid') }} }
+                    }
+                </label>
+            }
+        </div>
+        @if (current.side === 'team' && current.foe !== 'wild') {
+            <div class="calc-field">
+                <span class="calc-label" aria-hidden="true">{{ t('story.wiki.calculator.team-size') }}</span>
+                <lib-game-stepper editable [value]="current.teamSize" (valueChange)="setTeamSize($event)"
+                    [min]="1" [max]="maxTeam" [label]="t('story.wiki.calculator.team-size')"
+                    [decreaseLabel]="t('story.wiki.calculator.decrease')" [increaseLabel]="t('story.wiki.calculator.increase')"
+                    [correctionText]="correction" />
+            </div>
+        }
+        <label class="calc-field">
+            <span>{{ t('story.wiki.calculator.weather') }}</span>
+            <select data-calc="weather" (change)="setWeather($any($event.target).value)">
+                <option value="" [selected]="current.weather === ''">{{ t('story.wiki.calculator.weather-clear') }}</option>
+                @for (weather of weathers; track weather) {
+                    <option [value]="weather" [selected]="current.weather === weather">{{ weatherName(weather) }}</option>
+                }
+            </select>
+        </label>
+        <label libGameChoice>
+            <input type="checkbox" libGameCheckbox data-calc="critical" [checked]="current.critical"
+                (change)="setFlag('critical', $any($event.target).checked)" />
+            {{ t('story.wiki.calculator.critical') }}
+        </label>
+        <label libGameChoice>
+            <input type="checkbox" libGameCheckbox [checked]="current.burned"
+                (change)="setFlag('burned', $any($event.target).checked)" />
+            {{ t('story.wiki.calculator.burned') }}
+        </label>
+        <label libGameChoice>
+            <input type="checkbox" libGameCheckbox [checked]="current.screen"
+                (change)="setFlag('screen', $any($event.target).checked)" />
+            {{ t('story.wiki.calculator.screen') }}
+        </label>
+        <div class="calc-actions">
+            <button type="button" libGameBtn variant="secondary" data-calc="swap" (click)="swap()">
+                {{ t('story.wiki.calculator.swap') }}
+            </button>
+            <button type="button" libGameBtn variant="secondary" (click)="reset()">
+                {{ t('story.wiki.calculator.reset') }}
+            </button>
+        </div>
+    </fieldset>
+</div>
+
+<section class="calc-result" aria-labelledby="calc-result-title">
+    <h4 id="calc-result-title">{{ t('story.wiki.calculator.result') }}</h4>
+    @if (summary(); as s) {
+        <div class="calc-summary" aria-live="polite" data-calc="summary">
+            <p>{{ s.matchup }}</p>
+            <p class="calc-range" data-calc="range">{{ s.damage }}</p>
+            <p>{{ s.hp }} <strong data-calc="hits">{{ s.hits }}</strong></p>
+        </div>
+        <h4>{{ t('story.wiki.calculator.steps') }}</h4>
+        <ol class="calc-steps" data-calc="steps">
+            @for (line of steps(); track $index) { <li>{{ line }}</li> }
+        </ol>
+        <p class="calc-note">{{ t('story.wiki.calculator.not-counted') }}</p>
+    } @else {
+        <p role="status">{{ t('story.wiki.calculator.error') }}</p>
+    }
+    <div class="calc-share">
+        <a data-calc="share" [href]="shareHref()" [attr.target]="embedded() ? '_blank' : null"
+            [attr.rel]="embedded() ? 'noopener noreferrer' : null">{{ t('story.wiki.calculator.share.link') }}</a>
+        <button type="button" libGameBtn variant="secondary" (click)="copyLink()">
+            {{ t('story.wiki.calculator.share.copy') }}
+        </button>
+        <span role="status">{{ copyNote() }}</span>
+    </div>
+</section>
+
+<ng-template #fighterFields let-role let-who="who">
+    <label class="calc-field">
+        <span>{{ t('story.wiki.calculator.species') }}</span>
+        <select [attr.data-calc]="role + '-species'" (change)="setSpecies(role, $any($event.target).value)">
+            @for (name of speciesNames; track name) {
+                <option [value]="name" [selected]="name === who.species">{{ name }}</option>
+            }
+        </select>
+    </label>
+    <div class="calc-field">
+        <span class="calc-label" aria-hidden="true">{{ t('story.wiki.calculator.level') }}</span>
+        <lib-game-stepper editable [value]="who.level" (valueChange)="setLevel(role, $event)"
+            [min]="1" [max]="maxLevel" [label]="t('story.wiki.calculator.level')"
+            [decreaseLabel]="t('story.wiki.calculator.decrease')" [increaseLabel]="t('story.wiki.calculator.increase')"
+            [correctionText]="correction" [spinbuttonAttrs]="{ 'data-calc': role + '-level' }" />
+    </div>
+    <label class="calc-field">
+        <span>{{ t('story.wiki.calculator.ability') }}</span>
+        <select (change)="setAbility(role, $any($event.target).value)">
+            @for (ability of abilities(role); track ability) {
+                <option [value]="ability" [selected]="ability === who.ability">{{ ability }}</option>
+            }
+        </select>
+    </label>
+    <label class="calc-field">
+        <span>{{ t('story.wiki.calculator.item') }}</span>
+        <select (change)="setItem(role, $any($event.target).value)">
+            <option value="" [selected]="who.item === ''">{{ t('story.wiki.calculator.item-none') }}</option>
+            @for (item of items; track item.id) {
+                <option [value]="item.id" [selected]="item.id === who.item">{{ item.name }}</option>
+            }
+        </select>
+    </label>
+    <div class="calc-field">
+        <span class="calc-label" aria-hidden="true">{{ t(role === 'attacker' ? 'story.wiki.calculator.stage-attack' : 'story.wiki.calculator.stage-defense') }}</span>
+        <lib-game-stepper [value]="who.stage" (valueChange)="setStage(role, $event)"
+            [min]="-stageMax" [max]="stageMax" [valueText]="stageText"
+            [label]="t(role === 'attacker' ? 'story.wiki.calculator.stage-attack' : 'story.wiki.calculator.stage-defense')"
+            [decreaseLabel]="t('story.wiki.calculator.decrease')" [increaseLabel]="t('story.wiki.calculator.increase')" />
+    </div>
+</ng-template>

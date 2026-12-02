@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
 import { buildSite } from '../../core/build.ts';
 import { parseHtml } from '../../core/check.ts';
@@ -20,6 +21,7 @@ import {
     EN_PACK,
     NOTE_LABEL,
     PARENT_PATH,
+    READER_FIGURES,
     pages,
     readerHref,
     renderFigure,
@@ -127,7 +129,7 @@ test('every table renders its caption, scoped headings and every row', () => {
 });
 
 test('the spawn finder is drawn as tables of the live index: every dungeon, every living Pokémon, and the rest', () => {
-    const index = liveSpawnIndex();
+    const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
     const finders = WIKI_SECTIONS.filter(section => section.topics.some(topic => topic.finder === 'spawn-finder'));
     assert.deepEqual(finders.map(section => section.id), ['where-pokemon-live']);
     const [byDungeon, bySpecies, elsewhere] = [...docOf('where-pokemon-live').querySelectorAll('.spawn-finder table')];
@@ -217,6 +219,17 @@ test('the planting figure shows its caption, a still only when one exists, and n
     assert.equal(img.getAttribute('width'), '320');
     assert.equal(img.getAttribute('height'), '64');
     assert.ok(!text(figure.body).includes('Open'));
+});
+
+test('a tool figure links its section on the reader, where it runs; a picture does not', () => {
+    for (const section of WIKI_SECTIONS) {
+        for (const { figure } of section.topics.filter(topic => topic.figure)) {
+            const label = READER_FIGURES[figure!.kind];
+            const links = [...docOf(section.id).querySelectorAll('main a')].filter(a => text(a) === label);
+            if (label) assert.deepEqual(links.map(a => a.getAttribute('href')), [`/wiki#${section.id}`], section.id);
+        }
+    }
+    assert.ok(WIKI_SECTIONS.some(section => section.topics.some(topic => topic.figure?.kind === 'damage-calculator')));
 });
 
 test('every page links Comments and Patch notes to the SPA reader, by fragment once the site allows it', () => {

@@ -34,6 +34,7 @@ import { DANGER_RANGE_TILES } from '../../../../src/app/features/multiplayer/lib
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
 import type { WikiFigure, WikiLink, WikiSection, WikiTable, WikiTopic } from '../../../../src/app/features/wiki/wiki.models.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
+import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
 import type { DungeonSpawnRow, SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
 import { TIER_WORDS, floorsText, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
@@ -114,6 +115,15 @@ export interface FigureStill {
  * the page shows its caption alone until a row lands here.
  */
 export const FIGURE_STILLS: Readonly<Partial<Record<WikiFigure['kind'], FigureStill>>> = {};
+
+/**
+ * The figures that are a tool rather than a picture: they run only on the
+ * reader (a static page has no scripts), so the page links there under the
+ * caption, at the section the figure belongs to.
+ */
+export const READER_FIGURES: Readonly<Partial<Record<WikiFigure['kind'], string>>> = {
+    'damage-calculator': 'Open the damage calculator',
+};
 
 /** The ids the frame or this module already uses on every page. */
 const RESERVED_IDS = new Set(['main', 'comments-and-patch-notes']);
@@ -199,7 +209,7 @@ function placeWords(name: string, row: DungeonSpawnRow): string {
  * offers (by dungeon, by Pokémon) and the Pokémon it says come from
  * somewhere other than a dungeon floor.
  */
-export function renderSpawnFinder(site: SiteContext, index: SpawnIndex = liveSpawnIndex()): Html {
+export function renderSpawnFinder(site: SiteContext, index: SpawnIndex = liveSpawnIndex(DUNGEON_SPAWN_TABLES)): Html {
     const dungeonName = (id: string) => index.dungeonById.get(id)?.name ?? id;
     const living = index.species.filter(species => species.foundIn.length > 0);
     const elsewhere = index.species.filter(species => species.foundIn.length === 0 && species.otherLines.length > 0);
@@ -234,7 +244,14 @@ ${elsewhere.map(species => html`<tr><th scope="row">${site.link(speciesPath(spec
 `;
 }
 
-function renderTopic(topic: WikiTopic, id: string, site: SiteContext): Html {
+/** A tool figure's link to the reader, at its section. Nothing for a picture. */
+export function renderReaderLink(figure: WikiFigure, sectionId: string, site: SiteContext): Html | null {
+    const label = READER_FIGURES[figure.kind];
+    return label ? html`<p>${site.link(`${READER_PATH}#${sectionId}`, label)}</p>
+` : null;
+}
+
+function renderTopic(topic: WikiTopic, id: string, site: SiteContext, sectionId: string): Html {
     const coop = topic.title === COOP_TOPIC_TITLE;
     const title = coop ? translate(COOP_TITLE_KEY, COOP_PARAMS) : topic.title;
     const paragraphs = coop ? COOP_PARAGRAPH_KEYS.map(key => translate(key, COOP_PARAMS)) : (topic.paragraphs ?? []);
@@ -248,7 +265,7 @@ ${topic.bullets.map(bullet => html`<li>${bullet}</li>
 `}${topic.note && html`<p><strong>${NOTE_LABEL}</strong> ${topic.note}</p>
 `}${topic.table && renderTable(topic.table)}${topic.extraTable && renderTable(topic.extraTable)}${
         topic.figure && renderFigure(topic.figure)
-    }${topic.finder === 'spawn-finder' && renderSpawnFinder(site)}${topic.links && html`<ul>
+    }${topic.figure && renderReaderLink(topic.figure, sectionId, site)}${topic.finder === 'spawn-finder' && renderSpawnFinder(site)}${topic.links && html`<ul>
 ${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
 `)}</ul>
 `}</section>
@@ -270,7 +287,7 @@ function body(section: WikiSection, index: number, site: SiteContext): Html {
     const previous = WIKI_SECTIONS[index - 1];
     const next = WIKI_SECTIONS[index + 1];
     return html`<p class="site-lede">${section.summary}</p>
-${section.topics.map((topic, i) => renderTopic(topic, ids[i], site))}<section aria-labelledby="comments-and-patch-notes">
+${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}<section aria-labelledby="comments-and-patch-notes">
 <h2 id="comments-and-patch-notes">Comments and patch notes</h2>
 <p>Player comments and the game's patch notes are on the in-game reader: <a href="${readerHref(site, 'comments')}">Comments</a> and <a href="${readerHref(site, 'patch-notes')}">Patch notes</a>. You can also ${site.link(`${READER_PATH}#${section.id}`, 'read this section there')}.</p>
 </section>

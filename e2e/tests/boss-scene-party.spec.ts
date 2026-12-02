@@ -419,9 +419,15 @@ test('a host who skips the Bidoof scene holds the fight until the guest has read
     expect(holding.local, 'the host has started the fight').toBe('battle');
     expect(holding.playerAcceptsActions, 'but offers no turn while the guest reads').toBe(false);
     await expect(sceneWait(host.page)).toBeVisible();
-    const reading = await scene(guest.page);
+    // The host's battle order reaches the guest over the link, on its own
+    // clock: wait in the guest's page for it to arrive, then check the guest
+    // took it while still reading (a single read here raced the delivery).
+    const reading = await guest.page.waitForFunction(() => {
+        const s = (window as any).__pmdTestApi.partyScene();
+        return s?.shared?.phase === 'battle' ? s : false;
+    }).then(handle => handle.jsonValue() as Promise<SceneReadout>);
     expect(reading.local, 'the guest is still in its intro').toBe('intro');
-    expect(reading.shared?.phase, 'and already knows the fight is on').toBe('battle');
+    expect(reading.shared?.phase, 'and knows the fight is on').toBe('battle');
 
     // The guest reads on, straight into the host's fight.
     await readUntil(guest.page, { local: 'battle' });

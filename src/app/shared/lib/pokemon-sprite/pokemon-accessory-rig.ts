@@ -3,7 +3,8 @@ import { ACCESSORIES, ACCESSORY_PALETTE } from '../../config/accessories.config'
 import { registerOutdoorPokemon } from '../lighting/town-lighting';
 import type { LightingRegistration } from '../lighting/lighting.types';
 import { accessoryFrame, resolveAccessoryPose } from '../sprites/accessory-pose';
-import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, OffsetData } from '../sprites/accessory-pose';
+import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
+import { cosmeticFitFor } from '../sprites/cosmetic-fit';
 
 const TEXTURE_KEY = 'pmd-accessories-v1';
 
@@ -84,6 +85,7 @@ export class PokemonAccessoryRig {
     private lastFrame?: Phaser.Textures.Frame;
     private frame: AccessoryFrame | null = null;
     private lastOffsets?: OffsetData;
+    private lastFit?: CosmeticBodyFit;
     private destroyed = false;
     private readonly sync = () => this.update();
     private readonly dispose = () => this.destroy();
@@ -93,6 +95,12 @@ export class PokemonAccessoryRig {
         private readonly body: Phaser.GameObjects.Sprite,
         definitions: readonly AccessoryDefinition[],
         private readonly offsetsFor: (animation: string, texture: string) => OffsetData | undefined,
+        /**
+         * The body's measured seats for a texture (`cosmetic-fit.ts`): the
+         * loaded table by default, so every body that wears anything is placed
+         * by the same table; a spec passes its own.
+         */
+        private readonly fitFor: (texture: string) => CosmeticBodyFit | undefined = cosmeticFitFor,
     ) {
         ensureTexture(scene);
         this.attachments = definitions.map(definition => ({
@@ -165,11 +173,14 @@ export class PokemonAccessoryRig {
         if (changed) this.frame = accessoryFrame(body.frame.name);
         const frame = this.frame;
         const offsets = frame ? this.offsetsFor(frame.animation, body.texture.key) : undefined;
-        if (changed || offsets !== this.lastOffsets) {
+        // The fit table is a lazy chunk: a body drawn before it arrived is re-seated the frame it does.
+        const fit = this.fitFor(body.texture.key);
+        if (changed || offsets !== this.lastOffsets || fit !== this.lastFit) {
             this.lastFrame = body.frame;
             this.lastOffsets = offsets;
+            this.lastFit = fit;
             for (const attachment of this.attachments) {
-                attachment.pose = frame ? resolveAccessoryPose(attachment.definition, frame, offsets) : null;
+                attachment.pose = frame ? resolveAccessoryPose(attachment.definition, frame, offsets, fit) : null;
             }
         }
         const cos = Math.cos(body.rotation);

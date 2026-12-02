@@ -1,5 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { SpawnIndex } from '../lib/spawn-index';
+import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { liveSpawnIndex } from './spawn-finder-data';
 import { FINDER_RESULT_LIMIT, WikiSpawnFinderComponent } from './spawn-finder.component';
 import { WikiSpawnIndexService } from './spawn-index.service';
@@ -9,7 +10,7 @@ import { WikiSpawnIndexService } from './spawn-index.service';
  * so no lazy load is left running), with the loader stubbed so a test says
  * when the data arrives or that it fails.
  */
-const index = liveSpawnIndex();
+const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
 
 function loaderStub(result: () => Promise<SpawnIndex> = async () => index) {
     return { load: vi.fn(result) };

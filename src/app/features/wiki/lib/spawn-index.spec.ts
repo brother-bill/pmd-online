@@ -13,7 +13,7 @@ import { SPECIES_NAMES_ES, SPECIES_NAMES_JA } from './species-names.generated';
 import { REGION_NAMES, gateClause, reachText, recruitText } from './spawn-index';
 import { floorsText, percentText, searchKey, searchSpecies } from './spawn-words';
 
-const index = liveSpawnIndex();
+const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
 
 describe('the spawn tables resolve (wiki "Where Pokémon live")', () => {
     it('every dungeon id in the tables is a registry dungeon, and every registry dungeon has a table', () => {

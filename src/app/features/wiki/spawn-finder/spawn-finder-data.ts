@@ -1,22 +1,28 @@
 /**
  * The live spawn index: the generated tables, the fishing pools and the
- * name tables run through `buildSpawnIndex`, once per process. The wiki's
- * finder reaches this module through `WikiSpawnIndexService`'s `import()`,
- * so the spawn tables (#4924: 181 KB minified) stay out of the wiki's own
- * chunk; the static section page imports it directly.
+ * name tables run through `buildSpawnIndex`, once per tables object. The
+ * tables are handed in, never imported here: they load through
+ * `DungeonSpawnTablesService` (#4924, 181 KB minified, kept off the boot
+ * path; `dungeon-spawn-tables.service.spec.ts` holds every source file to
+ * that). The wiki's finder reaches this module through
+ * `WikiSpawnIndexService`'s `import()`; the static pages and specs pass the
+ * tables they import themselves.
  */
-import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { FISHING_POOLS } from '../../fishing/config/fishing-pools.generated';
 import { SPECIES_NAMES_ES, SPECIES_NAMES_JA } from '../lib/species-names.generated';
-import { buildSpawnIndex, type SpawnIndex } from '../lib/spawn-index';
+import { buildSpawnIndex, type SpawnIndex, type SpawnTables } from '../lib/spawn-index';
 
-let cached: SpawnIndex | null = null;
+const built = new WeakMap<SpawnTables, SpawnIndex>();
 
-export function liveSpawnIndex(): SpawnIndex {
-    cached ??= buildSpawnIndex({
-        tables: DUNGEON_SPAWN_TABLES,
-        names: { es: SPECIES_NAMES_ES, ja: SPECIES_NAMES_JA },
-        fishing: FISHING_POOLS,
-    });
-    return cached;
+export function liveSpawnIndex(tables: SpawnTables): SpawnIndex {
+    let index = built.get(tables);
+    if (!index) {
+        index = buildSpawnIndex({
+            tables,
+            names: { es: SPECIES_NAMES_ES, ja: SPECIES_NAMES_JA },
+            fishing: FISHING_POOLS,
+        });
+        built.set(tables, index);
+    }
+    return index;
 }

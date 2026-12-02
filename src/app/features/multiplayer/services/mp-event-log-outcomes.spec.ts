@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { MpEventLogService } from './mp-event-log.service';
 
 /**
- * Connectivity OUTCOME telemetry: the sampled `Party connection paired`, the
- * `no-peer` join failure, and link drops with recovery and host migration.
+ * Connectivity OUTCOME telemetry: the `paired` breadcrumb, the `no-peer`
+ * join failure and its notice, and link drops with recovery and host
+ * migration. A pairing and a graceful drop are breadcrumbs, never issues
+ * (PMD-ONLINE-H, PMD-ONLINE-K); every other drop, a stall included
+ * (PMD-ONLINE-1K), is an issue tagged with its reason, peers and transport.
  * The party service's inputs are replayed as it makes them (`beginAttempt`,
  * `bindPeerConnection` and the `peerJoin` / `peerLeave` system entries), and
  * the links are fake `RTCPeerConnection`s built through the log's observer.
@@ -90,6 +93,10 @@ const TAG_VALUES: Record<string, RegExp> = {
     recover_ms: /^(none|<1s|1-3s|3-10s|10-30s|>30s)$/,
     was_host: /^(yes|no)$/,
     migration_ms: /^(none|<1s|1-3s|3-10s|10-30s|>30s)$/,
+    reason: /^(password|pairing|join-error|unavailable|no-peer|graceful|ice-disconnected|ice-failed|unknown|stalled)$/,
+    cause: /^graceful$/,
+    peers: /^\d$/,
+    transport: /^(turn|p2p|turn-not-gathered|stun-only|unknown)$/,
 };
 
 /** No URL, no IPv4 or IPv6 address, no peer id, and only the known enum values. */
@@ -109,10 +116,15 @@ describe('MpEventLogService — connectivity outcomes', () => {
     let log: MpEventLogService;
     let Observed: typeof RTCPeerConnection;
     let reports: MockInstance<CrashReportService['captureDegradation']>;
+    let breadcrumbs: MockInstance<CrashReportService['connectivityBreadcrumb']>;
 
     /** Every report with this message, as its tags. */
     const sent = (message: string): Record<string, string>[] =>
         reports.mock.calls.filter(([, text]) => text === message).map(([, , tags]) => tags ?? {});
+
+    /** Every connectivity breadcrumb of this event, as its facts. */
+    const crumbs = (event: string): Record<string, string>[] =>
+        breadcrumbs.mock.calls.filter(([crumb]) => crumb.event === event).map(([crumb]) => crumb.facts ?? {});
 
     const openSockets = (...states: number[]): void =>
         log.watchRelaySockets(() =>
@@ -142,6 +154,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
         log = TestBed.inject(MpEventLogService);
         Observed = log.peerConnectionClass(FakePeerConnection as unknown as typeof RTCPeerConnection)!;
         reports = vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
+        breadcrumbs = vi.spyOn(TestBed.inject(CrashReportService), 'connectivityBreadcrumb');
     });
 
     afterEach(() => {
@@ -150,9 +163,10 @@ describe('MpEventLogService — connectivity outcomes', () => {
         TestBed.resetTestingModule();
     });
 
-    describe('the sampled paired event', () => {
-        it('is sent once, at info level, when the session samples in', async () => {
-            const random = vi.spyOn(Math, 'random').mockReturnValue(BALANCE.connectivityOutcomeSampleRate - 0.01);
+    describe('the paired breadcrumb', () => {
+        const paired = () => crumbs('paired');
+
+        it('is a breadcrumb for each attempt\'s first peer, and never an issue', async () => {
             log.turnCredentials('ok ttl=3600');
             log.beginAttempt('join');
             openSockets(1);
@@ -162,41 +176,16 @@ describe('MpEventLogService — connectivity outcomes', () => {
             log.beginAttempt('join');
             await connect(CAROL);
 
-            expect(random).toHaveBeenCalledTimes(1);
-            const paired = reports.mock.calls.filter(([, text]) => text === 'Party connection paired');
-            expect(paired).toHaveLength(1);
-            const [where, , tags, level] = paired[0];
-            expect(where).toBe('party/connectivity');
-            expect(level).toBe('info');
-            expect(tags).toEqual({
+            expect(paired()).toEqual([
                 // The link's stats read counted its relay local candidate.
-                ttfp: '1-3s', route: 'relayed', turn: 'ok', intent: 'join', relay_gathered: 'yes', local_types: 'relay',
-            });
-            expectPrivateTags(tags);
-        });
-
-        it('is never sent when the session samples out, and the draw is not taken again', async () => {
-            const random = vi.spyOn(Math, 'random').mockReturnValue(BALANCE.connectivityOutcomeSampleRate);
-            log.beginAttempt('create');
-            await connect(ALICE);
-            log.beginAttempt('join');
-            await connect(BOB);
-            expect(random).toHaveBeenCalledTimes(1);
-            expect(sent('Party connection paired')).toEqual([]);
-        });
-
-        it('follows the configured rate', async () => {
-            vi.spyOn(Math, 'random').mockReturnValue(0.5);
-            const balance = BALANCE as { connectivityOutcomeSampleRate: number };
-            const rate = balance.connectivityOutcomeSampleRate;
-            balance.connectivityOutcomeSampleRate = 1;
-            try {
-                log.beginAttempt('create');
-                await connect(ALICE);
-            } finally {
-                balance.connectivityOutcomeSampleRate = rate;
-            }
-            expect(sent('Party connection paired')).toHaveLength(1);
+                { ttfp: '1-3s', route: 'relayed', turn: 'ok', intent: 'join', relay_gathered: 'yes', local_types: 'relay' },
+                { ttfp: '<1s', route: 'direct-lan', turn: 'ok', intent: 'join', relay_gathered: 'no', local_types: 'host' },
+            ]);
+            expect(breadcrumbs.mock.calls.filter(([crumb]) => crumb.event === 'paired').map(([crumb]) => crumb.attempt))
+                .toEqual([1, 2]);
+            for (const facts of paired()) expectPrivateTags(facts);
+            // PMD-ONLINE-H: nothing about a pairing opens an issue.
+            expect(reports).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -206,28 +195,25 @@ describe('MpEventLogService — connectivity outcomes', () => {
             [10_000, '10-30s'], [29_999, '10-30s'],
             [30_000, '>30s'], [120_000, '>30s'],
         ])('reads a first peer %i ms after the attempt began as %s', async (ms, bucket) => {
-            vi.spyOn(Math, 'random').mockReturnValue(0);
             log.beginAttempt('create');
             vi.advanceTimersByTime(ms);
             await connect(ALICE);
-            expect(sent('Party connection paired').map(tags => tags['ttfp'])).toEqual([bucket]);
+            expect(paired().map(facts => facts['ttfp'])).toEqual([bucket]);
             expect(log.snapshot().find(entry => entry.kind === 'first-peer')).toMatchObject({ peer: 'P1', detail: `${ms}ms` });
         });
 
         it('times the attempt\'s FIRST peer, not the minimum over the peers connected now', async () => {
-            vi.spyOn(Math, 'random').mockReturnValue(0);
             log.beginAttempt('join');
             openSockets(1);
             vi.advanceTimersByTime(12_000);
             await connect(ALICE);
             log.system('party', 'peerLeave', { peer: ALICE });
             await connect(BOB);
-            expect(sent('Party connection paired').map(tags => tags['ttfp'])).toEqual(['10-30s']);
+            expect(paired().map(facts => facts['ttfp'])).toEqual(['10-30s']);
             expect(log.snapshot().filter(entry => entry.kind === 'first-peer')).toHaveLength(1);
         });
 
         it('waits one stats read for a route that has not been read yet', async () => {
-            vi.spyOn(Math, 'random').mockReturnValue(0);
             log.beginAttempt('create');
             new Observed();
             const pc = FakePeerConnection.built.at(-1)!;
@@ -237,19 +223,33 @@ describe('MpEventLogService — connectivity outcomes', () => {
             pc.ice('connected');
             log.bindPeerConnection(ALICE, pc);
             log.system('party', 'peerJoin', { peer: ALICE });
-            expect(sent('Party connection paired')).toEqual([]);
+            expect(paired()).toEqual([]);
             answer(selectedPair('srflx', 'srflx'));
             await flush();
-            expect(sent('Party connection paired').map(tags => tags['route'])).toEqual(['direct-nat']);
+            expect(paired().map(facts => facts['route'])).toEqual(['direct-nat']);
         });
 
-        it('sends route unknown when no route arrives within a stats read', async () => {
-            vi.spyOn(Math, 'random').mockReturnValue(0);
+        it('sends route unknown when no route arrives within a stats read', () => {
             log.beginAttempt('create');
             log.system('party', 'peerJoin', { peer: ALICE });
-            expect(sent('Party connection paired')).toEqual([]);
+            expect(paired()).toEqual([]);
             vi.advanceTimersByTime(BALANCE.mpDiagnosticStatsTimeoutMs);
-            expect(sent('Party connection paired').map(tags => tags['route'])).toEqual(['unknown']);
+            expect(paired().map(facts => facts['route'])).toEqual(['unknown']);
+        });
+
+        it('keeps its facts when it reaches the real breadcrumb buffer', async () => {
+            const added = vi.spyOn(TestBed.inject(CrashReportService), 'addBreadcrumb');
+            log.beginAttempt('create');
+            await connect(ALICE);
+            expect(added.mock.calls.map(([crumb]) => crumb).find(crumb => crumb.message === 'paired')).toEqual({
+                category: 'connectivity',
+                message: 'paired',
+                timestamp: expect.any(Number),
+                data: {
+                    attempt: 1, ttfp: '<1s', route: 'direct-lan', turn: 'none', intent: 'create',
+                    relay_gathered: 'no', local_types: 'host',
+                },
+            });
         });
     });
 
@@ -264,6 +264,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             vi.advanceTimersByTime(1);
             expect(noPeer()).toEqual([{
                 turn: 'none', intent: 'join', relay_gathered: 'no', local_types: 'none', sockets_open: '1+',
+                reason: 'no-peer', peers: '0', transport: 'stun-only',
             }]);
             expectPrivateTags(noPeer()[0]);
             // Telemetry only: the attempt the dialog shows records no failure.
@@ -275,13 +276,38 @@ describe('MpEventLogService — connectivity outcomes', () => {
             openSockets(1);
             vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs * 2);
             expect(noPeer()).toEqual([]);
+            expect(log.joinUnanswered()).toBeNull();
         });
 
-        it('is not reported when no relay socket is open (0/N)', () => {
+        it('is not reported when no relay socket is open (0/N), and the notice says so', () => {
             log.beginAttempt('join');
             openSockets(0, 3, 3);
             vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
             expect(noPeer()).toEqual([]);
+            expect(log.joinUnanswered()).toBe('no-relay');
+        });
+
+        it('turns the join notice from waiting to what to do, until a peer arrives (PMD-ONLINE-Y)', async () => {
+            log.beginAttempt('join');
+            openSockets(1);
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs - 1);
+            expect(log.joinUnanswered()).toBeNull();
+            vi.advanceTimersByTime(1);
+            expect(log.joinUnanswered()).toBe('no-peer');
+            // The room stays open: a teammate who arrives late still connects.
+            await connect(ALICE);
+            expect(log.joinUnanswered()).toBeNull();
+        });
+
+        it('clears the notice with the attempt', () => {
+            log.beginAttempt('join');
+            openSockets(1);
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
+            expect(log.joinUnanswered()).toBe('no-peer');
+            log.endAttempt();
+            expect(log.joinUnanswered()).toBeNull();
+            log.beginAttempt('join');
+            expect(log.joinUnanswered()).toBeNull();
         });
 
         it('is not reported once a peer arrived, nor after the attempt ended', async () => {
@@ -299,6 +325,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
 
     describe('link drops', () => {
         const dropped = (cause: string) => sent(`Party link dropped: ${cause}`);
+        const graceful = () => crumbs('link-drop');
         const entries = (kind: string) => log.snapshot().filter(entry => entry.kind === kind).map(({ peer, detail }) => ({ peer, detail }));
 
         beforeEach(() => {
@@ -307,15 +334,47 @@ describe('MpEventLogService — connectivity outcomes', () => {
             openSockets(1);
         });
 
-        it('classifies a peer that left while connected as graceful', async () => {
+        it('classifies a peer that left while connected as graceful, a breadcrumb and never an issue', async () => {
             await connect(ALICE);
             log.system('party', 'peerLeave', { peer: ALICE });
             expect(entries('link-drop')).toEqual([{ peer: 'P1', detail: 'graceful' }]);
-            expect(dropped('graceful')).toEqual([]);
+            expect(graceful()).toEqual([]);
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
-            expect(dropped('graceful')).toEqual([{
+            expect(graceful()).toEqual([{
                 route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
+                peers: '0', cause: 'graceful',
             }]);
+            // PMD-ONLINE-K: a teammate leaving is how a party ends, not a fault.
+            expect(dropped('graceful')).toEqual([]);
+            expect(reports.mock.calls.filter(([, text]) => text.startsWith('Party link dropped'))).toEqual([]);
+        });
+
+        it('classifies a peer the party let go for a stalled send as stalled, an issue with its tags', async () => {
+            const pc = await connect(ALICE);
+            await connect(BOB);
+            log.noteSendStall(ALICE, 'intent');
+            // Closing the connection is what lets it go; closed alone reads graceful.
+            pc.ice('closed');
+            pc.pc('closed');
+            log.system('party', 'peerLeave', { peer: ALICE });
+            expect(entries('send-stall')).toEqual([{ peer: 'P1', detail: 'intent' }]);
+            expect(entries('link-drop')).toEqual([{ peer: 'P1', detail: 'stalled' }]);
+            vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
+            const [tags] = dropped('stalled');
+            expect(tags).toEqual({
+                route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
+                peers: '1', reason: 'stalled', transport: 'p2p',
+            });
+            expectPrivateTags(tags);
+            expect(graceful()).toEqual([]);
+        });
+
+        it('a stall noted for a peer that is not linked marks nothing', async () => {
+            log.noteSendStall(ALICE, 'intent');
+            await connect(ALICE);
+            log.system('party', 'peerLeave', { peer: ALICE });
+            expect(entries('send-stall')).toEqual([]);
+            expect(entries('link-drop')).toEqual([{ peer: 'P1', detail: 'graceful' }]);
         });
 
         it('classifies connected→closed as graceful', async () => {
@@ -364,6 +423,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             expect(dropped('ice-failed')).toEqual([{
                 route: 'direct-lan', turn: 'signed-out', recovered: 'yes', recover_ms: '3-10s', was_host: 'no',
+                peers: '0', reason: 'ice-failed', transport: 'p2p',
             }]);
         });
 
@@ -373,25 +433,25 @@ describe('MpEventLogService — connectivity outcomes', () => {
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             await connect(ALICE);
             expect(entries('link-recovered')).toEqual([]);
-            expect(dropped('graceful').map(tags => tags['recovered'])).toEqual(['no']);
+            expect(graceful().map(facts => facts['recovered'])).toEqual(['no']);
         });
 
-        it('reports each cause once per session', async () => {
+        it('reports each failing cause once per session', async () => {
             for (const peer of [ALICE, BOB]) {
-                await connect(peer);
+                (await connect(peer)).ice('failed');
                 log.system('party', 'peerLeave', { peer });
             }
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             // Both reached the dedupe path; `captureDegradation` sends the message once.
-            expect(dropped('graceful')).toHaveLength(2);
+            expect(dropped('ice-failed')).toHaveLength(2);
             reports.mockRestore();
             const capture = vi.spyOn(TestBed.inject(CrashReportService), 'captureMessage').mockImplementation(() => undefined);
             for (const peer of [CAROL, ALICE]) {
-                await connect(peer);
+                (await connect(peer)).ice('failed');
                 log.system('party', 'peerLeave', { peer });
             }
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
-            expect(capture.mock.calls.filter(([text]) => text === 'Party link dropped: graceful')).toHaveLength(1);
+            expect(capture.mock.calls.filter(([text]) => text === 'Party link dropped: ice-failed')).toHaveLength(1);
         });
 
         it('ignores a peer that never connected, a refused one, and our own leave', async () => {
@@ -402,6 +462,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             expect(entries('link-drop')).toEqual([]);
             expect(reports.mock.calls.filter(([, text]) => text.startsWith('Party link dropped'))).toEqual([]);
+            expect(graceful()).toEqual([]);
         });
 
         describe('of the floor host', () => {
@@ -415,10 +476,10 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 vi.advanceTimersByTime(1_000);
                 setHost(BOB);
                 vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
-                const [tags] = dropped('graceful');
+                const [tags] = graceful();
                 expect(tags).toEqual({
                     route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none',
-                    was_host: 'yes', migration_ms: '1-3s',
+                    was_host: 'yes', migration_ms: '1-3s', peers: '1', cause: 'graceful',
                 });
                 expectPrivateTags(tags);
             });
@@ -429,7 +490,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 log.system('party', 'peerLeave', { peer: ALICE });
                 setHost(null);
                 vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
-                expect(dropped('graceful').map(tags => [tags['was_host'], tags['migration_ms']])).toEqual([['yes', 'none']]);
+                expect(graceful().map(facts => [facts['was_host'], facts['migration_ms']])).toEqual([['yes', 'none']]);
             });
 
             it('does not count the departed host being named again as a migration', async () => {
@@ -441,9 +502,9 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 await connect(ALICE);
                 setHost(ALICE);
                 vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
-                expect(dropped('graceful')).toEqual([{
+                expect(graceful()).toEqual([{
                     route: 'direct-lan', turn: 'signed-out', recovered: 'yes', recover_ms: '3-10s',
-                    was_host: 'yes', migration_ms: 'none',
+                    was_host: 'yes', migration_ms: 'none', peers: '0', cause: 'graceful',
                 }]);
             });
 
@@ -453,15 +514,15 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 setHost(ALICE);
                 log.system('party', 'peerLeave', { peer: BOB });
                 vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
-                expect(dropped('graceful')).toEqual([{
+                expect(graceful()).toEqual([{
                     route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
+                    peers: '1', cause: 'graceful',
                 }]);
             });
         });
     });
 
-    it('no outcome tag carries a URL, an address or a peer id', async () => {
-        vi.spyOn(Math, 'random').mockReturnValue(0);
+    it('no outcome tag or breadcrumb fact carries a URL, an address or a peer id', async () => {
         log.turnCredentials('ok ttl=3600');
         log.beginAttempt('join');
         openSockets(1);
@@ -480,10 +541,11 @@ describe('MpEventLogService — connectivity outcomes', () => {
         expect(reports.mock.calls.map(([, text]) => text).sort()).toEqual([
             'Party connection failed: no-peer',
             'Party connection failed: pairing',
-            'Party connection paired',
             'Party link dropped: ice-failed',
         ]);
         for (const tags of tagged) expectPrivateTags(tags);
         for (const sentinel of SENTINELS) expect(JSON.stringify(reports.mock.calls)).not.toContain(sentinel);
+        for (const [crumb] of breadcrumbs.mock.calls) expectPrivateTags(crumb.facts);
+        for (const sentinel of SENTINELS) expect(JSON.stringify(breadcrumbs.mock.calls)).not.toContain(sentinel);
     });
 });

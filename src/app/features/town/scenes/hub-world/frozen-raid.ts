@@ -40,6 +40,7 @@ export async function resumeFrozenRaid(
         shopHostile: state.shopHostile,
         shopTheftValue: state.shopTheftValue,
         lootedTiles: state.lootedTiles,
+        trapUses: state.trapUses,
     });
     return 'resumed';
 }
