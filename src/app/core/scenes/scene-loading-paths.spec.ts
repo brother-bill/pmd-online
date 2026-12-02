@@ -81,6 +81,8 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
     { file: 'features/home/scenes/plot.scene.ts', calls: { transitionTo: 1, transitionToLazy: 2, restartVisit: 1 },
         routes: ['House → Plot', 'Plot → Friend Area', 'Plot → House',
             'Plot restaged for a visited camp'] },
+    { file: 'features/home/services/home-visit-request.service.ts', calls: { transitionTo: 1 },
+        routes: ["Any town map → Plot (a friend's home picked from the Escape menu's Friends list, visited on arrival)"] },
     { file: 'features/restaurant/scenes/restaurant.scene.ts', calls: { restartVisit: 5 },
         routes: ['Café rebuilt for a resumed layout', 'Café rebuilt for a dealt start',
             'Café rebuilt for a service on another layout (Spinda\'s tutorial shift)', 'Café rebuilt to watch a party service',
