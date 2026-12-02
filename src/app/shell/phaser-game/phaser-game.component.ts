@@ -103,11 +103,15 @@ import {
     createGameOrFailure,
     describeError,
     gpuFacts,
+    guardShaderPrograms,
     guardTextureUploads,
     probeWebGl,
     renderFailureReport,
+    shaderFailureReport,
     type RenderFailure,
+    type ShaderFailure,
 } from './webgl-support';
+import { webglRendererName } from '../../shared/lib/rendering/software-renderer';
 
 @Component({
     selector: 'app-phaser-game',
@@ -415,6 +419,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private releaseDevicePixels?: () => void;
     private releaseSfxGuard?: () => void;
     private releaseTextureGuard?: () => void;
+    private releaseShaderGuard?: () => void;
+    /** Shader failures already reported this page (`shaderFailureReport`). */
+    private readonly shaderFailuresReported = new Set<string>();
     private readonly cancelDungeonWarmup: () => void;
     private readonly cancelCosmeticFit: () => void;
 
@@ -425,6 +432,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.boxObserver?.disconnect();
         this.releaseGameHooks();
         this.releaseTextureGuard?.();
+        this.releaseShaderGuard?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -540,6 +548,18 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         });
     }
 
+    /** One handled report per program that would not build (`guardShaderPrograms`); the game plays on. */
+    private onShaderFailed(game: Phaser.Game, failure: ShaderFailure): void {
+        if (game !== this.game) return;
+        const gl = (game.renderer as { gl?: WebGLRenderingContext | null } | null)?.gl;
+        const report = shaderFailureReport(
+            failure,
+            failure.contextLost ? null : webglRendererName(gl),
+            this.shaderFailuresReported,
+        );
+        if (report) this.crashReports.captureDegradation(report.where, report.message, report.tags);
+    }
+
     private startGame(type: number): void {
         // The front door, in the order it happens (doc 40): Boot → Preloader
         // → Intro → Title → MainMenu. Every one of them is DI-constructed so
@@ -561,6 +581,10 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // Phaser's first uploads (its default textures) run from an image's
         // onload after the constructor returns, out of reach of the catch.
         this.releaseTextureGuard = guardTextureUploads(game.renderer, error => this.onTextureBlocked(game, error));
+        // …and a shader program the GPU will not build (or that fails on a
+        // context the browser just took away) is drawn without, reported
+        // once, instead of a throw that stops the loop (PMD-ONLINE-27)
+        this.releaseShaderGuard = guardShaderPrograms(game.renderer, failure => this.onShaderFailed(game, failure));
         // The walker's keys (SPACE, arrows, WASD) are captured window-wide
         // the moment a scene builds its player; scope the preventDefault so
         // a focused control keeps its own keyboard behaviour (2.1.1)

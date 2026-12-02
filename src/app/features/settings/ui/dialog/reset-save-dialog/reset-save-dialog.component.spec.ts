@@ -112,6 +112,19 @@ describe('ResetSaveDialogComponent', () => {
         expect(el.querySelector('#pmd-reset-save-body')!.textContent).toContain(enText('saveSlots.reset.confirm.backup'));
     });
 
+    it('tells a signed-in player the slot goes on their account too, and the other slot stays in both places', () => {
+        const { el } = render({ slot: 2, otherSlot: 1, account: true, accountBackup: true });
+        const body = el.querySelector('#pmd-reset-save-body')!.textContent!;
+        expect(body).toContain(fill('saveSlots.reset.confirm.bodyAccount', { slot: 2, team: 'Team Ember', count: 3 }));
+        expect(body).toContain('on this device and on your account');
+        expect(body).toContain('This cannot be undone.');
+        expect(body).toContain(fill('saveSlots.reset.confirm.keptAccount', { slot: 2, other: 1 }));
+        expect(body).toContain('Slot 1 is not changed, on this device or on your account');
+        // A guest's lines would promise the opposite.
+        expect(body).not.toContain(fill('saveSlots.reset.confirm.kept', { other: 1 }));
+        expect(body).not.toContain(enText('saveSlots.reset.confirm.backup'));
+    });
+
     it('opens on Cancel, never on Erase or the field, and Cancel answers no', () => {
         const { el, close } = render();
         const cancel = el.querySelector<HTMLButtonElement>('button.cancel')!;

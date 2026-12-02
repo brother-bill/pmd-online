@@ -7,6 +7,8 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
+import type { WikiFigure } from './wiki.models';
+import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from './wiki-media';
 import { applyWikiReaderHead } from './wiki-head';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';
 import { WikiPlantingGuideButtonComponent } from './planting-guide-button/planting-guide-button.component';
@@ -42,6 +44,13 @@ export class WikiComponent implements OnInit {
     protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
     protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
     protected readonly sections = WIKI_SECTIONS;
+    protected readonly motionQuery = WIKI_MEDIA_MOTION_QUERY;
+    /** A capture figure's files and alt key (`WIKI_MEDIA`); null for any other kind. */
+    protected captureOf(figure: WikiFigure): { still: string; loop: string | null; width: number; height: number; altKey: string } | null {
+        if (figure.kind !== 'capture') return null;
+        const media = WIKI_MEDIA[figure.media];
+        return { still: wikiMediaStill(media), loop: wikiMediaLoop(media), width: media.width, height: media.height, altKey: media.altKey };
+    }
     private readonly document = inject(DOCUMENT);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly sectionNav = viewChild<ElementRef<HTMLElement>>('sectionNav');

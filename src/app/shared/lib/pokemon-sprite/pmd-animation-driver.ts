@@ -940,16 +940,25 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private degrade(reason: SpriteFaultReason): void {
         if (this.fallbackState !== 'none') return;
         if (this.sprite && !this.spritesAlive()) return;
+        // An evicted manager is a scene's lifecycle, not missing art: a load
+        // or a play that lands after its scene shut down is cancelled in
+        // silence, and a live sprite (a slept scene woken after the next
+        // scene's entry evicted its managers) reloads its own coat without
+        // a breadcrumb. Launch day sent 6 of those as reports (Mudkip,
+        // `destroyed-manager (0258 0000)`, 2026-12-02), none of them a fault.
+        if (reason === 'destroyed-manager' && !sceneStillLive(this.scene)) return;
         if (this.readinessPolicy && this.intendedFaults.has(reason)) return;
         const failed = this.manager;
         this.speciesId ??= failed?.getPokemonId();
-        reportSpriteFault(this.scene, {
-            species: this.speciesId ?? 'unknown',
-            variant: failed
-                ? (failed.getCurrentVariant()?.name ?? failed.getCurrentVariantId())
-                : 'none',
-            reason,
-        });
+        if (reason !== 'destroyed-manager') {
+            reportSpriteFault(this.scene, {
+                species: this.speciesId ?? 'unknown',
+                variant: failed
+                    ? (failed.getCurrentVariant()?.name ?? failed.getCurrentVariantId())
+                    : 'none',
+                reason,
+            });
+        }
         if (this.readinessPolicy) {
             this.intendedFaults.add(reason);
             this.syncReadiness();
@@ -1268,4 +1277,13 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
         return direction; // Return original if nothing found
     }
+}
+
+/** `Phaser.Scenes.SHUTDOWN`: a scene at or past it has stopped (8 shut down, 9 destroyed). */
+const SCENE_SHUTDOWN = 8;
+
+/** The scene has not shut down. A scene double without `sys` counts as live. */
+function sceneStillLive(scene: Scene): boolean {
+    const status = (scene as { sys?: { settings?: { status?: number } } }).sys?.settings?.status;
+    return typeof status !== 'number' || status < SCENE_SHUTDOWN;
 }

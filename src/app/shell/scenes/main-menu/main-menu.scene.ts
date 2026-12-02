@@ -203,7 +203,13 @@ export class MainMenuScene extends BaseScene {
                 return;
             }
             // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
-            const quizDone = await this.saveService.isQuizCompleted();
+            let quizDone = await this.saveService.isQuizCompleted();
+            if (!owned()) return;
+            // …but not while the quiz still owes the starter or the Partner:
+            // a reload on the reveal or the partner pick, or a save already
+            // left in the square without a Partner by one, goes back to the
+            // quiz scene, which resumes there (`onboarding-owed.ts`).
+            if (quizDone && (await this.saveService.onboardingOwed()) !== null) quizDone = false;
             if (!owned()) return;
             const owesIntro = quizDone ? (await beachOwed(this.storyState, this.saveService)) !== null : false;
             if (!owned()) return;

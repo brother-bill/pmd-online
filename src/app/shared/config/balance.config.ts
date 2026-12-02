@@ -1067,6 +1067,16 @@ export const BALANCE = {
     crashReportMaxDistinctPerSession: 20,
 
     /**
+     * The share of devices whose daily count of errors dropped as not the
+     * game's (a browser extension, an injected script: `foreign-reports.ts`)
+     * is sent, as one "filtered N foreign reports" event. Enough that a filter
+     * swallowing a real fault shows up in its sample messages, few enough that
+     * an extension on every player's browser stays a handful of events a day.
+     * The event carries the rate, so its count scales back up. Not balance.
+     */
+    crashReportForeignSummarySampleRate: 0.2,
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
@@ -1836,6 +1846,14 @@ export const BALANCE = {
     storyMiniBossHpMultiplier: 2.5,
     /** How close (tiles, Chebyshev) the leader comes before a floor encounter speaks. */
     storyEncounterReachTiles: 3,
+    /**
+     * The dungeon's walk-up prompt (owner 2026-12-02: "show a prompt you can
+     * click when near enough"): `[E] Talk to …` over a mission client or a
+     * Secret Bazaar keeper from this many tiles (Chebyshev), and a `!` over
+     * them from `dungeonTalkMarkerTiles` once their tile has been seen.
+     */
+    dungeonTalkPromptTiles: 2,
+    dungeonTalkMarkerTiles: 7,
     /** A3-5c: how long the dreaming star waits for the player's wave before the Partner waves. */
     storyStarWaveWaitMs: 5000,
     /**
@@ -7013,6 +7031,12 @@ export const SAVE_SYNC = {
     pushTimeoutMs: 60_000,
     /** `POST /pmd/unlocks`: one batch of the audit ledger. Nothing awaits it. */
     unlocksTimeoutMs: 20_000,
+    /**
+     * `POST /pmd/save/reset`: Settings → Reset this save for a signed-in
+     * player, who waits on it with the button pressed. Past this nothing is
+     * erased on the device, and the player is told the server did not answer.
+     */
+    resetTimeoutMs: 20_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

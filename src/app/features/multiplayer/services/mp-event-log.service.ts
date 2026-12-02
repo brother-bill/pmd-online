@@ -88,9 +88,28 @@ interface PendingLinkDrop {
 /**
  * Why a join has no teammate yet, for the join notice (`MpEventLogService.joinUnanswered`):
  * `no-peer` when a relay answered and nobody was in the room (or the relays
- * could not be read), `no-relay` when no relay socket is open at all.
+ * could not be read), `no-relay` when no relay socket is open at all, and
+ * `no-route` when a teammate DID answer (the offer and answer were
+ * exchanged) but no network path between the two devices connected: the
+ * `pairing` failure, set at once rather than after the no-peer wait.
  */
-export type JoinUnanswered = 'no-peer' | 'no-relay';
+export type JoinUnanswered = 'no-peer' | 'no-relay' | 'no-route';
+
+/**
+ * How far a join got before it failed, as one searchable tag (`stage`):
+ * `signaling` with no relay socket open, `announced` with one open and no
+ * offer answered yet, `pairing` once an offer was answered (ICE checks
+ * running), `connected` once a link came up. Read off what the log has
+ * observed, never a guess.
+ */
+export type JoinStage = 'signaling' | 'announced' | 'pairing' | 'connected';
+
+/** A party link lost, as `MpEventLogService.onLinkLost` hears it. */
+export interface PartyLinkLost {
+    cause: LinkDropCause;
+    /** Party peers still linked right after this one left. */
+    peersLeft: number;
+}
 
 /**
  * How the party reached (or could reach) a peer, as one searchable tag:
@@ -219,6 +238,25 @@ export class MpEventLogService {
     /** Each named peer's observed connection, by id: what a drop is classified from. */
     private readonly linkSnapshots = new Map<string, ObservedConnectionDiagnostics>();
     private readonly linkDrops = new Map<string, PendingLinkDrop>();
+    /**
+     * A bound connection this log was NOT watching, followed from its join
+     * for its ICE and connection states only, so its drop has a cause
+     * (`bindPeerConnection`). By peer id; ended with the link.
+     */
+    private readonly fallbackLinks = new Map<string, { transitions: ObservedConnectionDiagnostics['transitions']; stop: () => void }>();
+    /**
+     * A party link was lost for a reason other than a teammate leaving
+     * (`graceful`): the rejoin path holds the room for it
+     * (`PartyRejoinService`). One listener, set by that service's `start`.
+     */
+    onLinkLost?: (lost: PartyLinkLost) => void;
+    /**
+     * A join the player is waiting on stopped looking like it will connect
+     * by itself (`joinUnanswered` became `no-route` or `no-relay`). The party
+     * session retries once from here (`PartySessionService.joinParty`'s
+     * `retryOnce`). One listener, set by that service.
+     */
+    onJoinStuck?: (why: JoinUnanswered) => void;
 
     beginAttempt(intent: 'create' | 'join'): void {
         this.endAttempt();
@@ -248,9 +286,13 @@ export class MpEventLogService {
      */
     private checkNoPeer(attempt: JoinAttemptDiagnostics): void {
         if (this.currentAttempt !== attempt || this.attemptFirstPeerMs !== null) return;
+        // A teammate that answered and could not be reached already said so.
+        if (this._joinUnanswered() === 'no-route') return;
         const anyOpen = attempt.sockets?.some(state => state === 'open') === true;
-        this._joinUnanswered.set(anyOpen || attempt.sockets === null ? 'no-peer' : 'no-relay');
+        const why: JoinUnanswered = anyOpen || attempt.sockets === null ? 'no-peer' : 'no-relay';
+        this._joinUnanswered.set(why);
         if (anyOpen) this.pairingFailure('no-peer');
+        if (why === 'no-relay') this.onJoinStuck?.(why);
     }
 
     endAttempt(): void {
@@ -298,6 +340,52 @@ export class MpEventLogService {
         this.crashReports.connectivityBreadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
         this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party connection failed: ${category}`,
             this.failureTags(attempt, category));
+        // A teammate answered and no path connected: the player hears it now
+        // (the join notice's `no-route`), not after the no-peer wait. Only
+        // while nobody is linked yet: a second teammate failing to pair
+        // beside a live one is not this join failing.
+        if (category === 'pairing' && this.attemptFirstPeerMs === null) {
+            clearTimeout(this.noPeerTimer);
+            this.noPeerTimer = undefined;
+            this._joinUnanswered.set('no-route');
+            this.onJoinStuck?.('no-route');
+        }
+    }
+
+    /** How far `attempt` got (`JoinStage`), from what the log observed. */
+    private joinStage(attempt: JoinAttemptDiagnostics): JoinStage {
+        if (this.attemptFirstPeerMs !== null || attempt.connectedPeers > 0) return 'connected';
+        for (const { snapshot } of this.watched.values()) if (snapshot.pairing) return 'pairing';
+        if (attempt.failure === 'pairing') return 'pairing';
+        return attempt.sockets?.some(state => state === 'open') ? 'announced' : 'signaling';
+    }
+
+    /**
+     * ICE candidates seen in this attempt, as counts by type: the local ones
+     * every watched connection gathered, and the remote ones the far side
+     * sent that were applied. Counts only; a candidate's address never leaves
+     * the observer (`observed-peer-connection.ts`).
+     */
+    private candidateTags(): Record<string, string> {
+        const local = { host: 0, srflx: 0, relay: 0 };
+        const remote = { host: 0, srflx: 0, relay: 0 };
+        for (const { snapshot } of this.watched.values()) {
+            local.host += snapshot.local.host;
+            local.srflx += snapshot.local.srflx;
+            local.relay += snapshot.local.relay;
+            // An mDNS name is a host candidate whose address is hidden.
+            remote.host += snapshot.remoteApplied.host + snapshot.remoteApplied.mdns;
+            remote.srflx += snapshot.remoteApplied.srflx;
+            remote.relay += snapshot.remoteApplied.relay;
+        }
+        const counts = (c: typeof local): string => `host:${c.host} srflx:${c.srflx} relay:${c.relay}`;
+        return {
+            local_candidates: counts(local),
+            remote_candidates: counts(remote),
+            // On its own so a query can ask "was TURN in play" in one tag:
+            // a relay candidate exists only if TURN credentials worked.
+            relay_candidates: String(local.relay),
+        };
     }
 
     /**
@@ -312,9 +400,18 @@ export class MpEventLogService {
             : 'stun-only';
         return {
             ...tags,
+            ...this.candidateTags(),
             reason: category,
+            stage: this.joinStage(attempt),
             peers: String(attempt.connectedPeers),
             transport,
+            // What ICE was allowed to try: STUN always (Trystero's own list),
+            // TURN only when the room held credentials.
+            transports_tried: attempt.turn === 'ok' ? 'stun,turn' : 'stun',
+            // Whether the ROOM held TURN when it failed: the join's set, or a
+            // late one applied after it (`noteTurn`). `turn` above is the
+            // last fetch's outcome (`turn-creds`), `none` if none ran.
+            turn_in_room: this.turnPresent === null ? 'unknown' : this.turnPresent ? 'yes' : 'no',
             sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
         };
     }
@@ -417,9 +514,11 @@ export class MpEventLogService {
         this.reportLinkDrop(peerId);
         const alias = this.aliases.alias(peerId);
         const snapshot = this.linkSnapshots.get(peerId);
+        const fallback = this.fallbackLinks.get(peerId);
         // A rejoin is a new connection, bound afresh; this one is spent.
         this.linkSnapshots.delete(peerId);
-        const cause: LinkDropCause = this.stalledLinks.delete(peerId) ? 'stalled' : linkDropCause(snapshot);
+        this.endFallbackLink(peerId);
+        const cause: LinkDropCause = this.stalledLinks.delete(peerId) ? 'stalled' : linkDropCause(snapshot ?? fallback);
         this.linkDrops.set(peerId, {
             cause,
             route: this.routes.get(alias) ?? snapshot?.link.route ?? 'unknown',
@@ -432,6 +531,44 @@ export class MpEventLogService {
             timer: setTimeout(() => this.reportLinkDrop(peerId), BALANCE.partyLinkRecoverWindowMs),
         });
         this.push({ room: 'party', dir: 'sys', kind: 'link-drop', peer: alias, detail: cause });
+        if (cause !== 'graceful') this.onLinkLost?.({ cause, peersLeft: this.linkedPeers.size });
+    }
+
+    private endFallbackLink(peerId: string): void {
+        this.fallbackLinks.get(peerId)?.stop();
+        this.fallbackLinks.delete(peerId);
+    }
+
+    /**
+     * Follow a connection the observer is not watching, for its drop's cause
+     * only: its ICE and connection states from now on, the state it is in
+     * already counted as its first step. That is a Trystero shared peer
+     * carried over a leave and rejoin of the same code (its observer ended
+     * with the attempt before), or one built where no observer was.
+     */
+    private followUnwatched(peerId: string, connection: object): void {
+        this.endFallbackLink(peerId);
+        if (!(connection instanceof EventTarget)) return;
+        const pc = connection as EventTarget & Partial<Pick<RTCPeerConnection, 'iceConnectionState' | 'connectionState'>>;
+        const transitions: ObservedConnectionDiagnostics['transitions'] = [];
+        const record = (kind: 'ice' | 'connection', state: string | undefined): void => {
+            if (state === undefined) return;
+            transitions.push({ at: Date.now(), kind, state });
+            transitions.splice(0, Math.max(0, transitions.length - BALANCE.mpDiagnosticTransitionCap));
+        };
+        record('ice', pc.iceConnectionState);
+        record('connection', pc.connectionState);
+        const onIce = (): void => record('ice', pc.iceConnectionState);
+        const onConnection = (): void => record('connection', pc.connectionState);
+        pc.addEventListener('iceconnectionstatechange', onIce);
+        pc.addEventListener('connectionstatechange', onConnection);
+        this.fallbackLinks.set(peerId, {
+            transitions,
+            stop: () => {
+                pc.removeEventListener('iceconnectionstatechange', onIce);
+                pc.removeEventListener('connectionstatechange', onConnection);
+            },
+        });
     }
 
     /**
@@ -573,6 +710,7 @@ export class MpEventLogService {
             this.endAttempt();
             clearTimeout(this.pendingPaired?.timer);
             for (const drop of this.linkDrops.values()) clearTimeout(drop.timer);
+            for (const peer of [...this.fallbackLinks.keys()]) this.endFallbackLink(peer);
         });
     }
 
@@ -660,6 +798,7 @@ export class MpEventLogService {
         if (kind === 'leave') {
             this.linkedPeers.clear();
             this.linkSnapshots.clear();
+            for (const peer of [...this.fallbackLinks.keys()]) this.endFallbackLink(peer);
             this.stalledLinks.clear();
         }
         else if (kind === 'peerJoin' && extra.peer) this.notePeerAdmitted(extra.peer);
@@ -723,6 +862,12 @@ export class MpEventLogService {
         if (observed) {
             observed.snapshot.peer = this.aliases.alias(peerId);
             this.linkSnapshots.set(peerId, observed.snapshot);
+            this.endFallbackLink(peerId);
+        } else {
+            // Not watched (see `followUnwatched`): a drop of it used to read
+            // `unknown` (Sentry 2026-12-02), with no cause to act on.
+            this.linkSnapshots.delete(peerId);
+            this.followUnwatched(peerId, connection);
         }
         if (this.currentAttempt) {
             this.crashReports.connectivityBreadcrumb({ event: 'peer-connected', attempt: this.currentAttempt.ordinal });

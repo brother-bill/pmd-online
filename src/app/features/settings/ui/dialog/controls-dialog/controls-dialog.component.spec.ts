@@ -274,6 +274,7 @@ describe('ControlsDialogComponent', () => {
                 'Fold or unfold the battle log',
                 'Fold or unfold the requests',
                 "Move between the HUD's panels",
+                'Talk to who the prompt names',
             ]);
             // Sprint is live in a dungeon too: named in the section's note, listed under Walking.
             // (The section's first line is its pointer intro, #4540.)

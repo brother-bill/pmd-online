@@ -27,15 +27,33 @@ export type SaveSlotSwitchBlock = 'storyDev' | 'mapPreview' | 'inRun' | 'switchi
 
 /**
  * Why Reset this save cannot happen right now; null when it can. Every
- * reason a switch is refused, and one more: a signed-in player
- * (`isSignedIn`, which stays true offline on the last-user hint). Their save
- * is backed up to their account, and erasing only this device's copy would
- * let the backup come straight back (a fresh install restores it silently)
- * or be pushed over the new save from another device. No route api-time has
- * today can stop either, so for them it is an admin reset (ticket 5289),
- * asked for in Discord, until a reset route exists.
+ * reason a switch is refused, and one more: `signedIn`, a signed-in player
+ * whose api-time has answered this page that it has no reset route (404 or
+ * 405: a backend from before api-time #750). Their save is backed up to
+ * their account, and erasing only this device's copy would let the backup
+ * come straight back (a fresh install restores it silently) or be pushed
+ * over the new save from another device, so for them it is an admin reset
+ * (ticket 5289), asked for in Discord. Asked again after a reload, so the
+ * button works the moment the route is deployed.
  */
 export type SaveSlotResetBlock = SaveSlotSwitchBlock | 'signedIn';
+
+/**
+ * How Reset this save ended (`SaveSlotsService.resetActive`). Only `reset`
+ * changed anything, and the page is reloading:
+ *
+ * - `refused`: a `SaveSlotResetBlock` holds (or came to hold while queued
+ *   writes landed).
+ * - `unavailable`: signed in, and api-time has no reset route yet; from now
+ *   on `resetBlock` is `signedIn`.
+ * - `superseded`: signed in, and the slot was replaced on the server since
+ *   this page took it (another device or tab, an admin). The current save
+ *   was brought in instead, and the player can look at it and ask again.
+ * - `failed`: signed in, and the server did not answer or refused (offline,
+ *   a timeout, an ended session); or, as a guest, the slot could not be
+ *   recorded. Nothing was erased.
+ */
+export type SaveResetOutcome = 'reset' | 'refused' | 'unavailable' | 'superseded' | 'failed';
 
 /** The line the notice banner says after the reset's reload (`SyncService` raises it). */
 export const SAVE_RESET_NOTICE = 'saveSlots.reset.done';
@@ -62,9 +80,18 @@ export const SAVE_RESET_NOTICE = 'saveSlots.reset.done';
  * the recovery screen's removal, under the same lock every open takes), drop
  * the party and world rejoin notes, and reload into the empty save: a brand
  * new player, whose Play is the personality quiz. The other slot's database
- * is never opened. Nothing kept outside the save is touched: an account and
- * its cloud backup, the register, the market, friends, a home plot, the
- * settings.
+ * is never opened. Nothing kept outside the save is touched: the register,
+ * the market, friends, a home plot, the settings.
+ *
+ * A signed-in player's reset (owner 2026-12-02: "signed in users should be
+ * able to reset") empties the slot's copy on their account FIRST
+ * (`SyncService.resetSlot`, api-time's `POST /pmd/save/reset`), and only an
+ * answer that it did lets anything on the device go: offline, refused or
+ * unanswered, nothing is erased anywhere. The other slot, here and on the
+ * account, is not touched. Every other device and tab still holding the old
+ * save is refused when it pushes it, and starts the slot over too. A guest's
+ * reset never reaches an account backup from before, and the confirm says
+ * so.
  *
  * Both are refused while the story browser's dev slot or a map preview holds
  * the save (each parks the real one, and the parked copy belongs to this
@@ -83,6 +110,8 @@ export class SaveSlotsService {
     private readonly _pointer = signal<SaveSlotPointer>(readSaveSlotPointer());
     private readonly _switching = signal(false);
     private readonly _resetting = signal(false);
+    /** This page's api-time answered a reset with 404 or 405: it has no reset route. */
+    private readonly _resetRouteMissing = signal(false);
 
     /** The slot this page plays (fixed until the reload a switch ends in). */
     readonly active: SaveSlotId = activeSaveSlot();
@@ -102,12 +131,20 @@ export class SaveSlotsService {
 
     /** Why Reset this save would be refused right now, or null. */
     resetBlock(): SaveSlotResetBlock | null {
-        return this.switchBlock() ?? (this.auth.isSignedIn() ? 'signedIn' : null);
+        return this.switchBlock() ?? (this.auth.isSignedIn() && this._resetRouteMissing() ? 'signedIn' : null);
+    }
+
+    /**
+     * Does a reset now reach an account (signed in), so the copy there goes
+     * too? The confirm and the row say which reset this is.
+     */
+    resetsAccountCopy(): boolean {
+        return this.auth.isSignedIn();
     }
 
     /**
      * Was the save in use backed up to an account before (signed in once,
-     * signed out since)? The reset does not reach that backup, and the
+     * signed out since)? A guest's reset does not reach that backup, and the
      * confirm says so.
      */
     hasAccountBackup(): boolean {
@@ -150,36 +187,65 @@ export class SaveSlotsService {
     }
 
     /**
-     * Erase the slot in use on this device and reload into an empty save.
-     * Resolves false, and changes nothing, when it is refused
-     * (`resetBlock`); otherwise the page reloads. Asking first is the
-     * caller's (`ResetSaveDialogComponent`), and this asks nothing.
+     * Erase the slot in use and reload into an empty save: on this device,
+     * and for a signed-in player on their account first. Resolves how it
+     * ended (`SaveResetOutcome`); only `reset` changed anything, and then
+     * the page reloads. Asking first is the caller's
+     * (`ResetSaveDialogComponent`), and this asks nothing.
      */
-    async resetActive(): Promise<boolean> {
-        if (this.resetBlock() !== null) return false;
+    async resetActive(): Promise<SaveResetOutcome> {
+        if (this.resetBlock() !== null) return 'refused';
         this._resetting.set(true);
         try {
             await this.db.saveSettled();
-            // Asked again after the wait: a sign-in (here or in another tab)
-            // or a run that began meanwhile is a reason that holds now.
-            if (this.heldBlock() !== null || this.auth.isSignedIn()) return false;
-            // Whatever is still running on this page belongs to this slot.
-            freezeSaveSlot(this.active);
-            clearLastSynced();
-            clearSaveOwner();
-            this.dungeonRun.clearLastRunLog();
-            const reopened = await this.db.recreate();
-            forgetParty();
-            forgetWorld();
-            // Said after the reload by the notice banner. Not when the empty
-            // save failed to open: the reload retries the open, and the
-            // recovery screen speaks if that fails too.
-            if (reopened) parkRevisionNotice(SAVE_RESET_NOTICE);
-            this.reloadPage();
-            return true;
+            // Asked again after the wait: a run that began meanwhile is a
+            // reason that holds now, and whether the player is signed in
+            // NOW decides which reset this is.
+            if (this.heldBlock() !== null) return 'refused';
+            if (this.auth.isSignedIn()) return await this.resetWithAccount();
+            const reopened = await this.clearLocalSlot();
+            this.reloadAfterReset(reopened);
+            return 'reset';
         } finally {
             this._resetting.set(false);
         }
+    }
+
+    /** The account's copy of the slot first; the device's only once that is gone. */
+    private async resetWithAccount(): Promise<SaveResetOutcome> {
+        let reopened = false;
+        const outcome = await this.sync.resetSlot(async () => {
+            reopened = await this.clearLocalSlot();
+            return reopened;
+        });
+        if (outcome === 'unavailable') this._resetRouteMissing.set(true);
+        if (outcome !== 'reset') return outcome;
+        this.reloadAfterReset(reopened);
+        return 'reset';
+    }
+
+    /**
+     * Throw this slot's save away on the device: pin this page to its slot,
+     * forget the notes that described the save, and open an empty database.
+     * True once the empty one is open.
+     */
+    private async clearLocalSlot(): Promise<boolean> {
+        // Whatever is still running on this page belongs to this slot.
+        freezeSaveSlot(this.active);
+        clearLastSynced();
+        clearSaveOwner();
+        this.dungeonRun.clearLastRunLog();
+        return this.db.recreate();
+    }
+
+    private reloadAfterReset(reopened: boolean): void {
+        forgetParty();
+        forgetWorld();
+        // Said after the reload by the notice banner. Not when the empty
+        // save failed to open: the reload retries the open, and the
+        // recovery screen speaks if that fails too.
+        if (reopened) parkRevisionNotice(SAVE_RESET_NOTICE);
+        this.reloadPage();
     }
 
     /** What holds the save in place, whatever is asked of it: everything but a reset under way. */

@@ -2127,7 +2127,15 @@ export class BossFloor {
             // The scene shut down under the intro (`cutscene-run.ts`): the
             // script stopped at the step it reached, and the scene's shutdown
             // reset the floor, so it ends as every other `!active()` exit here.
-            if (!isCutsceneCancelled(error)) throw error;
+            // A party vote cancelled because the visit was lost (a new run,
+            // another leader, the party left: `visitLost`, `bossPartyChoice`)
+            // is the same normal end, not a crash (Sentry 2026-12-02,
+            // "PartyVoteCancelledError: Party vote cancelled"). On a visit
+            // that is still live a cancelled vote would leave the floor with
+            // no fight, so that one is still a fault and is still thrown.
+            if (isCutsceneCancelled(error)) return;
+            if (error instanceof PartyVoteCancelledError && !active()) return;
+            throw error;
         } finally {
             if (active()) {
                 void this.closeBossScene(true);
