@@ -3,3 +3,6 @@ last 2 Firefox version
 last 2 Edge major versions
 last 2 Safari major versions
 Firefox ESR
+# iPhones: Safari's major versions above are desktop only. iOS 16.0-16.3
+# cannot parse class static blocks, so this makes esbuild lower them.
+iOS >= 16
