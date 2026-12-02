@@ -281,7 +281,7 @@ export function causeOf(slot: AccessorySlot, facing: number, error: Point, frame
         if (side) return 'profile: the eye is further back (or forward) than the snout offset';
         return error.y < 0 ? 'front: the eyes sit low, glasses ride above them' : 'front: the eyes sit high, glasses sit low';
     }
-    return 'neck: the body dot is off the throat';
+    return 'neck: off the 40% neck point (left on the body dot)';
 }
 
 export interface BodyResult { body: BodyRef; seats: FacingSeats[]; fit: CosmeticBodyFit; cases: Case[]; frames: AuditFrame[]; offsets: Map<string, OffsetData> }
