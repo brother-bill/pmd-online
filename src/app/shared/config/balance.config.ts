@@ -978,6 +978,27 @@ export const BALANCE = {
     /** Boss level increase over the dungeon's recommended level. */
     dungeonBossLevelOffset: 5,
     /**
+     * The opening ease (owner 2026-12-02, launch-day feedback: "make the
+     * first dungeon (not the tutorial one) slightly easier on players, but
+     * not too much easier as we need the scaling to feel good"): levels taken
+     * off each regular floor's enemies, by dungeon id and floor (index 0 is
+     * the first floor). A dungeon left out keeps the main quest's ramp
+     * (`enemyLevelForFloor`), and so does a floor past its list. Read only
+     * through `dungeonEnemyLevel`, which the run and the gate both use.
+     *
+     * Tiny Woods' floors were Lv 3 / 5 / 7 into the Lv 8 Bidoof pair; one
+     * level off each makes them 2 / 4 / 6, an even two-level climb into the
+     * same boss, and Frosty Forest (Lv 4 / 5 / 6 / 8, boss 9) still opens
+     * above the floor before it. Measured with `pnpm sim:opening` (every quiz
+     * starter and partner, at a new save's level): a melee leader with a
+     * melee partner who played the tutorial cleared 46% before and 63% after,
+     * a party of two such leaders 65% → 79%, against 69% / 82% for a ranged
+     * leader today. The boss and every later dungeon keep today's curve.
+     */
+    openingFloorLevelEase: {
+        'tiny-woods': [1, 1, 1],
+    } as Readonly<Record<string, readonly number[]>>,
+    /**
      * The level the quiz starter and the story partner join at
      * (`SaveService.completeQuiz` / `recruitPartner`). Also the floor of the
      * first-clear level cap (doc 02 §3.1, owner 2026-09-28): a first clear

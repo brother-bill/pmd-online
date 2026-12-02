@@ -13,6 +13,7 @@ import {
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
+    openingFloorLevelEase,
     DEFAULT_RAMP_FLOORS,
     getDungeonById,
 } from '../../../shared/config/dungeon-registry';
@@ -1041,7 +1042,13 @@ export class DungeonRunService {
     enemyLevelFor(floorNumber: number): number {
         if (this.isPit()) return pitEnemyLevel(floorNumber);
         if (this.isRaid()) return raidEnemyLevel(floorNumber);
-        return enemyLevelForFloor(this.dl(), floorNumber, this.totalFloors());
+        const ramp = enemyLevelForFloor(this.dl(), floorNumber, this.totalFloors());
+        // The opening ease (`dungeonEnemyLevel`) belongs to the dungeon it
+        // names, rescues and jobs there included; a story descent has a
+        // level of its own and keeps the plain ramp.
+        const def = this._dungeon();
+        if (!def || this._descent()) return ramp;
+        return Math.max(1, ramp - openingFloorLevelEase(def.id, floorNumber));
     }
 
     /** Run depth: tutorial floor plus room; the pit is endless with no ramp. */
