@@ -668,8 +668,8 @@ export class Camp3dScene {
         return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     }
 
-    /** The post chain's own lazy chunk; a spec hands in its own. */
-    protected async loadPost(): Promise<CampPost> {
+    /** The post chain's own lazy chunk; a spec hands in its own. `null`: this GPU cannot draw into its half-float target. */
+    protected async loadPost(): Promise<CampPost | null> {
         const { createCampPost } = await import('./camp-3d-post');
         return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo(), this.look, this.world.waterY);
     }
@@ -745,7 +745,12 @@ export class Camp3dScene {
     /**
      * Ask for `objects`' programs now, as they will be drawn: into the post
      * chain's buffer (no curve, linear out) while a setting asks for the
-     * chain, else to the canvas. Returns the materials asked for.
+     * chain, else to the canvas. Returns the materials asked for. On a GPU
+     * the chain answered `null` for (no half-float targets, `ensurePost`)
+     * these still go to the buffer, so its first frames link the canvas's
+     * programs as they draw: a hitch there, never a wrong picture. Telling
+     * that GPU apart here would need a field of its own, and the camp's
+     * chunk had six bytes of its budget left (2026-12-02).
      */
     private compileNow(objects: readonly THREE.Object3D[], whole: boolean): THREE.Material[] {
         const renderer = this.renderer;
@@ -1462,15 +1467,21 @@ export class Camp3dScene {
         this.scene.add(this.ground.mesh);
     }
 
-    /** Load the post chain once, the first time a setting asks for it. Until it lands, or if it never does, the camp draws straight. */
+    /**
+     * Load the post chain once, the first time a setting asks for it. Until
+     * it lands, or if it never does, the camp draws straight. On a GPU that
+     * cannot draw into the chain's half-float target the chain is `null`
+     * (iOS audit A4), and `postLoading` stays held: the camp draws straight
+     * for good, asking nothing again.
+     */
     private ensurePost(): void {
         if (this.post || this.postLoading) return;
         this.postLoading = true;
         this.loadPost().then(
             post => {
-                this.postLoading = false;
-                if (this.disposed) {
-                    post.dispose();
+                this.postLoading = !post;
+                if (!post || this.disposed) {
+                    post?.dispose();
                     return;
                 }
                 this.post = post;

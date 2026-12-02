@@ -33,16 +33,21 @@ interface FakeMedia {
 
 interface ScriptedAudio {
     created: FakeMedia[];
-    /** What the NEXT element starts as (a fresh element has no metadata yet). */
-    defaults: { readyState: number };
+    /**
+     * What the NEXT element starts as (a fresh element has no metadata yet),
+     * and, when set, what its `play()` does — `play()` calls it before a test
+     * could reach the element.
+     */
+    defaults: { readyState: number; play?: (media: FakeMedia) => Promise<void> };
     restore: () => void;
 }
 
 function installScriptedAudio(): ScriptedAudio {
     const created: FakeMedia[] = [];
-    const defaults = { readyState: 4 };
+    const defaults: ScriptedAudio['defaults'] = { readyState: 4 };
     vi.stubGlobal('Audio', function FakeAudio(): HTMLAudioElement {
         const el = document.createElement('audio');
+        const scripted = defaults.play;
         const media: FakeMedia = {
             el,
             readyState: defaults.readyState,
@@ -55,6 +60,7 @@ function installScriptedAudio(): ScriptedAudio {
             seeks: [],
             playCalls: 0,
             play: async () => {
+                if (scripted) return scripted(media);
                 media.paused = false;
             },
             metadata: () => {
@@ -284,6 +290,62 @@ describe('MusicService: synchronized playback', () => {
         expect(last().seeks).toEqual([2]);
     });
 
+    describe('a play() that never settles (iPhone audit F7)', () => {
+        const stalled = () => new Promise<void>(() => {});
+
+        it('the synced start gives up at the limit as failed, and pauses the element so a late start stays silent', async () => {
+            vi.useFakeTimers();
+            const pending = music.startSynced(TRACK, () => 4_000);
+            const el = last();
+            el.play = stalled;
+            const pause = vi.spyOn(el.el, 'pause');
+            let result: string | undefined;
+            void pending.then(r => (result = r));
+
+            await vi.advanceTimersByTimeAsync(BALANCE.stadiumSync.audioPlayTimeoutMs - 1);
+            expect(result).toBeUndefined();
+            expect(pause).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(result).toBe('failed');
+            expect(pause).toHaveBeenCalledOnce();
+        });
+
+        it('the stall recovery\'s re-seek gives up the same way, so the run can ask again', async () => {
+            vi.useFakeTimers();
+            await music.startSynced(TRACK, () => 0);
+            const el = last();
+            el.paused = true;
+            el.play = stalled;
+            const pending = music.seekSynced(() => 20_000);
+            await vi.advanceTimersByTimeAsync(BALANCE.stadiumSync.audioPlayTimeoutMs);
+            expect(await pending).toBe('failed');
+
+            // The next attempt is not stuck behind the first.
+            el.play = async () => {
+                el.paused = false;
+            };
+            const again = music.seekSynced(() => 28_000);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(await again).toBe('playing');
+        });
+
+        it('a stalled start that was superseded meanwhile leaves the newer owner\'s element alone', async () => {
+            vi.useFakeTimers();
+            const pending = music.startSynced(TRACK, () => 0);
+            const run = last();
+            run.play = stalled;
+            await vi.advanceTimersByTimeAsync(0);
+            await music.play('explorers_of_sky/town');
+            const town = last();
+            const pauseTown = vi.spyOn(town.el, 'pause');
+
+            await vi.advanceTimersByTimeAsync(BALANCE.stadiumSync.audioPlayTimeoutMs);
+            expect(await pending).toBe('superseded');
+            expect(pauseTown).not.toHaveBeenCalled();
+            expect(town.paused).toBe(false);
+        });
+    });
+
     describe('levels', () => {
         it('sets the level on the graph’s gain, never on the element', async () => {
             await TestBed.inject(AudioGraphService).unlock();
@@ -292,5 +354,154 @@ describe('MusicService: synchronized playback', () => {
             expect(gain.gain.value).toBeCloseTo(0.35 * 0.3 * 0.7, 5);
             expect(last().el.volume).toBe(1);
         });
+    });
+});
+
+/**
+ * The parked track's gesture retry (iPhone audit T6). iOS Safari gives media
+ * its activation at the END of a tap, so a retry wired only to `pointerdown`
+ * and `keydown` spent itself on an event that could not start anything, and
+ * a load or decode failure parked the track for a gesture that cannot fix it.
+ */
+describe('MusicService: the retry after an autoplay refusal', () => {
+    const TRACK = 'explorers_of_sky/town';
+    let audio: ScriptedAudio;
+    let graphAudio: FakeAudioHarness;
+    let music: MusicService;
+
+    beforeEach(() => {
+        localStorage.clear();
+        graphAudio = installFakeAudioContext();
+        audio = installScriptedAudio();
+        music = TestBed.inject(MusicService);
+    });
+
+    afterEach(() => {
+        audio.restore();
+        graphAudio.restore();
+    });
+
+    const last = () => audio.created.at(-1)!;
+    const allow = (media: FakeMedia) => {
+        media.paused = false;
+        return Promise.resolve();
+    };
+    /** Let a play() promise and the service's handlers run. */
+    const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+    const gesture = (type: string) => window.dispatchEvent(new Event(type));
+
+    /** `music.play(TRACK)` with the browser refusing it, as it does before any gesture. */
+    async function playRefused() {
+        audio.defaults.play = blocked;
+        expect(await music.play(TRACK)).toBe('blocked');
+        const el = last();
+        el.play = blocked;
+        return el;
+    }
+
+    for (const type of ['touchend', 'pointerup', 'pointerdown', 'keydown']) {
+        it(`starts the parked track on its own element from a ${type}`, async () => {
+            const el = await playRefused();
+            el.play = () => allow(el);
+
+            gesture(type);
+            await settle();
+
+            expect(el.playCalls).toBe(2);
+            expect(audio.created).toHaveLength(1);
+            expect(el.paused).toBe(false);
+            expect(music.probe()).toMatchObject({ track: TRACK, playing: true });
+        });
+    }
+
+    it('a tap whose pointerdown is refused still starts the track on its touchend (iOS)', async () => {
+        const el = await playRefused();
+
+        gesture('pointerdown');
+        await settle();
+        expect(el.playCalls).toBe(2);
+        expect(el.paused).toBe(true);
+
+        el.play = () => allow(el);
+        gesture('touchend');
+        await settle();
+        expect(el.playCalls).toBe(3);
+        expect(el.paused).toBe(false);
+    });
+
+    it('once the track has started, later gestures play nothing', async () => {
+        const el = await playRefused();
+        el.play = () => allow(el);
+        gesture('pointerdown');
+        await settle();
+
+        for (const type of ['pointerup', 'touchend', 'keydown', 'pointerdown']) gesture(type);
+        await settle();
+        expect(el.playCalls).toBe(2);
+    });
+
+    it('a retry the browser allowed but is still buffering is not played over by the rest of the tap', async () => {
+        const el = await playRefused();
+        let start: () => void = () => {};
+        el.play = () => new Promise<void>(resolve => (start = resolve));
+
+        gesture('pointerdown');
+        gesture('pointerup');
+        gesture('touchend');
+        expect(el.playCalls).toBe(2);
+
+        el.paused = false;
+        start();
+        await settle();
+        gesture('keydown');
+        expect(el.playCalls).toBe(2);
+    });
+
+    it('a load or decode failure is not parked: no gesture retries it', async () => {
+        audio.defaults.play = () => Promise.reject(new DOMException('decode', 'NotSupportedError'));
+        expect(await music.play(TRACK)).toBe('failed');
+        const el = last();
+
+        for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) gesture(type);
+        await settle();
+        expect(el.playCalls).toBe(1);
+    });
+
+    it('a retry that fails for any reason but the autoplay policy stops listening', async () => {
+        const el = await playRefused();
+        el.play = () => Promise.reject(new DOMException('no source', 'NotSupportedError'));
+        gesture('pointerdown');
+        await settle();
+        expect(el.playCalls).toBe(2);
+
+        el.play = () => allow(el);
+        gesture('touchend');
+        gesture('keydown');
+        await settle();
+        expect(el.playCalls).toBe(2);
+    });
+
+    it('a newer track or a stop replaces the parked one: the gesture leaves it alone', async () => {
+        const parked = await playRefused();
+        audio.defaults.play = allow;
+        await music.play('explorers_of_sky/theme');
+        gesture('touchend');
+        await settle();
+        expect(parked.playCalls).toBe(1);
+
+        const again = await playRefused();
+        await music.stop();
+        gesture('pointerdown');
+        await settle();
+        expect(again.playCalls).toBe(1);
+    });
+
+    it('a play() that asked not to park (the boot gate) leaves no listener behind', async () => {
+        audio.defaults.play = blocked;
+        expect(await music.play(TRACK, { parkOnBlock: false })).toBe('blocked');
+        const el = last();
+        gesture('touchend');
+        await settle();
+        expect(el.playCalls).toBe(1);
     });
 });
