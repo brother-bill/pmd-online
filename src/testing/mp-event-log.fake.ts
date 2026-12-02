@@ -7,7 +7,4 @@ import { MpEventLogService } from '../app/features/multiplayer/services/mp-event
  * and recovering state, and a state-hash mismatch, to the log, and such a
  * spec is not about the log.
  */
-export const SILENT_MP_EVENT_LOG: Provider = {
-    provide: MpEventLogService,
-    useValue: { noteFloor: () => undefined, noteHashMismatch: () => undefined },
-};
+export const SILENT_MP_EVENT_LOG: Provider = { provide: MpEventLogService, useValue: { noteFloor: () => undefined, noteFloorDesync: () => undefined } };

@@ -37,6 +37,7 @@ import {
 } from '../../../shared/lib/net/mp-event-log';
 import {
     observePeerConnections,
+    sendBacklogBytes,
     type PeerConnectionReport,
     type PeerConnectionSink,
 } from '../lib/observed-peer-connection';
@@ -732,9 +733,8 @@ export class MpEventLogService {
     private readonly rejoinCounts = new Map<string, number>();
     private readonly rejoinHistory: RejoinStep[] = [];
     private readonly relayProtocols = new Map<string, RelayProtocol>();
-    /** Each linked peer's connection, by id, for its data channel's buffer. */
+    /** Each linked peer's connection, by id, for its data channel's buffer (`sendBacklogBytes`). */
     private readonly linkConnections = new Map<string, object>();
-    private readonly dataChannels = new WeakMap<object, Pick<RTCDataChannel, 'bufferedAmount'>>();
     /** The largest send buffer read on each link this session, by alias. */
     private readonly bufferedMax = new Map<string, number>();
     private lastBufferRead = 0;
@@ -762,7 +762,6 @@ export class MpEventLogService {
             }
         },
         report: (pc, report) => this.notePeerConnection(pc, report),
-        dataChannel: (pc, channel) => this.dataChannels.set(pc, channel),
     };
 
     /** Everything held, oldest first — a signal for a view that shows the log. */
@@ -828,8 +827,7 @@ export class MpEventLogService {
         const now = Date.now();
         const current = new Map<string, number | null>();
         for (const [peerId, connection] of this.linkConnections) {
-            const channel = this.dataChannels.get(connection);
-            current.set(this.aliases.alias(peerId), this.readBuffered(channel));
+            current.set(this.aliases.alias(peerId), this.readBuffered(connection));
         }
         const buffered = new Set([...this.bufferedMax.keys(), ...current.keys()]);
         return {
@@ -874,12 +872,6 @@ export class MpEventLogService {
         this.push({ room: 'party', dir: 'sys', kind: 'report-tag', detail: next ?? '' });
     }
 
-    /** The floor's state hash disagreed with the host's (`FloorSyncService`). */
-    noteHashMismatch(): void {
-        this.push({ room: 'party', dir: 'sys', kind: 'hash-mismatch' });
-        this.health.hashMismatch(Date.now());
-    }
-
     /** The party's report tag as a Sentry tag, when there is one. */
     private tagFact(): { party_tag?: string } {
         const tag = this._reportTag();
@@ -892,8 +884,9 @@ export class MpEventLogService {
         this.crashReports.connectivityBreadcrumb(tag === null ? value : { ...value, facts: { ...value.facts, party_tag: tag } });
     }
 
-    private readBuffered(channel: Pick<RTCDataChannel, 'bufferedAmount'> | undefined): number | null {
-        const bytes = channel?.bufferedAmount;
+    /** The connection's open channel's queued bytes (`sendBacklogBytes`, the party's own read), or null. */
+    private readBuffered(connection: object): number | null {
+        const bytes = sendBacklogBytes(connection);
         return typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
     }
 
@@ -906,7 +899,7 @@ export class MpEventLogService {
         if (now - this.lastBufferRead < BUFFER_READ_GAP_MS) return;
         this.lastBufferRead = now;
         for (const [peerId, connection] of this.linkConnections) {
-            const bytes = this.readBuffered(this.dataChannels.get(connection));
+            const bytes = this.readBuffered(connection);
             if (bytes === null) continue;
             const alias = this.aliases.alias(peerId);
             this.bufferedMax.set(alias, Math.max(this.bufferedMax.get(alias) ?? 0, bytes));
@@ -1145,6 +1138,25 @@ export class MpEventLogService {
         }
         this.push({ room: 'party', dir: 'sys', kind: report.kind, peer, detail: report.detail });
         if (report.route) this.flushPaired(peer);
+    }
+
+    /**
+     * A floor that stopped agreeing with its host (2026-12-02), as one
+     * breadcrumb on the next report: what was seen (`hash-mismatch`, the
+     * periodic hash disagreed; `desync`, the stream could not be applied)
+     * and both round numbers, ours and the host's when the hash carried it.
+     * Rounds only: never an id, a name or the desync's own text, and the
+     * event log line beside it says the same.
+     */
+    noteFloorDesync(cause: 'hash-mismatch' | 'desync', round: number | undefined, hostRound?: number): void {
+        const facts: Record<string, string> = { cause };
+        if (round !== undefined) facts['round'] = String(round);
+        if (hostRound !== undefined) facts['host_round'] = String(hostRound);
+        this.push({ room: 'party', dir: 'sys', kind: 'floor-desync', detail: Object.entries(facts).map(([k, v]) => `${k}=${v}`).join(' ') });
+        // A state-hash mismatch is one of the link health kinds (owner 2026-12-02).
+        if (cause === 'hash-mismatch') this.health.hashMismatch(Date.now());
+        if (this.attemptOrdinal < 1) return;
+        this.crashReports.connectivityBreadcrumb({ event: 'floor-desync', attempt: this.attemptOrdinal, facts });
     }
 
     /**

@@ -74,7 +74,15 @@ export function workerFailureContext(failure: WorkerFailureReport): { tags: Reco
 }
 
 export interface ConnectivityBreadcrumb {
-    event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected' | 'paired' | 'link-drop';
+    event:
+        | 'attempt-start'
+        | 'attempt-end'
+        | 'socket-change'
+        | 'pairing-failed'
+        | 'peer-connected'
+        | 'paired'
+        | 'link-drop'
+        | 'floor-desync';
     attempt: number;
     /**
      * Enum and bucket facts for `paired` and `link-drop`, the party events
@@ -94,12 +102,14 @@ const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
     'peer-connected',
     'paired',
     'link-drop',
+    'floor-desync',
 ];
 
 /** The facts a connectivity breadcrumb may carry; anything else is dropped. */
 const CONNECTIVITY_FACT_KEYS: readonly string[] = [
     'ttfp', 'route', 'turn', 'intent', 'relay_gathered', 'local_types',
     'cause', 'recovered', 'recover_ms', 'was_host', 'migration_ms', 'peers',
+    'round', 'host_round',
     // The party's random report tag (eight hex digits), so two players'
     // reports of one party can be matched (`party-report-tag.ts`).
     'party_tag',

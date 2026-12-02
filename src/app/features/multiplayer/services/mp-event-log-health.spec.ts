@@ -23,7 +23,8 @@ class FakePeerConnection extends EventTarget {
     iceGatheringState: RTCIceGatheringState = 'new';
     signalingState: RTCSignalingState = 'stable';
     stats = new Map<string, unknown>();
-    readonly channel = { bufferedAmount: 0 };
+    /** An open channel: `sendBacklog` reads only an open one. */
+    readonly channel = { bufferedAmount: 0, readyState: 'open' };
 
     constructor() {
         super();
@@ -157,7 +158,7 @@ describe('MpEventLogService — link health (owner 2026-12-02)', () => {
 
     it('reads the answering side\'s buffer too, whose channel arrives on `datachannel`', async () => {
         const pc = new Observed() as unknown as FakePeerConnection;
-        const channel = { bufferedAmount: 4_096 };
+        const channel = { bufferedAmount: 4_096, readyState: 'open' };
         pc.dispatchEvent(Object.assign(new Event('datachannel'), { channel }));
         log.bindPeerConnection(BOB, pc);
         log.system('party', 'peerJoin', { peer: BOB });
@@ -198,8 +199,10 @@ describe('MpEventLogService — link health (owner 2026-12-02)', () => {
                 vi.advanceTimersByTime(1_000);
             }
             for (let i = 0; i < 6; i++) log.rejoin('rejoining');
-            log.noteHashMismatch();
-            log.noteHashMismatch();
+            log.noteFloorDesync('hash-mismatch', 7, 8);
+            log.noteFloorDesync('hash-mismatch', 9, 10);
+            // A desync that is not a hash mismatch is not this kind.
+            log.noteFloorDesync('desync', 9);
             expect(degraded.mock.calls).toEqual([['buffer'], ['rejoins'], ['hash']]);
             expect(log.snapshot().filter(entry => entry.kind === 'link-degraded').map(entry => entry.detail))
                 .toEqual(['buffer', 'rejoins', 'hash']);

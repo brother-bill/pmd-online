@@ -57,6 +57,16 @@ export class FriendsService {
     readonly outcome = computed(() => this.visible().outcome);
     readonly busy = computed(() => this.visible().busy);
     readonly retryAt = computed(() => this.visible().retryAt);
+    /**
+     * Requests waiting on me: the menu's red badge (Escape menu → Friends).
+     * 0 signed out, before the first answer, and with none waiting, so a
+     * badge never shows a guess.
+     */
+    readonly pendingCount = computed(() => this.incoming()?.length ?? 0);
+    /** When the lists were last asked for (`refreshIfStale`), under any account. */
+    private lastAskedAt = 0;
+    private watchers = 0;
+    private stopWatch: (() => void) | null = null;
     private readonly actions = new Map<string, Promise<FriendsActionResult>>();
     private listVersion = 0;
 
@@ -81,6 +91,8 @@ export class FriendsService {
             this.state.set(this.empty(owner));
             this.actions.clear();
             this.listVersion++;
+            // A new account's lists are unknown: its first ask is never throttled.
+            this.lastAskedAt = 0;
         }
         return owner;
     }
@@ -122,6 +134,7 @@ export class FriendsService {
         if (!owner.signedIn || owner.userId === null) return;
         if (Date.now() < this.retryAt()) return;
         const version = ++this.listVersion;
+        this.lastAskedAt = Date.now();
         this.state.update(state => ({ ...state, loading: true }));
         const active = () => this.current(owner) && version === this.listVersion;
         try {
@@ -147,6 +160,53 @@ export class FriendsService {
         } finally {
             if (active()) this.state.update(state => ({ ...state, loading: false }));
         }
+    }
+
+    /**
+     * `refresh`, unless the lists were asked for inside
+     * `FRIENDS.badgeMinGapMs` or a read is already out. What the badge's
+     * three triggers call (the poll, the menu opening, the tab coming back
+     * into view), so none of them can stack requests on another.
+     */
+    refreshIfStale(): Promise<void> {
+        // An account switch the effect has not seen yet resets the clock first.
+        this.syncOwner();
+        if (this.loading() || Date.now() - this.lastAskedAt < FRIENDS.badgeMinGapMs) return Promise.resolve();
+        return this.refresh();
+    }
+
+    /**
+     * Keep `pendingCount` fresh while someone is looking for it: an ask now
+     * (if stale), then one every `FRIENDS.badgePollMs` while the page is
+     * visible, and one when it becomes visible again. Counted, so two
+     * watchers share one timer; the returned function ends this one.
+     * `refresh` itself does nothing for a signed-out player.
+     */
+    watch(): () => void {
+        if (this.watchers++ === 0) this.stopWatch = this.startWatch();
+        let done = false;
+        return () => {
+            if (done) return;
+            done = true;
+            if (--this.watchers === 0) {
+                this.stopWatch?.();
+                this.stopWatch = null;
+            }
+        };
+    }
+
+    private startWatch(): () => void {
+        const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+        const ask = () => {
+            if (visible()) void this.refreshIfStale();
+        };
+        ask();
+        const timer = setInterval(ask, FRIENDS.badgePollMs);
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', ask);
+        return () => {
+            clearInterval(timer);
+            if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', ask);
+        };
     }
 
     send(toUserId: number): Promise<FriendsActionResult> {

@@ -7705,7 +7705,14 @@
             "online": "Multijugador",
             "wiki": "Wiki",
             "back": "Atrás",
-            "close": "Cerrar"
+            "close": "Cerrar",
+            "friends": "Amigos",
+            "friends_account": "Requiere cuenta",
+            "friends_signed_out_aria": "Amigos, requiere una cuenta",
+            "friends_waiting": {
+                "one": "Amigos, {{count}} solicitud pendiente",
+                "other": "Amigos, {{count}} solicitudes pendientes"
+            }
         },
         "zosma": {
             "menu": "Zosma",
@@ -8356,6 +8363,11 @@
                     "signed-out": "Inicia sesión desde Ajustes para añadir amigos.",
                     "busy": "Un momento…"
                 }
+            },
+            "menu": {
+                "title": "Amigos",
+                "signed-out": "Los amigos requieren una cuenta. Inicia sesión para ver a tus amigos y responder solicitudes de amistad.",
+                "sign-in": "Iniciar sesión"
             }
         },
         "journal": {
@@ -9497,7 +9509,11 @@
         "y": "Botón Y: mantener para apuntar sin moverse",
         "l": "Botón L: mantener para abrir la rueda de movimientos",
         "r": "Botón R: mantener para abrir la rueda de movimientos",
-        "start": "Botón Start: alternar el menú"
+        "start": "Botón Start: alternar el menú",
+        "start_friends": {
+            "one": "Botón Start: abrir o cerrar el menú. {{count}} solicitud de amistad pendiente",
+            "other": "Botón Start: abrir o cerrar el menú. {{count}} solicitudes de amistad pendientes"
+        }
     },
     "natures": {
         "Hardy": "Fuerte",

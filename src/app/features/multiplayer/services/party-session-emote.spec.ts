@@ -4,6 +4,7 @@ import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { playHubGhostMove } from '../../town/scenes/hub-world/hub-ghost-animation';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
@@ -191,8 +192,14 @@ describe('party hub move broadcast', () => {
         const rooms = partyBus();
         const sender = await connect();
         const receiver = await connect();
+        // Presence is paced (`partyPresenceMinGapMs`): each change here comes
+        // a gap after the last send, so it goes out at once.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const gapLater = () => vi.setSystemTime(Date.now() + BALANCE.partyPresenceMinGapMs);
+        gapLater();
         sender.updateLocalStatus({ accessories: 'gold-pendant,straw-hat' });
         expect(receiver.peers()[0].accessories).toBe('straw-hat,gold-pendant');
+        gapLater();
         sender.updateLocalStatus({ accessories: '' });
         expect(receiver.peers()[0].accessories).toBe('');
         const deliver = (accessories: unknown) => rooms[1].actions.get('presence')!.onMessage!(

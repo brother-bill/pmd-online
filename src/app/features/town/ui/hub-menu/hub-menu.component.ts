@@ -24,6 +24,11 @@ import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { FriendsService } from '../../../multiplayer/services/friends.service';
+import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
+import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
@@ -85,7 +90,7 @@ const PAD_ACTIONS = {
  * be skipped, so the rows are indexed by key, never by a number that would
  * shift under it.
  */
-const MAIN_ROWS = ['bag', 'moves', 'team', 'online', 'wiki', 'settings', 'devTools', 'skip'] as const;
+const MAIN_ROWS = ['bag', 'moves', 'team', 'online', 'friends', 'wiki', 'settings', 'devTools', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
 /**
@@ -116,10 +121,11 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * leader flourishes the animation, replicated to the party) but items are
  * not — eating and throwing stay dungeon verbs.
  *
- * ## Six rows, and the Register is not one of them
+ * ## Seven rows, and the Register is not one of them
  *
- * Bag, Moves, Team, Online, Wiki, Settings (doc 59 §3.2, regrouped
- * 2026-10-28), and every action is at most two steps from the main page.
+ * Bag, Moves, Team, Online, Friends, Wiki, Settings (doc 59 §3.2, regrouped
+ * 2026-10-28; Friends added 2026-12-02), and every action is at most two
+ * steps from the main page.
  * Team is a page of its own, like the dungeon ground menu's party page: the
  * leader and the party, each opening the same Status panel the dungeon
  * shows, then Your card (the player card other players see of you, with
@@ -130,7 +136,29 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * `TeamManagementDialogComponent` — Chansey's station is its one door.
  * Online is Co-op Status and, while the world is shown, Zosma; with Zosma
  * hidden it is one action, so the row opens Co-op Status itself rather than
- * a page of one row. Wiki opens the handbook in a dialog
+ * a page of one row.
+ *
+ * ## Friends, and the red count
+ *
+ * Friends opens the friends list (`FRIENDS_DIALOG`: the road sign's Friends
+ * tab on its own, the one implementation), with requests waiting on me
+ * (Accept / Decline), friends (Visit / Remove) and requests I sent. It is
+ * listed signed out too, where it says friends need an account and offers
+ * Sign in, rather than hiding (owner 2026-12-02: "some players might not
+ * see it").
+ *
+ * Requests waiting on me are a red count (`app-count-badge`) on the row,
+ * and, while the menu is shut, on what opens it: the touch deck's START
+ * (through `HubMenuService.friendRequests`) and a Friends button in the HUD
+ * dock, the one thing a mouse or keyboard player sees before pressing
+ * anything. The count is text and each control's accessible name says it
+ * ("Friends, 2 requests waiting"); at 0 there is no badge and no dock
+ * button. It stays fresh without hammering api-time: `FriendsService.watch`
+ * re-reads the two lists every `FRIENDS.badgePollMs` (five minutes) while a
+ * signed-in player is in a town scene and the page is visible, again when
+ * the menu opens or the tab comes back, and never twice in
+ * `FRIENDS.badgeMinGapMs`; every accept, decline and remove refreshes them
+ * anyway. Wiki opens the handbook in a dialog
  * (`JournalService`, which keeps its internal name), and Settings is one
  * row: the settings dialog links to Controls itself.
  *
@@ -238,8 +266,25 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         RankBadgeComponent,
         AutoScrollOverflowDirective,
         PmdBandSheetDirective,
+        CountBadgeComponent,
+        HudDockItemDirective,
     ],
     template: `
+        <!-- Friend requests waiting, while the menu is shut: the HUD dock's
+             Friends button, the first thing a mouse or keyboard player
+             sees (the touch deck's START carries the same count). Gone at 0. -->
+        @if (dockFriends()) {
+        <ng-template appHudDockItem [dockOrder]="30">
+            <button type="button" libGameBtn variant="secondary"
+                class="dock-friends"
+                data-testid="hub-dock-friends"
+                [attr.aria-label]="friendsLabel()"
+                (click)="openFriendsFromDock()">
+                {{ t('story.hub_menu.friends') }}
+                <app-count-badge [count]="friendRequests()" />
+            </button>
+        </ng-template>
+        }
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
@@ -298,6 +343,22 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (mouseenter)="selectIndex(row('online'))"
                 (click)="openOnline()">
                 {{ t('story.hub_menu.online') }}
+            </button>
+            <!-- The friends list. Listed signed out too, where it says an
+                 account is needed; the count is requests waiting on me. -->
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item item-entry"
+                data-testid="hub-menu-friends"
+                [class.selected]="selectedIndex() === row('friends')"
+                [attr.aria-label]="friendsLabel()"
+                (mouseenter)="selectIndex(row('friends'))"
+                (click)="openFriends()">
+                <span class="item-name">{{ t('story.hub_menu.friends') }}</span>
+                @if (!signedIn()) {
+                <span class="item-count friends-account">{{ t('story.hub_menu.friends_account') }}</span>
+                } @else {
+                <app-count-badge [count]="friendRequests()" />
+                }
             </button>
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
@@ -603,6 +664,23 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
 
+            /* The dock's Friends button: the dock's font, lengths in em, and
+               a finger's 44 real px on a touch screen (hud-dock-item). */
+            .dock-friends {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4em;
+            }
+            @media (hover: none) and (pointer: coarse) {
+                .dock-friends {
+                    min-height: 44px;
+                }
+            }
+
+            .friends-account {
+                color: var(--pmd-warn);
+            }
+
             /* The rail sits inside the panel's own padding, not the list's. */
             app-pmd-cursor-rail {
                 padding: 0 16px;
@@ -623,6 +701,8 @@ export class HubMenuComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly partySession = inject(PartySessionService);
+    private readonly friends = inject(FriendsService);
+    protected readonly signedIn = inject(PmdAuthService).isSignedIn;
     /**
      * Enter and Space confirm the CURSOR row, which is a value here rather
      * than DOM focus, so the menu answers them itself, by the button rule a
@@ -654,6 +734,27 @@ export class HubMenuComponent {
         if (!this.worldConfig.configured()) return false;
         return zosmaShown(true, this.partySession.worldState());
     });
+    /** Friend requests waiting on me, in a town scene; 0 signed out or anywhere else. */
+    protected readonly friendRequests = computed(() =>
+        this.signedIn() && sceneHasHubMenu(this.sceneKey()) ? this.friends.pendingCount() : 0,
+    );
+
+    /** The Friends row's (and the dock button's) accessible name: the count in words. */
+    protected readonly friendsLabel = computed(() => {
+        if (!this.signedIn()) return this.t('story.hub_menu.friends_signed_out_aria');
+        const count = this.friendRequests();
+        if (count === 0) return this.t('story.hub_menu.friends');
+        return this.t(count === 1 ? 'story.hub_menu.friends_waiting.one' : 'story.hub_menu.friends_waiting.other', { count });
+    });
+
+    /**
+     * The dock's Friends button: requests waiting, the menu shut, and nothing
+     * scripted on screen (a cutscene owns the view, as the clock knows).
+     */
+    protected readonly dockFriends = computed(
+        () => this.friendRequests() > 0 && this.menuState() === 'closed' && !this.hubMenu.cutscene(),
+    );
+
     protected readonly mainRows = computed<readonly MainRow[]>(() =>
         MAIN_ROWS.filter(
             key =>
@@ -770,6 +871,15 @@ export class HubMenuComponent {
         // The Phaser town scene reads this to pause walking/interactions
         effect(() => this.hubMenu.setOpen(this.menuState() !== 'closed'));
 
+        // The pending-request count, kept fresh while a signed-in player is
+        // in a town scene (the class docblock: a slow poll, never a hammer),
+        // and published for the touch deck's START.
+        effect(onCleanup => {
+            if (!this.signedIn() || !sceneHasHubMenu(this.sceneKey())) return;
+            onCleanup(this.friends.watch());
+        });
+        effect(() => this.hubMenu.setFriendRequests(this.friendRequests()));
+
         // The sheet scrolls where the centered panel never had to: the band
         // under a 360x640 canvas is shorter than the main page with Skip,
         // and the Team page with a full party. A pad or keyboard cursor
@@ -836,6 +946,7 @@ export class HubMenuComponent {
             unpage();
             this.menuState.set('closed');
             this.hubMenu.setOpen(false);
+            this.hubMenu.setFriendRequests(0);
             for (const action of Object.values(PAD_ACTIONS)) {
                 this.gamepad.unregisterAction(action);
             }
@@ -975,6 +1086,8 @@ export class HubMenuComponent {
             this.menuState.set('main');
             this.selectedIndex.set(0);
             void this.refreshData();
+            // The Friends count, re-read on open unless it is fresh already.
+            void this.friends.refreshIfStale();
             this.playSound('menuSelect');
         } else {
             this.closeMenu();
@@ -1101,6 +1214,22 @@ export class HubMenuComponent {
         openLastRunLog(this.dialogService);
     }
 
+    /**
+     * The friends list (`FRIENDS_DIALOG`). Signed out it says friends need
+     * an account and offers Sign in, so the row is never a dead end.
+     */
+    protected openFriends(): void {
+        this.closeMenu();
+        this.dialogService.openDialog(FRIENDS_DIALOG);
+    }
+
+    /** The dock's Friends button: the same list, where the menu could open. */
+    protected openFriendsFromDock(): void {
+        if (!this.canOpen()) return;
+        this.uiSfx.play('menuConfirm', { volume: UI_SFX_VOLUME.menuNav });
+        this.dialogService.openDialog(FRIENDS_DIALOG);
+    }
+
     /** The handbook, in a dialog over the live scene (`JournalService`). */
     protected openWiki(): void {
         this.closeMenu();
@@ -1210,6 +1339,7 @@ export class HubMenuComponent {
                 case 'moves': return this.openMoves();
                 case 'team': return this.openTeamPage();
                 case 'online': return this.openOnline();
+                case 'friends': return this.openFriends();
                 case 'wiki': return this.openWiki();
                 case 'skip': return this.skipTutorial();
                 case 'settings': return this.openAudioSettings();

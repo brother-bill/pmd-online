@@ -1169,7 +1169,12 @@ export type FloorEventBody =
           itemKey?: string;
           targetPeerId?: string;
       }
-    | { kind: 'stateHash'; hash: number };
+    /**
+     * `round` is the host's round at the hash (2026-12-02), so a guest whose
+     * hash disagrees can say how far apart the two floors are; older hosts
+     * leave it out and older guests ignore it.
+     */
+    | { kind: 'stateHash'; hash: number; round?: number };
 
 export interface FloorEvent {
     seq: number;

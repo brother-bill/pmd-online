@@ -5,6 +5,8 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { enInstant } from '../../../../../testing/en-pack';
 import { claimCanvasTouches, virtualGamepad } from '../../../../shared/lib/input/virtual-pad';
 import { applyStickDeadZone, STICK_DEAD_ZONE, TouchControlsComponent } from './touch-controls.component';
 
@@ -330,5 +332,46 @@ describe('TouchControlsComponent story band', () => {
         fixture.destroy();
         expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('');
         expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe('');
+    });
+});
+
+/**
+ * Friend requests waiting (owner 2026-12-02): START opens the town menu,
+ * whose Friends row they are on, so START carries the count while the menu
+ * is shut, as the menu publishes it (`HubMenuService.friendRequests`, 0 off
+ * the town). The badge is decorative; START's name says the count in words.
+ */
+describe('TouchControlsComponent START badge', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('shows the waiting count on START and names it, and nothing at 0', () => {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
+            ],
+        });
+        const hubMenu = TestBed.inject(HubMenuService);
+        const fixture = TestBed.createComponent(TouchControlsComponent);
+        fixture.detectChanges();
+        const start = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.pill.start')!;
+        expect(start.querySelector('[data-testid="count-badge"]')).toBeNull();
+        expect(start.getAttribute('aria-label')).toBe('Start button: toggle menu');
+
+        hubMenu.setFriendRequests(2);
+        fixture.detectChanges();
+        expect(start.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
+        expect(start.querySelector('app-count-badge')?.getAttribute('aria-hidden')).toBe('true');
+        expect(start.getAttribute('aria-label')).toBe('Start button: toggle menu. 2 friend requests waiting');
+
+        hubMenu.setFriendRequests(1);
+        fixture.detectChanges();
+        expect(start.getAttribute('aria-label')).toBe('Start button: toggle menu. 1 friend request waiting');
+
+        hubMenu.setFriendRequests(0);
+        fixture.detectChanges();
+        expect(start.querySelector('[data-testid="count-badge"]')).toBeNull();
+        fixture.destroy();
     });
 });

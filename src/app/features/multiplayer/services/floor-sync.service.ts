@@ -415,6 +415,7 @@ export class FloorSyncService {
     private failDesync(reason: string): void {
         if (this._desync()) return;
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
+        this.eventLog.noteFloorDesync('desync', this.state?.round);
         this._desync.set(reason);
         this.reportFloor();
         this.lastDesyncReason = reason;
@@ -650,6 +651,7 @@ export class FloorSyncService {
         // Verbatim, deliberately: keeping our own locally seeded roster entry
         // would make our state hash disagree with the host's from the first
         // comparison, and the repair for THAT is another snapshot.
+        const ownSeat = this.state.peers[this.session.selfId];
         this.state = snapshot;
         this.streamAuthor = fromPeerId;
         const seenOfSelf = snapshot.intentSeen?.[this.session.selfId] ?? 0;
@@ -708,6 +710,7 @@ export class FloorSyncService {
         this.onFloorAdopted?.(snapshot, reason);
         if (reason === 'resync') this.endResync(true);
         this.refreshRoundSignals();
+        if (reason !== 'cold-join') this.reseatIfUnseated(ownSeat);
         // A handover renumbered what we held for the new host; a cold join
         // held everything it queued before this floor existed (`submitIntent`).
         this.sweepIntentOutbox();
@@ -802,6 +805,34 @@ export class FloorSyncService {
     noteUnstuck(detail: string): void {
         this.lastUnstuck = detail;
     }
+
+    /**
+     * The floor we just took has no seat for us (launch day 2026-12-02): a
+     * link drop long enough for the host's presence sweep let us go
+     * (`peerLeftFloor`), we played on alone as our own floor's host, and the
+     * rejoin's handover gave us the host's floor without us on it. Only a
+     * `peerMoved` seats a player, and the scene reports a move only when its
+     * tile CHANGES, so nothing ever put us back: the host's round never
+     * counted our turns again, our own gate stayed open (no seat, no
+     * allowance), and we played on at our own turn count while the host
+     * waited.
+     *
+     * So report the tile we last stood on, in place (a free step, `peerMoved`
+     * spends nothing when the tile is the same), and hold the turn gate shut
+     * until the host's seat for us arrives (`reseating`). The outbox retries
+     * the report like any intent. A cold join is seated by its own spawn
+     * report, and has no seat of its own to bring.
+     */
+    private reseatIfUnseated(ownSeat: FloorSimState['peers'][string] | undefined): void {
+        if (!this.state || this.host || !ownSeat || this.state.peers[this.session.selfId]) return;
+        mplog('resync', `not seated on ${sid(this.state.hostId)}'s floor — re-seating at ${ownSeat.pos.x},${ownSeat.pos.y}`);
+        this.reseating = true;
+        this.refreshRoundSignals();
+        this.reportMove({ ...ownSeat.pos }, ownSeat.roomIndex === 0xff ? undefined : ownSeat.roomIndex);
+    }
+
+    /** A re-seat is in flight (`reseatIfUnseated`): our turn gate stays shut until the host seats us. */
+    private reseating = false;
 
     /** Settle a resync in flight, if there is one. */
     private endResync(healed: boolean): void {
@@ -1702,6 +1733,15 @@ export class FloorSyncService {
             if ((this.handover || this.resyncing) && this.state) this.requestSnapshot(this.state.floor);
             // …and the scene stops calling `reevaluateHost` while we catch up.
             if (this.coldJoinPending()) this.followColdJoinElection(true);
+            // The scene's presence tick is the usual caller, and it skips
+            // the call for a whole boss intro or cutscene
+            // (`syncFloorProtocol`): two hosts left by a link drop there
+            // stayed two hosts until the scene ended (launch day
+            // 2026-12-02). The heal is the WRONG host demoting itself and
+            // taking the rightful one's floor, so the sweep asks only while
+            // we host; promotion stays the scene's (and the arrival
+            // grace's) to time.
+            else if (this.host) this.reevaluateHost();
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
         }, FLOOR_SWEEP_INTERVAL_MS);
@@ -1845,12 +1885,15 @@ export class FloorSyncService {
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
+        this.reseating = false;
+        this.cutsceneSince.clear();
         this.intentOutbox = createOutbox();
         this.intentSeen = {};
         this.intentAhead = {};
         this.bufferedIntents.clear();
         this.intentResends = 0;
         this.intentGiveUps = 0;
+        this.waitsHeldBack = 0;
         this._round.set(0);
         this._turnClocks.set(new Map());
         this.turnClockSince.clear();
@@ -1997,6 +2040,10 @@ export class FloorSyncService {
             return;
         }
         if ((this.recovery || this.handover || this.coldJoinPending()) && this.isSpendingIntent(intent)) return;
+        if (intent.kind === 'wait' && this.waitAlreadySpent(intent.spd)) {
+            this.waitsHeldBack++;
+            return;
+        }
         const now = Date.now();
         const allocated = allocate(this.intentOutbox, intent, now);
         this.intentOutbox = allocated.box;
@@ -2039,6 +2086,39 @@ export class FloorSyncService {
             }
         }
     }
+
+    /**
+     * Would the host refuse this wait (`FloorHost.validate`'s
+     * `allowanceSpent`), going by our own copy of the floor and the spends
+     * we still have in flight? Then it is never numbered (launch-day issue
+     * report, 2026-12-02). A downed player, one at the stairs or one in a
+     * cutscene is passed by the scene's presence tick every 100 ms and by
+     * the engine's out-of-play loop every 350 ms, and each pass used to be
+     * a numbered intent the host refused and still acknowledged with an
+     * ordered `intentsSeen` broadcast to the whole party: about twelve
+     * events a second, for nothing, into the data channel every other
+     * message waits behind. So it is one wait per player per round now. A
+     * copy that lags the host's next round only delays a wait until that
+     * round reaches us, and the next pass sends it.
+     */
+    private waitAlreadySpent(spd: number | undefined): boolean {
+        const me = this.state?.peers[this.session.selfId];
+        if (!me) return false;
+        // The host handles its own intents behind the round it simulates
+        // (`runAsHost`): one in its outbox above its own seen watermark is
+        // still queued, and is in flight the way a guest's pending spend is.
+        const inFlight = this.host
+            ? this.intentOutbox.entries.filter(entry =>
+                entry.payload.kind === 'wait' && entry.seq > seenOf(this.intentSeen, this.session.selfId)).length
+            : this.pendingSpends.length;
+        return me.spent + inFlight >= clampAllowance(spd, me.allowance);
+    }
+
+    /** Floor host: when each teammate's presence was first seen in a cutscene by the turn clock. */
+    private readonly cutsceneSince = new Map<string, number>();
+
+    /** Waits `waitAlreadySpent` kept off the wire (the co-op report). */
+    private waitsHeldBack = 0;
 
     /**
      * The host's own report, in the same order a peer's would reach it:
@@ -2890,6 +2970,7 @@ export class FloorSyncService {
         resends: number;
         giveUps: number;
         buffered: number;
+        waitsHeldBack: number;
     } {
         const entries = this.intentOutbox.entries;
         return {
@@ -2899,6 +2980,7 @@ export class FloorSyncService {
             resends: this.intentResends,
             giveUps: this.intentGiveUps,
             buffered: [...this.bufferedIntents.values()].reduce((sum, entries) => sum + entries.size, 0),
+            waitsHeldBack: this.waitsHeldBack,
         };
     }
 
@@ -3038,7 +3120,7 @@ export class FloorSyncService {
         mplog('event', `#${event.seq}`, event.body.kind, event.body);
 
         if (event.body.kind === 'stateHash') {
-            this.checkRemoteHash(event.seq, event.body.hash, fromPeerId);
+            this.checkRemoteHash(event.seq, event.body.hash, fromPeerId, event.body.round);
             return;
         }
 
@@ -3848,11 +3930,23 @@ export class FloorSyncService {
             this.armTurnTimer();
         };
         if (this.isCatchingUp()) return retry();
-        const inCutscene = new Set(
+        // A watcher is exempt for `readerHoldMs` at most (launch day
+        // 2026-12-02): a guest whose presence said "in a cutscene" for good
+        // (a boss intro replayed after a rejoin, a scene that never ended)
+        // held the host's round open forever, "waiting for" a player whose
+        // turns never came. Past the hold the turn clock speaks for them.
+        const watching = new Set(
             this.session
                 .peers()
                 .filter(p => p.inCutscene === 1)
                 .map(p => p.peerId),
+        );
+        for (const peerId of [...this.cutsceneSince.keys()]) {
+            if (!watching.has(peerId)) this.cutsceneSince.delete(peerId);
+        }
+        for (const peerId of watching) if (!this.cutsceneSince.has(peerId)) this.cutsceneSince.set(peerId, now);
+        const inCutscene = new Set(
+            [...watching].filter(peerId => now - (this.cutsceneSince.get(peerId) ?? now) < BALANCE.partySceneWait.readerHoldMs),
         );
         const overdue = [...this._turnClocks()]
             .filter(([, at]) => at <= now)
@@ -3950,12 +4044,12 @@ export class FloorSyncService {
         if (!this.state || this.isCatchingUp()) return;
         if (this.host) {
             this.broadcastAndApply([
-                this.host.stateHashEvent(floorStateHash(this.state, { scene: this.partySpeaksScene() })),
+                this.host.stateHashEvent(floorStateHash(this.state, { scene: this.partySpeaksScene() }), this.state.round),
             ]);
         }
     }
 
-    private checkRemoteHash(seq: number, remoteHash: number, fromPeerId?: string): void {
+    private checkRemoteHash(seq: number, remoteHash: number, fromPeerId?: string, hostRound?: number): void {
         if (!this.state || this.host) return;
         // Only comparable when we've applied everything up to the hash event
         if (this.state.seq < seq) {
@@ -3964,8 +4058,9 @@ export class FloorSyncService {
         }
         if (this.state.seq !== seq) return;
         if (floorStateHash(this.state, { scene: this.partySpeaksScene() }) !== remoteHash) {
-            mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
-            this.eventLog.noteHashMismatch();
+            mplog('resync', `state hash mismatch at seq ${seq} (round ${this.state.round}, host ${hostRound ?? '?'}) — requesting snapshot`);
+            // The one Sentry-visible trace a desync leaves (rounds only, no ids).
+            this.eventLog.noteFloorDesync('hash-mismatch', this.state.round, hostRound);
             this.requestSnapshot(this.state.floor);
         }
     }
@@ -3997,6 +4092,7 @@ export class FloorSyncService {
         // An arbitrary age used to reopen input after five seconds and let a
         // guest act again while the host was merely lagged.
         const me = this.state.peers[this.session.selfId];
+        if (me) this.reseating = false;
         // Danger-scoped gate (2026-07-15): only ENGAGED players wait for
         // the round — in combat range, or having already acted this round.
         // Cleared floors/free-roamers act freely (the "stuck in turn-based
@@ -4009,6 +4105,7 @@ export class FloorSyncService {
             (engagedNow.has(this.session.selfId) || this.pendingSpends.length > 0);
         const canAct =
             !this.isCatchingUp() &&
+            !this.reseating &&
             (!me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance);
         if (this._myTurn() !== canAct) {
             mplog(

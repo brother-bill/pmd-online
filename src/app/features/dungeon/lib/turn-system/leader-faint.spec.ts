@@ -23,7 +23,7 @@ import { pushLog } from '../../../../../testing/log-text';
  * ("Bulbasaur took the lead!"), which both broke the rule and dragged the
  * floor through a full turn-system rebuild.
  */
-function makeEngine(opts: { mpSpectator?: boolean; openFloor?: boolean } = {}) {
+function makeEngine(opts: { mpSpectator?: boolean; openFloor?: boolean; walls?: readonly string[] } = {}) {
     const messages: string[] = [];
     const endReason: string[] = [];
     let active = true;
@@ -67,7 +67,13 @@ function makeEngine(opts: { mpSpectator?: boolean; openFloor?: boolean } = {}) {
         // `openFloor` gives the revive tests a board to stand up on —
         // every tile plain floor (DmaType 2), so walkability is not what
         // they are measuring.
-        { getTileAt: () => (opts.openFloor ? { type: 2, roomIndex: 0 } : null) } as never,
+        // `walls` are "x,y" tiles of wall (DmaType 0) on that board.
+        {
+            getTileAt: (x: number, y: number) =>
+                opts.walls?.includes(`${x},${y}`)
+                    ? { type: 0, roomIndex: 0 }
+                    : opts.openFloor ? { type: 2, roomIndex: 0 } : null,
+        } as never,
         playerAdapter as never,
         {} as never,
     );
@@ -209,6 +215,24 @@ describe('a downed body leaves the grid, and a revive puts it back', () => {
         const { x, y } = playerAdapter.position;
         expect(Math.max(Math.abs(x - 1), Math.abs(y - 1))).toBe(1);
         expect(grid.getAt({ x, y })).toBe(playerAdapter as never);
+    });
+
+    it('stands up on the nearest walkable tile when the tile it fell on is wall on this floor (owner 2026-12-02)', () => {
+        // A rescue or a rejoin rebuilds the floor, and the tile the body lay
+        // on can come back as wall. Standing up there put the player inside it.
+        const { engine, grid, playerAdapter } = makeEngine({
+            mpSpectator: true,
+            openFloor: true,
+            walls: ['1,1'],
+        });
+
+        engine.reviveDownedPlayer(7);
+
+        const { x, y } = playerAdapter.position;
+        expect({ x, y }).not.toEqual({ x: 1, y: 1 });
+        expect(Math.max(Math.abs(x - 1), Math.abs(y - 1))).toBe(1);
+        expect(grid.getAt({ x, y })).toBe(playerAdapter as never);
+        expect(grid.getAt({ x: 1, y: 1 })).toBeUndefined();
     });
 
     it('places a revive deterministically — no seeded RNG draw to desync the party', () => {

@@ -235,6 +235,7 @@ import type { MoveVfxHit } from '../lib/turn-system/combat-vfx';
 import {
     assignArenaSlots,
     assignSpawnTiles,
+    nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
@@ -1926,9 +1927,16 @@ export class DungeonScene extends BaseScene {
      * authoritative tile — grid + sprite + camera together (the warpTo
      * pattern; mutating the position alone silently desyncs the sprite).
      */
-    private rollbackPlayerTo(at: GridPosition, message?: LogLine): boolean {
+    private rollbackPlayerTo(target: GridPosition, message?: LogLine): boolean {
         if (this.cutsceneActive) return false;
         if (!this.playerAdapter || !this.entityGrid) return false;
+        // The tile came from somewhere else (the host's copy, a remembered
+        // spot): never stand inside a wall of THIS floor (owner 2026-12-02).
+        // The nearest free walkable tile instead, and the host hears it, so
+        // the party's copy follows.
+        const at = this.standableNear(target);
+        if (!at) return false;
+        const corrected = at.x !== target.x || at.y !== target.y;
         const from = { ...this.playerAdapter.position };
         if (from.x === at.x && from.y === at.y) return true;
         // Commit occupancy first. Warping first mutates the adapter's position,
@@ -1946,8 +1954,30 @@ export class DungeonScene extends BaseScene {
         }
         this.playerAdapter.warpTo({ ...at });
         this.lastReportedPos = { ...at };
+        if (corrected && this.session.isActive() && this.floorSync.isSyncing()) {
+            this.floorSync.reportMove({ ...at }, this.roomIndexAt(at));
+        }
         if (message) this.dungeonTurnStore.addMessage(message);
         return true;
+    }
+
+    /**
+     * `at` when it is floor on this build, else the nearest walkable tile no
+     * other body stands on (`nearestStandableTile`); null when none is near.
+     */
+    private standableNear(at: GridPosition): GridPosition | null {
+        const data = this.dungeonRenderer?.getDataManager();
+        if (!data) return { ...at };
+        const walkable = (x: number, y: number) => {
+            const tile = data.getTileAt(x, y);
+            return !!tile && tile.type !== 0;
+        };
+        if (walkable(at.x, at.y)) return { ...at };
+        return nearestStandableTile(at, (x, y) => {
+            if (!walkable(x, y)) return false;
+            const occupant = this.entityGrid?.getAt({ x, y });
+            return !occupant || occupant === this.playerAdapter;
+        });
     }
 
     /**
