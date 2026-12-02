@@ -3,6 +3,7 @@ import { test, expect } from '../helpers/fixtures';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeDialog } from '../helpers/close-dialog';
 import EN from '../../public/i18n/en.json';
+import { BALANCE } from '../../src/app/shared/config/balance.config';
 
 /**
  * A save from before only the seven camps were offered (owner 2026-11-05).
@@ -60,14 +61,59 @@ async function readSave(page: Page): Promise<SavedHome | undefined> {
     return savedHome(await page.context().storageState({ indexedDB: true }));
 }
 
-/** The plot's arrival is over: faded in, and its home story no longer pending. */
+/**
+ * The plot's arrival, read as ONE state in one frame. Neither the camera nor
+ * the pending list says it alone:
+ *
+ * - The camera does not say the build is done. `currentScene()` turns
+ *   PlotScene in `init`, and Phaser gives the scene a fresh camera at alpha
+ *   1 with no fade running. That camera only drops to alpha 0 part-way into
+ *   `create`, so all through the preload it reads as "faded in". Under a 6x
+ *   CPU throttle the camp's first arrival took ~16s from `init` to the
+ *   reveal while a camera check passed at once (2026-12-01; the operator
+ *   box's eight-worker run failed the same way, on a 10s poll).
+ * - The pending list does not say the fade is done. It holds `pre-create`
+ *   and `create` (BaseScene's own labels) from `init` until `onCreate`
+ *   returns, which is the moment the fade starts. Then it is empty for the
+ *   400ms of the fade, and on FADE_IN_COMPLETE the home story is tracked in
+ *   the same emit.
+ *
+ * Read together they are exact. No `pre-create` or `create` means the build
+ * is done. Alpha 1 with no fade then means the fade is over, so the home
+ * story has been tracked: `revealed` stops there, with the story free to be
+ * running (the free re-pick's picker is part of it), and `settled` also
+ * waits for the story to settle. The bound is the product's own verdict on
+ * a stalled arrival, `BALANCE.sceneLoading.timeLimitMs`, past which the
+ * curtain offers Retry. A camp still building by then is a stalled camp,
+ * and the error says where it stood.
+ */
+async function waitForArrival(page: Page, until: 'revealed' | 'settled'): Promise<void> {
+    try {
+        await page.waitForFunction(storyDone => {
+            const api = (window as any).__pmdTestApi;
+            const scenes = api.resetLifecycleState() as { key: string; pending: string[] }[];
+            const plot = scenes.find(scene => scene.key === 'PlotScene');
+            const camera = api.cameraEffects();
+            const waiting = (plot?.pending ?? []).filter(label =>
+                storyDone || label === 'pre-create' || label === 'create');
+            return api.currentScene() === 'PlotScene' && !!plot && waiting.length === 0 &&
+                camera?.alpha === 1 && !camera.fading;
+        }, until === 'settled', { timeout: BALANCE.sceneLoading.timeLimitMs });
+    } catch {
+        const last = await page.evaluate(() => ({
+            scene: (window as any).__pmdTestApi.currentScene(),
+            camera: (window as any).__pmdTestApi.cameraEffects(),
+            plot: ((window as any).__pmdTestApi.resetLifecycleState() as { key: string }[])
+                .find(scene => scene.key === 'PlotScene'),
+        })).catch(() => null);
+        throw new Error(`the plot's arrival was not ${until} in ${BALANCE.sceneLoading.timeLimitMs}ms`
+            + ` (last ${JSON.stringify(last)})`);
+    }
+}
+
+/** The plot's arrival is over: built, faded in, and its home story no longer pending. */
 async function arrivalSettled(page: Page): Promise<void> {
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects()))
-        .toMatchObject({ fading: false, alpha: 1 });
-    await expect.poll(() => page.evaluate(() => {
-        const scenes = (window as any).__pmdTestApi.resetLifecycleState() as { key: string; pending: string[] }[];
-        return scenes.filter(scene => scene.key === 'PlotScene').flatMap(scene => scene.pending);
-    })).toEqual([]);
+    await waitForArrival(page, 'settled');
 }
 
 test('an old save on a home zone lands on the nearest camp with its yard, and is offered one free Change of Ground', async ({ game }) => {
@@ -103,6 +149,8 @@ test('an old save on a home zone lands on the nearest camp with its yard, and is
 
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    // Built and faded in; its home story is the free re-pick, asked below.
+    await waitForArrival(page, 'revealed');
     // Mt. Cleft is a mountain: the base stands on the Cliff Camp's map.
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()))
         .toMatchObject({ terrain: 'cliff', house: 'house', houseDrawn: true });
@@ -138,9 +186,9 @@ test('an old save on a home zone lands on the nearest camp with its yard, and is
     await waitForPlayerControl(page);
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await arrivalSettled(page);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()))
         .toMatchObject({ terrain: 'cliff', houseDrawn: true });
-    await arrivalSettled(page);
     await expect(picker).toHaveCount(0);
     expect((await readSave(page))?.terrain).toBe('cliff');
 });
