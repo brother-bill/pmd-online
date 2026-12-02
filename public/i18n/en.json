@@ -10382,7 +10382,7 @@
             "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
-            "online": "Online",
+            "online": "Multiplayer",
             "wiki": "Wiki",
             "back": "Back",
             "close": "Close",
@@ -10392,16 +10392,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "Zosma, the public world",
-                "gloss": "(shared online town)",
+                "gloss": "(the shared town where players meet)",
                 "you-are-in": "You're in",
-                "online": "online",
+                "in-world": "In {{world}}:",
                 "capacity": "of {{capacity}}",
-                "full-tag": "Full",
-                "online-aria": {
-                    "one": "{{count}} player online, {{capacity}} at most",
-                    "other": "{{count}} players online, {{capacity}} at most"
+                "full-tag": "of {{capacity}}, full",
+                "count-aria": {
+                    "one": "{{count}} player in {{world}}, {{capacity}} at most",
+                    "other": "{{count}} players in {{world}}, {{capacity}} at most"
                 },
-                "online-aria-full": "{{count}} players online, the town is full",
+                "count-aria-full": "{{count}} players in {{world}}, which is full",
                 "connecting": "Joining {{world}}…",
                 "signed-out": "Sign in to join {{world}}",
                 "full": "{{world}} is full",
@@ -10413,15 +10413,16 @@
                 "leave": "Leave",
                 "cancel": "Cancel",
                 "retry": "Try again",
-                "roster": "Who's here",
+                "roster": "Who's in {{world}}",
                 "sign-in": "Sign in",
-                "stats": "Who's playing"
+                "stats": "Across the whole game"
             },
             "roster": {
                 "title": "Who's here",
                 "list": "Players in this world",
                 "count": "{{count}} here",
                 "not-in": "Join a world to see who's here.",
+                "only-you": "Just you for now. Only players who joined this world show up here. To play with a friend, invite them to your party.",
                 "you": "You",
                 "your-party": "Your party",
                 "muted": "Muted",
@@ -17587,11 +17588,12 @@
             "one": "{{count}} rescue team",
             "other": "{{count}} rescue teams"
         },
-        "playersOnline": {
-            "one": "{{count}} player online",
-            "other": "{{count}} players online"
+        "playingNow": {
+            "one": "{{count}} playing now",
+            "other": "{{count}} playing now"
         },
-        "online": "{{count}} online"
+        "badgeHint": "Each in their own town. Talk to Chimecho to team up.",
+        "soloHint": "The game is solo until you team up: invite a friend to a party, or join Zosma to meet other players."
     },
     "transfer": {
         "pane": {

@@ -7497,7 +7497,7 @@
             "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
-            "online": "En línea",
+            "online": "Multijugador",
             "wiki": "Wiki",
             "back": "Atrás",
             "close": "Cerrar"
@@ -7506,16 +7506,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "Zosma, el mundo público",
-                "gloss": "(pueblo en línea compartido)",
+                "gloss": "(el pueblo compartido donde se juntan los jugadores)",
                 "you-are-in": "Estás dentro",
-                "online": "en línea",
+                "in-world": "En {{world}}:",
                 "capacity": "de {{capacity}}",
-                "full-tag": "Lleno",
-                "online-aria": {
-                    "one": "{{count}} jugador en línea, {{capacity}} como máximo",
-                    "other": "{{count}} jugadores en línea, {{capacity}} como máximo"
+                "full-tag": "de {{capacity}}, lleno",
+                "count-aria": {
+                    "one": "{{count}} jugador en {{world}}, {{capacity}} como máximo",
+                    "other": "{{count}} jugadores en {{world}}, {{capacity}} como máximo"
                 },
-                "online-aria-full": "{{count}} jugadores en línea, el pueblo está lleno",
+                "count-aria-full": "{{count}} jugadores en {{world}}, que está lleno",
                 "connecting": "Entrando en {{world}}…",
                 "signed-out": "Inicia sesión para entrar en {{world}}",
                 "full": "{{world}} está lleno",
@@ -7527,15 +7527,16 @@
                 "leave": "Salir",
                 "cancel": "Cancelar",
                 "retry": "Reintentar",
-                "roster": "Quién está",
+                "roster": "Quién está en {{world}}",
                 "sign-in": "Iniciar sesión",
-                "stats": "Quién está jugando"
+                "stats": "En todo el juego"
             },
             "roster": {
                 "title": "Quién está aquí",
                 "list": "Jugadores en este mundo",
                 "count": "{{count}} aquí",
                 "not-in": "Entra en un mundo para ver quién está.",
+                "only-you": "Por ahora solo estás tú. Aquí solo aparecen quienes entraron en este mundo. Para jugar con un amigo, invítalo a tu equipo.",
                 "you": "Tú",
                 "your-party": "Tu equipo",
                 "muted": "Silenciado",
@@ -10987,11 +10988,12 @@
             "one": "{{count}} equipo de rescate",
             "other": "{{count}} equipos de rescate"
         },
-        "playersOnline": {
-            "one": "{{count}} jugador en línea",
-            "other": "{{count}} jugadores en línea"
+        "playingNow": {
+            "one": "{{count}} jugando ahora",
+            "other": "{{count}} jugando ahora"
         },
-        "online": "{{count}} en línea"
+        "badgeHint": "Cada quien en su propio pueblo. Habla con Chimecho para jugar en equipo.",
+        "soloHint": "El juego es en solitario hasta que formas equipo: invita a un amigo a tu equipo o entra en Zosma para conocer a otros jugadores."
     },
     "transfer": {
         "pane": {
