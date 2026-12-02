@@ -17,7 +17,7 @@ describe('home start and square arrival', () => {
             recoveryDb: fakeDatabaseService().service,
             recoveryAuth: { accountVersion: 0, isSignedIn: () => false },
             skipRecovery: { recoverPending: vi.fn(async () => true) },
-            saveService: { isQuizCompleted: async () => true },
+            saveService: { isQuizCompleted: async () => true, onboardingOwed: async () => null },
             storyState: { hasBeat: async () => true },
             homeArrival: { coldStartAtHome: async () => atHome },
             ensureScene: add,
