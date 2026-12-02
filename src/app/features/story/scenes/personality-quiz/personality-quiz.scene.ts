@@ -199,9 +199,10 @@ export class PersonalityQuizScene extends BaseScene {
     private async processQuizResults() {
         // The sitting is answered: a reload from here on is past the quiz.
         forgetQuizLength(quizResumeStorage());
+        // A tie (an all-zero sitting is one, of all sixteen) goes to one of
+        // the leaders at random, never to the nature listed first
+        // (`quiz-sitting.ts`). Only an empty score sheet leaves no leader.
         const leading = leadingNature(this.natureScores);
-        // No points at all would leave no leader; the tie-break order's first
-        // nature wins a tie, and an all-zero sitting is one.
         const dominantNature = leading.nature || QUIZ_NATURES[0];
         const pair = quizStarterPair(dominantNature);
         if (!pair) {

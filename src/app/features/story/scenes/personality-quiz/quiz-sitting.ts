@@ -1,24 +1,33 @@
-import { shuffleInPlace } from '../../../../shared/lib/util/rng';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { QUIZ_CONFIG } from './game-config';
 
 /**
  * One sitting of the personality quiz, as data: which questions are asked,
  * what an answer is worth, and which nature wins. Free of Phaser and Angular,
- * so a spec (and the length simulation) can play thousands of sittings.
+ * so a spec (and the simulation) can play thousands of sittings.
  *
- * The rules are the ones the quiz has always had, moved here unchanged from
- * `PersonalityQuizScene` (2026-12-02). `quiz-sitting.spec.ts` holds the
- * Standard length to a copy of the scene's old code, answer for answer:
+ * - The points are Explorers of Time/Darkness's table, unchanged: every
+ *   answer adds its points (4 or 2) to each nature it names.
+ * - The sitting always asks all N questions, with no repeat. There is no
+ *   points threshold and no early finish, so the only thing a longer sitting
+ *   scales is N.
+ * - The questions are a BALANCED draw (owner 2026-12-02: "make sure all
+ *   starter pokemon are correctly and fairly available"). The pool is
+ *   lopsided: Bold and Lonely are named by 22 and 21 of its 64 questions,
+ *   Calm and Relaxed by 12, so a uniform draw put Relaxed at 2.1% of random
+ *   players (Long: 1.2%) against an even 6.25%, and Bold at 8.4% (Long: 12%).
+ *   Each question is therefore the one, of `BALANCE.quizDrawCandidates`
+ *   drawn at random from the questions not yet asked, that leaves the points
+ *   on offer most even across the sixteen natures (`pickQuizQuestions`).
+ *   Only the draw changed, never the scoring table.
+ * - The highest total wins, and a tie goes to one of the leaders AT RANDOM
+ *   (owner 2026-12-02), never by list order: the old reduce gave every tie
+ *   to the nature listed first, so Hardy won every tie it was in.
  *
- * - The questions are a uniform draw WITHOUT replacement from the 64-question
- *   pool (a Fisher-Yates shuffle, then the first N), so no question repeats in
- *   a sitting.
- * - Every answer adds its points (4 or 2) to each nature it names.
- * - The sitting always asks all N. There is no points threshold and no early
- *   finish, so the only thing a longer sitting scales is N.
- * - The highest total wins. A tie goes to the nature listed FIRST in
- *   `QUIZ_CONFIG.nature_to_pokemon` (Hardy, Docile, Brave, ... Bold), because
- *   a later nature has to score strictly more to take the lead.
+ * `quiz-sitting.spec.ts` holds the scoring to a copy of the scene's old
+ * code, and the fairness bar (no nature under half or over double 1/16 for a
+ * random player, at either length) to a seeded simulation
+ * (`quiz-simulation.ts`, whose PR tables `scripts/quiz-length-table.ts` prints).
  */
 
 /** The two lengths the player picks between before the first question. */
@@ -27,10 +36,10 @@ export type QuizLength = keyof typeof QUIZ_CONFIG.modes;
 /** In the order the choice lists them: Standard first, and preselected. */
 export const QUIZ_LENGTHS: readonly QuizLength[] = ['standard', 'long'];
 
-/** The length the choice opens on, and the quiz as it always was. */
+/** The length the choice opens on: ten questions, the original quiz's count. */
 export const DEFAULT_QUIZ_LENGTH: QuizLength = 'standard';
 
-/** Every nature the quiz can give, in tie-break order. */
+/** Every nature the quiz can give, in the table's order. */
 export const QUIZ_NATURES: readonly string[] = Object.keys(QUIZ_CONFIG.nature_to_pokemon);
 
 /** What each answer is worth: question id → option id → nature → points. */
@@ -67,20 +76,85 @@ export function quizQuestionCount(length: QuizLength): number {
     return QUIZ_CONFIG.modes[length].questionCount;
 }
 
+/** `offeredPoints` per scoring table, worked out once a question: the tables never change. */
+const OFFERED = new WeakMap<QuizScoring, Map<string, readonly number[]>>();
+
 /**
- * The sitting's questions: a shuffled copy of the pool, cut to the length's
- * count (or the whole pool, if it ever held fewer). Distinct by construction.
+ * What a question puts on offer for each nature: the points a random answer
+ * gives it on average (each option equally likely). A question missing from
+ * the table offers nothing.
+ */
+export function offeredPoints(questionId: string, scoring: QuizScoring = QUIZ_SCORING): readonly number[] {
+    let table = OFFERED.get(scoring);
+    if (!table) OFFERED.set(scoring, (table = new Map()));
+    let offered = table.get(questionId);
+    if (!offered) {
+        const options = Object.values(scoring[questionId] ?? {});
+        offered = QUIZ_NATURES.map(nature =>
+            options.length === 0 ? 0 : options.reduce((sum, points) => sum + (points[nature] ?? 0), 0) / options.length,
+        );
+        table.set(questionId, offered);
+    }
+    return offered;
+}
+
+/** How uneven the points on offer would be with `offer` added: their variance across the natures. */
+function unevennessWith(offered: readonly number[], offer: readonly number[]): number {
+    let sum = 0;
+    let squares = 0;
+    for (let i = 0; i < offered.length; i++) {
+        const value = offered[i] + offer[i];
+        sum += value;
+        squares += value * value;
+    }
+    const mean = sum / offered.length;
+    return squares / offered.length - mean * mean;
+}
+
+/**
+ * The sitting's questions, distinct by construction: for each slot,
+ * `candidates` questions are drawn at random from those not yet asked (a
+ * question may be drawn twice in one slot), and the one that leaves the
+ * points on offer most even (`offeredPoints`, summed over the sitting so
+ * far) is asked, the earliest drawn on a tie. Every question can still be
+ * asked in any slot; one that only pays natures already well served is just
+ * picked less often. The draw does not depend on the length, so Long's first
+ * ten are the ten Standard would have asked from the same stream. A pool
+ * smaller than the length is asked whole.
  */
 export function pickQuizQuestions(
     questionIds: readonly string[],
     length: QuizLength,
     random: () => number = Math.random,
+    options: { candidates?: number; scoring?: QuizScoring } = {},
 ): string[] {
-    const shuffled = shuffleInPlace([...questionIds], random);
-    return shuffled.slice(0, Math.min(quizQuestionCount(length), shuffled.length));
+    const { candidates = BALANCE.quizDrawCandidates, scoring = QUIZ_SCORING } = options;
+    const remaining = [...questionIds];
+    const offered = QUIZ_NATURES.map(() => 0);
+    const asked: string[] = [];
+    const count = Math.min(quizQuestionCount(length), remaining.length);
+    while (asked.length < count) {
+        let best = -1;
+        let bestOffer: readonly number[] = [];
+        let bestUnevenness = Infinity;
+        for (let draw = 0; draw < Math.max(1, candidates); draw++) {
+            const index = Math.floor(random() * remaining.length);
+            const offer = offeredPoints(remaining[index], scoring);
+            const after = unevennessWith(offered, offer);
+            if (after < bestUnevenness) {
+                best = index;
+                bestOffer = offer;
+                bestUnevenness = after;
+            }
+        }
+        asked.push(remaining[best]);
+        remaining.splice(best, 1);
+        for (let i = 0; i < offered.length; i++) offered[i] += bestOffer[i];
+    }
+    return asked;
 }
 
-/** Every nature at 0, in tie-break order. */
+/** Every nature at 0, in the table's order. */
 export function emptyNatureScores(): Record<string, number> {
     return Object.fromEntries(QUIZ_NATURES.map(nature => [nature, 0]));
 }
@@ -95,14 +169,21 @@ export function addAnswerPoints(
     }
 }
 
-/** The winning nature and its total: the highest, ties to the earlier nature. */
-export function leadingNature(scores: Readonly<Record<string, number>>): { nature: string; score: number } {
-    const [nature, score] = Object.entries(scores).reduce<[string, number]>(
-        ([prevNature, prevScore], [candidate, value]) =>
-            value > prevScore ? [candidate, value] : [prevNature, prevScore],
-        ['', 0],
-    );
-    return { nature, score };
+/**
+ * The winning nature and its total: the highest, and a tie broken AT RANDOM
+ * among the leaders (one `random()` draw, and only on a tie). A sitting that
+ * scored nothing at all ties every nature at 0.
+ */
+export function leadingNature(
+    scores: Readonly<Record<string, number>>,
+    random: () => number = Math.random,
+): { nature: string; score: number; leaders: string[] } {
+    const entries = Object.entries(scores);
+    if (entries.length === 0) return { nature: '', score: 0, leaders: [] };
+    const score = Math.max(...entries.map(([, value]) => value));
+    const leaders = entries.filter(([, value]) => value === score).map(([nature]) => nature);
+    const nature = leaders.length === 1 ? leaders[0] : leaders[Math.floor(random() * leaders.length)];
+    return { nature, score, leaders };
 }
 
 /** One answer: the question asked and the option picked, as the pool keys them. */
@@ -111,17 +192,22 @@ export interface QuizAnswer {
     optionId: string;
 }
 
-/** A whole sitting's verdict, from its answers. */
-export function scoreQuizAnswers(answers: readonly QuizAnswer[], scoring: QuizScoring = QUIZ_SCORING): {
+/** A whole sitting's verdict, from its answers (`random` breaks a tie). */
+export function scoreQuizAnswers(
+    answers: readonly QuizAnswer[],
+    random: () => number = Math.random,
+    scoring: QuizScoring = QUIZ_SCORING,
+): {
     nature: string;
     score: number;
+    leaders: string[];
     scores: Record<string, number>;
 } {
     const scores = emptyNatureScores();
     for (const { questionId, optionId } of answers) {
         addAnswerPoints(scores, scoring[questionId]?.[optionId] ?? {});
     }
-    return { ...leadingNature(scores), scores };
+    return { ...leadingNature(scores, random), scores };
 }
 
 // ─── A reload mid-quiz keeps its length ───
