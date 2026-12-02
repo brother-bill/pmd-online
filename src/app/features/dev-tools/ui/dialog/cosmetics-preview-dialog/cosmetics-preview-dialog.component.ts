@@ -431,7 +431,7 @@ interface FacingRow {
             .wide { width: 100%; text-align: left; font-size: 0.8125rem; line-height: 1.25; }
             /* One button per canvas column: in Eight facings the eight canvas columns are equal and the row is the canvas's width. */
             .facings { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; width: var(--stage-w, 768px); max-width: 100%; }
-            .facing { min-height: 32px; padding: 4px; font-size: 1rem; line-height: 1; }
+            .facing { min-height: 32px; padding: 6px; font-size: 1rem; line-height: 1; }
             /* The canvas at a whole multiple of its own pixels, never smaller:
                a nearest-neighbor shrink drops whole pixel columns, which is the
                one thing a placement check cannot have. A pane narrower than the
