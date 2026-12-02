@@ -179,6 +179,33 @@ describe('CrashReportService (pmd-online)', () => {
         expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap + 1);
     });
 
+    it('a paired or link-drop breadcrumb keeps only allow-listed enum facts (PMD-ONLINE-H, PMD-ONLINE-K)', async () => {
+        configure();
+        const sentry = fakeSdk();
+        const reports = withLoader(() => Promise.resolve(sentry));
+        reports.connectivityBreadcrumb({
+            event: 'paired',
+            attempt: 3,
+            facts: {
+                ttfp: '1-3s', route: 'direct-nat', local_types: 'host,srflx',
+                // Not on the list, or not an enum: dropped.
+                roomId: 'party-SHARE7', peer: 'aliceAAAAAAAAAAAAAAA', turn: 'turns://turn.example:3478',
+                intent: 'a free text value with spaces',
+            },
+        });
+        reports.connectivityBreadcrumb({ event: 'link-drop', attempt: 3, facts: { cause: 'graceful', recovered: 'no', peers: '1' } });
+        // A breadcrumb rides on the next report; it never opens one.
+        expect(sentry.captureMessage).not.toHaveBeenCalled();
+        reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+        await flush();
+        expect(sentry.addBreadcrumb.mock.calls.map(([crumb]) => crumb)).toEqual([
+            { category: 'connectivity', message: 'paired', timestamp: expect.any(Number),
+                data: { ttfp: '1-3s', route: 'direct-nat', local_types: 'host,srflx', attempt: 3 } },
+            { category: 'connectivity', message: 'link-drop', timestamp: expect.any(Number),
+                data: { cause: 'graceful', recovered: 'no', peers: '1', attempt: 3 } },
+        ]);
+    });
+
     it('stops sending after the game\'s session bound, and still logs what it holds back', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const reports = withLoader(deferredLoader().load);

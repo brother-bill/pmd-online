@@ -7237,7 +7237,9 @@
             },
             "join": {
                 "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
-                "connected": "Connected to party {{code}}: another player is linked."
+                "connected": "Connected to party {{code}}: another player is linked.",
+                "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
+                "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later."
             },
             "dialog": {
                 "label": "Play together",

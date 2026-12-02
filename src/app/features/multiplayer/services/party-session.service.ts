@@ -228,7 +228,7 @@ import { MISSION_PLAN_ANSWERS } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene-barrier';
 import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-barrier';
 import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
-import { channelSend, type PartyChannel } from './party-channel';
+import { channelSend, classifySendFailure, settledPartySend, type PartyChannel } from './party-channel';
 
 /**
  * What a starter's mission-plan request gathered (`collectMissionOffers`):
@@ -900,6 +900,13 @@ export class PartySessionService {
      * party ends, so Play Together can offer the diagnostics of one that failed.
      */
     readonly connectionAttemptsRecorded = computed(() => this.eventLog.attemptsRecorded());
+    /**
+     * A join that has had nobody answer for `BALANCE.partyJoinNoPeerMs`, and
+     * why (`JoinUnanswered`): the join notice says what to do instead of
+     * waiting for ever (PMD-ONLINE-Y). Null while waiting, once a peer
+     * arrived, and off a join.
+     */
+    readonly joinUnanswered = computed(() => this.eventLog.joinUnanswered());
     readonly peers = computed(() => [...this._peers().values()]);
     /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
     readonly departedPeers = computed(() =>
@@ -1282,7 +1289,7 @@ export class PartySessionService {
         // It is never inferred: a channel that does not declare it is
         // `never`, and nothing can be sent on it.
         const makeAction = <Out = never, In extends DataPayload = DataPayload>(name: string): PartyChannel<Out, In> =>
-            this.admittedOnly<Out, In>(room.makeAction<In>(name), name);
+            this.admittedOnly<Out, In>(room, room.makeAction<In>(name), name);
 
         const presence = makeAction<PresencePayload>('presence');
         const rttProbe = makeAction<RttProbePayload>('rttProbe');
@@ -1958,7 +1965,11 @@ export class PartySessionService {
      * The log keeps the channel name and the payload's size, never the
      * payload.
      */
-    private admittedOnly<Out, In extends DataPayload>(action: MessageAction<In>, name: string): PartyChannel<Out, In> {
+    private admittedOnly<Out, In extends DataPayload>(
+        room: Room,
+        action: MessageAction<In>,
+        name: string,
+    ): PartyChannel<Out, In> {
         const refused = this.refusedPeers;
         const budgets = this.receiveBudgets;
         const log = this.eventLog;
@@ -1969,7 +1980,12 @@ export class PartySessionService {
             log.system('party', kind, { peer: peerId, detail });
             if (admitted) this.forgetPeer(peerId);
         };
-        const send = channelSend<Out, In>(action, (payload, target) => log.send('party', name, payload, target));
+        const send = settledPartySend<Out, In>(action, {
+            beforeSend: (payload, target) => log.send('party', name, payload, target),
+            // A fake transport in a spec need not have `getPeers`.
+            peers: () => (typeof room.getPeers === 'function' ? Object.keys(room.getPeers()) : null),
+            onPeerFailure: (peerId, error) => this.peerSendFailed(room, name, peerId, error),
+        });
         return new Proxy(action as unknown as PartyChannel<Out, In>, {
             get(target, key, receiver) {
                 return key === 'send' ? send : Reflect.get(target, key, receiver);
@@ -1997,6 +2013,62 @@ export class PartySessionService {
                 return Reflect.set(target, key, gated);
             },
         });
+    }
+
+    /**
+     * One peer's party send failed (`settledPartySend`). Nothing here throws
+     * back into the caller, which fired and forgot.
+     *
+     * A STALLED peer (PMD-ONLINE-1K: its buffer never drained, so nothing we
+     * send reaches it while its link reads as up) is let go the way a lost
+     * link is: its connection is closed and Trystero's own close runs, which
+     * is `room.onPeerLeave` and so `forgetPeer` and the event log's link drop.
+     * The party plays on without it, its row reads as disconnected, and the
+     * pair can find each other again over signaling, as after any drop. One
+     * stalled peer costs the others nothing: their sends settled on their own.
+     *
+     * A peer that already went (`gone`) is Trystero's to clean up, and a
+     * refused transfer is logged; neither is an error. Anything else is a
+     * fault in what we sent and is reported as one.
+     */
+    private peerSendFailed(room: Room, channel: string, peerId: string | null, error: unknown): void {
+        const failure = classifySendFailure(error);
+        if (failure === 'gone') return;
+        if (failure === 'error') {
+            this.crashReports.reportRejection(`party/send/${channel}`)(error);
+            return;
+        }
+        if (failure === 'refused' || peerId === null) {
+            this.eventLog.system('party', 'send-fail', { ...(peerId ? { peer: peerId } : {}), detail: `${channel} ${failure}` });
+            return;
+        }
+        if (this.room === room) this.dropStalledPeer(room, peerId, channel);
+    }
+
+    /**
+     * Close a stalled peer's connection so Trystero runs its own leave for it.
+     * `RTCPeerConnection.close()` fires no state change by itself, so one is
+     * dispatched: Trystero's handler reads `connectionState === 'closed'` and
+     * exits the peer (`room.onPeerLeave`). If the peer is somehow still
+     * listed after that, the session's own leave runs for it directly, so the
+     * party is never left waiting on a peer nothing reaches.
+     */
+    private dropStalledPeer(room: Room, peerId: string, channel: string): void {
+        const connection = (typeof room.getPeers === 'function' ? room.getPeers() : {})[peerId] as
+            | (Partial<Pick<RTCPeerConnection, 'close' | 'dispatchEvent'>>)
+            | undefined;
+        // Already gone: an earlier send's stall, or Trystero, let it go.
+        if (!connection) return;
+        this.eventLog.noteSendStall(peerId, channel);
+        try {
+            connection.close?.();
+            connection.dispatchEvent?.(new Event('connectionstatechange'));
+        }
+        catch {
+            // A connection that will not close is dropped below all the same.
+        }
+        if (this.room !== room || !(peerId in room.getPeers())) return;
+        room.onPeerLeave?.(peerId);
     }
 
     /**

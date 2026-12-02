@@ -4713,7 +4713,9 @@
             },
             "join": {
                 "waiting": "La sala del equipo {{code}} está abierta. Esperando a que se conecte otro jugador…",
-                "connected": "Conectado al equipo {{code}}: otro jugador está enlazado."
+                "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
+                "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
+                "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde."
             },
             "desync": {
                 "title": "El piso se desincronizó",

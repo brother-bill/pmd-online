@@ -8543,6 +8543,8 @@
         "story.party.hp": ["c0f2bcaefa179336","c0f2bcaefa179336"],
         "story.party.in-scene": ["9f779c9a6fc137a3","9f779c9a6fc137a3"],
         "story.party.join.connected": ["e2e4e9f55c9722bc","e2e4e9f55c9722bc"],
+        "story.party.join.no-peer": ["65b0d2717b25a0e8","65b0d2717b25a0e8"],
+        "story.party.join.no-relay": ["f91b4dcf5fcad043","f91b4dcf5fcad043"],
         "story.party.join.waiting": ["cd27c8556d4de090","cd27c8556d4de090"],
         "story.party.location.club": ["7ff58aab2854319f","7ff58aab2854319f"],
         "story.party.location.dungeonFloor": [null,null],
