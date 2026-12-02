@@ -3200,8 +3200,10 @@ export class TestApiService implements TestApiHookSink {
             },
             /**
              * Walk into a home. `model:<id>` and `async:<userId>` resolve
-             * without a peer; a live visit needs a party, so e2e uses the
-             * model homes. Returns the resolved state, never throws.
+             * without a peer; `live:<peerId>` knocks on a party-mate standing
+             * on their own plot, as the road sign's teammate row does (the
+             * two-player `home-visit-glide` e2e). Returns the resolved state,
+             * never throws.
              */
             visitHome: async (key: string) => {
                 const [prefix, ...rest] = key.split(':');
@@ -3209,7 +3211,9 @@ export class TestApiService implements TestApiHookSink {
                 const target =
                     prefix === 'async'
                         ? ({ kind: 'async', userId: id, teamName: '' } as const)
-                        : ({ kind: 'model', id, teamName: '' } as const);
+                        : prefix === 'live'
+                            ? ({ kind: 'live', peerId: id, teamName: '' } as const)
+                            : ({ kind: 'model', id, teamName: '' } as const);
                 // Through the SCENE when one is standing (doc 33 §3, W5a): a
                 // visit to a base on another camp is a scene restart, and a
                 // probe that begins the visit in the store alone would draw

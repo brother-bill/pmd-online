@@ -61,6 +61,23 @@ export interface WalkExtrasInput {
      * (`DistrictScene.bodyAnimation`): an emote's Dance, a flourish.
      */
     readonly ghostAnimation?: (peerId: string) => string | undefined;
+    /**
+     * Where a ghost's 2D body is drawn this frame, by peer id
+     * (`DistrictScene.peerGhostDrawn`): the 2D room eases each body toward
+     * its peer's last report every frame (`easeGhostToward`) and a warp
+     * snaps it, so a 3D view placing the same body there glides exactly as
+     * 2D does. Undefined while 2D has no body for that peer (its sheet still
+     * loading): the raw report stands in.
+     */
+    readonly ghostDrawn?: (peerId: string) => DrawnGhostPose | undefined;
+}
+
+/** A ghost's 2D body this frame, as `WalkExtrasInput.ghostDrawn` reports it: world px, the facing and walk it plays. */
+export interface DrawnGhostPose {
+    readonly x: number;
+    readonly y: number;
+    readonly dir: Direction8;
+    readonly moving: boolean;
 }
 
 /** Everything `roomFrame` reads, in the room scene's WORLD px. */
@@ -95,28 +112,37 @@ function cellSpace<T extends { x: number; y: number }>(point: T): T {
  * A peer's ghost as a frame body, in the scene's WORLD px and its town
  * coat. The room frame moves it into cell space; the camp's (`plot-frame.ts`)
  * keeps it where it stands.
+ *
+ * With `drawn` (the 2D body this frame) the body stands, faces and walks as
+ * 2D draws it, mid-glide between two presence reports. Without one it is the
+ * raw report, which jumps from report to report (owner 2026-12-01: "very
+ * choppy/laggy" in 3D, "not smooth like it is in 2d view").
  */
-export function peerGhostFrame(peer: PeerPresence, anim?: string): Home3dKeyedActorFrame {
+export function peerGhostFrame(peer: PeerPresence, anim?: string, drawn?: DrawnGhostPose): Home3dKeyedActorFrame {
     return {
         id: peer.peerId,
         species: peer.species,
         variant: peerSpriteVariant(peer, 'town'),
-        x: peer.x,
-        y: peer.y,
+        x: drawn?.x ?? peer.x,
+        y: drawn?.y ?? peer.y,
         // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4); neither faces down.
-        dir: peerFacing(peer) ?? 'down',
-        moving: peer.mv === 1,
+        dir: drawn?.dir ?? peerFacing(peer) ?? 'down',
+        moving: drawn?.moving ?? peer.mv === 1,
         ...(anim ? { anim } : {}),
     };
 }
 
-/** The ghosts here, each with what its 2D body plays (`WalkExtrasInput.ghostAnimation`), in world px. */
+/**
+ * The ghosts here, each where its 2D body is drawn and with what it plays
+ * (`WalkExtrasInput.ghostDrawn` / `ghostAnimation`), in world px.
+ */
 export function ghostFrames(
     peers: readonly PeerPresence[],
     here: RoomPeerFilter,
-    ghostAnimation?: (peerId: string) => string | undefined,
+    bodies: Pick<WalkExtrasInput, 'ghostAnimation' | 'ghostDrawn'> = {},
 ): Home3dKeyedActorFrame[] {
-    return roomPeers(peers, here).map(peer => peerGhostFrame(peer, ghostAnimation?.(peer.peerId)));
+    return roomPeers(peers, here).map(peer =>
+        peerGhostFrame(peer, bodies.ghostAnimation?.(peer.peerId), bodies.ghostDrawn?.(peer.peerId)));
 }
 
 /**
@@ -133,7 +159,7 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
     return {
         roomId: input.roomKey,
         leader,
-        ghosts: ghostFrames(input.peers, input, input.ghostAnimation).map(cellSpace),
+        ghosts: ghostFrames(input.peers, input, input).map(cellSpace),
         residents: input.residents.map((resident): Home3dKeyedActorFrame => cellSpace(resident)),
         prompt: prompt?.visible && prompt.text.trim()
             ? { text: prompt.text, x: anchor.x, y: anchor.y, ...(prompt.target ? { target: prompt.target } : {}) }
@@ -152,7 +178,7 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
  * `plotFrame` both build them here.
  */
 export function walkExtras(
-    input: Omit<WalkExtrasInput, 'ghostAnimation'>,
+    input: Omit<WalkExtrasInput, 'ghostAnimation' | 'ghostDrawn'>,
     place: <T extends { x: number; y: number }>(point: T) => T,
 ): { effects?: readonly WalkEffectFrame[]; dig?: WalkDigFrame; emotes?: readonly WalkEmoteFrame[]; shade?: WalkShadeFrame } {
     const effects = input.effects?.length ? input.effects.map(effect => place({ ...effect })) : undefined;

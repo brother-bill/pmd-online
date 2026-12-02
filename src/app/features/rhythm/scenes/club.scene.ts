@@ -705,7 +705,7 @@ export class ClubScene extends BaseScene {
         this.updateReflections();
         this.updateWalker();
         this.updateZoom(delta);
-        this.syncPresence();
+        this.syncPresence(delta);
         this.pollPad();
 
         const phase = this.rhythm.phase();
@@ -1819,13 +1819,13 @@ export class ClubScene extends BaseScene {
      * glide are all doc 10 §2's, and the only thing this room adds is a
      * different y-sort and a bigger sprite.
      */
-    private syncPresence(): void {
+    private syncPresence(deltaMs: number): void {
         // A party, a world, or both (doc 50 §7.1): the Stadium is a public room.
         if (!this.session.hasCompany()) {
             if (this.ghostLayer && this.ghostLayer.size > 0) this.ghostLayer.destroyAll();
             return;
         }
-        this.ghosts().render(this.peersHere());
+        this.ghosts().render(this.peersHere(), deltaMs);
 
         const now = Date.now();
         if (now - this.lastPresenceSync < ClubScene.PRESENCE_SEND_MS) return;
