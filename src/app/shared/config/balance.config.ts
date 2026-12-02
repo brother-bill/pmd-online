@@ -5552,6 +5552,16 @@ export const BALANCE = {
     /** Reaction bubble (portrait/glyph) lifetime — shorter than a sentence. */
     emoteBubbleMs: 2200,
     /**
+     * How long a portrait emote waits for its portrait before it shows the
+     * glyph instead (owner 2026-12-02: the glyph flashed up and the face
+     * replaced it a moment later, on every first use of a species' emotion).
+     * A cached portrait lands in microtasks and never waits; a first fetch
+     * usually lands inside this; one that does not leaves the glyph standing
+     * for that emote (`EmoteStage.performPortrait`). About the longest a
+     * pressed button can go quiet before it reads as lag.
+     */
+    emotePortraitGraceMs: 200,
+    /**
      * An emoji emote shows its glyph bubble and its PMD `Emote_*` particle
      * together, both over the head, so the particle is moved clear of the
      * bubble (owner 2026-09-29: "put the particle above the bubble or to the

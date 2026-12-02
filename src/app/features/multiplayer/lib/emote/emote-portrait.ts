@@ -13,8 +13,8 @@ import { PORTRAIT_FALLBACK_EMOTION } from '../../../../shared/config/emotes/emot
  *
  * Every failure path returns null rather than throwing. A species with no
  * portrait manifest, an emotion the variant lacks, a 404, a scene torn down
- * mid-load — all of them mean "the glyph bubble stands", which is already
- * on screen by the time this resolves (`EmoteStage.performPortrait`).
+ * mid-load — all of them mean "the glyph bubble stands": the emote shows
+ * its glyph instead, and only the glyph (`EmoteStage.performPortrait`).
  */
 
 /** The slice of `PortraitLoaderService` this needs. */
