@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { addRxPlugin, createRxDatabase, type RxCollectionCreator, type RxJsonSchema } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
-import { saveCollections } from './database.service';
+import { DatabaseService, SaveNotOpenError, saveCollections } from './database.service';
 import { openSaveDatabase } from './open-save-database';
 import { isCollectionClosedError, isDatabaseClosedError, watchSaveCollections } from './save-database-closed';
 import { noLock, saveTestStorage, uniqueDbName } from './save-database.testing';
@@ -86,5 +86,19 @@ describe('a save collection closed under the tab (COL21)', () => {
         watchSaveCollections(db.collections, closed);
         await db.close();
         expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('collections() with no database open (a recreate between its close and its reopen) is a named error, not a TypeError', async () => {
+        // jsdom cannot open the real Dexie storage, so the method runs on the
+        // two fields it reads.
+        const collections = DatabaseService.prototype.collections;
+        const closedGap = { ready: Promise.resolve(), openCollections: null, database: null } as unknown as DatabaseService;
+        await expect(collections.call(closedGap)).rejects.toBeInstanceOf(SaveNotOpenError);
+        // Not a closed-save error: the restore that follows a recreate must still write.
+        await expect(collections.call(closedGap)).rejects.not.toSatisfy(isDatabaseClosedError);
+
+        const opened = { pmdTownRecords: {} };
+        const open = { ready: Promise.resolve(), openCollections: opened } as unknown as DatabaseService;
+        await expect(collections.call(open)).resolves.toBe(opened);
     });
 });

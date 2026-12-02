@@ -938,6 +938,14 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
     };
 }
 
+/** A save read or write made while no save database is open (`DatabaseService.collections`). */
+export class SaveNotOpenError extends Error {
+    constructor() {
+        super('No save database is open: it is being recreated or cleared');
+        this.name = 'SaveNotOpenError';
+    }
+}
+
 @Injectable({
     providedIn: 'root',
 })
@@ -1298,10 +1306,20 @@ export class DatabaseService {
         return this.initDatabase();
     }
 
-    /** Direct collection access for the SaveService (await `ready` first). */
-    async collections() {
+    /**
+     * Direct collection access for the SaveService (await `ready` first).
+     *
+     * The one guard for no database open: between a recreate's close and its
+     * reopen (`recreateSave`, `clearDatabase`) there is none, and a read there
+     * was a TypeError on `null`. It is a named error instead, and deliberately
+     * not a closed-save one: marking the save closed would stop the cloud
+     * restore that follows the recreate from writing.
+     */
+    async collections(): Promise<DatabaseCollections> {
         await this.ready;
-        return this.openCollections ?? this.database!.collections;
+        const collections = this.openCollections ?? this.database?.collections;
+        if (!collections) throw new SaveNotOpenError();
+        return collections;
     }
 
     /**
