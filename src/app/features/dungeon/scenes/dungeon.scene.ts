@@ -6526,8 +6526,7 @@ export class DungeonScene extends BaseScene {
         const pos = this.player?.currentGridPosition;
         if (!room || !layout || !controller || controller.signal.aborted || !pos ||
             !this.run.isActive() || this.tutorialSpeaking || this.isDungeonInputCaptured() ||
-            this.dungeonTurnStore.phase() !== 'player' ||
-            pos.x !== layout.approachAt.x || pos.y !== layout.approachAt.y) return;
+            this.dungeonTurnStore.phase() !== 'player') return;
         this.tutorialSpeaking = true;
         this.cutsceneActive = true;
         try {
