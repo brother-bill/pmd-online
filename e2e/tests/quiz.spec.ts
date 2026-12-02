@@ -1,11 +1,12 @@
 import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 /**
  * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
- * quiz scene → answer the real DOM question menu → the quiz result becomes
- * the starter/leader → the first run ends on the beach, where the story
+ * quiz scene → answer the real DOM question menu → the quiz names a nature
+ * and the player chooses which of its two Pokémon becomes the starter/leader
+ * (owner 2026-12-02) → the first run ends on the beach, where the story
  * starts (doc 15 A1-1) → reload skips the quiz, and Play goes back to the
  * beach because the cold open was never read through. Reading it to the end
  * is `story-act1.spec.ts`'s.
@@ -73,10 +74,27 @@ import type { Page, Route } from '@playwright/test';
  * which throws on a key the cache lacks, AFTER saving the answer and BEFORE
  * showing the next question, so a player whose boot gave up on the file
  * (a slow or failing link) could not get past the first question. The
- * second test boots with `Confirm.ogg` refused, which is how the boot gives
+ * second test boots with `Confirm.mp3` refused, which is how the boot gives
  * up on it, then holds the late load's request unanswered while Play and an
  * answer are pressed: both must do their job and nothing may be reported.
  * The held request is then let through and the quiz still advances.
+ *
+ * ## Standard or Long (owner 2026-12-02)
+ *
+ * The quiz opens on a choice of length, in the same answer menu: Standard
+ * (10 questions) holds the cursor and the focus, and Long
+ * asks 25. The first test takes Standard with Enter and counts ten
+ * questions; its screenshot of the choice is `quiz-length-choice.png` in the
+ * test's output folder. The third takes Long with the arrow key, reloads
+ * after one answer, and Play comes back to a Long quiz with no second
+ * choice: 25 questions. The rules themselves (the original scoring, the
+ * balanced draw, ties at random, no repeats, every nature and starter within
+ * the fairness bar) are `quiz-sitting.spec.ts`'s.
+ * It then reloads on the starter choice, and Play comes back to the same two
+ * Pokémon; takes the second, reloads on the partner pick, and Play comes back
+ * to the reveal and the pick (player report, 2026-12-02); every other step between the result
+ * and the beach is `onboarding-resume.spec.ts`'s and
+ * `main-menu-onboarding-resume.spec.ts`'s.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -90,6 +108,114 @@ const PHONE = { label: '360x780 portrait', width: 360, height: 780 } as const;
 const IPAD = { label: '768x1024 iPad portrait', width: 768, height: 1024 } as const;
 
 const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
+
+/** The quiz's answer rows: the length choice's two, then each question's. */
+function quizOptions(page: Page) {
+    return page.locator('app-personality-quiz-overlay [role="option"]');
+}
+
+/** The box under the rows: the choice's prompt, then each question. */
+function quizText(page: Page) {
+    return page.locator('app-personality-quiz-overlay .menu-overlay-description');
+}
+
+/** The length choice is up: Standard then Long, Standard holding the focus. */
+async function expectLengthChoice(page: Page): Promise<void> {
+    const options = quizOptions(page);
+    await expect(options).toHaveCount(2, { timeout: 30_000 });
+    await expect(options.nth(0)).toHaveText(/standard \(10 questions\)/i);
+    await expect(options.nth(1)).toHaveText(/long \(25 questions\)/i);
+    await expect(options.nth(0)).toBeFocused();
+    await expect(quizText(page)).toContainText(/how long a quiz/i);
+    await expect(quizText(page)).toContainText(/the usual quiz/i);
+}
+
+/**
+ * Read the story box's lines until `until` is on screen, and return them. The
+ * reveal is two boxes now, the nature before the starter choice and the
+ * starter after it, and a box can close a frame before the next one opens,
+ * so the state to wait on is "a line, or the next screen", never "no box".
+ * Each click either finishes the typing or advances the line, so the line
+ * itself is what changes; a fixed 350ms was long enough for neither on a
+ * loaded box and wasted on an idle one.
+ */
+async function readStory(page: Page, until: Locator): Promise<string[]> {
+    const reveal = page.locator('app-story-text-dialog .story-box');
+    const said: string[] = [];
+    for (let i = 0; i < 12; i++) {
+        await expect
+            .poll(async () => (await until.isVisible()) || (await reveal.isVisible()), { timeout: 15_000 })
+            .toBeTruthy();
+        if (await until.isVisible()) return said;
+        const line = await reveal.textContent().catch(() => null);
+        // The sizer carries the whole line while the box types it.
+        const full = await reveal
+            .locator('.story-line-sizer')
+            .getAttribute('data-text', { timeout: 1500 })
+            .catch(() => null);
+        if (full && said[said.length - 1] !== full) said.push(full);
+        await reveal.click({ timeout: 1500 }).catch(() => undefined);
+        await expect
+            .poll(
+                async () =>
+                    (await until.isVisible()) ||
+                    (await reveal.count()) === 0 ||
+                    (await reveal.textContent().catch(() => null)) !== line,
+                { timeout: 5_000 },
+            )
+            .toBeTruthy();
+    }
+    await expect(until).toBeVisible();
+    return said;
+}
+
+/** The starter choice: both Pokémon of the nature, side by side (owner 2026-12-02). */
+function starterChoice(page: Page) {
+    return page.locator('app-starter-choice-dialog');
+}
+
+/** The partner pick that follows the first quiz's starter. */
+function partnerPick(page: Page) {
+    return page.locator('app-partner-select-dialog');
+}
+
+/** Choose the starter card at `index` by mouse and confirm "Start as …?" with Yes; returns its species. */
+async function chooseStarter(page: Page, index: number): Promise<string> {
+    const card = starterChoice(page).locator('.card').nth(index);
+    const species = (await card.getAttribute('data-species')) ?? '';
+    await card.click();
+    await starterChoice(page).getByRole('button', { name: /yes/i }).click();
+    await expect(starterChoice(page)).toHaveCount(0);
+    return species;
+}
+
+/**
+ * Answer the first option of every question until the quiz completes, and
+ * return how many questions were asked. Waits on the question itself, not
+ * the answer label: different questions can share a first answer ("Yes.").
+ */
+async function answerToTheEnd(page: Page): Promise<number> {
+    const firstOption = page.locator('app-personality-quiz-overlay button').first();
+    const question = quizText(page);
+    let asked = 0;
+    for (let i = 0; i < 40; i++) {
+        if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) break;
+        const before = await question.textContent().catch(() => null);
+        if (await firstOption.click({ timeout: 2000 }).then(() => true, () => false)) asked++;
+        await expect
+            .poll(
+                async () =>
+                    (await question.textContent().catch(() => null)) !== before ||
+                    (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())),
+                { timeout: 5_000 },
+            )
+            .toBeTruthy();
+    }
+    await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
+        timeout: 15_000,
+    });
+    return asked;
+}
 
 interface Box { x: number; y: number; width: number; height: number; right: number; bottom: number }
 
@@ -279,69 +405,52 @@ test.describe('personality quiz through the real scenes', () => {
                 timeout: 30_000,
             });
 
+            // The length choice comes first, Standard preselected; Enter
+            // takes it, from the keyboard focus the menu opened with.
+            await expectLengthChoice(page);
+            await page.screenshot({ path: test.info().outputPath('quiz-length-choice.png') });
+            const choice = await quizText(page).textContent();
+            await page.keyboard.press('Enter');
+            await expect(quizText(page)).not.toHaveText(choice ?? '');
+
             // The first question, at the phone and the iPad, then back here
             await expectDockFitsEverywhere(page);
 
             // Answer the questions through the real DOM menu: always pick the
-            // first option. The quiz picks 10 random questions; after the last
-            // answer the scene computes the nature and completes the quiz.
-            const firstOption = page.locator('app-personality-quiz-overlay button').first();
-            const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
-            for (let i = 0; i < 30; i++) {
-                if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
-                    break;
-                }
-                // Different questions can have the same first answer ("Yes.").
-                // Wait for the question itself, not the answer label, to advance.
-                const asked = await question.textContent().catch(() => null);
-                await firstOption.click({ timeout: 2000 }).catch(() => undefined);
-                await expect
-                    .poll(
-                        async () =>
-                            (await question.textContent().catch(() => null)) !== asked ||
-                            (await page.evaluate(() =>
-                                (window as any).__pmdTestApi.isQuizCompleted(),
-                            )),
-                        { timeout: 5_000 },
-                    )
-                    .toBeTruthy();
-            }
-            await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
-                timeout: 15_000,
-            });
+            // first option. Standard asks 10; after the last answer the scene
+            // computes the nature and completes the quiz.
+            expect(await answerToTheEnd(page)).toBe(10);
 
-            // The starter reveal (nature, species, then the line saying the
-            // quiz can be retaken at the tent: 3 lines) plays first. Advance
-            // through it (each click completes typing, then advances), and
-            // keep what the box said for the retake line's check below.
-            const reveal = page.locator('app-story-text-dialog .story-box');
-            await expect(reveal).toBeVisible({ timeout: 15_000 });
-            const revealSaid: string[] = [];
-            for (let i = 0; i < 8; i++) {
-                if ((await reveal.count()) === 0) break;
-                // Each click either finishes the typing or advances the line, so
-                // the state to wait on is the line itself — the box's text, or the
-                // box going away. A fixed 350ms was long enough for neither on a
-                // loaded box and wasted on an idle one.
-                const line = await reveal.textContent().catch(() => null);
-                // The sizer carries the whole line while the box types it.
-                const full = await reveal
-                    .locator('.story-line-sizer')
-                    .getAttribute('data-text', { timeout: 1500 })
-                    .catch(() => null);
-                if (full) revealSaid.push(full);
-                await reveal.click({ timeout: 1500 }).catch(() => undefined);
-                await expect
-                    .poll(
-                        async () =>
-                            (await reveal.count()) === 0 ||
-                            (await reveal.textContent().catch(() => null)) !== line,
-                        { timeout: 5_000 },
-                    )
-                    .toBeTruthy();
-            }
-            // Owner 2026-11-28: the reveal says where the quiz can be taken
-            // again.
+            // The nature, then the starter choice: both Pokémon of that
+            // nature side by side (owner 2026-12-02), the first card holding
+            // the focus. Keyboard all the way: the arrow walks to the second
+            // card, Enter chooses it and asks "Start as …?" with Yes focused,
+            // "Choose again" takes that back (a mis-press is never final),
+            // and Enter on Yes makes it the starter.
+            const natureSaid = await readStory(page, starterChoice(page));
+            expect(natureSaid.join('\n')).toMatch(/your nature is/i);
+            const cards = starterChoice(page).locator('.card');
+            await expect(cards).toHaveCount(2);
+            await expect(starterChoice(page)).toContainText(/suits these two\. Which one are you\?/);
+            await expect(cards.nth(0)).toBeFocused();
+            const chosen = (await cards.nth(1).getAttribute('data-species')) ?? '';
+            await page.keyboard.press('ArrowRight');
+            await expect(cards.nth(1)).toBeFocused();
+            await page.keyboard.press('Enter');
+            const yes = starterChoice(page).getByRole('button', { name: /yes/i });
+            await expect(yes).toBeFocused();
+            await expect(starterChoice(page)).toContainText(`Start as ${chosen}?`);
+            await starterChoice(page).getByRole('button', { name: /choose again/i }).click();
+            await expect(yes).toHaveCount(0);
+            await expect(cards.nth(1)).toBeFocused();
+            await page.keyboard.press('Enter');
+            await expect(yes).toBeFocused();
+            await page.keyboard.press('Enter');
+
+            // Who the player now is, then the line saying the quiz can be
+            // retaken at the tent (owner 2026-11-28).
+            const revealSaid = await readStory(page, partnerPick(page));
+            expect(revealSaid.join('\n')).toContain(chosen);
             expect(revealSaid.join('\n')).toMatch(
                 /retake the quiz later at the Quiz Tent on the Guild Grounds/,
             );
@@ -350,11 +459,12 @@ test.describe('personality quiz through the real scenes', () => {
             // and the choice is mandatory. That the starter is never offered is
             // partner-select-dialog.component.spec.ts's: the grid is paged, so
             // this page could only ever see the first page of cards.
-            const partnerDialog = page.locator('app-partner-select-dialog');
+            const partnerDialog = partnerPick(page);
             await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
             const starter = (
                 await page.evaluate(() => (window as any).__pmdTestApi.getRoster())
             ).find((r: { partySlot: number }) => r.partySlot === 0).species as string;
+            expect(starter).toBe(chosen);
             await partnerDialog.locator('.card').first().click();
             await partnerDialog.getByRole('button', { name: /team up/i }).click();
 
@@ -407,7 +517,7 @@ test.describe('personality quiz through the real scenes', () => {
     test('a press before the menu blip has loaded still works, and reports nothing', async ({ game }) => {
         await game.skipWithoutAssets();
         const page = game.page;
-        const isConfirmBlip = (url: URL) => url.pathname.endsWith('/sound/menu/Confirm.ogg');
+        const isConfirmBlip = (url: URL) => url.pathname.endsWith('/sound/menu/Confirm.mp3');
         // 'refuse' while the save's boot runs, so the preloader gives up on
         // menuConfirm and menuClick; 'hold' once on the menu, so the late
         // load hangs the way a stalled link does; 'pass' for the closing boot.
@@ -442,8 +552,11 @@ test.describe('personality quiz through the real scenes', () => {
                     () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
                     { timeout: 30_000 },
                 );
+                // Standard, by click: that press has no blip either.
+                await expectLengthChoice(page);
+                await quizOptions(page).first().click();
                 // The blip's late load is out, and the link is sitting on it.
-                await expect.poll(() => held.length, { message: 'no late load of Confirm.ogg' }).toBeGreaterThan(0);
+                await expect.poll(() => held.length, { message: 'no late load of Confirm.mp3' }).toBeGreaterThan(0);
 
                 // An answer while it is held: the quiz shows its next question.
                 const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
@@ -470,6 +583,91 @@ test.describe('personality quiz through the real scenes', () => {
             mode = 'pass';
             for (const route of held.splice(0)) await route.fallback().catch(() => undefined);
             await page.unroute(isConfirmBlip, onBlip);
+        }
+    });
+    test('Long asks 25, a reload mid-quiz comes back to a Long quiz, one on the starter choice to the choice, and one on the partner pick to the pick', async ({ game }) => {
+        await game.skipWithoutAssets();
+        try {
+            await game.freshSave(async page => {
+                const toQuiz = async () => {
+                    await page.getByRole('option', { name: /^play$/i }).click();
+                    await page.waitForFunction(
+                        () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+                        { timeout: 30_000 },
+                    );
+                };
+                await toQuiz();
+                await expectLengthChoice(page);
+
+                // Long, the way a keyboard or a pad reaches it: one step down.
+                await page.keyboard.press('ArrowDown');
+                await expect(quizOptions(page).nth(1)).toBeFocused();
+                await expect(quizText(page)).toContainText(/more settled result/i);
+                const choice = await quizText(page).textContent();
+                await page.keyboard.press('Enter');
+                await expect(quizText(page)).not.toHaveText(choice ?? '');
+
+                // One answer, then the tab reloads in the middle of the quiz.
+                const first = await quizText(page).textContent();
+                await page.locator('app-personality-quiz-overlay button').first().click();
+                await expect(quizText(page)).not.toHaveText(first ?? '');
+                await openApp(page);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(false);
+
+                // Play goes straight back into a Long quiz: no second choice,
+                // and 25 questions from the top.
+                await toQuiz();
+                await expect(quizText(page)).not.toContainText(/how long a quiz/i, { timeout: 30_000 });
+                expect(await answerToTheEnd(page)).toBe(25);
+                expect(
+                    await page.evaluate(() => sessionStorage.getItem('pmd-quiz-length-in-progress')),
+                    'the finished quiz still claims a length in progress',
+                ).toBeNull();
+
+                // The tab reloads on the starter choice: the verdict is saved,
+                // no starter yet, and Play comes back to the nature and the
+                // same two Pokémon (owner 2026-12-02).
+                await readStory(page, starterChoice(page));
+                // The host shows a frame before its cards render: wait for both.
+                await expect(starterChoice(page).locator('.card')).toHaveCount(2);
+                const pair = await starterChoice(page).locator('.card').evaluateAll(cards =>
+                    cards.map(card => card.getAttribute('data-species')));
+                await openApp(page);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(true);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(0);
+                await toQuiz();
+                await readStory(page, starterChoice(page));
+                await expect(starterChoice(page).locator('.card')).toHaveCount(2);
+                expect(await starterChoice(page).locator('.card').evaluateAll(cards =>
+                    cards.map(card => card.getAttribute('data-species')))).toEqual(pair);
+                expect(pair).toHaveLength(2);
+                const chosen = await chooseStarter(page, 1);
+                expect(chosen).toBe(pair[1]);
+
+                // The tab reloads on the partner pick (player report, launch
+                // day 2026-12-02: the game then skipped the tutorial and the
+                // Partner). The result is saved, the Partner is not, and Play
+                // comes back to the reveal and the pick, not to the square.
+                const partnerDialog = partnerPick(page);
+                await readStory(page, partnerDialog);
+                await openApp(page);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(true);
+                const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
+                expect(roster.map((r: { species: string }) => r.species)).toEqual([chosen]);
+                await toQuiz();
+                await readStory(page, partnerDialog);
+                await partnerDialog.locator('.card').first().click();
+                await partnerDialog.getByRole('button', { name: /team up/i }).click();
+                // …and the first run goes on to the beach with its Partner.
+                await page.waitForFunction(
+                    () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                    { timeout: 60_000 },
+                );
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(2);
+            });
+        } finally {
+            // Never leave a length in progress for the next test's quiz.
+            await game.page.evaluate(() => sessionStorage.removeItem('pmd-quiz-length-in-progress'));
         }
     });
 });

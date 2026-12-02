@@ -1,4 +1,4 @@
-import { boundIceGathering, splitCandidates } from './bounded-ice-gathering';
+import { GatheredSet, boundIceGathering, splitCandidates } from './bounded-ice-gathering';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
 import { importInstalledTrysteroCore } from '../../../../testing/installed-trystero';
@@ -346,6 +346,130 @@ describe('boundIceGathering', () => {
         const answer = { type: 'answer' as const, sdp: OFFER };
         await (pc as unknown as RTCPeerConnection).setRemoteDescription(answer);
         expect(pc.remoteDescription).toEqual(answer);
+    });
+});
+
+/** A relay candidate as the browser reports it: its line, and the protocol it reached TURN by. */
+function relayEvent(pc: StalledGathering, line: string, relayProtocol: 'udp' | 'tcp'): void {
+    pc.localDescription = { ...pc.localDescription!, sdp: `${pc.localDescription!.sdp}\r\na=${line}` };
+    pc.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: { candidate: line, relayProtocol } }));
+}
+
+describe('boundIceGathering, adaptive cap (2026-12-02)', () => {
+    const EXTENDED = BALANCE.partyIceGatherExtendedCapMs;
+    const ADAPTIVE = { capMs: CAP, extendedCapMs: EXTENDED, backstopMs: BACKSTOP };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        StalledGathering.built = [];
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('does not cut off a UDP relay that is still coming: a srflx and a TCP relay at the cap wait for it', async () => {
+        const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), ADAPTIVE));
+        const pc = StalledGathering.built[0];
+        await vi.advanceTimersByTimeAsync(300);
+        relayEvent(pc, TCP_RELAY, 'tcp');
+        await vi.advanceTimersByTimeAsync(CAP + 500);
+        // The old fixed cap would have sent here, with no UDP relay in it.
+        expect(sent.at).toBeNull();
+        relayEvent(pc, UDP_RELAY, 'udp');
+        await vi.advanceTimersByTimeAsync(AFTER_CAP);
+        expect(sent.at).toBeGreaterThanOrEqual(300 + CAP + 500);
+        expect(sent.at).toBeLessThanOrEqual(300 + CAP + 500 + AFTER_CAP);
+        expect(sent.signal?.sdp).toContain(UDP_RELAY);
+        expect(sent.signal?.sdp).toContain(TCP_RELAY);
+        peer.destroy();
+    });
+
+    it('sends at the cap once the set is complete: a srflx and a UDP relay', async () => {
+        const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), ADAPTIVE));
+        const pc = StalledGathering.built[0];
+        relayEvent(pc, UDP_RELAY, 'udp');
+        await vi.advanceTimersByTimeAsync(CAP + AFTER_CAP);
+        expect(sent.at).toBe(CAP + AFTER_CAP);
+        peer.destroy();
+    });
+
+    it('goes with what it has at the extended cap when the UDP relay never comes (TURN over UDP blocked)', async () => {
+        const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), ADAPTIVE));
+        const pc = StalledGathering.built[0];
+        relayEvent(pc, TCP_RELAY, 'tcp');
+        await vi.advanceTimersByTimeAsync(EXTENDED - 1);
+        expect(sent.at).toBeNull();
+        await vi.advanceTimersByTimeAsync(1 + AFTER_CAP);
+        expect(sent.at).toBe(EXTENDED + AFTER_CAP);
+        expect(EXTENDED).toBeLessThan(BACKSTOP);
+        peer.destroy();
+    });
+
+    it('answers by the same rule', async () => {
+        const { peer, answers, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), ADAPTIVE));
+        await vi.advanceTimersByTimeAsync(CAP + AFTER_CAP);
+        expect(answers).toEqual([]);
+        relayEvent(pc, UDP_RELAY, 'udp');
+        await vi.advanceTimersByTimeAsync(AFTER_CAP);
+        expect(answers).toHaveLength(1);
+        peer.destroy();
+    });
+
+    it('waits out gathering, to the backstop, on a connection that is already connected (an ICE restart)', async () => {
+        const Bounded = boundIceGathering(asClass(StalledGathering), ADAPTIVE);
+        const pc = new Bounded() as unknown as StalledGathering;
+        pc.iceConnectionState = 'connected';
+        let done: number | null = null;
+        void (pc as unknown as RTCPeerConnection).setLocalDescription().then(() => { done = Date.now(); });
+        const started = Date.now();
+        relayEvent(pc, UDP_RELAY, 'udp');
+        await vi.advanceTimersByTimeAsync(EXTENDED + 1);
+        expect(done).toBeNull();
+        await vi.advanceTimersByTimeAsync(BACKSTOP - EXTENDED);
+        expect(done! - started).toBe(BACKSTOP);
+        pc.close();
+    });
+});
+
+describe('GatheredSet', () => {
+    const both: RTCConfiguration = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: [...SAMPLE_TURN.urls] }] };
+    const SRFLX_V4 = 'candidate:2 1 udp 1677729535 203.0.113.21 50000 typ srflx raddr 0.0.0.0 rport 0 generation 0';
+    const SRFLX_V6 = 'candidate:7 1 udp 1677724415 2001:db8::21 50010 typ srflx raddr :: rport 0 generation 0';
+    const HOST_V6 = 'candidate:8 1 udp 2122262783 2001:db8::21 50010 typ host generation 0';
+
+    it('is complete with a srflx and a UDP relay, and not with a TCP one', () => {
+        const set = new GatheredSet(both);
+        set.add(SRFLX_V4);
+        set.add(TCP_RELAY, 'tcp');
+        expect(set.routable()).toBe(true);
+        expect(set.complete()).toBe(false);
+        set.add(UDP_RELAY, 'udp');
+        expect(set.complete()).toBe(true);
+    });
+
+    it('waits for an IPv6 srflx once the device has shown an IPv6 address (a DS-Lite home connects directly only there)', () => {
+        const set = new GatheredSet(both);
+        set.add(SRFLX_V4);
+        set.add(UDP_RELAY, 'udp');
+        set.add(HOST_V6);
+        expect(set.complete()).toBe(false);
+        set.add(SRFLX_V6);
+        expect(set.complete()).toBe(true);
+    });
+
+    it('asks for no UDP relay when TURN is TCP only, and no srflx under a relay-only policy', () => {
+        const tcpOnly = new GatheredSet({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'turn:turn.example:3478?transport=tcp' }] });
+        tcpOnly.add(SRFLX_V4);
+        expect(tcpOnly.complete()).toBe(true);
+        const relayOnly = new GatheredSet({ ...both, iceTransportPolicy: 'relay' });
+        relayOnly.add(UDP_RELAY, 'udp');
+        expect(relayOnly.complete()).toBe(true);
+    });
+
+    it('takes a description’s relay line at the protocol its event named', () => {
+        const set = new GatheredSet(both);
+        set.add(SRFLX_V4);
+        set.add(TCP_RELAY, 'tcp');
+        set.addDescription(`v=0\r\na=${TCP_RELAY}`);
+        expect(set.complete()).toBe(false);
     });
 });
 

@@ -15,16 +15,21 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
+    STORAGE_DELETED_CODE,
+    SaveDatabaseOpenError,
     openLockName,
     openSaveDatabase,
     toSaveDatabaseOpenError,
     webLock,
     type ResetMigration,
-    type SaveDatabaseOpenError,
 } from './open-save-database';
+import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-database';
+import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
+import { environment } from '../../../../environments/environment';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
@@ -38,7 +43,9 @@ import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
-import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
+import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
+import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
+import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 
 interface QuizAnswer {
     id: string;
@@ -520,6 +527,13 @@ export interface PmdRunState {
     pitParty?: PmdPitPartyMember[];
     /** Looted "x,y" tiles on the current floor — resume must not respawn them. */
     lootedTiles?: string[];
+    /**
+     * "x,y" → times sprung, for the current floor's traps with a use limit
+     * (v15: the Summon Trap, `BALANCE.trapSummonUses`). The floor is rebuilt
+     * from its seed on resume with every trap unsprung, so without this a
+     * spent trap would be armed again. Absent on older saves = none sprung.
+     */
+    trapUses?: Record<string, number>;
     /** Money found during the run — run-locked (collapse loses it). */
     money?: number;
     /** ISO week of a parked weekly raid (v5); stale weeks are not resumable. */
@@ -900,6 +914,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // `parkedDescentBeat` infers from the floor)
             // v14 added optional cafeMeal (a Zosma café meal, doc 75 §4.3 —
             // absent means the run took no meal, which those saves did not)
+            // v15 added optional trapUses (a Summon Trap's spent uses on the
+            // parked floor — absent means none was sprung, which is what a
+            // floor resumed from those saves has always assumed)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -915,9 +932,18 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 12: (d: unknown) => d,
                 13: (d: unknown) => d,
                 14: (d: unknown) => d,
+                15: (d: unknown) => d,
             },
         },
     };
+}
+
+/** A save read or write made while no save database is open (`DatabaseService.collections`). */
+export class SaveNotOpenError extends Error {
+    constructor() {
+        super('No save database is open: it is being recreated or cleared');
+        this.name = 'SaveNotOpenError';
+    }
 }
 
 @Injectable({
@@ -927,8 +953,19 @@ export class DatabaseService {
     private logger = inject(LoggerService);
     private crashReports = inject(CrashReportService);
     private readonly closedSave = inject(SaveDatabaseClosedService);
+    private readonly deletedSave = inject(SaveDatabaseDeletedService);
 
     private database: MyDatabase | null = null;
+    /**
+     * The database's collections as they stood when it opened. RxDB deletes
+     * a collection from `database.collections` (and its getter on the
+     * database) once it has closed it, and another tab can close one under
+     * this tab (`watchSaveCollections`). Read through this, a call on it
+     * throws COL21, which is the closed save's notice and nothing else
+     * (`isDatabaseClosedError`), instead of a TypeError on `undefined` that
+     * reaches the crash reporter as a new fault (PMD-ONLINE-1J).
+     */
+    private openCollections: DatabaseCollections | null = null;
     private saveOperations: Promise<unknown> = Promise.resolve();
     private readonly saveEpoch = signal(0);
     get saveGeneration(): number { return this.saveEpoch(); }
@@ -936,10 +973,12 @@ export class DatabaseService {
     /** Each mutation owns the current local save. Replacements invalidate queued
      * old work immediately, but wait for an already-started write to finish. */
     withSaveMutation<T>(generation: number, accountActive: () => boolean, write: (owned: () => boolean) => Promise<T>): Promise<T | null> {
-        // A save closed under the tab (#3123) takes no more writes until the
-        // page reloads; starting each one would only fail it again. (`?.`:
-        // the specs' constructor-less doubles of this service have no field.)
-        const owned = () => generation === this.saveGeneration && accountActive() && this.closedSave?.isClosed() !== true;
+        // A save closed under the tab for good (#3123) takes no more writes
+        // until the page reloads; starting each one would only fail it again.
+        // One that is reopening still does: its writes wait in the storage
+        // guard until it is open (`save-database-closed.ts`). (`?.`: the
+        // specs' constructor-less doubles of this service have no field.)
+        const owned = () => generation === this.saveGeneration && accountActive() && this.closedSave?.isLost() !== true;
         const operation = (this.saveOperations ?? Promise.resolve()).then(() => owned() ? write(owned) : null);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
@@ -967,19 +1006,48 @@ export class DatabaseService {
      * switch to another slot reloads rather than reopening.
      */
     private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
+    /** The connections and revisions a reopen works from (`save-database-reopen.ts`). */
+    private readonly reopen = new SaveReopen();
+    /** What the first `close` of the current reopen said, for its report. */
+    private reopenDetail: SaveClosedDetail = {};
+    /**
+     * The Dexie databases this tab has deleted after migrating out of them
+     * (`retireDatabase`); their connection events are this tab's own. Never
+     * reopened by this page, so the set only grows, by one per migration.
+     */
+    private readonly retiringDatabases = new Set<string>();
+    /**
+     * The collections this build opens. The e2e build alone can raise one a
+     * version, to play the next deploy beside today's (`test-schema-bump.ts`).
+     */
+    private readonly collectionCreators = withTestSchemaBump(
+        saveCollections(this.logger) as unknown as Record<string, RxCollectionCreator>,
+        environment.debugHooks ? (globalThis as Record<string, unknown>)[TEST_SCHEMA_BUMP_GLOBAL] : undefined,
+    );
     /**
      * One storage for the life of the service: `recreate` removes through the
      * same one. Each collection's Dexie connection is watched for being
-     * taken away from the tab, and once the save is known closed no write
-     * reaches it (`save-database-closed.ts`).
+     * taken away from the tab; while the save reopens writes wait, and once
+     * it is known closed for good no write reaches it
+     * (`save-database-closed.ts`). The database a migration empties is
+     * deleted, so a tab still on the previous build is told
+     * (`retire-migrated-database.ts`).
      */
     private readonly storage = closedSaveGuard(
-        validatedSaveStorage(
-            getRxStorageDexie({
-                onCreate: (dexie, name) => watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail)),
-            }),
-        ) as RxStorage<unknown, unknown>,
-        () => this.closedSave.isClosed(),
+        retireMigratedStorage(
+            validatedSaveStorage(
+                getRxStorageDexie({
+                    onCreate: (dexie, name) => {
+                        this.reopen.connectionCreated(dexie);
+                        watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
+                    },
+                }),
+            ) as RxStorage<unknown, unknown>,
+            Object.fromEntries(Object.entries(this.collectionCreators).map(([name, creator]) => [name, creator.schema.version])),
+            name => this.retireDatabase(name),
+        ),
+        () => this.closedSave.writable(),
+        instance => this.reopen.track(instance),
     );
     private resolveReady!: () => void;
     /**
@@ -1025,31 +1093,76 @@ export class DatabaseService {
     }
 
     private async initDatabase(): Promise<boolean> {
+        this.deletedSave.beginOpen();
         try {
-            this.database = (await openSaveDatabase({
+            const database = (await openSaveDatabase({
                 name: this.DB_NAME,
                 storage: this.storage,
-                collections: saveCollections(this.logger) as unknown as Record<string, RxCollectionCreator>,
+                collections: this.collectionCreators,
                 onMigrationReset: reset => this.reportMigrationReset(reset),
             })) as unknown as MyDatabase;
+            // The browser deleted the storage under the open and Dexie
+            // reopened what it could: not a save to play on. The open fails
+            // like any other, and Reload opens a fresh one.
+            if (this.deletedSave.deletion()) {
+                await database.close().catch(() => undefined);
+                throw new SaveDatabaseOpenError(
+                    STORAGE_DELETED_CODE,
+                    null,
+                    'the browser deleted the save while it was opening',
+                );
+            }
+            this.database = database;
+            this.deletedSave.endOpen('open');
+            this.openCollections = { ...database.collections };
+            // Another tab migrating or removing a collection closes it here
+            // too (COL21 on every call after); say so at once, not on the
+            // next read.
+            watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
+            // What a reopen is checked against; not on the boot's path.
+            void this.reopen.readAll();
             return true;
         } catch (error) {
-            const failure = toSaveDatabaseOpenError(error, null);
+            const opened = toSaveDatabaseOpenError(error, null);
+            const deleted = this.deletedSave.deletion() !== null || isSaveStorageDeletedError(error);
+            const failure = deleted
+                ? new SaveDatabaseOpenError(opened.code, opened.collection, opened.detail, opened.source, opened.storageFailed, true)
+                : opened;
+            this.deletedSave.endOpen('failed');
             this.logger.error('Failed to initialize database:', failure);
-            this.crashReports.captureException(failure, {
-                tags: {
-                    'save_db.code': failure.code,
-                    'save_db.collection': failure.collection ?? 'none',
-                },
-                extra: { detail: failure.detail, source: failure.source },
-                fingerprint: ['save-db-open', failure.code, failure.collection ?? 'none'],
-            });
+            if (deleted) this.reportDeletedWhileOpening(failure);
+            else
+                this.crashReports.captureException(failure, {
+                    tags: {
+                        'save_db.code': failure.code,
+                        'save_db.collection': failure.collection ?? 'none',
+                    },
+                    extra: { detail: failure.detail, source: failure.source },
+                    fingerprint: ['save-db-open', failure.code, failure.collection ?? 'none'],
+                });
             this._openFailure.set(failure);
             return false;
         }
+    }
+
+    /**
+     * The browser deleted the save while it was opening (PMD-ONLINE-14,
+     * -15): one degradation, tagged with how the open learned of it, since
+     * the player asked for it and a reload copes.
+     */
+    private reportDeletedWhileOpening(failure: SaveDatabaseOpenError): void {
+        const deletion = this.deletedSave.deletion();
+        const tags: Record<string, string> = {
+            cause: 'storage-deleted',
+            via: deletion?.via ?? 'error',
+            'save_db.code': failure.code,
+            'save_db.collection': failure.collection ?? deletion?.detail.collection ?? 'none',
+        };
+        if (deletion?.detail.change) tags['change'] = deletion.detail.change;
+        this.crashReports.captureDegradation(SAVE_DELETED_REPORT.where, SAVE_DELETED_REPORT.message, tags);
     }
 
     /**
@@ -1057,9 +1170,92 @@ export class DatabaseService {
      * browser). Only an OPEN save can close under the tab: while none is
      * (the open's own migrations, a recreate or a clear removing it) the
      * closes are this tab's own work.
+     *
+     * The browser closing it (`close`) is reopened in place, once the tab is
+     * visible (`reopenWhenVisible`). Anything else closes the save for good.
      */
-    private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
-        if (this.database) this.crashReports.reportSaveClosed(via, detail);
+    private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}, dexieName?: string, connection?: SaveConnection): void {
+        // This tab's own delete of a version it has just migrated out of
+        // (`retireDatabase`). RxDB's Dexie storage never closes a connection
+        // (its ref count is kept under the wrong key, so `remove()` leaves
+        // the Dexie open), so the delete reaches this tab's own connection to
+        // that database as well as the old tab's. It is neither the save
+        // closing under the tab nor the browser deleting it mid-open, in any
+        // state; read as the latter, the open failed and `ready` never came.
+        if (dexieName !== undefined && this.retiringDatabases.has(dexieName)) return;
+        if (!this.database) {
+            // During an open, the browser taking a connection away (a `close`,
+            // or another page deleting the database) is the save deleted under
+            // the open (`save-database-deleted.ts`). An upgrade is not: RxDB's
+            // own opens never raise one, and the open goes on as it would.
+            if (this.deletedSave.openState() === 'opening' && (via === 'close' || detail.change === 'delete')) {
+                this.deletedSave.markDeleted({ via, detail });
+            }
+            return;
+        }
+        if (via === 'close' && connection && !this.closedSave.isLost()) {
+            this.reopen.connectionClosed(connection);
+            if (this.closedSave.markReopening()) {
+                this.reopenDetail = detail;
+                void this.reopenWhenVisible();
+            }
+            return;
+        }
+        this.crashReports.reportSaveClosed(via, detail);
+    }
+
+    /**
+     * Wait for the tab to be visible (iOS closes the save while it is not,
+     * and opening anything then can fail as well), let the burst of closes
+     * settle, then reopen and check (`SaveReopen.reopen`). It worked: the
+     * save is open and the writes held meanwhile go through. It did not: the
+     * save is closed for good, reported with why, and the Reload prompt goes
+     * up as it always did. A `versionchange` that arrives meanwhile has
+     * already closed it for good, and the outcome then changes nothing.
+     */
+    private async reopenWhenVisible(): Promise<void> {
+        const { settleMs, timeoutMs } = BALANCE.saveReopen;
+        await whenVisible(typeof document === 'undefined' ? undefined : document);
+        await new Promise(resolve => setTimeout(resolve, settleMs));
+        let outcome: SaveReopenOutcome;
+        const deadline = Date.now() + timeoutMs;
+        do {
+            outcome = await boundedReopen(this.reopen.reopen(), Math.max(0, deadline - Date.now()));
+            // A connection that closed after the reopen had looked is opened by another pass.
+        } while (outcome.ok && this.reopen.closedCount > 0);
+        if (this.closedSave.state() !== 'reopening') return;
+        const detail: SaveClosedDetail = { ...this.reopenDetail, reopen: reopenTag(outcome) };
+        if (outcome.ok) {
+            this.closedSave.markReopened();
+            this.crashReports.reportSaveReopened(detail);
+            return;
+        }
+        console.error('[save] could not reopen the save the browser closed', outcome);
+        this.crashReports.reportSaveClosed('close', detail);
+    }
+
+    /**
+     * TEST API ONLY: close the save's connections the way the browser does
+     * (`SaveReopen.closeLikeTheBrowser`), so a spec can watch the tab reopen
+     * them. Returns how many it closed.
+     */
+    closeSaveLikeTheBrowser(): number {
+        return this.reopen.closeLikeTheBrowser();
+    }
+
+    /**
+     * Delete the IndexedDB database of a collection version this build
+     * migrated out of (`retireMigratedStorage`). Never rejects; a delete that
+     * did not go through is a devtools line, as the old tab reports its own
+     * close.
+     */
+    private async retireDatabase(name: string): Promise<void> {
+        // Before the delete: its `versionchange` reaches this tab too.
+        this.retiringDatabases.add(name);
+        if (typeof indexedDB === 'undefined') return;
+        const outcome = await deleteRetiredDatabase(indexedDB, name);
+        if (outcome === 'deleted') this.logger.info(`Deleted ${name}: this build migrated it`);
+        else this.logger.warn(`Deleting ${name} after its migration: ${outcome}`);
     }
 
     /**
@@ -1099,6 +1295,7 @@ export class DatabaseService {
         this._recreated.set(true);
         await this.database?.close().catch(() => undefined);
         this.database = null;
+        this.openCollections = null;
         try {
             await webLock(openLockName(this.DB_NAME), () =>
                 removeRxDatabase(this.DB_NAME, this.storage),
@@ -1109,10 +1306,20 @@ export class DatabaseService {
         return this.initDatabase();
     }
 
-    /** Direct collection access for the SaveService (await `ready` first). */
-    async collections() {
+    /**
+     * Direct collection access for the SaveService (await `ready` first).
+     *
+     * The one guard for no database open: between a recreate's close and its
+     * reopen (`recreateSave`, `clearDatabase`) there is none, and a read there
+     * was a TypeError on `null`. It is a named error instead, and deliberately
+     * not a closed-save one: marking the save closed would stop the cloud
+     * restore that follows the recreate from writing.
+     */
+    async collections(): Promise<DatabaseCollections> {
         await this.ready;
-        return this.database!.collections;
+        const collections = this.openCollections ?? this.database?.collections;
+        if (!collections) throw new SaveNotOpenError();
+        return collections;
     }
 
     /**
@@ -1129,8 +1336,8 @@ export class DatabaseService {
 
     /** Load (or create) the single main-quest progress doc. */
     async getProgress(): Promise<PmdProgress> {
-        await this.ready;
-        const existing = await this.database!.pmdProgress.findOne('main').exec();
+        const { pmdProgress } = await this.collections();
+        const existing = await pmdProgress.findOne('main').exec();
         if (existing) return existing.toJSON() as PmdProgress;
         const fresh: PmdProgress = {
             id: 'main',
@@ -1138,7 +1345,7 @@ export class DatabaseService {
             clearedIds: [],
             updatedAt: new Date().toISOString(),
         };
-        await this.database!.pmdProgress.insert(fresh);
+        await pmdProgress.insert(fresh);
         return fresh;
     }
 
@@ -1155,8 +1362,8 @@ export class DatabaseService {
      * insert collide with ours.
      */
     progressChanges(): Observable<PmdProgress | null> {
-        return from(this.ready).pipe(
-            switchMap(() => this.database!.pmdProgress.findOne('main').$),
+        return from(this.collections()).pipe(
+            switchMap(collections => collections.pmdProgress.findOne('main').$),
             map(doc => (doc ? (doc.toJSON() as PmdProgress) : null)),
         );
     }
@@ -1174,7 +1381,7 @@ export class DatabaseService {
                 : current.firstClearedAt,
             updatedAt: new Date().toISOString(),
         };
-        await this.database!.pmdProgress.upsert(updated);
+        await (await this.collections()).pmdProgress.upsert(updated);
         return updated;
     }
 
@@ -1202,7 +1409,7 @@ export class DatabaseService {
             ),
             updatedAt: new Date().toISOString(),
         };
-        await this.database!.pmdProgress.upsert(updated);
+        await (await this.collections()).pmdProgress.upsert(updated);
         return updated;
     }
 
@@ -1222,8 +1429,7 @@ export class DatabaseService {
             firstClearedAt: {},
             updatedAt: new Date().toISOString(),
         };
-        await this.ready;
-        await this.database!.pmdProgress.upsert(fresh);
+        await (await this.collections()).pmdProgress.upsert(fresh);
         return fresh;
     }
 
@@ -1241,8 +1447,8 @@ export class DatabaseService {
 
     /** Every parked run, newest first — the hub expedition board's rows. */
     async listRunStates(): Promise<PmdRunState[]> {
-        await this.ready;
-        const docs = await this.database!.pmdRunState.find().exec();
+        const { pmdRunState } = await this.collections();
+        const docs = await pmdRunState.find().exec();
         return docs
             .map(d => withParkedFloorInRange(d.toJSON() as PmdRunState))
             .filter(row => !row.tutorialSkipSettlement && row.dungeonId !== TUTORIAL_SKIP_ACTIVITY)
@@ -1268,16 +1474,16 @@ export class DatabaseService {
 
     private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
-        await this.ready;
+        const { pmdRunState } = await this.collections();
         // One parked run per activity: drop docs for the same dungeon under
         // OTHER primary keys (the pre-multi-run singleton used id 'active')
-        const stale = await this.database!.pmdRunState.find().exec();
+        const stale = await pmdRunState.find().exec();
         for (const doc of stale) {
             if (doc.dungeonId === state.dungeonId && doc.id !== state.dungeonId) {
                 await doc.remove();
             }
         }
-        await this.database!.pmdRunState.upsert({
+        await pmdRunState.upsert({
             ...state,
             collapseSettlementId: state.status === 'awaiting-rescue'
                 ? (state.collapseSettlementId ?? crypto.randomUUID()) : undefined,
@@ -1418,6 +1624,7 @@ export class DatabaseService {
         if (database) {
             // Not open while it is removed: its closes are this tab's own.
             this.database = null;
+            this.openCollections = null;
             await database.remove();
             this.logger.info('Database cleared');
             await this.initDatabase();

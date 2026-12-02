@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no">
     <head>
         <meta charset="utf-8" />
         <title>PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game</title>
@@ -27,6 +27,20 @@
             name="description"
             content="Play Pokémon Mystery Dungeon online with friends: a free, unofficial fan game in your browser. Co-op dungeons for up to eight players, no download." />
         <link rel="canonical" href="https://pmd-online.com/" />
+        <!--
+            No page translation for the app (PMD-ONLINE-1N, launch day
+            2026-12-02: "Failed to execute 'insertBefore' on 'Node'" in
+            Angular's renderer). Google Translate, and Chrome's built-in
+            offer that uses it, rewrites text nodes in place (wrapping them
+            in <font>), so a node Angular inserts before or removes is no
+            longer where Angular left it, and the render throws. The game has
+            its own language picker (Settings > Language, en/es/ja). The
+            static pages beside the game (/about/, /guide/, /wiki/<page>/,
+            scripts/site-pages) have heads of their own and stay translatable.
+            translate="no" on <html> is the standard attribute; the meta is
+            Google's own opt-out, which also stops Chrome offering it.
+        -->
+        <meta name="google" content="notranslate" />
         <meta name="theme-color" content="#212121" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="PMD Online" />
@@ -80,6 +94,25 @@
         <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
         <link rel="manifest" href="site.webmanifest" />
+        <!--
+            Add to Home Screen opens the game as a standalone app (iPhone
+            audit A2, ticket T4): no Safari toolbars, and a Home Screen web
+            app is exempt from Safari's 7-day deletion of a site's storage,
+            which is where a guest's save lives. The manifest's
+            display/start_url/scope say it to iOS 16.4 and later and to
+            Android; apple-mobile-web-app-capable says it to iOS 16.0-16.3.
+            The status bar is "black": the page starts BELOW it, as it does
+            in a Safari tab, so the portrait canvas strip and the band sheet
+            under it (top = 100vw / aspect) keep their geometry.
+            "black-translucent" would slide the canvas under the clock.
+            Sign-in leaves for /api/auth/... and returns to a path of this
+            origin, which is inside the manifest's scope, so it comes back
+            into the app window. home-screen-app.spec.ts pins all of it.
+        -->
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+        <meta name="apple-mobile-web-app-title" content="PMD Online" />
         <!--
             The pre-boot splash (doc 40 §1.1): what the page shows while the
             scripts download, Angular bootstraps and Phaser builds its first

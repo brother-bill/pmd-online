@@ -1,3 +1,5 @@
+import { candidateRelayProtocol } from './connection-diagnostics';
+
 /**
  * How long a party offer or answer waits for its candidates: until gathering
  * ends, and never longer than a cap.
@@ -55,10 +57,37 @@
  * there (the matrix's loss-10 row, where a lost STUN request left A's TCP
  * relay its first candidate; e2e/network/README.md). The offering side
  * never checks before the answer comes, by which time it has gathered.
+ *
+ * The cap is adaptive (ticket 5337 follow-up, 2026-12-02). A fixed 2 s cap
+ * sent whatever had been gathered by then, and on a slow home router that
+ * could be a srflx candidate and a TCP relay with the UDP relay (or an IPv6
+ * srflx) a few hundred milliseconds behind: the far page then had no UDP
+ * relay to pair with, and the party rode TURN over TCP when TURN over UDP
+ * was there. So at `capMs` the description goes only once its set is
+ * COMPLETE (`GatheredSet.complete`): a srflx candidate, a UDP relay when
+ * the configuration names a UDP TURN server, and an IPv6 srflx when an
+ * IPv6 candidate showed the device has IPv6 at all. A set that is not
+ * complete waits on, to `extendedCapMs`, and goes from there with any
+ * routable candidate, as it went at the cap before. A connection already
+ * CONNECTED when it gathers (an ICE restart over a live link,
+ * `peer-link-upkeep.ts`) has nothing to hurry for: the working link carries
+ * the party meanwhile, so it waits for gathering to end, or the backstop.
+ */
+export interface GatherBounds {
+    /** The earliest a description goes before gathering ends, and then only with a complete set. */
+    capMs: number;
+    /** From here any routable candidate will do (the old fixed cap). Defaults to `capMs`. */
+    extendedCapMs?: number;
+    /** The latest, routable candidate or not. */
+    backstopMs: number;
+}
+
+/**
+ * `base` with the bounded wait (see above).
  */
 export function boundIceGathering(
     base: typeof RTCPeerConnection,
-    { capMs, backstopMs }: { capMs: number; backstopMs: number },
+    { capMs, backstopMs, extendedCapMs = capMs }: GatherBounds,
 ): typeof RTCPeerConnection {
     return class BoundedGatheringPeerConnection extends base {
         private endGatheringWait: (() => void) | undefined;
@@ -116,26 +145,35 @@ export function boundIceGathering(
         }
 
         /**
-         * Resolves when gathering ends, the connection closes, or `capMs`
-         * pass with a routable candidate gathered: past the cap without one,
-         * at the first one, or at `backstopMs`.
+         * Resolves when gathering ends, the connection closes, at `capMs`
+         * once the set is complete, at `extendedCapMs` once anything
+         * routable is gathered, or at `backstopMs`. A connection that is
+         * already connected (a restart) skips both caps.
          */
         private gatheringEndsOrCap(): Promise<void> {
             this.endGatheringWait?.();
+            const live = this.iceConnectionState === 'connected' || this.iceConnectionState === 'completed';
+            const gathered = new GatheredSet(typeof this.getConfiguration === 'function' ? this.getConfiguration() : undefined);
             return new Promise(resolve => {
                 let pastCap = false;
-                let routable = false;
+                let pastExtended = false;
                 const onState = () => {
                     if (this.iceGatheringState === 'complete') end(false);
                 };
                 const onCandidate = (event: Event) => {
-                    const line = (event as RTCPeerConnectionIceEvent).candidate?.candidate;
-                    if (!line || !this.reachesOtherNetworks(line)) return;
-                    routable = true;
-                    if (pastCap) end(true);
+                    const candidate = (event as RTCPeerConnectionIceEvent).candidate;
+                    if (!candidate?.candidate) return;
+                    gathered.add(candidate.candidate, candidateRelayProtocol(candidate));
+                    check();
+                };
+                const check = () => {
+                    if (live) return;
+                    gathered.addDescription(this.localDescription?.sdp);
+                    if ((pastCap && gathered.complete()) || (pastExtended && gathered.routable())) end(true);
                 };
                 const end = (capped: boolean) => {
                     clearTimeout(cap);
+                    clearTimeout(extended);
                     clearTimeout(backstop);
                     this.removeEventListener('icegatheringstatechange', onState);
                     this.removeEventListener('icecandidate', onCandidate);
@@ -149,32 +187,94 @@ export function boundIceGathering(
                 const endNow = () => end(false);
                 const cap = setTimeout(() => {
                     pastCap = true;
-                    if (routable || this.holdsRoutableCandidate()) end(true);
+                    check();
                 }, capMs);
-                const backstop = setTimeout(() => end(true), Math.max(capMs, backstopMs));
+                const extended = setTimeout(() => {
+                    pastCap = true;
+                    pastExtended = true;
+                    check();
+                }, Math.max(capMs, extendedCapMs));
+                const backstop = setTimeout(() => end(true), Math.max(capMs, extendedCapMs, backstopMs));
                 this.addEventListener('icegatheringstatechange', onState);
                 this.addEventListener('icecandidate', onCandidate);
                 this.endGatheringWait = endNow;
             });
         }
-
-        /** Whether the description gathered so far carries a candidate another network can reach. */
-        private holdsRoutableCandidate(): boolean {
-            const sdp = this.localDescription?.sdp ?? '';
-            return sdp.split(/\r?\n/).some(line => line.startsWith('a=candidate:') && this.reachesOtherNetworks(line));
-        }
-
-        /**
-         * A srflx or relay candidate. With no STUN or TURN server configured
-         * the connection can gather nothing but host candidates, so any
-         * candidate is as good as it gets.
-         */
-        private reachesOtherNetworks(line: string): boolean {
-            if (/\btyp (?:srflx|relay)\b/.test(line)) return true;
-            const servers = typeof this.getConfiguration === 'function' ? this.getConfiguration().iceServers : undefined;
-            return servers !== undefined && servers.length === 0 && /\btyp host\b/.test(line);
-        }
     };
+}
+
+/**
+ * What one gathering has produced, as far as the cap needs to know: which
+ * kinds of candidate another network can reach. Read from each candidate's
+ * line (its `typ` token and whether its address is IPv6) and, for a relay,
+ * the browser's `relayProtocol`. Nothing is kept but these flags.
+ */
+export class GatheredSet {
+    private srflx = false;
+    private srflxV6 = false;
+    private sawV6 = false;
+    private relay = false;
+    private udpRelay = false;
+    private host = false;
+    /** Relay lines whose protocol an event named, so a description's copy of them is not guessed at. */
+    private readonly relayProtocols = new Map<string, string>();
+    private readonly hasServers: boolean;
+    private readonly wantsSrflx: boolean;
+    private readonly wantsUdpRelay: boolean;
+
+    constructor(configuration: RTCConfiguration | undefined) {
+        const servers = configuration?.iceServers;
+        const urls = (servers ?? []).flatMap(server => (typeof server.urls === 'string' ? [server.urls] : server.urls));
+        this.hasServers = servers === undefined || servers.length > 0;
+        const relayOnly = configuration?.iceTransportPolicy === 'relay';
+        this.wantsSrflx = !relayOnly && urls.some(url => /^(?:stun|turn):/i.test(url));
+        this.wantsUdpRelay = urls.some(url => /^turn:/i.test(url) && !/[?&]transport=tcp\b/i.test(url));
+    }
+
+    /** One gathered candidate line; `relayProtocol` is the browser's, when it says. */
+    add(line: string, relayProtocol?: string | null): void {
+        const fields = line.trim().replace(/^a=/, '').split(/\s+/);
+        const typ = fields[fields.indexOf('typ') + 1];
+        const v6 = (fields[4] ?? '').includes(':');
+        if (v6) this.sawV6 = true;
+        if (typ === 'host') this.host = true;
+        if (typ === 'srflx') {
+            this.srflx = true;
+            if (v6) this.srflxV6 = true;
+        }
+        if (typ === 'relay') {
+            this.relay = true;
+            const known = relayProtocol ?? this.relayProtocols.get(line);
+            if (relayProtocol) this.relayProtocols.set(line, relayProtocol);
+            // A browser that does not say is taken at its word for UDP, the first relay it gathers.
+            if (known === undefined || known === 'udp') this.udpRelay = true;
+        }
+    }
+
+    /** Every candidate line in a local description gathered so far. */
+    addDescription(sdp: string | undefined): void {
+        for (const line of (sdp ?? '').split(/\r?\n/)) {
+            if (line.startsWith('a=candidate:')) this.add(line.slice(2));
+        }
+    }
+
+    /**
+     * A srflx or relay candidate. With no STUN or TURN server configured
+     * the connection can gather nothing but host candidates, so any
+     * candidate is as good as it gets.
+     */
+    routable(): boolean {
+        return this.srflx || this.relay || (!this.hasServers && this.host);
+    }
+
+    /** Everything the configuration can be expected to give, so waiting longer buys nothing. */
+    complete(): boolean {
+        if (!this.hasServers) return this.host;
+        if (this.wantsSrflx && !this.srflx) return false;
+        if (this.wantsUdpRelay && !this.udpRelay) return false;
+        if (this.wantsSrflx && this.sawV6 && !this.srflxV6) return false;
+        return this.routable();
+    }
 }
 
 /**

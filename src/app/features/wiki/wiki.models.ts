@@ -11,14 +11,19 @@ export interface WikiLink {
     href: string;
 }
 
+import type { WikiMediaId } from './wiki-media';
+
 /**
  * A picture the page draws from the game's own art, named by `kind`: the
  * page knows how to draw each kind (`wiki.component.html`), so content
  * stays plain data with no HTML.
  */
-export interface WikiFigure {
-    /** `planting-timelapse`: the planting guide's time-lapse of one flower bed (`PlantingTimelapseComponent`). */
-    kind: 'planting-timelapse';
+export interface WikiTimelapseFigure {
+    /**
+     * `planting-timelapse`: the planting guide's time-lapse of one flower bed (`PlantingTimelapseComponent`).
+     * `damage-calculator`: the damage calculator (`damage-calculator/`), a form the reader loads with `@defer`.
+     */
+    kind: 'planting-timelapse' | 'damage-calculator';
     /** Shown under the figure, in words. */
     caption: string;
     /**
@@ -27,6 +32,37 @@ export interface WikiFigure {
      * `planting-timelapse` it opens the planting guide.
      */
     journalAction?: string;
+}
+
+/**
+ * A still or a short loop shot from the game (`WIKI_MEDIA`,
+ * `wiki-media.ts`). Its alt text is the row's, in every language; the
+ * caption is the page's own line under it.
+ */
+export interface WikiCaptureFigure {
+    kind: 'capture';
+    media: WikiMediaId;
+    caption: string;
+    journalAction?: never;
+}
+
+export type WikiFigure = WikiTimelapseFigure | WikiCaptureFigure;
+
+/**
+ * A diagram drawn as plain text: numbered boxes joined by arrows, read in
+ * order (an ordered list underneath, so a screen reader hears the steps).
+ * Each step is a short label and, if it needs one, a line of detail.
+ */
+export interface WikiDiagram {
+    caption: string;
+    steps: readonly { label: string; detail?: string }[];
+}
+
+/** The longer explanation, folded under the short one (a `<details>` the reader opens). */
+export interface WikiMore {
+    paragraphs?: readonly string[];
+    bullets?: readonly string[];
+    table?: WikiTable;
 }
 
 export interface WikiTopic {
@@ -43,12 +79,27 @@ export interface WikiTopic {
     links?: readonly WikiLink[];
     /** A picture after the topic's text. */
     figure?: WikiFigure;
+    /** A diagram after the topic's text, before its picture. */
+    diagram?: WikiDiagram;
+    /** The rest of the explanation, folded below the topic. */
+    more?: WikiMore;
+    /**
+     * An interactive tool after the topic's text, named by kind:
+     * `spawn-finder` is "Where Pokémon live" (`spawn-finder/`). The static
+     * section page draws it as tables from the same data.
+     */
+    finder?: 'spawn-finder';
 }
 
 export interface WikiSection {
     id: string;
     title: string;
     summary: string;
+    /**
+     * Two short lines under the summary, for the pages a new player reads
+     * first: what to know before reading on.
+     */
+    inShort?: readonly [string, string];
     /** The game files a section is written from, shown in a disclosure. Paths are app-relative. */
     sources: readonly string[];
     topics: readonly WikiTopic[];

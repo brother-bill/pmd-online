@@ -120,7 +120,7 @@ function startingSection(site: SiteContext, t: Translate): Html {
 <h2 id="starting">Starting out</h2>
 <ol>
 <li>Open ${site.link('/', 'pmd-online.com')} in a web browser on a computer, a phone or a tablet. There is nothing to install and nothing to pay. The title screen says what to press: “${t('title.prompt.keyboard')}” with a keyboard, “${t('title.prompt.gamepad')}” with a controller, “${t('title.prompt.touch')}” on a touch screen.</li>
-<li>Choose ${t('common_play')} on the main menu. A new game starts with a personality quiz: the ${t('personality_quiz.modes.normal')} (${t('personality_quiz.modes.normal_count')}) or the ${t('personality_quiz.modes.full')} (${t('personality_quiz.modes.full_count')}). Your answers decide your nature and which Pokémon you become.</li>
+<li>Choose ${t('common_play')} on the main menu. A new game starts with a personality quiz, and you pick its length first: ${t('personality_quiz.modes.standard')} or ${t('personality_quiz.modes.long')}. The long one asks more questions, for a more settled result. Your answers decide your nature. Each nature suits two Pokémon, shown side by side, and you choose which of the two you become.</li>
 <li>Then pick your partner, the friend who goes everywhere with you. The list holds ${PARTNER_CANDIDATES.length} Pokémon, every partner of the Mystery Dungeon games, with the one you became left out: ${listAnd(PARTNER_CANDIDATES)}.</li>
 <li>You wake on a beach with your partner, and someone needs rescuing. Agree to help, and the two of you head straight into ${dungeon.displayName}, the first dungeon. When the rescue is done you reach Pokémon Square, the town everything else starts from.</li>
 </ol>

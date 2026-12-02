@@ -44,6 +44,7 @@ import type { BootProgress, BootStep } from '../../../core/boot/boot-sequence';
 import { addWorldText, WORLD_TEXT_RESIZED } from '../../../shared/lib/canvas-text/canvas-text';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { isCanvasRenderer } from '../../../shared/lib/rendering/canvas-renderer';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { BootWatchService } from '../../../core/services/boot-watch/boot-watch.service';
@@ -319,12 +320,14 @@ export class PreloaderScene extends Scene {
     /**
      * A menu panel: the dark fill tucked under the ring, the ring nine-sliced
      * over it, and the gold fill inside. Without the frame texture (a CDN
-     * miss) it is the panel with a gold rule round it.
+     * miss, or the Canvas renderer, where NineSlice draws nothing) it is the
+     * panel with a gold rule round it.
      */
     private drawBar(cx: number): void {
         const tuck = (FRAME_RING / 2) * FRAME_SCALE;
         this.add.rectangle(cx, BAR_Y, BAR_W - tuck * 2, BAR_H - tuck * 2, PANEL_FILL, PANEL_ALPHA);
-        if (this.textures.exists(MENU_BORDER_KEY)) {
+        // NineSlice renders nothing on the Canvas renderer: the gold rule there.
+        if (this.textures.exists(MENU_BORDER_KEY) && !isCanvasRenderer(this)) {
             const corner = MENU_BORDER_SLICE * FRAME_SCALE;
             this.add.nineslice(cx, BAR_Y, MENU_BORDER_KEY, undefined, BAR_W, BAR_H, corner, corner, corner, corner);
         } else {

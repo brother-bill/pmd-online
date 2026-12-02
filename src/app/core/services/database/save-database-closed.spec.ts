@@ -78,7 +78,7 @@ describe('save database closed under the tab', () => {
      * into `watchSaveConnection`. `reached` counts the writes that got to
      * the storage at all.
      */
-    function closableSaveStorage(isClosed: () => boolean, onClosed: (via: SaveClosedVia, detail: SaveClosedDetail) => void) {
+    function closableSaveStorage(writable: () => boolean | Promise<boolean>, onClosed: (via: SaveClosedVia, detail: SaveClosedDetail) => void) {
         const base = saveTestStorage();
         const closeListeners: (() => void)[] = [];
         const state = { reached: 0, closedUnder: false };
@@ -100,7 +100,7 @@ describe('save database closed under the tab', () => {
             },
         };
         return {
-            storage: closedSaveGuard(dexieLike, isClosed),
+            storage: closedSaveGuard(dexieLike, writable),
             state,
             closeUnder(silently = false) {
                 state.closedUnder = true;
@@ -132,6 +132,8 @@ describe('save database closed under the tab', () => {
         expect(isDatabaseClosedError(closedError())).toBe(true);
         expect(isDatabaseClosedError(new SaveNotWrittenError())).toBe(true);
         expect(isDatabaseClosedError(new Error('RxStorageInstanceDexie is closed pmd_online_db-pmdProfile'))).toBe(true);
+        expect(isDatabaseClosedError({ name: 'BulkError', failures: [closedError()] })).toBe(true);
+        expect(isDatabaseClosedError({ name: 'BulkError', failures: [new Error('QuotaExceededError')] })).toBe(false);
         expect(isDatabaseClosedError(new Error('QuotaExceededError'))).toBe(false);
         expect(isDatabaseClosedError('Database has been closed')).toBe(false);
     });
@@ -141,7 +143,7 @@ describe('save database closed under the tab', () => {
         let answer!: (reload: boolean) => void;
         confirm.mockImplementation(() => new Promise(resolve => (answer = resolve)));
         host.installHost();
-        const save = closableSaveStorage(() => closed.isClosed(), (via, detail) => reports.reportSaveClosed(via, detail));
+        const save = closableSaveStorage(() => closed.writable(), (via, detail) => reports.reportSaveClosed(via, detail));
         const { db, notes } = await openNotes(save.storage);
 
         await notes.insert({ id: 'before', text: 'kept' });
@@ -184,7 +186,7 @@ describe('save database closed under the tab', () => {
         const { host, closed, reports, errors, degradations, confirm } = make();
         confirm.mockResolvedValue(true);
         host.installHost();
-        const save = closableSaveStorage(() => closed.isClosed(), (via, detail) => reports.reportSaveClosed(via, detail));
+        const save = closableSaveStorage(() => closed.writable(), (via, detail) => reports.reportSaveClosed(via, detail));
         const { db, notes } = await openNotes(save.storage);
 
         save.closeUnder(true);
@@ -201,6 +203,30 @@ describe('save database closed under the tab', () => {
         expect(confirm).toHaveBeenCalledTimes(1);
 
         save.state.closedUnder = false;
+        await db.close();
+    });
+
+    it('a read on a collection RxDB closed under the tab (COL21, PMD-ONLINE-1J): the same prompt and one degradation, never an error', async () => {
+        const { host, closed, reports, errors, degradations, confirm } = make();
+        confirm.mockResolvedValue(true);
+        host.installHost();
+        const { db, notes } = await openNotes(saveTestStorage());
+        // What another tab's migration does to this tab's collection (save-collection-closed.spec.ts).
+        await notes.close();
+
+        await Promise.resolve()
+            .then(() => notes.findOne('main').exec())
+            .catch(reports.reportRejection('town/records'));
+        await Promise.resolve()
+            .then(() => notes.findOne('main').exec())
+            .catch(reports.reportRejection('town/records'));
+        await settle();
+
+        expect(closed.isClosed()).toBe(true);
+        expect(degradations).toHaveBeenCalledTimes(1);
+        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'write', at: 'town/records', build: 'dev', visibility: 'visible' });
+        expect(errors).not.toHaveBeenCalled();
+        expect(confirm).toHaveBeenCalledTimes(1);
         await db.close();
     });
 
@@ -232,6 +258,31 @@ describe('save database closed under the tab', () => {
         (db as unknown as { database: object }).database = {};
         connectionClosed('versionchange', { collection: 'pmdProfile', change: 'upgrade' });
         expect(reportSaveClosed).toHaveBeenCalledWith('versionchange', { collection: 'pmdProfile', change: 'upgrade' });
+    });
+
+    it("ignores this tab's own delete of a version it migrated out of, in any state", async () => {
+        TestBed.configureTestingModule({});
+        const db = TestBed.runInInjectionContext(() => new DatabaseService());
+        const reports = TestBed.inject(CrashReportService);
+        const reportSaveClosed = vi.spyOn(reports, 'reportSaveClosed');
+        const internals = db as unknown as {
+            database: object | null;
+            retireDatabase(name: string): Promise<void>;
+            saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail, dexieName?: string): void;
+        };
+        const retired = 'rxdb-dexie-pmd_online_db--6--pmdProfile';
+        // The migration's `remove()` retires it; jsdom has no IndexedDB to delete from.
+        await internals.retireDatabase(retired);
+
+        // The delete's versionchange on this tab's own connection: during the open, and after it.
+        internals.saveConnectionClosed('versionchange', { collection: 'pmdProfile', change: 'delete' }, retired);
+        internals.database = {};
+        internals.saveConnectionClosed('versionchange', { collection: 'pmdProfile', change: 'delete' }, retired);
+        expect(reportSaveClosed).not.toHaveBeenCalled();
+
+        // Any other database of the save still counts.
+        internals.saveConnectionClosed('versionchange', { collection: 'pmdProfile', change: 'delete' }, 'rxdb-dexie-pmd_online_db--7--pmdProfile');
+        expect(reportSaveClosed).toHaveBeenCalledTimes(1);
     });
 
     it('stops starting guarded save writes once the save is closed', async () => {

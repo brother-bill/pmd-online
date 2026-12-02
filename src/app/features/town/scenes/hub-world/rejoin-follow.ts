@@ -75,6 +75,7 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
                   turnsOnFloor: parked.turnsOnFloor,
                   shopHostile: parked.shopHostile,
                   lootedTiles: parked.lootedTiles,
+                  trapUses: parked.trapUses,
               }
             : {}),
     };

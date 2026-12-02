@@ -3,6 +3,7 @@ import { tileToWorld, worldToTile } from '../../../shared/config/dungeon-grid/du
 import { activeGamepad } from '../../../shared/lib/input/gamepad-poll';
 import type { GridPosition } from '../../../shared/types/grid';
 import {
+    besideGoal,
     DungeonClickWalk,
     resolveClickGoal,
     type ClickGoal,
@@ -209,6 +210,24 @@ export class DungeonPointerWalk {
         if (blocked) this.cancel(blocked);
         else if (this.pinching()) this.cancel('input');
         else if (padPressed) this.cancel('input');
+    }
+
+    /**
+     * Walk the leader up beside `target` and face it, as a click on a
+     * Pokémon does (the walk-up prompt's Talk, from its key or a press on
+     * the prompt). False when the floor is not the player's right now or no
+     * tile beside it can be reached. The walk then obeys every rule a click
+     * walk does: any key or pad press stops it.
+     */
+    walkBeside(target: GridPosition): boolean {
+        const leader = this.leader;
+        const grid = this.grid;
+        if (!leader || !grid || this.host.blockedBy()) return false;
+        const goal = besideGoal(leader.currentGridPosition, target, grid);
+        if (!goal) return false;
+        this.steering = null;
+        this.walk.start(goal, this.host.snapshot());
+        return true;
     }
 
     /** Leaving the scene: end the walk and take every listener off. */

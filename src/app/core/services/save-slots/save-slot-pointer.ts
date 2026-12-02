@@ -23,13 +23,14 @@ import type { SaveSlotId } from '@singularity/pmd-contracts';
  *
  * A few notes the game keeps beside the save in localStorage describe the
  * save they were written next to, and are scoped per slot through
- * `slotScopedKey`: the sync stamp (`pmd.sync.lastSynced`), the gift accept
- * ledger (`pmd.gifts.accepting`) and the last run's log
- * (`pmd.dungeon.lastRunLog`). Slot 1 keeps the bare key, so an existing
- * device reads exactly what it wrote before. Account and device notes stay
- * global on purpose: the save revision (`pmd.sync.revision`, the row's, not
- * a slot's), the reconcile lease, the plot loans, the A-OK outbox, the trade
- * secret, the device key, every setting. The party and world rejoin notes
+ * `slotScopedKey`: the sync stamp (`pmd.sync.lastSynced`), the save's owner,
+ * the save revision it was last adopted at (`pmd.sync.revision`: since the
+ * player can reset one slot, ticket 5290), the gift accept ledger
+ * (`pmd.gifts.accepting`) and the last run's log (`pmd.dungeon.lastRunLog`).
+ * Slot 1 keeps the bare key, so an existing device reads exactly what it
+ * wrote before. Account and device notes stay global on purpose: the
+ * reconcile lease, the plot loans, the A-OK outbox, the trade secret, the
+ * device key, every setting. The party and world rejoin notes
  * are dropped at a switch instead (`SaveSlotsService`).
  *
  * This module is deliberately dependency-free (no Angular, no services):

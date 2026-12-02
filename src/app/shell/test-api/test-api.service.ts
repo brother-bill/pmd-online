@@ -51,6 +51,7 @@ import { SaveService } from '../../core/services/save/save.service';
 import { ItemGrantService } from '../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../core/services/progress/progress.service';
 import { ProgressionService } from '../../features/story/services/progression.service';
+import { forgetQuizLength, quizResumeStorage } from '../../features/story/scenes/personality-quiz/quiz-sitting';
 import { StoryStateService } from '../../features/story/services/story-state.service';
 import { TutorialSkipControlsService } from '../../features/story/services/tutorial-skip-controls.service';
 import { DungeonRunService } from '../../features/dungeon/services/dungeon-run.service';
@@ -59,6 +60,7 @@ import type { DarknessLevel } from '../../shared/config/dungeon-registry';
 import { sceneHasHubMenu } from '../../shared/config/scene-registry';
 import type { PresenceLocation } from '../../shared/config/scene-registry';
 import { DatabaseService } from '../../core/services/database/database.service';
+import { SaveDatabaseClosedService } from '../../core/services/database/save-database-closed';
 import type { PmdRunState } from '../../core/services/database/database.service';
 import { AssetService } from '../../core/services/asset.service';
 import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.service';
@@ -375,6 +377,7 @@ export class TestApiService implements TestApiHookSink {
     private disposeOfferedSkip?: () => void;
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
+    private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
@@ -671,6 +674,10 @@ export class TestApiService implements TestApiHookSink {
         // The hub's "Last Expedition" slot lives in localStorage, outside
         // the save, so the wipe above does not reach it (DungeonRunService).
         this.run.clearLastRunLog();
+        // So is a first-run quiz's length in progress, in this tab's session
+        // storage: a test that left the quiz mid-sitting would hand the next
+        // test's quiz its length, with no choice asked (quiz-sitting.ts).
+        forgetQuizLength(quizResumeStorage());
         // `ProgressService` publishes the cleared set as SIGNALS. They follow
         // the doc through a live query now, so the wipe above does reach
         // them — but on the stream's schedule, and this reset is awaited by
@@ -2030,6 +2037,13 @@ export class TestApiService implements TestApiHookSink {
                 return captureRenderGraph(game);
             },
 
+            /**
+             * The live renderer's `type`: `Phaser.WEBGL` (2) or `Phaser.CANVAS`
+             * (1, the render-failure page's "Play with simple graphics"); null
+             * before a scene exists.
+             */
+            rendererType: (): number | null => this.scenes.getCurrentScene()?.game?.renderer?.type ?? null,
+
             // ─── emotes (doc 23 §11) ───
             /**
              * Play an emote as the local player, by registry id
@@ -2975,6 +2989,17 @@ export class TestApiService implements TestApiHookSink {
              * this is for a probe that is measuring the wipe itself.
              */
             resetSave: () => this.save.resetSave(),
+            /**
+             * The browser closing the save under the tab (PMD-ONLINE-G: iOS
+             * with the tab in the background), each IndexedDB connection
+             * closed and its `close` event fired, as only the browser can
+             * (`DatabaseService.closeSaveLikeTheBrowser`). Returns how many
+             * connections it closed. `saveConnectionState` is what the tab
+             * made of it: `open`, `reopening` or `closed`
+             * (`SaveDatabaseClosedService.state`).
+             */
+            closeSaveLikeTheBrowser: () => this.db.closeSaveLikeTheBrowser(),
+            saveConnectionState: () => this.closedSave.state(),
             /**
              * The save as the cloud snapshot it would push
              * (`SyncService.buildSaveBlob`), and the restore that replaces

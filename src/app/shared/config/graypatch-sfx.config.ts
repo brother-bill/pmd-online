@@ -27,7 +27,7 @@
  * ART BRIEF (not made yet; the stand-in plays until it is). One ElevenLabs
  * sound-effect generation, a one-shot:
  *
- * - **The gray lifting** (`sound/battle/EVT_Graypatch_Reveal.ogg`, key
+ * - **The gray lifting** (`sound/battle/EVT_Graypatch_Reveal.mp3`, key
  *   `EVT_Graypatch_Reveal`): color flooding back into a place that had
  *   forgotten itself. Warm, wondering, a little tender, never triumphant:
  *   it plays under grief scenes (Lugia, Latios) as often as a child's
@@ -41,10 +41,11 @@
  *   silence, warm airy pad, gentle sparkle tail, calm and wondrous, no
  *   percussion, no music".
  *
- * Stereo, 44.1 kHz, Ogg Vorbis like the rest of `sound/battle/`, mastered to
- * the stand-in's loudness (-12 LUFS integrated, peaks under -3 dBTP) so the
- * 0.7 above carries over unchanged. Trim the head to the first audible
- * sample: the cue fires on the heal's first frame. Upload to the key above,
+ * Stereo, 44.1 kHz, mastered to the stand-in's loudness (-12 LUFS
+ * integrated, peaks under -3 dBTP) so the 0.7 above carries over unchanged.
+ * Trim the head to the first audible sample: the cue fires on the heal's
+ * first frame. Encode it to MP3 like the rest of `sound/battle/`
+ * (`pnpm run encode:mp3 -- <file> <the key above>`), upload it,
  * swap `key` below, and replace this row's attribution in
  * `public/asset-attribution/audio.json` with the generated file's.
  */

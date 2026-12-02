@@ -1,7 +1,8 @@
 import { boundIceGathering } from '../lib/bounded-ice-gathering';
+import { probeRoundTrip, upkeepPeerLinks } from '../lib/peer-link-upkeep';
 import { VOTE_ACTIONS } from '../lib/party-vote';
 import type { PartyVoteMessage } from '../lib/party-vote';
-import { isPresenceSlug, parsePartyVoteMessage } from '../lib/parse';
+import { isPresenceSlug, parseDiagTag, parsePartyVoteMessage } from '../lib/parse';
 import { RHYTHM_ACTIONS } from '../lib/rhythm-protocol';
 import type { RhythmMessage } from '../lib/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../lib/rhythm-world-codec';
@@ -37,7 +38,7 @@ import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { WorldTicketService } from './world-ticket.service';
 import { WorldConfigService } from './world-config.service';
 import { forgetWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
-import { MpEventLogService } from './mp-event-log.service';
+import { MpEventLogService, type JoinUnanswered } from './mp-event-log.service';
 import { payloadBytes } from '../../../shared/lib/net/mp-event-log';
 import { ReceiveBudgets } from '../../../shared/lib/net/receive-budget';
 import { TurnCredentialsService } from './turn-credentials.service';
@@ -136,6 +137,16 @@ export type WorldSessionState =
 /** Which room a chat line or an emote arrived by (doc 50 §7a.4). */
 export type ArrivedVia = 'world' | 'party';
 
+/** How a join the player started is looked after (`PartySessionService.joinParty`). */
+export interface JoinPartyOptions {
+    /**
+     * Open the join again by itself, once, if it gets stuck in a way that
+     * can be transient (`retryStuckJoin`). The party dialog asks for it; the
+     * rejoin window does not, since it holds its own room and has Try again.
+     */
+    retryOnce?: boolean;
+}
+
 const WORLD_REFUSALS: readonly WorldCloseReason[] = ['auth', 'full', 'closed', 'version', 'banned'];
 const isRefusal = (reason: WorldCloseReason): reason is WorldRefuseReason =>
     WORLD_REFUSALS.includes(reason);
@@ -228,7 +239,10 @@ import { MISSION_PLAN_ANSWERS } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene-barrier';
 import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-barrier';
 import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
-import { channelSend, type PartyChannel } from './party-channel';
+import { channelSend, classifySendFailure, settledPartySend, type PartyChannel } from './party-channel';
+import { PresencePacer, peersWithRoom } from '../lib/presence-pacer';
+import { mplog, sid } from '../lib/mp-debug';
+import { sendBacklogBytes } from '../lib/observed-peer-connection';
 
 /**
  * What a starter's mission-plan request gathered (`collectMissionOffers`):
@@ -740,8 +754,14 @@ export class PartySessionService {
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
+    /** Presence on change, the latest record at most once per `partyPresenceMinGapMs`. */
+    private readonly presencePacer = new PresencePacer(BALANCE.partyPresenceMinGapMs, () => this.broadcastPresence());
+    /** Presence sends withheld from a backed-up peer (`partyPresenceBacklogBytes`), this session. */
+    private presenceSkips = 0;
     private sendRttProbeAction?: (payload: RttProbePayload, to: string) => void;
     private sendRttReplyAction?: (payload: RttProbePayload, to: string) => void;
+    /** The party's report tag to one teammate (`diagTag`, `party-report-tag.ts`). */
+    private sendDiagTagAction?: (to: string) => void;
     private sendRunStartAction?: (payload: RunStartPayload) => void;
     private heartbeat?: ReturnType<typeof setInterval>;
     /** The ping tick (`BALANCE.partyPingProbeMs`): one probe per connected peer. */
@@ -751,8 +771,16 @@ export class PartySessionService {
     private readonly pendingRtt = new Map<string, { id: number; sentAt: number }>();
     /** When we last echoed each peer — a peer cannot make us reply faster than this. */
     private readonly lastRttReply = new Map<string, number>();
-    /** Recent app-level round trips per peer, oldest first (`connectionDiagnostics`). */
+    /** Recent round trips per peer, as the player sees them (`recordRtt`), oldest first (`connectionDiagnostics`). */
     private readonly rttSamples = new Map<string, number[]>();
+    /**
+     * The last round trip through Trystero's ordered channel (`rttProbe`),
+     * per peer: what the game ping read before the probe channel, kept for
+     * the diagnostics because its gap to the probe IS the queue.
+     */
+    private readonly queuedRtt = new Map<string, number>();
+    /** When each peer's probe channel last answered (`peer-link-upkeep.ts`). */
+    private readonly probeAnsweredAt = new Map<string, number>();
     /** When the current room was opened, and by which path (`connectionDiagnostics`). */
     private joinedAt: number | null = null;
     private joinedBy: 'create' | 'join' | null = null;
@@ -802,8 +830,10 @@ export class PartySessionService {
 
     constructor() {
         const destroyRef = inject(DestroyRef);
+        this.eventLog.onJoinStuck = why => this.retryStuckJoin(why);
         destroyRef.onDestroy(() => {
             this.roomEpoch += 1;
+            this.eventLog.onJoinStuck = undefined;
             this.eventLog.endAttempt();
         });
         // The name and rank badge are identity too, and the profile that
@@ -900,6 +930,13 @@ export class PartySessionService {
      * party ends, so Play Together can offer the diagnostics of one that failed.
      */
     readonly connectionAttemptsRecorded = computed(() => this.eventLog.attemptsRecorded());
+    /**
+     * A join that has had nobody answer for `BALANCE.partyJoinNoPeerMs`, and
+     * why (`JoinUnanswered`): the join notice says what to do instead of
+     * waiting for ever (PMD-ONLINE-Y). Null while waiting, once a peer
+     * arrived, and off a join.
+     */
+    readonly joinUnanswered = computed(() => this.eventLog.joinUnanswered());
     readonly peers = computed(() => [...this._peers().values()]);
     /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
     readonly departedPeers = computed(() =>
@@ -1178,12 +1215,44 @@ export class PartySessionService {
     /** Chat said before anyone was reachable — see `sendChat`. */
     private pendingChat: { payload: ChatPayload; at: number }[] = [];
 
-    async createParty(): Promise<string | null> {
+    async createParty(options: JoinPartyOptions = {}): Promise<string | null> {
         const code = generateShareCode();
-        return (await this.joinParty(code, 'create')) ? code : null;
+        return (await this.joinParty(code, 'create', options)) ? code : null;
     }
 
-    async joinParty(code: string, joinedBy: 'create' | 'join' = 'join'): Promise<boolean> {
+    /**
+     * The join the player started and is watching, armed for ONE automatic
+     * retry (`JoinPartyOptions.retryOnce`); null once spent, or for a join
+     * nobody asked to retry (the rejoin window has its own).
+     */
+    private joinRetry: { code: string; joinedBy: 'create' | 'join' } | null = null;
+
+    /**
+     * The event log says the join is stuck (`MpEventLogService.onJoinStuck`):
+     * no relay socket open at the no-peer check (`no-relay`), or a teammate
+     * answered and no path connected (`no-route`, the `pairing` failure).
+     * Both can be transient: a relay that timed out its announce, a TURN
+     * set that had not arrived when the offers were built. So the join is
+     * opened afresh once (new offers, a new TURN fetch, the announce
+     * schedule from its quick start), after the callback that reported it
+     * has returned. A second failure is the player's: the dialog's Retry.
+     */
+    private retryStuckJoin(why: JoinUnanswered): void {
+        const retry = this.joinRetry;
+        if (!retry || this.shareCode() !== retry.code || this.hasLivePeers()) return;
+        this.joinRetry = null;
+        const epoch = this.roomEpoch;
+        this.eventLog.system('party', 'join-retry', { detail: why });
+        queueMicrotask(() => {
+            if (this.roomEpoch !== epoch || this.shareCode() !== retry.code || this.hasLivePeers()) return;
+            void this.joinParty(retry.code, retry.joinedBy);
+        });
+    }
+
+    async joinParty(code: string, joinedBy: 'create' | 'join' = 'join', options: JoinPartyOptions = {}): Promise<boolean> {
+        // Armed before anything awaits: a retry opened from it passes no
+        // options, so it disarms itself, and so does any other join.
+        this.joinRetry = options.retryOnce ? { code, joinedBy } : null;
         // Carried across our own leave→join: `leaveParty` forgets the party
         // (that is how a proven-dead code stops being retried), but a REJOIN
         // of the SAME party still wants the tile it left from.
@@ -1217,9 +1286,17 @@ export class PartySessionService {
         // candidates, and an answerer that checks no pair until its own
         // wait is over (`boundIceGathering`, see `trickleIce` below).
         const watched = this.eventLog.peerConnectionClass();
-        const observed = watched && boundIceGathering(watched, {
+        // Outermost, the link's own upkeep: a ping that skips the game's
+        // queue and one ICE restart for a relayed link (`upkeepPeerLinks`).
+        const bounded = watched && boundIceGathering(watched, {
             capMs: BALANCE.partyIceGatherCapMs,
+            extendedCapMs: BALANCE.partyIceGatherExtendedCapMs,
             backstopMs: BALANCE.partyIceGatherBackstopMs,
+        });
+        const observed = bounded && upkeepPeerLinks(bounded, {
+            restartAfterMs: BALANCE.partyIceRestartAfterMs,
+            restartTimeoutMs: BALANCE.partyIceRestartTimeoutMs,
+            sink: this.eventLog.linkUpkeepSink,
         });
         const testIce = this.testIceServers;
         const config: JoinRoomConfig = {
@@ -1282,18 +1359,56 @@ export class PartySessionService {
         // It is never inferred: a channel that does not declare it is
         // `never`, and nothing can be sent on it.
         const makeAction = <Out = never, In extends DataPayload = DataPayload>(name: string): PartyChannel<Out, In> =>
-            this.admittedOnly<Out, In>(room.makeAction<In>(name), name);
+            this.admittedOnly<Out, In>(room, room.makeAction<In>(name), name);
 
         const presence = makeAction<PresencePayload>('presence');
         const rttProbe = makeAction<RttProbePayload>('rttProbe');
         const rttReply = makeAction<RttProbePayload>('rttReply');
         const runStart = makeAction<RunStartPayload>('runStart');
-        this.sendPresenceAction = payload => void presence.send(payload);
+        // Presence is replaceable: a peer whose channel is already backed up
+        // is skipped (the pacer sends the latest record again after the
+        // gap), so it never queues in front of an intent or a snapshot.
+        this.sendPresenceAction = payload => {
+            let connections: Record<string, unknown> | null = null;
+            try {
+                connections = room.getPeers();
+            } catch {
+                connections = null;
+            }
+            const admitted = connections
+                ? Object.fromEntries(Object.entries(connections).filter(([id]) => !this.refusedPeers.has(id)))
+                : null;
+            const route = admitted
+                ? peersWithRoom(admitted, sendBacklogBytes, BALANCE.partyPresenceBacklogBytes)
+                : null;
+            if (!route || route.skipped.length === 0) {
+                void presence.send(payload);
+                return;
+            }
+            this.presenceSkips += route.skipped.length;
+            mplog('presence', `held back from ${route.skipped.map(sid).join(',')}: send backlog over ${BALANCE.partyPresenceBacklogBytes} bytes`);
+            this.presencePacer.retry();
+            for (const target of route.clear) void presence.send(payload, { target });
+        };
         this.sendRttProbeAction = (payload, to) =>
             void rttProbe.send(payload, { target: to });
         this.sendRttReplyAction = (payload, to) =>
             void rttReply.send(payload, { target: to });
         this.sendRunStartAction = payload => void runStart.send(payload);
+
+        // The party's report tag (owner 2026-12-02): sent once to each
+        // teammate as it is admitted, by whoever holds one, so two players'
+        // reports of this party can be matched. Never periodic.
+        const diagTag = makeAction<{ t: string }>('diagTag');
+        this.sendDiagTagAction = to => {
+            const tag = this.eventLog.reportTag();
+            if (tag !== null) void diagTag.send({ t: tag }, { target: to });
+        };
+        diagTag.onMessage = payload => {
+            if (!isCurrentRoom()) return;
+            const tag = parseDiagTag(payload);
+            if (tag !== null) this.eventLog.hearReportTag(tag);
+        };
 
         // The party cap (`MAX_PEERS`): a settled member at capacity tells the
         // one arriving, and the arrival leaves. Honoured only while WE are
@@ -1353,15 +1468,13 @@ export class PartySessionService {
             const pending = this.pendingRtt.get(context.peerId);
             if (!pending || pending.id !== payload.id) return;
             this.pendingRtt.delete(context.peerId);
-            const metric = this._peerConnections().get(context.peerId);
-            if (!metric?.connected) return;
             const rttMs = Math.max(0, Math.round(Date.now() - pending.sentAt));
-            const samples = [...(this.rttSamples.get(context.peerId) ?? []), rttMs];
-            this.rttSamples.set(context.peerId, samples.slice(-RTT_SAMPLES_KEPT));
-            const next = new Map(this._peerConnections());
-            next.set(context.peerId, { ...metric, rttMs, measuredAt: Date.now() });
-            this._peerConnections.set(next);
-            this.eventLog.rtt('party', context.peerId, rttMs);
+            this.queuedRtt.set(context.peerId, rttMs);
+            // The probe channel is the game ping wherever it answers; this
+            // one stands in only for a link without it.
+            const probedAt = this.probeAnsweredAt.get(context.peerId);
+            if (probedAt !== undefined && Date.now() - probedAt < BALANCE.partyPingStaleMs) return;
+            this.recordRtt(context.peerId, rttMs);
         };
 
         runStart.onMessage = payload => {
@@ -1715,6 +1828,7 @@ export class PartySessionService {
             this.peerConnectionRevision.update(value => value + 1);
             this.markPeerConnected(peerId);
             this.probePeer(peerId);
+            this.sendDiagTagAction?.(peerId);
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
@@ -1800,8 +1914,10 @@ export class PartySessionService {
             this.rttTimer = undefined;
         }
         this.sendPresenceAction = undefined;
+        this.presencePacer.stop();
         this.sendRttProbeAction = undefined;
         this.sendRttReplyAction = undefined;
+        this.sendDiagTagAction = undefined;
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
         this.sendEventAction = undefined;
@@ -1844,6 +1960,8 @@ export class PartySessionService {
         this.pendingRtt.clear();
         this.lastRttReply.clear();
         this.rttSamples.clear();
+        this.queuedRtt.clear();
+        this.probeAnsweredAt.clear();
         this.joinedAt = null;
         this.joinedBy = null;
         this._shareCode.set(null);
@@ -1890,6 +2008,8 @@ export class PartySessionService {
         this.pendingRtt.delete(peerId);
         this.lastRttReply.delete(peerId);
         this.rttSamples.delete(peerId);
+        this.queuedRtt.delete(peerId);
+        this.probeAnsweredAt.delete(peerId);
         const connections = new Map(this._peerConnections());
         const metric = connections.get(peerId);
         connections.set(peerId, {
@@ -1958,7 +2078,11 @@ export class PartySessionService {
      * The log keeps the channel name and the payload's size, never the
      * payload.
      */
-    private admittedOnly<Out, In extends DataPayload>(action: MessageAction<In>, name: string): PartyChannel<Out, In> {
+    private admittedOnly<Out, In extends DataPayload>(
+        room: Room,
+        action: MessageAction<In>,
+        name: string,
+    ): PartyChannel<Out, In> {
         const refused = this.refusedPeers;
         const budgets = this.receiveBudgets;
         const log = this.eventLog;
@@ -1969,7 +2093,12 @@ export class PartySessionService {
             log.system('party', kind, { peer: peerId, detail });
             if (admitted) this.forgetPeer(peerId);
         };
-        const send = channelSend<Out, In>(action, (payload, target) => log.send('party', name, payload, target));
+        const send = settledPartySend<Out, In>(action, {
+            beforeSend: (payload, target) => log.send('party', name, payload, target),
+            // A fake transport in a spec need not have `getPeers`.
+            peers: () => (typeof room.getPeers === 'function' ? Object.keys(room.getPeers()) : null),
+            onPeerFailure: (peerId, error) => this.peerSendFailed(room, name, peerId, error),
+        });
         return new Proxy(action as unknown as PartyChannel<Out, In>, {
             get(target, key, receiver) {
                 return key === 'send' ? send : Reflect.get(target, key, receiver);
@@ -1997,6 +2126,62 @@ export class PartySessionService {
                 return Reflect.set(target, key, gated);
             },
         });
+    }
+
+    /**
+     * One peer's party send failed (`settledPartySend`). Nothing here throws
+     * back into the caller, which fired and forgot.
+     *
+     * A STALLED peer (PMD-ONLINE-1K: its buffer never drained, so nothing we
+     * send reaches it while its link reads as up) is let go the way a lost
+     * link is: its connection is closed and Trystero's own close runs, which
+     * is `room.onPeerLeave` and so `forgetPeer` and the event log's link drop.
+     * The party plays on without it, its row reads as disconnected, and the
+     * pair can find each other again over signaling, as after any drop. One
+     * stalled peer costs the others nothing: their sends settled on their own.
+     *
+     * A peer that already went (`gone`) is Trystero's to clean up, and a
+     * refused transfer is logged; neither is an error. Anything else is a
+     * fault in what we sent and is reported as one.
+     */
+    private peerSendFailed(room: Room, channel: string, peerId: string | null, error: unknown): void {
+        const failure = classifySendFailure(error);
+        if (failure === 'gone') return;
+        if (failure === 'error') {
+            this.crashReports.reportRejection(`party/send/${channel}`)(error);
+            return;
+        }
+        if (failure === 'refused' || peerId === null) {
+            this.eventLog.system('party', 'send-fail', { ...(peerId ? { peer: peerId } : {}), detail: `${channel} ${failure}` });
+            return;
+        }
+        if (this.room === room) this.dropStalledPeer(room, peerId, channel);
+    }
+
+    /**
+     * Close a stalled peer's connection so Trystero runs its own leave for it.
+     * `RTCPeerConnection.close()` fires no state change by itself, so one is
+     * dispatched: Trystero's handler reads `connectionState === 'closed'` and
+     * exits the peer (`room.onPeerLeave`). If the peer is somehow still
+     * listed after that, the session's own leave runs for it directly, so the
+     * party is never left waiting on a peer nothing reaches.
+     */
+    private dropStalledPeer(room: Room, peerId: string, channel: string): void {
+        const connection = (typeof room.getPeers === 'function' ? room.getPeers() : {})[peerId] as
+            | (Partial<Pick<RTCPeerConnection, 'close' | 'dispatchEvent'>>)
+            | undefined;
+        // Already gone: an earlier send's stall, or Trystero, let it go.
+        if (!connection) return;
+        this.eventLog.noteSendStall(peerId, channel);
+        try {
+            connection.close?.();
+            connection.dispatchEvent?.(new Event('connectionstatechange'));
+        }
+        catch {
+            // A connection that will not close is dropped below all the same.
+        }
+        if (this.room !== room || !(peerId in room.getPeers())) return;
+        room.onPeerLeave?.(peerId);
     }
 
     /**
@@ -2494,9 +2679,13 @@ export class PartySessionService {
         if (this.localStatus.location === 'dungeon' && next.location !== 'dungeon') {
             this.applyTownVitals(next);
         }
+        // The scenes push every tick; only a CHANGE is news, and the pacer
+        // sends the latest change at most once per gap. The heartbeat keeps
+        // an unchanged record alive.
+        if (samePresence(this.localStatus, next)) return;
         this.localStatus = next;
         this.localPresenceRevision.update(value => value + 1);
-        this.broadcastPresence();
+        this.presencePacer.request();
         // After the record, so arriving in a room announces where we now are
         // rather than the last record from wherever we came from.
         this.syncWorldRoom();
@@ -2964,8 +3153,14 @@ export class PartySessionService {
     }
 
     private broadcastPresence(): void {
+        this.presencePacer.noteSent();
         this.sendPresenceAction?.(this.localStatus);
         this.sendWorldPresence();
+    }
+
+    /** Presence sends withheld from a backed-up peer this session (the connection report). */
+    presenceSendsHeldBack(): number {
+        return this.presenceSkips;
     }
 
     /**
@@ -3061,6 +3256,8 @@ export class PartySessionService {
                 peerId,
                 ...link,
                 pingRttMs: metric?.rttMs ?? null,
+                queuedPingRttMs: this.queuedRtt.get(peerId) ?? null,
+                pingPath: this.probeAnsweredAt.has(peerId) ? 'probe' : this.queuedRtt.has(peerId) ? 'channel' : null,
                 pingSpread: pingSpread(this.rttSamples.get(peerId) ?? []),
                 connectedAfterJoinMs:
                     metric?.connected && joinedAt !== null
@@ -3114,12 +3311,43 @@ export class PartySessionService {
         );
     }
 
-    /** One targeted request; the echoed id is timed locally as a full RTT. */
+    /**
+     * One targeted request; the echoed id is timed locally as a full RTT.
+     * Beside it, one probe on the link's own probe channel
+     * (`peer-link-upkeep.ts`), which no bulk send queues in front of: when
+     * it answers, it is the game ping, and the `rttProbe` echo is kept as
+     * the queued figure (ticket 5337 follow-up: a 44 ms ICE round trip read
+     * as a 385 ms ping, because the ping waited behind snapshots).
+     */
     private probePeer(peerId: string): void {
         if (!this.sendRttProbeAction) return;
         const probe = { id: ++this.rttProbeId };
         this.pendingRtt.set(peerId, { id: probe.id, sentAt: Date.now() });
         this.sendRttProbeAction(probe, peerId);
+        const room = this.room;
+        let connection: unknown;
+        try {
+            connection = room?.getPeers()[peerId];
+        } catch {
+            return;
+        }
+        void probeRoundTrip(connection, BALANCE.partyPingProbeMs).then(ms => {
+            if (ms === null || this.room !== room) return;
+            this.probeAnsweredAt.set(peerId, Date.now());
+            this.recordRtt(peerId, ms);
+        });
+    }
+
+    /** A round trip the player sees as the game ping: the probe's, or the queued one where there is no probe. */
+    private recordRtt(peerId: string, rttMs: number): void {
+        const metric = this._peerConnections().get(peerId);
+        if (!metric?.connected) return;
+        const samples = [...(this.rttSamples.get(peerId) ?? []), rttMs];
+        this.rttSamples.set(peerId, samples.slice(-RTT_SAMPLES_KEPT));
+        const next = new Map(this._peerConnections());
+        next.set(peerId, { ...metric, rttMs, measuredAt: Date.now() });
+        this._peerConnections.set(next);
+        this.eventLog.rtt('party', peerId, rttMs);
     }
 
     /**
@@ -3183,4 +3411,17 @@ export class PartySessionService {
             /* identity stays default */
         }
     }
+}
+
+/** Two presence records that would read the same on every screen. */
+function samePresence(a: PresencePayload, b: PresencePayload): boolean {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const key of keys) {
+        const left = (a as unknown as Record<string, unknown>)[key];
+        const right = (b as unknown as Record<string, unknown>)[key];
+        if (left === right) continue;
+        if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
+        if (JSON.stringify(left) !== JSON.stringify(right)) return false;
+    }
+    return true;
 }

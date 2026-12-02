@@ -6,7 +6,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
-import { QUIZ_CONFIG } from './game-config';
 import { MusicService } from '../../../../core/services/music/music.service';
 import { QUIZ_BGM } from '../../../../shared/config/music-registry';
 import { StoryTextDialogComponent } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -17,13 +16,31 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
+import { StarterChoiceDialogComponent } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
+import type { StarterChoiceData, StarterChoiceResult } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
 
 import { quizExit } from './quiz-return';
-import { quizRevealLines } from './quiz-reveal';
+import { quizNatureLines, quizStarterLines } from './quiz-reveal';
 import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
-import { shuffleInPlace } from '../../../../shared/lib/util/rng';
+import {
+    QUIZ_LENGTHS,
+    QUIZ_NATURES,
+    QUIZ_SCORING,
+    addAnswerPoints,
+    leadingNature,
+    emptyNatureScores,
+    forgetQuizLength,
+    isQuizStarterFor,
+    pickQuizQuestions,
+    quizStarterPair,
+    quizResumeStorage,
+    rememberQuizLength,
+    resumedQuizLength,
+} from './quiz-sitting';
+import type { QuizLength } from './quiz-sitting';
+import type { OnboardingOwed } from '../../../../shared/lib/save-repair/onboarding-owed';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 
@@ -41,6 +58,8 @@ export class PersonalityQuizScene extends BaseScene {
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
     private natureScores: Record<string, number> = {};
+    /** The pool's question ids, read once per sitting from the i18n pack. */
+    private questionIds: string[] = [];
     /** Who opened the quiz, and where they want the player put back. */
     private returnTo: QuizReturn | null = null;
 
@@ -62,9 +81,9 @@ export class PersonalityQuizScene extends BaseScene {
         }
 
         // Initialize scores for all possible natures
-        this.natureScores = Object.fromEntries(
-            Object.keys(QUIZ_CONFIG.nature_to_pokemon).map(nature => [nature, 0]),
-        );
+        this.natureScores = emptyNatureScores();
+        this.selectedQuestionIds = [];
+        this.currentQuestionIndex = 0;
 
         // Get all available questions
         const questions = this.trans.instant('personality_quiz.questions');
@@ -72,19 +91,58 @@ export class PersonalityQuizScene extends BaseScene {
             this.logger.error('Questions translations not found');
             return;
         }
+        this.questionIds = Object.keys(questions);
 
-        // Select random questions based on mode
-        const questionIds = Object.keys(questions);
-        const questionCount = QUIZ_CONFIG.modes.normal.questionCount;
-        this.selectedQuestionIds = this.getRandomQuestions(questionIds, questionCount);
-        this.currentQuestionIndex = 0;
+        // The first run past its result: a reload on the reveal or the
+        // partner pick, or a save the old order left with no Partner, picks
+        // up there rather than asking the quiz again (`onboarding-owed.ts`).
+        if (!this.returnTo) {
+            let owed: OnboardingOwed | null = null;
+            try {
+                owed = await this.saveService.onboardingOwed();
+            } catch (error) {
+                this.logger.error('Could not read what the first run still owes', error);
+            }
+            if (owed) {
+                await this.resumeOnboarding(owed);
+                return;
+            }
+        }
 
-        this.updateMenuOptions();
+        // A reload in the middle of the first-run quiz comes back at the
+        // length the player picked; anything else asks (`quiz-sitting.ts`).
+        const resumed = this.returnTo ? null : resumedQuizLength(quizResumeStorage());
+        if (resumed) {
+            this.startSitting(resumed);
+            return;
+        }
+        this.askLength();
     }
 
-    private getRandomQuestions(questions: string[], count: number): string[] {
-        const shuffled = shuffleInPlace([...questions], Math.random);
-        return shuffled.slice(0, Math.min(count, shuffled.length));
+    /**
+     * Standard or Long, before the first question (owner 2026-12-02), in the
+     * same answer menu the questions use: keyboard, pad and touch reach it,
+     * and its first row, Standard, holds the cursor when it opens.
+     */
+    private askLength(): void {
+        const prompt = this.trans.instant('personality_quiz.modes.prompt');
+        const options: MenuOption[] = QUIZ_LENGTHS.map(length => ({
+            label: this.trans.instant(`personality_quiz.modes.${length}`),
+            description: `${prompt} ${this.trans.instant(`personality_quiz.modes.${length}_line`)}`,
+            action: () => {
+                this.uiSfx.play('menuClick', { volume: UI_SFX_VOLUME.menuNav }, this);
+                this.startSitting(length);
+            },
+        }));
+        // `openMenu` puts the cursor on row 0, which is the default length.
+        this.menuController.openMenu(options);
+    }
+
+    private startSitting(length: QuizLength): void {
+        if (!this.returnTo) rememberQuizLength(quizResumeStorage(), length);
+        this.selectedQuestionIds = pickQuizQuestions(this.questionIds, length);
+        this.currentQuestionIndex = 0;
+        this.updateMenuOptions();
     }
 
     private updateMenuOptions() {
@@ -95,8 +153,7 @@ export class PersonalityQuizScene extends BaseScene {
 
         const currentQuestionId = this.selectedQuestionIds[this.currentQuestionIndex];
         const question = this.trans.instant(`personality_quiz.questions.${currentQuestionId}`);
-        // @ts-expect-error - scoring is dynamically accessed
-        const questionScores = QUIZ_CONFIG.scoring[currentQuestionId];
+        const questionScores = QUIZ_SCORING[currentQuestionId];
 
         if (!question || !questionScores) {
             this.logger.error(`Question or scores not found for ${currentQuestionId}`);
@@ -119,12 +176,10 @@ export class PersonalityQuizScene extends BaseScene {
     private async handleAnswer(
         questionId: string,
         optionId: string,
-        scores: Record<string, number>,
+        scores: Readonly<Record<string, number>>,
     ) {
         // Update nature scores
-        Object.entries(scores).forEach(([nature, points]) => {
-            this.natureScores[nature] = (this.natureScores[nature] || 0) + points;
-        });
+        addAnswerPoints(this.natureScores, scores);
 
         await this.databaseService.saveQuizAnswer(questionId, parseInt(optionId));
 
@@ -142,67 +197,133 @@ export class PersonalityQuizScene extends BaseScene {
     }
 
     private async processQuizResults() {
-        const [dominantNature, highestScore] = Object.entries(this.natureScores).reduce(
-            ([prevNature, prevScore], [nature, score]) =>
-                score > prevScore ? [nature, score] : [prevNature, prevScore],
-            ['', 0],
-        );
+        // The sitting is answered: a reload from here on is past the quiz.
+        forgetQuizLength(quizResumeStorage());
+        // A tie (an all-zero sitting is one, of all sixteen) goes to one of
+        // the leaders at random, never to the nature listed first
+        // (`quiz-sitting.ts`). Only an empty score sheet leaves no leader.
+        const leading = leadingNature(this.natureScores);
+        const dominantNature = leading.nature || QUIZ_NATURES[0];
+        const pair = quizStarterPair(dominantNature);
+        if (!pair) {
+            this.logger.error(`No starters for nature ${dominantNature}`);
+            return;
+        }
 
-        this.logger.debug(`Dominant nature: ${dominantNature} with score ${highestScore}`);
+        this.logger.debug(`Dominant nature: ${dominantNature} with score ${leading.score}`);
+        this.logger.debug(`Matched Pokémon: ${pair.join(', ')}`);
 
-        // Get matched Pokémon for the nature
-        // @ts-expect-error - nature_to_pokemon is dynamically accessed
-        const matchedPokemon = QUIZ_CONFIG.nature_to_pokemon[dominantNature];
-        this.logger.debug(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
+        await this.databaseService.saveQuizAnswer('result', QUIZ_NATURES.indexOf(dominantNature));
 
-        await this.databaseService.saveQuizAnswer(
-            'result',
-            Object.keys(QUIZ_CONFIG.nature_to_pokemon).indexOf(dominantNature),
-        );
+        // The starter the player chooses becomes the starter/leader (doc 09
+        // §4); retakes add a starter without resetting quizCompletedAt. A save
+        // that finished a quiz but never got its Partner is still on its
+        // first run: asked BEFORE this quiz's starter joins, which `cast()`
+        // would otherwise adopt as the Partner.
+        const quizDone = await this.saveService.isQuizCompleted();
+        const owed = await this.saveService.onboardingOwed();
+        const firstQuiz = !quizDone || owed !== null;
+        // A save with no starter yet records the verdict BEFORE the choice, so
+        // a reload on the choice is a save owing its starter and Play brings
+        // it back here (`resumeOnboarding`). A tent retake writes nothing
+        // until the choice is made: a reload there is back in town.
+        if (!quizDone || owed === 'starter') await this.saveService.recordQuizVerdict(dominantNature);
 
-        // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
-        // retakes add a starter without resetting quizCompletedAt
-        const firstQuiz = !(await this.saveService.isQuizCompleted());
-        const starter = await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
+        // The nature first, then which of its two Pokémon the player is.
+        await this.revealNature(dominantNature);
+        const chosen = await this.chooseStarter(dominantNature);
+        const starter = await this.saveService.completeQuiz(dominantNature, chosen);
         // File the starter with the Guild Register (doc 28 §1). Never awaited
         // into the reveal: the register is a networked door, and the quiz must
         // finish at exactly the same pace offline as online. Offline the call
         // queues and the seal lands on a later hub entry.
         void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
 
-        // The reveal: who the quiz made you — BEFORE the partner pick, so
-        // the player knows who they're choosing a partner FOR.
-        await this.revealStarter(dominantNature, matchedPokemon[0]);
+        // Who the player now is — BEFORE the partner pick, so they know who
+        // they're choosing a partner FOR.
+        await this.revealStarter(chosen);
 
-        // First quiz only (doc 13 §2): pick the Partner — the second half of
-        // the starter pair. Tent retakes skip this; the bond is already made.
+        // First quiz only (doc 13 §2): pick the Partner, never the species
+        // just chosen. Tent retakes skip this; the bond is already made.
         if (firstQuiz) {
-            await this.choosePartner(matchedPokemon[0]);
+            await this.choosePartner(chosen);
         }
 
         await this.changeScene();
     }
 
     /**
-     * The quiz verdict, with the starter's own portrait doing the talking,
-     * and the line that says the tent can be revisited (`quiz-reveal.ts`).
+     * Back to the step a reload interrupted: the starter choice the stamped
+     * verdict never got an answer to, then the reveal and the partner pick,
+     * then on as the first run goes. Nothing else in the save is touched.
      */
-    private async revealStarter(nature: string, species: string): Promise<void> {
-        const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
-        const natureLabel = this.trans.instant(`natures.${nature}`) || nature;
-        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-            StoryTextDialogComponent,
-            {
-                data: {
-                    lines: quizRevealLines((key, params) => this.trans.instant(key, params), {
-                        natureLabel,
-                        species,
-                        dexNo,
-                    }),
-                },
-                disableClose: true,
-            },
+    private async resumeOnboarding(owed: OnboardingOwed): Promise<void> {
+        forgetQuizLength(quizResumeStorage());
+        const saved = (await this.saveService.getProfile()).quizNature;
+        const nature = saved && quizStarterPair(saved) ? saved : null;
+        let starter = (await this.saveService.getRoster())[0];
+        if (owed === 'starter') {
+            // No verdict to choose from: the quiz is asked again, and its
+            // result picks the Partner too (`firstQuiz`).
+            if (!nature) {
+                this.askLength();
+                return;
+            }
+            await this.revealNature(nature);
+            const chosen = await this.chooseStarter(nature);
+            starter = await this.saveService.completeQuiz(nature, chosen);
+            void this.guildRegistry.register(starter, 'quiz', { nature });
+            await this.revealStarter(chosen);
+        } else if (nature) {
+            await this.revealNature(nature);
+            await this.revealStarter(starter.species);
+        }
+        await this.choosePartner(starter.species);
+        await this.changeScene();
+    }
+
+    /** The quiz's verdict: the nature, before the player chooses who they are. */
+    private async revealNature(nature: string): Promise<void> {
+        await this.say(quizNatureLines((key, params) => this.trans.instant(key, params), {
+            natureLabel: this.natureLabel(nature),
+        }));
+    }
+
+    /**
+     * Which of the nature's two Pokémon the player is (owner 2026-12-02): both
+     * side by side, then "Start as …?". Always one of the pair; anything else
+     * (a dialog closed by something other than its own Yes) is the first.
+     */
+    private async chooseStarter(nature: string): Promise<string> {
+        const pair = quizStarterPair(nature);
+        if (!pair) throw new Error(`No starters for nature ${nature}`);
+        const ref = this.dialogService.open<StarterChoiceDialogComponent, StarterChoiceData, StarterChoiceResult>(
+            StarterChoiceDialogComponent,
+            { data: { natureLabel: this.natureLabel(nature), pair }, disableClose: true },
         );
+        const chosen = await firstValueFrom(ref.closed);
+        return chosen && isQuizStarterFor(nature, chosen) ? chosen : pair[0];
+    }
+
+    /**
+     * Who the player now is, with the starter's own portrait doing the
+     * talking, and the line that says the tent can be revisited
+     * (`quiz-reveal.ts`).
+     */
+    private async revealStarter(species: string): Promise<void> {
+        const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
+        await this.say(quizStarterLines((key, params) => this.trans.instant(key, params), { species, dexNo }));
+    }
+
+    private natureLabel(nature: string): string {
+        return this.trans.instant(`natures.${nature}`) || nature;
+    }
+
+    private async say(lines: StoryTextData['lines']): Promise<void> {
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+            data: { lines },
+            disableClose: true,
+        });
         await firstValueFrom(ref.closed);
     }
 

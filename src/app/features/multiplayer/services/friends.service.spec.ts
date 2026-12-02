@@ -5,6 +5,7 @@ import { FRIEND_ERROR_CODES, type FriendErrorCode } from '@singularity/pmd-contr
 import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer, type PmdApiMethod } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { FriendsService, worldFriendTarget, type FriendsActionResult } from './friends.service';
+import { FRIENDS } from '../../../shared/config/balance.config';
 
 const card = (userId: number) => ({ userId, teamName: 'Team', alias: 'Brave Pikachu #1234', aliasAvatar: 'Pikachu', leaderSpecies: null, rankTier: 1 });
 const friend = { ...card(2), since: '2026-10-14' };
@@ -297,5 +298,91 @@ describe('FriendsService canonical account API', () => {
         http.expectNone(() => true);
         vi.advanceTimersByTime(2000);
         expect((await succeeded(service.send(2), 'POST', REQUESTS)).code).toBe('success');
+    });
+    describe('the menu badge (pendingCount, refreshIfStale, watch)', () => {
+        /** Let an answered read settle (its `loading` back to false). */
+        async function flush(): Promise<void> {
+            for (let i = 0; i < 20; i++) await Promise.resolve();
+            expect(service.loading()).toBe(false);
+        }
+        it('counts requests waiting on me, and 0 before the first answer and signed out', async () => {
+            expect(service.pendingCount()).toBe(0);
+            requests = { incoming: [request, { ...request, id: 8 }], outgoing: [] };
+            await refreshed();
+            expect(service.pendingCount()).toBe(2);
+            switchAccount(null);
+            expect(service.pendingCount()).toBe(0);
+        });
+
+        it('refreshIfStale asks once inside FRIENDS.badgeMinGapMs, and again after it', async () => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(1_000_000);
+            let done = service.refreshIfStale();
+            answerLists();
+            await done;
+            // Fresh: nothing goes out.
+            vi.setSystemTime(1_000_000 + FRIENDS.badgeMinGapMs - 1);
+            await service.refreshIfStale();
+            http.expectNone({ method: 'GET', url: LIST });
+            vi.setSystemTime(1_000_000 + FRIENDS.badgeMinGapMs);
+            done = service.refreshIfStale();
+            answerLists();
+            await done;
+        });
+
+        it('a new account\'s first ask is never throttled by the last account\'s', async () => {
+            await refreshed();
+            switchAccount(5);
+            const done = service.refreshIfStale();
+            answerLists();
+            await done;
+        });
+
+        it('watch asks now, polls every FRIENDS.badgePollMs while visible, and stops with its last watcher', async () => {
+            vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+            vi.setSystemTime(2_000_000);
+            const first = service.watch();
+            const second = service.watch();
+            answerLists();
+            await flush();
+            // One timer for two watchers: one read per beat.
+            vi.setSystemTime(2_000_000 + FRIENDS.badgePollMs);
+            vi.advanceTimersByTime(FRIENDS.badgePollMs);
+            answerLists();
+            await flush();
+            first();
+            first();
+            vi.setSystemTime(2_000_000 + 2 * FRIENDS.badgePollMs);
+            vi.advanceTimersByTime(FRIENDS.badgePollMs);
+            answerLists();
+            await flush();
+            second();
+            vi.setSystemTime(2_000_000 + 3 * FRIENDS.badgePollMs);
+            vi.advanceTimersByTime(FRIENDS.badgePollMs);
+            http.expectNone({ method: 'GET', url: LIST });
+        });
+
+        it('watch skips a beat while the page is hidden, and asks when it comes back', async () => {
+            vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+            vi.setSystemTime(3_000_000);
+            let state: DocumentVisibilityState = 'hidden';
+            vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+            const stop = service.watch();
+            vi.setSystemTime(3_000_000 + FRIENDS.badgePollMs);
+            vi.advanceTimersByTime(FRIENDS.badgePollMs);
+            http.expectNone({ method: 'GET', url: LIST });
+            state = 'visible';
+            document.dispatchEvent(new Event('visibilitychange'));
+            answerLists();
+            stop();
+            await flush();
+        });
+
+        it('a signed-out watch sends nothing', () => {
+            switchAccount(null);
+            const stop = service.watch();
+            http.expectNone({ method: 'GET', url: LIST });
+            stop();
+        });
     });
 });

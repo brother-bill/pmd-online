@@ -33,6 +33,7 @@ import { EXTERIOR_ID, nextYardPlot, savedSize } from '../../../shared/lib/home-l
 import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import type { YardPlotId } from '../../../shared/config/home/yard-plots.config';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/save-repair/blob-capabilities';
+import { onboardingOwed, type OnboardingOwed } from '../../../shared/lib/save-repair/onboarding-owed';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
     buildRosterSelector,
@@ -937,15 +938,13 @@ export class SaveService {
     }
 
     /**
-     * Quiz completion (doc 09 §4): stamps quizCompletedAt once (retakes never
-     * reset it) and adds the quiz's pick to the roster — the first-ever
-     * starter becomes the team leader.
-     *
-     * The FIRST quiz also stamps the story cast's hero (doc 13 §13): the
-     * roster id survives evolution, so the record does too. Retakes add
-     * starters but never re-anchor the story.
+     * The quiz's verdict on its own: stamps quizCompletedAt once and records
+     * the nature, with no starter yet. The first run writes it BEFORE the
+     * player chooses which of the nature's two Pokémon they are, so a reload
+     * on that choice is a save that owes its starter (`onboarding-owed.ts`)
+     * and Play brings it back to the choice. `completeQuiz` writes it too.
      */
-    async completeQuiz(nature: string, starterSpecies: string): Promise<PmdRosterEntry> {
+    async recordQuizVerdict(nature: string): Promise<void> {
         await this.mutateProfile(current => ({
             patch: {
                 quizCompletedAt: current.quizCompletedAt ?? new Date().toISOString(),
@@ -953,6 +952,19 @@ export class SaveService {
             },
             result: null,
         }));
+    }
+
+    /**
+     * Quiz completion (doc 09 §4): stamps quizCompletedAt once (retakes never
+     * reset it) and adds the starter the player chose to the roster — the first-ever
+     * starter becomes the team leader.
+     *
+     * The FIRST quiz also stamps the story cast's hero (doc 13 §13): the
+     * roster id survives evolution, so the record does too. Retakes add
+     * starters but never re-anchor the story.
+     */
+    async completeQuiz(nature: string, starterSpecies: string): Promise<PmdRosterEntry> {
+        await this.recordQuizVerdict(nature);
         const entry = await this.addToRoster(starterSpecies, BALANCE.starterLevel, { origin: 'quiz' });
         // Re-checked inside the lock rather than against the snapshot above:
         // the roster insert sits between the two, and the anchor is exactly
@@ -982,6 +994,19 @@ export class SaveService {
     async isQuizCompleted(): Promise<boolean> {
         const profile = await this.getProfile();
         return !!profile.quizCompletedAt;
+    }
+
+    /** The starter or the Partner a finished quiz still owes (`onboarding-owed.ts`). */
+    async onboardingOwed(): Promise<OnboardingOwed | null> {
+        const [profile, roster, progress] = await Promise.all([this.getProfile(), this.getRoster(), this.db.getProgress()]);
+        return onboardingOwed({
+            quizCompletedAt: profile.quizCompletedAt,
+            partnerRosterId: profile.partnerRosterId,
+            rosterIds: roster.map(entry => entry.id),
+            clearedCount: progress.clearedIds.length,
+            // `StoryStateService.hasBeat(INTRO_BEAT)`, read raw: core does not import the story feature.
+            storyBegun: profile.story?.beats?.['spine.act1.awakening'] === true,
+        });
     }
 
     // ─── roster ───

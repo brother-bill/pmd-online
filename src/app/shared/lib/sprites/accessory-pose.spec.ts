@@ -9,7 +9,7 @@ import {
     selectAccessories,
     waresAccessories,
 } from '../../config/accessories.config';
-import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
+import { accessoryFrame, DEFAULT_SLOT_SEATS, resolveAccessoryPose } from './accessory-pose';
 import type { AccessoryDefinition, AccessorySlot, OffsetData } from './accessory-pose';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
@@ -23,9 +23,10 @@ describe('accessory poses from PMD offset data', () => {
                 const frame = accessoryFrame(`Walk-Anim_00${row.direction}_00${index}.png`)!;
                 expect(frame.direction).toBe(PMD_DIRECTIONS[row.direction]);
                 const pose = resolveAccessoryPose(hat, frame, walkOffsets)!;
-                expect(pose.x).toBe(offsets.black[0].x);
+                // Back off the snout in profile, as the café's seats; over the head in every facing.
+                expect(pose.x).toBe(offsets.black[0].x + DEFAULT_SLOT_SEATS.hat[frame.direction].x);
                 expect(pose.y).toBe(offsets.black[0].y - 5);
-                expect(pose.layer).toBe([3, 4, 5].includes(row.direction) ? 'behind' : 'front');
+                expect(pose.layer).toBe('front');
             });
         }
     });
@@ -38,8 +39,9 @@ describe('accessory poses from PMD offset data', () => {
             ...hat,
             frameRules: [{ animation: 'Hurt', direction: 'left', frames: [1], placement: { rotation: 45 } }],
         };
+        // Facing left the straw hat steps 2px back off the snout (the café's hat seat).
         expect(resolveAccessoryPose(def, accessoryFrame('Hurt-Anim_006_001.png')!, offsets))
-            .toEqual({ x: 5, y: 3, layer: 'front', rotation: Math.PI / 4 });
+            .toEqual({ x: 7, y: 3, layer: 'front', rotation: Math.PI / 4 });
         expect(resolveAccessoryPose(def, accessoryFrame('Walk-Anim_006_001.png')!, offsets)?.rotation)
             .toBe(-12 * Math.PI / 180);
     });

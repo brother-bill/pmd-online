@@ -97,6 +97,13 @@ export const SAVE_MIGRATION_TIMEOUT_MS = 45_000;
 
 export const MIGRATION_TIMEOUT_CODE = 'MIGRATION_TIMEOUT';
 
+/**
+ * The open went through, but the browser deleted the storage under it on
+ * the way (`save-database-deleted.ts`), so it is not a save to play on. An
+ * open that FAILED of a deletion keeps the browser's own code instead.
+ */
+export const STORAGE_DELETED_CODE = 'STORAGE_DELETED';
+
 /** Codes whose likeliest cause is another tab of the game; the dialog says so. */
 export const OTHER_TAB_CODES: readonly string[] = [LOCK_TIMEOUT_CODE, MIGRATION_TIMEOUT_CODE];
 
@@ -127,6 +134,12 @@ export class SaveDatabaseOpenError extends Error {
          * dialog then sends the player to the browser instead.
          */
         readonly storageFailed = false,
+        /**
+         * True when the browser deleted the save while it was opening (the
+         * player cleared the site's data, `save-database-deleted.ts`). A
+         * reload opens a fresh save, and the dialog says so.
+         */
+        readonly storageDeleted = false,
     ) {
         super(`Save database failed to open: ${code}${collection ? ` in ${collection}` : ''} — ${detail}`);
         this.name = 'SaveDatabaseOpenError';

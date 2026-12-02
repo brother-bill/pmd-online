@@ -132,6 +132,14 @@ export class DungeonPlayer {
     /** When this returns true a UI layer (ground menu) owns input — gameplay polling pauses. */
     public isUiCaptured?: () => boolean;
     /**
+     * An attack press (Space, Z's tap, pad Ⓐ) facing somebody you can only
+     * talk to (a mission client, a Secret Bazaar keeper): the scene talks to
+     * them and returns true, and the swing never happens. A swing at either
+     * hits nothing, so nothing a player relies on is lost (owner 2026-12-02,
+     * the walk-up prompt).
+     */
+    public talkInstead?: (facing: Direction8) => boolean;
+    /**
      * The HUD toolbar's "Face in place" toggle (doc 69 §3 [E], ticket H7):
      * while it reads true the leader turns instead of walking, exactly as if
      * Z (pad Y) were held. A level, not an edge: releasing a held Z while
@@ -578,7 +586,8 @@ export class DungeonPlayer {
                         !this.rotationLocked &&
                         !this.turnLocked &&
                         !this.isWarping &&
-                        !this.isDisplacing
+                        !this.isDisplacing &&
+                        !this.talkInstead?.(this.currentDirection as Direction8)
                     ) {
                         this.isAttacking = true;
                         this.startAttackAnimation();
@@ -1075,8 +1084,20 @@ export class DungeonPlayer {
         }
     }
 
-    /** Expanding teleport ring at take-off and landing (update-driven). */
+    /**
+     * Expanding teleport ring at take-off and landing (update-driven).
+     *
+     * The frame listener ends with the RING, however the ring goes. A scene
+     * that shuts down inside the ring's 350ms destroys it with the rest of
+     * its display list, but `scene.events` outlives the visit, so the
+     * listener used to stay. On the scene's next run it called `setRadius`
+     * on a destroyed circle, whose geometry is null, and the throw inside
+     * Phaser's frame step stopped the game loop for good: a party guest
+     * following the next runStart froze in the square with the dungeon's
+     * HUD up (e2e `boss-scene-party`, 2026-12-02).
+     */
     private spawnWarpRing(x: number, y: number): void {
+        const events = this.scene.events;
         const ring = this.scene.add
             .circle(x, y, 4)
             .setStrokeStyle(2, 0x80d8ff, 1)
@@ -1087,12 +1108,10 @@ export class DungeonPlayer {
             const t = Math.min(1, elapsed / 350);
             ring.setRadius(4 + (this.TILE_SIZE - 4) * t);
             ring.setAlpha(1 - t);
-            if (t >= 1) {
-                this.scene.events.off('update', step);
-                ring.destroy();
-            }
+            if (t >= 1) ring.destroy();
         };
-        this.scene.events.on('update', step);
+        ring.once(Phaser.GameObjects.Events.DESTROY, () => events.off('update', step));
+        events.on('update', step);
     }
 
     /**

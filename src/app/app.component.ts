@@ -23,6 +23,7 @@ import { UI_SCALE_VARS, computeUiScaleVars } from './shared/config/ui-scale.conf
 import { UiSettingsService } from './core/services/ui-settings/ui-settings.service';
 import { InstallIdService } from './features/multiplayer/services/install-id.service';
 import { PresenceHeartbeatService } from './features/multiplayer/services/presence-heartbeat.service';
+import { StoragePersistenceService } from './core/services/storage-persistence/storage-persistence.service';
 
 @Component({
     imports: [RouterModule, ConnectionBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],
@@ -94,6 +95,9 @@ export class AppComponent {
         // title screen.
         inject(InstallIdService).start();
         inject(PresenceHeartbeatService).start();
+        // Persistent storage, asked once the first save exists (iPhone audit
+        // A2/T5): Safari otherwise deletes a guest's save after 7 days away.
+        inject(StoragePersistenceService).start();
     }
 
     /**

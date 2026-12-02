@@ -11,7 +11,9 @@ import {
 } from '../../../services/party-session.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { FloorSyncService } from '../../../services/floor-sync.service';
-import { MpEventLogService } from '../../../services/mp-event-log.service';
+import { MpEventLogService, type PartyLinkHint } from '../../../services/mp-event-log.service';
+import { IssueSummaryService } from '../../../services/issue-summary.service';
+import type { IssueReportSummary } from '../../../lib/issue-report';
 import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
 import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
 import { ISSUE_REPORT_DIALOG } from '../../../../../core/dialogs/issue-report.dialog';
@@ -107,12 +109,33 @@ class FakeFloorSync {
     roundDiagnostics: () => FloorRoundDiagnostics | null = () => null;
 }
 
-/** The event log's two reads the dialog makes: the report's recent entries and peer aliases. */
+/** The event log's reads the dialog makes: the report's recent entries, peer aliases and the link hint. */
 class FakeEventLog {
     entries: MpLogEntry[] = [];
+    hint: PartyLinkHint = { kinds: [], relayedOverTcp: false };
     snapshot = () => [...this.entries];
     alias = (peerId: string) => `alias:${peerId}`;
+    linkHint = () => this.hint;
 }
+
+/** The anonymised summary's parts the copied report carries (`ConnectionReportHealth`). */
+const HEALTH_SUMMARY = {
+    reportTag: '3fa9c2e1',
+    links: [{
+        room: 'party', peer: 'P1', samples: 6, medianMs: 410, jitterMs: 30, route: 'relayed', relayProtocol: 'tcp',
+        session: { samples: 118, minMs: 40, medianMs: 405, maxMs: 1210 },
+    }],
+    turnClock: { round: 41, waitingOn: 1, waitedMs: 7_000 },
+    attempts: [],
+    health: {
+        rates: [{ room: 'party', kind: 'presence', sendPerS: 0.33, recvPerS: 0.67 }],
+        buffered: [{ peer: 'P1', currentBytes: 0, maxBytes: 70_123 }],
+        drops: { graceful: 0, 'ice-disconnected': 1, 'ice-failed': 0, unbound: 0, stalled: 0 },
+        rejoins: { rejoining: 1, rejoined: 1, empty: 0, offline: 0, full: 0 },
+        rejoinHistory: [{ t: 12_300, state: 'rejoining' }, { t: 15_000, state: 'rejoined' }],
+        degraded: { tripped: ['ping'], active: ['ping'] },
+    },
+} as unknown as IssueReportSummary;
 
 function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
     const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -124,10 +147,7 @@ function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
 }
 
 async function flushCopyTasks(): Promise<void> {
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
 }
 
 /**
@@ -160,6 +180,7 @@ function render(
             { provide: PartySessionService, useValue: session },
             { provide: FloorSyncService, useValue: floorSync },
             { provide: MpEventLogService, useValue: eventLog },
+            { provide: IssueSummaryService, useValue: { summary: vi.fn(async () => HEALTH_SUMMARY) } },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
             { provide: PortraitLoaderService, useValue: portraits },
@@ -490,6 +511,75 @@ describe('party status dialog', () => {
         } finally {
             restoreClipboard();
         }
+    });
+
+    it('carries the link health numbers and the party report tag in the copied report (owner 2026-12-02)', async () => {
+        const session = new FakeSession();
+        const writeText = vi.fn(async (_text: string) => undefined);
+        const restoreClipboard = stubClipboard(writeText);
+        try {
+            const { root } = render(session);
+            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
+            await flushCopyTasks();
+            const copied = writeText.mock.calls[0][0];
+            expect(copied).toContain('Link health (numbers for the developers)');
+            expect(copied).toContain('report tag: 3fa9c2e1');
+            expect(copied).toContain('party P1: ping min 40 / median 405 / max 1210 ms over 118 · relayed tcp');
+            expect(copied).toContain('messages/s, last 30s: presence 0.33↑ 0.67↓');
+            expect(copied).toContain('send buffer: P1 now 0 B, max 70123 B');
+            expect(copied).toContain('link drops: ice-disconnected 1');
+            expect(copied).toContain('rejoin history: +12.3s rejoining, +15.0s rejoined');
+            expect(copied).toContain('turn clock: round 41, waiting on 1, 7.0s waited');
+            expect(copied).toContain('degraded: ping now, ping this session');
+        } finally {
+            restoreClipboard();
+        }
+    });
+
+    describe('the degraded-link hint (owner 2026-12-02)', () => {
+        it('says nothing while every link is fine', () => {
+            const { root } = render(new FakeSession());
+            expect(root.querySelector('.link-hint')).toBeNull();
+        });
+
+        it('names a firewall or VPN for a link relayed over TCP, with Send a report beside it', () => {
+            const eventLog = new FakeEventLog();
+            eventLog.hint = { kinds: ['ping'], relayedOverTcp: true };
+            const { root } = render(new FakeSession(), undefined, undefined, undefined, eventLog);
+            const hint = root.querySelector<HTMLElement>('.link-hint')!;
+            expect(hint.querySelector('[role="status"]')?.textContent).toContain(
+                'Relayed over TCP: a firewall or VPN is slowing this connection.',
+            );
+            const open = vi.spyOn(TestBed.inject(DialogService), 'openDialog').mockReturnValue({} as never);
+            const button = hint.querySelector<HTMLButtonElement>('button.hint-report')!;
+            expect(button.textContent).toContain('Experiencing issues? Send a report');
+            button.click();
+            expect(open).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
+        });
+
+        it('otherwise says what is wrong, in plain words', () => {
+            const words: [PartyLinkHint['kinds'][number], string][] = [
+                ['ping', 'High ping to a teammate'],
+                ['buffer', 'Messages are backing up'],
+                ['rejoins', 'keeps dropping and rejoining'],
+                ['hash', 'fell out of step with the host'],
+            ];
+            for (const [kind, text] of words) {
+                const eventLog = new FakeEventLog();
+                eventLog.hint = { kinds: [kind], relayedOverTcp: false };
+                const { root } = render(new FakeSession(), undefined, undefined, undefined, eventLog);
+                expect(root.querySelector('.link-hint')?.textContent).toContain(text);
+            }
+        });
+
+        it('is not shown outside a party', () => {
+            const session = new FakeSession();
+            session.isActive.set(false);
+            const eventLog = new FakeEventLog();
+            eventLog.hint = { kinds: ['rejoins'], relayedOverTcp: false };
+            const { root } = render(session, undefined, undefined, undefined, eventLog);
+            expect(root.querySelector('.link-hint')).toBeNull();
+        });
     });
 
     it('offers the anonymised issue report beside the connection report, in a party or not', () => {

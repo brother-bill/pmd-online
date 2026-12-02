@@ -9,9 +9,13 @@ import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
  *
  * Playtest: "from outside, the starter home should be a tent themed on the
  * player's starter." So the tier-0 campsite is not one tent but sixteen, one
- * per starter the personality quiz can hand out (`nature_to_pokemon` in the
- * quiz's `game-config.ts` — only the FIRST species of each pair is ever
- * given), and the one standing on the plot is picked by the hero's line.
+ * per species in the first column of the quiz's `nature_to_pokemon`
+ * (`game-config.ts`), which was every starter the quiz gave until the player
+ * chose between both of a nature's pair (owner 2026-12-02). The second column
+ * adds three species no line here holds (Eevee, Skitty and Vulpix): their
+ * heroes get the plain tent and house until they have art of their own
+ * (`STARTER_HOMES_AWAITING_ART`). The one standing on the plot is picked by
+ * the hero's line.
  *
  * Keyed by evolution LINE, not by species, because the hero is the quiz
  * starter's roster entry and that entry evolves: a Charizard hero still
@@ -42,6 +46,33 @@ export const STARTER_HOME_FAMILIES = {
     riolu: ['Riolu', 'Lucario'],
     phanpy: ['Phanpy', 'Donphan'],
 } as const satisfies Record<string, readonly string[]>;
+
+/**
+ * The quiz heroes with no themed tent or house yet (checked against the live
+ * `objects/manifest.json` on 2026-12-02: no `Tent_*` and no `House_Hero_*`
+ * sheet for any of the three). Their heroes stand the plain tent and, from
+ * the deed, the plain house. No placeholder is shipped for them: a line joins
+ * `STARTER_HOME_FAMILIES` (and `HERO_HOUSE_CODES`, `house-registry.ts`) only
+ * once its sheets are on the CDN, the art `awaitedStarterHomeSheets` names.
+ * `starter-home.config.spec.ts` fails a quiz hero that is in neither list.
+ *
+ * When the art lands, each line lists every stage from its base, as the
+ * others do: Eevee and its eight evolutions, Skitty and Delcatty, Vulpix and
+ * Ninetales.
+ */
+export const STARTER_HOMES_AWAITING_ART = ['Eevee', 'Skitty', 'Vulpix'] as const;
+
+/**
+ * The `objects/` sheets a starter line's tent and tier-1 house are drawn
+ * from: exactly the keys `house-registry.ts` builds for a themed line
+ * (`starterTent`, `heroHouse`), so the art the operator makes for a waiting
+ * line is these, in the existing sets' geometry (tent: one 120² frame, drawn
+ * at 80²; house: the 448×336 sheet of 112² cells, rows closed / ajar / open,
+ * four night-flicker columns, a day sheet and its night twin).
+ */
+export function awaitedStarterHomeSheets(species: string): string[] {
+    return [`Tent_${species}.None`, `House_Hero_${species}_V1.None`, `House_Hero_${species}_V1.Night`];
+}
 
 /** One themed tent per starter line, named for the starter itself. */
 export type StarterHomeTheme = keyof typeof STARTER_HOME_FAMILIES;

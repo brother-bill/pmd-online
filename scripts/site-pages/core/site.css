@@ -300,3 +300,88 @@ img {
 .site-play:focus {
     outline-offset: 3px;
 }
+
+/*
+ * A capture from the game (the wiki pages' WIKI_MEDIA): a frame the game
+ * drew, scaled down to the column, so it is smoothed rather than drawn
+ * with hard pixels like the art the site shows at its own size. Its box
+ * comes from the width and height attributes, so nothing shifts while it
+ * loads.
+ */
+.site-capture,
+.site-diagram {
+    margin: 1.5rem 0;
+}
+
+.site-capture img {
+    display: block;
+    width: 100%;
+    image-rendering: auto;
+    border: 1px solid var(--site-rule);
+}
+
+figcaption {
+    margin-top: 0.5rem;
+}
+
+/* The two lines a new player reads first, under the summary. */
+.site-in-short {
+    margin: 1rem 0 1.5rem;
+    padding: 0.75rem 1rem;
+    background: var(--site-panel);
+    color: var(--site-text);
+    border-left: 4px solid var(--site-gold);
+}
+
+.site-in-short p,
+.site-in-short ul {
+    margin: 0.25rem 0;
+}
+
+/* A diagram in words: numbered boxes joined by arrows, wrapping on a narrow screen. */
+.site-diagram ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+
+.site-diagram li {
+    flex: 1 1 10rem;
+    max-width: 16rem;
+    padding: 0.6rem 0.75rem;
+    background: var(--site-panel);
+    color: var(--site-text);
+    border: 1px solid var(--site-rule);
+    counter-increment: step;
+}
+
+.site-diagram li::before {
+    content: counter(step) '. ';
+    color: var(--site-gold);
+    font-weight: 700;
+}
+
+/* The arrow leads each later step, inline, so a box that starts a new row keeps it inside the column. */
+.site-diagram li + li::before {
+    content: '→ ' counter(step) '. ';
+}
+
+.site-diagram li span {
+    display: block;
+    font-size: 0.9rem;
+}
+
+details {
+    margin: 0.5rem 0 1rem;
+}
+
+summary {
+    min-height: 44px;
+    padding: 0.6rem 0;
+    cursor: pointer;
+    color: var(--site-gold);
+}

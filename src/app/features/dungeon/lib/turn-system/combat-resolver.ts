@@ -16,7 +16,7 @@ import {
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
 import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
-import { applyEnemyDamageTuning } from '../../../../shared/config/balance.config';
+import { landedDamage } from './landed-damage';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatEvent, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
@@ -2184,7 +2184,6 @@ export class CombatResolver {
 
         // Exactly one variance draw for this landed strike.
         const rollIndex = randInt(damageResult.damageRolls.length);
-        let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
 
         // The fixed-damage and one-hit-KO families: the number IS the effect
         // (a Super Fang halves, a Fissure knocks out), so no balance layer
@@ -2211,14 +2210,10 @@ export class CombatResolver {
         // Burned attackers deal reduced physical damage (any side) — except
         // Guts holders: its line says a burn does not weaken their physical
         // hits, and pmd-damage already applies their statused x2 boost.
-        if (
-            !flat &&
+        const burnWeakened =
             move?.category === 'Physical' &&
             hasStatus(attacker, 'burn') &&
-            (attacker.stats.ability ?? '').toLowerCase() !== 'guts'
-        ) {
-            rawDamage = Math.max(1, Math.floor(rawDamage * BALANCE.burnPhysicalScalar));
-        }
+            (attacker.stats.ability ?? '').toLowerCase() !== 'guts';
 
         // Enemy tuning layer (balance.config.ts): enemy → player/ally hits
         // only. Sparring (doc 25 §4) makes an opposing peer's mirror read as
@@ -2237,24 +2232,9 @@ export class CombatResolver {
             context.neutralSides !== true && isEnemy(attacker) && attacker.isRemotePeer !== true;
         const targetIsPlayerSide =
             target.isPlayer || target.isAlly || target.isRemotePeer === true;
-        const damage =
-            attackerIsEnemy && targetIsPlayerSide && !flat
-                ? applyEnemyDamageTuning(rawDamage, {
-                      range: move?.range ?? 'front-1',
-                      isBoss: attacker.isBoss,
-                      isRaidBoss: attacker.isRaidBoss,
-                      attackerHpFraction:
-                          attacker.stats.maxHp > 0
-                              ? attacker.stats.hp / attacker.stats.maxHp
-                              : 1,
-                  })
-                : rawDamage;
 
         // Reflect / Light Screen (doc 30 §1.1): the TARGET's own screen
-        // halves the matching category. Applied after the enemy tuning
-        // layer, so a screen halves what would really have landed rather
-        // than a pre-tuning number the player never sees. Floored, with a
-        // 1-damage minimum — halving is a halving, never an immunity.
+        // halves the matching category, after the enemy tuning layer.
         const screenScalar = flat ? 1 : screenScalarFor(target, move?.category);
         // The floor conditions' factor (dungeon moves 2/2: the sports, the
         // terrains) and Me First's boost, on the same landed number. Exactly
@@ -2262,10 +2242,28 @@ export class CombatResolver {
         const floorScalar = flat
             ? 1
             : floorConditionDamageScale(conditions, effectType, moveName, attacker, target) * (use.damageScale ?? 1);
-        const screenedDamage =
-            screenScalar * floorScalar === 1
-                ? damage
-                : Math.max(1, Math.floor(damage * screenScalar * floorScalar));
+
+        // The layers themselves are `landedDamage` (landed-damage.ts), the
+        // arithmetic the wiki's damage calculator runs too.
+        const landed = landedDamage(damageResult.damageRolls[rollIndex], {
+            flat,
+            burnWeakened,
+            enemyTuning: attackerIsEnemy && targetIsPlayerSide
+                ? {
+                      range: move?.range ?? 'front-1',
+                      isBoss: attacker.isBoss,
+                      isRaidBoss: attacker.isRaidBoss,
+                      attackerHpFraction:
+                          attacker.stats.maxHp > 0
+                              ? attacker.stats.hp / attacker.stats.maxHp
+                              : 1,
+                  }
+                : null,
+            screenScalar,
+            floorScalar,
+        });
+        const rawDamage = landed.afterBurn;
+        const screenedDamage = landed.landed;
 
         // Magnet Rise (doc 30 §1.1, G4d): "levitates and can't be hit by
         // Ground-type moves". Read as the type immunity it is — the same

@@ -1,10 +1,27 @@
+/**
+ * The personality quiz's data: the 64-question pool's points (Explorers of
+ * Time/Darkness's pool and its 4/2 awards), and nature to starter: the two
+ * Pokémon each nature suits, of which the player chooses one (`quiz-sitting.ts`).
+ *
+ * `modes` is the two lengths the player picks between before the first
+ * question (owner 2026-12-02): `standard` asks the original ten, and `long`
+ * draws more of the same pool. There is no points threshold or early finish
+ * to scale with it: a sitting always asks its full count, and the highest
+ * total wins. Which questions a sitting asks is a balanced draw, and a tie
+ * goes to a leader at random (`quiz-sitting.ts`); `scoring` itself is never
+ * edited for fairness.
+ *
+ * `nature_to_pokemon` is Explorers of Sky's table, male column first, row for
+ * row (`quiz-sitting.spec.ts` pins it). Four rows differ from Time/Darkness's,
+ * each where Sky brought in a new hero: Jolly, Hasty, Sassy and Relaxed.
+ */
 export const QUIZ_CONFIG = {
     modes: {
-        normal: {
+        standard: {
             questionCount: 10,
         },
-        full: {
-            questionCount: 64,
+        long: {
+            questionCount: 25,
         },
     },
     scoring: {
@@ -310,6 +327,7 @@ export const QUIZ_CONFIG = {
     },
 
     nature_to_pokemon: {
+        // Two per nature, both offered: the player picks which one they are.
         Hardy: ['Torchic', 'Treecko'],
         Docile: ['Charmander', 'Bulbasaur'],
         Brave: ['Pikachu', 'Charmander'],
@@ -326,5 +344,5 @@ export const QUIZ_CONFIG = {
         Quiet: ['Treecko', 'Chikorita'],
         Rash: ['Mudkip', 'Torchic'],
         Bold: ['Turtwig', 'Squirtle'],
-    },
+    } satisfies Record<string, readonly [string, string]>,
 };

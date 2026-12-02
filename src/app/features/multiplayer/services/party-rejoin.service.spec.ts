@@ -10,6 +10,7 @@ import { MpEventLogService } from './mp-event-log.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import { forgetParty, recallParty, rememberParty } from '../../../shared/lib/net/remembered-party';
 import { TurnCredentialsService } from './turn-credentials.service';
+import { SignalingClock } from '../lib/signaling-clock';
 
 const SELF = 'aaa-self';
 const FRIEND = 'bbb-friend';
@@ -117,13 +118,14 @@ describe('PartyRejoinService', () => {
         rejoin: ReturnType<typeof vi.fn>;
         page: ReturnType<typeof vi.fn>;
         relaySockets: ReturnType<typeof vi.fn>;
+        pairingInProgress: ReturnType<typeof vi.fn>;
     };
 
     beforeEach(() => {
         vi.useFakeTimers();
         relayLock = new FakeRelayLock();
         relaySockets = { 'wss://a': { readyState: 3 }, 'wss://b': { readyState: 1 } };
-        eventLog = { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn() };
+        eventLog = { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn(), pairingInProgress: vi.fn(() => false) };
         TestBed.configureTestingModule({
             providers: [
                 { provide: PartySessionService, useClass: FakeSession },
@@ -148,6 +150,50 @@ describe('PartyRejoinService', () => {
     afterEach(() => {
         vi.restoreAllMocks();
         vi.useRealTimers();
+    });
+
+    describe('a link lost in play takes the rejoin path (Sentry 2026-12-02)', () => {
+        const lose = (cause: 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled' | 'graceful', peersLeft = 0): void => {
+            (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
+            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number }) => void })
+                .onLinkLost({ cause, peersLeft });
+            TestBed.tick();
+        };
+
+        beforeEach(() => {
+            session.joinParty('QK7PW3');
+            session.peerAppears();
+        });
+
+        it('holds the room it is in, without leaving or rejoining, and settles when the teammate is back', async () => {
+            const leaves = session.leaves;
+            lose('ice-disconnected');
+            expect(rejoin.status()).toBe('rejoining');
+            expect(rejoin.lostLink()).toBe(true);
+            expect(rejoin.code()).toBe('QK7PW3');
+            expect(session.leaves).toBe(leaves);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 1_000);
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+        });
+
+        it('ends empty with Try again when nobody comes back in the window, the code kept', async () => {
+            lose('unbound');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('empty');
+            expect(session.isActive()).toBe(false);
+            expect(recallParty()?.code).toBe('QK7PW3');
+            expect(rejoin.canTryAgain()).toBe(true);
+            rejoin.tryAgain();
+            await Promise.resolve();
+            expect(rejoin.lostLink()).toBe(false);
+            expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
+        });
+
+        it('leaves the party alone when teammates are still linked', () => {
+            lose('ice-failed', 1);
+            expect(rejoin.status()).toBe('idle');
+        });
     });
 
     describe('trying the remembered room — one window', () => {
@@ -198,6 +244,99 @@ describe('PartyRejoinService', () => {
             session.peerAppears();
             expect(rejoin.status()).toBe('rejoined');
             expect(session.joined).toEqual(['QK7PW3']);
+        });
+
+        describe('a pairing still under way when the window runs out (ticket 5337 follow-up)', () => {
+            /** A relay socket, as `SignalingClock` watches Trystero's. */
+            class Socket extends EventTarget {
+                send(_data: string): void { /* the relay */ }
+                receive(data: string): void {
+                    this.dispatchEvent(Object.assign(new Event('message'), { data }));
+                }
+            }
+            const frame = (payload: Record<string, string>, direction: 'in' | 'out'): string => {
+                const event = { kind: 20001, content: JSON.stringify({ peerId: 'p', ...payload }) };
+                return JSON.stringify(direction === 'out' ? ['EVENT', event] : ['EVENT', 'sub', event]);
+            };
+            let clock: SignalingClock;
+            let socket: Socket;
+            let signals: string[];
+
+            beforeEach(() => {
+                signals = [];
+                clock = new SignalingClock(detail => signals.push(detail), () => Date.now(), () => false);
+                socket = new Socket();
+                clock.watch([{ relay: 3, socket }]);
+                eventLog.pairingInProgress.mockImplementation(() => clock.inProgress());
+            });
+
+            it('is extended, not abandoned, when the answer takes 40 s: the teammate connects at 48 s', async () => {
+                rememberParty('QK7PW3');
+                await startRejoin();
+                await vi.advanceTimersByTimeAsync(3_000);
+                socket.send(frame({ offerId: 'o1', offer: 'sealed' }, 'out'));
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 3_000);
+                // The plain 45 s window would have closed here, with the offer in flight.
+                expect(rejoin.status()).toBe('rejoining');
+                expect(session.joined).toEqual(['QK7PW3']);
+                expect(eventLog.rejoin).toHaveBeenCalledWith(expect.stringMatching(/^extend 15s \(pairing in progress, open 45s\)$/));
+                socket.receive(frame({ offerId: 'o1', answer: 'sealed' }, 'in'));
+                expect(signals).toEqual(['offer→answer 42.0s via relay 3 (offer on 3)']);
+                await vi.advanceTimersByTimeAsync(3_000);
+                session.peerAppears();
+                expect(rejoin.status()).toBe('rejoined');
+                expect(session.leaves).toBe(1);
+            });
+
+            it('closes as before when nothing is pairing', async () => {
+                rememberParty('QK7PW3');
+                await startRejoin();
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+                expect(rejoin.status()).toBe('empty');
+            });
+
+            it('closes once the pairing stops progressing: an answered exchange gets Trystero’s 23 s to connect', async () => {
+                rememberParty('QK7PW3');
+                await startRejoin();
+                await vi.advanceTimersByTimeAsync(20_000);
+                socket.send(frame({ offerId: 'o1', offer: 'sealed' }, 'out'));
+                await vi.advanceTimersByTimeAsync(5_000);
+                socket.receive(frame({ offerId: 'o1', answer: 'sealed' }, 'in'));
+                // Answered at 25 s: in progress until 48.3 s, so 45 s extends once and 60 s closes.
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 25_000);
+                expect(rejoin.status()).toBe('rejoining');
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinExtendMs);
+                expect(rejoin.status()).toBe('empty');
+            });
+
+            it('never holds past the hard cap, however long signaling keeps going', async () => {
+                rememberParty('QK7PW3');
+                await startRejoin();
+                eventLog.pairingInProgress.mockReturnValue(true);
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowCapMs - 1);
+                expect(rejoin.status()).toBe('rejoining');
+                await vi.advanceTimersByTimeAsync(1);
+                expect(rejoin.status()).toBe('empty');
+            });
+
+            it('extends a window held for a lost link the same way', async () => {
+                session.joinParty('QK7PW3');
+                session.peerAppears();
+                (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
+                (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number }) => void })
+                    .onLinkLost({ cause: 'ice-disconnected', peersLeft: 0 });
+                TestBed.tick();
+                // The teammate's reload offers late in the window; this side answers at 35 s.
+                await vi.advanceTimersByTimeAsync(25_000);
+                socket.receive(frame({ offerId: 'o2', offer: 'sealed' }, 'in'));
+                await vi.advanceTimersByTimeAsync(10_000);
+                socket.send(frame({ offerId: 'o2', answer: 'sealed' }, 'out'));
+                expect(signals).toEqual(['answered in 10.0s (offer via relay 3)']);
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 35_000);
+                expect(rejoin.status()).toBe('rejoining');
+                session.peerAppears();
+                expect(rejoin.status()).toBe('rejoined');
+            });
         });
 
         it('leaves an empty room when the window closes, but keeps the code at its original age', async () => {
@@ -822,8 +961,9 @@ describe('PartyRejoinService', () => {
             document.dispatchEvent(new Event('visibilitychange'));
         }
 
-        it('holds the reconnect lock while hidden in a party, and releases it on return', () => {
+        it('holds the reconnect lock while hidden in a party with a live link, and releases it on return', () => {
             session.joinParty('QK7PW3');
+            session.peerAppears();
             setVisibility('hidden');
             expect(relayLock.held).toBe(true);
             // A second hidden event (some browsers repeat it) takes nothing twice.
@@ -859,6 +999,7 @@ describe('PartyRejoinService', () => {
 
         it('leaves the lock to Trystero while the browser says it is offline', () => {
             session.joinParty('QK7PW3');
+            session.peerAppears();
             setVisibility('hidden');
             vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
             setVisibility('visible');
@@ -870,12 +1011,13 @@ describe('PartyRejoinService', () => {
 
         it('records every take and release in the multiplayer event log, counts only', () => {
             session.joinParty('QK7PW3');
+            session.peerAppears();
             setVisibility('hidden');
             relaySockets['wss://b'] = { readyState: 3 };
             setVisibility('visible');
             expect(eventLog.system.mock.calls).toEqual([
                 ['party', 'relay-lock', { detail: 'pause open:1 closed:1' }],
-                ['party', 'relay-lock', { detail: 'resume open:0 closed:2 no live links' }],
+                ['party', 'relay-lock', { detail: 'resume open:0 closed:2 links live' }],
             ]);
             // Never a relay URL: that is the log's rule, not only this entry's.
             expect(JSON.stringify(eventLog.system.mock.calls)).not.toContain('wss://');
@@ -883,6 +1025,7 @@ describe('PartyRejoinService', () => {
 
         it('logs a release it left to Trystero while offline', () => {
             session.joinParty('QK7PW3');
+            session.peerAppears();
             setVisibility('hidden');
             vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
             setVisibility('visible');
@@ -891,8 +1034,37 @@ describe('PartyRejoinService', () => {
             });
         });
 
+        it('takes no lock when hidden with no live link: a teammate’s offer has to reach this tab now (2026-12-02)', () => {
+            session.joinParty('QK7PW3');
+            setVisibility('hidden');
+            expect(relayLock.pauses).toBe(0);
+            expect(eventLog.system).toHaveBeenLastCalledWith('party', 'relay-lock', {
+                detail: 'not taken (no live links) open:1 closed:1',
+            });
+        });
+
+        it('lets the lock go when the last link is lost while hidden, so a closed relay reconnects in the background', () => {
+            session.joinParty('QK7PW3');
+            session.peerAppears();
+            setVisibility('hidden');
+            expect(relayLock.held).toBe(true);
+            (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
+            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number }) => void })
+                .onLinkLost({ cause: 'ice-disconnected', peersLeft: 0 });
+            TestBed.tick();
+            expect(relayLock.held).toBe(false);
+            expect(relayLock.resumes).toBe(1);
+            expect(eventLog.system).toHaveBeenLastCalledWith('party', 'relay-lock', {
+                detail: 'resume hidden (link lost) open:1 closed:1',
+            });
+            // Coming back releases nothing twice.
+            setVisibility('visible');
+            expect(relayLock.resumes).toBe(1);
+        });
+
         it('never leaves the process-wide lock held by a service that is gone', () => {
             session.joinParty('QK7PW3');
+            session.peerAppears();
             setVisibility('hidden');
             TestBed.resetTestingModule();
             expect(relayLock.held).toBe(false);

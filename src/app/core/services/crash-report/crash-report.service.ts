@@ -7,9 +7,29 @@ import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
-import { isMediaStartRefusal } from '../../boot/boot-sequence';
-import { AppUpdateService, isStaleChunkError } from '../app-update/app-update.service';
-import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
+import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-sequence';
+import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
+import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
+import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
+import {
+    FOREIGN_SUMMARY_WHERE,
+    ForeignReportTally,
+    foreignErrorReason,
+    foreignSummaryMessage,
+    type TallyStorage,
+} from './foreign-reports';
+
+/**
+ * The `where` ngx-utils' `captureUnhandled` files under: what reached the
+ * window or Angular's handler uncaught. Only there can a foreign script's
+ * throw arrive; a `reportRejection` is the game's own call site.
+ */
+const UNHANDLED_WHERE = 'unhandled';
+
+/** localStorage throws outright in some privacy modes. */
+function tallyStorage(): TallyStorage | null {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+}
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
 // the dedupe and session bound, feedback) is ngx-utils' `CrashReportService`,
@@ -25,9 +45,53 @@ export {
     type SentrySdk,
 } from '@singularity/ngx-utils';
 
+/** Where and how the once-per-build service worker failure is sent (`AppUpdateService`). */
+export const WORKER_FAILURE_REPORT = { where: 'app-update', message: 'service worker dropped' } as const;
+
+/** Sentry caps a tag value at 200 characters; the whole error goes in `extra`. */
+const TAG_VALUE_MAX = 200;
+
+/**
+ * The report's searchable tags and its extra: what failed, on which build
+ * and browser, whether the quota looked full and whether a worker controlled
+ * the page. Byte counts are rounded to whole MiB.
+ */
+export function workerFailureContext(failure: WorkerFailureReport): { tags: Record<string, string>; extra: Record<string, unknown> } {
+    const mib = (bytes: number | null) => (bytes === null ? null : Math.round(bytes / 2 ** 20));
+    return {
+        tags: {
+            where: WORKER_FAILURE_REPORT.where,
+            event: failure.event,
+            build: failure.build,
+            browser: failure.browser,
+            quota: failure.quota,
+            controlled_at_boot: String(failure.controlledAtBoot),
+            controlled_now: String(failure.controlledNow),
+            error: failure.error.slice(0, TAG_VALUE_MAX),
+        },
+        extra: { error: failure.error, usageMiB: mib(failure.usageBytes), quotaMiB: mib(failure.quotaBytes) },
+    };
+}
+
 export interface ConnectivityBreadcrumb {
-    event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected';
+    event:
+        | 'attempt-start'
+        | 'attempt-end'
+        | 'socket-change'
+        | 'pairing-failed'
+        | 'peer-connected'
+        | 'paired'
+        | 'link-drop'
+        | 'floor-desync';
     attempt: number;
+    /**
+     * Enum and bucket facts for `paired` and `link-drop`, the party events
+     * that are normal outcomes and so ride on the next report as breadcrumbs
+     * instead of opening issues of their own (PMD-ONLINE-H, PMD-ONLINE-K).
+     * Only `CONNECTIVITY_FACT_KEYS` are kept, and only short enum-like values
+     * (`CONNECTIVITY_FACT_VALUE`): never a name, an id, a code or a URL.
+     */
+    facts?: Record<string, string>;
 }
 
 const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
@@ -36,7 +100,33 @@ const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
     'socket-change',
     'pairing-failed',
     'peer-connected',
+    'paired',
+    'link-drop',
+    'floor-desync',
 ];
+
+/** The facts a connectivity breadcrumb may carry; anything else is dropped. */
+const CONNECTIVITY_FACT_KEYS: readonly string[] = [
+    'ttfp', 'route', 'turn', 'intent', 'relay_gathered', 'local_types',
+    'cause', 'recovered', 'recover_ms', 'was_host', 'migration_ms', 'peers',
+    'round', 'host_round',
+    // The party's random report tag (eight hex digits), so two players'
+    // reports of one party can be matched (`party-report-tag.ts`).
+    'party_tag',
+];
+
+/** An enum or a bucket (`direct-nat`, `1-3s`, `>30s`, `host,srflx`), never free text. */
+const CONNECTIVITY_FACT_VALUE = /^[a-z0-9<>+,.-]{1,32}$/i;
+
+function connectivityFacts(facts: Record<string, string> | undefined): Record<string, string> {
+    const kept: Record<string, string> = {};
+    if (!facts) return kept;
+    for (const key of CONNECTIVITY_FACT_KEYS) {
+        const value = facts[key];
+        if (typeof value === 'string' && CONNECTIVITY_FACT_VALUE.test(value)) kept[key] = value;
+    }
+    return kept;
+}
 
 /**
  * Where the game's reports go (`provideCrashReporting` in
@@ -76,9 +166,12 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The save database closing under the tab (#3123): every write from then
  *    on fails the same way, and the player is already being asked to reload,
  *    so none is sent as an error; the first marks it closed and is reported
- *    once, as a degradation (`reportSaveClosed`).
- *  - Party connectivity breadcrumbs, allow-listed so nothing but the event
- *    and the attempt number is recorded (`connectivityBreadcrumb`).
+ *    once, as a degradation (`reportSaveClosed`). A close the tab reopened
+ *    from is reported once a page, as information (`reportSaveReopened`).
+ *  - Party connectivity breadcrumbs, allow-listed so nothing but the event,
+ *    the attempt number and a few enum facts is recorded
+ *    (`connectivityBreadcrumb`). A pairing and a graceful link drop are
+ *    breadcrumbs, not issues: they are what a working party does.
  *  - A lazy chunk that failed to load (PMD-ONLINE-7) is still sent, and asks
  *    `AppUpdateService.chunkFailed` whether this tab is an old build, which
  *    puts the update prompt up. Every failed import ends here, whoever
@@ -86,11 +179,28 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - A cutscene stopped because its scene shut down (`CutsceneCancelledError`,
  *    `cutscene-run.ts`) is not sent: the story stopped where it was and its
  *    beat stays due, which is the intended outcome, not a fault.
+ *  - The browser deleting the save while it was opening (PMD-ONLINE-14,
+ *    `save-database-deleted.ts`): the raw IndexedDB errors that throws go to
+ *    devtools only, since the open reports the deletion once, as a
+ *    degradation. Deleted under an open save, it is the closed save above.
  *  - The browser refusing to start media before a gesture
  *    (`isMediaStartRefusal`, PMD-ONLINE-10) is not sent either. Every
  *    `play()` the app makes catches its own refusal; this is the backstop
  *    for one that slips past (Phaser's, or a call added later), and a
  *    console note is all it leaves.
+ *  - A pending `play()` the page overtook by taking off or swapping its
+ *    element's source (`isMediaPlayInterrupted`, PMD-ONLINE-1Q) is not sent:
+ *    the browser's `AbortError` there means the play is no longer wanted.
+ *  - An uncaught error that is not the game's (`foreignErrorReason`: a
+ *    wallet extension's `window.ethereum`, Firefox for iOS's `__firefox__`,
+ *    a throw from an extension's script or from no script of this origin)
+ *    is not sent (PMD-ONLINE-16, -17). It is counted per day instead, and an
+ *    earlier day's count goes out as one sampled "filtered N foreign
+ *    reports" event (`ForeignReportTally`), so a filter that swallows a real
+ *    fault is still seen.
+ *  - The offline shell's worker taken away (`AppUpdateService`, 2026-12-02)
+ *    is one warning per build per device, with the worker's own error text
+ *    (`reportWorkerFailure`).
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -113,6 +223,7 @@ export function saveClosedTags(
     if (detail.at) tags['at'] = detail.at;
     if (detail.collection) tags['collection'] = detail.collection;
     if (detail.change) tags['change'] = detail.change;
+    if (detail.reopen) tags['reopen'] = detail.reopen;
     tags['build'] = tab.build;
     tags['visibility'] = tab.visibility;
     return tags;
@@ -121,8 +232,31 @@ export function saveClosedTags(
 @Injectable({ providedIn: 'root' })
 export class CrashReportService extends SharedCrashReportService {
     private readonly closedSave = inject(SaveDatabaseClosedService);
+    private readonly deletedSave = inject(SaveDatabaseDeletedService);
     private readonly appUpdate = inject(AppUpdateService);
     private readonly build = inject(BuildVersionService);
+    private readonly foreignTally = new ForeignReportTally(tallyStorage, BALANCE.crashReportForeignSummarySampleRate);
+
+    constructor() {
+        super();
+        this.appUpdate.reportWorkerFailuresTo(failure => this.reportWorkerFailure(failure));
+    }
+
+    /**
+     * Why the offline shell's worker was taken away (owner, 2026-12-02): the
+     * worker's own error text (the file or the quota), the browser, the
+     * quota and who controlled the page. `AppUpdateService` sends it once per
+     * build per device, so it is a warning and never re-counted here.
+     */
+    reportWorkerFailure(failure: WorkerFailureReport): void {
+        const { tags, extra } = workerFailureContext(failure);
+        this.captureMessage(WORKER_FAILURE_REPORT.message, {
+            tags,
+            extra,
+            fingerprint: [WORKER_FAILURE_REPORT.where, WORKER_FAILURE_REPORT.message, failure.event],
+            level: 'warning',
+        });
+    }
 
     /** Allow-listed facts only. Recording never fetches the lazy SDK. */
     connectivityBreadcrumb(value: ConnectivityBreadcrumb): void {
@@ -133,7 +267,7 @@ export class CrashReportService extends SharedCrashReportService {
             category: 'connectivity',
             message: value.event,
             timestamp: Date.now() / 1000,
-            data: { attempt: value.attempt },
+            data: { ...connectivityFacts(value.facts), attempt: value.attempt },
         });
     }
 
@@ -143,16 +277,48 @@ export class CrashReportService extends SharedCrashReportService {
      * event (`DatabaseService`). The first marks the save closed, which stops
      * every write and puts the reload prompt up, and is reported once, as a
      * degradation; the rest change nothing.
+     *
+     * While the save is reopening after the browser closed it, a failed
+     * write or read is what that close looks like from the inside, so it
+     * goes to devtools only and does not end the reopen.
      */
     reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
+        if (via === 'write' && this.closedSave.state() === 'reopening') {
+            // A write the close failed is the reopen's to settle.
+            if (detail.change !== 'delete') {
+                console.warn('[crash-report] (save database reopening)', detail);
+                return;
+            }
+            // But a save deleted under the tab (site data cleared) has
+            // nothing left to reopen: closed for good now, reported as the
+            // browser's close that started the reopen, with what it was.
+            via = 'close';
+            detail = { ...detail, reopen: 'deleted' };
+        }
         if (!this.closedSave.markClosed()) return;
-        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, saveClosedTags(via, detail, {
+        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, this.saveClosedTags(via, detail));
+    }
+
+    /**
+     * The browser closed the save and the tab opened it again with every
+     * document as it was (`DatabaseService`, PMD-ONLINE-G). Sent once a page
+     * (the dedupe keys on `where`), as information: on an iPhone it is every
+     * app switch, and how often it works is the one thing worth counting.
+     */
+    reportSaveReopened(detail: SaveClosedDetail): void {
+        console.info('[save] reopened after the browser closed it', detail);
+        this.captureDegradation(SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message, this.saveClosedTags('close', detail), 'info');
+    }
+
+    private saveClosedTags(via: SaveClosedVia, detail: SaveClosedDetail): Record<string, string> {
+        return saveClosedTags(via, detail, {
             build: this.build.version(),
             visibility: typeof document === 'undefined' ? 'unknown' : document.visibilityState,
-        }));
+        });
     }
 
     protected override interceptDeduplicated(error: unknown, where: string): boolean {
+        if (where === UNHANDLED_WHERE && this.dropForeign(error)) return true;
         if (isCutsceneCancelled(error)) return true;
         if (isMediaStartRefusal(error)) {
             // The browser's autoplay policy, not a fault: the screen that
@@ -161,10 +327,59 @@ export class CrashReportService extends SharedCrashReportService {
             console.info('[crash-report] media start refused by the browser (autoplay policy), not reported', { where }, error);
             return true;
         }
+        if (isMediaPlayInterrupted(error)) {
+            // A pending play() the page overtook by swapping the element's
+            // source (PMD-ONLINE-1Q): the play nobody wanted any more.
+            console.info('[crash-report] media play() interrupted by a source change, not reported', { where }, error);
+            return true;
+        }
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
+        if (this.deletedSave.absorbs(error)) {
+            // The browser deleted the save while it was opening
+            // (PMD-ONLINE-14): the open reports that once, as a degradation.
+            console.warn('[crash-report] (save deleted while opening, not reported: the open reports it)', { where }, error);
+            return true;
+        }
+        if (isSaveStorageDeletedError(error)) {
+            // Deleted under an open save: that save is closed (#3123).
+            console.error('[crash-report] (save database deleted)', { where }, error);
+            this.reportSaveClosed('write', { at: where, change: 'delete' });
+            return true;
+        }
+        if (this.closedSave.isClosed() && isIndexedDbError(error)) {
+            // Every request in flight when the save closed fails with it (the
+            // aborts a site-data clear leaves after an open that had already
+            // finished): already reported, as the closed save.
+            console.error('[crash-report] (save database closed: an IndexedDB error after it)', { where }, error);
+            return true;
+        }
         if (!isDatabaseClosedError(error)) return false;
         console.error('[crash-report] (save database closed)', { where }, error);
+        // A read too: RxDB's COL21 on a closed collection counts (PMD-ONLINE-1J,
+        // `getTownRecords`). Still `write`: a failed call, whichever it was.
         this.reportSaveClosed('write', { at: where });
+        return true;
+    }
+
+    /**
+     * Whether `error` is not the game's and was dropped: counted, noted in
+     * the console, never sent. The first one dropped on a later day may send
+     * the earlier day's count (sampled), outside the session bound.
+     */
+    private dropForeign(error: unknown): boolean {
+        const reason = foreignErrorReason(error, typeof location === 'undefined' ? '' : location.origin);
+        if (reason === null) return false;
+        console.info('[crash-report] not the game\'s (an extension or injected script), not reported', { reason }, error);
+        const message = error instanceof Error ? `${error.name}: ${error.message}` : typeof error === 'string' ? error : typeof error;
+        const summary = this.foreignTally.record(reason, message, Date.now());
+        if (summary) {
+            this.captureMessage(foreignSummaryMessage(summary), {
+                level: 'info',
+                tags: { where: FOREIGN_SUMMARY_WHERE, day: summary.day, sample_rate: String(summary.sampleRate) },
+                extra: { count: summary.count, reasons: summary.reasons, sample: summary.sample },
+                fingerprint: [FOREIGN_SUMMARY_WHERE],
+            });
+        }
         return true;
     }
 }

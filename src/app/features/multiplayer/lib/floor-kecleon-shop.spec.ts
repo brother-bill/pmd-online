@@ -214,6 +214,29 @@ describe('co-op Kecleon shop authority', () => {
         expect(state.peers[GUEST]).toBeUndefined();
     });
 
+    // Player report 2026-12-02: a ware laid back on the carpet through Sell
+    // reaches the host as the same exact-tile put-back as the sheet's
+    // (`TurnEngine.sellItemToShop`). Once settled, leaving owes nothing: an
+    // unpaid-exit report and a disconnect are both refused as theft.
+    it.each([GUEST, HOST])('a ware %s laid back down clears the host debt for good', shopper => {
+        const host = new FloorHost(3);
+        let state = shopState();
+        state = send(host, state, shopper, {
+            kind: 'claimItem', at: WARE, itemKey: 'oran_berry',
+        }).state;
+
+        state = send(host, state, shopper, {
+            kind: 'kecleonCheckout', action: 'returned', items: [WARE], transactionId: 1,
+        }).state;
+
+        expect(shopDebtFor(state, shopper)).toEqual([]);
+        expect(floorItemAt(state, WARE)).toMatchObject({ itemKey: 'oran_berry', shopPrice: 120 });
+        expect(host.validate(state, shopper, { kind: 'kecleonTheft', cause: 'unpaid' })).toEqual([]);
+        expect(host.peerDeparture(state, shopper).map(event => event.body.kind)).toEqual([
+            'peerLeftFloor',
+        ]);
+    });
+
     it('allows an assault without debt but refuses a fabricated unpaid theft', () => {
         const host = new FloorHost(3);
         const state = shopState();

@@ -3,6 +3,7 @@ import { QUIZ_CONFIG } from '../../../features/story/scenes/personality-quiz/gam
 import { evolutionTargets } from '../../../features/dungeon/lib/progression/evolution';
 import {
     HOUSES,
+    heroHouseFor,
     drawableHouse,
     getHouse,
     houseForTier,
@@ -12,7 +13,14 @@ import {
     starterTentFor,
     starterTentSheets,
 } from './house-registry';
-import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
+import {
+    STARTER_HOMES_AWAITING_ART,
+    STARTER_HOME_FAMILIES,
+    STARTER_HOME_THEMES,
+    awaitedStarterHomeSheets,
+    starterHomeTheme,
+    starterTerrainFor,
+} from './starter-home.config';
 import { PARTNER_CANDIDATES } from '../../../features/story/config/partner-registry';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../zones/friend-areas.config';
 import { CAMP_IDS, nearestCamp } from '../terrain-registry';
@@ -28,8 +36,8 @@ function line(species: string): string[] {
 }
 
 describe('starter-home.config — one tent per starter line (#1583, part 4)', () => {
-    it('has a theme for every starter the quiz can give, and no other', () => {
-        // Only the first species of each nature's pair is ever handed out.
+    it('has a theme for every first-column quiz starter, and no other', () => {
+        // The themed tents were drawn for the first species of each nature's pair.
         const starters = new Set(
             Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[0]),
         );
@@ -37,6 +45,45 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
         for (const starter of starters) expect(starterHomeTheme(starter), starter).toBe(starter.toLowerCase());
         expect(STARTER_HOME_THEMES.map(theme => STARTER_HOME_FAMILIES[theme].find(s => starters.has(s))))
             .toEqual(STARTER_HOME_THEMES.map(theme => `${theme[0].toUpperCase()}${theme.slice(1)}`));
+    });
+
+    it('leaves the three second-column-only starters on the plain tent, until they have art', () => {
+        // The player chooses either of a nature's pair (owner 2026-12-02), so
+        // these three can be heroes now; no themed tent was drawn for them.
+        const firstColumn = new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[0]));
+        const secondOnly = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[1]))]
+            .filter(species => !firstColumn.has(species))
+            .sort();
+        expect(secondOnly).toEqual(['Eevee', 'Skitty', 'Vulpix']);
+        expect(secondOnly).toEqual([...STARTER_HOMES_AWAITING_ART]);
+        for (const species of secondOnly) expect(starterHomeTheme(species), species).toBeUndefined();
+    });
+
+    it('gives every quiz hero a themed line or names the art it waits for, never both', () => {
+        const heroes = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
+        expect(heroes).toHaveLength(19);
+        const waiting = new Set<string>(STARTER_HOMES_AWAITING_ART);
+        for (const species of heroes) {
+            expect(!!starterHomeTheme(species) !== waiting.has(species), species).toBe(true);
+        }
+        // A waiting species must be a hero: the list only shrinks as art lands.
+        for (const species of waiting) expect(heroes, species).toContain(species);
+    });
+
+    it('names exactly the sheets a waiting line needs, the keys a themed line already draws from', () => {
+        // The same three keys `house-registry.ts` builds for a line that has its art.
+        for (const theme of STARTER_HOME_THEMES) {
+            const species = `${theme[0].toUpperCase()}${theme.slice(1)}`;
+            const house = heroHouseFor(theme);
+            expect(awaitedStarterHomeSheets(species), theme).toEqual(
+                [starterTentSheets()[STARTER_HOME_THEMES.indexOf(theme)], house.sheet, house.visual?.night],
+            );
+        }
+        expect(STARTER_HOMES_AWAITING_ART.flatMap(awaitedStarterHomeSheets)).toEqual([
+            'Tent_Eevee.None', 'House_Hero_Eevee_V1.None', 'House_Hero_Eevee_V1.Night',
+            'Tent_Skitty.None', 'House_Hero_Skitty_V1.None', 'House_Hero_Skitty_V1.Night',
+            'Tent_Vulpix.None', 'House_Hero_Vulpix_V1.None', 'House_Hero_Vulpix_V1.Night',
+        ]);
     });
 
     it('lists every stage of each line, from its base, as evolutionTargets() walks it', () => {

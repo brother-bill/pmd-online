@@ -500,6 +500,8 @@ export class EnemySpawner {
         radius: number,
         existingEnemyCount: number,
         options?: SpawnOptions,
+        /** Tiles the caller rules out (a summon never lands on a trap). */
+        blocked?: (pos: GridPosition) => boolean,
     ): Promise<EnemyEntity | null> {
         const species = pickSpecies(enemyPool);
         if (!species) return null;
@@ -512,7 +514,7 @@ export class EnemySpawner {
                 // Plain floor only (raw TERRAIN_NORMAL=1), same rule the
                 // reinforcement path uses — no stranding on water or lava.
                 if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
-                if (entityGrid.getAt(pos)) continue;
+                if (entityGrid.getAt(pos) || blocked?.(pos)) continue;
                 candidates.push(pos);
             }
         }

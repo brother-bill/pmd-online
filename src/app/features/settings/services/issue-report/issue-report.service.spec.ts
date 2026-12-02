@@ -96,7 +96,11 @@ function setup(opts: {
         attemptSnapshots: vi.fn(() => opts.stored ?? []),
     };
     const crashReports = { captureFeedback: vi.fn(async () => 'sent' as const) };
-    const floorSync = { intentDeliveryStats: vi.fn(() => ({ ...DELIVERY })) };
+    const floorSync = {
+        intentDeliveryStats: vi.fn(() => ({ ...DELIVERY })),
+        roundDiagnostics: () => null,
+        turnClocks: () => new Map<string, number>(),
+    };
     TestBed.configureTestingModule({
         providers: [
             { provide: PartySessionService, useValue: session },

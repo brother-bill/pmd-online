@@ -5,7 +5,7 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
-import { SyncService } from '../../../core/services/sync/sync.service';
+import { SyncService, type SlotResetOutcome } from '../../../core/services/sync/sync.service';
 import { LAST_SYNCED_KEY, readLastSynced, writeLastSynced } from '../../../core/services/sync/last-synced';
 import { readSaveOwner, writeSaveOwner } from '../../../core/services/sync/save-owner';
 import { SAVE_REVISION_NOTICE_KEY } from '../../../core/services/sync/save-revision';
@@ -26,12 +26,14 @@ describe('SaveSlotsService', () => {
     let recreate: ReturnType<typeof vi.fn>;
     let clearLastRunLog: ReturnType<typeof vi.fn>;
     let reload: ReturnType<typeof vi.fn>;
+    /** `SyncService.resetSlot`: by default api-time resets the slot and the clear runs. */
+    let resetSlot: ReturnType<typeof vi.fn<(clear: () => Promise<boolean>) => Promise<SlotResetOutcome>>>;
 
     function make(): SaveSlotsService {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PAGE_RELOAD, useValue: reload },
-                { provide: SyncService, useValue: { pushSnapshot: push } },
+                { provide: SyncService, useValue: { pushSnapshot: push, resetSlot } },
                 { provide: DatabaseService, useValue: { saveSettled: settled, recreate } },
                 { provide: DungeonRunService, useValue: { isActive: inRun, clearLastRunLog } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
@@ -48,6 +50,10 @@ describe('SaveSlotsService', () => {
         recreate = vi.fn(() => Promise.resolve(true));
         clearLastRunLog = vi.fn();
         reload = vi.fn();
+        resetSlot = vi.fn(async (clear: () => Promise<boolean>): Promise<SlotResetOutcome> => {
+            await clear();
+            return 'reset';
+        });
     });
 
     afterEach(() => {
@@ -139,7 +145,7 @@ describe('SaveSlotsService', () => {
             expect(slots.resetBlock()).toBeNull();
             expect(slots.hasAccountBackup()).toBe(true);
 
-            expect(await slots.resetActive()).toBe(true);
+            expect(await slots.resetActive()).toBe('reset');
 
             expect(order).toEqual(['settled', 'recreate']);
             expect(reload).toHaveBeenCalledTimes(1);
@@ -159,7 +165,7 @@ describe('SaveSlotsService', () => {
             localStorage.setItem(SAVE_SLOT_POINTER_KEY, JSON.stringify({ active: 2, started: [1, 2] }));
             writeLastSynced({ savedAt: '2026-12-02T00:00:00.000Z', contentHash: 'k', userId: 7 });
             const slots = make();
-            expect(await slots.resetActive()).toBe(true);
+            expect(await slots.resetActive()).toBe('reset');
             expect(readLastSynced()).toBeNull();
             expect(localStorage.getItem(LAST_SYNCED_KEY)).toBe(slotOne);
         });
@@ -167,39 +173,116 @@ describe('SaveSlotsService', () => {
         it('says nothing after the reload when the empty save failed to open, and still reloads to retry it', async () => {
             recreate.mockResolvedValue(false);
             const slots = make();
-            expect(await slots.resetActive()).toBe(true);
+            expect(await slots.resetActive()).toBe('reset');
             expect(reload).toHaveBeenCalledTimes(1);
             expect(localStorage.getItem(SAVE_REVISION_NOTICE_KEY)).toBeNull();
         });
 
-        it('is refused for a signed-in player, and wherever a switch is, changing nothing', async () => {
+        it('is refused wherever a switch is, changing nothing', async () => {
             writeSaveOwner(7);
             const slots = make();
-            signedIn.set(true);
-            expect(slots.resetBlock()).toBe('signedIn');
-            expect(await slots.resetActive()).toBe(false);
-            signedIn.set(false);
             inRun.set(true);
             expect(slots.resetBlock()).toBe('inRun');
-            expect(await slots.resetActive()).toBe(false);
+            expect(await slots.resetActive()).toBe('refused');
             expect(settled).not.toHaveBeenCalled();
+            expect(resetSlot).not.toHaveBeenCalled();
             expect(recreate).not.toHaveBeenCalled();
             expect(reload).not.toHaveBeenCalled();
             expect(readSaveOwner()).toBe(7);
         });
 
-        it('stops when a sign-in lands while the queued writes settle', async () => {
-            let release!: () => void;
-            settled.mockReturnValue(new Promise<void>(resolve => (release = resolve)));
-            const slots = make();
-            const reset = slots.resetActive();
-            expect(slots.switchBlock()).toBe('resetting');
-            signedIn.set(true);
-            release();
-            expect(await reset).toBe(false);
-            expect(recreate).not.toHaveBeenCalled();
-            expect(reload).not.toHaveBeenCalled();
-            expect(slots.switchBlock()).toBeNull();
+        describe('signed in (owner 2026-12-02: "signed in users should be able to reset")', () => {
+            it('resets the slot on the account first, then throws the local copy away and reloads', async () => {
+                localStorage.setItem(SAVE_SLOT_POINTER_KEY, JSON.stringify({ active: 2, started: [1, 2] }));
+                writeLastSynced({ savedAt: '2026-12-01T00:00:00.000Z', contentHash: 'h', userId: 7 });
+                writeSaveOwner(7);
+                rememberParty('ABCD');
+                const order: string[] = [];
+                settled.mockImplementation(() => {
+                    order.push('settled');
+                    return Promise.resolve();
+                });
+                resetSlot.mockImplementation(async clear => {
+                    order.push('server');
+                    await clear();
+                    return 'reset';
+                });
+                recreate.mockImplementation(() => {
+                    order.push('recreate');
+                    return Promise.resolve(true);
+                });
+                signedIn.set(true);
+                const slots = make();
+                expect(slots.resetBlock()).toBeNull();
+                expect(slots.resetsAccountCopy()).toBe(true);
+
+                expect(await slots.resetActive()).toBe('reset');
+
+                expect(order).toEqual(['settled', 'server', 'recreate']);
+                expect(readLastSynced()).toBeNull();
+                expect(readSaveOwner()).toBeNull();
+                expect(clearLastRunLog).toHaveBeenCalledTimes(1);
+                expect(recallParty()).toBeNull();
+                expect(reload).toHaveBeenCalledTimes(1);
+                expect(localStorage.getItem(SAVE_REVISION_NOTICE_KEY)).toBe(SAVE_RESET_NOTICE);
+                expect(readSaveSlotPointer()).toEqual({ active: 2, started: [1, 2] });
+            });
+
+            for (const outcome of ['failed', 'superseded'] as const) {
+                it(`erases nothing on this device when the server's answer is ${outcome}`, async () => {
+                    writeLastSynced({ savedAt: '2026-12-01T00:00:00.000Z', contentHash: 'h', userId: 7 });
+                    writeSaveOwner(7);
+                    resetSlot.mockResolvedValue(outcome);
+                    signedIn.set(true);
+                    const slots = make();
+
+                    expect(await slots.resetActive()).toBe(outcome);
+
+                    expect(recreate).not.toHaveBeenCalled();
+                    expect(reload).not.toHaveBeenCalled();
+                    expect(clearLastRunLog).not.toHaveBeenCalled();
+                    expect(readLastSynced()).not.toBeNull();
+                    expect(readSaveOwner()).toBe(7);
+                    expect(localStorage.getItem(SAVE_REVISION_NOTICE_KEY)).toBeNull();
+                    // Still offered: the player can try again.
+                    expect(slots.resetBlock()).toBeNull();
+                    expect(slots.switchBlock()).toBeNull();
+                });
+            }
+
+            it('keeps the button refused, with the Discord line, once api-time says it has no reset route', async () => {
+                resetSlot.mockResolvedValue('unavailable');
+                signedIn.set(true);
+                const slots = make();
+                expect(slots.resetBlock()).toBeNull();
+
+                expect(await slots.resetActive()).toBe('unavailable');
+
+                expect(recreate).not.toHaveBeenCalled();
+                expect(reload).not.toHaveBeenCalled();
+                expect(slots.resetBlock()).toBe('signedIn');
+                expect(await slots.resetActive()).toBe('refused');
+                expect(resetSlot).toHaveBeenCalledTimes(1);
+                // A guest on the same page has nothing on a server to reach.
+                signedIn.set(false);
+                expect(slots.resetBlock()).toBeNull();
+            });
+
+            it('takes the account path when a sign-in lands while the queued writes settle', async () => {
+                let release!: () => void;
+                settled.mockReturnValue(new Promise<void>(resolve => (release = resolve)));
+                resetSlot.mockResolvedValue('failed');
+                const slots = make();
+                const reset = slots.resetActive();
+                expect(slots.switchBlock()).toBe('resetting');
+                signedIn.set(true);
+                release();
+                expect(await reset).toBe('failed');
+                expect(resetSlot).toHaveBeenCalledTimes(1);
+                expect(recreate).not.toHaveBeenCalled();
+                expect(reload).not.toHaveBeenCalled();
+                expect(slots.switchBlock()).toBeNull();
+            });
         });
 
         it('refuses a switch while a reset is under way', async () => {
@@ -207,7 +290,7 @@ describe('SaveSlotsService', () => {
             const slots = make();
             void slots.resetActive();
             expect(await slots.switchTo(2)).toBe(false);
-            expect(await slots.resetActive()).toBe(false);
+            expect(await slots.resetActive()).toBe('refused');
         });
     });
 });
