@@ -10410,7 +10410,15 @@
             "hint": "えらんだら かくにん してね。",
             "confirm": "{{name}} として はじめる?",
             "yes": "うん、 これが わたし!",
-            "back": "えらびなおす"
+            "back": "えらびなおす",
+            "neither": "どっちでもない。 じぶんで えらぶ",
+            "grid_prompt": "ぴんと こない? じぶんで えらんでね。",
+            "grid_candidates": "はじめに えらべる ポケモン ぜんぶ",
+            "suggested": "あなたに おすすめ",
+            "grid_back": "もどる",
+            "gender": "オス? メス?",
+            "male": "オス",
+            "female": "メス"
         }
     },
     "dialog_frame": {

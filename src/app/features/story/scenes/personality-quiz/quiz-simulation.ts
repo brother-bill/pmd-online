@@ -1,6 +1,6 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import type { QuizAnswer, QuizLength } from './quiz-sitting';
-import { QUIZ_NATURES, QUIZ_SCORING, QUIZ_STARTERS, pickQuizQuestions, scoreQuizAnswers } from './quiz-sitting';
+import { QUIZ_NATURES, QUIZ_SCORING, QUIZ_STARTERS, QUIZ_STARTER_SPECIES, pickQuizQuestions, scoreQuizAnswers } from './quiz-sitting';
 
 /**
  * Whole quiz sittings played by a pretend player, for the spec and for
@@ -74,7 +74,7 @@ export function natureSpread(
 }
 
 /** Every species the quiz can make a hero of, A to Z: the pairs' two columns, once each. */
-export const QUIZ_HERO_SPECIES: readonly string[] = [...new Set(Object.values(QUIZ_STARTERS).flat())].sort();
+export const QUIZ_HERO_SPECIES: readonly string[] = QUIZ_STARTER_SPECIES;
 
 /** The natures that offer `species`, in the table's order. */
 export function naturesOffering(species: string): string[] {

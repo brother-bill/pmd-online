@@ -13,13 +13,13 @@ import { StoryStateService } from '../../services/story-state.service';
 import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 import { StarterChoiceDialogComponent } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
-import type { StarterChoiceData } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
+import type { StarterChoiceData, StarterChoiceResult } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
 import { StoryTextDialogComponent } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { onboardingOwed } from '../../../../shared/lib/save-repair/onboarding-owed';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import EN from '../../../../../../public/i18n/en.json';
 import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
-import { QUIZ_LENGTHS, QUIZ_NATURES, quizQuestionCount } from './quiz-sitting';
+import { QUIZ_LENGTHS, QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizQuestionCount } from './quiz-sitting';
 import type { QuizLength } from './quiz-sitting';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -67,8 +67,18 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
     });
     const save = TestBed.inject(SaveService);
     const storyState = TestBed.inject(StoryStateService);
-    /** A fresh scene: what a page load (or a reload) builds. `choose` is the pair index the player picks. */
-    const scene = (opts: { partnerPick?: 'answer' | 'reload'; choose?: 0 | 1 | 'reload'; questions?: 'pack' } = {}) => {
+    /**
+     * A fresh scene: what a page load (or a reload) builds. `choose` is the
+     * pair index the player picks, or a species named outright (one taken
+     * from the full list after "Neither, let me choose"); `gender` is the
+     * confirm step's answer, omitted for a player who left it alone.
+     */
+    const scene = (opts: {
+        partnerPick?: 'answer' | 'reload';
+        choose?: 0 | 1 | 'reload' | { species: string };
+        gender?: 'M' | 'F';
+        questions?: 'pack';
+    } = {}) => {
         const { partnerPick = 'answer', choose = 0 } = opts;
         const opened: unknown[] = [];
         const data = new Map<unknown, unknown>();
@@ -88,7 +98,10 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
                     data.set(component, config?.data);
                     if (component === StarterChoiceDialogComponent) {
                         const pair = (config?.data as StarterChoiceData).pair;
-                        return { closed: choose === 'reload' ? NEVER : of(pair[choose]) };
+                        if (choose === 'reload') return { closed: NEVER };
+                        const species = typeof choose === 'number' ? pair[choose] : choose.species;
+                        const result: StarterChoiceResult = opts.gender ? { species, gender: opts.gender } : { species };
+                        return { closed: of(result) };
                     }
                     if (component === PartnerSelectDialogComponent) {
                         // As the real pick: never the starter it is told to leave out.
@@ -252,6 +265,122 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
         const profile = await f.save.getProfile();
         expect((await f.save.getRoster()).find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);
         expect(profile.quizNature).toBe('Jolly');
+    });
+});
+
+describe('"Neither, let me choose": any of the nineteen, the nature kept (owner 2026-12-02)', () => {
+    it('lists nineteen starters', () => {
+        expect(QUIZ_STARTER_SPECIES).toHaveLength(19);
+    });
+
+    it.each(QUIZ_STARTER_SPECIES.map(species => [species]))('first run: %s from the grid on a Hardy verdict', async species => {
+        const f = fixture();
+        const s = f.scene({ choose: { species } });
+        await s.init();
+        s.stand['natureScores'] = { [NATURE]: 4 };
+        await s.stand['processQuizResults']();
+        const profile = await f.save.getProfile();
+        const roster = await f.save.getRoster();
+        const hero = roster.find(r => r.id === profile.heroRosterId);
+        expect(hero?.species).toBe(species);
+        expect(hero?.partySlot).toBe(0);
+        // The nature is the quiz's, never one that would have offered this species.
+        expect(profile.quizNature).toBe(NATURE);
+        expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
+            expect.objectContaining({ species }), 'quiz', { nature: NATURE });
+        expect(s.partnerData()?.excludeSpecies).toBe(species);
+        expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
+    });
+
+    it('tent retakes: every one of the nineteen joins from the grid, with no partner pick', async () => {
+        let now = Date.UTC(2026, 11, 2);
+        vi.spyOn(Date, 'now').mockImplementation(() => now++);
+        try {
+            const f = fixture();
+            await f.save.completeQuiz(NATURE, STARTER);
+            await f.save.recruitPartner(PARTNER);
+            for (const species of QUIZ_STARTER_SPECIES) {
+                const s = f.scene({ choose: { species } });
+                await s.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
+                s.stand['natureScores'] = { Calm: 4 };
+                await s.stand['processQuizResults']();
+                expect(s.opened, species).not.toContain(PartnerSelectDialogComponent);
+                expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
+                    expect.objectContaining({ species }), 'quiz', { nature: 'Calm' });
+            }
+            const roster = await f.save.getRoster();
+            const joined = roster.filter(r => r.origin === 'quiz').map(r => r.species);
+            // The first quiz's starter, then each of the nineteen once.
+            expect(joined.slice().sort()).toEqual([STARTER, ...QUIZ_STARTER_SPECIES].sort());
+            const profile = await f.save.getProfile();
+            expect(roster.find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);
+            expect(profile.quizNature).toBe('Calm');
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+
+    it('a reload on the grid comes back to the choice, and the grid\'s pick is the starter', async () => {
+        const f = fixture();
+        const first = f.scene({ choose: 'reload' });
+        await first.init();
+        first.stand['natureScores'] = { [NATURE]: 3 };
+        void first.stand['processQuizResults']();
+        await vi.waitFor(() => expect(first.opened).toContain(StarterChoiceDialogComponent));
+        expect(await f.save.onboardingOwed()).toBe('starter');
+
+        const second = f.scene({ choose: { species: 'Riolu' }, gender: 'F' });
+        await second.init();
+        expect(second.choiceData()?.pair).toEqual(QUIZ_STARTERS[NATURE]);
+        const profile = await f.save.getProfile();
+        const hero = (await f.save.getRoster()).find(r => r.id === profile.heroRosterId);
+        expect(hero).toEqual(expect.objectContaining({ species: 'Riolu', gender: 'F' }));
+        expect(profile.quizNature).toBe(NATURE);
+        expect(second.partnerData()?.excludeSpecies).toBe('Riolu');
+        expect(second.stand.guildRegistry.register).toHaveBeenCalledWith(
+            expect.objectContaining({ species: 'Riolu' }), 'quiz', { nature: NATURE });
+    });
+
+    it('a species that is no starter falls back to the pair\'s first', async () => {
+        const f = fixture();
+        const s = f.scene({ choose: { species: 'Mewtwo' } });
+        await s.init();
+        s.stand['natureScores'] = { [NATURE]: 4 };
+        await s.stand['processQuizResults']();
+        const profile = await f.save.getProfile();
+        expect((await f.save.getRoster()).find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);
+    });
+});
+
+describe('the confirm step\'s gender is the one registered (owner 2026-12-02)', () => {
+    it.each(['M', 'F'] as const)('%s, against the roll either way', async gender => {
+        // A roll that would give the other gender: Math.random under 0.875 is male for Torchic.
+        vi.spyOn(Math, 'random').mockReturnValue(gender === 'M' ? 0.99 : 0.01);
+        try {
+            const f = fixture();
+            const s = f.scene({ choose: 0, gender });
+            await s.init();
+            s.stand['natureScores'] = { [NATURE]: 4 };
+            await s.stand['processQuizResults']();
+            const profile = await f.save.getProfile();
+            const hero = (await f.save.getRoster()).find(r => r.id === profile.heroRosterId);
+            expect(hero?.species).toBe(STARTER);
+            expect(hero?.gender).toBe(gender);
+            expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
+                expect.objectContaining({ gender }), 'quiz', { nature: NATURE });
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+
+    it('a step left alone still rolls, and a gender the species cannot have is rolled instead', async () => {
+        const f = fixture();
+        const rolled = await f.save.completeQuiz(NATURE, STARTER);
+        expect(['M', 'F']).toContain(rolled.gender);
+        const tauros = await f.save.completeQuiz(NATURE, 'Tauros', 'F');
+        expect(tauros.gender).toBe('M');
+        const magnemite = await f.save.completeQuiz(NATURE, 'Magnemite', 'M');
+        expect(magnemite.gender).toBeUndefined();
     });
 });
 

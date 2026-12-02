@@ -56,6 +56,7 @@ import {
     gummiIqGain,
     clampIq,
     rollGender,
+    speciesGenders,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
@@ -962,10 +963,18 @@ export class SaveService {
      * The FIRST quiz also stamps the story cast's hero (doc 13 §13): the
      * roster id survives evolution, so the record does too. Retakes add
      * starters but never re-anchor the story.
+     *
+     * `gender` is the one the player chose on the quiz's confirm step (owner
+     * 2026-12-02). Omitted, or one the species cannot have, it is rolled from
+     * the species' ratio as every other recruit's is.
      */
-    async completeQuiz(nature: string, starterSpecies: string): Promise<PmdRosterEntry> {
+    async completeQuiz(nature: string, starterSpecies: string, gender?: 'M' | 'F'): Promise<PmdRosterEntry> {
         await this.recordQuizVerdict(nature);
-        const entry = await this.addToRoster(starterSpecies, BALANCE.starterLevel, { origin: 'quiz' });
+        const chosen = gender && speciesGenders(starterSpecies).includes(gender) ? gender : undefined;
+        const entry = await this.addToRoster(starterSpecies, BALANCE.starterLevel, {
+            origin: 'quiz',
+            ...(chosen ? { gender: chosen } : {}),
+        });
         // Re-checked inside the lock rather than against the snapshot above:
         // the roster insert sits between the two, and the anchor is exactly
         // the kind of never-re-stamped field a lost update would overwrite.
