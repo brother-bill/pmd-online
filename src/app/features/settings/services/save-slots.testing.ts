@@ -1,36 +1,33 @@
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
 import type { SaveSlotPointer } from '../../../core/services/save-slots/save-slot-pointer';
-import type { SaveSlotSwitchBlock, SaveSlotsService } from './save-slots.service';
+import type { SaveSlotResetBlock, SaveSlotSwitchBlock, SaveSlotsService } from './save-slots.service';
 
 /**
  * A `SaveSlotsService` for specs that render Settings without caring about
- * save slots: slot 1 in use, slot 2 locked, nothing blocked, every write a
- * no-op that succeeds. The real service reads the save and the dungeon run,
- * which such a spec has no reason to stand up.
+ * save slots: slot 1 in use, slot 2 never played, nothing blocked, every
+ * write a no-op that succeeds. The real service reads the save, the account
+ * and the dungeon run, which such a spec has no reason to stand up.
  */
 export function saveSlotsStub(
-    overrides: Partial<{ pointer: SaveSlotPointer; block: SaveSlotSwitchBlock | null }> = {},
+    overrides: Partial<{
+        pointer: SaveSlotPointer;
+        block: SaveSlotSwitchBlock | null;
+        resetBlock: SaveSlotResetBlock | null;
+        accountBackup: boolean;
+    }> = {},
 ): Partial<SaveSlotsService> {
-    const pointer = signal<SaveSlotPointer>(
-        overrides.pointer ?? { active: 1, unlocked: false, devUnlocked: false, started: [1] },
-    );
-    const secondUnlocked = computed(() => {
-        const current = pointer();
-        return current.unlocked || current.devUnlocked || current.started.includes(2);
-    });
+    const pointer = signal<SaveSlotPointer>(overrides.pointer ?? { active: 1, started: [1] });
+    const block = overrides.block ?? null;
     return {
         active: pointer().active,
         pointer: pointer.asReadonly(),
-        secondUnlocked,
-        switchBlock: () => overrides.block ?? null,
+        switchBlock: () => block,
+        resetBlock: () => (overrides.resetBlock === undefined ? block : overrides.resetBlock),
+        hasAccountBackup: () => overrides.accountBackup ?? false,
         started: (slot: SaveSlotId) => slot === 1 || pointer().started.includes(slot),
-        unlocked: (slot: SaveSlotId) => slot === 1 || secondUnlocked(),
-        refresh: () => Promise.resolve(),
-        setDevUnlocked: (on: boolean) => {
-            pointer.set({ ...pointer(), devUnlocked: on });
-            return true;
-        },
+        refresh: () => undefined,
         switchTo: () => Promise.resolve(false),
+        resetActive: () => Promise.resolve(false),
     };
 }

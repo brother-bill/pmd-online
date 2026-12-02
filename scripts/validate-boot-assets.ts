@@ -79,8 +79,9 @@ const absent = (
 ).filter((path): path is string => path !== null);
 
 // A key waiting on the owner's upload (`PENDING_UPLOAD`) is reported, not
-// failed: the UI blips' MP3 twins are a second source the boot falls back to
-// only where the Ogg cannot play, and the boot does not wait on their 404.
+// failed: a second source the boot falls back to only where the first cannot
+// play (as the UI blips' MP3 twins were, until their upload on 2026-12-02),
+// and the boot does not wait on its 404.
 // `audit-asset-refs.ts` fails once one answers, so the list only shrinks.
 for (const path of absent.filter(key => Object.hasOwn(PENDING_UPLOAD, key))) {
     console.warn(`… ${path}: pending upload (${PENDING_UPLOAD[path]})`);

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { FANFARE_SOURCES } from '../../../shared/config/sfx-sources.config';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
@@ -61,7 +62,7 @@ export function isRewardSceneHost(scene: unknown): scene is RewardSceneHost {
  * "Jingle ~ Reward" (2 s). Keys are unique to the files (`playAsset`).
  */
 export const REWARD_SCENE_SOUNDS = {
-    ding: { key: 'fanfareItem', path: 'sound/fanfare/Item.ogg', volume: 0.5 },
+    ding: { key: 'fanfareItem', path: FANFARE_SOURCES.item, volume: 0.5 },
     jingle: {
         key: 'fanfareRewardJingle',
         path: 'sound/fanfare/blue_rescue_team/2-8-jingle-reward.mp3',

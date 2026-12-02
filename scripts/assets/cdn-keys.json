@@ -1,5 +1,5 @@
 {
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-02",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
@@ -657,9 +657,13 @@
     "sound/fanfare/NewArea.ogg",
     "sound/fanfare/blue_rescue_team/2-13-jingle-evolution.mp3",
     "sound/fanfare/blue_rescue_team/2-8-jingle-reward.mp3",
+    "sound/menu/Cancel.mp3",
     "sound/menu/Cancel.ogg",
+    "sound/menu/Confirm.mp3",
     "sound/menu/Confirm.ogg",
+    "sound/menu/Select.mp3",
     "sound/menu/Select.ogg",
+    "sound/menu/Speak.mp3",
     "sound/menu/Speak.ogg",
     "sound/original/night-town.mp3",
     "sound/original/sacred-shrine.mp3",

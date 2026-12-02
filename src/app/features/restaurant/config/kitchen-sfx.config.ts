@@ -1,5 +1,7 @@
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import type { UiSfxKey, UiSfxLoader } from '../../../shared/config/ui-sfx.config';
+import { battleSfxSources } from '../../../shared/config/sfx-sources.config';
+import type { AudioSources } from '../../../shared/lib/audio/playable-source';
 
 /**
  * The café kitchen's ten sounds (doc 45 §5.4): chop, sizzle, boil bubble,
@@ -52,9 +54,13 @@ export type KitchenSfxKey = (typeof KITCHEN_SFX)[KitchenSfx]['key'];
 /** Every key the café may hand `LibSoundFxService`: the UI blips and the kitchen's own. */
 export type KitchenSoundKey = UiSfxKey | KitchenSfxKey;
 
-/** Where a kitchen sound's file lives on the CDN. */
-export function kitchenSfxPath(key: KitchenSfxKey): string {
-    return `sound/battle/${key}.ogg`;
+/**
+ * Where a kitchen sound's files live on the CDN: the `sound/battle` Ogg, then
+ * its MP3 twin for a browser without Ogg (`battleSfxSources`, the same pair
+ * `BattleSfxService` loads under the same cache key).
+ */
+export function kitchenSfxSources(key: KitchenSfxKey): AudioSources {
+    return battleSfxSources(key);
 }
 
 /** Is `key` one of the kitchen's sounds (for the sound provider's dev check)? */
@@ -73,6 +79,6 @@ export function queueKitchenSfx(
     cached: (key: string) => boolean,
 ): void {
     for (const { key } of Object.values(KITCHEN_SFX)) {
-        if (!cached(key)) load.audio(key, resolveUrl(kitchenSfxPath(key)));
+        if (!cached(key)) load.audio(key, kitchenSfxSources(key).map(path => resolveUrl(path)));
     }
 }

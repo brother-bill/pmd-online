@@ -1,14 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { ApplicationRef } from '@angular/core';
 import { readFileSync } from 'node:fs';
+import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveSlotsStub } from '../../../services/save-slots.testing';
 import type { SaveSlotPointer } from '../../../../../core/services/save-slots/save-slot-pointer';
-import type { SaveSlotSwitchBlock } from '../../../services/save-slots.service';
+import type { SaveSlotResetBlock, SaveSlotSwitchBlock } from '../../../services/save-slots.service';
+import { ResetSaveDialogComponent } from '../reset-save-dialog/reset-save-dialog.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
-import { SaveSlotsDevRowComponent } from './save-slots-dev-row.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as { saveSlots: Record<string, unknown> };
 
@@ -23,20 +25,32 @@ function english(key: string, params: Record<string, unknown> = {}): string {
 
 describe('Settings → Save slots', () => {
     let confirm: ReturnType<typeof vi.fn>;
+    let open: ReturnType<typeof vi.fn>;
     let stub: ReturnType<typeof saveSlotsStub>;
     let switchTo: ReturnType<typeof vi.fn<(slot: 1 | 2) => Promise<boolean>>>;
+    let resetActive: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
 
     async function render(
         pointer?: SaveSlotPointer,
         block: SaveSlotSwitchBlock | null = null,
+        options: { resetBlock?: SaveSlotResetBlock | null; accountBackup?: boolean } = {},
     ): Promise<HTMLElement> {
-        stub = saveSlotsStub({ ...(pointer ? { pointer } : {}), block });
+        stub = saveSlotsStub({ ...(pointer ? { pointer } : {}), block, ...options });
         switchTo = vi.fn((_slot: 1 | 2) => Promise.resolve(false));
+        resetActive = vi.fn(() => Promise.resolve(false));
         stub.switchTo = switchTo;
+        stub.resetActive = resetActive;
         TestBed.configureTestingModule({
             providers: [
                 { provide: SaveSlotsService, useValue: stub },
-                { provide: DialogService, useValue: { confirm } },
+                { provide: DialogService, useValue: { confirm, open } },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: () => Promise.resolve({ teamName: 'Team Ember' }),
+                        getRoster: () => Promise.resolve([{ id: 'a' }, { id: 'b' }]),
+                    },
+                },
                 { provide: TranslationService, useValue: { instant: english } },
             ],
         });
@@ -51,23 +65,25 @@ describe('Settings → Save slots', () => {
 
     beforeEach(() => {
         confirm = vi.fn(() => Promise.resolve(true));
+        open = vi.fn(() => ({ closed: of(true) }));
     });
 
     afterEach(() => TestBed.resetTestingModule());
 
-    it('lists both slots under its heading, slot 2 locked with what opens it and no button', async () => {
+    it('lists both slots under its heading, slot 2 open to a new player with nothing finished', async () => {
         const host = await render();
         const list = host.querySelector('ul')!;
         expect(list.getAttribute('aria-labelledby')).toBe('save-slots-title');
         expect(host.querySelector('#save-slots-title')?.textContent).toContain('Save slots');
         expect(row(host, 1).textContent).toContain('Slot 1');
         expect(row(host, 1).textContent).toContain('In use');
-        expect(row(host, 2).textContent).toContain('Locked. Finish the first story to open it.');
-        expect(row(host, 2).querySelector('button')).toBeNull();
+        expect(row(host, 2).textContent).toContain('Empty');
+        expect(host.textContent).not.toMatch(/locked/i);
+        expect(row(host, 2).querySelector('button')?.textContent).toContain('Start a new adventure');
     });
 
     it('offers a new adventure in an empty slot 2, asked first with focus on Cancel', async () => {
-        const host = await render({ active: 1, unlocked: true, devUnlocked: false, started: [1] });
+        const host = await render({ active: 1, started: [1] });
         const button = row(host, 2).querySelector<HTMLButtonElement>('button')!;
         expect(row(host, 2).textContent).toContain('Empty');
         expect(button.textContent).toContain('Start a new adventure');
@@ -90,7 +106,7 @@ describe('Settings → Save slots', () => {
 
     it('switches back to slot 1 from slot 2, and does nothing when the player cancels', async () => {
         confirm.mockResolvedValue(false);
-        const host = await render({ active: 2, unlocked: false, devUnlocked: false, started: [1, 2] });
+        const host = await render({ active: 2, started: [1, 2] });
         expect(row(host, 2).textContent).toContain('In use');
         const button = row(host, 1).querySelector<HTMLButtonElement>('button')!;
         expect(button.textContent).toContain('Switch');
@@ -101,7 +117,7 @@ describe('Settings → Save slots', () => {
     });
 
     it('says why a switch is refused right now, keeping the button findable', async () => {
-        const host = await render({ active: 1, unlocked: true, devUnlocked: false, started: [1, 2] }, 'inRun');
+        const host = await render({ active: 1, started: [1, 2] }, 'inRun');
         const button = row(host, 2).querySelector<HTMLButtonElement>('button')!;
         expect(button.getAttribute('aria-disabled')).toBe('true');
         expect(button.disabled).toBe(false);
@@ -114,19 +130,66 @@ describe('Settings → Save slots', () => {
         expect(host.querySelector('[role="status"]')?.textContent).toContain('Finish or leave the dungeon');
     });
 
-    it('has the developer override as a labelled checkbox that opens slot 2', async () => {
-        await render();
-        const fixture = TestBed.createComponent(SaveSlotsDevRowComponent);
-        fixture.detectChanges();
-        const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#dev-save-slot-unlock')!;
-        expect(box.type).toBe('checkbox');
-        expect((fixture.nativeElement as HTMLElement).querySelector('label[for="dev-save-slot-unlock"]')?.textContent)
-            .toContain('Open Slot 2 now');
-        expect(box.getAttribute('aria-describedby')).toBe('dev-save-slot-hint');
+    describe('Reset this save', () => {
+        const resetButton = (host: HTMLElement) =>
+            host.querySelector<HTMLButtonElement>('[data-testid="save-slot-reset"] button')!;
 
-        box.checked = true;
-        box.dispatchEvent(new Event('change'));
-        expect(stub.pointer?.().devUnlocked).toBe(true);
-        expect(stub.unlocked?.(2)).toBe(true);
+        it('names the slot in use, asks with the team named, and erases only on a yes', async () => {
+            const host = await render({ active: 2, started: [1, 2] }, null, { accountBackup: true });
+            const button = resetButton(host);
+            expect(button.textContent).toContain('Reset Slot 2');
+            expect(button.getAttribute('aria-describedby')).toBe('save-reset-status');
+            expect(button.getAttribute('aria-disabled')).toBeNull();
+            expect(host.querySelector('#save-reset-status')?.textContent).toContain('personality quiz');
+
+            button.click();
+            await TestBed.inject(ApplicationRef).whenStable();
+
+            expect(open).toHaveBeenCalledWith(
+                ResetSaveDialogComponent,
+                expect.objectContaining({
+                    role: 'alertdialog',
+                    data: { slot: 2, otherSlot: 1, teamName: 'Team Ember', rosterCount: 2, accountBackup: true },
+                }),
+                { prompt: true },
+            );
+            expect(resetActive).toHaveBeenCalledTimes(1);
+            // The stub refuses, so the section says nothing was erased.
+            expect(host.querySelector('[role="status"]')?.textContent).toContain('Nothing was erased');
+        });
+
+        it('does nothing on a no', async () => {
+            open.mockReturnValue({ closed: of(false) });
+            const host = await render();
+            resetButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(resetActive).not.toHaveBeenCalled();
+        });
+
+        it('points a signed-in player to Discord instead, the button still findable', async () => {
+            const host = await render(undefined, null, { resetBlock: 'signedIn' });
+            const button = resetButton(host);
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            expect(button.disabled).toBe(false);
+            expect(button.getAttribute('aria-describedby')).toBe('save-reset-status save-reset-block');
+            expect(host.querySelector('#save-reset-block')?.textContent).toContain('Discord');
+
+            button.click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(open).not.toHaveBeenCalled();
+            expect(resetActive).not.toHaveBeenCalled();
+            expect(host.querySelector('[role="status"]')?.textContent).toContain('Discord');
+        });
+
+        it('is refused, with the switch\'s reason, during a dungeon run', async () => {
+            const host = await render(undefined, 'inRun');
+            const button = resetButton(host);
+            expect(button.getAttribute('aria-describedby')).toBe('save-reset-status save-slots-block');
+            button.click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(open).not.toHaveBeenCalled();
+            expect(host.querySelector('[role="status"]')?.textContent).toContain('Finish or leave the dungeon');
+        });
     });
 });

@@ -12,6 +12,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
+import { FANFARE_SOURCES } from '../../../../shared/config/sfx-sources.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { mergeLevelUps, queueLevelUp, statDelta } from '../../lib/progression/level-up-summary';
 import { LEVEL_UP_STAT_KEYS, type LevelUpStatKey, type LevelUpSummary } from '../../../../shared/types/level-up';
@@ -41,7 +42,8 @@ export const LEVEL_UP_TIMING = {
 
 /**
  * Two sounds, both already on the CDN: PMDO's level-up fanfare
- * (`sound/fanfare/LevelUp.ogg`, 1.76 s, the dump's own `Fanfare/LevelUp`)
+ * (`sound/fanfare/LevelUp.ogg`, 1.76 s, the dump's own `Fanfare/LevelUp`,
+ * with an MP3 twin after it for iOS before 18.4: `FANFARE_SOURCES`)
  * and the menu blip every list already ticks with (`menuSelect`, queued
  * game-wide by the preloader). The fanfare is ~6.5 LU hotter than
  * `Item.ogg`, which the reward scene plays at 0.5, so 0.25 sits it level.
@@ -49,7 +51,7 @@ export const LEVEL_UP_TIMING = {
  * player's master x SFX setting; a missing file is silently skipped.
  */
 export const LEVEL_UP_SOUNDS = {
-    fanfare: { key: 'fanfareLevelUp', path: 'sound/fanfare/LevelUp.ogg', volume: 0.25 },
+    fanfare: { key: 'fanfareLevelUp', path: FANFARE_SOURCES.levelUp, volume: 0.25 },
     tick: { key: 'menuSelect', volume: UI_SFX_VOLUME.menuNav * 0.6 },
 } as const;
 

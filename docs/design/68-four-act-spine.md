@@ -2353,7 +2353,12 @@ leave room for something special halfway down long dungeons.
 
 Owner (§0.1): a second, completely separate save, unlocked by finishing the
 first campaign, only if it needs no database migration. **Feasibility
-study (2026-11-03): no migration needed.**
+study (2026-11-03): no migration needed.** **Open to everyone since
+2026-12-02** (owner: "anyone can use both save slots without having to beat
+the story"): there is no unlock and no developer override left, and
+Settings → Save slots also has Reset this save, which erases the slot in
+use on this device for a player who is not signed in
+(`SaveSlotsService.resetActive`).
 
 - **On the device**, a slot is its own IndexedDB database
   (`pmd_online_db`, `pmd_online_db_slot2`), picked at boot; switching slots

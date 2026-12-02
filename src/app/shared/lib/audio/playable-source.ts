@@ -19,8 +19,8 @@
  * Firefox, which ship no AAC decoder.
  *
  * `pickPlayableSource` is that rule for code that fetches a sound itself
- * (`UiSfxService`'s late load) and so must not ask for a file the device
- * cannot decode.
+ * (`UiSfxService`'s late load, `MusicService`'s `<audio>` element) and so
+ * must not ask for a file the device cannot decode.
  */
 
 /** The device's audio flags, keyed by extension: Phaser's `game.device.audio`. */
@@ -45,4 +45,30 @@ export function pickPlayableSource(sources: readonly string[], support: AudioSup
         if (support[audioExtension(url)]) return url;
     }
     return null;
+}
+
+/** The slice of an `HTMLMediaElement` that says which formats it plays. */
+export interface MediaTypeProbe {
+    canPlayType(type: string): string;
+}
+
+/**
+ * The same flags as Phaser's `game.device.audio`, read from a media element
+ * the way Phaser's `Device.Audio` reads them (`canPlayType`, `"no"` taken as
+ * `""`), for code that plays a sound through an `<audio>` element of its own
+ * (`MusicService`) rather than through Phaser's loader.
+ */
+export function mediaAudioSupport(probe: MediaTypeProbe): AudioSupport {
+    const can = (...types: string[]): boolean =>
+        types.some(type => probe.canPlayType(`audio/${type}`).replace(/^no$/, '') !== '');
+    return {
+        ogg: can('ogg; codecs="vorbis"'),
+        opus: can('ogg; codecs="opus"', 'opus'),
+        mp3: can('mpeg'),
+        wav: can('wav'),
+        m4a: can('x-m4a'),
+        aac: can('aac'),
+        flac: can('flac', 'x-flac'),
+        webm: can('webm; codecs="vorbis"'),
+    };
 }
