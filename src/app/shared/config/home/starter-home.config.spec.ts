@@ -28,8 +28,8 @@ function line(species: string): string[] {
 }
 
 describe('starter-home.config — one tent per starter line (#1583, part 4)', () => {
-    it('has a theme for every starter the quiz can give, and no other', () => {
-        // Only the first species of each nature's pair is ever handed out.
+    it('has a theme for every first-column quiz starter, and no other', () => {
+        // The themed tents were drawn for the first species of each nature's pair.
         const starters = new Set(
             Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[0]),
         );
@@ -37,6 +37,17 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
         for (const starter of starters) expect(starterHomeTheme(starter), starter).toBe(starter.toLowerCase());
         expect(STARTER_HOME_THEMES.map(theme => STARTER_HOME_FAMILIES[theme].find(s => starters.has(s))))
             .toEqual(STARTER_HOME_THEMES.map(theme => `${theme[0].toUpperCase()}${theme.slice(1)}`));
+    });
+
+    it('leaves the three second-column-only starters on the plain tent, until they have art', () => {
+        // The player chooses either of a nature's pair (owner 2026-12-02), so
+        // these three can be heroes now; no themed tent was drawn for them.
+        const firstColumn = new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[0]));
+        const secondOnly = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[1]))]
+            .filter(species => !firstColumn.has(species))
+            .sort();
+        expect(secondOnly).toEqual(['Eevee', 'Skitty', 'Vulpix']);
+        for (const species of secondOnly) expect(starterHomeTheme(species), species).toBeUndefined();
     });
 
     it('lists every stage of each line, from its base, as evolutionTargets() walks it', () => {

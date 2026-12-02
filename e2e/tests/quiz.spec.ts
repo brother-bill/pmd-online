@@ -1,11 +1,12 @@
 import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 /**
  * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
- * quiz scene → answer the real DOM question menu → the quiz result becomes
- * the starter/leader → the first run ends on the beach, where the story
+ * quiz scene → answer the real DOM question menu → the quiz names a nature
+ * and the player chooses which of its two Pokémon becomes the starter/leader
+ * (owner 2026-12-02) → the first run ends on the beach, where the story
  * starts (doc 15 A1-1) → reload skips the quiz, and Play goes back to the
  * beach because the cold open was never read through. Reading it to the end
  * is `story-act1.spec.ts`'s.
@@ -88,8 +89,9 @@ import type { Page, Route } from '@playwright/test';
  * after one answer, and Play comes back to a Long quiz with no second
  * choice: 25 questions. The rules themselves (Standard identical to the old
  * code, no repeats, every nature reachable) are `quiz-sitting.spec.ts`'s.
- * It then reloads on the partner pick, and Play comes back to the reveal and
- * the pick (player report, 2026-12-02); every other step between the result
+ * It then reloads on the starter choice, and Play comes back to the same two
+ * Pokémon; takes the second, reloads on the partner pick, and Play comes back
+ * to the reveal and the pick (player report, 2026-12-02); every other step between the result
  * and the beach is `onboarding-resume.spec.ts`'s and
  * `main-menu-onboarding-resume.spec.ts`'s.
  */
@@ -128,35 +130,62 @@ async function expectLengthChoice(page: Page): Promise<void> {
 }
 
 /**
- * Read the starter reveal through to its end and return its lines. Each
- * click either finishes the typing or advances the line, so the state to wait
- * on is the line itself — the box's text, or the box going away. A fixed
- * 350ms was long enough for neither on a loaded box and wasted on an idle one.
+ * Read the story box's lines until `until` is on screen, and return them. The
+ * reveal is two boxes now, the nature before the starter choice and the
+ * starter after it, and a box can close a frame before the next one opens,
+ * so the state to wait on is "a line, or the next screen", never "no box".
+ * Each click either finishes the typing or advances the line, so the line
+ * itself is what changes; a fixed 350ms was long enough for neither on a
+ * loaded box and wasted on an idle one.
  */
-async function readReveal(page: Page): Promise<string[]> {
+async function readStory(page: Page, until: Locator): Promise<string[]> {
     const reveal = page.locator('app-story-text-dialog .story-box');
-    await expect(reveal).toBeVisible({ timeout: 15_000 });
     const said: string[] = [];
-    for (let i = 0; i < 8; i++) {
-        if ((await reveal.count()) === 0) break;
+    for (let i = 0; i < 12; i++) {
+        await expect
+            .poll(async () => (await until.isVisible()) || (await reveal.isVisible()), { timeout: 15_000 })
+            .toBeTruthy();
+        if (await until.isVisible()) return said;
         const line = await reveal.textContent().catch(() => null);
         // The sizer carries the whole line while the box types it.
         const full = await reveal
             .locator('.story-line-sizer')
             .getAttribute('data-text', { timeout: 1500 })
             .catch(() => null);
-        if (full) said.push(full);
+        if (full && said[said.length - 1] !== full) said.push(full);
         await reveal.click({ timeout: 1500 }).catch(() => undefined);
         await expect
             .poll(
                 async () =>
+                    (await until.isVisible()) ||
                     (await reveal.count()) === 0 ||
                     (await reveal.textContent().catch(() => null)) !== line,
                 { timeout: 5_000 },
             )
             .toBeTruthy();
     }
+    await expect(until).toBeVisible();
     return said;
+}
+
+/** The starter choice: both Pokémon of the nature, side by side (owner 2026-12-02). */
+function starterChoice(page: Page) {
+    return page.locator('app-starter-choice-dialog');
+}
+
+/** The partner pick that follows the first quiz's starter. */
+function partnerPick(page: Page) {
+    return page.locator('app-partner-select-dialog');
+}
+
+/** Choose the starter card at `index` by mouse and confirm "Start as …?" with Yes; returns its species. */
+async function chooseStarter(page: Page, index: number): Promise<string> {
+    const card = starterChoice(page).locator('.card').nth(index);
+    const species = (await card.getAttribute('data-species')) ?? '';
+    await card.click();
+    await starterChoice(page).getByRole('button', { name: /yes/i }).click();
+    await expect(starterChoice(page)).toHaveCount(0);
+    return species;
 }
 
 /**
@@ -391,13 +420,36 @@ test.describe('personality quiz through the real scenes', () => {
             // computes the nature and completes the quiz.
             expect(await answerToTheEnd(page)).toBe(10);
 
-            // The starter reveal (nature, species, then the line saying the
-            // quiz can be retaken at the tent: 3 lines) plays first. Advance
-            // through it (each click completes typing, then advances), and
-            // keep what the box said for the retake line's check below.
-            const revealSaid = await readReveal(page);
-            // Owner 2026-11-28: the reveal says where the quiz can be taken
-            // again.
+            // The nature, then the starter choice: both Pokémon of that
+            // nature side by side (owner 2026-12-02), the first card holding
+            // the focus. Keyboard all the way: the arrow walks to the second
+            // card, Enter chooses it and asks "Start as …?" with Yes focused,
+            // "Choose again" takes that back (a mis-press is never final),
+            // and Enter on Yes makes it the starter.
+            const natureSaid = await readStory(page, starterChoice(page));
+            expect(natureSaid.join('\n')).toMatch(/your nature is/i);
+            const cards = starterChoice(page).locator('.card');
+            await expect(cards).toHaveCount(2);
+            await expect(starterChoice(page)).toContainText(/suits these two\. Which one are you\?/);
+            await expect(cards.nth(0)).toBeFocused();
+            const chosen = (await cards.nth(1).getAttribute('data-species')) ?? '';
+            await page.keyboard.press('ArrowRight');
+            await expect(cards.nth(1)).toBeFocused();
+            await page.keyboard.press('Enter');
+            const yes = starterChoice(page).getByRole('button', { name: /yes/i });
+            await expect(yes).toBeFocused();
+            await expect(starterChoice(page)).toContainText(`Start as ${chosen}?`);
+            await starterChoice(page).getByRole('button', { name: /choose again/i }).click();
+            await expect(yes).toHaveCount(0);
+            await expect(cards.nth(1)).toBeFocused();
+            await page.keyboard.press('Enter');
+            await expect(yes).toBeFocused();
+            await page.keyboard.press('Enter');
+
+            // Who the player now is, then the line saying the quiz can be
+            // retaken at the tent (owner 2026-11-28).
+            const revealSaid = await readStory(page, partnerPick(page));
+            expect(revealSaid.join('\n')).toContain(chosen);
             expect(revealSaid.join('\n')).toMatch(
                 /retake the quiz later at the Quiz Tent on the Guild Grounds/,
             );
@@ -406,11 +458,12 @@ test.describe('personality quiz through the real scenes', () => {
             // and the choice is mandatory. That the starter is never offered is
             // partner-select-dialog.component.spec.ts's: the grid is paged, so
             // this page could only ever see the first page of cards.
-            const partnerDialog = page.locator('app-partner-select-dialog');
+            const partnerDialog = partnerPick(page);
             await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
             const starter = (
                 await page.evaluate(() => (window as any).__pmdTestApi.getRoster())
             ).find((r: { partySlot: number }) => r.partySlot === 0).species as string;
+            expect(starter).toBe(chosen);
             await partnerDialog.locator('.card').first().click();
             await partnerDialog.getByRole('button', { name: /team up/i }).click();
 
@@ -531,7 +584,7 @@ test.describe('personality quiz through the real scenes', () => {
             await page.unroute(isConfirmBlip, onBlip);
         }
     });
-    test('Long asks 25, a reload mid-quiz comes back to a Long quiz, and one on the partner pick to the pick', async ({ game }) => {
+    test('Long asks 25, a reload mid-quiz comes back to a Long quiz, one on the starter choice to the choice, and one on the partner pick to the pick', async ({ game }) => {
         await game.skipWithoutAssets();
         try {
             await game.freshSave(async page => {
@@ -570,19 +623,38 @@ test.describe('personality quiz through the real scenes', () => {
                     'the finished quiz still claims a length in progress',
                 ).toBeNull();
 
+                // The tab reloads on the starter choice: the verdict is saved,
+                // no starter yet, and Play comes back to the nature and the
+                // same two Pokémon (owner 2026-12-02).
+                await readStory(page, starterChoice(page));
+                // The host shows a frame before its cards render: wait for both.
+                await expect(starterChoice(page).locator('.card')).toHaveCount(2);
+                const pair = await starterChoice(page).locator('.card').evaluateAll(cards =>
+                    cards.map(card => card.getAttribute('data-species')));
+                await openApp(page);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(true);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(0);
+                await toQuiz();
+                await readStory(page, starterChoice(page));
+                await expect(starterChoice(page).locator('.card')).toHaveCount(2);
+                expect(await starterChoice(page).locator('.card').evaluateAll(cards =>
+                    cards.map(card => card.getAttribute('data-species')))).toEqual(pair);
+                expect(pair).toHaveLength(2);
+                const chosen = await chooseStarter(page, 1);
+                expect(chosen).toBe(pair[1]);
+
                 // The tab reloads on the partner pick (player report, launch
                 // day 2026-12-02: the game then skipped the tutorial and the
                 // Partner). The result is saved, the Partner is not, and Play
                 // comes back to the reveal and the pick, not to the square.
-                await readReveal(page);
-                const partnerDialog = page.locator('app-partner-select-dialog');
-                await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
+                const partnerDialog = partnerPick(page);
+                await readStory(page, partnerDialog);
                 await openApp(page);
                 expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(true);
-                expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(1);
+                const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
+                expect(roster.map((r: { species: string }) => r.species)).toEqual([chosen]);
                 await toQuiz();
-                await readReveal(page);
-                await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
+                await readStory(page, partnerDialog);
                 await partnerDialog.locator('.card').first().click();
                 await partnerDialog.getByRole('button', { name: /team up/i }).click();
                 // …and the first run goes on to the beach with its Partner.

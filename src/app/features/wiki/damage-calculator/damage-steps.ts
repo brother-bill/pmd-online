@@ -1,6 +1,7 @@
 import type { TypeName } from '@pkmn/data';
 
 import { BALANCE, isMeleeRange } from '../../../shared/config/balance.config';
+import { TYPE_LABEL_KEYS } from '../../../shared/config/type-labels.config';
 import { getPMDMove, type PMDDamageModifierId } from '../../../shared/lib/pokemon-data';
 import type { CalcWeather, MatchupResult, NoDamageReason } from './damage-calculator';
 
@@ -21,28 +22,8 @@ export interface CalcStep {
     params: Readonly<Record<string, StepParam>>;
 }
 
-export const TYPE_KEYS: Readonly<Record<TypeName, string>> = {
-    Normal: 'story.wiki.calculator.type.normal',
-    Fire: 'story.wiki.calculator.type.fire',
-    Water: 'story.wiki.calculator.type.water',
-    Electric: 'story.wiki.calculator.type.electric',
-    Grass: 'story.wiki.calculator.type.grass',
-    Ice: 'story.wiki.calculator.type.ice',
-    Fighting: 'story.wiki.calculator.type.fighting',
-    Poison: 'story.wiki.calculator.type.poison',
-    Ground: 'story.wiki.calculator.type.ground',
-    Flying: 'story.wiki.calculator.type.flying',
-    Psychic: 'story.wiki.calculator.type.psychic',
-    Bug: 'story.wiki.calculator.type.bug',
-    Rock: 'story.wiki.calculator.type.rock',
-    Ghost: 'story.wiki.calculator.type.ghost',
-    Dragon: 'story.wiki.calculator.type.dragon',
-    Dark: 'story.wiki.calculator.type.dark',
-    Steel: 'story.wiki.calculator.type.steel',
-    Fairy: 'story.wiki.calculator.type.fairy',
-    Stellar: 'story.wiki.calculator.type.stellar',
-    '???': 'story.wiki.calculator.type.unknown',
-};
+/** The shared type names (`type-labels.config.ts`), under the name this file always used. */
+export const TYPE_KEYS: Readonly<Record<TypeName, string>> = TYPE_LABEL_KEYS;
 
 /** The combat log's own stat names. */
 export const STAT_KEYS = {
