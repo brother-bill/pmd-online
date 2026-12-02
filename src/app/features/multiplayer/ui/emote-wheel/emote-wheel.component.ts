@@ -17,6 +17,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../services/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { WORLD_SCENES } from '../../../../shared/config/scene-registry';
@@ -388,6 +389,7 @@ export class EmoteWheelComponent {
     protected readonly emotes = inject(EmoteService);
     private readonly dialogService = inject(DialogService);
     private readonly sceneService = inject(SceneService);
+    private readonly uiSfx = inject(UiSfxService);
     private readonly turnStore = inject(DungeonTurnStore);
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
@@ -772,13 +774,8 @@ export class EmoteWheelComponent {
         return typeof value === 'string' ? value : key;
     }
 
+    /** Through `UiSfxService`: never throws, and a blip the boot gave up on is loaded again. */
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {
-        try {
-            this.sceneService
-                .getCurrentScene()
-                ?.sound?.play(type, { volume: UI_SFX_VOLUME.menuNav });
-        } catch {
-            /* sound not loaded */
-        }
+        this.uiSfx.play(type, { volume: UI_SFX_VOLUME.menuNav });
     }
 }

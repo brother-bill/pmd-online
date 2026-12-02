@@ -92,6 +92,7 @@ import {
 import { expiredBoardJobs } from '../../../shared/lib/mission-ledger/board-claim-window';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
+import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 
 const PROFILE_ID = 'main';
@@ -230,6 +231,8 @@ type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
 export class SaveService {
     private readonly db = inject(DatabaseService);
     private readonly auth = inject(PmdAuthService);
+    /** The SOS thank-you offer in escrow, finished before a frozen run settles. */
+    private readonly rescueOffers = inject(RescueOfferEscrowService);
     /**
      * The owed-grant ledger. Only the LEDGER half is reachable from here —
      * placement and the make-room dialog live in ItemGrantService, which
@@ -2275,8 +2278,14 @@ export class SaveService {
      * in the SAME document write. UI visits never own financial completion. */
     async settleFrozenCollapse(state: PmdRunState, accountActive: () => boolean): Promise<boolean> {
         const generation = this.db.saveGeneration;
-        const identified = await this.db.withSaveMutation(generation, accountActive, async owned =>
-            owned() ? this.db.identifyFrozenCollapse(state) : null);
+        // An SOS offer a crash left between its writes is finished first, in
+        // the same mutation, so the run's `rescueRewardItem` read here is the
+        // one in escrow, and returned whole (`RescueOfferEscrowService`).
+        const identified = await this.db.withSaveMutation(generation, accountActive, async owned => {
+            if (!owned()) return null;
+            await this.rescueOffers.reconcileOwned(owned);
+            return owned() ? this.db.identifyFrozenCollapse(state) : null;
+        });
         if (!identified?.collapseSettlementId) return false;
         const frozen = identified;
         const receipt = identified.collapseSettlementId;

@@ -59,6 +59,13 @@ class FakeSave {
         return true;
     }
 
+    async consumeFromStorage(itemId: string, qty = 1): Promise<boolean> {
+        const held = this.storage.get(itemId) ?? 0;
+        if (held < qty) return false;
+        this.storage.set(itemId, held - qty);
+        return true;
+    }
+
     put(itemId: string, qty: number, stickyQty = 0): void {
         this.bag.set(itemId, { qty, stickyQty });
     }
@@ -317,13 +324,58 @@ describe('RescueThanksService', () => {
             await served(service.offer(7, 'Brave Charizard #4821'));
             const data = open.mock.calls[0][1].data as RescueRewardData;
             expect(data.rescuerName).toBe('Brave Charizard #4821');
-            expect(data.options).toEqual([{ itemId: 'oran_berry', name: 'Oran Berry', count: 2 }]);
-            expect(data).toMatchObject({ money: 500, pokeCap: 1_000 });
+            expect(data.options).toEqual([{ itemId: 'oran_berry', name: 'Oran Berry', count: 2, bag: 2, storage: 0 }]);
+            expect(data).toMatchObject({ money: 500, bank: 0, pokeCap: 1_000, offered: null });
 
             await served(data.send({ kind: 'poke', amount: 1 }));
             open.mockClear();
             expect(await served(service.offer(7, null))).toBe('skipped');
             expect(open).not.toHaveBeenCalled();
+        });
+
+        // Owner 2026-12-02: rescued, he had "nothing in your bag or purse".
+        // The carried bag is still in the frozen run when this asks, and the
+        // home bag was emptied into that run, so the picker reads storage and
+        // the bank too.
+        it('offers storage and the bank, not only what is carried', async () => {
+            save.storage.set('max_elixir', 2);
+            save.storage.set('oran_berry', 1);
+            save.put('oran_berry', 1);
+            save.profile = { ...save.profile, money: 0, bankMoney: 800 };
+            open.mockReturnValue({ closed: of('skipped') });
+
+            await served(service.offer(7, null, 'joy_seed'));
+            const data = open.mock.calls[0][1].data as RescueRewardData;
+            expect(data.options).toEqual([
+                { itemId: 'oran_berry', name: 'Oran Berry', count: 2, bag: 1, storage: 1 },
+                { itemId: 'max_elixir', name: 'Max Elixir', count: 2, bag: 0, storage: 2 },
+            ]);
+            expect(data).toMatchObject({ money: 0, bank: 800, offered: 'Joy Seed' });
+        });
+
+        it('takes a storage gift from storage once the server accepted it', async () => {
+            save.storage.set('max_elixir', 2);
+            expect(await served(service.send(7, { kind: 'item', itemId: 'max_elixir' }))).toMatchObject({ kind: 'sent' });
+            expect(save.storage.get('max_elixir')).toBe(1);
+            expect(Object.values(save.journal())[0]).toMatchObject({
+                phase: 'debited', itemDebit: { bagRowId: 'storage:max_elixir', beforeQty: 2, afterQty: 1 } });
+        });
+
+        it('takes a gift held in both from the bag first', async () => {
+            save.put('oran_berry', 1);
+            save.storage.set('oran_berry', 4);
+            await served(service.send(7, { kind: 'item', itemId: 'oran_berry' }));
+            expect(save.qty('oran_berry')).toBe(0);
+            expect(save.storage.get('oran_berry')).toBe(4);
+        });
+
+        it('takes Poké from the purse first, the rest from the bank, in one write', async () => {
+            save.profile = { ...save.profile, money: 50, bankMoney: 500 };
+            expect(await served(service.send(7, { kind: 'poke', amount: 200 }))).toMatchObject({ kind: 'sent' });
+            expect(save.profile).toMatchObject({ money: 0, bankMoney: 350 });
+            // More than purse and bank together: refused before any request
+            expect(await served(service.send(8, { kind: 'poke', amount: 351 }))).toEqual({ kind: 'not-owned' });
+            expect(server.sends).toHaveLength(1);
         });
 
         it('does nothing signed out', async () => {
