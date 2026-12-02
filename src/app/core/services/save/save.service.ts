@@ -33,6 +33,7 @@ import { EXTERIOR_ID, nextYardPlot, savedSize } from '../../../shared/lib/home-l
 import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import type { YardPlotId } from '../../../shared/config/home/yard-plots.config';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/save-repair/blob-capabilities';
+import { onboardingOwed, type OnboardingOwed } from '../../../shared/lib/save-repair/onboarding-owed';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
     buildRosterSelector,
@@ -982,6 +983,19 @@ export class SaveService {
     async isQuizCompleted(): Promise<boolean> {
         const profile = await this.getProfile();
         return !!profile.quizCompletedAt;
+    }
+
+    /** The starter or the Partner a finished quiz still owes (`onboarding-owed.ts`). */
+    async onboardingOwed(): Promise<OnboardingOwed | null> {
+        const [profile, roster, progress] = await Promise.all([this.getProfile(), this.getRoster(), this.db.getProgress()]);
+        return onboardingOwed({
+            quizCompletedAt: profile.quizCompletedAt,
+            partnerRosterId: profile.partnerRosterId,
+            rosterIds: roster.map(entry => entry.id),
+            clearedCount: progress.clearedIds.length,
+            // `StoryStateService.hasBeat(INTRO_BEAT)`, read raw: core does not import the story feature.
+            storyBegun: profile.story?.beats?.['spine.act1.awakening'] === true,
+        });
     }
 
     // ─── roster ───

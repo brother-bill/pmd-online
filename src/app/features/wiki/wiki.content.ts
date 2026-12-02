@@ -1006,6 +1006,149 @@ export const FLOWER_STAGE_TABLE: WikiTable = {
     ],
 };
 
+// ─── Battle calculations ───
+
+/** The order a hit is worked out in (the folded list under it has every number). */
+export const DAMAGE_STEPS = {
+    caption: 'How one hit is worked out, first step to last',
+    steps: [
+        { label: 'Hit or miss', detail: 'Accuracy is checked first. A miss does nothing.' },
+        { label: 'Critical hit?', detail: `A ${percent(BALANCE.critRate)} chance, for ×1.5.` },
+        { label: 'Main-series damage', detail: 'The generation-9 calculator gives a range; the game takes its middle.' },
+        { label: 'Mystery Dungeon type', detail: 'The main-series type factor is swapped for the PMD one.' },
+        { label: 'Abilities, weather, items', detail: 'Boosts and cuts on top.' },
+        { label: 'A random roll', detail: '16 rolls from 87.5% to 112.5%, at least 1.' },
+        { label: 'Who is hitting whom', detail: 'Enemies, bosses, burns, Reflect and Light Screen.' },
+    ],
+} as const;
+
+/** The PMD type factors, by result. */
+export const TYPE_FACTOR_TABLE: WikiTable = {
+    caption: 'What type does to a hit',
+    headings: ['Result', 'Factor', 'With Erratic Player'],
+    rows: [
+        ['Super effective', '×1.4', '×1.7'],
+        ['Neutral', '×1', '×1'],
+        ['Not very effective', '×0.7', '×0.5'],
+        ['Most main-series immunities', '×0.5', '×0.25'],
+        ['Two weaknesses', '×1.96', '—'],
+    ],
+};
+
+/** The worked example's numbers (the prose under it shows the arithmetic). */
+export const DAMAGE_EXAMPLE_TABLE: WikiTable = {
+    caption: `${DAMAGE_EXAMPLE.attacker}’s ${DAMAGE_EXAMPLE.move} on ${DAMAGE_EXAMPLE.defender}, both level ${DAMAGE_EXAMPLE.level}`,
+    headings: ['Case', 'Damage'],
+    rows: [
+        ['A normal hit', `${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}`],
+        ['A critical hit', `${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}`],
+        [`Sp. Atk two stages up`, `${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}`],
+    ],
+};
+
+/** Boss HP and rage, from `BALANCE`. */
+export const BOSS_TABLE: WikiTable = {
+    caption: 'Boss HP',
+    headings: ['Boss', 'HP', 'Each extra teammate', 'Notes'],
+    rows: [
+        ['Story boss', `×${BALANCE.bossHpMultiplier}`, `+${BALANCE.bossHpPerExtraMember}`, ''],
+        ['Raid boss', `×${BALANCE.raidBossHpMultiplier}`, `+${BALANCE.raidBossHpPerExtraMember}`, `Hits ×${BALANCE.raidBossEnrageDamage} harder below ${percent(BALANCE.raidBossEnrageAtHpFraction)} HP.`],
+    ],
+};
+
+// ─── Your team ───
+
+/** What one knockout gives (`xp-engine.ts`, `move-learn.ts`). */
+export const EXPERIENCE_STEPS = {
+    caption: 'From a knockout to a new move',
+    steps: [
+        { label: 'A knockout', detail: 'Whoever lands it gets full experience.' },
+        { label: 'The partner', detail: 'Gets half.' },
+        { label: 'A level-up', detail: 'When the experience reaches the next level.' },
+        { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
+    ],
+} as const;
+
+// ─── Playing together ───
+
+/** Who sees what in Zosma. */
+export const ZOSMA_TABLE: WikiTable = {
+    caption: 'Zosma: who sees what',
+    headings: ['What', 'Who'],
+    rows: [
+        ['Players in one world', `Up to ${WORLD_CAPACITY_DEFAULT}`],
+        ['Your Pokémon, outfit and rank', 'Everyone, under a made-up name'],
+        ['Your team name', 'Only your party'],
+    ],
+};
+
+// ─── Home ───
+
+/** Each home tier: Persian’s loan for it and the home storage it gives (`HOME_TIERS`, `BALANCE`). */
+export const HOME_TIER_TABLE: WikiTable = {
+    caption: 'Home tiers',
+    headings: ['Tier', 'Persian’s loan', 'Home storage'],
+    rows: HOME_TIERS.map(tier => [
+        tier.tier === 0 ? `${sentenceCase(tier.id)} (the tent)` : sentenceCase(tier.id),
+        tier.loanPoke > 0 ? `${commas(tier.loanPoke)} Poké` : 'Free',
+        `${commas(BALANCE.homeStorageStacksByTier[tier.tier])} stacks`,
+    ]),
+};
+
+// ─── Inside a floor ───
+
+/** The numbers every floor runs on, from `BALANCE`. */
+export const FLOOR_NUMBERS_TABLE: WikiTable = {
+    caption: 'The numbers every floor runs on',
+    headings: ['What', 'How much', 'Notes'],
+    rows: [
+        ['Sight in a room', `${BALANCE.roomSight} tiles around you`, 'Enemies see as far.'],
+        ['Sight in a corridor', `${BALANCE.corridorSight} tiles around you`, 'Enemies see as far.'],
+        ['Turns on a floor', commas(BALANCE.floorTurnLimit), 'Three warnings, then a wind sweeps the team out of the dungeon. Boss floors and dojo mats have no limit.'],
+        ['A new enemy', `Every ${BALANCE.reinforcementIntervalTurns} turns`, 'Up to a limit.'],
+        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly, a damaging condition or damaging weather stops it.'],
+    ],
+};
+
+/** Who crosses which tile (`terrain-traversal.ts`). */
+export const TERRAIN_TABLE: WikiTable = {
+    caption: 'Who can cross what',
+    headings: ['Tile', 'Who crosses it'],
+    rows: [
+        ['Water', 'Water types, flyers and Ghosts.'],
+        ['Lava', 'Fire types, flyers and Ghosts. Lava burns anyone else.'],
+        ['Chasm', 'Only flyers.'],
+        ['Wall', 'Ghosts walk through walls.'],
+    ],
+};
+
+/** What each weather does on a floor. */
+export const WEATHER_TABLE: WikiTable = {
+    caption: 'What the weather does',
+    headings: ['Weather', 'Effect'],
+    rows: [
+        ['Sandstorm', `Chips 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist it.`],
+        ['Hail', `Chips 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist it.`],
+        ['Sun', 'Boosts Fire.'],
+        ['Rain', 'Boosts Water.'],
+        ['Fog', 'Halves Electric damage and how far enemies see.'],
+        ['Cloudy', 'Weakens every move that is not Normal.'],
+    ],
+};
+
+/** Who keeps a stall in the Secret Bazaar behind a hidden staircase. */
+export const SECRET_BAZAAR_TABLE: WikiTable = {
+    caption: 'The Secret Bazaar',
+    headings: ['Who', 'What they do'],
+    rows: [
+        ['Kirlia', 'Heals the team.'],
+        ['Mime Jr.', 'Fills your Belly.'],
+        ['Shedinja', 'Takes you out of the dungeon.'],
+        ['Ursaring', 'Sells wares.'],
+        ['Swalot', 'Buys or swaps items.'],
+    ],
+};
+
 /**
  * The page. Add a section here; the nav and rendering need no change. Keep
  * ids stable, because `/wiki#id` links and the Journal open them.
@@ -1086,6 +1229,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'exploring', title: 'Dungeons & town',
         summary: 'Take a team into dungeons, then come back to a town that opens up as you go.',
+        inShort: [
+            'Pick a dungeon, explore its floors one turn at a time, and take the stairs down. The last floor holds a boss.',
+            'If your leader faints on a solo run, you lose the Poké you carried and part of the bag. Banked money and storage are safe.',
+        ],
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
             'src/app/shared/config/town/town-features.ts',
@@ -1096,18 +1243,25 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Pick a dungeon on the world map, explore its floors, collect items and Poké, and find the stairs. The last floor holds a boss.',
                 'Walking, attacking, using a move or an item each take a turn. Where you stand and which way you face matter.',
                 'Watch your HP, Belly and PP. The regular attack costs no PP.',
+            ], figure: { kind: 'capture', media: 'dungeon-stairs',
+                caption: 'Tiny Woods, first floor: the leader walks to the stairs and steps on them, and the second floor begins.' } },
+            { title: 'Ending a run', bullets: [
                 'Beat the boss to finish the run. An Escape Orb also takes you home with everything you carry.',
                 `If your leader faints on a solo run, the team collapses: you lose the Poké you carried and about ${percent(BALANCE.collapseItemLossPct)} of the bag. Money banked with Persian and storage are safe. A friend can rescue you instead.`,
             ] },
             { title: 'The story and the map', paragraphs: [
-                'The story is told in acts. Each act opens new regions on the world map, and each region opens several dungeons at once, so you usually have a choice. Dungeons get longer and harder as the story goes on.',
+                'The story is told in acts. Each act opens new regions on the world map, and each region opens several dungeons at once, so you usually have a choice.',
+            ], more: { paragraphs: [
+                'Dungeons get longer and harder as the story goes on.',
                 'Some dungeons open on story events or on other clears instead. Every region also opens through team rank, so you are never stuck.',
                 'The band beside a dungeon on the map (Normal, Bronze, Silver and so on) is a label. It is not your team rank.',
-            ] },
+            ] } },
             { title: 'The first-clear level cap', paragraphs: [
-                'The first time you enter some later dungeons, a Pokémon above the recommended level goes in at that level. It keeps every move, and its experience still counts toward its real level. Clear the dungeon and the cap is gone for good.',
+                'The first time you enter some later dungeons, a Pokémon above the recommended level goes in at that level. Clear the dungeon and the cap is gone for good.',
+            ], more: { paragraphs: [
+                'A capped Pokémon keeps every move, and its experience still counts toward its real level.',
                 'In a party, if anyone has not cleared the dungeon, everyone goes in capped. The gate shows the cap before you enter. The Pit, the raid and the dojo are never capped.',
-            ] },
+            ] } },
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does.',
                 'The weekly raid ends in a shiny legendary. One member of the winning team may take it home, once per week each.',
@@ -1115,9 +1269,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
-                'Smeargle’s Look Studio is on the Guild Grounds’ stall row, between the move tutor and Voltorb’s dome. Talk to Smeargle across the counter to open your own card in Edit look and change what your leader wears. It is free.',
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',
-            ], table: TOWN_FEATURE_TABLE },
+            ], table: TOWN_FEATURE_TABLE, more: { paragraphs: [
+                'Smeargle’s Look Studio is on the Guild Grounds’ stall row, between the move tutor and Voltorb’s dome. Talk to Smeargle across the counter to open your own card in Edit look and change what your leader wears. It is free.',
+            ] } },
         ],
     },
     {
@@ -1154,6 +1309,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'floors', title: 'Inside a floor',
         summary: 'What a floor can hold, how long you may stay, and what is watching you.',
+        inShort: [
+            'Each floor gives you a fixed number of turns, and more enemies arrive the longer you stay.',
+            'Look out for Kecleon shops, Monster Houses and hidden stairs.',
+        ],
         sources: [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/terrain-traversal.ts',
@@ -1161,29 +1320,30 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Sight and the clock', bullets: [
-                `You see ${BALANCE.roomSight} tiles around you in a room and ${BALANCE.corridorSight} in a corridor. Enemies see the same way.`,
-                `A floor allows ${commas(BALANCE.floorTurnLimit)} turns. You get three warnings, then a wind sweeps the team out of the dungeon. Boss floors and dojo mats have no limit.`,
-                `Enemies keep arriving: one more every ${BALANCE.reinforcementIntervalTurns} turns, up to a limit. Lingering costs you.`,
-                `The team heals 1 HP every ${BALANCE.naturalRegenEveryTurns} turns. An empty Belly, a damaging condition or damaging weather stops it.`,
+                'Enemies see the same way you do. Lingering costs you.',
                 'The Belly drops as you take turns. At zero you lose HP every turn instead. Eat to refill it.',
-            ] },
+            ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
-                'Water, lava and chasms. Water types, flyers and Ghosts cross water. Fire types, flyers and Ghosts cross lava, which burns anyone else. Only flyers cross a chasm. Ghosts walk through walls.',
                 'Monster Houses: a room full of enemies that wakes all at once.',
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
-                'The Secret Bazaar: Kirlia heals the team, Mime Jr. fills your Belly, Shedinja takes you out of the dungeon, Ursaring sells wares and Swalot buys or swaps items.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses. A recruited shiny stays shiny.`,
-            ], links: [
+            ], figure: { kind: 'capture', media: 'dungeon-shop',
+                caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
+            more: { table: SECRET_BAZAAR_TABLE },
+            links: [
                 section('where-pokemon-live', 'Which Pokémon live in each dungeon'),
                 section('shiny', 'Shiny Pokémon: every way to get one'),
             ] },
+            { title: 'Water, lava and chasms', paragraphs: [
+                'Some tiles stop most Pokémon. Lava burns anyone who is not a Fire type, a flyer or a Ghost.',
+            ], table: TERRAIN_TABLE },
             { title: 'Weather', paragraphs: [
                 `A floor may roll weather from its dungeon’s list. Damaging weather ends after ${BALANCE.damagingWeatherTurns} turns; the rest lasts the floor.`,
-                `Sandstorm and hail chip 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist them. Sun and rain boost Fire and Water. Fog halves Electric damage and how far enemies see. Cloudy weakens every move that is not Normal.`,
-            ], difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
+            ], table: WEATHER_TABLE,
+            difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
             { title: 'Enemies and allies', bullets: [
                 `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
                 'Early enemies never use very strong moves.',
@@ -1215,13 +1375,19 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'battle', title: 'Battle calculations',
         summary: 'How a hit is worked out: the main-series damage calculator first, then the Mystery Dungeon rules on top.',
+        inShort: [
+            'Type matters less than in the main series: super effective is ×1.4, not very effective ×0.7, and every hit does at least 1.',
+            'The regular attack has no type and costs no PP; a move of your own type gets ×1.5.',
+        ],
         sources: [
             'src/app/shared/lib/pokemon-data/pmd-damage.ts',
             'src/app/features/dungeon/lib/turn-system/combat-resolver.ts',
             'src/app/shared/config/balance.config.ts',
         ],
         topics: [
-            { title: 'The damage formula, step by step', bullets: [
+            { title: 'The damage formula, step by step', paragraphs: [
+                'Every hit runs through the same steps, in this order. The full list, with every number, is folded below.',
+            ], diagram: DAMAGE_STEPS, more: { bullets: [
                 'Accuracy is checked first (below). A miss does nothing.',
                 'A critical hit is rolled (below).',
                 'The generation-9 damage calculator works out a range from both Pokémon’s species, levels, stat stages and abilities, the move’s power, the weather (sun, rain, sandstorm or hail) and the critical hit. That range already includes STAB and the main-series type factor.',
@@ -1236,17 +1402,20 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
-            ], links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
+            ] }, links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
             { title: 'A worked example', paragraphs: [
-                `A level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.attacker} uses ${DAMAGE_EXAMPLE.move} on a level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.defender}. The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
+                `A level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.attacker} uses ${DAMAGE_EXAMPLE.move} on a level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.defender}: the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}, and a critical hit ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}.`,
+            ], table: DAMAGE_EXAMPLE_TABLE, more: { paragraphs: [
+                `The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
                 `The middle is ${round2(EXAMPLE_MID)}. The PMD factor for Electric on Water is ×${DAMAGE_EXAMPLE.pmdFactor}, so: ${round2(EXAMPLE_MID)} × ${DAMAGE_EXAMPLE.pmdFactor} ÷ ${DAMAGE_EXAMPLE.mainlineFactor} = ${round2(EXAMPLE_ADJUSTED)}.`,
                 `The rolls run from ${round2(EXAMPLE_ADJUSTED)} × 0.875 = ${round2(EXAMPLE_ADJUSTED * 0.875)} to ${round2(EXAMPLE_ADJUSTED)} × 1.125 = ${round2(EXAMPLE_ADJUSTED * 1.125)}. Rounded down, the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}.`,
                 `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the calculator gives ${DAMAGE_EXAMPLE.boostedBaseRange[0]}–${DAMAGE_EXAMPLE.boostedBaseRange[1]} and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
-            ] },
+            ] } },
             { title: 'The type chart', paragraphs: [
-                'Super effective is ×1.4 and not very effective ×0.7. Most main-series immunities are ×0.5. For two defending types, multiply: two weaknesses make ×1.96.',
-                'The Erratic Player IQ skill makes these ×1.7, ×0.5 and ×0.25.',
-            ], table: TYPE_CHART,
+                'For two defending types, multiply: two weaknesses make ×1.96. The whole chart is below.',
+            ], table: TYPE_FACTOR_TABLE, extraTable: TYPE_CHART,
+            figure: { kind: 'capture', media: 'dungeon-attack',
+                caption: 'Pikachu’s Thunder Shock on a Wingull, which is weak to Electric twice over (Water and Flying), so the hit is ×1.96. This one is a critical hit as well, and the Wingull faints.' },
             difference: 'Type matters much less than in the main series: the wrong type costs you about 30% of your damage, not half or all of it.',
             note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.',
             links: [section(CALCULATOR_SECTION_ID, 'See a type matchup’s effect in the damage calculator')] },
@@ -1255,15 +1424,18 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
             ] },
             { title: 'Stat stages', paragraphs: [
-                'Attack, Defense, Sp. Atk and Sp. Def stages run from 0 to 20, with 10 neutral. For damage, the game multiplies the distance from 10 by 0.6, rounds it and caps it at ±6 main-series stages. So +1 and +2 both count as one main-series stage (×1.5), and −1 and −2 as one stage down (×2/3).',
+                'Attack, Defense, Sp. Atk and Sp. Def stages run from 0 to 20, with 10 neutral. +1 and +2 both count as one main-series stage (×1.5), and −1 and −2 as one stage down (×2/3).',
                 'Accuracy and evasion use the table below directly.',
-            ], table: ACCURACY_STAGES,
+            ], more: { paragraphs: [
+                'For damage, the game multiplies the distance from 10 by 0.6, rounds it and caps it at ±6 main-series stages.',
+            ] }, table: ACCURACY_STAGES,
             difference: `Stages run 0 to 20, and about ${BALANCE.pmdStagesPerMainlineStage} of them make one main-series stage. One Swords Dance does less than you expect.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
+            ], more: { paragraphs: [
                 'Concentrator makes your moves ×1.25 as accurate but you ×1.15 as easy to hit. Quick Dodger makes you ×0.9 as easy to hit, and Clutch Performer ×0.6 at a quarter HP or less.',
-            ] },
+            ] } },
             { title: 'Critical hits', paragraphs: [
                 `The chance is ${percent(BALANCE.critRate)}. Sharp Shooter adds 15 points, and Type-Advantage Master 15 more on a super-effective hit. Focus Energy makes it certain. Battle Armor, Shell Armor, Critical Dodger and Lucky Chant block it.`,
                 'A critical hit does ×1.5 and ignores the attacker’s lowered stats and the target’s raised ones.',
@@ -1274,10 +1446,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit. Sturdy at full HP survives with 1 HP.',
                 `Counter, Mirror Coat and Metal Burst put a guard on you for ${BALANCE.counterTurns} turns that returns hits as they land.`,
             ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike.' },
-            { title: 'Bosses', bullets: [
-                `Story bosses have ×${BALANCE.bossHpMultiplier} HP, plus ${BALANCE.bossHpPerExtraMember} for each extra teammate in the run.`,
-                `Raid bosses have ×${BALANCE.raidBossHpMultiplier} HP, plus ${BALANCE.raidBossHpPerExtraMember} for each extra member, and hit ×${BALANCE.raidBossEnrageDamage} harder below ${percent(BALANCE.raidBossEnrageAtHpFraction)} HP.`,
-            ] },
+            { title: 'Bosses', paragraphs: [
+                'Bosses have more HP than their level gives, and more again for each extra teammate.',
+            ], table: BOSS_TABLE },
         ],
     },
     {
@@ -1365,19 +1536,38 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'items', title: 'Items & effects',
         summary: 'Food, seeds, orbs, held items and crafting goods. Items that work as in Explorers of Sky say so.',
+        inShort: [
+            `Carry Oran Berries to heal and a Reviver Seed for when your leader faints. Kecleon in the square sells items.`,
+            `The bag holds ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots} slots by team rank, and an item that does not fit is offered back in town.`,
+        ],
         sources: [
             'src/app/shared/config/item-registry.ts',
             'src/app/features/dungeon/lib/turn-system/item-use-handler.ts',
             'src/app/shared/lib/items/storage-pools.ts',
+            'src/app/shared/config/shops/shop.config.ts',
         ],
         topics: [
+            { title: 'The first items to carry', bullets: [
+                `Oran Berry: ${describeItem('oran_berry')}`,
+                `Reviver Seed: ${describeItem('reviver_seed')}`,
+                'If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
+            ], figure: { kind: 'capture', media: 'dungeon-bag',
+                caption: 'The bag on a floor, with Oran Berries and a Reviver Seed. The line under the list says what the chosen item does.' } },
+            { title: 'Kecleon’s shop in the square', bullets: [
+                'The Kecleon brothers’ counters in Pokémon Square sell a new stock every game day, the same for every player. A higher team rank gets a bigger stock.',
+                'The green counter sells food, seeds, orbs and ordinary held items. The purple counter sells TMs. The Mega counter always has every Mega stone.',
+                'Kecleon also keeps shops on some dungeon floors (see Inside a floor).',
+            ], figure: { kind: 'capture', media: 'town-shop',
+                caption: 'The green Kecleon’s counter in the square, with the day’s stock and prices.' },
+            links: [section('floors', 'Inside a floor: shops on dungeon floors')] },
             { title: 'The bag', bullets: [
                 `The bag holds ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots} slots, by team rank. It never changes size during a run.`,
                 `A stackable item fills a slot up to ${BALANCE.itemStackCap}. Held items, TMs, tools and furniture never stack.`,
                 'An item that does not fit is not lost. Town offers it back once.',
+            ], more: { bullets: [
                 'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it.',
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
-            ] },
+            ] } },
             { title: 'Storage limits', bullets: [
                 `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} dungeon items, by team rank, one per copy. Stacking throwing items (${STACKED_THROWABLES.join(', ')}) count one per stack of up to ${BALANCE.itemStackCap}.`,
                 `Furniture, materials and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
@@ -1418,6 +1608,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
+        inShort: [
+            'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
+            'The Pokémon that lands a knockout gets full experience and its partner half, and a level-up can teach a move.',
+        ],
         sources: [
             'src/app/shared/lib/xp-engine/xp-engine.ts',
             'src/app/features/dungeon/lib/progression/move-learn.ts',
@@ -1429,12 +1623,17 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Playing with other people, each player brings only their leader.',
                 'You can hand the lead to your partner mid-floor. If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
             ] },
-            { title: 'Experience and moves', paragraphs: [
-                'The Pokémon that lands the knockout gets full experience and its partner half. Every species uses the same level curve.',
-                'A level-up can teach a move. With four moves known, you choose one to forget.',
+            { title: 'Experience and levels', paragraphs: [
+                'Every species uses the same level curve.',
+            ], diagram: EXPERIENCE_STEPS,
+            figure: { kind: 'capture', media: 'dungeon-level-up',
+                caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
+            { title: 'Relearning and linking moves', paragraphs: [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
-                `You can link up to ${BALANCE.maxLinkedMoves} neighboring moves so they fire in one turn. Each pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. Each link in a dungeon costs a Link Box, so a three-move chain is two. Breaking a link gives nothing back and costs nothing.`,
-            ], difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
+                `You can link up to ${BALANCE.maxLinkedMoves} neighboring moves so they fire in one turn. Each link in a dungeon costs a Link Box, so a three-move chain is two.`,
+            ], more: { paragraphs: [
+                `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. Breaking a link gives nothing back and costs nothing.`,
+            ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'Evolving keeps your moves, experience and party slot.',
@@ -1544,6 +1743,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'multiplayer', title: 'Playing together',
         summary: 'You play solo until you team up: a party for friends, or Zosma, the shared town, to meet anyone.',
+        inShort: [
+            `Talk to Chimecho in the square to start a party of up to ${BALANCE.partyMaxPlayers} or join a friend’s with its code.`,
+            'Sign in and press Join to walk Zosma, the shared town, with anyone else who joined it.',
+        ],
         sources: [
             'src/app/features/multiplayer/services/party-session.service.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
@@ -1559,7 +1762,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Starting a party', paragraphs: [
                 `Talk to Chimecho in the square to open Play Together. Start a party and share its code, or type in a friend’s. A party holds up to ${BALANCE.partyMaxPlayers} players.`,
                 `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel.`,
-            ] },
+            ], figure: { kind: 'capture', media: 'play-together',
+                caption: 'Play Together, at Chimecho in the square: start a party, or join one with a friend’s code.' } },
             { title: 'A shared dungeon', bullets: [
                 'Every player builds the same floor from the same seed. One player hosts the floor, marked with a crown, and settles every hit on an enemy so all screens agree.',
                 'Everyone near a fight gets the full reward for it.',
@@ -1578,11 +1782,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'Your own Reviver Seed cannot help once you are down. Carry seeds for your friends.' },
             { title: 'Zosma, the public town', paragraphs: [
                 'Sign in, open Play Together and press Join. The square, the districts, the Stadium and the café fill with other players. Leave takes you out without touching your party.',
-                `A world holds ${WORLD_CAPACITY_DEFAULT} players. Strangers see your Pokémon, outfit and rank under a made-up name. Only your party sees your team name.`,
                 'Quick Chat and emotes reach everyone in the same place. Team Talk, the free typing, stays in your party.',
-                `Press Invite on a player’s roster row to ask them into your party. An invite lapses after ${BALANCE.partyInviteTimeoutMs / 1000} seconds. Mute & hide hides a stranger and turns down their invites.`,
                 'Dungeons, spars, trades and home visits still happen in your party.',
-            ] },
+            ], table: ZOSMA_TABLE,
+            figure: { kind: 'capture', media: 'square-players',
+                caption: 'Other players’ Pokémon in Pokémon Square, each under its name, and a Quick Chat line over the leader.' },
+            more: { paragraphs: [
+                `Press Invite on a player’s roster row to ask them into your party. An invite lapses after ${BALANCE.partyInviteTimeoutMs / 1000} seconds. Mute & hide hides a stranger and turns down their invites.`,
+            ] } },
             ...(BALANCE.worldCafe
                 ? [{ title: 'Eating at Zosma’s café', paragraphs: [
                     `In Zosma, one player runs Spinda’s Café and anyone may order. Every dish is ${BALANCE.cafeMeal.price} Poké.`,
@@ -1603,25 +1810,34 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'home', title: 'Home & decorating',
         summary: 'Build, decorate and sleep in your own place, and invite friends over.',
+        inShort: [
+            'Your base is a camp on your plot, beside the west road. Persian’s loans grow it from a tent into a bigger house.',
+            'On a device that can draw it, rooms open in 3D. Everything works the same in 2D, and your choice is kept on this device.',
+        ],
         sources: [
             'src/app/features/home/services/home-editor.store.ts',
             'src/app/shared/config/home.config.ts',
             'src/app/features/home/config/furniture-sets.config.ts',
         ],
         topics: [
+            { title: 'Your base', paragraphs: [
+                'Your base stands on one of several camps. Change of Ground at Sudowoodo’s moves it.',
+                'Visitors see your home but cannot change it.',
+            ], figure: { kind: 'capture', media: 'base-camp',
+                caption: 'A base on its camp in 2D, with the house and the yard around it.' } },
             { title: 'Furniture', paragraphs: [
                 'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
                 'Wallpaper and floors are chosen in the editor.',
-                'Your base stands on one of several camps. Change of Ground at Sudowoodo’s moves it.',
-                'Visitors see your home but cannot change it.',
             ] },
             { title: 'Growing the house', paragraphs: [
                 `Your plot starts as a tent, your starter’s own. Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds room inside and out, and more home storage.`,
                 'A tent cannot be decorated.',
-            ] },
+            ], table: HOME_TIER_TABLE },
             { title: 'The 3D view', paragraphs: [
                 'On a device that can draw it, rooms in your house open in 3D. Everything works the same as in 2D. The yard and the tent stay 2D. Your choice of 2D or 3D is kept on this device.',
-            ], note: '3D needs WebGL 2. Without it, the house stays 2D and says why.' },
+            ], figure: { kind: 'capture', media: 'home-room',
+                caption: 'A room in 2D with the home editor open. Its 3D view button shows the same room in 3D.' },
+            note: '3D needs WebGL 2. Without it, the house stays 2D and says why.' },
             { title: 'Furniture sets', paragraphs: [
                 'Place enough pieces of one set in a room to finish it, and the room takes on its mood. Sets are only for looks. The editor’s Sets tab shows what is missing.',
             ], table: FURNITURE_SET_TABLE },
