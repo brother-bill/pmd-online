@@ -86,6 +86,19 @@
         "step_download": "Downloading the game…",
         "step_start": "Starting up…"
     },
+    "render_failure": {
+        "title": "PMD Online can't start its graphics",
+        "bodyNoWebgl": "Your browser didn't let the game use WebGL, the graphics it is drawn with, so it can't start.",
+        "bodyBlocked": "Your browser blocked the game from loading its pictures into WebGL, usually because of a privacy or anti-fingerprinting setting, so it can't start.",
+        "steps": {
+            "firefoxFingerprinting": "Firefox: fingerprinting protection can block the game. Click the shield in the address bar and turn off Enhanced Tracking Protection for this site, and if you turned on privacy.resistFingerprinting in about:config, set it back to false.",
+            "privacy": "A privacy setting or extension that blocks canvas or WebGL fingerprinting can stop the game: allow this site in it, or turn it off here.",
+            "otherBrowser": "Still stuck? Update your browser, or open the game in another one, such as Chrome, Edge, Firefox or Safari."
+        },
+        "retry": "Try again",
+        "canvas": "Play with simple graphics",
+        "canvasNote": "Simple graphics draw without WebGL: no day and night lighting or color effects, and some places, such as the Colosseum, may not work."
+    },
     "app_update": {
         "title": "A new version of PMD Online is ready",
         "description": "Reload to play it. Your progress is saved.",

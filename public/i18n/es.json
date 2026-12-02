@@ -86,6 +86,19 @@
         "step_download": "Descargando el juego…",
         "step_start": "Iniciando…"
     },
+    "render_failure": {
+        "title": "PMD Online no puede iniciar sus gráficos",
+        "bodyNoWebgl": "Tu navegador no dejó que el juego usara WebGL, los gráficos con los que se dibuja, así que no puede iniciarse.",
+        "bodyBlocked": "Tu navegador impidió que el juego cargara sus imágenes en WebGL, normalmente por un ajuste de privacidad o contra la huella digital, así que no puede iniciarse.",
+        "steps": {
+            "firefoxFingerprinting": "Firefox: la protección contra huellas digitales puede bloquear el juego. Haz clic en el escudo de la barra de direcciones y desactiva la protección antirrastreo mejorada para este sitio; y si activaste privacy.resistFingerprinting en about:config, vuelve a ponerlo en false.",
+            "privacy": "Un ajuste o una extensión de privacidad que bloquee la huella digital de canvas o WebGL puede impedir el juego: permite este sitio en ella o desactívala aquí.",
+            "otherBrowser": "¿Sigue sin funcionar? Actualiza tu navegador o abre el juego en otro, como Chrome, Edge, Firefox o Safari."
+        },
+        "retry": "Reintentar",
+        "canvas": "Jugar con gráficos simples",
+        "canvasNote": "Los gráficos simples no usan WebGL: sin la luz del día y de la noche ni efectos de color, y algunos lugares, como el Coliseo, pueden no funcionar."
+    },
     "app_update": {
         "title": "Hay una nueva versión de PMD Online lista",
         "description": "Recarga para jugarla. Tu progreso está guardado.",
