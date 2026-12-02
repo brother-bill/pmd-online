@@ -6,7 +6,7 @@ import type { TypeName } from '@pkmn/data';
  * wiki's damage calculator, the quiz's starter choice), so a type cannot be
  * called two things.
  *
- * The rows live under `story.wiki.calculator.type`, where the calculator
+ * The rows live with the wiki calculator's strings (the `type` group), where the calculator
  * first needed them; moving the strings would change every translation's
  * key for nothing.
  */
