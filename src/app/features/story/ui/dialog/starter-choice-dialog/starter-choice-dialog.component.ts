@@ -147,7 +147,7 @@ interface StarterCard {
                 display: grid;
                 place-items: center;
                 background: rgba(255, 255, 255, 0.1);
-                font-size: 24px;
+                font-size: 1.5rem;
                 line-height: 1;
             }
 
@@ -159,19 +159,19 @@ interface StarterCard {
             }
 
             .name {
-                font-size: 16px;
+                font-size: 1rem;
                 line-height: 1.2;
             }
 
             .types {
-                font-size: 13px;
+                font-size: 0.8125rem;
                 line-height: 1.2;
                 opacity: 0.85;
             }
 
             .hint {
                 margin: 6px 0;
-                font-size: 13px;
+                font-size: 0.8125rem;
                 line-height: 1.3;
                 text-align: center;
                 opacity: 0.85;
@@ -179,7 +179,7 @@ interface StarterCard {
 
             .question {
                 margin: 10px 0 6px;
-                font-size: 15px;
+                font-size: 0.9375rem;
                 line-height: 1.3;
                 text-align: center;
             }
@@ -193,7 +193,7 @@ interface StarterCard {
             .answers button {
                 min-height: 44px;
                 padding: 8px 16px;
-                font-size: 14px;
+                font-size: 0.875rem;
                 line-height: 1.2;
             }
         `,
