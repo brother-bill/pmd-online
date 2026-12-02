@@ -81,8 +81,8 @@ describe('MusicNotesService', () => {
     });
 
     it('leaves a mood for a track outside the pass under the old key', () => {
-        localStorage.setItem(LEGACY_MUSIC_MOODS_KEY, JSON.stringify({ 'feature/personality-quiz/quiz-music.ogg': 'quizzy', [FIRST.id]: 'grand' }));
+        localStorage.setItem(LEGACY_MUSIC_MOODS_KEY, JSON.stringify({ 'feature/personality-quiz/quiz-music.mp3': 'quizzy', [FIRST.id]: 'grand' }));
         expect(store().migration).toEqual({ moved: 1, left: 1 });
-        expect(JSON.parse(localStorage.getItem(LEGACY_MUSIC_MOODS_KEY)!)).toEqual({ 'feature/personality-quiz/quiz-music.ogg': 'quizzy' });
+        expect(JSON.parse(localStorage.getItem(LEGACY_MUSIC_MOODS_KEY)!)).toEqual({ 'feature/personality-quiz/quiz-music.mp3': 'quizzy' });
     });
 });

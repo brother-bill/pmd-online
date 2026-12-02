@@ -86,6 +86,19 @@
         "step_download": "Descargando el juego…",
         "step_start": "Iniciando…"
     },
+    "render_failure": {
+        "title": "PMD Online no puede iniciar sus gráficos",
+        "bodyNoWebgl": "Tu navegador no dejó que el juego usara WebGL, los gráficos con los que se dibuja, así que no puede iniciarse.",
+        "bodyBlocked": "Tu navegador impidió que el juego cargara sus imágenes en WebGL, normalmente por un ajuste de privacidad o contra la huella digital, así que no puede iniciarse.",
+        "steps": {
+            "firefoxFingerprinting": "Firefox: la protección contra huellas digitales puede bloquear el juego. Haz clic en el escudo de la barra de direcciones y desactiva la protección antirrastreo mejorada para este sitio; y si activaste privacy.resistFingerprinting en about:config, vuelve a ponerlo en false.",
+            "privacy": "Un ajuste o una extensión de privacidad que bloquee la huella digital de canvas o WebGL puede impedir el juego: permite este sitio en ella o desactívala aquí.",
+            "otherBrowser": "¿Sigue sin funcionar? Actualiza tu navegador o abre el juego en otro, como Chrome, Edge, Firefox o Safari."
+        },
+        "retry": "Reintentar",
+        "canvas": "Jugar con gráficos simples",
+        "canvasNote": "Los gráficos simples no usan WebGL: sin la luz del día y de la noche ni efectos de color, y algunos lugares, como el Coliseo, pueden no funcionar."
+    },
     "app_update": {
         "title": "Hay una nueva versión de PMD Online lista",
         "description": "Recarga para jugarla. Tu progreso está guardado.",
@@ -314,7 +327,7 @@
                 "label": "Saltar tutorial",
                 "menu": "Menú del tutorial",
                 "title": "¿Saltar el tutorial?",
-                "warning": "Omitirás la recompensa del tutorial: {{money}} Poké, {{rp}} RP y materiales de fabricación iniciales ({{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal). Conservas los objetos, el dinero, los niveles y los movimientos que ya ganaste en la mazmorra. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
+                "warning": "Recibirás igualmente todo lo que da el tutorial: {{money}} Poké, {{rp}} RP, materiales de fabricación iniciales ({{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal), su Manzana, Baya Aranja y Semilla Revivir, y la experiencia de sus combates. Conservas los objetos, el dinero, los niveles y los movimientos que ya ganaste en la mazmorra. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
                 "confirm": "Saltar tutorial",
                 "cancel": "Seguir jugando",
                 "busy": "Terminando de saltar el tutorial…",
@@ -4713,7 +4726,10 @@
             },
             "join": {
                 "waiting": "La sala del equipo {{code}} está abierta. Esperando a que se conecte otro jugador…",
-                "connected": "Conectado al equipo {{code}}: otro jugador está enlazado."
+                "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
+                "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
+                "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde.",
+                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes estrictas (móviles, de centros de estudio o de trabajo) lo bloquean. Vuelve a intentarlo o prueba otra red, por ejemplo wifi en lugar de datos móviles."
             },
             "desync": {
                 "title": "El piso se desincronizó",
@@ -4743,6 +4759,7 @@
                 "retrySignOut": "Reintentar",
                 "guest": "Invitado",
                 "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores.",
+                "keepSaveIos": "En iPhone y iPad, Safari puede borrar el progreso tras 7 días sin visitar el juego. Iniciar sesión, o añadir el juego a tu pantalla de inicio, lo mantiene a salvo.",
                 "timePlayed": "Tiempo de juego: {{hours}} h {{minutes}} min",
                 "timePlayedMinutes": "Tiempo de juego: {{minutes}} min"
             },
@@ -4771,6 +4788,14 @@
                 "restart": "Reiniciar ahora"
             },
             "controls": {
+                "ref": {
+                    "talk": {
+                        "label": "Hablar / Interactuar",
+                        "keyboard": "E o Espacio, o haz clic en el aviso",
+                        "gamepad": "Ⓧ en el pueblo · Ⓐ en una mazmorra",
+                        "touch": "Toca el aviso"
+                    }
+                },
                 "change": "Cambiar controles…"
             },
             "version": {
@@ -6347,6 +6372,143 @@
             "document": {
                 "title": "Wiki de PMD Online: la guía de cada sistema del juego",
                 "description": "La wiki para jugadores de PMD Online, un fangame gratuito de Pokémon Mystery Dungeon: mazmorras, combate, reclutamiento, objetos, cooperativo y el pueblo."
+            },
+            "media": {
+                "dungeon_stairs": "Pikachu camina por un sendero de hierba del Bosque Diminuto hasta una escalera gris, la pisa y la pantalla pasa al piso S2 del Bosque Diminuto.",
+                "dungeon_attack": "Pikachu usa Impactrueno contra un Wingull que tiene al lado. El registro dice que es supereficaz, el Wingull se debilita y se abre el panel de subida de nivel.",
+                "dungeon_level_up": "El panel de subida de nivel en un piso de la mazmorra: Pikachu pasa del nivel 5 al 6, y suben sus PS, Ataque, Defensa, Ataque Especial, Defensa Especial y Velocidad.",
+                "dungeon_bag": "La bolsa abierta en un piso de la mazmorra, con una Baya Atania, tres Bayas Aranja y una Semilla Revivir. La Baya Aranja está elegida y la línea de abajo dice que restaura 100 PS.",
+                "dungeon_shop": "Una tienda de Kecleon en un piso de la mazmorra: objetos sobre una alfombra naranja alrededor de Pikachu, y Kecleon de pie en el borde de la alfombra.",
+                "town_shop": "La tienda de Kecleon en la Plaza Pokémon: los objetos del día en dos columnas, cada uno con su precio en Poké, y los detalles del objeto elegido a la derecha.",
+                "play_together": "La ventana Jugar juntos sobre la Plaza Pokémon, con un botón para crear un grupo y un campo para escribir el código del grupo de un amigo junto a un botón para unirse.",
+                "square_players": "La Plaza Pokémon de día: un Eevee, un Squirtle y un Bulbasaur alrededor de Pikachu, cada uno con el nombre de su jugador encima, y Pikachu dice ¡Hola! en un bocadillo.",
+                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D.",
+                "home_room": "El interior de la casa en 2D con el editor abierto: un reloj de pared, una silla de madera y una mesa en la habitación, Pikachu junto a la puerta y un botón de vista 3D arriba del editor."
+            },
+            "calculator": {
+                "loading": "Cargando la calculadora de daño…",
+                "load-failed": "No se pudo cargar la calculadora de daño. Revisa tu conexión y recarga la página.",
+                "intro": "Elige dos Pokémon y un movimiento. Los números de abajo salen del propio código de daño del juego, así que coinciden con lo que pasa en una mazmorra.",
+                "attacker": "Atacante",
+                "defender": "Defensor",
+                "battle": "Movimiento y combate",
+                "species": "Pokémon",
+                "level": "Nivel",
+                "ability": "Habilidad",
+                "item": "Objeto equipado",
+                "item-none": "Ninguno",
+                "stage-attack": "Cambio de nivel de la estadística de ataque",
+                "stage-defense": "Cambio de nivel de la estadística de defensa",
+                "decrease": "Bajar",
+                "increase": "Subir",
+                "move": "Movimiento",
+                "move-known": "Lo conoce a este nivel",
+                "move-other": "Todos los demás movimientos",
+                "side": "Quién ataca",
+                "side-team": "Tu equipo ataca a un rival",
+                "side-foe": "Un rival ataca a tu equipo",
+                "foe": "El rival es",
+                "foe-wild": "Un Pokémon salvaje",
+                "foe-boss": "Un jefe de la historia",
+                "foe-raid": "El jefe de la incursión semanal",
+                "team-size": "Pokémon de tu lado",
+                "weather": "Clima",
+                "weather-clear": "Despejado",
+                "critical": "Golpe crítico",
+                "burned": "El atacante está quemado",
+                "screen": "El defensor tiene Reflejo o Pantalla de Luz",
+                "swap": "Cambiar de lado",
+                "reset": "Volver al primer piso de un jugador nuevo",
+                "result": "Resultado",
+                "steps": "Paso a paso",
+                "not-counted": "No se cuentan aquí: habilidades de CI, PS bajos, problemas de estado distintos de la quemadura ni efectos del piso. Un movimiento que falla no hace nada.",
+                "error": "No se pudo calcular este enfrentamiento. Prueba otro movimiento.",
+                "summary": {
+                    "matchup": "{{attacker}} de nivel {{attackerLevel}} ({{attackerTypes}}) usa {{move}} ({{moveType}}) contra {{defender}} de nivel {{defenderLevel}} ({{defenderTypes}}).",
+                    "damage": "De {{min}} a {{max}} de daño por golpe",
+                    "damage-exact": "{{damage}} de daño por golpe",
+                    "hp": "{{defender}} tiene {{hp}} PS.",
+                    "hp-boss": "{{defender}} tiene {{hp}} PS, porque un jefe recibe ×{{multiplier}} PS contra {{team}} Pokémon.",
+                    "hits": "Golpes para derrotarlo con los PS al máximo: de {{fewest}} a {{most}}.",
+                    "hits-exact": "Golpes para derrotarlo con los PS al máximo: {{hits}}.",
+                    "no-hits": "Este movimiento no puede derrotarlo."
+                },
+                "share": {
+                    "link": "Enlace a este enfrentamiento",
+                    "copy": "Copiar enlace",
+                    "copied": "Enlace copiado.",
+                    "copy-failed": "No se pudo copiar. Copia el enlace que está junto a este botón."
+                },
+                "correction": {
+                    "invalid": "No es un número. Se mantiene {{value}}.",
+                    "below": "El mínimo es {{min}}. Se fija en {{value}}.",
+                    "above": "El máximo es {{max}}. Se fija en {{value}}."
+                },
+                "step": {
+                    "strikes": "{{move}} golpea de {{min}} a {{max}} veces, y cada golpe calcula su propio daño. Todos los números de aquí son de un solo golpe.",
+                    "fixed": "{{move}} hace daño fijo: {{damage}}. Ni las estadísticas, ni el nivel, ni la tabla de tipos lo cambian.",
+                    "power": "Potencia: {{move}} tiene {{power}}.",
+                    "stats": "Ataque contra defensa: {{attackStat}} de {{attacker}} es {{attack}} y {{defenseStat}} de {{defender}} es {{defense}}. Los niveles de estadística, las habilidades y el golpe crítico ya están incluidos.",
+                    "level": "Término de nivel: {{level}} × 2 ÷ 5 + 2, redondeado hacia abajo, es {{term}}.",
+                    "base": "Daño base: {{term}} × {{power}} × {{attack}} ÷ {{defense}} ÷ 50 + 2, redondeando hacia abajo tras cada división, es {{base}}.",
+                    "stab": "Bonificación por mismo tipo: {{move}} es de tipo {{type}}, uno de los tipos de {{attacker}}, así que ×{{factor}}.",
+                    "no-stab": "Sin bonificación por mismo tipo: {{move}} es de tipo {{type}} y {{attacker}} es de tipo {{types}}.",
+                    "critical": "Golpe crítico: ×1,5.",
+                    "mainline": "La fórmula de daño de la saga principal multiplica el daño base por un azar del 85 % al 100 %, la bonificación por mismo tipo y el factor de tipo de la saga principal (×{{factor}}), además del golpe crítico, el clima y las habilidades cuando cuentan: de {{min}} a {{max}}.",
+                    "middle": "Este juego parte del punto medio de ese intervalo: {{middle}}.",
+                    "type": "Eficacia de tipos: {{type}} contra {{types}} es ×{{pmd}} aquí y ×{{mainline}} en la saga principal. El juego cambia uno por otro: {{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}.",
+                    "mod": {
+                        "not-team": "El atacante no es de tu equipo: ×{{factor}} (÷ 340/256) = {{value}}.",
+                        "typeless-stab": "Un movimiento sin tipo no recibe la bonificación por mismo tipo: ×{{factor}} = {{value}}.",
+                        "pinch": "Su habilidad duplica un movimiento de su tipo con pocos PS: ×{{factor}} = {{value}}.",
+                        "guts": "Agallas con un problema de estado: ×{{factor}} = {{value}}.",
+                        "marvel-scale": "Escama Especial con un problema de estado: ×{{factor}} = {{value}}.",
+                        "weather": "{{weather}}: ×{{factor}} = {{value}}.",
+                        "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
+                        "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
+                        "attack-bonus": "Un objeto equipado o las vitaminas suben la estadística de ataque: ×{{factor}} = {{value}}.",
+                        "defense-bonus": "Un objeto equipado o las vitaminas suben la estadística de defensa: ×{{factor}} = {{value}}.",
+                        "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}."
+                    },
+                    "spread": "Variación al azar: {{base}} × del 87,5 % al 112,5 % va de {{low}} a {{high}}. Redondeadas hacia abajo, como mínimo 1, las 16 tiradas posibles van de {{min}} a {{max}}, y se elige una al azar.",
+                    "burn": "Quemadura: un movimiento físico hace ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}.",
+                    "tuning": {
+                        "wild": "Un enemigo golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}.",
+                        "ranged": "Un enemigo golpea a tu equipo a distancia: ×{{factor}}, y ×{{ranged}} más por ser un movimiento a distancia, redondeado, como mínimo 1: de {{min}} a {{max}}.",
+                        "boss": "Un jefe de la historia golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}.",
+                        "raid": "El jefe de la incursión golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}."
+                    },
+                    "reflect": "Reflejo en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
+                    "light-screen": "Pantalla de Luz en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
+                    "flat": "Nada de lo que viene después cambia un movimiento de daño fijo: hace {{min}}.",
+                    "none": {
+                        "no-effect": "{{move}} no afecta a {{defender}}, así que el golpe no hace nada.",
+                        "absorbed": "{{ability}} de {{defender}} absorbe {{move}}, así que el golpe no hace nada.",
+                        "wonder-guard": "Superguarda de {{defender}} detiene todo golpe que no sea supereficaz, así que este no hace nada."
+                    }
+                },
+                "type": {
+                    "normal": "Normal",
+                    "fire": "Fuego",
+                    "water": "Agua",
+                    "electric": "Eléctrico",
+                    "grass": "Planta",
+                    "ice": "Hielo",
+                    "fighting": "Lucha",
+                    "poison": "Veneno",
+                    "ground": "Tierra",
+                    "flying": "Volador",
+                    "psychic": "Psíquico",
+                    "bug": "Bicho",
+                    "rock": "Roca",
+                    "ghost": "Fantasma",
+                    "dragon": "Dragón",
+                    "dark": "Siniestro",
+                    "steel": "Acero",
+                    "fairy": "Hada",
+                    "stellar": "Astral",
+                    "unknown": "???"
+                }
             }
         },
         "restaurant": {
@@ -7440,7 +7602,8 @@
                 "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno",
                 "campCameraTurnLeft": "Cámara 3D del campamento: girar a la izquierda",
                 "campCameraTurnRight": "Cámara 3D del campamento: girar a la derecha",
-                "campHudFocus": "Campamento 3D: ir a los botones en pantalla"
+                "campHudFocus": "Campamento 3D: ir a los botones en pantalla",
+                "dungeonTalk": "Hablar con quien indica el aviso"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -7534,7 +7697,14 @@
             "online": "Multijugador",
             "wiki": "Wiki",
             "back": "Atrás",
-            "close": "Cerrar"
+            "close": "Cerrar",
+            "friends": "Amigos",
+            "friends_account": "Requiere cuenta",
+            "friends_signed_out_aria": "Amigos, requiere una cuenta",
+            "friends_waiting": {
+                "one": "Amigos, {{count}} solicitud pendiente",
+                "other": "Amigos, {{count}} solicitudes pendientes"
+            }
         },
         "zosma": {
             "menu": "Zosma",
@@ -8185,6 +8355,11 @@
                     "signed-out": "Inicia sesión desde Ajustes para añadir amigos.",
                     "busy": "Un momento…"
                 }
+            },
+            "menu": {
+                "title": "Amigos",
+                "signed-out": "Los amigos requieren una cuenta. Inicia sesión para ver a tus amigos y responder solicitudes de amistad.",
+                "sign-in": "Iniciar sesión"
             }
         },
         "journal": {
@@ -9326,7 +9501,11 @@
         "y": "Botón Y: mantener para apuntar sin moverse",
         "l": "Botón L: mantener para abrir la rueda de movimientos",
         "r": "Botón R: mantener para abrir la rueda de movimientos",
-        "start": "Botón Start: alternar el menú"
+        "start": "Botón Start: alternar el menú",
+        "start_friends": {
+            "one": "Botón Start: abrir o cerrar el menú. {{count}} solicitud de amistad pendiente",
+            "other": "Botón Start: abrir o cerrar el menú. {{count}} solicitudes de amistad pendientes"
+        }
     },
     "natures": {
         "Hardy": "Fuerte",
@@ -9348,10 +9527,11 @@
     },
     "personality_quiz": {
         "modes": {
-            "normal": "Test normal",
-            "normal_count": "10 preguntas",
-            "full": "Test completo",
-            "full_count": "64 preguntas"
+            "prompt": "¿Qué test prefieres?",
+            "standard": "Normal (10 preguntas)",
+            "standard_line": "El test de siempre, rápido de responder.",
+            "long": "Largo (25 preguntas)",
+            "long_line": "Más preguntas, para un resultado más firme."
         },
         "nature_descriptions": {
             "Hardy": "Parece que tu naturaleza es... ¡Fuerte!-¡Tienes muchísima determinación! No te quejas ni te lamentas, y nunca necesitas ayuda con nada. Además, tienes un gran sentido de la responsabilidad. Avanzas hacia tus metas con constancia y sin reclamar la atención de nadie por el camino. Tu espíritu incansable es lo único que necesitas para llegar hasta ellas. Pero ¡cuidado! Si trabajas demasiado tiempo por tu cuenta, podrías agotarte. Recuerda que a veces necesitas la ayuda de tus amigos. Así que una persona fuerte y decidida como tú...",
@@ -10247,7 +10427,8 @@
                 "no-deal": "Kecleon: «¡Yo no hago tratos con ladrones!»",
                 "kept": "Te quedaste {{item}}.",
                 "sold": "Vendiste {{item}} por {{amount}} Poké.",
-                "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»"
+                "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»",
+                "still-owed": "Kecleon: “¡Un momento! No está todo el {{item}}. Tendrás que pagarlo.”"
             },
             "iq": {
                 "counter-basher": "¡{{name}} contraatacó con todas sus fuerzas!",
@@ -10325,6 +10506,7 @@
                 "pitfall": "¡{{name}} cayó por un agujero del suelo!",
                 "alarm": "¡La trampa soltó una alarma estridente!",
                 "nothing-appeared": "…pero no apareció nada.",
+                "spent": "{{trap}} se ha agotado y se deshizo.",
                 "scrambled-out": "¡{{name}} salió trepando del agujero!",
                 "grudge": "¡Un rencor se cierne sobre el piso!",
                 "grudge-drained": "¡El rencor de {{name}} dejó sin PP {{move}} de {{killer}}!"
@@ -11477,5 +11659,11 @@
             "source": "PMD Online es gratis, sin anuncios y sin nada que comprar. Es un proyecto de fans sin ánimo de lucro, y su código fuente está en GitHub. ¿Eres nuevo? Cómo jugar explica los controles, las mazmorras, el guardado y el juego con amigos, Acerca de PMD Online responde las preguntas frecuentes y la wiki enumera todas las páginas.",
             "notice": "PMD Online no está afiliado a Nintendo, Creatures, GAME FREAK, The Pokémon Company ni Spike Chunsoft, ni cuenta con su respaldo o patrocinio. Pokémon y Pokémon Mystery Dungeon pertenecen a sus respectivos propietarios."
         }
+    },
+    "save_closed": {
+        "title": "Tu partida se ha cerrado",
+        "body": "Otra pestaña o el navegador ha cerrado tu partida, así que no se ha guardado nada desde las {{time}}. Recarga para seguir jugando.",
+        "note": "Esto pasa cuando una versión más nueva del juego, abierta en otra pestaña, actualiza tu partida, o cuando el navegador borra los datos del sitio. Al recargar, tu partida se abre tal como estaba a las {{time}}.",
+        "reload": "Recargar"
     }
 }

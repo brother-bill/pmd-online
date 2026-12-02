@@ -63,9 +63,11 @@ function fixture() {
             isTutorial: () => true, isActive: () => active, isDojo: () => false,
             isPit: () => false, isRaid: () => false, dl: () => 3,
             runSeed: () => seed, floorSeed: () => 42, stairsLeadToBoss: vi.fn(() => false),
-            endRun: vi.fn(),
+            endRun: vi.fn(), dungeon: () => undefined,
         },
-        dungeonLoader: { load: async () => true, atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
+        dungeonLoader: {
+            load: async () => true, loadOrStandIn: async (_scene: unknown, mapName: string) => ({ mapName }),
+            loadedNames: () => [], atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
         tutorialSkip: { action: {} },
         tutorialChildFound: false,
         battleSfx: { preload: vi.fn(), play: vi.fn(async () => undefined) },
@@ -600,9 +602,10 @@ describe('DungeonScene scripted tutorial floor', () => {
         (scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService.open.mockReturnValue({ closed, close });
         await call(scene, 'armTutorialMemoryRoom');
         const presenting = call(scene, 'pollTutorialMemoryRoom');
-        // update awaits the already loaded child before opening its owned dialog.
-        await Promise.resolve();
-        await Promise.resolve();
+        // update awaits the already loaded child, and the leader's mark,
+        // before opening its owned dialog.
+        const open = (scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService.open;
+        await vi.waitFor(() => expect(open).toHaveBeenCalled());
         expect(close).not.toHaveBeenCalled();
         call(scene, 'onShutdown');
         await presenting;

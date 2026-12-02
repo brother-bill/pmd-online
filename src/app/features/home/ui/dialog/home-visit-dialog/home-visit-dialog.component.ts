@@ -3,6 +3,7 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    InjectionToken,
     Injector,
     afterNextRender,
     computed,
@@ -13,6 +14,12 @@ import {
     viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import type { Provider } from '@angular/core';
+import { FRIENDS_DIALOG } from '../../../../../core/dialogs/friends.dialog';
+import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { HomeVisitRequestService } from '../../../services/home-visit-request.service';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { Friend, FriendRequest, PlayerCard } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -101,6 +108,20 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 type VisitTab = 'directory' | 'friends' | 'model';
 
+/**
+ * Which face of this dialog is up. `sign` is the road sign at the camp
+ * (opened directly by `PlotScene`, closing with what to walk into);
+ * `friends` is the Escape menu's Friends list (`FRIENDS_DIALOG`, owner
+ * 2026-12-02): the same Friends tab, the same rows and actions, alone,
+ * titled Friends, with no tab strip and none of the sign's own footer
+ * (the door's visibility, Go home). Its Visit is begun from wherever the
+ * player stands (`HomeVisitRequestService`), so it closes with nothing.
+ */
+export type HomeVisitFace = 'sign' | 'friends';
+
+/** The face this dialog opens on; absent is the road sign. Provided by `provideFriendsDialog`. */
+export const HOME_VISIT_FACE = new InjectionToken<HomeVisitFace>('HOME_VISIT_FACE');
+
 /** What the sign hands back: a house to walk into, or "take me home". */
 export type HomeVisitResult = VisitTarget | { kind: 'home' };
 
@@ -152,23 +173,26 @@ interface VisitRow {
         FriendActionComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.home.visit.title')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('story.home.visit.title') }}</h2>
+        <app-pmd-dialog-frame [label]="t(titleKey)" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ t(titleKey) }}</h2>
 
+            <!-- The Friends face is the Friends tab alone: no strip, and the
+                 panel is a plain region named by the dialog's own title. -->
+            @if (!friendsFace) {
             <app-pmd-tab-strip
-                #strip="pmdTabStrip"
                 class="tabs"
                 pmdDialogHeader
                 [tabs]="tabs()"
                 [selected]="tab()"
                 (selectedChange)="switchTab($event)"
                 [ariaLabel]="t('story.home.visit.title')" />
+            }
 
             <div
                 class="tab-panel"
-                role="tabpanel"
-                [id]="strip.panelId(tab())"
-                [attr.aria-labelledby]="strip.tabId(tab())">
+                [attr.role]="tabStrip() ? 'tabpanel' : null"
+                [attr.id]="tabStrip()?.panelId(tab()) ?? null"
+                [attr.aria-labelledby]="tabStrip()?.tabId(tab()) ?? null">
                 @if (tab() === 'directory') {
                 <h3 class="section-title">{{ t('story.home.visit.directory.title') }}</h3>
                 @if (quiet()) {
@@ -250,6 +274,16 @@ interface VisitRow {
                 }
 
                 @if (tab() === 'friends') {
+                @if (!signedIn()) {
+                <!-- Friends need an account on both sides: say so, and offer
+                     the way to get one, rather than a dead end. -->
+                <button
+                    type="button"
+                    libGameBtn class="action sign-in-action"
+                    (click)="signIn()">
+                    {{ t('story.friends.menu.sign-in') }}
+                </button>
+                }
                 @if (friendsRetry()) {
                 <button
                     type="button"
@@ -321,6 +355,7 @@ interface VisitRow {
             </div>
 
             <div class="footer" pmdDialogFooter>
+                @if (!friendsFace) {
                 <!-- Who may walk through MY house. A local save field, so it
                      works offline; only publishing needs the network. -->
                 <fieldset class="visibility">
@@ -344,10 +379,11 @@ interface VisitRow {
                     <app-friend-action [card]="owner" (outcome)="announce($event)" />
                 </div>
                 }
+                }
 
                 <p class="notice" role="status">{{ notice() }}</p>
 
-                @if (visiting()) {
+                @if (visiting() && !friendsFace) {
                 <div class="actions">
                     <button type="button" libGameBtn variant="secondary" class="action" (click)="goHome()">
                         {{ t('story.home.visit.go-home') }}
@@ -606,6 +642,8 @@ interface VisitRow {
     ],
 })
 export class HomeVisitDialogComponent {
+    /** The Escape menu's Friends list (`provideFriendsDialog`). */
+    static readonly dialogKey = FRIENDS_DIALOG;
     /**
      * Online only (friends and the home directory are api-time's): in the community build `DialogService.open`
      * shows the "not available in this build" notice instead
@@ -624,14 +662,24 @@ export class HomeVisitDialogComponent {
     private readonly injector = inject(Injector);
     protected readonly friends = inject(FriendsService);
     protected readonly plots = inject(FriendPlotsService);
+    private readonly authFlow = inject(AuthFlowHostService);
+    private readonly crashReports = inject(CrashReportService);
+    private readonly visitRequests = inject(HomeVisitRequestService);
 
-    protected readonly tab = signal<VisitTab>('directory');
+    /** The menu's Friends list rather than the road sign (`HomeVisitFace`). */
+    protected readonly friendsFace = (inject(HOME_VISIT_FACE, { optional: true }) ?? 'sign') === 'friends';
+    protected readonly titleKey = this.friendsFace ? 'story.friends.menu.title' : 'story.home.visit.title';
+
+    protected readonly tab = signal<VisitTab>(this.friendsFace ? 'friends' : 'directory');
     protected readonly notice = signal('');
     protected readonly visibility = signal<HomeVisibility>('private');
     protected readonly signedIn = this.auth.isSignedIn;
     protected readonly visibilityOptions = HOME_VISIBILITIES;
 
     private readonly page = signal(this.homes.lastDirectory());
+
+    /** The road sign's tabs; none on the Friends face. */
+    protected readonly tabStrip = viewChild<PmdTabStripComponent<VisitTab>>(PmdTabStripComponent);
 
     /** The one cursor list; the tabs take turns filling it. */
     private readonly list = viewChild(PmdCursorListDirective);
@@ -815,7 +863,7 @@ export class HomeVisitDialogComponent {
         if (this.tab() !== 'friends') return this.t('story.home.visit.directory.none');
         switch (this.friendsView()) {
             case 'signed-out':
-                return this.t('story.home.visit.friends.signed-out');
+                return this.t(this.friendsFace ? 'story.friends.menu.signed-out' : 'story.home.visit.friends.signed-out');
             case 'loading':
                 return this.t('story.home.visit.friends.loading');
             case 'failed':
@@ -1039,8 +1087,24 @@ export class HomeVisitDialogComponent {
         this.host.nativeElement.querySelector<HTMLElement>('.row-actions button')?.focus();
     }
 
+    /**
+     * The road sign hands the house back to the camp that opened it. The
+     * Friends face was opened from the menu, anywhere in town, so it closes
+     * first and asks for the visit itself: in place on the camp, or by
+     * walking home first (`HomeVisitRequestService`).
+     */
     protected pick(target: VisitTarget): void {
-        this.dialogRef.close(target);
+        if (!this.friendsFace) {
+            this.dialogRef.close(target);
+            return;
+        }
+        this.dialogRef.close();
+        this.visitRequests.request(target).catch(this.crashReports.reportRejection('HomeVisitDialog.pick'));
+    }
+
+    /** The sign-in dialog (`AuthFlowHostService.openSignIn`), over this one. */
+    protected signIn(): void {
+        this.authFlow.openSignIn().catch(this.crashReports.reportRejection('HomeVisitDialog.signIn'));
     }
 
     protected goHome(): void {
@@ -1145,4 +1209,14 @@ export class HomeVisitDialogComponent {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
+}
+
+/**
+ * `FRIENDS_DIALOG` is this component on its Friends face. Provided once, in
+ * `app.config.ts`; the road sign at the camp opens the component directly.
+ */
+export function provideFriendsDialog(): Provider {
+    return provideDialog(HomeVisitDialogComponent, {
+        providers: [{ provide: HOME_VISIT_FACE, useValue: 'friends' satisfies HomeVisitFace }],
+    });
 }

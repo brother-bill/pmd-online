@@ -1,4 +1,6 @@
+import { DEFAULT_SLOT_SEATS } from '../lib/sprites/accessory-pose';
 import type { AccessoryDefinition, AccessoryFrameRule, AccessorySlot } from '../lib/sprites/accessory-pose';
+import type { Direction8 } from '../types/grid';
 import { craftedAccessoryEarnedBy } from './craft-recipes.config';
 
 /** Original, code-authored pixel art. '.' is transparent; no CDN deployment needed. */
@@ -42,48 +44,64 @@ const TOQUE_PIXELS: readonly string[] = [
  * The café's pieces ride SpriteCollab's "head" dot, which the regulars' sheets
  * put at the MOUTH rather than the crown — so a hat's brim sits `CAFE_HAT_Y`
  * above it, and in profile everything moves back off the snout. Tuned once,
- * globally, from a probe compositing each piece on the six town regulars'
- * real Idle frames (doc 45 §16.7 — a per-species table is out of scope).
+ * globally, from a probe compositing each piece on the six town regulars' real
+ * Idle frames (doc 45 §16.7). Those are the slots' DEFAULT seats
+ * (`DEFAULT_SLOT_SEATS`), and every offset below is written against them: a
+ * body measured by `pnpm run audit:cosmetics` (`cosmetic-fit.generated.ts`)
+ * moves each piece from that default onto its own crown and eyes, facing by
+ * facing, and keeps what the piece adds of its own.
  */
-const CAFE_HAT_Y = -7;
-const CAFE_FACE_Y = -3;
-const cafeHatOffset = (x: number) => ({ offset: { x, y: CAFE_HAT_Y } });
+const CAFE_HAT_Y = DEFAULT_SLOT_SEATS.hat.down.y;
+const CAFE_FACE_Y = DEFAULT_SLOT_SEATS.face.down.y;
+const hatSeat = (facing: Direction8, y = CAFE_HAT_Y) => ({ offset: { x: DEFAULT_SLOT_SEATS.hat[facing].x, y } });
+const faceSeat = (facing: Direction8, dx = 0) => ({ offset: { x: DEFAULT_SLOT_SEATS.face[facing].x + dx, y: CAFE_FACE_Y } });
 
-/** Behind the head on the three back facings; a slight roll on the sides. */
+/**
+ * A slight roll on the sides. A hat sits ON the head, so it draws over it in
+ * every facing, the three back ones included: from behind, the brim's back edge
+ * is in front of the skull (owner, 2026-12-02: "hats above"). It drew behind
+ * there until the placement audit, which hid the brim inside the head.
+ */
 const TOQUE_DIRECTIONS: AccessoryDefinition['directions'] = {
-    'down-right': { rotation: 4, ...cafeHatOffset(-1) }, right: { rotation: 6, ...cafeHatOffset(-2) },
-    'up-right': { rotation: 4, layer: 'behind' }, up: { layer: 'behind' },
-    'up-left': { rotation: -4, layer: 'behind' }, left: { rotation: -6, ...cafeHatOffset(2) },
-    'down-left': { rotation: -4, ...cafeHatOffset(1) },
+    'down-right': { rotation: 4, ...hatSeat('down-right') }, right: { rotation: 6, ...hatSeat('right') },
+    'up-right': { rotation: 4 },
+    'up-left': { rotation: -4 }, left: { rotation: -6, ...hatSeat('left') },
+    'down-left': { rotation: -4, ...hatSeat('down-left') },
 };
 
-/** No roll: behind on the back facings, back off the snout in profile — at brim height `y`. */
+/** No roll: back off the snout in profile, at brim height `y`; over the head in every facing. */
 function hatDirections(y: number): AccessoryDefinition['directions'] {
-    const at = (x: number) => ({ offset: { x, y } });
     return {
-        'down-right': at(-1), right: at(-2), left: at(2), 'down-left': at(1),
-        'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' },
+        'down-right': hatSeat('down-right', y), right: hatSeat('right', y),
+        left: hatSeat('left', y), 'down-left': hatSeat('down-left', y),
     };
 }
 const CAFE_HAT_DIRECTIONS = hatDirections(CAFE_HAT_Y);
 
-/** Across both eyes: slid off the snout in profile, gone from the back. */
+/**
+ * Across both eyes, slid off the snout in profile. Facing away, BEHIND the
+ * head (owner, 2026-12-02: "glasses behind the head when facing away"): the
+ * skull covers the lenses and only what a wide pair holds past the head's
+ * sides shows, as the arms would. Only on a measured body (`seatedOnly`);
+ * elsewhere, and everywhere before the placement audit, hidden.
+ */
+const BEHIND_THE_HEAD = { layer: 'behind', seatedOnly: true } as const;
 const GLASSES_DIRECTIONS: AccessoryDefinition['directions'] = {
-    'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -4, y: CAFE_FACE_Y } },
-    'down-left': { offset: { x: 2, y: CAFE_FACE_Y } }, left: { offset: { x: 4, y: CAFE_FACE_Y } },
-    'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
+    'down-right': faceSeat('down-right'), right: faceSeat('right'),
+    'down-left': faceSeat('down-left'), left: faceSeat('left'),
+    'up-right': BEHIND_THE_HEAD, up: BEHIND_THE_HEAD, 'up-left': BEHIND_THE_HEAD,
 };
 
-/** On the right eye: gone whenever that eye faces away. */
+/** On the right eye: gone whenever that eye faces away (a single lens behind the head reads as nothing). */
 const RIGHT_EYE_DIRECTIONS: AccessoryDefinition['directions'] = {
-    'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -3, y: CAFE_FACE_Y } },
+    'down-right': faceSeat('down-right'), right: faceSeat('right', 1),
     left: { hidden: true }, 'up-left': { hidden: true }, up: { hidden: true }, 'up-right': { hidden: true },
 };
 
 /** Hung from the BODY dot: swung toward the facing in profile, hidden from behind. */
 const NECK_DIRECTIONS: AccessoryDefinition['directions'] = {
-    right: { offset: { x: 3, y: 0 }, rotation: -15 },
-    left: { offset: { x: -3, y: 0 }, rotation: 15 },
+    right: { offset: DEFAULT_SLOT_SEATS.neck.right, rotation: -15 },
+    left: { offset: DEFAULT_SLOT_SEATS.neck.left, rotation: 15 },
     'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
 };
 
@@ -839,11 +857,14 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         id: 'straw-hat', slot: 'hat', anchor: 'head', pivot: { x: 7.5, y: 6 },
         placement: { offset: { x: 0, y: -5 }, rotation: 0, layer: 'front', hidden: false },
+        // The three originals predate the café's seats: their brim is lower
+        // (y -5), and since the placement audit they step back off the snout
+        // in profile and draw over the head from behind like every hat.
         directions: {
-            'down-right': { rotation: 8 }, right: { rotation: 12 },
-            'up-right': { rotation: 8, layer: 'behind' }, up: { layer: 'behind' },
-            'up-left': { rotation: -8, layer: 'behind' }, left: { rotation: -12 },
-            'down-left': { rotation: -8 },
+            'down-right': { rotation: 8, ...hatSeat('down-right', -5) }, right: { rotation: 12, ...hatSeat('right', -5) },
+            'up-right': { rotation: 8 },
+            'up-left': { rotation: -8 }, left: { rotation: -12, ...hatSeat('left', -5) },
+            'down-left': { rotation: -8, ...hatSeat('down-left', -5) },
         },
         frameRules: HIDE_PRONE,
         pixels: [
@@ -860,9 +881,8 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
         id: 'ribbon-hat', slot: 'hat', anchor: 'head', pivot: { x: 6.5, y: 8 },
         placement: { offset: { x: 0, y: -5 }, rotation: 0, layer: 'front', hidden: false },
         directions: {
-            right: { rotation: 8 }, left: { rotation: -8 },
-            'up-right': { layer: 'behind' }, up: { layer: 'behind' },
-            'up-left': { layer: 'behind' },
+            'down-right': hatSeat('down-right', -5), right: { rotation: 8, ...hatSeat('right', -5) },
+            left: { rotation: -8, ...hatSeat('left', -5) }, 'down-left': hatSeat('down-left', -5),
         },
         frameRules: HIDE_PRONE,
         pixels: [

@@ -354,18 +354,28 @@ export function durationBucket(ms: number): DurationBucket {
  *  - `ice-disconnected`: ICE lost the far side and never got it back
  *    (Trystero closes a link 5 s into `disconnected`);
  *  - `ice-failed`: ICE or the connection reached `failed`;
- *  - `unknown`: there is no observed connection for the peer (no WebRTC
- *    observer, or the link was evicted from the log's retention).
+ *  - `unbound`: Trystero listed no connection for the peer when it joined,
+ *    so there was nothing to read. It was `unknown` until 2026-12-02, which
+ *    also covered a connection the log had stopped watching (a Trystero
+ *    shared peer carried over a leave and rejoin of the same code, whose
+ *    observer ended with the attempt before it). That one is now watched
+ *    from its join (`MpEventLogService.bindPeerConnection`) and classified
+ *    like any other;
+ *  - `stalled`: WE let it go, because its data channel stopped draining
+ *    and nothing sent to it got through (`PartySessionService.peerSendFailed`,
+ *    PMD-ONLINE-1K). Never read off the transitions: the event log is told.
  */
-export type LinkDropCause = 'graceful' | 'ice-disconnected' | 'ice-failed' | 'unknown';
+export type LinkDropCause = 'graceful' | 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled';
 
 /**
  * Classify a drop by the connection's transitions since it last connected:
  * a `failed` among them wins over a `disconnected`. Signalling and gathering
  * transitions are not about the link and are skipped.
  */
-export function linkDropCause(connection: Pick<ObservedConnectionDiagnostics, 'transitions'> | undefined): LinkDropCause {
-    if (!connection) return 'unknown';
+export function linkDropCause(
+    connection: Pick<ObservedConnectionDiagnostics, 'transitions'> | undefined,
+): Exclude<LinkDropCause, 'stalled'> {
+    if (!connection) return 'unbound';
     const since: string[] = [];
     for (const { kind, state } of connection.transitions) {
         if (kind !== 'ice' && kind !== 'connection') continue;

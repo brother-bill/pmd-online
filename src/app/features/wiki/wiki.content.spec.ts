@@ -11,11 +11,11 @@ import {
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence,
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    XRAY_ITEMS, ZOOM_ITEMS,
+    XRAY_ITEMS, ZOOM_ITEMS, oneIn,
 } from './wiki.content';
-import type { WikiSection, WikiTable } from './wiki.models';
+import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enText } from '../../../testing/en-pack';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
@@ -52,22 +52,27 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const cwd = (): string => nodeProcess?.cwd() ?? '';
 
 const section = (id: string): WikiSection => WIKI_SECTIONS.find(s => s.id === id)!;
-const prose = (id: string): string => section(id).topics
-    .flatMap(topic => [...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? ''])
-    .join(' ');
+/** A topic's sentences, the folded ones (`more`) and a diagram's steps included. */
+const topicProse = (topic: WikiTopic): string[] => [
+    ...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? '',
+    ...(topic.more?.paragraphs ?? []), ...(topic.more?.bullets ?? []),
+    ...(topic.diagram?.steps ?? []).flatMap(step => [step.label, step.detail ?? '']),
+];
+const prose = (id: string): string => [...(section(id).inShort ?? []), ...section(id).topics.flatMap(topicProse)].join(' ');
 const allProse = (): string => WIKI_SECTIONS.map(s => `${s.summary} ${prose(s.id)}`).join(' ');
 const tablesOf = (s: WikiSection): WikiTable[] =>
-    s.topics.flatMap(topic => [topic.table, topic.extraTable]).filter((t): t is WikiTable => !!t);
+    s.topics.flatMap(topic => [topic.table, topic.extraTable, topic.more?.table]).filter((t): t is WikiTable => !!t);
 
 /** Every string the page renders, tables and links included. */
 function everyString(): string[] {
     return WIKI_SECTIONS.flatMap(s => [
-        s.title, s.summary, ...s.sources,
+        s.title, s.summary, ...(s.inShort ?? []), ...s.sources,
         ...s.topics.flatMap(topic => [
-            topic.title, ...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? '',
+            topic.title, ...topicProse(topic),
             ...(topic.links ?? []).map(link => link.label),
             ...(topic.figure ? [topic.figure.caption, topic.figure.journalAction ?? ''] : []),
-            ...[topic.table, topic.extraTable].flatMap(t => t ? [t.caption, ...t.headings, ...t.rows.flat()] : []),
+            topic.diagram?.caption ?? '',
+            ...[topic.table, topic.extraTable, topic.more?.table].flatMap(t => t ? [t.caption, ...t.headings, ...t.rows.flat()] : []),
         ]),
     ]);
 }
@@ -693,5 +698,35 @@ describe('Marowak’s Colosseum manual', () => {
         expect(COLOSSEUM_TOKEN_TABLE.rows.map(row => row[0])).toEqual(
             CONSUMABLE_IDS.map(id => enText(`story.colosseum.consumable.${id}.name`)),
         );
+    });
+});
+
+describe('Shiny Pokémon (owner 2026-12-02)', () => {
+    it('reads every shiny roll from BALANCE', () => {
+        const odds = SHINY_TABLE.rows.map(row => row[1]);
+        expect(odds).toEqual([
+            oneIn(BALANCE.shinySpawnChance),
+            oneIn(BALANCE.shinyBossChance),
+            'Always',
+            'Always',
+            oneIn(BALANCE.fishShinyChance),
+            oneIn(BALANCE.fishShinyChanceSuperRod),
+            expect.stringContaining(`${Math.round(BALANCE.colosseum.shinyChance[0]! * 1000) / 10}%`),
+        ]);
+        expect(oneIn(1 / 256)).toBe('1 in 256');
+        expect(oneIn(1 / 1024)).toBe('1 in 1,024');
+        const colosseum = SHINY_TABLE.rows.at(-1)![1];
+        expect(colosseum).toContain(`${Math.round(BALANCE.colosseum.shinyChance[BALANCE.colosseum.bouts - 1]! * 1000) / 10}%`);
+    });
+
+    it('is a section of its own that a search for "shiny" finds, linked from the dungeon finds and the feature list', () => {
+        const shiny = WIKI_SECTIONS.find(section => section.id === 'shiny')!;
+        expect(shiny.title).toBe('Shiny Pokémon');
+        expect(shiny.topics.some(topic => topic.table === SHINY_TABLE)).toBe(true);
+        const links = WIKI_SECTIONS.flatMap(section => section.topics.flatMap(topic => topic.links ?? []));
+        expect(links.filter(link => link.href === '/wiki#shiny').length).toBeGreaterThanOrEqual(2);
+        expect(links.filter(link => link.href === '/wiki#where-pokemon-live').length).toBeGreaterThanOrEqual(2);
+        const finder = WIKI_SECTIONS.find(section => section.id === 'where-pokemon-live')!;
+        expect(finder.topics.filter(topic => topic.finder === 'spawn-finder')).toHaveLength(1);
     });
 });

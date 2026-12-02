@@ -877,6 +877,35 @@ export const CREDITS: CreditsData = {
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "PokéAPI",
+                                    "href": "https://github.com/PokeAPI/pokeapi"
+                                },
+                                {
+                                    "text": "'s pokemon_species_names.csv"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "What the game takes from it",
+                                    "value": [
+                                        {
+                                            "text": "Facts: the Spanish and Japanese species names the wiki's \"Where Pokémon live\" search matches. scripts/generate-species-names.ts reads the file at one pinned commit, and only the resulting table is committed (species-names.generated.ts)"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Terms",
+                                    "value": [
+                                        {
+                                            "text": "PokéAPI's BSD-style license, © Paul Hallett and PokéAPI contributors. Pokémon names are trademarks of Nintendo"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 }

@@ -39,7 +39,7 @@ import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
-import { FANFARE_SOURCES } from '../../../shared/config/sfx-sources.config';
+import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
@@ -71,7 +71,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import type { Direction8 } from '../../../shared/types/grid';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
-import { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.service';
+import { DungeonLoaderService, TILESET_STAND_IN } from '../lib/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
@@ -235,6 +235,7 @@ import type { MoveVfxHit } from '../lib/turn-system/combat-vfx';
 import {
     assignArenaSlots,
     assignSpawnTiles,
+    nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
@@ -344,6 +345,13 @@ import { ChatService } from '../../multiplayer/services/chat.service';
 import { HeldInputService } from '../../../core/services/input/held-input.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { deltaToDir, dirToDelta } from '../../../shared/lib/grid/grid-util';
+import { dungeonTalkReach, facedTarget, talkMove, talkSpot } from './dungeon-talk-prompt';
+import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
@@ -649,6 +657,8 @@ export class DungeonScene extends BaseScene {
     private readonly chat = inject(ChatService);
     private readonly heldInput = inject(HeldInputService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly inputBindings = inject(InputBindingsService);
+    private readonly talkAnnouncer = inject(LiveAnnouncer);
     /** A Monster House is live and owns the BGM (doc 30 §1.7). */
     private monsterHouseAmbush = false;
     /** How many of this ambush's wave have been dropped in — their stagger. */
@@ -1235,6 +1245,8 @@ export class DungeonScene extends BaseScene {
     private enemies: EnemyEntity[] = [];
     /** Left-click / tap to walk, the right button held to face (#4540). One per visit. */
     private pointerWalk?: DungeonPointerWalk;
+    /** The walk-up prompt over clients and keepers (`dungeon-talk-prompt.ts`), one per visit. */
+    private talkPrompt?: WalkUpPrompt;
 
     /** `this.time.now` of the last refused-zoom line, for its cooldown. */
     private zoomRefusedAt = -Infinity;
@@ -1340,12 +1352,9 @@ export class DungeonScene extends BaseScene {
 
         // Dungeon-only fanfares. The UI blips (textSpeak/menu*) used to be
         // re-loaded here too, which made them audible ONLY in the dungeon —
-        // they now come from the preloader's game-global queueUiSfx(). Each
-        // is an Ogg then its MP3 twin, and Phaser fetches the first the
-        // device plays (`FANFARE_SOURCES`, PMD-ONLINE-11).
-        const fanfareUrl = (path: string) => this.assetService.getAssetUrl(path);
-        this.load.audio('fanfareItem', FANFARE_SOURCES.item.map(fanfareUrl));
-        this.load.audio('fanfareFloor', FANFARE_SOURCES.newArea.map(fanfareUrl));
+        // they now come from the preloader's game-global queueUiSfx().
+        this.load.audio('fanfareItem', this.assetService.getAssetUrl(FANFARE_PATHS.item));
+        this.load.audio('fanfareFloor', this.assetService.getAssetUrl(FANFARE_PATHS.newArea));
 
         // 3) finally queue + START tileset load (this starts the single loader pass)
         await this.dungeonLoader.load(this, this.currentMapName);
@@ -1355,7 +1364,8 @@ export class DungeonScene extends BaseScene {
      * A story run's own tileset may not be on the CDN yet: it wears the one
      * it names as its stand-in (`StoryRunDef.fallbackTileset`) rather than
      * fail the build. Any other run wears `own` without a request, and one
-     * whose tileset is missing fails loudly at the build as before.
+     * whose tileset will not load gets a stand-in at the build
+     * (`tilesetStandIns`), said once there.
      *
      * Wearing the stand-in is said once a session (R73): the player sees
      * another dungeon's walls, and nothing told anyone the art was missing.
@@ -1372,6 +1382,35 @@ export class DungeonScene extends BaseScene {
             { 'run.id': runId ?? '', 'tileset.missing': own, 'tileset.standIn': fallback },
         );
         return fallback;
+    }
+
+    /**
+     * Who wears a floor whose own tileset will not load, in order: the story
+     * run's named stand-in, a tileset already in the texture cache (at a
+     * floor change, the floor being left: no request at all), then
+     * `TILESET_STAND_IN`. `loadOrStandIn` skips the one that failed.
+     */
+    private tilesetStandIns(): string[] {
+        const storyFallback = storyRun(this.run.dungeon()?.id)?.fallbackTileset;
+        return [
+            ...(storyFallback ? [storyFallback] : []),
+            ...this.dungeonLoader.loadedNames(),
+            TILESET_STAND_IN,
+        ];
+    }
+
+    /**
+     * A floor built on a stand-in is said once a session per pair, as
+     * `chooseVisitTileset`'s is: `captureDegradation` dedupes on the message,
+     * which names the tileset that failed and the one worn instead.
+     */
+    private reportTilesetStandIn(missing: string, standIn: string): void {
+        const runId = this.run.dungeon()?.id ?? '';
+        this.crashReports.captureDegradation(
+            'dungeon/tileset-stand-in',
+            `Tileset ${missing} did not load; the floor was built on ${standIn}`,
+            { 'run.id': runId, 'tileset.missing': missing, 'tileset.standIn': standIn },
+        );
     }
 
     override onInit() {
@@ -1468,6 +1507,7 @@ export class DungeonScene extends BaseScene {
         this.pointerWalk = new DungeonPointerWalk(this, this.pointerWalkHost());
         this.pointerWalk.install();
         this.onFrame('update', () => this.pointerWalk?.tick());
+        this.installTalkPrompt(prefersReducedMotion());
 
         // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
         // `zoomUnlocked()`, which is the ONE predicate; neither reads the
@@ -1887,9 +1927,16 @@ export class DungeonScene extends BaseScene {
      * authoritative tile — grid + sprite + camera together (the warpTo
      * pattern; mutating the position alone silently desyncs the sprite).
      */
-    private rollbackPlayerTo(at: GridPosition, message?: LogLine): boolean {
+    private rollbackPlayerTo(target: GridPosition, message?: LogLine): boolean {
         if (this.cutsceneActive) return false;
         if (!this.playerAdapter || !this.entityGrid) return false;
+        // The tile came from somewhere else (the host's copy, a remembered
+        // spot): never stand inside a wall of THIS floor (owner 2026-12-02).
+        // The nearest free walkable tile instead, and the host hears it, so
+        // the party's copy follows.
+        const at = this.standableNear(target);
+        if (!at) return false;
+        const corrected = at.x !== target.x || at.y !== target.y;
         const from = { ...this.playerAdapter.position };
         if (from.x === at.x && from.y === at.y) return true;
         // Commit occupancy first. Warping first mutates the adapter's position,
@@ -1907,8 +1954,30 @@ export class DungeonScene extends BaseScene {
         }
         this.playerAdapter.warpTo({ ...at });
         this.lastReportedPos = { ...at };
+        if (corrected && this.session.isActive() && this.floorSync.isSyncing()) {
+            this.floorSync.reportMove({ ...at }, this.roomIndexAt(at));
+        }
         if (message) this.dungeonTurnStore.addMessage(message);
         return true;
+    }
+
+    /**
+     * `at` when it is floor on this build, else the nearest walkable tile no
+     * other body stands on (`nearestStandableTile`); null when none is near.
+     */
+    private standableNear(at: GridPosition): GridPosition | null {
+        const data = this.dungeonRenderer?.getDataManager();
+        if (!data) return { ...at };
+        const walkable = (x: number, y: number) => {
+            const tile = data.getTileAt(x, y);
+            return !!tile && tile.type !== 0;
+        };
+        if (walkable(at.x, at.y)) return { ...at };
+        return nearestStandableTile(at, (x, y) => {
+            if (!walkable(x, y)) return false;
+            const occupant = this.entityGrid?.getAt({ x, y });
+            return !occupant || occupant === this.playerAdapter;
+        });
     }
 
     /**
@@ -2930,6 +2999,8 @@ export class DungeonScene extends BaseScene {
         // right button held; and the click walk's hooks (#4540)
         this.player.isFaceToggled = () => this.dungeonTurnStore.faceInPlaceToggled();
         this.pointerWalk?.bind(this.player);
+        // Ⓐ / Space facing a client or a keeper talks to them (walk-up prompt)
+        this.player.talkInstead = facing => this.talkFacing(facing);
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
 
@@ -2978,6 +3049,13 @@ export class DungeonScene extends BaseScene {
                     this.dungeonState.markLooted(resume.lootedTiles);
                     this.itemManager?.clear();
                     this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+                }
+                // …and it laid every trap again with all its uses. A Summon
+                // Trap this run already spent stays spent, and one sprung
+                // once comes back seen, with one use left.
+                if (resume.trapUses) {
+                    this.dungeonState.restoreTrapUses(resume.trapUses);
+                    this.drawVisibleTraps();
                 }
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.resumed', {
                     floor: resume.floor,
@@ -5153,6 +5231,15 @@ export class DungeonScene extends BaseScene {
             );
         });
 
+        // A Summon Trap sprang for the last time (`BALANCE.trapSummonUses`):
+        // it is off the tile state already, so the sprite goes too. Nothing
+        // is reported from here: the spring that spent it went out as an
+        // ordinary `sprung` report, and the shared ledger counts it to the
+        // same limit for everyone else (`applyReplicatedTrap`).
+        this.onBus(AppEvents.TRAP_SPENT, data => {
+            this.objectManager?.removeObject(data.x, data.y);
+        });
+
         // Floor items an ally's Pickup took, or the Pokémon trap ate:
         // re-render, and in a party claim the tiles so the stack vanishes
         // for everyone (doc 10 §2). Only a pickup sounds like one, here and
@@ -6195,6 +6282,106 @@ export class DungeonScene extends BaseScene {
             .filter(e => canTarget(playerPos, e.position, deps));
     }
 
+    // ─── the walk-up prompt (owner 2026-12-02, `dungeon-talk-prompt.ts`) ───
+
+    /**
+     * Once per visit, beside the click walk: the `!` over each client and
+     * keeper, the clickable `[E] Talk to …` near one, and the Talk key. The
+     * key is heard through Phaser's keyboard, which hands it over on the
+     * next game step, so a walk it starts is not the one the click walk's
+     * own "any key stops a walk" listener just canceled.
+     */
+    private installTalkPrompt(reducedMotion: boolean): void {
+        this.talkPrompt?.destroy();
+        const prompt = new WalkUpPrompt(this, {
+            promptText: label => {
+                const buttons = this.inputBindings.buttonsFor(INPUT_ACTIONS.DUNGEON_TALK);
+                // No pad button by default: Ⓐ facing them is the pad's Talk.
+                return this.inputDevice.worldPrompt(
+                    label,
+                    this.inputBindings.keysFor(INPUT_ACTIONS.DUNGEON_TALK),
+                    buttons.length > 0 ? buttons : [LibGamepadButton.A],
+                );
+            },
+            onUse: spot => this.talkToTarget(spot.key),
+            announce: spot => void this.talkAnnouncer.announce(spot.label, 'polite'),
+            depth: 60,
+            reducedMotion,
+        });
+        this.talkPrompt = prompt;
+        const known = this.pointerWalkHost().floor;
+        const reach = dungeonTalkReach(at => known.isKnown(at.x, at.y));
+        this.onFrame('update', () => {
+            if (this.talkPrompt !== prompt) return;
+            const pos = this.player?.currentGridPosition;
+            const hidden = !this.player || !this.run.isActive() || !!this.bossFloor.bossScene ||
+                this.isDungeonInputCaptured();
+            const label = (species: string) => this.trans.instant('story.town.talkTo', { name: species }) as string;
+            prompt.update(
+                pos ? { x: tileToWorld(pos.x), y: tileToWorld(pos.y) } : null,
+                hidden ? [] : this.talkTargets().map(target => talkSpot(target, label(target.species))),
+                reach,
+                hidden,
+            );
+        });
+        this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+            if (this.talkPrompt !== prompt || event.repeat || this.isDungeonInputCaptured()) return;
+            if (this.inputBindings.actionFor(event, [INPUT_ACTIONS.DUNGEON_TALK]) !== INPUT_ACTIONS.DUNGEON_TALK) return;
+            prompt.use();
+        });
+    }
+
+    /** Everyone on this floor who talks when walked up to: mission clients and bazaar keepers. */
+    private talkTargets(): DungeonTalkTarget[] {
+        const targets: DungeonTalkTarget[] = [];
+        for (const [missionId, at] of this.missionClientTiles) {
+            const client = this.dungeonState?.getTileStateAt(at.x, at.y)?.hasMissionClient;
+            if (client?.missionId === missionId) targets.push({ key: `client:${missionId}`, at, species: client.species });
+        }
+        for (const stall of this.bazaarStalls) {
+            targets.push({ key: `bazaar:${stall.kind}`, at: { x: stall.x, y: stall.y }, species: stall.species });
+        }
+        return targets;
+    }
+
+    /** Talk (the key, or a press on the prompt): from beside them, talk; from farther, walk the last step. */
+    private talkToTarget(key: string): void {
+        const target = this.talkTargets().find(entry => entry.key === key);
+        const player = this.player;
+        const pos = player?.currentGridPosition;
+        if (!target || !player || !pos || this.isDungeonInputCaptured()) return;
+        if (talkMove(pos, target.at) === 'walk') {
+            this.pointerWalk?.walkBeside(target.at);
+            return;
+        }
+        player.faceToward(deltaToDir(target.at.x - pos.x, target.at.y - pos.y));
+        void this.turnEngine?.talkTo(target.at).catch(this.crashReports.reportRejection('dungeon/talk'));
+    }
+
+    /**
+     * `DungeonPlayer.talkInstead`: an attack press (Ⓐ, Space, the touch
+     * deck's A) facing a client or a keeper talks to them, and so does one
+     * at nobody while the prompt names somebody, which is what the prompt's
+     * `[Ⓐ]` promises from two tiles away. A body on the faced tile (a foe,
+     * a teammate) still takes the swing.
+     */
+    private talkFacing(facing: Direction8): boolean {
+        const pos = this.player?.currentGridPosition;
+        if (!pos || !this.turnEngine) return false;
+        const target = facedTarget(pos, facing, this.talkTargets());
+        if (target) {
+            void this.turnEngine.talkTo(target.at).catch(this.crashReports.reportRejection('dungeon/talk'));
+            return true;
+        }
+        const prompted = this.talkPrompt?.prompted;
+        if (!prompted) return false;
+        const delta = dirToDelta(facing);
+        const body = this.entityGrid?.getAt({ x: pos.x + delta.x, y: pos.y + delta.y });
+        if (body && body !== this.playerAdapter) return false;
+        this.talkToTarget(prompted.key);
+        return true;
+    }
+
     /** What the click walk asks of the floor (`DungeonPointerWalk`). */
     private pointerWalkHost(): PointerWalkHost {
         let explored: { tiles: readonly string[]; keys: Set<string> } | null = null;
@@ -6216,6 +6403,9 @@ export class DungeonScene extends BaseScene {
                     return !!stairs && (!stairs.hidden || stairs.seen);
                 },
                 occupantAt: (x, y) => {
+                    // Somebody you only talk to: a click walks up beside them
+                    // (and the step beside them starts the talk).
+                    if (tile(x, y)?.hasMissionClient || tile(x, y)?.hasBazaarStall) return true;
                     const body = this.entityGrid?.getAt({ x, y });
                     if (!body || body === this.playerAdapter || body.isPlayer) return false;
                     // An enemy the leader cannot see is nobody to walk up to.
@@ -6482,6 +6672,7 @@ export class DungeonScene extends BaseScene {
         this.tutorialMemoryRoom = new TutorialMemoryRoom({
             scene: this, stage: this.cutsceneStage, script, child: tutorialCast().child,
             revealCue: () => this.playGraypatchReveal(),
+            takeMark: at => this.walkLeaderToMark(at),
             say: async lines => {
                 if (!live()) return;
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
@@ -6524,6 +6715,37 @@ export class DungeonScene extends BaseScene {
     private pollTutorialMoments(): void {
         void this.pollTutorialMemoryRoom().catch(this.crashReports.reportRejection('dungeon/tutorial-memory'));
         void this.pollTutorialCoach().catch(this.crashReports.reportRejection('dungeon/tutorial-coach'));
+    }
+
+    /**
+     * The memory room's scripted walk: the leader to `at` (one tile from the
+     * child) before the first line, the boss floors' cinematic walk and the
+     * same grid resync after it. Only a straight walk across the open room,
+     * onto a free tile, from three tiles or nearer; otherwise (a reload left
+     * the leader elsewhere, the partner stands there) the leader stays put.
+     * Reduce motion stands it there at once.
+     */
+    private async walkLeaderToMark(at: GridPosition): Promise<GridPosition> {
+        const player = this.player;
+        const room = this.tutorialMemoryLayout;
+        if (!player || !room) return at;
+        const from = { ...player.currentGridPosition };
+        const far = Math.max(Math.abs(at.x - from.x), Math.abs(at.y - from.y));
+        const straight = from.x === at.x || from.y === at.y || Math.abs(at.x - from.x) === Math.abs(at.y - from.y);
+        if (far === 0 || far > 3 || !straight) return from;
+        const taken = this.entityGrid?.getAt(at);
+        const tile = this.dungeonRenderer?.getDataManager().getTileAt(at.x, at.y);
+        if (!tile || tile.type === 0 || (taken && taken !== this.playerAdapter)) return from;
+        try {
+            if (prefersReducedMotion()) {
+                player.cinematicStandAt(at.x, at.y, deltaToDir(Math.sign(at.x - from.x), Math.sign(at.y - from.y)));
+            } else {
+                await player.cinematicWalkTo(at.x, at.y);
+            }
+        } finally {
+            this.resyncPlayerGrid(from);
+        }
+        return { ...player.currentGridPosition };
     }
 
     private async pollTutorialMemoryRoom(): Promise<void> {
@@ -6702,9 +6924,16 @@ export class DungeonScene extends BaseScene {
         this.storyGuestScenePending = false;
         this.clearTutorialCoach();
         const tutorial = this.run.isTutorial?.() && floorNumber === 1;
-        // Ensure tileset is loaded
-        const loaded = await this.dungeonLoader.load(this, mapName);
-        if (!loaded) throw new Error(`Tileset not found: ${mapName}`);
+        // Ensure tileset is loaded. One that will not (a 404, a failed or
+        // timed-out request) is worn by a stand-in, so the floor still
+        // builds (iPhone audit F5); only when nothing loads at all is there
+        // no floor to build.
+        const tileset = await this.dungeonLoader.loadOrStandIn(this, mapName, this.tilesetStandIns());
+        if (!tileset) throw new Error(`Tileset not found: ${mapName}, and no stand-in loaded`);
+        if (tileset.standInFor) {
+            this.reportTilesetStandIn(tileset.standInFor, tileset.mapName);
+            mapName = tileset.mapName;
+        }
 
         // A dojo bout replaces PIGO generation outright — one symmetric mat,
         // no stairs, no items, no monster house (dojo-arena-builder).
@@ -7281,9 +7510,14 @@ export class DungeonScene extends BaseScene {
      */
     private applyReplicatedTrap(trap: ReplicatedTrap): void {
         const { x, y } = trap.at;
-        if (trap.outcome === 'smashed') {
+        if (trap.outcome === 'smashed' || trap.ledger?.gone) {
             // Gone for good — off the tile state, not merely off the screen,
-            // or we would still spring a trap that no longer exists.
+            // or we would still spring a trap that no longer exists. Smashed,
+            // or SPENT: this spring was a Summon Trap's last, by the floor's
+            // own count (`FloorTrapState.uses`). The count is taken first, so
+            // a trap a TEAMMATE spent is in our quicksave as spent too
+            // (`getTrapUses`) and does not come back armed on a resume.
+            this.recordSpentTrap(x, y, trap.ledger?.uses);
             this.dungeonState.clearTrap(x, y);
             this.objectManager?.removeObject(x, y);
         } else {
@@ -7292,6 +7526,7 @@ export class DungeonScene extends BaseScene {
             // the tile (authority bucket 1). `revealTrap` returns null when
             // this client has no trap there at all — nothing to draw then.
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
+            this.adoptTrapUses(x, y, trap.ledger?.uses);
         }
         if (!trap.targetEnemyId) return;
         const status = trap.status ?? [];
@@ -7307,17 +7542,48 @@ export class DungeonScene extends BaseScene {
      * only carries what the party has walked onto since.
      */
     private reconcileFloorTraps(
-        ledger: { at: GridPosition; trap: { trapType: string; gone?: boolean } }[],
+        ledger: { at: GridPosition; trap: { trapType: string; gone?: boolean; uses?: number } }[],
     ): void {
         for (const entry of ledger) {
             const { x, y } = entry.at;
             if (entry.trap.gone) {
+                this.recordSpentTrap(x, y, entry.trap.uses);
                 this.dungeonState.clearTrap(x, y);
                 this.objectManager?.removeObject(x, y);
                 continue;
             }
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, entry.trap.trapType);
+            this.adoptTrapUses(x, y, entry.trap.uses);
         }
+    }
+
+    /**
+     * Take the floor's count of a trap's uses (the Summon Trap,
+     * `BALANCE.trapSummonUses`) over our own, when it is the higher one.
+     *
+     * Our own springs are counted by our own engine as they happen, and a
+     * teammate's reach us here. A count that has reached the limit by the
+     * floor's reckoning spends the trap on this client as well, which is the
+     * case of two players each springing it once before either heard of the
+     * other's.
+     */
+    private adoptTrapUses(x: number, y: number, uses: number | undefined): void {
+        if (!uses) return;
+        if (this.dungeonState.syncTrapUses(x, y, uses)?.spent) {
+            this.objectManager?.removeObject(x, y);
+        }
+    }
+
+    /**
+     * Before a trap the floor calls gone is cleared from our tile: keep its
+     * use count, when it has one. `clearTrap` alone forgets it, and the
+     * quicksave reads the count off the tile state (`getTrapUses`), so a
+     * Summon Trap a teammate spent would have been armed again on a floor
+     * resumed from our own save. A smashed trap carries no count and is
+     * left to `clearTrap`.
+     */
+    private recordSpentTrap(x: number, y: number, uses: number | undefined): void {
+        if (uses) this.dungeonState.syncTrapUses(x, y, uses);
     }
 
     /**
@@ -10085,6 +10351,9 @@ export class DungeonScene extends BaseScene {
             // Resume rebuilds this floor from the seed — without the looted
             // ledger, every park/resume respawned the items already taken
             lootedTiles: this.dungeonState.getLootedTiles(),
+            // …and every trap with all its uses: a Summon Trap spent before
+            // the park would be armed again after it
+            trapUses: this.dungeonState.getTrapUses(),
             // Mid-run money stays run-locked while parked (no bank runs)
             money: this.dungeonTurnStore.runMoney(),
             ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),
@@ -12504,6 +12773,8 @@ export class DungeonScene extends BaseScene {
         this.dungeonActionService.setInputGate(null);
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
+        this.talkPrompt?.destroy();
+        this.talkPrompt = undefined;
         this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
         this.rescueVisit = {};
         this.clearTutorialCoach();

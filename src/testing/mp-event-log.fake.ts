@@ -6,4 +6,4 @@ import { MpEventLogService } from '../app/features/multiplayer/services/mp-event
  * `Injector.create` (no root providers): floor sync reports its host, desync
  * and recovering state to the log, and such a spec is not about the log.
  */
-export const SILENT_MP_EVENT_LOG: Provider = { provide: MpEventLogService, useValue: { noteFloor: () => undefined } };
+export const SILENT_MP_EVENT_LOG: Provider = { provide: MpEventLogService, useValue: { noteFloor: () => undefined, noteFloorDesync: () => undefined } };

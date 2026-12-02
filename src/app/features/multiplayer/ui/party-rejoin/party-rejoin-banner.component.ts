@@ -170,7 +170,10 @@ export class PartyRejoinBannerComponent {
         const seconds = Math.round(this.rejoin.windowMs / 1000);
         switch (this.rejoin.status()) {
             case 'rejoining':
-                return `Rejoining party ${code}… waiting up to ${seconds} seconds for a teammate.`;
+                // A link lost in play holds the room it is in (`PartyRejoinService.linkLost`).
+                return this.rejoin.lostLink()
+                    ? `Lost the connection to party ${code}. Reconnecting… waiting up to ${seconds} seconds for a teammate.`
+                    : `Rejoining party ${code}… waiting up to ${seconds} seconds for a teammate.`;
             case 'rejoined':
                 return `Rejoined party ${code}.`;
             case 'empty':

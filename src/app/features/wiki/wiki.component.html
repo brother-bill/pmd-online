@@ -46,6 +46,14 @@
                 <section [attr.aria-labelledby]="section.id">
                     <h2 [id]="section.id" tabindex="-1" data-lib-focus-target>{{ section.title }}</h2>
                     <p class="summary">{{ section.summary }}</p>
+                    @if (section.inShort; as lines) {
+                        <div class="in-short">
+                            <p class="in-short-label"><strong>In short</strong></p>
+                            <ul>
+                                @for (line of lines; track $index) { <li>{{ line }}</li> }
+                            </ul>
+                        </div>
+                    }
                     @for (topic of section.topics; track topic.title) {
                         <h3 [attr.lang]="embedded() && topic.title === 'Co-op turns' ? journalLanguage() : null">{{ embedded() && topic.title === 'Co-op turns' ? t('story.journal.coop_title') : topic.title }}</h3>
                         @if (embedded() && topic.title === 'Co-op turns') {
@@ -72,18 +80,45 @@
                         @if (topic.note) {
                             <p class="note"><strong>Current limitation:</strong> {{ topic.note }}</p>
                         }
-                        @if (topic.table; as table) {
-                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
-                        }
-                        @if (topic.extraTable; as table) {
-                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
+                        @if (topic.diagram; as diagram) {
+                            <figure class="diagram">
+                                <ol>
+                                    @for (step of diagram.steps; track $index) {
+                                        <li><strong>{{ step.label }}</strong>@if (step.detail) { <span>{{ step.detail }}</span> }</li>
+                                    }
+                                </ol>
+                                <figcaption>{{ diagram.caption }}</figcaption>
+                            </figure>
                         }
                         @if (topic.figure; as figure) {
-                            <div class="figure">
+                            <div class="figure" [class.figure-wide]="figure.kind === 'damage-calculator'">
                                 @switch (figure.kind) {
                                     @case ('planting-timelapse') {
                                         <!-- The time-lapse's own captions are the game's, in the player's language. -->
                                         <app-planting-timelapse [attr.lang]="journalLanguage()" />
+                                    }
+                                    @case ('capture') {
+                                        @if (captureOf(figure); as media) {
+                                            <!-- The loop plays only where motion is welcome; everyone else sees the still. -->
+                                            <picture>
+                                                @if (media.loop) { <source type="image/webp" [attr.media]="motionQuery" [attr.srcset]="media.loop" /> }
+                                                <img [src]="media.still" [alt]="t(media.altKey)" [attr.lang]="journalLanguage()" [width]="media.width" [height]="media.height" loading="lazy" decoding="async" />
+                                            </picture>
+                                        }
+                                    }
+                                    @case ('damage-calculator') {
+                                        <!--
+                                            Its own chunk with the damage code behind it, fetched when
+                                            the section nears the screen (or a link opens on it), so
+                                            neither this page's chunk nor the game's boot carries it.
+                                        -->
+                                        @defer (on viewport; prefetch on idle) {
+                                            <app-damage-calculator [embedded]="embedded()" />
+                                        } @placeholder {
+                                            <p class="figure-caption" [attr.lang]="journalLanguage()">{{ t('story.wiki.calculator.loading') }}</p>
+                                        } @error {
+                                            <p class="figure-caption" role="status" [attr.lang]="journalLanguage()">{{ t('story.wiki.calculator.load-failed') }}</p>
+                                        }
                                     }
                                 }
                                 <p class="figure-caption">{{ figure.caption }}</p>
@@ -95,6 +130,30 @@
                                     }
                                 }
                             </div>
+                        }
+                        <!-- The picture comes before the tables, so it sits beside the words it shows. -->
+                        @if (topic.table; as table) {
+                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
+                        }
+                        @if (topic.extraTable; as table) {
+                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
+                        }
+                        @if (topic.finder === 'spawn-finder') {
+                            <app-wiki-spawn-finder />
+                        }
+                        @if (topic.more; as more) {
+                            <details class="more">
+                                <summary>More about {{ topic.title }}</summary>
+                                @for (paragraph of more.paragraphs; track $index) { <p>{{ paragraph }}</p> }
+                                @if (more.bullets) {
+                                    <ul>
+                                        @for (bullet of more.bullets; track $index) { <li>{{ bullet }}</li> }
+                                    </ul>
+                                }
+                                @if (more.table; as table) {
+                                    <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
+                                }
+                            </details>
                         }
                         @if (topic.links) {
                             <ul class="links">

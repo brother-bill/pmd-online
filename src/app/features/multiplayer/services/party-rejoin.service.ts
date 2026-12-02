@@ -3,13 +3,14 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { mplog, sid } from '../lib/mp-debug';
 import type { PartyWhereabouts, RunStartPayload } from '../lib/protocol';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
-import { MpEventLogService } from './mp-event-log.service';
+import { MpEventLogService, type PartyLinkLost } from './mp-event-log.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import { TurnCredentialsService } from './turn-credentials.service';
 import type { RememberedParty } from '../../../shared/lib/net/remembered-party';
 import { forgetParty, recallParty, restoreParty } from '../../../shared/lib/net/remembered-party';
 import { recallWorld } from '../../../shared/lib/net/remembered-world';
+import { normalizeShareCode } from '../../../shared/lib/net/share-code';
 
 /**
  * What the rejoin is doing, for the banner (and for e2e).
@@ -96,6 +97,9 @@ export class PartyRejoinService {
     private readonly _code = signal<string | null>(null);
     /** Dismissed by the player — the banner stays gone until the next attempt. */
     private readonly _dismissed = signal(false);
+    /** The window was opened by a lost link (`linkLost`), not a reload: the banner says so. */
+    private readonly _lostLink = signal(false);
+    readonly lostLink = this._lostLink.asReadonly();
 
     readonly status = this._status.asReadonly();
     readonly code = this._code.asReadonly();
@@ -161,6 +165,8 @@ export class PartyRejoinService {
         this.started = true;
         this.session.onWhereRequest = peerId => this.answerWhereabouts(peerId);
         this.session.onWhereabouts = (payload, peerId) => this.receiveWhereabouts(payload, peerId);
+        this.eventLog.onLinkLost = lost => this.linkLost(lost);
+        this.destroyRef.onDestroy(() => { this.eventLog.onLinkLost = undefined; });
         this.watchPageLifecycle();
         // Built at boot, so a remembered party is known well before the hub
         // entry that rejoins it: the TURN set is fetched in that gap, and the
@@ -318,6 +324,42 @@ export class PartyRejoinService {
 
     // ─── internals ───
 
+    /**
+     * A party link was lost to the network (`ice-disconnected`,
+     * `ice-failed`, `stalled`, `unbound`: anything but a teammate leaving)
+     * and nobody else is linked. That is the reload's problem without the
+     * reload, so it takes the same path: hold the room we are still in for
+     * `partyRejoinWindowMs`, settle `rejoined` on the first live link, and
+     * otherwise leave it as `empty` with Try again on the banner.
+     *
+     * The room is HELD, not rejoined. Trystero keeps announcing in it, and the
+     * teammate's page, which saw the same drop, holds its own; the two pair
+     * again over signaling. Leaving and rejoining here would announce a page
+     * the far side may still hold a half-finished offer for (see
+     * `joinForWindow`). A drop with teammates still linked keeps the party
+     * playing, as before.
+     */
+    private linkLost(lost: PartyLinkLost): void {
+        if (lost.peersLeft > 0 || !this.session.isActive()) return;
+        const status = this._status();
+        if (status === 'rejoining' || status === 'full') return;
+        const remembered = recallParty();
+        const code = this.session.shareCode();
+        if (!remembered || code === null || remembered.code !== normalizeShareCode(code)) return;
+        this._code.set(remembered.code);
+        this._dismissed.set(false);
+        this._lostLink.set(true);
+        this.setStatus('rejoining');
+        mplog('host', `link lost (${lost.cause}): holding party ${remembered.code}…`);
+        const cycle = ++this.cycle;
+        this.activeSessionEpoch = this.session.connectionEpoch();
+        this.clearWindow();
+        this.windowTimer = setTimeout(
+            () => this.windowClosed(remembered, cycle),
+            BALANCE.partyRejoinWindowMs,
+        );
+    }
+
     /** Open ONE room for the remembered code and wait for somebody in it. */
     private openWindow(remembered: RememberedParty): void {
         this._code.set(remembered.code);
@@ -330,6 +372,7 @@ export class PartyRejoinService {
     }
 
     private async joinForWindow(remembered: RememberedParty, cycle: number): Promise<void> {
+        this._lostLink.set(false);
         this.opening.set(true);
         const joined = await this.session.joinParty(remembered.code);
         this.opening.set(false);

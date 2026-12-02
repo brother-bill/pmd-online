@@ -88,3 +88,102 @@ test('real keyboard fragment links, history and table focus remain accessible', 
     await expect(table).toBeFocused();
     expect(await table.evaluate(node => getComputedStyle(node).outlineStyle)).toBe('solid');
 });
+
+// "Where Pokémon live" (owner 2026-12-02): the finder's tables are their own
+// chunk, fetched only once the finder nears the screen, so the browser-only
+// part is that split and the real keyboard through the controls. What it
+// lists is `spawn-index.spec.ts`'s and `spawn-finder.component.spec.ts`'s.
+// The reader's /api answers 503 here, so the connection banner is up; it is
+// not the subject of the two pictures.
+const HIDE_BANNER = 'app-connection-banner, lib-connection-health-banner { display: none !important; }';
+
+test('the spawn finder fetches its tables on demand and finds Gabite by keyboard, desktop and phone', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await reader(page, '#where-pokemon-live');
+    const finder = page.locator('app-wiki-spawn-finder');
+    await expect(finder.getByRole('status')).toHaveText('Type a Pokémon’s name, or pick a type.');
+    const search = finder.getByRole('searchbox', { name: /Pokémon name/ });
+    await search.focus();
+    await page.keyboard.type('Gabite');
+    const card = finder.locator('article').first();
+    await expect(card.locator('.card-title')).toContainText('Gabite');
+    await expect(card.locator('.card-title')).toContainText('ガバイト');
+    await expect(card.locator('caption')).toHaveText('Where Gabite lives');
+    expect(await card.locator('tbody tr').count()).toBeGreaterThan(0);
+    await expect(card.locator('.relatives')).toContainText('Garchomp:');
+    await card.scrollIntoViewIfNeeded();
+    await test.info().attach('finder: Gabite on a desktop', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+
+    // Tab from the search through the filters to the first dungeon, and Enter opens its table.
+    await search.focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    const firstDungeon = card.locator('tbody th button').first();
+    await expect(firstDungeon).toBeFocused();
+    const dungeonName = (await firstDungeon.textContent())!.trim();
+    await page.keyboard.press('Enter');
+    await expect(finder.locator('caption')).toHaveText(`Pokémon in ${dungeonName}`);
+    await expect(finder.locator('thead th[aria-sort="descending"]')).toContainText('How common');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await finder.getByRole('button', { name: 'By Pokémon' }).click();
+    await expect(card.locator('caption')).toHaveText('Where Gabite lives');
+    const box = (await finder.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await card.scrollIntoViewIfNeeded();
+    await test.info().attach('finder: Gabite on a phone', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+});
+
+/**
+ * A viewport screenshot with `part` at the top. The calculator sits inside
+ * the reader's own scroll box, where an element screenshot only paints what
+ * is on screen; and the API stub above trips the connection banner, which
+ * is hidden for the picture alone.
+ */
+async function calculatorShot(page: Page, name: string, part: string): Promise<void> {
+    await page.locator(`app-damage-calculator ${part}`).evaluate(node => node.scrollIntoView({ block: 'start' }));
+    const hide = await page.addStyleTag({ content: 'app-connection-banner { visibility: hidden !important; }' });
+    await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+    await hide.evaluate(node => (node as Element).remove());
+}
+
+test('the damage calculator opens on a shared matchup, recomputes by keyboard and shows each step', async ({ page }) => {
+    // A shared link: the reader lands on the section, and the calculator's
+    // own chunk loads with the matchup the fragment carries.
+    await reader(page, '#damage-calculator?a=pikachu&al=5&d=wingull&dl=3&m=thundershock&s=team');
+    const calculator = page.locator('app-damage-calculator');
+    await expect(calculator).toBeVisible();
+    await expect(page.locator('#damage-calculator')).toBeInViewport();
+    const range = calculator.locator('[data-calc="range"]');
+    const steps = calculator.locator('[data-calc="steps"] li');
+    await expect(range).toHaveText(/^\d+ to \d+ damage per hit$|^\d+ damage per hit$/);
+    await expect(steps.first()).toHaveText('Move power: Thunder Shock has 40.');
+    await expect(steps.filter({ hasText: /^Level term: 5 × 2 ÷ 5 \+ 2/ })).toHaveCount(1);
+    await expect(steps.filter({ hasText: /^Type matchup: Electric against Water \/ Flying is ×1\.96/ })).toHaveCount(1);
+    // Your team swinging: no layer after the spread, so its rolls ARE the range.
+    const spread = (await steps.last().textContent()) ?? '';
+    const [, low, high] = /run (\d+) to (\d+)/.exec(spread) ?? [];
+    await expect(range).toHaveText(low === high ? `${low} damage per hit` : `${low} to ${high} damage per hit`);
+    await calculatorShot(page, 'damage calculator, desktop: the form', '.calc-form');
+    await calculatorShot(page, 'damage calculator, desktop: the result and the steps', '.calc-result');
+
+    // The keyboard: a crit by Space on its checkbox, then Swap by Enter.
+    const before = await range.textContent();
+    await calculator.locator('[data-calc="critical"]').focus();
+    await page.keyboard.press('Space');
+    await expect(steps.filter({ hasText: 'Critical hit: ×1.5.' })).toHaveCount(1);
+    await expect(range).not.toHaveText(before ?? '');
+    const swap = calculator.locator('[data-calc="swap"]');
+    await swap.focus();
+    expect(await swap.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
+    await page.keyboard.press('Enter');
+    await expect(calculator.locator('[data-calc="attacker-species"]')).toHaveValue('Wingull');
+    await expect(steps.filter({ hasText: /^The attacker is not on your team/ })).toHaveCount(1);
+    await expect(steps.filter({ hasText: /^An enemy hitting your team/ })).toHaveCount(1);
+    await expect(calculator.locator('[data-calc="share"]')).toHaveAttribute('href', /^\/wiki#damage-calculator\?a=wingull&al=3&d=pikachu&dl=5&m=\w+&s=foe&c=1$/);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await viewportOwned(page);
+    const width = await calculator.evaluate(node => node.scrollWidth <= node.clientWidth + 1);
+    expect(width, 'nothing wider than a phone').toBe(true);
+    await calculatorShot(page, 'damage calculator, phone: the result and the steps', '.calc-result');
+});

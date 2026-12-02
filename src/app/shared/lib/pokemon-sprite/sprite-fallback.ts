@@ -22,7 +22,11 @@ export const SPRITE_PLACEHOLDER_TEXTURE = '__pmd_sprite_placeholder';
 export type SpriteFaultReason =
     /** The driver was handed no manager at all (a load that returned nothing). */
     | 'no-manager'
-    /** The manager was evicted while a sprite was still drawn with it. */
+    /**
+     * The manager was evicted while a sprite was still drawn with it. Never
+     * reported (2026-12-02): the driver reloads a live sprite's coat in
+     * silence, and cancels outright on a scene that has shut down.
+     */
     | 'destroyed-manager'
     /** The manager's manifest never arrived (a 404, a dead CDN). */
     | 'manifest-missing'

@@ -127,6 +127,15 @@ const TAG_VALUES: Record<string, RegExp> = {
     relay_gathered: /^(yes|no)$/,
     local_types: /^(none|(host|prflx|relay|srflx)(,(host|prflx|relay|srflx))*)$/,
     sockets_open: /^(0|1\+)$/,
+    reason: /^(password|pairing|join-error|unavailable|no-peer)$/,
+    peers: /^\d$/,
+    transport: /^(turn|turn-not-gathered|stun-only)$/,
+    stage: /^(signaling|announced|pairing|connected)$/,
+    local_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
+    remote_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
+    relay_candidates: /^\d+$/,
+    transports_tried: /^(stun|stun,turn)$/,
+    turn_in_room: /^(yes|no|unknown)$/,
 };
 
 function expectEnumTags(tags: Record<string, string> | undefined): void {
@@ -148,12 +157,8 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
 
     beforeEach(() => {
         vi.useFakeTimers({ now: 1_000_000 });
-        // The session's one "paired" outcome event is SAMPLED with Math.random
-        // (BALANCE.connectivityOutcomeSampleRate). Pin the roll to "sampled
-        // out": these specs count captureDegradation calls for failures, and
-        // an unpinned roll added a second call one run in five (2026-10-06).
-        // mp-event-log-outcomes.spec.ts covers the sampled-in side.
-        vi.spyOn(Math, 'random').mockReturnValue(0.999);
+        // A pairing is a breadcrumb, never a `captureDegradation` call
+        // (PMD-ONLINE-H), so these specs' failure counts need no pinned roll.
         FakePeerConnection.built = [];
         TestBed.configureTestingModule({});
         log = TestBed.inject(MpEventLogService);
@@ -223,6 +228,9 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             await failPairing(['srflx', 'host', 'host']);
             expect(tags()).toEqual({
                 turn: 'signed-out', intent: 'create', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '0',
+                reason: 'pairing', peers: '0', transport: 'stun-only',
+                stage: 'pairing', local_candidates: 'host:2 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
             });
         });
 
@@ -234,6 +242,9 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             await failPairing(['host', 'srflx', 'relay']);
             expect(tags()).toEqual({
                 turn: 'ok', intent: 'join', relay_gathered: 'yes', local_types: 'host,relay,srflx', sockets_open: '1+',
+                reason: 'pairing', peers: '0', transport: 'turn',
+                stage: 'pairing', local_candidates: 'host:4 srflx:1 relay:4', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '4', transports_tried: 'stun,turn', turn_in_room: 'unknown',
             });
         });
 
@@ -244,6 +255,9 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             await failPairing(['host', 'srflx']);
             expect(tags()).toEqual({
                 turn: 'ok', intent: 'join', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '1+',
+                reason: 'pairing', peers: '0', transport: 'turn-not-gathered',
+                stage: 'pairing', local_candidates: 'host:1 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '0', transports_tried: 'stun,turn', turn_in_room: 'unknown',
             });
         });
 
@@ -255,14 +269,16 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             log.pairingFailure('join-error');
             expect(tags()).toEqual({
                 turn: 'none', intent: 'join', relay_gathered: 'no', local_types: 'none', sockets_open: '0',
+                reason: 'join-error', peers: '0', transport: 'stun-only',
+                stage: 'signaling', local_candidates: 'host:0 srflx:0 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
             });
         });
 
         it('carries no URL, address, peer id or share code', async () => {
-            // The connected peer below is this attempt's first, which draws
-            // the session's sampled "paired" event (mp-event-log-outcomes.spec
-            // owns that). Sampled out here, so the one capture is the warning.
-            vi.spyOn(Math, 'random').mockReturnValue(1);
+            // The connected peer below is this attempt's first: its "paired"
+            // is a breadcrumb (mp-event-log-outcomes.spec), so the one
+            // capture is the warning.
             log.beginAttempt('join');
             log.turnCredentials('ok ttl=3600');
             openSockets(1);

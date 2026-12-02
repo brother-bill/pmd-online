@@ -240,6 +240,8 @@ describe('party status — ping lifecycle, membership and HP replication', () =>
             });
 
         b.updateLocalStatus({ location: 'dungeon', floor: 2, hp: 13, maxHp: 37, st: 'burn,sleep' });
+        // Presence is paced: a change inside the gap goes at its end.
+        await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceMinGapMs);
         expect(rows()[1]).toMatchObject({
             peerId: peerB,
             hp: 13,

@@ -86,21 +86,42 @@ export function putBackShopItems(
     store: DungeonTurnStore,
     dungeonState: DungeonStateManager,
 ): UnpaidItem[] {
-    const returned: UnpaidItem[] = [];
-    for (const entry of store.unpaidItems()) {
-        if (store.looseCount(entry.itemKey) < entry.count) continue;
-        store.removeFromInventory(entry.itemKey, entry.count);
-        dungeonState.setShopItemAt(
-            entry.from.x,
-            entry.from.y,
-            entry.itemKey,
-            entry.count,
-            entry.price,
-        );
-        store.releaseUnpaid(entry.itemKey, entry.from);
-        returned.push(entry);
-    }
-    return returned;
+    return store.unpaidItems().filter(entry => putBackEntry(store, dungeonState, entry));
+}
+
+/**
+ * Put back the first held ware of ONE item — what laying it on the carpet
+ * through the ground menu's Sell does when Kecleon still owns a copy
+ * (`TurnEngine.sellItemToShop`, player report 2026-12-02). Same rules as
+ * `putBackShopItems`: the whole entry or nothing, so a stack with some of it
+ * spent stays owed. Null when no entry of that item could go back.
+ */
+export function putBackShopItem(
+    store: DungeonTurnStore,
+    dungeonState: DungeonStateManager,
+    itemKey: string,
+): UnpaidItem | null {
+    return store
+        .unpaidItems()
+        .find(entry => entry.itemKey === itemKey && putBackEntry(store, dungeonState, entry)) ?? null;
+}
+
+function putBackEntry(
+    store: DungeonTurnStore,
+    dungeonState: DungeonStateManager,
+    entry: UnpaidItem,
+): boolean {
+    if (store.looseCount(entry.itemKey) < entry.count) return false;
+    store.removeFromInventory(entry.itemKey, entry.count);
+    dungeonState.setShopItemAt(
+        entry.from.x,
+        entry.from.y,
+        entry.itemKey,
+        entry.count,
+        entry.price,
+    );
+    store.releaseUnpaid(entry.itemKey, entry.from);
+    return true;
 }
 
 /**

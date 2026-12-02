@@ -23,6 +23,7 @@ import {
     checkoutSheet,
     commitShopTheft,
     payShopDebt,
+    putBackShopItem,
     putBackShopItems,
 } from '../kecleon-shop';
 import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
@@ -129,7 +130,7 @@ import {
 import { addCombatBonus } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
-import type { DungeonTurnStore } from './dungeon-turn.store';
+import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { alliesFrontToBack } from './ally-order';
@@ -951,7 +952,11 @@ export class TurnEngine implements TurnEngineContext {
             // the debt being written off (the sheet's canPay says so too).
             this.addMessage('dungeon.log.shop.short');
         }
-        const returned = putBackShopItems(this.store, this.dungeonState);
+        this.announceShopReturn(putBackShopItems(this.store, this.dungeonState));
+    }
+
+    /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
+    private announceShopReturn(returned: UnpaidItem[]): void {
         for (const entry of returned) {
             EventBus.emit(AppEvents.ITEM_DROPPED, {
                 x: entry.from.x,
@@ -993,6 +998,18 @@ export class TurnEngine implements TurnEngineContext {
         // Sticky items can't be got out of the bag at all (doc 30 §1.2 / G5).
         if (slot.sticky) {
             this.addMessage('dungeon.log.bag.sticky', { item: name });
+            return;
+        }
+        // A ware still on his ledger is his: laying it down is putting it
+        // BACK, never a sale (player report 2026-12-02 — it was bought from
+        // you and stayed owed, so the stairs made you a thief). The held copy
+        // goes first even if you own others of the item; the next lay-down
+        // sells one of those. A stack with some of it spent cannot go back
+        // whole, and is not bought from you either: it stays owed.
+        if (this.store.unpaidItems().some(entry => entry.itemKey === itemKey)) {
+            const returned = putBackShopItem(this.store, this.dungeonState, itemKey);
+            if (returned) this.announceShopReturn([returned]);
+            else this.addMessage('dungeon.log.shop.still-owed', { item: name });
             return;
         }
         const dungeonLevel = this.shopDungeonLevel();
@@ -4177,6 +4194,9 @@ export class TurnEngine implements TurnEngineContext {
             status: result.status,
             boosts: result.boosts,
         });
+        // After the report, before the board effects: a Summon Trap's last
+        // spring says it is spent, then the Pokémon it called arrive.
+        this.spendTrapUse(pos);
 
         // Trip trap: the knocked-out stack lands on the floor. Nothing
         // consumed `droppedItemKey` before 2026-07-27, so the item was
@@ -4194,6 +4214,31 @@ export class TurnEngine implements TurnEngineContext {
 
         this.store.syncEntities(this.snapshotEntities());
         return false;
+    }
+
+    /**
+     * Count this spring against the trap's use limit, and take a spent trap
+     * off the floor (owner 2026-12-02: a Summon Trap "only works 1 or twice
+     * and that's it", `BALANCE.trapSummonUses`).
+     *
+     * The tile's OWN trap is what is counted, so a Random Trap that fired a
+     * summon stays a Random Trap with nothing spent. A trap without a limit
+     * is not counted at all (`DungeonStateManager.useTrap` answers null).
+     *
+     * In a party this is the stepper's own count. The spring is already on
+     * its way to the host as a `trapSprung` report, the floor reducer counts
+     * the same spring to the same limit (`FloorTrapState.uses`), and every
+     * other client takes the trap off its floor from that ledger, so no
+     * second report is sent from here.
+     *
+     * (`?.` on the state's own method: spec harnesses hand this engine a
+     * partial dungeon state, the same tolerance the shop reads keep.)
+     */
+    private spendTrapUse(pos: GridPosition): void {
+        const used = this.dungeonState.useTrap?.(pos.x, pos.y);
+        if (!used?.spent) return;
+        this.addMessage('dungeon.log.trap.spent', { trap: trapDisplayName(used.trapType) });
+        EventBus.emit(AppEvents.TRAP_SPENT, { x: pos.x, y: pos.y, trapType: used.trapType });
     }
 
     /**
@@ -4336,6 +4381,15 @@ export class TurnEngine implements TurnEngineContext {
      * (the item "turns into" the Pokémon); otherwise they crowd in around the
      * victim. Host-only, and announced like a reinforcement so a party's
      * puppets receive the same mobs (doc 10 §2).
+     *
+     * Two bounds, both pinned in `summon-trap.spec.ts`:
+     *  - the floor's enemy cap (`BALANCE.maxEnemiesAfterReinforcements`)
+     *    holds for a summon exactly as it does for a reinforcement, so a
+     *    trap sprung on a full floor calls nothing ("nothing appeared");
+     *  - nothing is summoned ONTO a trap: not the tile that just sprang
+     *    (its stepper may have left it, and a spent trap is no longer in
+     *    the tile state to be seen), and not any other trap in the square.
+     *    The Pokémon Trap's bodies stand where the items were instead.
      */
     private async summonFromTrap(
         pos: GridPosition,
@@ -4377,6 +4431,9 @@ export class TurnEngine implements TurnEngineContext {
                 target.radius,
                 this.enemies.length,
                 this.spawnerOptions,
+                target.item
+                    ? undefined
+                    : tile => (tile.x === pos.x && tile.y === pos.y) || this.hasTrapAt(tile),
             );
             if (!enemy || !this.addEnemy(enemy)) continue;
             spawned++;
@@ -6438,15 +6495,19 @@ export class TurnEngine implements TurnEngineContext {
         // revives use the plain-seed half restore.
         this.ppTracker.restorePPFraction(adapter.id, 0.5);
         const occupant = this.entityGrid.getAt(adapter.position);
-        if (!occupant) {
-            this.entityGrid.add(adapter);
-        } else if (occupant !== adapter) {
-            // Somebody walked onto our tile while we lay there — which is
-            // the whole point of a dead player not reserving one — so stand
-            // up on the NEAREST free tile instead of inside their body.
+        if (occupant !== adapter) {
+            // Stand up on the NEAREST free, walkable tile (the tile we fell
+            // on counts). Somebody may have walked onto it while we lay
+            // there, which is the whole point of a dead player not reserving
+            // one; and the tile may not be floor at all on this build of the
+            // floor (owner, 2026-12-02: a rescued pair both stood inside a
+            // wall). `findNearestFreeTile` checks both.
             const pos = this.findNearestFreeTile(adapter, adapter.position);
             if (pos) {
-                adapter.warpTo(pos);
+                if (pos.x !== adapter.position.x || pos.y !== adapter.position.y) adapter.warpTo(pos);
+                this.entityGrid.add(adapter);
+            } else if (!occupant) {
+                // Nothing standable nearby: back on our own tile, as before.
                 this.entityGrid.add(adapter);
             }
         }
@@ -6872,6 +6933,32 @@ export class TurnEngine implements TurnEngineContext {
                 EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
             }
         }
+    }
+
+    /** A walk-up Talk is open (`talkTo`): a second press waits for it. */
+    private talking = false;
+
+    /**
+     * Talk to the client or the Secret Bazaar keeper on `at`, from the
+     * leader's tile beside it (the walk-up prompt, owner 2026-12-02). The
+     * same conversation a step up to them starts, asked again, and no turn
+     * spent: talking is not an action. Only at the leader's own prompt, so
+     * it never lands in the middle of a round. False when nothing was said.
+     */
+    async talkTo(at: GridPosition): Promise<boolean> {
+        if (this.talking || this.halted || this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) {
+            return false;
+        }
+        const result = this.tileHandler.talkTo(this.playerAdapter.position, at, this);
+        if (!result) return false;
+        this.talking = true;
+        try {
+            if (result.delivery) await this.offerDelivery(result.delivery);
+            if (result.stallKind) await this.visitBazaarStall(result.stallKind);
+        } finally {
+            this.talking = false;
+        }
+        return true;
     }
 
     /**

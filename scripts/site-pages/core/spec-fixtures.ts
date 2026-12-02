@@ -3,9 +3,10 @@
  * throwaway "build" to write into (an index.html, the files the head links
  * to, and an ngsw.json shaped like the real one). Not a spec itself.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
 import { html } from './html.ts';
 import type { SitePage } from './page.ts';
 
@@ -50,6 +51,10 @@ export function fixtureBuild({ ngsw = true }: { ngsw?: boolean } = {}): string {
         writeFileSync(join(dir, file), 'x');
     }
     mkdirSync(join(dir, 'fonts'));
+    // The pictures the wiki pages show ship from public/ as they are, and the
+    // check holds every <img> to a file in the output: copy them as the build does.
+    const media = fileURLToPath(new URL('../../../public/wiki-media', import.meta.url));
+    if (existsSync(media)) cpSync(media, join(dir, 'wiki-media'), { recursive: true });
     writeFileSync(join(dir, 'status.html'), '<!DOCTYPE html><html lang="en"><body><section id="es"></section></body></html>');
     if (ngsw) {
         writeFileSync(

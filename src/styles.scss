@@ -100,6 +100,9 @@
     // - connection: the connection notice (app-connection-banner), readable
     //   over every scene and view, under the dev tools and every dialog (a
     //   modal's buttons are never under it).
+    // - render-failure: the page shown instead of the game when the browser
+    //   cannot draw it with WebGL (app-render-failure-page), over every
+    //   canvas sibling and the Dev tools, under the boot notice and dialogs.
     // - boot-notice: the slow-boot notice, level with CDK's own overlay
     //   container (1000), where every dialog — the story box included — lives.
     --pmd-z-hud-readout: -1;
@@ -117,6 +120,7 @@
     --pmd-z-connection: 910;
     /* The Dev tools hub (F3): over every canvas sibling, the chat log included. */
     --pmd-z-dev-tools: 950;
+    --pmd-z-render-failure: 990;
     --pmd-z-boot-notice: 1000;
 
     // Pokémon gold accents — the ONLY source for the gold highlight family.
@@ -138,6 +142,14 @@
     --pmd-info: #80d8ff;
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
+    // Something waiting on the player (owner 2026-12-02: the red count on
+    // the menu's Friends row and on the control that opens the menu,
+    // `app-count-badge`). A fill, never text on the panel: its count is
+    // --pmd-alert-text on it (4.98:1), and the badge's white ring is what
+    // separates it from any panel or canvas behind it. Never color alone:
+    // the count is text, and its host's accessible name says it.
+    --pmd-alert: #d32f2f;
+    --pmd-alert-text: #ffffff;
     // A key term of the plot in the story box (#5072 R32, story-markup.ts's
     // [key] tag): the Refrain, the Old Well, the Lampkeepers' Guild where the
     // story first names them. A pale aqua, apart from the item gold and the

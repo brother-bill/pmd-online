@@ -374,7 +374,8 @@ describe('kecleon shop — paying, putting back, and not', () => {
         const { store, state } = held();
         store.setRunMoney(money);
         const sheets: ShopCheckoutSheet[] = [];
-        const engine = {
+        // The engine's prototype, so the helpers the method calls are there
+        const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
             store,
             dungeonState: state,
             addMessage: (key: string) => void store.messages.push(key),
@@ -383,7 +384,7 @@ describe('kecleon shop — paying, putting back, and not', () => {
                 sheets.push(sheet);
                 return choice as ShopCheckoutChoice;
             },
-        };
+        });
         await (TurnEngine.prototype as unknown as { resolveShopCheckout(): Promise<void> })
             .resolveShopCheckout.call(engine);
         return { store, state, sheets };
@@ -631,5 +632,153 @@ describe('kecleon stall — permanent upgrades are rare on a floor (owner playte
         expect(xray / seeds).toBeGreaterThan(0.015);
         expect(specs / seeds).toBeLessThan(0.004);
         expect(specs).toBeLessThan(xray / 10);
+    });
+});
+
+/**
+ * Player report, launch day 2026-12-02 (Sentry feedback): "I collected an
+ * item from a Kecleon Shop and sold the item, [and] the game still thought I
+ * had the item on me and I could not proceed to the next floor without
+ * making myself a thief or paying for it." Laying a held ware on the carpet
+ * through the ground menu's Sell (`TurnEngine.sellItemToShop`) is putting it
+ * BACK: that entry leaves the ledger, nothing is paid out for Kecleon's own
+ * stock, and it goes back on its own tile at its own price.
+ */
+describe('kecleon shop — laying a held ware back down', () => {
+    const THORN = 'iron_thorn';
+
+    function sellHarness() {
+        const state = makeState();
+        state.setShopItemAt(2, 2, ORAN, 1, 120);
+        state.setShopItemAt(3, 3, APPLE, 1, 60);
+        const store = fakeStore();
+        const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
+        const log: string[] = [];
+        const context = { addMessage: pushLog(log) } as unknown as TurnEngineContext;
+        const player = { isPlayer: true, stats: { hp: 20 } } as DungeonEntity;
+        const settled: { action: string; from: { x: number; y: number }[] }[] = [];
+        const offers: string[] = [];
+        const position = { x: 2, y: 2 };
+        const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
+            store,
+            dungeonState: state,
+            playerAdapter: { position },
+            shopLevel: 1,
+            addMessage: (key: string) => void store.messages.push(key),
+            onShopSellPrompt: async (offer: { itemKey: string }) => {
+                offers.push(offer.itemKey);
+                return true;
+            },
+            onShopDebtSettled: (action: string, items: { from: { x: number; y: number } }[]) =>
+                void settled.push({ action, from: items.map(i => ({ ...i.from })) }),
+        });
+        const sell = (itemKey: string) =>
+            (engine as unknown as { sellItemToShop(key: string): Promise<void> })
+                .sellItemToShop(itemKey);
+        const step = (x: number, y: number) => {
+            position.x = x;
+            position.y = y;
+            return handler.checkTile(player, { x, y }, context);
+        };
+        return { state, store, sell, step, settled, offers };
+    }
+
+    it('reproduction: pick up, sell back, walk off and take the stairs — no bill, no thief', async () => {
+        const { state, store, sell, step, settled, offers } = sellHarness();
+        step(2, 2);
+        expect(store.unpaidItems()).toHaveLength(1);
+
+        await sell(ORAN);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.inventory()).toEqual([]);
+        // Not a sale: he does not buy his own stock, so no offer and no money
+        expect(offers).toEqual([]);
+        expect(store.runMoney()).toBe(0);
+        expect(store.messages).toContain('dungeon.log.shop.put-back');
+        expect(state.getTileStateAt(2, 2)?.hasItem).toEqual({
+            itemKey: ORAN, count: 1, pickedUp: false, shopPrice: 120,
+        });
+        // Co-op: the host's ledger hears the exact tile, as a put-back does
+        expect(settled).toEqual([{ action: 'returned', from: [{ x: 2, y: 2 }] }]);
+
+        expect(step(0, 0).type).not.toBe('shop-checkout');
+        state.setStairsAt(5, 5);
+        expect(step(5, 5).type).toBe('stairs');
+        expect(store.shopHostile()).toBe(false);
+        expect(store.shopTheftValue()).toBe(0);
+    });
+
+    it('clears that ware only: another held one is still owed', async () => {
+        const { store, sell, step } = sellHarness();
+        step(2, 2);
+        step(3, 3);
+
+        await sell(ORAN);
+
+        expect(store.unpaidItems().map(e => e.itemKey)).toEqual([APPLE]);
+        expect(store.inventory()).toEqual([{ itemKey: APPLE, count: 1 }]);
+        expect(step(0, 0).type).toBe('shop-checkout');
+    });
+
+    it('with an own copy of the same item, the held one goes back first; the next one sells', async () => {
+        const { store, sell, step, offers } = sellHarness();
+        store.addToInventory(ORAN, 1);
+        step(2, 2);
+        expect(store.looseCount(ORAN)).toBe(2);
+
+        await sell(ORAN);
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.looseCount(ORAN)).toBe(1);
+        expect(store.runMoney()).toBe(0);
+
+        await sell(ORAN);
+        expect(offers).toEqual([ORAN]);
+        expect(store.looseCount(ORAN)).toBe(0);
+        expect(store.runMoney()).toBeGreaterThan(0);
+    });
+
+    it('a held stack goes back whole, on its own tile at its own price', async () => {
+        const { state, store, sell, step } = sellHarness();
+        state.setShopItemAt(3, 2, THORN, 4, 200);
+        step(3, 2);
+        expect(store.looseCount(THORN)).toBe(4);
+
+        await sell(THORN);
+
+        expect(store.looseCount(THORN)).toBe(0);
+        expect(store.unpaidItems()).toEqual([]);
+        expect(state.getTileStateAt(3, 2)?.hasItem).toEqual({
+            itemKey: THORN, count: 4, pickedUp: false, shopPrice: 200,
+        });
+    });
+
+    it('a stack with some spent cannot go back, and is never bought from you either', async () => {
+        const { state, store, sell, step, offers, settled } = sellHarness();
+        state.setShopItemAt(3, 2, THORN, 4, 200);
+        step(3, 2);
+        // One thrown inside the shop: spent, and the stack's bill stands
+        store.removeFromInventory(THORN, 1);
+
+        await sell(THORN);
+
+        expect(offers).toEqual([]);
+        expect(store.runMoney()).toBe(0);
+        expect(store.looseCount(THORN)).toBe(3);
+        expect(store.unpaidItems()).toEqual([
+            { itemKey: THORN, count: 4, price: 200, from: { x: 3, y: 2 } },
+        ]);
+        expect(store.messages).toContain('dungeon.log.shop.still-owed');
+        expect(settled).toEqual([]);
+    });
+
+    it('a ware used inside the shop is spent and stays owed (the sheet asks for it)', () => {
+        const { store, step } = sellHarness();
+        step(2, 2);
+        // Eaten on the carpet: it left the bag, but not by going back
+        store.removeFromInventory(ORAN, 1);
+
+        expect(step(0, 0).type).toBe('shop-checkout');
+        expect(store.unpaidItems()).toHaveLength(1);
     });
 });

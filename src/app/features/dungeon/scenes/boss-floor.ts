@@ -92,7 +92,7 @@ import type {
 import { iqMoneyMultiplier } from '../lib/turn-system/iq-skills';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { assignArenaSlots } from '../../multiplayer/lib/mp-spawn';
-import { bossHpMultiplier, entrantPeers, runEntrants } from '../../multiplayer/lib/run-entrants';
+import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import type { DueStoryBeat } from '../../story/lib/story-director';
@@ -898,7 +898,7 @@ export class BossFloor {
         if (!manager || !opts.alive()) return null;
 
         const stats = createEntityStats(species, opts.level);
-        stats.maxHp = Math.round(stats.maxHp * opts.hpScale);
+        stats.maxHp = scaledBossMaxHp(stats.maxHp, opts.hpScale);
         stats.hp = opts.hp !== undefined ? Math.min(stats.maxHp, Math.max(1, opts.hp)) : stats.maxHp;
 
         const driver = new PMDAnimationDriver(this.host.stage, manager);
@@ -2127,7 +2127,15 @@ export class BossFloor {
             // The scene shut down under the intro (`cutscene-run.ts`): the
             // script stopped at the step it reached, and the scene's shutdown
             // reset the floor, so it ends as every other `!active()` exit here.
-            if (!isCutsceneCancelled(error)) throw error;
+            // A party vote cancelled because the visit was lost (a new run,
+            // another leader, the party left: `visitLost`, `bossPartyChoice`)
+            // is the same normal end, not a crash (Sentry 2026-12-02,
+            // "PartyVoteCancelledError: Party vote cancelled"). On a visit
+            // that is still live a cancelled vote would leave the floor with
+            // no fight, so that one is still a fault and is still thrown.
+            if (isCutsceneCancelled(error)) return;
+            if (error instanceof PartyVoteCancelledError && !active()) return;
+            throw error;
         } finally {
             if (active()) {
                 void this.closeBossScene(true);

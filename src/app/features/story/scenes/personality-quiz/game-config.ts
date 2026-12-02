@@ -1,10 +1,20 @@
+/**
+ * The personality quiz's data: the 64-question pool's points (Explorers of
+ * Time/Darkness's pool and its 4/2 awards), and nature to starter.
+ *
+ * `modes` is the two lengths the player picks between before the first
+ * question (owner 2026-12-02): `standard` is the quiz as it always was, and
+ * `long` draws more of the same pool. There is no points threshold or early
+ * finish to scale with it: a sitting always asks its full count, and the
+ * highest total wins (`quiz-sitting.ts`).
+ */
 export const QUIZ_CONFIG = {
     modes: {
-        normal: {
+        standard: {
             questionCount: 10,
         },
-        full: {
-            questionCount: 64,
+        long: {
+            questionCount: 25,
         },
     },
     scoring: {

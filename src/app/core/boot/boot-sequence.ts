@@ -227,6 +227,29 @@ export function isMediaStartRefusal(error: unknown): boolean {
 }
 
 /**
+ * A `play()` the page itself overtook: the element's source was taken off
+ * or swapped (`abortMediaFetch`, a teardown, a new track) while the play was
+ * still pending, so the browser rejected it with an `AbortError`
+ * (PMD-ONLINE-1Q, launch day 2026-12-02, Firefox: "The fetching process for
+ * the media resource was aborted by the user agent at the user's request").
+ * Nothing failed: whoever swapped the source no longer wanted that play.
+ * Firefox words it that way; Chrome says `The play() request was
+ * interrupted by a new load request` (or `by a call to pause()`, or that
+ * the media was removed from the document). The message is part of the
+ * test because a bare `AbortError` is also what a fetch, an IndexedDB
+ * transaction or a Web Lock rejects with, which are worth hearing about.
+ */
+export function isMediaPlayInterrupted(error: unknown): boolean {
+    const abort = error as { name?: unknown; message?: unknown } | null | undefined;
+    if (abort?.name !== 'AbortError') return false;
+    const message = abort.message;
+    return (
+        typeof message === 'string' &&
+        /fetching process for the media resource was aborted|play\(\) request was interrupted/i.test(message)
+    );
+}
+
+/**
  * One attempt to start audible playback, and the state it left us in.
  *
  * Kept separate from whatever it is playing (the intro video, or the title

@@ -11,6 +11,8 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne } from './terrain-traversal';
 import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
+import { enemySpringsTrap } from '../../../../shared/config/trap-rules';
+import { isEnemy } from './entity-queries';
 import { indefiniteItem, indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { who } from './log-ref';
 
@@ -290,11 +292,16 @@ export class TileInteractionHandler {
      *    consumed, and it fires for whoever stands on it, every time;
      *  - anything airborne floats over ground traps (and notices them);
      *  - Trap Seer and Trap Avoider reveal instead of trigger;
-     *  - Trap Buster gets its roll to smash the trap before it fires — and
-     *    smashing is the ONLY thing that takes a trap off the floor.
+     *  - Trap Buster gets its roll to smash the trap before it fires;
+     *  - a WILD Pokémon does not spring the traps that call more of them
+     *    (Summon, Pokémon, Trigger: `enemySpringsTrap`, owner 2026-12-02).
+     *    Only the player's side does, as in the original games.
      *
      * Springing a trap does not use it up: a revealed trap is one you can
      * see and walk around, not one that has stopped working (2026-09-22).
+     * The one exception is a trap with a use limit (the Summon Trap,
+     * `BALANCE.trapSummonUses`), which the engine counts and takes off the
+     * floor once the spring has resolved (`TurnEngine.resolveTrap`).
      *
      * Every roll here comes from the seeded gameplay stream, so an enemy
      * tripping a trap replays identically on every peer (doc 10 §2).
@@ -313,6 +320,14 @@ export class TileInteractionHandler {
             // built, and a second create would orphan the first.
             return { type: 'trap', trapType: trap.trapType };
         }
+
+        // A wild Pokémon walks straight over the traps that call more wild
+        // Pokémon, as if the plate were not there: no reveal, no log line,
+        // no roll and no use spent. Before this an enemy pacing a corridor
+        // out of sight sprang a Summon Trap on every pass and kept the floor
+        // at its enemy cap (owner 2026-12-02; `summon-trap.spec.ts`
+        // has the numbers).
+        if (isEnemy(entity) && !enemySpringsTrap(trap.trapType)) return { type: 'none' };
 
         // Already seen — but NOT already spent. A trap stays armed until
         // something disarms it: stepping back onto one springs it again, for
@@ -509,6 +524,35 @@ export class TileInteractionHandler {
             if (!adjacentNow.has(id)) this.promptedClients.delete(id);
         }
         return offer;
+    }
+
+    /**
+     * Talk to the client or the keeper standing on `at`, from `pos` beside it
+     * (the walk-up prompt's Talk: its key, a click on it, or Ⓐ facing them,
+     * owner 2026-12-02). What a step up to them would have said, asked
+     * again: a client already spoken to on this approach is forgotten first,
+     * so a "no" to the Give prompt can become a yes without walking off and
+     * back. Null when nobody is there or `pos` is not beside it.
+     */
+    talkTo(
+        pos: GridPosition,
+        at: GridPosition,
+        context: TurnEngineContext,
+    ): { delivery?: DeliveryOffer; stallKind?: string } | null {
+        if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) !== 1) return null;
+        const tile = this.dungeonState.getTileStateAt(at.x, at.y);
+        const client = tile?.hasMissionClient;
+        if (client) {
+            this.promptedClients.delete(client.missionId);
+            const delivery = this.checkAdjacentMissionClients(pos, context);
+            return delivery ? { delivery } : {};
+        }
+        const stall = tile?.hasBazaarStall;
+        if (stall) {
+            this.greetedStalls.add(stall.kind);
+            return { stallKind: stall.kind };
+        }
+        return null;
     }
 
     /**

@@ -258,6 +258,31 @@ describe('save database closed under the tab', () => {
         expect(reportSaveClosed).toHaveBeenCalledWith('versionchange', { collection: 'pmdProfile', change: 'upgrade' });
     });
 
+    it("ignores this tab's own delete of a version it migrated out of, in any state", async () => {
+        TestBed.configureTestingModule({});
+        const db = TestBed.runInInjectionContext(() => new DatabaseService());
+        const reports = TestBed.inject(CrashReportService);
+        const reportSaveClosed = vi.spyOn(reports, 'reportSaveClosed');
+        const internals = db as unknown as {
+            database: object | null;
+            retireDatabase(name: string): Promise<void>;
+            saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail, dexieName?: string): void;
+        };
+        const retired = 'rxdb-dexie-pmd_online_db--6--pmdProfile';
+        // The migration's `remove()` retires it; jsdom has no IndexedDB to delete from.
+        await internals.retireDatabase(retired);
+
+        // The delete's versionchange on this tab's own connection: during the open, and after it.
+        internals.saveConnectionClosed('versionchange', { collection: 'pmdProfile', change: 'delete' }, retired);
+        internals.database = {};
+        internals.saveConnectionClosed('versionchange', { collection: 'pmdProfile', change: 'delete' }, retired);
+        expect(reportSaveClosed).not.toHaveBeenCalled();
+
+        // Any other database of the save still counts.
+        internals.saveConnectionClosed('versionchange', { collection: 'pmdProfile', change: 'delete' }, 'rxdb-dexie-pmd_online_db--7--pmdProfile');
+        expect(reportSaveClosed).toHaveBeenCalledTimes(1);
+    });
+
     it('stops starting guarded save writes once the save is closed', async () => {
         TestBed.configureTestingModule({});
         const db = TestBed.runInInjectionContext(() => new DatabaseService());

@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { MessageAction } from 'trystero';
+
+/** Trystero's send options, as its `MessageAction` declares them. */
+type SendOptions = Parameters<MessageAction['send']>[1];
 import type { TradeMessage } from '../lib/trade-protocol';
-import { channelSend, type PartyChannel } from './party-channel';
+import { channelSend, classifySendFailure, settledPartySend, type PartyChannel } from './party-channel';
 
 /**
  * Typed sends (audit PMD-09). Every party and world send used to be
@@ -47,6 +50,82 @@ describe('channelSend', () => {
     });
 });
 
+/** Trystero 0.26's action-wire error: an `Error` with a `kind`. */
+const trysteroError = (kind: string, message: string) => Object.assign(new Error(message), { kind });
+
+describe('classifySendFailure', () => {
+    it.each([
+        ['stalled', trysteroError('disconnected', 'data channel stopped draining')],
+        ['stalled', trysteroError('timeout', 'action offer timed out')],
+        ['gone', trysteroError('disconnected', 'peer disconnected')],
+        ['gone', trysteroError('aborted', 'operation aborted')],
+        ['refused', trysteroError('rejected', 'too large')],
+        ['error', new Error('action data cannot be undefined')],
+        ['error', 'a string'],
+        ['error', null],
+    ])('reads %s', (expected, error) => {
+        expect(classifySendFailure(error)).toBe(expected);
+    });
+});
+
+describe('settledPartySend (PMD-ONLINE-1K)', () => {
+    const hooks = (peers: readonly string[] | null) => ({
+        beforeSend: vi.fn(),
+        peers: () => peers,
+        onPeerFailure: vi.fn(),
+    });
+
+    it('splits a broadcast to two or more peers into one targeted send each, and settles each on its own', async () => {
+        let release!: () => void;
+        const action = {
+            send: vi.fn((_payload: unknown, options?: SendOptions) =>
+                options?.target === 'bob'
+                    ? new Promise<void>((_, reject) => { release = () => reject(trysteroError('disconnected', 'data channel stopped draining')); })
+                    : Promise.resolve()),
+        };
+        const h = hooks(['alice', 'bob', 'carol']);
+        const sending = settledPartySend<TradeMessage>(action, h)(offer);
+        expect(action.send.mock.calls).toEqual([[offer, { target: 'alice' }], [offer, { target: 'bob' }], [offer, { target: 'carol' }]]);
+        expect(h.beforeSend).toHaveBeenCalledExactlyOnceWith(offer, undefined);
+        release();
+        // Resolves, never rejects, and names the one peer that failed.
+        await expect(sending).resolves.toBeUndefined();
+        expect(h.onPeerFailure).toHaveBeenCalledExactlyOnceWith('bob', expect.objectContaining({ kind: 'disconnected' }));
+    });
+
+    it('keeps a broadcast to nobody or to one peer the one call it was, and names that peer', async () => {
+        const action = { send: vi.fn(() => Promise.reject(trysteroError('disconnected', 'data channel stopped draining'))) };
+        const one = hooks(['alice']);
+        await expect(settledPartySend<TradeMessage>(action, one)(offer)).resolves.toBeUndefined();
+        expect(action.send.mock.calls[0]).toEqual([offer]);
+        expect(one.onPeerFailure).toHaveBeenCalledExactlyOnceWith('alice', expect.any(Error));
+
+        const none = hooks([]);
+        await settledPartySend<TradeMessage>(action, none)(offer);
+        expect(none.onPeerFailure).toHaveBeenCalledExactlyOnceWith(null, expect.any(Error));
+
+        const unlisted = hooks(null);
+        await settledPartySend<TradeMessage>(action, unlisted)(offer);
+        expect(unlisted.onPeerFailure).toHaveBeenCalledExactlyOnceWith(null, expect.any(Error));
+    });
+
+    it('hands a targeted send over as the caller wrote it, and settles it', async () => {
+        const action = { send: vi.fn((_payload: unknown, _options?: SendOptions) => Promise.reject(trysteroError('timeout', 'action offer timed out'))) };
+        const h = hooks(['alice', 'bob']);
+        const options = { target: 'bob' };
+        await expect(settledPartySend<TradeMessage>(action, h)(offer, options)).resolves.toBeUndefined();
+        expect(action.send.mock.calls[0][1]).toBe(options);
+        expect(h.onPeerFailure).toHaveBeenCalledExactlyOnceWith('bob', expect.any(Error));
+    });
+
+    it('settles a transport that throws instead of rejecting, and a failure handler that throws', async () => {
+        const action = { send: vi.fn(() => { throw new Error('sync'); }) };
+        const h = { ...hooks(['alice', 'bob']), onPeerFailure: vi.fn(() => { throw new Error('handler'); }) };
+        await expect(settledPartySend<TradeMessage>(action, h)(offer)).resolves.toBeUndefined();
+        expect(h.onPeerFailure).toHaveBeenCalledTimes(2);
+    });
+});
+
 describe('PartyChannel types', () => {
     it('checks the payload and the target at the call site', () => {
         const action = fakeAction();
@@ -87,7 +166,7 @@ describe('PartySessionService sends', () => {
         // which wrap it in `admittedOnly` / `worldLogged`.
         const bare = source.match(/room\.makeAction</g) ?? [];
         expect(bare).toHaveLength(2);
-        expect(source).toContain('this.admittedOnly<Out, In>(room.makeAction<In>(name), name)');
+        expect(source).toContain('this.admittedOnly<Out, In>(room, room.makeAction<In>(name), name)');
         expect(source).toContain('this.worldLogged<Out, In>(room.makeAction<In>(name), name)');
     });
 });

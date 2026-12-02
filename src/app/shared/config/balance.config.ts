@@ -681,19 +681,12 @@ export const BALANCE = {
     mpDiagnosticAttemptExportCap: 4,
     mpConnectivityBreadcrumbCap: 64,
     /**
-     * Connectivity OUTCOME telemetry (`MpEventLogService`), beside the
-     * failure warnings, so Sentry holds a failure RATE and not only failures.
-     * The share of sessions, decided once per page session, that send one
-     * info-level `Party connection paired` with the time to first peer as a
-     * bucket. Not gameplay RNG: `Math.random` decides it.
-     */
-    connectivityOutcomeSampleRate: 0.2,
-    /**
      * A `join` attempt (never a `create`) that still has no peer this long
      * after it began, while at least one relay socket is open, is reported
      * as the `no-peer` failure: a wrong code, or a host that is gone, raises
      * nothing else (Trystero's `onJoinError` needs an SDP exchange first).
-     * Telemetry only; the join dialog does not change.
+     * The join notice changes at the same moment, open relay or not, from
+     * "waiting" to what the player can do (`MpEventLogService.joinUnanswered`).
      */
     partyJoinNoPeerMs: 30_000,
     /**
@@ -721,6 +714,22 @@ export const BALANCE = {
      * to the party. `partyPresenceStaleMs` is three of these missed.
      */
     partyPresenceIntervalMs: 3_000,
+    /**
+     * Presence is sent on change, the LATEST record at most once per this
+     * gap (`PresencePacer`): five a second while walking, nothing between
+     * heartbeats while standing still. The scenes push every 50-100 ms, and
+     * each push used to be a send into the one ordered, reliable channel an
+     * intent waits behind (launch-day reports 2026-12-02: a 44 ms ICE round
+     * trip, a 385 ms game ping, and presences landing eight at once).
+     */
+    partyPresenceMinGapMs: 200,
+    /**
+     * A peer whose data channel holds more than this unsent is skipped by
+     * presence (replaceable state; the next send carries it) instead of
+     * queueing more in front of the intents and snapshots that cannot be
+     * replaced. Trystero's own backpressure starts at 64 KiB.
+     */
+    partyPresenceBacklogBytes: 8 * 1024,
     /** Co-op voting deadline from the first arrival; solo choices have no deadline. */
     partyVoteTimeoutMs: 20_000,
     /** Ballot retries and host/deadline polling, until the host result arrives. */
@@ -985,6 +994,30 @@ export const BALANCE = {
     /** Boss level increase over the dungeon's recommended level. */
     dungeonBossLevelOffset: 5,
     /**
+     * The opening ease (owner 2026-12-02, launch-day feedback: "make the
+     * first dungeon (not the tutorial one) slightly easier on players, but
+     * not too much easier as we need the scaling to feel good"): levels taken
+     * off each regular floor's enemies, by dungeon id and floor (index 0 is
+     * the first floor). A dungeon left out keeps the main quest's ramp
+     * (`enemyLevelForFloor`), and so does a floor past its list. Read only
+     * through `dungeonEnemyLevel`, which the run and the gate both use.
+     *
+     * Tiny Woods' floors were Lv 3 / 5 / 7 into the Lv 8 Bidoof pair; one
+     * level off each makes them 2 / 4 / 6, an even two-level climb into the
+     * same boss, and Frosty Forest (Lv 4 / 5 / 6 / 8, boss 9) still opens
+     * below Tiny Woods' last floor, so the next dungeon joins without a
+     * cliff. Measured with
+     * `pnpm sim:opening` (2026-12-02, every quiz starter and partner, 8 seeds
+     * a pair, a new save with the tutorial's haul): a melee leader with a
+     * melee partner cleared 49% before and 63% after (with a ranged partner
+     * 59% → 72%), a party of two melee leaders 65% → 78%, against 68-75%
+     * solo and 81-97% in a party for a ranged leader before the ease. The
+     * boss and every later dungeon keep today's curve.
+     */
+    openingFloorLevelEase: {
+        'tiny-woods': [1, 1, 1],
+    } as Readonly<Record<string, readonly number[]>>,
+    /**
      * The level the quiz starter and the story partner join at
      * (`SaveService.completeQuiz` / `recruitPartner`). Also the floor of the
      * first-clear level cap (doc 02 §3.1, owner 2026-09-28): a first clear
@@ -1032,6 +1065,16 @@ export const BALANCE = {
      * give-up bound, kept here because every number is.
      */
     crashReportMaxDistinctPerSession: 20,
+
+    /**
+     * The share of devices whose daily count of errors dropped as not the
+     * game's (a browser extension, an injected script: `foreign-reports.ts`)
+     * is sent, as one "filtered N foreign reports" event. Enough that a filter
+     * swallowing a real fault shows up in its sample messages, few enough that
+     * an extension on every player's browser stays a handful of events a day.
+     * The event carries the rate, so its count scales back up. Not balance.
+     */
+    crashReportForeignSummarySampleRate: 0.2,
 
     /**
      * The player's issue report (doc 51 §6): the most characters the message
@@ -1537,7 +1580,8 @@ export const BALANCE = {
         /**
          * The report waits this long at most for `navigator.userAgentData`'s
          * platform version (asked at boot, normally answered long before),
-         * then goes without it.
+         * then goes without it. `navigator.storage.persisted()`, read at the
+         * report, has the same bound.
          */
         platformVersionWaitMs: 500,
     },
@@ -1553,6 +1597,23 @@ export const BALANCE = {
          * reload, which goes ahead either way.
          */
         handoffTimeoutMs: 4_000,
+        /**
+         * The worker registers once the app is stable, or after this long at
+         * most (Angular's `registerWhenStable:30000`), so its prefetch never
+         * competes with the boot's own downloads (`worker-registration.ts`).
+         */
+        registerWithinMs: 30_000,
+        /**
+         * A worker failure's report says the storage quota is full when
+         * `navigator.storage.estimate()` puts usage at this share of it or more.
+         */
+        quotaFullShare: 0.9,
+        /**
+         * Reload pressed while the worker is being taken away waits for the
+         * unregister and the cache deletes, so the old worker cannot answer
+         * the navigation, but never longer than this (`AppUpdateService.reload`).
+         */
+        reloadWaitMs: 5_000,
     },
 
     /**
@@ -1785,6 +1846,14 @@ export const BALANCE = {
     storyMiniBossHpMultiplier: 2.5,
     /** How close (tiles, Chebyshev) the leader comes before a floor encounter speaks. */
     storyEncounterReachTiles: 3,
+    /**
+     * The dungeon's walk-up prompt (owner 2026-12-02: "show a prompt you can
+     * click when near enough"): `[E] Talk to …` over a mission client or a
+     * Secret Bazaar keeper from this many tiles (Chebyshev), and a `!` over
+     * them from `dungeonTalkMarkerTiles` once their tile has been seen.
+     */
+    dungeonTalkPromptTiles: 2,
+    dungeonTalkMarkerTiles: 7,
     /** A3-5c: how long the dreaming star waits for the player's wave before the Partner waves. */
     storyStarWaveWaitMs: 5000,
     /**
@@ -2976,6 +3045,42 @@ export const BALANCE = {
     /** Summon Trap: how many enemies appear around the stepper (inclusive). */
     trapSummonMin: 1,
     trapSummonMax: 3,
+    /**
+     * Summon Trap: how many times it springs before it is spent and leaves
+     * the floor (owner 2026-12-02: "ideally a summon trap only works 1 or
+     * twice and that's it"). Every other trap stays armed for as long as the
+     * floor lasts; this one called up to three more enemies each time, so
+     * an armed-forever one refilled the floor to
+     * `maxEnemiesAfterReinforcements` as fast as the party could clear it.
+     *
+     * The count is the floor's, not the stepper's: it travels in the party's
+     * trap ledger (`FloorTrapState.uses`) and in the quicksave
+     * (`PmdRunState.trapUses`). 0 turns the limit off and restores the
+     * armed-forever trap. Read through `trapUseLimit` (`trap-rules.ts`).
+     */
+    trapSummonUses: 2,
+    /**
+     * Does a WILD Pokémon's step spring these three traps? `false` for all
+     * of them (owner 2026-12-02): only the player's side sets them off, as
+     * in the original games, where wild Pokémon never trigger a trap. A wild
+     * Pokémon walks over the plate and nothing happens: no reveal, no log
+     * line, no use spent.
+     *
+     * These are the three whose effect lands on the FLOOR rather than on
+     * the stepper, so an enemy pacing a corridor out of sight used them
+     * against the player:
+     *  - Summon: 1 to 3 more enemies per step, up to the floor's enemy cap;
+     *  - Pokémon: up to `trapPokemonMaxSpawns` of the floor's unclaimed
+     *    items turned into enemies per step, loot the player never saw;
+     *  - Trigger: the Monster House sprung before the party reached it, or,
+     *    on a floor without one, one more enemy per step.
+     * A Random Trap sprung by a wild Pokémon never picks one that is off
+     * here either. Every other trap still catches whoever stands on it.
+     * Read through `enemySpringsTrap` (`trap-rules.ts`).
+     */
+    trapSummonEnemiesSpring: false,
+    trapPokemonEnemiesSpring: false,
+    trapTriggerEnemiesSpring: false,
     /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */
@@ -6750,6 +6855,24 @@ export const GIFTS = {
  */
 export const FRIENDS = {
     requestTimeoutMs: 6_000,
+    /**
+     * The menu's pending-request badge (Escape menu → Friends, owner
+     * 2026-12-02). While a signed-in player stands in a town scene the two
+     * lists are re-read every `badgePollMs`, and again when the menu opens or
+     * the tab comes back into view, but never twice inside `badgeMinGapMs`:
+     * one GET pair every five minutes at most from the poll, and a menu
+     * opened and shut ten times in a minute asks twice, not ten times.
+     * A 429 still waits out its own Retry-After (`FriendsService.refresh`).
+     */
+    badgePollMs: 5 * 60_000,
+    badgeMinGapMs: 30_000,
+    /**
+     * A friend's home picked from the menu outside the camp walks home
+     * first, and the camp begins the visit once it is standing. A visit
+     * still owed after this long (the walk home failed, or went elsewhere)
+     * is dropped rather than sprung on a later, unrelated arrival.
+     */
+    menuVisitTtlMs: 30_000,
 } as const;
 
 /**
@@ -6926,6 +7049,12 @@ export const SAVE_SYNC = {
     pushTimeoutMs: 60_000,
     /** `POST /pmd/unlocks`: one batch of the audit ledger. Nothing awaits it. */
     unlocksTimeoutMs: 20_000,
+    /**
+     * `POST /pmd/save/reset`: Settings → Reset this save for a signed-in
+     * player, who waits on it with the button pressed. Past this nothing is
+     * erased on the device, and the player is told the server did not answer.
+     */
+    resetTimeoutMs: 20_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
