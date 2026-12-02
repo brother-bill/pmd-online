@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { CRASH_REPORTING_OPTIONS, CrashReportService as SharedCrashReportService } from '@singularity/ngx-utils';
 import { environment } from '../../../../environments/environment';
-import { CrashReportService, SENTRY_SDK_LOADER, type SentrySdk } from './crash-report.service';
+import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type SentrySdk } from './crash-report.service';
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
@@ -262,5 +262,39 @@ describe('CrashReportService (pmd-online)', () => {
 
         reports.reportRejection('dungeon/turn-loop')(new TypeError('x is undefined'));
         expect(chunkFailed).toHaveBeenCalledOnce();
+    });
+
+    it('a worker the update service took away is one warning with the worker\'s own words (2026-12-02)', () => {
+        const reports = withLoader(deferredLoader().load);
+        const message = vi.spyOn(reports, 'captureMessage');
+        const error = `Hash mismatch (cacheBustedFetchFromNetwork): https://pmd-online.com/${'chunk-'.repeat(50)}.js`;
+        // The update service reaches this instance through the hook it registered at construction.
+        const appUpdate = TestBed.inject(AppUpdateService) as unknown as { report(failure: object): void };
+        appUpdate.report({
+            event: 'VERSION_INSTALLATION_FAILED',
+            error,
+            build: '2026.12.02+75433af',
+            browser: 'Firefox 133',
+            quota: 'ok',
+            usageBytes: 3 * 2 ** 20,
+            quotaBytes: 2 ** 30,
+            controlledAtBoot: false,
+            controlledNow: true,
+        });
+        expect(message).toHaveBeenCalledOnce();
+        const [text, context] = message.mock.calls[0];
+        expect(text).toBe(WORKER_FAILURE_REPORT.message);
+        expect(context.level).toBe('warning');
+        expect(context.tags).toMatchObject({
+            where: 'app-update',
+            event: 'VERSION_INSTALLATION_FAILED',
+            build: '2026.12.02+75433af',
+            browser: 'Firefox 133',
+            quota: 'ok',
+            controlled_at_boot: 'false',
+            controlled_now: 'true',
+        });
+        expect(context.tags['error']).toHaveLength(200);
+        expect(context.extra).toEqual({ error, usageMiB: 3, quotaMiB: 1024 });
     });
 });

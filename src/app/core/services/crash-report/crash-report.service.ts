@@ -8,7 +8,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { isMediaStartRefusal } from '../../boot/boot-sequence';
-import { AppUpdateService, isStaleChunkError } from '../app-update/app-update.service';
+import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
@@ -24,6 +24,34 @@ export {
     type FeedbackReport,
     type SentrySdk,
 } from '@singularity/ngx-utils';
+
+/** Where and how the once-per-build service worker failure is sent (`AppUpdateService`). */
+export const WORKER_FAILURE_REPORT = { where: 'app-update', message: 'service worker dropped' } as const;
+
+/** Sentry caps a tag value at 200 characters; the whole error goes in `extra`. */
+const TAG_VALUE_MAX = 200;
+
+/**
+ * The report's searchable tags and its extra: what failed, on which build
+ * and browser, whether the quota looked full and whether a worker controlled
+ * the page. Byte counts are rounded to whole MiB.
+ */
+export function workerFailureContext(failure: WorkerFailureReport): { tags: Record<string, string>; extra: Record<string, unknown> } {
+    const mib = (bytes: number | null) => (bytes === null ? null : Math.round(bytes / 2 ** 20));
+    return {
+        tags: {
+            where: WORKER_FAILURE_REPORT.where,
+            event: failure.event,
+            build: failure.build,
+            browser: failure.browser,
+            quota: failure.quota,
+            controlled_at_boot: String(failure.controlledAtBoot),
+            controlled_now: String(failure.controlledNow),
+            error: failure.error.slice(0, TAG_VALUE_MAX),
+        },
+        extra: { error: failure.error, usageMiB: mib(failure.usageBytes), quotaMiB: mib(failure.quotaBytes) },
+    };
+}
 
 export interface ConnectivityBreadcrumb {
     event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected';
@@ -91,6 +119,9 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    `play()` the app makes catches its own refusal; this is the backstop
  *    for one that slips past (Phaser's, or a call added later), and a
  *    console note is all it leaves.
+ *  - The offline shell's worker taken away (`AppUpdateService`, 2026-12-02)
+ *    is one warning per build per device, with the worker's own error text
+ *    (`reportWorkerFailure`).
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -123,6 +154,27 @@ export class CrashReportService extends SharedCrashReportService {
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly appUpdate = inject(AppUpdateService);
     private readonly build = inject(BuildVersionService);
+
+    constructor() {
+        super();
+        this.appUpdate.reportWorkerFailuresTo(failure => this.reportWorkerFailure(failure));
+    }
+
+    /**
+     * Why the offline shell's worker was taken away (owner, 2026-12-02): the
+     * worker's own error text (the file or the quota), the browser, the
+     * quota and who controlled the page. `AppUpdateService` sends it once per
+     * build per device, so it is a warning and never re-counted here.
+     */
+    reportWorkerFailure(failure: WorkerFailureReport): void {
+        const { tags, extra } = workerFailureContext(failure);
+        this.captureMessage(WORKER_FAILURE_REPORT.message, {
+            tags,
+            extra,
+            fingerprint: [WORKER_FAILURE_REPORT.where, WORKER_FAILURE_REPORT.message, failure.event],
+            level: 'warning',
+        });
+    }
 
     /** Allow-listed facts only. Recording never fetches the lazy SDK. */
     connectivityBreadcrumb(value: ConnectivityBreadcrumb): void {
