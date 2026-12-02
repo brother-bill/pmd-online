@@ -90,7 +90,9 @@ export function dungeonPresence(peerId: string, floor: number): FakePresence {
  */
 export class FakeNet {
     private readonly sessions = new Map<string, LinkedSession>();
-    private queue: (() => void)[] = [];
+    private queue: { from: string; to: string; deliver: () => void }[] = [];
+    /** Links that are down (`cut`): sends across them are lost, as a dead data channel loses them. */
+    private readonly down = new Set<string>();
 
     client(selfId: string): { session: LinkedSession; sync: FloorSyncService } {
         const session = new LinkedSession(selfId, this);
@@ -104,16 +106,39 @@ export class FakeNet {
     post(to: string | null, from: string, deliver: (session: LinkedSession) => void): void {
         for (const [peerId, session] of this.sessions) {
             if (peerId === from || (to !== null && peerId !== to)) continue;
-            this.queue.push(() => deliver(session));
+            if (this.isCut(from, peerId)) continue;
+            this.queue.push({ from, to: peerId, deliver: () => deliver(session) });
         }
+    }
+
+    /**
+     * Take the link between `a` and `b` down: every send across it is lost
+     * from now on, and so is everything already queued on it.
+     */
+    cut(a: string, b: string): void {
+        this.down.add(linkKey(a, b));
+        this.queue = this.queue.filter(item => !this.isCut(item.from, item.to));
+    }
+
+    /** Bring the link between `a` and `b` back up. Nothing lost while it was down comes back. */
+    heal(a: string, b: string): void {
+        this.down.delete(linkKey(a, b));
+    }
+
+    private isCut(a: string, b: string): boolean {
+        return this.down.has(linkKey(a, b));
     }
 
     flush(): void {
         for (let delivered = 0; this.queue.length > 0; delivered++) {
             if (delivered > 10_000) throw new Error('FakeNet: delivery never settles');
-            this.queue.shift()!();
+            this.queue.shift()!.deliver();
         }
     }
+}
+
+function linkKey(a: string, b: string): string {
+    return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
 export class LinkedSession extends FakeSession {

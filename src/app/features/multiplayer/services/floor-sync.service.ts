@@ -1851,6 +1851,7 @@ export class FloorSyncService {
         this.bufferedIntents.clear();
         this.intentResends = 0;
         this.intentGiveUps = 0;
+        this.waitsHeldBack = 0;
         this._round.set(0);
         this._turnClocks.set(new Map());
         this.turnClockSince.clear();
@@ -1997,6 +1998,10 @@ export class FloorSyncService {
             return;
         }
         if ((this.recovery || this.handover || this.coldJoinPending()) && this.isSpendingIntent(intent)) return;
+        if (intent.kind === 'wait' && this.waitAlreadySpent(intent.spd)) {
+            this.waitsHeldBack++;
+            return;
+        }
         const now = Date.now();
         const allocated = allocate(this.intentOutbox, intent, now);
         this.intentOutbox = allocated.box;
@@ -2039,6 +2044,36 @@ export class FloorSyncService {
             }
         }
     }
+
+    /**
+     * Would the host refuse this wait (`FloorHost.validate`'s
+     * `allowanceSpent`), going by our own copy of the floor and the spends
+     * we still have in flight? Then it is never numbered (launch-day issue
+     * report, 2026-12-02). A downed player, one at the stairs or one in a
+     * cutscene is passed by the scene's presence tick every 100 ms and by
+     * the engine's out-of-play loop every 350 ms, and each pass used to be
+     * a numbered intent the host refused and still acknowledged with an
+     * ordered `intentsSeen` broadcast to the whole party: about twelve
+     * events a second, for nothing, into the data channel every other
+     * message waits behind. So it is one wait per player per round now. A
+     * copy that lags the host's next round only delays a wait until that
+     * round reaches us, and the next pass sends it.
+     */
+    private waitAlreadySpent(spd: number | undefined): boolean {
+        const me = this.state?.peers[this.session.selfId];
+        if (!me) return false;
+        // The host handles its own intents behind the round it simulates
+        // (`runAsHost`): one in its outbox above its own seen watermark is
+        // still queued, and is in flight the way a guest's pending spend is.
+        const inFlight = this.host
+            ? this.intentOutbox.entries.filter(entry =>
+                entry.payload.kind === 'wait' && entry.seq > seenOf(this.intentSeen, this.session.selfId)).length
+            : this.pendingSpends.length;
+        return me.spent + inFlight >= clampAllowance(spd, me.allowance);
+    }
+
+    /** Waits `waitAlreadySpent` kept off the wire (the co-op report). */
+    private waitsHeldBack = 0;
 
     /**
      * The host's own report, in the same order a peer's would reach it:
@@ -2890,6 +2925,7 @@ export class FloorSyncService {
         resends: number;
         giveUps: number;
         buffered: number;
+        waitsHeldBack: number;
     } {
         const entries = this.intentOutbox.entries;
         return {
@@ -2899,6 +2935,7 @@ export class FloorSyncService {
             resends: this.intentResends,
             giveUps: this.intentGiveUps,
             buffered: [...this.bufferedIntents.values()].reduce((sum, entries) => sum + entries.size, 0),
+            waitsHeldBack: this.waitsHeldBack,
         };
     }
 
