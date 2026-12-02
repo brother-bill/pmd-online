@@ -10,17 +10,26 @@ import { AssetService } from '../asset.service';
 import { SceneService } from '../scene/scene.service';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 describe('battle impact audio', () => {
     function setup() {
         const cached = new Set<string>();
         const loader = new TestEventEmitter();
+        const events = new TestEventEmitter();
+        const list = new Set<{ key: string; xhrSettings: { timeout?: number } }>();
         const scene = {
             sys: { isActive: () => true },
             cache: { audio: { exists: (key: string) => cached.has(key) } },
             sound: { play: vi.fn() },
+            events,
             load: {
-                audio: vi.fn(),
+                list,
+                audio: vi.fn((key: string) => {
+                    list.add({ key, xhrSettings: { timeout: 0 } });
+                }),
+                on: loader.on.bind(loader),
+                off: loader.off.bind(loader),
                 once: loader.once.bind(loader),
                 start: vi.fn(),
             },
@@ -31,7 +40,7 @@ describe('battle impact audio', () => {
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://assets.tahatime.com/${path}` } },
             ],
         });
-        return { service: TestBed.inject(BattleSfxService), scene, loader, cached };
+        return { service: TestBed.inject(BattleSfxService), scene, loader, cached, events, list };
     }
 
     it('loads distinct super-effective and critical cues through Phaser', async () => {
@@ -83,16 +92,54 @@ describe('battle impact audio', () => {
     it('a sound the CDN does not have costs one request: the 404 is negative-cached, never retried', async () => {
         const { service, scene, loader } = setup();
         service.playMove('Ember');
-        loader.emit('loaderror');
+        // Phaser emits FILE_LOAD_ERROR with the file that failed.
+        loader.emit('loaderror', { key: 'DUN_Ember' });
         await Promise.resolve();
         // The move's own sound failed, so its fallback is asked for once.
         expect(scene.load.audio.mock.calls.map(([key]) => key)).toEqual(['DUN_Ember', 'DUN_Attack']);
-        loader.emit('loaderror');
+        loader.emit('loaderror', { key: 'DUN_Attack' });
         await Promise.resolve();
 
         service.playMove('Ember');
         await Promise.resolve();
         expect(scene.load.audio).toHaveBeenCalledTimes(2);
         expect(scene.sound.play).not.toHaveBeenCalled();
+    });
+
+    // docs/ios-compat-audit.md, F3: the file shares the scene's loader, so it
+    // must never hang it, and the wait must end the way the file did.
+    it('bounds the request it puts on the scene loader', () => {
+        const { service, list } = setup();
+        service.playMiss();
+        expect([...list].map(file => file.xhrSettings.timeout)).toEqual([BALANCE.sceneLoading.fileTimeoutMs]);
+    });
+
+    it('is not settled by another file\'s error on the same loader', async () => {
+        const { service, scene, loader, cached } = setup();
+        const done = service.play('EVT_Roar');
+        loader.emit('loaderror', { key: 'some-backdrop' });
+        cached.add('EVT_Roar');
+        loader.emit('complete');
+        await done;
+        expect(scene.sound.play).toHaveBeenCalledWith('EVT_Roar', { volume: 0.4 });
+    });
+
+    it('marks a key missing on its own error, and pays for it once', async () => {
+        const { service, scene, loader } = setup();
+        const done = service.play('EVT_Roar');
+        loader.emit('loaderror', { key: 'EVT_Roar' });
+        await done;
+        await service.play('EVT_Roar');
+        expect(scene.load.audio).toHaveBeenCalledOnce();
+        expect(scene.sound.play).not.toHaveBeenCalled();
+    });
+
+    it('settles when the scene shuts down mid-load, and asks again on the next play', async () => {
+        const { service, scene, events } = setup();
+        const done = service.play('EVT_Roar');
+        events.emit('shutdown');
+        await done;
+        void service.play('EVT_Roar');
+        expect(scene.load.audio).toHaveBeenCalledTimes(2);
     });
 });

@@ -149,10 +149,17 @@ export class BootSequence {
  * The cap is the whole point of the video step: a CDN that is merely SLOW
  * must cost the player a bounded wait and then the title screen, never an
  * indefinite loading bar. A rejection is the same outcome as a timeout here
- * — both mean "we do not have it".
+ * — both mean "we do not have it" — unless `rejections: 'throw'` asks for
+ * the rejection itself (the audio gate, which must tell a refusal from a
+ * stall).
  */
-export function settleWithin<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
-    return new Promise<T>(resolve => {
+export function settleWithin<T>(
+    work: Promise<T>,
+    ms: number,
+    fallback: T,
+    opts: { rejections?: 'fallback' | 'throw' } = {},
+): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
         let settled = false;
         const timer = setTimeout(() => {
             if (settled) return;
@@ -165,7 +172,13 @@ export function settleWithin<T>(work: Promise<T>, ms: number, fallback: T): Prom
             clearTimeout(timer);
             resolve(value);
         };
-        work.then(finish, () => finish(fallback));
+        work.then(finish, (error: unknown) => {
+            if (opts.rejections !== 'throw') return finish(fallback);
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            reject(error);
+        });
     });
 }
 
@@ -222,11 +235,23 @@ export function isMediaStartRefusal(error: unknown): boolean {
  * inside a real user gesture. `retry()` is deliberately callable straight
  * from a DOM event handler — browsers grant *transient* activation, so the
  * further the retry drifts from the gesture the likelier it is refused again.
+ *
+ * `limitMs` bounds the attempt (iPhone audit F6). A `play()` on a stream that
+ * has stalled can stay pending for good, neither resolving nor rejecting, and
+ * a gate that awaited it with no limit left the player on the loading screen
+ * forever. Past the limit the attempt is `failed`: a gesture cannot fix a
+ * stream that does not arrive, so the caller goes on without the sound or the
+ * film. The play it gave up on is not cancelled here; the caller decides
+ * whether a late start may still be heard.
  */
 export class AudioUnlockGate {
     private current: AudioGateState = 'idle';
 
-    constructor(private readonly attempt: () => Promise<unknown>) {}
+    constructor(
+        private readonly attempt: () => Promise<unknown>,
+        /** No limit when omitted; the boot gate always passes one. */
+        private readonly limitMs?: number,
+    ) {}
 
     state(): AudioGateState {
         return this.current;
@@ -234,8 +259,13 @@ export class AudioUnlockGate {
 
     async attemptPlayback(): Promise<AudioGateState> {
         try {
-            await this.attempt();
-            this.current = 'playing';
+            const started = this.attempt().then(() => true);
+            const settled =
+                this.limitMs === undefined
+                    ? await started
+                    : // A rejection is classified below, not folded into the timeout.
+                      await settleWithin(started, this.limitMs, false, { rejections: 'throw' });
+            this.current = settled ? 'playing' : 'failed';
         } catch (error) {
             this.current = isAutoplayBlocked(error) ? 'blocked' : 'failed';
         }
@@ -248,11 +278,16 @@ export class AudioUnlockGate {
  * resume() may never settle before a gesture on iOS, and play() may wait for
  * data. Neither is evidence of a broken file. A newer gesture supersedes an
  * older attempt so a late autoplay result cannot move the scene twice.
+ *
+ * Each attempt has `limitMs` to start (`AudioUnlockGate`): one still pending
+ * then resolves the gate `failed`, unless a newer gesture has already taken
+ * over, whose attempt runs on a limit of its own.
  */
 export function playWithGestureGate(options: {
     unlock: () => Promise<boolean>;
     attempt: () => Promise<unknown>;
     showPrompt: (retry: () => void) => void;
+    limitMs: number;
 }): Promise<'playing' | 'failed'> {
     return new Promise(resolve => {
         let generation = 0;
@@ -262,7 +297,7 @@ export function playWithGestureGate(options: {
             const current = ++generation;
             // Both calls run inside the gesture, without an await between them.
             void options.unlock();
-            void new AudioUnlockGate(options.attempt).attemptPlayback().then(state => {
+            void new AudioUnlockGate(options.attempt, options.limitMs).attemptPlayback().then(state => {
                 if (finished || current !== generation || state === 'blocked' || state === 'idle') return;
                 finished = true;
                 resolve(state);

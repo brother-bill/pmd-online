@@ -6,6 +6,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { LoggerService } from '../../../../core/services/logger/logger.service';
 import { addReadableWorldText } from '../../../../shared/lib/canvas-text/screen-text-size';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { capQueuedFileTimeouts } from '../../../../core/boot/boot-file-retry';
 import { inject } from '@angular/core';
 
 export interface PlacedItem {
@@ -55,10 +56,19 @@ export class DungeonItemManager {
             this.scene.load.image(cfg.texture, this.getItemTexturePath(cfg));
         }
 
-        // Start a mini pass and wait for completion
-        await new Promise<void>((res, rej) => {
-            this.scene.load.once('complete', res);
-            this.scene.load.once('loaderror', rej);
+        // A mid-scene pass gets no request bound from Phaser (`timeout: 0`),
+        // unlike the scene's preload (`BaseScene.preload`), so cap it here:
+        // a hung request would otherwise hold the floor build for good.
+        capQueuedFileTimeouts(this.scene.load.list, BALANCE.sceneLoading.fileTimeoutMs);
+
+        // Start a mini pass and wait for it to END, not to succeed. Phaser
+        // emits COMPLETE after every file has settled, failures included,
+        // and an icon that still fails is drawn as the missing texture. This
+        // used to reject on the first `loaderror`, and the rejection left
+        // `buildDungeon` half done: no leader, no turn system, a floor the
+        // player could not move on (iOS audit, docs/ios-compat-audit.md F1).
+        await new Promise<void>(res => {
+            this.scene.load.once('complete', () => res());
             this.scene.load.start();
         });
     }

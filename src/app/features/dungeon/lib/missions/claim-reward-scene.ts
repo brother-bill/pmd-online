@@ -26,6 +26,7 @@ import type {
 export function claimRewardScene(
     mission: Mission,
     outro?: readonly string[],
+    itemName?: (itemId: string) => string,
 ): RewardSceneSpec | null {
     if (mission.kind === 'daily') return null;
     const rewards: RewardSceneReward[] = [];
@@ -45,7 +46,11 @@ export function claimRewardScene(
                       species: mission.target,
                       lines: [
                           { key: 'story.reward.thanks.rescue.1', emotion: 'Joyous' },
-                          { key: 'story.reward.thanks.rescue.2' },
+                          // The SOS offer is named: the fallen team set it
+                          // aside for whoever saved them (owner 2026-12-02).
+                          mission.reward.bonusItem
+                              ? { key: 'story.reward.thanks.rescue.offer', params: { item: itemName?.(mission.reward.bonusItem) ?? mission.reward.bonusItem } }
+                              : { key: 'story.reward.thanks.rescue.2' },
                       ],
                   },
               ]
