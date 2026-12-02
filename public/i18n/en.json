@@ -17925,6 +17925,7 @@
             "droppedMany": "{{count}} Pokémon went back to brobot from another device, so they have left this roster.",
             "adopted": "The Guild's support team updated your save, so this device now uses the cloud copy.",
             "startedOver": "The Guild's support team reset your save, so this device has started over.",
+            "slotReset": "This save slot was reset in another tab, on another device or by the Guild's support team, so this one has started over too.",
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
             "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
@@ -18024,13 +18025,16 @@
         "reset": {
             "title": "Reset this save",
             "detail": "Erases Slot {{slot}} on this device and starts the game over from the personality quiz.",
+            "detailAccount": "Erases Slot {{slot}} on this device and on your account, and starts the game over from the personality quiz.",
             "button": "Reset Slot {{slot}}",
-            "signedIn": "You are signed in, so this save is also kept on your account, and a reset here would not reach that copy. To start over, ask for a save reset in the Discord.",
+            "signedIn": "You are signed in, so this save is also kept on your account, and the server cannot reset that copy yet. To start over, ask for a save reset in the Discord.",
             "confirm": {
                 "title": "Reset Slot {{slot}}?",
                 "body": "This erases the save in Slot {{slot}} on this device: {{team}}, its {{count}} Pokémon, items, Poké and story. The game then starts over from the personality quiz.",
+                "bodyAccount": "This erases the save in Slot {{slot}} on this device and on your account: {{team}}, its {{count}} Pokémon, items, Poké and story. Every device you play Slot {{slot}} on starts it over, and the game here starts over from the personality quiz.",
                 "undo": "This cannot be undone.",
                 "kept": "Slot {{other}} and your settings are not changed. Nothing kept with an account is changed either (a cloud backup, registered Pokémon, market listings, friends, a home plot).",
+                "keptAccount": "Slot {{other}} is not changed, on this device or on your account, and neither are your settings, registered Pokémon, market listings, friends or a home plot.",
                 "backup": "This save was backed up to an account once. That backup is not erased, and signing in to that account can bring it back.",
                 "label": "To confirm, type the team name: {{team}}",
                 "mismatch": "That is not the team name. Type {{team}} to reset this save.",
@@ -18039,7 +18043,10 @@
             },
             "notice": {
                 "erasing": "Erasing Slot {{slot}}, then restarting.",
-                "failed": "The reset could not be done right now. Nothing was erased."
+                "failed": "The reset could not be done right now. Nothing was erased.",
+                "serverFailed": "The server could not be reached, so nothing was erased, on this device or on your account. Check your connection and try again.",
+                "superseded": "Slot {{slot}} changed in another tab or on another device, so this device now has that save. Nothing was erased. Look it over, then reset again if you still want to.",
+                "unavailable": "Nothing was erased: the server cannot reset a save yet."
             },
             "done": "This save slot was reset. Press Play to start a new adventure."
         }

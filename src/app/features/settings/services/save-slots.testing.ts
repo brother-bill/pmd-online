@@ -15,6 +15,8 @@ export function saveSlotsStub(
         block: SaveSlotSwitchBlock | null;
         resetBlock: SaveSlotResetBlock | null;
         accountBackup: boolean;
+        /** Signed in: a reset reaches the account's copy (`resetsAccountCopy`). */
+        account: boolean;
     }> = {},
 ): Partial<SaveSlotsService> {
     const pointer = signal<SaveSlotPointer>(overrides.pointer ?? { active: 1, started: [1] });
@@ -25,9 +27,10 @@ export function saveSlotsStub(
         switchBlock: () => block,
         resetBlock: () => (overrides.resetBlock === undefined ? block : overrides.resetBlock),
         hasAccountBackup: () => overrides.accountBackup ?? false,
+        resetsAccountCopy: () => overrides.account ?? false,
         started: (slot: SaveSlotId) => slot === 1 || pointer().started.includes(slot),
         refresh: () => undefined,
         switchTo: () => Promise.resolve(false),
-        resetActive: () => Promise.resolve(false),
+        resetActive: () => Promise.resolve('refused'),
     };
 }
