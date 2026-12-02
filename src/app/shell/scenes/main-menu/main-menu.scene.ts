@@ -28,6 +28,8 @@ import {
     pickMenuBackground,
 } from '../../../shared/config/title-registry';
 import { frontDoorSource } from '../../../core/boot/front-door-textures';
+import { UiSfxService } from '../../../core/services/ui-sfx/ui-sfx.service';
+import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -41,6 +43,7 @@ export class MainMenuScene extends BaseScene {
     private readonly homeArrival = inject(HomeArrivalService);
     private readonly graphicsNotice = inject(GraphicsNoticeService);
     private readonly gifts = inject(GiftService);
+    private readonly uiSfx = inject(UiSfxService);
 
     private readonly skipRecovery = inject(TutorialSkipService);
     private readonly recoveryDb = inject(DatabaseService);
@@ -153,11 +156,9 @@ export class MainMenuScene extends BaseScene {
 
     override onDestroy(): void {}
 
-    /** Play a UI sound only when its load actually succeeded. */
+    /** A UI blip, through the one guard (never throws, loads a missing key late). */
     private playSfx(key: string): void {
-        if (this.cache.audio.exists(key)) {
-            this.sound.play(key, { volume: 0.33 });
-        }
+        this.uiSfx.play(key, { volume: UI_SFX_VOLUME.menuNav }, this);
     }
 
     private async changeScene(): Promise<void> {

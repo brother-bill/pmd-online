@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
-import { SceneService } from '../scene/scene.service';
+import { UiSfxService } from '../ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 
 /**
@@ -14,7 +14,7 @@ import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
  */
 @Injectable({ providedIn: 'root' })
 export class MenuControllerService {
-    private readonly sceneService = inject(SceneService);
+    private readonly uiSfx = inject(UiSfxService);
 
     /** Stack of nested menus (with the cursor position to restore on back). */
     private menuStack: { options: MenuOption[]; index: number }[] = [];
@@ -75,6 +75,6 @@ export class MenuControllerService {
         const current = this.selectedIndexState();
         const next = (current + direction + options.length) % options.length;
         this.selectedIndexState.set(next);
-        this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+        this.uiSfx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
     }
 }

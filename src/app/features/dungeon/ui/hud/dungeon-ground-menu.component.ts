@@ -60,7 +60,7 @@ import { canLearnMove, canLinkAt, linkBoxRequiredAt } from '../../lib/progressio
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
@@ -452,7 +452,7 @@ export class DungeonGroundMenuComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly sceneService = inject(SceneService);
+    private readonly uiSfx = inject(UiSfxService);
     private readonly dialogService = inject(DialogService);
     /**
      * Enter/Space on a page whose cursor this menu keeps (not the list
@@ -2265,23 +2265,7 @@ export class DungeonGroundMenuComponent {
     }
 
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {
-        try {
-            const scene = this.sceneService.getCurrentScene();
-            if (!scene?.sound) return;
-            switch (type) {
-                case 'menuSelect':
-                    scene.sound.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
-                    break;
-                case 'menuConfirm':
-                    scene.sound.play('menuConfirm', { volume: UI_SFX_VOLUME.menuNav });
-                    break;
-                case 'menuCancel':
-                    scene.sound.play('menuCancel', { volume: UI_SFX_VOLUME.menuNav });
-                    break;
-            }
-        } catch {
-            // Sound not loaded — ignore
-        }
+        this.uiSfx.play(type, { volume: UI_SFX_VOLUME.menuNav });
     }
 }
 

@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
 /**
  * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
@@ -65,6 +65,18 @@ import type { Page } from '@playwright/test';
  * every panel is authored for, and it is wider AND taller in design px than
  * the 360x780 phone's 1000x562, which makes every assertion strictly easier.
  * The desktop quiz below answers through these same options at 1280x720.
+ *
+ * ## A press before the blip has loaded (PMD-ONLINE-11)
+ *
+ * `Audio key "menuClick" not found in cache`, 2 events on the public build
+ * of 2026-12-01. The quiz played its answer blip with a raw `sound.play`,
+ * which throws on a key the cache lacks, AFTER saving the answer and BEFORE
+ * showing the next question, so a player whose boot gave up on the file
+ * (a slow or failing link) could not get past the first question. The
+ * second test boots with `Confirm.ogg` refused, which is how the boot gives
+ * up on it, then holds the late load's request unanswered while Play and an
+ * answer are pressed: both must do their job and nothing may be reported.
+ * The held request is then let through and the quiz still advances.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -244,6 +256,8 @@ async function expectDockFitsEverywhere(page: Page): Promise<void> {
 }
 
 test.describe('personality quiz through the real scenes', () => {
+    test.describe.configure({ mode: 'serial' });
+
     test('fresh profile takes the quiz, gets a starter, and never sees it again', { tag: '@smoke' }, async ({
         game,
     }) => {
@@ -389,5 +403,73 @@ test.describe('personality quiz through the real scenes', () => {
             );
             await expect(page.locator('app-personality-quiz-overlay')).toHaveCount(0);
         });
+    });
+    test('a press before the menu blip has loaded still works, and reports nothing', async ({ game }) => {
+        await game.skipWithoutAssets();
+        const page = game.page;
+        const isConfirmBlip = (url: URL) => url.pathname.endsWith('/sound/menu/Confirm.ogg');
+        // 'refuse' while the save's boot runs, so the preloader gives up on
+        // menuConfirm and menuClick; 'hold' once on the menu, so the late
+        // load hangs the way a stalled link does; 'pass' for the closing boot.
+        let mode: 'refuse' | 'hold' | 'pass' = 'refuse';
+        const held: Route[] = [];
+        const onBlip = (route: Route) => {
+            if (mode === 'refuse') return route.abort('failed');
+            if (mode === 'hold') return void held.push(route);
+            return route.fallback();
+        };
+        const reports: string[] = [];
+        const onConsole = (message: { type(): string; text(): string }) => {
+            if (message.type() === 'error' && message.text().includes('[crash-report]')) reports.push(message.text());
+        };
+        const onPageError = (error: Error) => reports.push(`pageerror: ${error.message}`);
+        await page.route(isConfirmBlip, onBlip);
+        try {
+            await game.freshSave(async page => {
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(false);
+                // The body starts before the boot is done. The menu is up once
+                // the preloader has given up on the refused file (its retries
+                // are 1 + 3 + 9 s); holding any earlier would hold THOSE.
+                const play = page.getByRole('option', { name: /^play$/i });
+                await expect(play).toBeVisible({ timeout: 45_000 });
+                mode = 'hold';
+                page.on('console', onConsole);
+                page.on('pageerror', onPageError);
+
+                // Play: the main menu's blip is missing, and the press still routes.
+                await play.click();
+                await page.waitForFunction(
+                    () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+                    { timeout: 30_000 },
+                );
+                // The blip's late load is out, and the link is sitting on it.
+                await expect.poll(() => held.length, { message: 'no late load of Confirm.ogg' }).toBeGreaterThan(0);
+
+                // An answer while it is held: the quiz shows its next question.
+                const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
+                const answer = page.locator('app-personality-quiz-overlay button').first();
+                const first = await question.textContent();
+                await answer.click();
+                await expect(question, 'the quiz did not advance past a press with no blip').not.toHaveText(first ?? '');
+                expect(held, 'one late load per blip, not one per press').toHaveLength(1);
+
+                // The link comes back: the file arrives and the quiz goes on.
+                mode = 'pass';
+                const arrived = page.waitForResponse(response => isConfirmBlip(new URL(response.url())));
+                for (const route of held.splice(0)) await route.fallback();
+                expect((await arrived).ok()).toBe(true);
+                const second = await question.textContent();
+                await answer.click();
+                await expect(question).not.toHaveText(second ?? '');
+
+                expect(reports, reports.join('\n')).toEqual([]);
+            });
+        } finally {
+            page.off('console', onConsole);
+            page.off('pageerror', onPageError);
+            mode = 'pass';
+            for (const route of held.splice(0)) await route.fallback().catch(() => undefined);
+            await page.unroute(isConfirmBlip, onBlip);
+        }
     });
 });
