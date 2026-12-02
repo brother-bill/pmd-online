@@ -116,11 +116,13 @@ export const SLOT_ANCHOR: Readonly<Record<AccessorySlot, AccessoryAnchor>> = { h
 /** Eight facings from the right-hand side's x (left mirrored, straight on and away 0) and one y. */
 function mirroredSeats(y: number, right: Partial<Record<'down-right' | 'right' | 'up-right', number>>): Readonly<Record<Direction8, SnapPoint>> {
     const at = (x: number) => ({ x, y });
+    // `0 - x`, not `-x`: a seat of 0 mirrors to 0, never -0.
+    const mirror = (x: number | undefined) => at(0 - (x ?? 0));
     return {
         down: at(0), up: at(0),
-        'down-right': at(right['down-right'] ?? 0), 'down-left': at(-(right['down-right'] ?? 0)),
-        right: at(right.right ?? 0), left: at(-(right.right ?? 0)),
-        'up-right': at(right['up-right'] ?? 0), 'up-left': at(-(right['up-right'] ?? 0)),
+        'down-right': at(right['down-right'] ?? 0), 'down-left': mirror(right['down-right']),
+        right: at(right.right ?? 0), left: mirror(right.right),
+        'up-right': at(right['up-right'] ?? 0), 'up-left': mirror(right['up-right']),
     };
 }
 

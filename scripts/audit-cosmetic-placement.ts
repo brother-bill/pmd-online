@@ -156,7 +156,7 @@ async function framesOf(cache: AssetCache, body: BodyRef): Promise<{ frames: Aud
             cache.json<OffsetData>(`${root}/${files.offset_data}`),
         ]);
         if (!image || !atlas || !Array.isArray(data)) continue;
-        let png: InstanceType<typeof PNG>;
+        let png: { width: number; data: Buffer };
         try {
             png = PNG.sync.read(image);
         } catch (err) {
