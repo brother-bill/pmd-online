@@ -117,7 +117,7 @@ describe('save-owner', () => {
     it('is per save slot, like the save it describes', () => {
         writeSaveOwner(7);
         writeParkedSave(PARKED);
-        writeSaveSlotPointer({ active: 2, unlocked: true, devUnlocked: false, started: [1, 2] });
+        writeSaveSlotPointer({ active: 2, started: [1, 2] });
         expect(readSaveOwner(), 'slot 2 is its own save').toBeNull();
         expect(readParkedSave(7)).toBeNull();
         writeSaveOwner(8);

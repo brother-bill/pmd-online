@@ -973,6 +973,13 @@ export const BALANCE = {
         /** What a difficulty-1 rescue pays when it is not a seed: the next rung of the ladder. */
         rescueStandInItem: 'max_elixir',
     },
+    /**
+     * How long an SOS stays on the board before api-time expires it
+     * (`RESCUE_JOB_LIFETIME_MS`, 48 hours). The server does not send the
+     * deadline yet, so this mirror is for SHOWING time left only: the
+     * server's expiry is what settles the run (`resolveRescueStatus`).
+     */
+    rescueJobLifetimeMs: 48 * 60 * 60 * 1000,
     /** Regular-floor level range above the dungeon's recommended level. */
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */
@@ -1428,6 +1435,14 @@ export const BALANCE = {
          */
         gatePromptDelayMs: 350,
         /**
+         * How long each of the boot gate's `play()` attempts (the film, or
+         * the title loop) gets to start before the gate goes on without it
+         * (iPhone audit F6). A stalled stream can leave `play()` pending for
+         * good; both files are already warmed by then (`canplay`, or
+         * `bgmReadyCapMs`), so a start that misses this is not coming.
+         */
+        playStartCapMs: 5000,
+        /**
          * The front door's prompt (`front-door-prompt.ts`): one slow pulse,
          * steady at full alpha under reduced motion. It used to blink down
          * to 0.25 every 800ms, which over the boot's night blue is 2.2:1
@@ -1512,8 +1527,8 @@ export const BALANCE = {
 
     /**
      * The player counter (#3524): the heartbeat that says "I am playing",
-     * the "1,234 rescue teams · 37 players online" counts on the title and
-     * in the Zosma row, and the square's "37 online" badge
+     * the "1,234 rescue teams · 37 playing now" counts on the title and
+     * in the Zosma row, and the square's "37 playing now" badge
      * (`PresenceHeartbeatService`, `PopulationService`).
      */
     presence: {
@@ -1526,7 +1541,7 @@ export const BALANCE = {
         /** An online count below this is left out of the counts and the square's badge. */
         liveCountShownFrom: 3,
         /**
-         * The square's "37 online" badge (owner 2026-11-03): up this long
+         * The square's "37 playing now" badge (owner 2026-11-03): up this long
          * once the square is seen, then a fade (none under reduced motion).
          */
         hubOnlineBadge: { shownMs: 5_000, fadeMs: 800 },
@@ -6458,6 +6473,12 @@ export const BALANCE = {
         audioPrepareTimeoutMs: 8_000,
         /** Bound on an element reporting metadata before a seek is attempted. */
         audioMetadataTimeoutMs: 8_000,
+        /**
+         * Bound on the `play()` after that seek starting (iPhone audit F7): a
+         * stalled stream can leave it pending for good. Past it the start is
+         * `failed` and the element is paused, so the run goes on without sound.
+         */
+        audioPlayTimeoutMs: 8_000,
         /** Audio within this much of the shared timeline is left alone. */
         driftDeadbandMs: 30,
         /** Playback-rate nudge per ms of drift outside the deadband. */

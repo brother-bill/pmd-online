@@ -12,18 +12,19 @@ import type { PmdRunState } from '../../../../../core/services/database/database
 
 const state = { id: 'run', dungeonId: 'tiny-woods', floorNumber: 2, belly: 80,
     status: 'awaiting-rescue', rescueJobId: 42 } as PmdRunState;
-const translate = (key: string, params?: { name?: string; time?: string }) =>
+const translate = (key: string, params?: { name?: string; time?: string; item?: string }) =>
     key === 'story.rescue.claimed-by' ? `Claimed by ${params?.name}` :
-        key === 'story.rescue.time-left' ? `${params?.time} left` : key;
+        key === 'story.rescue.time-left' ? `${params?.time} left` :
+            params?.item ? `${key}(${params.item})` : params?.time ? `${key}(${params.time})` : params?.name ? `${key}(${params.name})` : key;
 
 describe('live expedition rescue summary', () => {
-    function render(job: ExpeditionRow['rescueJob']) {
+    function render(job: ExpeditionRow['rescueJob'], row: Partial<ExpeditionRow> = {}) {
         const closed = new Subject<void>();
         const close = vi.fn();
         const confirm = vi.fn().mockResolvedValue(true);
         const cancel = vi.fn().mockResolvedValue(null);
         TestBed.configureTestingModule({ imports: [ExpeditionBoardDialogComponent], providers: [
-            { provide: DIALOG_DATA, useValue: { rows: [{ state, rescueStatus: 'waiting', rescueJob: job }] } },
+            { provide: DIALOG_DATA, useValue: { rows: [{ state, rescueStatus: 'waiting', rescueJob: job, ...row }] } },
             { provide: DialogRef, useValue: { close, closed } },
             { provide: DialogService, useValue: { confirm } },
             { provide: RescueService, useValue: { cancel } },
@@ -75,6 +76,39 @@ describe('live expedition rescue summary', () => {
         h.el.querySelector<HTMLButtonElement>('.actions button:not(.resume)')!.click();
         await h.fixture.whenStable();
         expect(h.close).toHaveBeenCalledExactlyOnceWith({ action: 'abandon', state });
+        h.fixture.destroy();
+    });
+    // Owner 2026-12-02: the open SOS says what it offers and how long it has.
+    it('shows the offer and the time the SOS has left on the board', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-02T00:00:00Z'));
+        const h = render({ status: 'open', claimedByName: null, claimExpiresAt: null, createdAt: '2026-12-01T00:00:00Z' },
+            { state: { ...state, rescueRewardItem: 'joy_seed' } });
+        expect(h.el.textContent).toContain('story.expeditions.offer(Joy Seed)');
+        expect(h.el.textContent).toContain('story.expeditions.sos-left(24h 0m)');
+        h.fixture.destroy();
+    });
+    it('names the rescuer and the offer that went to them, and Give up says to accept instead', async () => {
+        const h = render({ status: 'rescued', claimedByName: 'Badge', claimExpiresAt: null },
+            { rescueStatus: 'rescued', state: { ...state, rescueRewardItem: 'joy_seed' } });
+        expect(h.el.textContent).toContain('story.expeditions.rescued-by(Badge)');
+        expect(h.el.textContent).toContain('story.expeditions.offer-given(Joy Seed)');
+        h.el.querySelector<HTMLButtonElement>('.actions button:not(.resume)')!.click();
+        await h.fixture.whenStable();
+        h.fixture.detectChanges();
+        expect(h.cancel).not.toHaveBeenCalled();
+        expect(h.close).not.toHaveBeenCalled();
+        expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.expeditions.already-rescued');
+        h.fixture.destroy();
+    });
+    it('says a withdrawal that found the SOS already rescued, not "try again"', async () => {
+        const h = render({ status: 'open', claimedByName: null });
+        h.cancel.mockResolvedValue({ status: 'rescued' });
+        h.el.querySelector<HTMLButtonElement>('.actions button:not(.resume)')!.click();
+        await h.fixture.whenStable();
+        h.fixture.detectChanges();
+        expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.expeditions.already-rescued');
+        expect(h.close).not.toHaveBeenCalled();
         h.fixture.destroy();
     });
 });
@@ -143,4 +177,5 @@ describe('expedition withdrawal uses the real confirmation keyboard and focus li
             date.mockRestore();
         }
     });
+
 });

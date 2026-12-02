@@ -200,6 +200,16 @@ describe('WorldRosterDialogComponent', () => {
         expect(rowOf('Calm Squirtle').querySelector('.invite-status')).toBeNull();
     });
 
+    it('says, when it lists only you, who shows up here and how to play with a friend (owner 2026-12-02)', async () => {
+        const { fixture, root, session } = await setup();
+        expect(root.querySelector('.only-you')).toBeNull();
+        session.worldRoster.set([{ id: 'me', alias: 'Quiet Eevee #0001', room: 'hub', pt: TAG }]);
+        session.peers.set([]);
+        fixture.detectChanges();
+        expect(root.querySelectorAll('li.row')).toHaveLength(1);
+        expect(root.querySelector('.only-you')?.textContent?.trim()).toBe('story.zosma.roster.only-you');
+    });
+
     it('says how to see anyone when not in a world', async () => {
         const { fixture, root, session } = await setup();
         session.inWorld.set(false);

@@ -16,7 +16,7 @@
   },
   "src/app/core/services/music/music.service.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/features/colosseum/scenes/colosseum.scene.ts": {

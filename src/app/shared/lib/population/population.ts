@@ -11,10 +11,15 @@ import { BALANCE } from '../../config/balance.config';
  * - `rescueTeams` (`totalTrainers`): accounts with a cloud save, plus
  *   installs that saved and never signed in (`/api/pmd/installs`).
  * - `online`: tabs that sent a heartbeat in the last 90 s, or null when
- *   api-time could not count them.
+ *   api-time could not count them. That is everyone with the game open past
+ *   the title, solo players included, so a player reads it as "37 playing
+ *   now", never "online" (owner 2026-12-02: players expected to SEE the
+ *   people "online", and every multiplayer room is opt-in). Each count line
+ *   comes with a hint on how to meet anyone (`POPULATION_KEYS.badgeHint`,
+ *   `soloHint`).
  *
  * `inTown` (seats held in Zosma) is not read: the Zosma row, where these
- * counts are shown, already says "23 online · of 50" for the world itself.
+ * counts are shown, already says "In Zosma: 23 of 50" for the world itself.
  */
 export interface Population {
     rescueTeams: number;
@@ -37,9 +42,12 @@ export function parsePopulation(body: unknown): Population | null {
 export const POPULATION_KEYS = {
     rescueTeamsOne: 'population.rescueTeams.one',
     rescueTeamsOther: 'population.rescueTeams.other',
-    playersOnlineOne: 'population.playersOnline.one',
-    playersOnlineOther: 'population.playersOnline.other',
-    online: 'population.online',
+    playingNowOne: 'population.playingNow.one',
+    playingNowOther: 'population.playingNow.other',
+    /** Under the square's badge: "Each in their own town. Talk to Chimecho to team up." */
+    badgeHint: 'population.badgeHint',
+    /** Under the Zosma row's counts: invite a friend to a party, or join Zosma. */
+    soloHint: 'population.soloHint',
 } as const;
 
 /** Between the parts, as the title's legal line has it. */
@@ -75,11 +83,11 @@ function shownOnline(population: Population | null): number | null {
 }
 
 /**
- * The two stats, each its own phrase: "1,234 rescue teams" and "37 players
- * online". The Zosma row shows them as two items; the title joins them.
+ * The two stats, each its own phrase: "1,234 rescue teams" and "37 playing
+ * now". The Zosma row shows them as two items; the title joins them.
  *
  * A live count under `BALANCE.presence.liveCountShownFrom` is left out: "1
- * player online" mostly tells a player they are alone, and a count that
+ * playing now" mostly tells a player they are alone, and a count that
  * small is close to naming who is on. A count api-time could not take
  * (null) is left out the same way. Empty when there is nothing to show.
  */
@@ -90,21 +98,21 @@ export function populationStats(population: Population | null, t: Translate, lan
     ];
     const online = shownOnline(population);
     if (online !== null) {
-        stats.push(counted(online, POPULATION_KEYS.playersOnlineOne, POPULATION_KEYS.playersOnlineOther, t, lang));
+        stats.push(counted(online, POPULATION_KEYS.playingNowOne, POPULATION_KEYS.playingNowOther, t, lang));
     }
     return stats;
 }
 
 /**
- * "37 online", the square's arrival badge (`HubOnlineBadgeComponent`): the
- * live count alone, under the same floor. Empty when it is not shown.
+ * "37 playing now", the square's arrival badge (`HubOnlineBadgeComponent`):
+ * the live count alone, under the same floor. Empty when it is not shown.
  */
 export function onlineBadgeText(population: Population | null, t: Translate, lang: string): string {
     const online = shownOnline(population);
-    return online === null ? '' : t(POPULATION_KEYS.online, { count: formatCount(online, lang) });
+    return online === null ? '' : counted(online, POPULATION_KEYS.playingNowOne, POPULATION_KEYS.playingNowOther, t, lang);
 }
 
-/** "1,234 rescue teams · 37 players online", on one line (the title's footer). */
+/** "1,234 rescue teams · 37 playing now", on one line (the title's footer). */
 export function populationLine(population: Population | null, t: Translate, lang: string): string {
     return populationStats(population, t, lang).join(POPULATION_SEPARATOR);
 }

@@ -18,24 +18,26 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PopulationService } from '../../../../multiplayer/services/population.service';
-import { populationStats } from '../../../../../shared/lib/population/population';
+import { POPULATION_KEYS, populationStats } from '../../../../../shared/lib/population/population';
 import { NgTemplateOutlet } from '@angular/common';
 import { worldCountTone, zosmaRowView, type WorldCountTone, type ZosmaRowView } from './zosma-row-view';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
-/** One world's head count as the row draws it: "23 online · of 50", or "50 online · Full". */
+/** One world's head count as the row draws it: "In Zosma: 23 of 50", or "In Zosma: 50 of 50, full". */
 interface WorldCount {
+    /** "In Zosma:", the world the count is of. */
+    where: string;
     number: string;
     tone: WorldCountTone;
-    /** "of 50", or "Full" at the cap. */
+    /** "of 50", or "of 50, full" at the cap. */
     cap: string;
-    /** "23 players online, 50 at most": what a screen reader hears in place of the visible parts. */
+    /** "23 players in Zosma, 50 at most": what a screen reader hears in place of the visible parts. */
     label: string;
 }
 
 /**
- * The Zosma row (doc 50 §7.3, §12): "Zosma (shared online town)", then
- * "23 online · of 50" with Join or Leave, and a face for every refusal — sign in, full (plus the next world's row), update,
+ * The Zosma row (doc 50 §7.3, §12): "Zosma (the shared town where players
+ * meet)", then "In Zosma: 23 of 50" with Join or Leave, and a face for every refusal — sign in, full (plus the next world's row), update,
  * unavailable — or nothing at all when no world is configured or the beta
  * gate is shut.
  *
@@ -47,18 +49,25 @@ interface WorldCount {
  * roster embeds this row and the two must not import each other.
  *
  * Under the status line, the game's own counts (owner 2026-11-03): "1,234
- * rescue teams" and "37 players online", two stats from `PopulationService`
+ * rescue teams" and "37 playing now", two stats from `PopulationService`
  * (`populationStats`, which leaves the live count out under its floor). They
  * used to stand in the square's corner, where players could not tell what
- * they counted; here they sit beside the world they invite you into.
+ * they counted; here they sit beside the world they invite you into. Outside
+ * a world one line follows them (`POPULATION_KEYS.soloHint`): the game is
+ * solo until you team up, by a party or by joining Zosma.
+ *
+ * Two counts, so neither says "online" (owner 2026-12-02: "7 online" beside
+ * a Zosma of two sent players looking for the other five). The game's count
+ * is everyone with the game open, "playing now"; the world's is the people
+ * in that world, and names it.
  *
  * The head count is never a bare fraction (owner playtest 2026-11-22: "0/50"
- * read as nothing a player could name). It says "online" after the number,
- * the number in the info accent (muted at 0, the warn color and "Full" at
- * the cap), the cap in a quieter "of 50", and a screen reader hears one
- * phrase for it instead ("23 players online, 50 at most"). The head line's
- * short gloss, "(shared online town)", replaced the "What is Zosma?"
- * disclosure the same day, at the owner's call.
+ * read as nothing a player could name). It names the world first, "In
+ * Zosma:", the number in the info accent (muted at 0, the warn color and
+ * "of 50, full" at the cap), the cap in a quieter "of 50", and a screen
+ * reader hears one phrase for it instead ("23 players in Zosma, 50 at
+ * most"). The head line's short gloss replaced the "What is Zosma?"
+ * disclosure on 2026-11-22, at the owner's call.
  *
  * Every control is a native button inside the dialog frame, so keyboard,
  * pad (the dialog service drives focus) and touch all reach it. The status
@@ -81,11 +90,11 @@ interface WorldCount {
                 @switch (v.kind) {
                 @case ('join') {
                 @if (v.population !== null) {
-                <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity) }" />
+                <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity, v.name) }" />
                 }
                 }
                 @case ('in') {
-                <span class="you-are-in">{{ t('story.zosma.row.you-are-in') }}</span>&ngsp;<span class="sep" aria-hidden="true">·</span>&ngsp;<ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity) }" />
+                <span class="you-are-in">{{ t('story.zosma.row.you-are-in') }}</span>&ngsp;<span class="sep" aria-hidden="true">·</span>&ngsp;<ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity, v.name) }" />
                 }
                 @default {
                 {{ statusText(v) }}
@@ -98,6 +107,9 @@ interface WorldCount {
                 <li class="stat">{{ stat }}</li>
                 }
             </ul>
+            @if (v.kind !== 'in') {
+            <p class="solo-hint">{{ t(soloHintKey) }}</p>
+            }
             }
             <div class="actions">
                 @switch (v.kind) {
@@ -109,7 +121,7 @@ interface WorldCount {
                 @case ('in') {
                 @if (rosterButton()) {
                 <button type="button" libGameBtn variant="secondary" class="roster" (click)="rosterRequested.emit()">
-                    {{ t('story.zosma.row.roster') }}
+                    {{ t('story.zosma.row.roster', { world: v.name }) }}
                 </button>
                 }
                 <button type="button" libGameBtn variant="secondary" class="leave" (click)="leave()">
@@ -137,7 +149,7 @@ interface WorldCount {
             <!-- The next world's own row: the overflow a full Zosma opens (§4). -->
             <div class="next">
                 <p class="status">
-                    <span class="name">{{ next.name }}</span>&ngsp;<ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(next.population, next.capacity) }" />
+                    <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(next.population, next.capacity, next.name) }" />
                 </p>
                 <button type="button" libGameBtn variant="secondary" class="join" (click)="join(next.id)">
                     {{ t('story.zosma.row.join-world', { world: next.name }) }}
@@ -150,9 +162,7 @@ interface WorldCount {
         <ng-template #countTpl let-c>
             <span class="count" [class.empty]="c.tone === 'empty'" [class.full]="c.tone === 'full'">
                 <span class="shown" aria-hidden="true">
-                    <span class="number">{{ c.number }}</span>
-                    {{ t('story.zosma.row.online') }}
-                    <span class="sep">·</span>&ngsp;<span class="cap">{{ c.cap }}</span>
+                    <span class="where">{{ c.where }}</span>&ngsp;<span class="number">{{ c.number }}</span>&ngsp;<span class="cap">{{ c.cap }}</span>
                 </span>
                 <span class="sr-only">{{ c.label }}</span>
             </span>
@@ -179,7 +189,7 @@ interface WorldCount {
                 font-size: 12px;
             }
 
-            /* "Zosma (shared online town)": the name, then the gloss a step quieter. */
+            /* "Zosma (the shared town where players meet)": the name, then the gloss a step quieter. */
             .head {
                 display: flex;
                 flex-wrap: wrap;
@@ -194,8 +204,14 @@ interface WorldCount {
 
             .gloss,
             .sep,
-            .cap {
+            .cap,
+            .solo-hint {
                 color: rgba(255, 255, 255, 0.72);
+            }
+
+            .solo-hint {
+                margin: 0;
+                font-size: 12px;
             }
 
 
@@ -264,7 +280,7 @@ export class ZosmaRowComponent {
 
     /** The roster opens from here in Play Together; the roster's own copy of the row switches it off. */
     readonly rosterButton = input(true);
-    /** "Who's here": the host opens the world roster. */
+    /** "Who's in Zosma": the host opens the world roster. */
     readonly rosterRequested = output();
 
     private readonly configured = this.config.configured();
@@ -286,7 +302,10 @@ export class ZosmaRowComponent {
         }),
     );
 
-    /** "1,234 rescue teams", "37 players online": empty until a count has come back. */
+    /** The line under the counts outside a world: how to meet anyone at all. */
+    protected readonly soloHintKey = POPULATION_KEYS.soloHint;
+
+    /** "1,234 rescue teams", "37 playing now": empty until a count has come back. */
     protected readonly stats = computed(() =>
         populationStats(this.population.population(), (key, params) => this.t(key, params), document.documentElement.lang),
     );
@@ -311,22 +330,23 @@ export class ZosmaRowComponent {
         return String(this.trans.instant(key, params));
     }
 
-    /** "23 online · of 50" and its spoken phrase, in the page's language. */
-    protected count(population: number, capacity: number): WorldCount {
+    /** "In Zosma: 23 of 50" and its spoken phrase, in the page's language. */
+    protected count(population: number, capacity: number, world: string): WorldCount {
         const lang = document.documentElement.lang || 'en-US';
         const tone = worldCountTone(population, capacity);
-        const params = { count: formatNumber(population, lang), capacity: formatNumber(capacity, lang) };
+        const params = { count: formatNumber(population, lang), capacity: formatNumber(capacity, lang), world };
         const label =
             tone === 'full'
-                ? this.t('story.zosma.row.online-aria-full', params)
+                ? this.t('story.zosma.row.count-aria-full', params)
                 : this.t(
-                      isOne(population, lang) ? 'story.zosma.row.online-aria.one' : 'story.zosma.row.online-aria.other',
+                      isOne(population, lang) ? 'story.zosma.row.count-aria.one' : 'story.zosma.row.count-aria.other',
                       params,
                   );
         return {
+            where: this.t('story.zosma.row.in-world', params),
             number: params.count,
             tone,
-            cap: tone === 'full' ? this.t('story.zosma.row.full-tag') : this.t('story.zosma.row.capacity', params),
+            cap: tone === 'full' ? this.t('story.zosma.row.full-tag', params) : this.t('story.zosma.row.capacity', params),
             label,
         };
     }

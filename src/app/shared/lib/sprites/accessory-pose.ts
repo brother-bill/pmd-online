@@ -81,8 +81,11 @@ export function accessoryFrame(name: string | number): AccessoryFrame | null {
     return { animation: match[1], direction, directionIndex, index: Number(match[3]) };
 }
 
-/** Multiple coloured pixels are one marker cluster; use its centroid. */
-function anchorPoint(frame: OffsetFrame | undefined, anchor: AccessoryAnchor): SnapPoint | null {
+/**
+ * Multiple coloured pixels are one marker cluster; use its centroid. Exported
+ * for Dev tools' cosmetics preview, which draws the dot a piece rides.
+ */
+export function anchorPoint(frame: OffsetFrame | undefined, anchor: AccessoryAnchor): SnapPoint | null {
     const points = frame?.[ANCHOR_COLOR[anchor]];
     if (!points?.length) return null;
     let x = 0;
