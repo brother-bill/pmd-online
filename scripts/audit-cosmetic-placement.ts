@@ -348,7 +348,7 @@ const rgb = (hex: string) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(
 interface SheetCell { frame: AuditFrame; offsets: Map<string, OffsetData>; fit: CosmeticBodyFit; placer: Placer; ids: readonly string[] }
 
 /** Rows of cells drawn at `scale`, each centered on its head dot; a gutter between `split` columns. */
-export function contactSheet(rows: readonly (readonly (SheetCell | null)[])[], opts: { scale?: number; cell?: number; split?: number } = {}): Buffer {
+export function contactSheet(rows: readonly (readonly (SheetCell | null)[])[], opts: { scale?: number; cell?: number; split?: number; anchorY?: number } = {}): Buffer {
     const scale = opts.scale ?? 3;
     const size = opts.cell ?? 44;
     const gutter = 4;
@@ -372,7 +372,8 @@ export function contactSheet(rows: readonly (readonly (SheetCell | null)[])[], o
         const { frame } = cell;
         const head = frame.dots?.black?.[0] ?? { x: frame.width / 2, y: frame.height / 2 };
         const ox = Math.round(size / 2 - head.x);
-        const oy = Math.round(size * 0.55 - head.y);
+        // The head dot this far down the cell: a giant's hat goes a long way up.
+        const oy = Math.round(size * (opts.anchorY ?? 0.55) - head.y);
         const dot = (fx: number, fy: number, color: readonly number[], a = 255) => {
             const cx = ox + fx;
             const cy = oy + fy;
@@ -585,7 +586,8 @@ function writeSheets(results: readonly BodyResult[], dir: string): void {
     // The twenty worst: each case's body in its facing, before | after, with the piece of that slot.
     const seen = new Set<string>();
     const top = worst(results, 200).filter(c => {
-        const id = `${c.key}|${c.facing}`;
+        // One case per species: its forms and facings miss alike, and twenty rows of Zygarde review nothing.
+        const id = c.key.split(':')[0];
         if (seen.has(id)) return false;
         seen.add(id);
         return true;
@@ -596,7 +598,7 @@ function writeSheets(results: readonly BodyResult[], dir: string): void {
     });
     // Two columns of ten, before | after each.
     const paired = rows.slice(0, 10).map((row, i) => [...row, ...(rows[i + 10] ?? [null, null])]);
-    writeFileSync(join(dir, 'worst-20.png'), contactSheet(paired, { scale: 3, cell: 56, split: 2 }));
+    writeFileSync(join(dir, 'worst-20.png'), contactSheet(paired, { scale: 2, cell: 96, split: 2, anchorY: 0.7 }));
     writeFileSync(join(dir, 'worst-20.txt'), top.map((c, i) => `${i < 10 ? `left ${i + 1}` : `right ${i - 9}`}: ${c.name} (${c.key}) ${FACING(c.facing)} — ${c.slot} ${fmt(c.before)} → ${fmt(c.after)}`).join('\n') + '\n');
     // Every starter, all eight facings: before above after.
     const byName = new Map(results.filter(r => !r.body.key.includes(':')).map(r => [r.body.name, r.body.key]));
