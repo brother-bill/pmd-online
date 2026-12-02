@@ -59,6 +59,9 @@ describe('isIndexedDbError', () => {
         expect(isIndexedDbError(abortedRequest())).toBe(true);
         expect(isIndexedDbError(deletedByUser())).toBe(true);
         expect(isIndexedDbError({ parameters: { error: Object.assign(new Error('x'), { name: 'InvalidStateError' }) } })).toBe(true);
+        // Dexie's BulkError: a bulkPut whose transaction the clear aborted.
+        expect(isIndexedDbError({ name: 'BulkError', failures: [abortedRequest()] })).toBe(true);
+        expect(isIndexedDbError({ name: 'BulkError', failures: [Object.assign(new Error('x'), { name: 'ConstraintError' })] })).toBe(false);
         expect(isIndexedDbError(new TypeError('x is undefined'))).toBe(false);
         expect(isIndexedDbError(new Error('AbortError'))).toBe(false);
     });

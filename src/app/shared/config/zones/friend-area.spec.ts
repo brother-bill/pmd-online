@@ -41,13 +41,13 @@ describe('friendAreaFor', () => {
         Froakie: 'turtleshell-pond',
     };
 
-    it('pins a home for every current partner and all 16 quiz starter lines', () => {
+    it('pins a home for every current partner and all 19 quiz starters, both columns', () => {
         expect(Object.keys(partners)).toEqual(PARTNER_CANDIDATES);
         for (const [species, zone] of Object.entries(partners)) {
             expect(friendAreaFor(species), species).toBe(zone);
         }
-        const starters = new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[0]));
-        expect(starters.size).toBe(16);
+        const starters = new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat());
+        expect(starters.size).toBe(19);
         for (const species of starters) {
             expect(friendAreaFor(species), species).toBe(partners[species as keyof typeof partners]);
         }

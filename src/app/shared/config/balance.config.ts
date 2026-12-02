@@ -534,6 +534,16 @@ export const BALANCE = {
      */
     partyRejoinTtlMs: 30 * 60 * 1000,
     partyRejoinWindowMs: 45_000,
+    /**
+     * A window that runs out while a pairing is still PROGRESSING (an offer
+     * sent and not yet expired, an answer received, ICE checking) is not
+     * closed: it is extended by `partyRejoinExtendMs` at a time, up to
+     * `partyRejoinWindowCapMs` from its start (`PartyRejoinService`,
+     * 2026-12-02: answers that took 40 s in signaling, and a 45 s window
+     * that left each pairing just before it finished).
+     */
+    partyRejoinExtendMs: 15_000,
+    partyRejoinWindowCapMs: 90_000,
     partyWhereaboutsWaitMs: 6_000,
     partyWhereaboutsRetryMs: 1_500,
     /** Entry negotiation window for every connected member's mission manifest. */
@@ -681,6 +691,49 @@ export const BALANCE = {
     mpDiagnosticAttemptExportCap: 4,
     mpConnectivityBreadcrumbCap: 64,
     /**
+     * Heartbeat folding in the event log (owner 2026-12-02, ticket 5337's
+     * reports dropped 2,297 and 5,622 entries): consecutive `presence`,
+     * `rttProbe` and `rttReply` entries of one room, direction and peer
+     * become ONE line with a count and a span. A burst ends at a gap longer
+     * than `mpLogBurstGapMs` (a missed heartbeat shows as a break) or once
+     * it spans `mpLogBurstSpanMs`, so the timeline still shows when they ran.
+     */
+    mpLogBurstGapMs: 10_000,
+    mpLogBurstSpanMs: 60_000,
+    /**
+     * Party link health (owner 2026-12-02): the numbers the issue report and
+     * the copied connection report carry beyond the event log, and the one
+     * automatic "Party link degraded" report per kind per session
+     * (`LinkHealthMonitor`). No traffic of its own: every input is a ping,
+     * a send or an event the party already has.
+     *  - `rateWindowMs`: messages per second by kind, over this window.
+     *  - `pingWindowMs` / `pingMedianMs` / `pingMinSamples`: degraded when a
+     *    link's game ping median over the window is above the bound, the
+     *    link has been measured for the whole window, and the window holds
+     *    at least that many samples (a ping is every `partyPingProbeMs`).
+     *  - `bufferedBytes` / `bufferedForMs`: degraded when a data channel's
+     *    `bufferedAmount` stays above the bound that long. Trystero waits
+     *    on backpressure above its own 64 KiB low-water mark.
+     *  - `rejoinCount` / `rejoinWindowMs`: that many rejoins inside the window.
+     *  - `hashHintMs`: how long a state-hash mismatch keeps the Co-op hint up.
+     *  - `reportSampleRate`: the share of first trips that are sent (0..1);
+     *    a trip not sampled is not retried later in the session.
+     *  - `rejoinHistoryCap`: rejoin status changes a report keeps.
+     */
+    partyLinkHealth: {
+        rateWindowMs: 30_000,
+        pingWindowMs: 30_000,
+        pingMedianMs: 300,
+        pingMinSamples: 4,
+        bufferedBytes: 65_536,
+        bufferedForMs: 10_000,
+        rejoinCount: 3,
+        rejoinWindowMs: 300_000,
+        hashHintMs: 60_000,
+        reportSampleRate: 1.0,
+        rejoinHistoryCap: 16,
+    },
+    /**
      * A `join` attempt (never a `create`) that still has no peer this long
      * after it began, while at least one relay socket is open, is reported
      * as the `no-peer` failure: a wrong code, or a host that is gone, raises
@@ -704,6 +757,25 @@ export const BALANCE = {
      */
     partyIceGatherBackstopMs: 10_000,
     /**
+     * Between the cap and this, a description goes only with a COMPLETE set
+     * (a srflx, a UDP relay when TURN over UDP is configured, an IPv6 srflx
+     * when the device showed IPv6); from here any routable candidate will
+     * do, as it did at the cap before (`boundIceGathering`, 2026-12-02: a
+     * home pair rode TURN over TCP with a UDP relay a moment behind).
+     */
+    partyIceGatherExtendedCapMs: 5_000,
+    /**
+     * A party link that is still RELAYED this long after it connected gets
+     * one ICE restart, sent over the link itself, to look for a direct or a
+     * UDP route (`peer-link-upkeep.ts`). The working link carries the party
+     * throughout; a restart the far side does not answer inside
+     * `partyIceRestartTimeoutMs` is rolled back, and one that ends on the
+     * same route changes nothing. The timeout covers both sides gathering
+     * to the backstop, since a restart waits for gathering to end.
+     */
+    partyIceRestartAfterMs: 20_000,
+    partyIceRestartTimeoutMs: 25_000,
+    /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered
      * or not (and, for the floor host, how long migration took).
@@ -714,6 +786,22 @@ export const BALANCE = {
      * to the party. `partyPresenceStaleMs` is three of these missed.
      */
     partyPresenceIntervalMs: 3_000,
+    /**
+     * Presence is sent on change, the LATEST record at most once per this
+     * gap (`PresencePacer`): five a second while walking, nothing between
+     * heartbeats while standing still. The scenes push every 50-100 ms, and
+     * each push used to be a send into the one ordered, reliable channel an
+     * intent waits behind (launch-day reports 2026-12-02: a 44 ms ICE round
+     * trip, a 385 ms game ping, and presences landing eight at once).
+     */
+    partyPresenceMinGapMs: 200,
+    /**
+     * A peer whose data channel holds more than this unsent is skipped by
+     * presence (replaceable state; the next send carries it) instead of
+     * queueing more in front of the intents and snapshots that cannot be
+     * replaced. Trystero's own backpressure starts at 64 KiB.
+     */
+    partyPresenceBacklogBytes: 8 * 1024,
     /** Co-op voting deadline from the first arrival; solo choices have no deadline. */
     partyVoteTimeoutMs: 20_000,
     /** Ballot retries and host/deadline polling, until the host result arrives. */
@@ -1479,6 +1567,28 @@ export const BALANCE = {
      */
     uiSfxLateLoad: {
         attempts: 3,
+    },
+
+    /**
+     * Reopening the save after the browser closed it under the tab
+     * (`save-database-reopen.ts`, PMD-ONLINE-G: iOS does it to a background
+     * tab).
+     */
+    saveReopen: {
+        /**
+         * How long the tab waits, once visible, before opening the closed
+         * connections again. iOS closes every collection's connection in one
+         * burst (some twenty), and opening the first while the rest are still
+         * closing would only mean opening them twice.
+         */
+        settleMs: 250,
+        /**
+         * The bound on the whole reopen: opening the connections and reading
+         * every collection to check it. A healthy one is well under a second
+         * on a phone; past this the save is treated as closed and the Reload
+         * prompt goes up, rather than holding every write for good.
+         */
+        timeoutMs: 15_000,
     },
 
     bootWatch: {
@@ -6839,6 +6949,24 @@ export const GIFTS = {
  */
 export const FRIENDS = {
     requestTimeoutMs: 6_000,
+    /**
+     * The menu's pending-request badge (Escape menu → Friends, owner
+     * 2026-12-02). While a signed-in player stands in a town scene the two
+     * lists are re-read every `badgePollMs`, and again when the menu opens or
+     * the tab comes back into view, but never twice inside `badgeMinGapMs`:
+     * one GET pair every five minutes at most from the poll, and a menu
+     * opened and shut ten times in a minute asks twice, not ten times.
+     * A 429 still waits out its own Retry-After (`FriendsService.refresh`).
+     */
+    badgePollMs: 5 * 60_000,
+    badgeMinGapMs: 30_000,
+    /**
+     * A friend's home picked from the menu outside the camp walks home
+     * first, and the camp begins the visit once it is standing. A visit
+     * still owed after this long (the walk home failed, or went elsewhere)
+     * is dropped rather than sprung on a later, unrelated arrival.
+     */
+    menuVisitTtlMs: 30_000,
 } as const;
 
 /**

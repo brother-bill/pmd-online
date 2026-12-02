@@ -95,6 +95,8 @@ function plot() {
         roomScene: false,
         stagingGeneration: 0,
         visits: store,
+        // The Escape menu's Friends list: no visit owed here.
+        visitRequests: { setDoor: () => () => undefined, takeOwed: () => null },
         terrain: terrainFor('forest'),
         terrains: { load: vi.fn(async () => undefined), def: () => terrainFor('forest') },
         editor: {

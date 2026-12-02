@@ -9,7 +9,7 @@ import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-v
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
-import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
 import {
     FOREIGN_SUMMARY_WHERE,
@@ -74,7 +74,15 @@ export function workerFailureContext(failure: WorkerFailureReport): { tags: Reco
 }
 
 export interface ConnectivityBreadcrumb {
-    event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected' | 'paired' | 'link-drop';
+    event:
+        | 'attempt-start'
+        | 'attempt-end'
+        | 'socket-change'
+        | 'pairing-failed'
+        | 'peer-connected'
+        | 'paired'
+        | 'link-drop'
+        | 'floor-desync';
     attempt: number;
     /**
      * Enum and bucket facts for `paired` and `link-drop`, the party events
@@ -94,12 +102,17 @@ const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
     'peer-connected',
     'paired',
     'link-drop',
+    'floor-desync',
 ];
 
 /** The facts a connectivity breadcrumb may carry; anything else is dropped. */
 const CONNECTIVITY_FACT_KEYS: readonly string[] = [
     'ttfp', 'route', 'turn', 'intent', 'relay_gathered', 'local_types',
     'cause', 'recovered', 'recover_ms', 'was_host', 'migration_ms', 'peers',
+    'round', 'host_round',
+    // The party's random report tag (eight hex digits), so two players'
+    // reports of one party can be matched (`party-report-tag.ts`).
+    'party_tag',
 ];
 
 /** An enum or a bucket (`direct-nat`, `1-3s`, `>30s`, `host,srflx`), never free text. */
@@ -153,7 +166,8 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The save database closing under the tab (#3123): every write from then
  *    on fails the same way, and the player is already being asked to reload,
  *    so none is sent as an error; the first marks it closed and is reported
- *    once, as a degradation (`reportSaveClosed`).
+ *    once, as a degradation (`reportSaveClosed`). A close the tab reopened
+ *    from is reported once a page, as information (`reportSaveReopened`).
  *  - Party connectivity breadcrumbs, allow-listed so nothing but the event,
  *    the attempt number and a few enum facts is recorded
  *    (`connectivityBreadcrumb`). A pairing and a graceful link drop are
@@ -209,6 +223,7 @@ export function saveClosedTags(
     if (detail.at) tags['at'] = detail.at;
     if (detail.collection) tags['collection'] = detail.collection;
     if (detail.change) tags['change'] = detail.change;
+    if (detail.reopen) tags['reopen'] = detail.reopen;
     tags['build'] = tab.build;
     tags['visibility'] = tab.visibility;
     return tags;
@@ -262,13 +277,44 @@ export class CrashReportService extends SharedCrashReportService {
      * event (`DatabaseService`). The first marks the save closed, which stops
      * every write and puts the reload prompt up, and is reported once, as a
      * degradation; the rest change nothing.
+     *
+     * While the save is reopening after the browser closed it, a failed
+     * write or read is what that close looks like from the inside, so it
+     * goes to devtools only and does not end the reopen.
      */
     reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
+        if (via === 'write' && this.closedSave.state() === 'reopening') {
+            // A write the close failed is the reopen's to settle.
+            if (detail.change !== 'delete') {
+                console.warn('[crash-report] (save database reopening)', detail);
+                return;
+            }
+            // But a save deleted under the tab (site data cleared) has
+            // nothing left to reopen: closed for good now, reported as the
+            // browser's close that started the reopen, with what it was.
+            via = 'close';
+            detail = { ...detail, reopen: 'deleted' };
+        }
         if (!this.closedSave.markClosed()) return;
-        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, saveClosedTags(via, detail, {
+        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, this.saveClosedTags(via, detail));
+    }
+
+    /**
+     * The browser closed the save and the tab opened it again with every
+     * document as it was (`DatabaseService`, PMD-ONLINE-G). Sent once a page
+     * (the dedupe keys on `where`), as information: on an iPhone it is every
+     * app switch, and how often it works is the one thing worth counting.
+     */
+    reportSaveReopened(detail: SaveClosedDetail): void {
+        console.info('[save] reopened after the browser closed it', detail);
+        this.captureDegradation(SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message, this.saveClosedTags('close', detail), 'info');
+    }
+
+    private saveClosedTags(via: SaveClosedVia, detail: SaveClosedDetail): Record<string, string> {
+        return saveClosedTags(via, detail, {
             build: this.build.version(),
             visibility: typeof document === 'undefined' ? 'unknown' : document.visibilityState,
-        }));
+        });
     }
 
     protected override interceptDeduplicated(error: unknown, where: string): boolean {

@@ -108,6 +108,7 @@ import type {
     TableState,
 } from './seq-table';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { parseReportTag } from './party-report-tag';
 import { SCENE_PHASES, type FloorSceneState } from './scene-sync';
 
 /**
@@ -1679,7 +1680,9 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
         case 'stateHash': {
             const hash = int(raw['hash'], 0, 0xffffffff);
             if (hash === null) return null;
-            return { kind: 'stateHash', hash };
+            const round = raw['round'] === undefined ? undefined : int(raw['round'], 0, 0xffffffff);
+            if (round === null) return null;
+            return { kind: 'stateHash', hash, ...(round !== undefined ? { round } : {}) };
         }
         default:
             return null;
@@ -3010,4 +3013,13 @@ export function parseSparRefuse(raw: unknown): { seed: number; reason: SparRefus
 /** The start payload's `seals`: at most a full arena, each a `declDigest`. */
 export function parseSparSeals(raw: unknown): Record<string, string> | null {
     return map(raw, MAX_WIRE_SEATS, sha256Hex);
+}
+
+/**
+ * The `diagTag` payload (`party-report-tag.ts`): `{ t }`, eight lowercase
+ * hex digits, and nothing else read.
+ */
+export function parseDiagTag(raw: unknown): string | null {
+    if (!isRecord(raw)) return null;
+    return parseReportTag(raw['t']);
 }

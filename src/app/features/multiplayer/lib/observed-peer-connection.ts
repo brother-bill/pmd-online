@@ -50,6 +50,7 @@ import {
     type AppliedCandidateType,
     type ObservedConnectionDiagnostics,
     asCandidateType,
+    candidateRelayProtocol,
     summarizeLinkStats,
     type CandidateType,
     type IceRoute,
@@ -60,7 +61,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 
 export type CandidateCounts = Record<CandidateType, number>;
 
-export type PeerConnectionReportKind = 'ice-gather' | 'ice-state' | 'pc-state' | 'ice-remote' | 'ice-route';
+export type PeerConnectionReportKind = 'ice-gather' | 'ice-state' | 'pc-state' | 'ice-remote' | 'ice-route' | 'ice-restart';
 
 export interface PeerConnectionReport {
     kind: PeerConnectionReportKind;
@@ -68,6 +69,8 @@ export interface PeerConnectionReport {
     detail: string;
     /** `ice-route` only: the route, for the summary. */
     route?: IceRoute;
+    /** `ice-route` only: how a relayed link reaches its TURN server. */
+    relayProtocol?: PeerLinkStats['relayProtocol'];
 }
 
 export interface PeerConnectionSink {
@@ -131,9 +134,28 @@ export function countStatsCandidates(
     return counts;
 }
 
-/** `relayed tls` / `direct-nat`: the route, and how we reach the TURN server when relayed. */
+/**
+ * `relayed tcp relay↔srflx` / `direct-nat srflx↔host`: the route, how we
+ * reach the TURN server when relayed, and the selected pair's two candidate
+ * types, ours first (ticket 5337 follow-up: "TURN over TCP on one side,
+ * server-reflexive UDP on the other" had to be read off two reports).
+ */
 export function formatRoute(link: PeerLinkStats): string {
-    return link.relayProtocol ? `${link.route} ${link.relayProtocol}` : link.route;
+    const route = link.relayProtocol ? `${link.route} ${link.relayProtocol}` : link.route;
+    if (link.localCandidate === null || link.remoteCandidate === null) return route;
+    return `${route} ${link.localCandidate}↔${link.remoteCandidate}`;
+}
+
+export type RelayProtocolCounts = Record<'udp' | 'tcp' | 'tls', number>;
+
+/**
+ * ` (udp:1 tcp:1)`: how each gathered relay candidate reached the TURN
+ * server, from the browser's own `relayProtocol`. Empty when no relay
+ * candidate said, so a browser without the field reads as before.
+ */
+export function formatRelayProtocols(counts: RelayProtocolCounts): string {
+    const known = (['udp', 'tcp', 'tls'] as const).filter(protocol => counts[protocol] > 0);
+    return known.length ? ` (${known.map(protocol => `${protocol}:${counts[protocol]}`).join(' ')})` : '';
 }
 
 /**
@@ -141,6 +163,20 @@ export function formatRoute(link: PeerLinkStats): string {
  * class (its statics, its prototype, the configuration it is built with) is
  * `base`'s own.
  */
+/**
+ * What a peer's data channel still holds unsent, in bytes: the queue every
+ * later message to that peer waits behind (launch-day reports 2026-12-02,
+ * a 44 ms ICE round trip under a 385 ms game ping). Null when it cannot be
+ * read: a connection this file did not build, or no open channel yet.
+ */
+export function sendBacklogBytes(connection: unknown): number | null {
+    if (typeof connection !== 'object' || connection === null) return null;
+    const read = (connection as { sendBacklog?: unknown }).sendBacklog;
+    if (typeof read !== 'function') return null;
+    const bytes: unknown = read.call(connection);
+    return typeof bytes === 'number' && Number.isFinite(bytes) ? bytes : null;
+}
+
 export function observePeerConnections(
     base: typeof RTCPeerConnection,
     sink: PeerConnectionSink,
@@ -149,10 +185,31 @@ export function observePeerConnections(
         private observedScope: object | null | undefined;
         private observer: ConnectionWatch | undefined;
         private remoteDescriptionSet = false;
+        /** The data channel Trystero opened on this connection (see `sendBacklogBytes`). */
+        private sendChannel: RTCDataChannel | undefined;
 
         constructor(configuration?: RTCConfiguration) {
             super(configuration);
             this.attachObserver();
+            // The answering side's channel arrives this way; Trystero sets
+            // `ondatachannel`, which a listener does not displace.
+            this.addEventListener('datachannel', event => {
+                this.sendChannel = (event as RTCDataChannelEvent).channel;
+            });
+        }
+
+        // The offering side's channel: Trystero opens exactly one ("data").
+        // A negotiated channel is ours (`peer-link-upkeep.ts`), not the one Trystero's queue is on.
+        override createDataChannel(label: string, init?: RTCDataChannelInit): RTCDataChannel {
+            const channel = super.createDataChannel(label, init);
+            if (!init?.negotiated) this.sendChannel = channel;
+            return channel;
+        }
+
+        /** Bytes queued on this connection's channel and not yet sent (`sendBacklogBytes`). */
+        sendBacklog(): number | null {
+            const channel = this.sendChannel;
+            return channel && channel.readyState === 'open' ? channel.bufferedAmount : null;
         }
 
         // A pooled offer can be checked out by a later room. Adopt it only
@@ -165,7 +222,8 @@ export function observePeerConnections(
             const applied = super.setRemoteDescription(description);
             // Answered is pairing, even if ICE never leaves `new` after it.
             const observer = this.observer;
-            applied.then(() => observer?.remoteDescriptionApplied(), () => undefined);
+            const type = description?.type;
+            applied.then(() => observer?.remoteDescriptionApplied(type), () => undefined);
             return applied;
         }
 
@@ -191,7 +249,7 @@ export function observePeerConnections(
 
 interface ConnectionWatch {
     detach(): void;
-    remoteDescriptionApplied(): void;
+    remoteDescriptionApplied(type: RTCSdpType | undefined): void;
     remoteCandidateApplied(type: AppliedCandidateType): void;
 }
 
@@ -230,6 +288,17 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
         changed();
     };
     let local = emptyCandidateCounts();
+    let relayProtocols: RelayProtocolCounts = { udp: 0, tcp: 0, tls: 0 };
+    /**
+     * When the far side's offer or answer was applied here, and whether this
+     * tab was hidden then (ticket 5337 follow-up, timing marks). The socket
+     * side of the same exchange is `signaling-clock.ts`.
+     */
+    const markSignal = (type: RTCSdpType | undefined): void => {
+        if (type !== 'offer' && type !== 'answer') return;
+        const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        snapshot.signalMarks = [...(snapshot.signalMarks ?? []), { at: Date.now(), remote: type, hidden }].slice(-4);
+    };
     let iceState = pc.iceConnectionState;
     let pcState = pc.connectionState;
     let pairing = false;
@@ -237,8 +306,8 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
     let heldGather: string | null = null;
     let readConnected = false;
 
-    const report = (kind: PeerConnectionReportKind, detail: string, route?: IceRoute): void =>
-        { if (active) sink.report(pc, route ? { kind, detail, route } : { kind, detail }); };
+    const report = (kind: PeerConnectionReportKind, detail: string, link?: PeerLinkStats): void =>
+        { if (active) sink.report(pc, link ? { kind, detail, route: link.route, relayProtocol: link.relayProtocol } : { kind, detail }); };
 
     const startPairing = (): void => {
         if (pairing) return;
@@ -285,23 +354,29 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
         report('ice-remote', formatCandidateCounts(countStatsCandidates(stats, 'remote-candidate')));
         if (!withRoute) return;
         const link = summarizeLinkStats(stats);
-        report('ice-route', formatRoute(link), link.route);
+        report('ice-route', formatRoute(link), link);
     };
 
     listen('icecandidate', event => {
-        const type = asCandidateType((event as RTCPeerConnectionIceEvent).candidate?.type);
+        const candidate = (event as RTCPeerConnectionIceEvent).candidate;
+        const type = asCandidateType(candidate?.type);
         if (type) local[type] += 1;
+        const protocol = candidateRelayProtocol(candidate);
+        if (type === 'relay' && protocol) relayProtocols[protocol] += 1;
         changed();
     });
 
     listen('icegatheringstatechange', () => {
-        if (pc.iceGatheringState === 'gathering') local = emptyCandidateCounts();
+        if (pc.iceGatheringState === 'gathering') {
+            local = emptyCandidateCounts();
+            relayProtocols = { udp: 0, tcp: 0, tls: 0 };
+        }
         snapshot.gathering = pc.iceGatheringState;
         transition('gathering', snapshot.gathering);
         // An ICE restart gathers afresh; its entry counts only its own candidates.
         if (pc.iceGatheringState !== 'complete') return;
         sink.gathered({ ...local });
-        const detail = formatCandidateCounts(local);
+        const detail = formatCandidateCounts(local) + formatRelayProtocols(relayProtocols);
         if (pairing) report('ice-gather', detail);
         else heldGather = detail;
     });
@@ -343,9 +418,10 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
     sink.watch?.(pc, snapshot, detach);
     return {
         detach,
-        remoteDescriptionApplied: () => {
-            if (!active || pairing) return;
-            startPairing();
+        remoteDescriptionApplied: type => {
+            if (!active) return;
+            markSignal(type);
+            if (!pairing) startPairing();
             changed();
         },
         remoteCandidateApplied: type => {

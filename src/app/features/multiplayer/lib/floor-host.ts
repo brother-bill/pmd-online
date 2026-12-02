@@ -1530,8 +1530,12 @@ export class FloorHost {
      * Desync fingerprint. Consumes no seq — the rule and its reason are
      * stated once, in `protocol.ts`'s header ("a fingerprint consumes no seq").
      */
-    stateHashEvent(hash: number): FloorEvent {
-        return { seq: this.nextSeq - 1, floor: this.floor, body: { kind: 'stateHash', hash } };
+    stateHashEvent(hash: number, round?: number): FloorEvent {
+        return {
+            seq: this.nextSeq - 1,
+            floor: this.floor,
+            body: { kind: 'stateHash', hash, ...(round !== undefined ? { round } : {}) },
+        };
     }
 }
 

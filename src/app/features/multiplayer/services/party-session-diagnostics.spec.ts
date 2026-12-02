@@ -203,6 +203,9 @@ describe('party session — signaling relays and connection diagnostics', () => 
                 iceRttMs: 61,
                 consentChecks: { sent: 12, answered: 12 },
                 pingRttMs: 50,
+                // No probe channel on a fake connection: the ping is the queued one.
+                queuedPingRttMs: 50,
+                pingPath: 'channel',
                 pingSpread: { samples: 3, medianMs: 50, jitterMs: 45 },
                 connectedAfterJoinMs: 1_200,
             },

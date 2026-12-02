@@ -4,6 +4,7 @@ import { SparArenaEntryService } from '../../features/multiplayer/services/spar-
 import { PartyInviteService } from '../../features/multiplayer/services/party-invite.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
+import { PartyLinkHealthService } from '../../features/multiplayer/services/party-link-health.service';
 import type { AfterViewInit, OnDestroy, OnInit, Signal } from '@angular/core';
 import {
     ChangeDetectionStrategy,
@@ -287,6 +288,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // land at any moment — including before this client has ever opened
         // the banner it also drives.
         inject(PartyRejoinService).start();
+        // A party link that stays degraded is reported once per kind per
+        // session, with nobody pressing anything (owner 2026-12-02).
+        inject(PartyLinkHealthService).start();
         // The same for Zosma's party invites (doc 50 §7a.2): one can land
         // before this client has opened the world roster that sends them.
         inject(PartyInviteService).start();

@@ -207,6 +207,23 @@ describe('CrashReportService (pmd-online)', () => {
         ]);
     });
 
+    it('a floor desync is a breadcrumb carrying both round numbers and nothing else (2026-12-02)', async () => {
+        configure();
+        const sentry = fakeSdk();
+        const reports = withLoader(() => Promise.resolve(sentry));
+        reports.connectivityBreadcrumb({
+            event: 'floor-desync',
+            attempt: 2,
+            facts: { cause: 'hash-mismatch', round: '44', host_round: '51', peer: 'aliceAAAAAAAAAAAAAAA' },
+        });
+        reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+        await flush();
+        expect(sentry.addBreadcrumb.mock.calls.map(([crumb]) => crumb)).toEqual([
+            { category: 'connectivity', message: 'floor-desync', timestamp: expect.any(Number),
+                data: { cause: 'hash-mismatch', round: '44', host_round: '51', attempt: 2 } },
+        ]);
+    });
+
     it('stops sending after the game\'s session bound, and still logs what it holds back', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const reports = withLoader(deferredLoader().load);

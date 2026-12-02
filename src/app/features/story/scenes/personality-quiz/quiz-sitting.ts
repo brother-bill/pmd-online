@@ -38,8 +38,25 @@ export type QuizScoring = Readonly<Record<string, Readonly<Record<string, Readon
 
 export const QUIZ_SCORING: QuizScoring = QUIZ_CONFIG.scoring;
 
-/** Nature → [the starter the quiz gives, the second column]. */
-export const QUIZ_STARTERS: Readonly<Record<string, readonly string[]>> = QUIZ_CONFIG.nature_to_pokemon;
+/**
+ * Nature → the two Pokémon that nature suits. The player chooses which of the
+ * two they become (owner 2026-12-02: "we could give both options to players to
+ * choose from rather than asking them for gender"), so both columns are
+ * starters: the pairs are the original games' boy and girl columns, and the
+ * quiz asks no gender question.
+ */
+export const QUIZ_STARTERS: Readonly<Record<string, readonly [string, string]>> = QUIZ_CONFIG.nature_to_pokemon;
+
+/** The pair a nature offers, or null for a name the quiz never gives. */
+export function quizStarterPair(nature: string | null | undefined): readonly [string, string] | null {
+    if (!nature || !Object.hasOwn(QUIZ_STARTERS, nature)) return null;
+    return QUIZ_STARTERS[nature];
+}
+
+/** True when `species` is one of the two `nature` offers: the only valid starter for it. */
+export function isQuizStarterFor(nature: string, species: string): boolean {
+    return quizStarterPair(nature)?.includes(species) ?? false;
+}
 
 export function isQuizLength(value: unknown): value is QuizLength {
     return typeof value === 'string' && (QUIZ_LENGTHS as readonly string[]).includes(value);

@@ -89,6 +89,19 @@ export class HubMenuService {
         };
     }
 
+    /**
+     * Friend requests waiting on the player, as the menu's Friends row
+     * counts them, published by the menu for the controls that OPEN it
+     * (the touch deck's START), so a waiting request shows before the menu
+     * is up. 0 wherever this menu does not exist (a dungeon, the title).
+     */
+    private readonly _friendRequests = signal(0);
+    readonly friendRequests = this._friendRequests.asReadonly();
+
+    setFriendRequests(count: number): void {
+        this._friendRequests.set(Math.max(0, Math.floor(count)));
+    }
+
     /** Put up the player's own card; false where no map can (none registered, or no walker yet). */
     openOwnCard(): boolean {
         return this.ownCardOpener()?.() ?? false;

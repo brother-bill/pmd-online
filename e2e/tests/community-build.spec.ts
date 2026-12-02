@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect, communityContext, staysLocal, LOCAL_ASSET_PATH } from '../helpers/community-build';
 import { describeAssetFailures } from '../helpers/node-asset-fetch';
 import { waitForFloor } from '../helpers/boot';
@@ -92,20 +92,29 @@ test('the community build plays a new game to the first floor with no request le
         }
         await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), undefined, { timeout: 15_000 });
 
-        // The starter reveal, then the one-time partner pick.
+        // The nature, the starter choice (both of its Pokémon, owner
+        // 2026-12-02), who the player now is, then the one-time partner pick.
         const reveal = page.locator('app-story-text-dialog .story-box');
-        await expect(reveal).toBeVisible({ timeout: 15_000 });
-        for (let i = 0; i < 8 && (await reveal.count()) > 0; i++) {
-            const line = await reveal.textContent().catch(() => null);
-            await reveal.click({ timeout: 1500 }).catch(() => undefined);
-            await expect
-                .poll(async () => (await reveal.count()) === 0 || (await reveal.textContent().catch(() => null)) !== line, {
-                    timeout: 5_000,
-                })
-                .toBeTruthy();
-        }
+        const readUntil = async (next: Locator) => {
+            for (let i = 0; i < 12; i++) {
+                await expect.poll(async () => (await next.isVisible()) || (await reveal.isVisible()), { timeout: 15_000 })
+                    .toBeTruthy();
+                if (await next.isVisible()) return;
+                const line = await reveal.textContent().catch(() => null);
+                await reveal.click({ timeout: 1500 }).catch(() => undefined);
+                await expect
+                    .poll(async () => (await next.isVisible()) || (await reveal.count()) === 0 ||
+                        (await reveal.textContent().catch(() => null)) !== line, { timeout: 5_000 })
+                    .toBeTruthy();
+            }
+            await expect(next).toBeVisible();
+        };
+        const choice = page.locator('app-starter-choice-dialog');
+        await readUntil(choice);
+        await choice.locator('.card').first().click();
+        await choice.getByRole('button', { name: /yes/i }).click();
         const partner = page.locator('app-partner-select-dialog');
-        await expect(partner).toBeVisible({ timeout: 15_000 });
+        await readUntil(partner);
         await partner.locator('.card').first().click();
         await partner.getByRole('button', { name: /team up/i }).click();
 

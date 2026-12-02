@@ -63,6 +63,8 @@ function nestedErrors(error: Record<string, unknown>): unknown[] {
         isRecord(parameters) ? parameters['error'] : undefined,
         ...(Array.isArray(error['errors']) ? (error['errors'] as unknown[]) : []),
         ...(isRecord(parameters) && Array.isArray(parameters['errors']) ? (parameters['errors'] as unknown[]) : []),
+        // Dexie's BulkError (a bulkPut whose transaction the browser aborted) keeps its causes here.
+        ...(Array.isArray(error['failures']) ? (error['failures'] as unknown[]) : []),
     ];
 }
 

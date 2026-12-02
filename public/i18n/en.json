@@ -1488,6 +1488,16 @@
             "nature": "The quiz has spoken... your nature is {{nature}}.",
             "species": "And so, you wake as... {{species}}! This is who you are now.",
             "retake": "Not quite you? You can retake the quiz later at the {{tent}} on the {{place}}."
+        },
+        "choice": {
+            "title": "Who are you?",
+            "prompt": "The {{nature}} nature suits these two. Which one are you?",
+            "candidates": "The two Pokémon the {{nature}} nature suits",
+            "types": "Type: {{types}}",
+            "hint": "Pick one, then confirm.",
+            "confirm": "Start as {{name}}?",
+            "yes": "Yes, that's me!",
+            "back": "Choose again"
         }
     },
     "story": {
@@ -7086,6 +7096,7 @@
                     "ice-rtt-unavailable": "ICE RTT unavailable (the browser did not report the selected-pair round trip).",
                     "game-ping": "Game ping round trip: {{ms}} ms",
                     "game-ping-unavailable": "Game ping RTT unavailable (no recent game-ping response was measured).",
+                    "queued-ping": "Game ping behind queued game traffic: {{ms}} ms",
                     "jitter": "Jitter proxy (game-ping variation): {{ms}} ms across {{samples}} samples",
                     "jitter-unavailable": "Jitter proxy unavailable (at least two game-ping samples are needed).",
                     "loss": "Loss proxy (ICE consent checks): {{answered}} of {{sent}} replies received; this is not packet loss.",
@@ -7133,7 +7144,8 @@
                         "events-heading": "Recent multiplayer events (last {{count}})",
                         "events-none": "No multiplayer events recorded.",
                         "last-unstuck": "Last Unstuck on this floor: {{detail}}"
-                    }
+                    },
+                    "health-heading": "Link health (numbers for the developers)"
                 },
                 "conn": {
                     "self": "This device",
@@ -7240,6 +7252,13 @@
                         "unavailable": "unavailable"
                     },
                     "unknown": "unknown"
+                },
+                "health": {
+                    "tcp": "Relayed over TCP: a firewall or VPN is slowing this connection.",
+                    "ping": "High ping to a teammate: turns may lag.",
+                    "buffer": "Messages are backing up on this connection.",
+                    "rejoins": "This connection keeps dropping and rejoining.",
+                    "hash": "Your game fell out of step with the host and is catching up."
                 }
             },
             "follow": {
@@ -10583,7 +10602,14 @@
             "wiki": "Wiki",
             "back": "Back",
             "close": "Close",
-            "card": "Your card"
+            "card": "Your card",
+            "friends": "Friends",
+            "friends_account": "Account needed",
+            "friends_signed_out_aria": "Friends, needs an account",
+            "friends_waiting": {
+                "one": "Friends, {{count}} request waiting",
+                "other": "Friends, {{count}} requests waiting"
+            }
         },
         "zosma": {
             "menu": "Zosma",
@@ -11275,6 +11301,11 @@
                     "signed-out": "Sign in from Settings to add friends.",
                     "busy": "Working on it…"
                 }
+            },
+            "menu": {
+                "title": "Friends",
+                "signed-out": "Friends need an account. Sign in to see your friends and answer friend requests.",
+                "sign-in": "Sign in"
             }
         },
         "journal": {
@@ -16640,7 +16671,11 @@
         "y": "Y button: hold to aim without moving",
         "l": "L button: hold to open the move wheel",
         "r": "R button: hold to open the move wheel",
-        "start": "Start button: toggle menu"
+        "start": "Start button: toggle menu",
+        "start_friends": {
+            "one": "Start button: toggle menu. {{count}} friend request waiting",
+            "other": "Start button: toggle menu. {{count}} friend requests waiting"
+        }
     },
     "dialog_frame": {
         "close": "Close"
