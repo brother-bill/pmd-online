@@ -21,6 +21,9 @@ import {
 import { BootScene } from '../scenes/boot/boot.scene';
 import { SceneCatalog } from '../../core/scenes/scene-catalog';
 import { warmDungeonAtIdle } from './dungeon-warmup';
+import { whenIdle } from './when-idle';
+import { loadCosmeticFit } from '../../shared/lib/sprites/cosmetic-fit';
+import { BALANCE } from '../../shared/config/balance.config';
 import { PreloaderScene } from '../scenes/preloader/preloader.scene';
 import { IntroScene } from '../../features/story/scenes/intro/intro.scene';
 import { IntroSkipComponent } from '../../features/story/ui/intro-skip/intro-skip.component';
@@ -297,6 +300,14 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             inject(SceneCatalog),
             inject(Injector),
         );
+        // Where each body's hat and glasses sit, facing by facing
+        // (`cosmetic-fit.ts`): a lazy chunk, fetched at the first idle. A
+        // worn piece sits on its slot's default seat until it lands and is
+        // re-seated the frame it does; a failed fetch leaves the defaults.
+        this.cancelCosmeticFit = whenIdle(
+            () => void loadCosmeticFit().catch(this.crashReports.reportRejection('cosmetic-fit/load')),
+            BALANCE.sceneLoading.prefetchIdleTimeoutMs,
+        );
         // Match the game's internal aspect to the VIEWPORT so FIT fills the
         // window edge-to-edge instead of pillarboxing it (no grey side bars
         // — the camera just shows more world horizontally). The DOM HUD
@@ -405,9 +416,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private releaseSfxGuard?: () => void;
     private releaseTextureGuard?: () => void;
     private readonly cancelDungeonWarmup: () => void;
+    private readonly cancelCosmeticFit: () => void;
 
     ngOnDestroy() {
         this.cancelDungeonWarmup();
+        this.cancelCosmeticFit();
         window.removeEventListener('resize', this.onViewportResize);
         this.boxObserver?.disconnect();
         this.releaseGameHooks();
