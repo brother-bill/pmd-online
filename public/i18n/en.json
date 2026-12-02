@@ -9106,6 +9106,18 @@
             "document": {
                 "title": "PMD Online wiki: the in-game guide to every system",
                 "description": "The player wiki inside PMD Online, a free Pokémon Mystery Dungeon fan game: dungeons, battle math, recruiting, items, co-op and the town, by the numbers."
+            },
+            "media": {
+                "dungeon_stairs": "Pikachu walks along a grassy path in Tiny Woods to a gray staircase and steps onto it, and the screen changes to Tiny Woods B2F.",
+                "dungeon_attack": "Pikachu uses Thunder Shock on a Wingull beside it. The log says the hit is super effective, the Wingull faints, and a Level up panel opens.",
+                "dungeon_level_up": "The Level up panel on a dungeon floor: Pikachu goes from level 5 to 6, and its HP, Attack, Defense, Sp. Atk, Sp. Def and Speed each go up.",
+                "dungeon_bag": "The bag open on a dungeon floor, listing a Chesto Berry, three Oran Berries and a Reviver Seed. The Oran Berry is chosen, and the line below says it restores 100 HP.",
+                "dungeon_shop": "A Kecleon shop on a dungeon floor: items laid out on an orange carpet around Pikachu, and Kecleon standing at the edge of the carpet.",
+                "town_shop": "Kecleon’s shop in Pokémon Square: the day’s items in two columns, each with its price in Poké, and the chosen item’s details on the right.",
+                "play_together": "The Play Together window over Pokémon Square, with a Create a party button, and a box to type a friend’s party code next to a Join button.",
+                "square_players": "Pokémon Square by day: an Eevee, a Squirtle and a Bulbasaur stand around Pikachu, each with its player’s name above it, and Pikachu says Hello! in a speech bubble.",
+                "base_camp": "A base in 2D: a round house at the top of a grassy camp ringed by trees, a stall near the bottom, and buttons in the corner to decorate and to switch to the 3D view.",
+                "home_room": "Inside the house in 2D with the home editor open: a wall clock, a wooden chair and a table in the room, Pikachu by the door, and a 3D view button at the top of the editor."
             }
         },
         "restaurant": {

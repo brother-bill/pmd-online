@@ -1342,7 +1342,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'For two defending types, multiply: two weaknesses make ×1.96. The whole chart is below.',
             ], table: TYPE_FACTOR_TABLE, extraTable: TYPE_CHART,
             figure: { kind: 'capture', media: 'dungeon-attack',
-                caption: 'Pikachu’s Thunder Shock on a Wingull, which is weak to Electric twice over (Water and Flying): ×1.96, and one hit knocks it out.' },
+                caption: 'Pikachu’s Thunder Shock on a Wingull, which is weak to Electric twice over (Water and Flying), so the hit is ×1.96. This one is a critical hit as well, and the Wingull faints.' },
             difference: 'Type matters much less than in the main series: the wrong type costs you about 30% of your damage, not half or all of it.',
             note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.' },
             { title: 'STAB and the regular attack', paragraphs: [

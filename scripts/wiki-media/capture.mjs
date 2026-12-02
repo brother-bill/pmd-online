@@ -95,6 +95,16 @@ function makeKit(page) {
             await nextFrames(page, 4);
         },
 
+        /** Press Down in the open list until the row under the cursor reads `label`. */
+        async cursorTo(label, { maxPresses = 12 } = {}) {
+            for (let i = 0; i <= maxPresses; i++) {
+                const at = await api(() => document.activeElement?.textContent?.trim() ?? '');
+                if (at.includes(label)) return;
+                await page.keyboard.press('ArrowDown');
+                await nextFrames(page, 2);
+            }
+            throw new Error(`the cursor never reached ${label}`);
+        },
         async enterRun() {
             await api(seed => window.__pmdTestApi.pinNextRunSeed(seed), DUNGEON.seed);
             const launched = await api(id => window.__pmdTestApi.enterDungeon(id), DUNGEON.id);

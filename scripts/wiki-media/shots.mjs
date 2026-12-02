@@ -94,7 +94,8 @@ export const SESSIONS = [
             {
                 id: 'dungeon-attack',
                 kind: 'loop',
-                posterAt: 1.3,
+                /** The bolt on the Wingull, with "super effective" in the log. */
+                posterAt: 0.7,
                 async stage(kit) {
                     await kit.leaveRun();
                     await kit.leaderNearLevelUp();
@@ -108,10 +109,11 @@ export const SESSIONS = [
                     await film.seconds(0.5);
                     await film.during(async () => {
                         await kit.api(() => window.__pmdTestApi.useMove('Thunder Shock'));
-                        await kit.waitFor(() => window.__pmdTestApi.dungeonState().enemies.length === 0, 'the Wingull fainted');
-                    }, { maxSeconds: 6 });
-                    // The level-up panel fills in a stat at a time, and holds the prompt until it closes.
-                    await film.seconds(2.0);
+                        // The engine's list: the HUD's copy only syncs on the next turn, after the panel.
+                        await kit.waitFor(id => !window.__pmdTestApi.dungeonEnemies().some(e => e.id === id), 'the Wingull fainted', { arg: FLOOR.wingull });
+                    }, { maxSeconds: 4 });
+                    // The level-up panel fills in a stat at a time, then closes on its own about four seconds in.
+                    await film.seconds(2.6);
                 },
             },
             {
@@ -122,10 +124,19 @@ export const SESSIONS = [
                  * the level-up panel is open with every stat filled in, and it
                  * closes on its own soon after.
                  */
-                fromClip: { shot: 'dungeon-attack', beforeEnd: 0.1 },
+                fromClip: { shot: 'dungeon-attack', beforeEnd: 0.3 },
                 async stage(kit) {
                     const log = await kit.api(() => window.__pmdTestApi.dungeonState().messages.join('\n'));
                     if (!/super effective/i.test(log) || !/grew to level/i.test(log)) throw new Error(`the log does not show the hit and the level-up:\n${log}`);
+                },
+            },
+            {
+                id: 'dungeon-shop',
+                kind: 'still',
+                async stage(kit) {
+                    const shop = await kit.api(() => window.__pmdTestApi.forceKecleonShop(1));
+                    if (!shop || shop.wares.length === 0 || !shop.keeper) throw new Error('no Kecleon shop stood up');
+                    await kit.settle(2.0);
                 },
             },
             {
@@ -138,19 +149,9 @@ export const SESSIONS = [
                     });
                     await kit.page.getByRole('button', { name: /^bag/i }).first().click();
                     await kit.page.getByText('Reviver Seed', { exact: true }).first().waitFor({ state: 'visible', timeout: 30_000 });
+                    // Whatever the walk picked up comes first: move the cursor down to the Oran Berry.
+                    await kit.cursorTo('Oran Berry');
                     await kit.settle(1.0);
-                },
-            },
-            {
-                id: 'dungeon-shop',
-                kind: 'still',
-                async stage(kit) {
-                    // The bag is the dungeon menu's, not a dialog: Escape shuts it, as a player would.
-                    await kit.page.keyboard.press('Escape');
-                    await kit.closeDialogs();
-                    const shop = await kit.api(() => window.__pmdTestApi.forceKecleonShop(1));
-                    if (!shop || shop.wares.length === 0 || !shop.keeper) throw new Error('no Kecleon shop stood up');
-                    await kit.settle(2.0);
                 },
             },
         ],
