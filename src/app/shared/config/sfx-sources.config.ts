@@ -11,11 +11,11 @@ import type { AudioSources } from '../lib/audio/playable-source';
  * exactly the file it fetched before, and only a device without Ogg asks for
  * the MP3.
  *
- * The MP3s wait on the owner's upload (`PENDING_UPLOAD` in
- * `scripts/assets/asset-refs.ts`, staged in `cdn-upload/`). Until then an
- * iPhone's request for one is a 404, which `BattleSfxService` negative-caches
- * like any other missing key (one request per key, no retry), and the
- * iPhone stays as quiet as it was.
+ * The MP3s went up on 2026-12-02 (#2125), and `audit:asset-refs` HEADs each
+ * battle twin (`BATTLE_SFX_TWIN_KEYS`), so one that goes missing fails the
+ * audit. A key with no twin on the CDN is a 404 that `BattleSfxService`
+ * negative-caches like any other missing key (one request per key, no
+ * retry): that sound stays quiet on the iPhone and nothing else changes.
  */
 
 /** A `sound/battle` key's sources: `DUN_Ember` → its Ogg, then its MP3 twin. */

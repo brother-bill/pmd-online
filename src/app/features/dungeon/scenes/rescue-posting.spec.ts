@@ -5,30 +5,82 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import type { RescuePostResult } from '../services/rescue.service';
 
-describe('posting an SOS keeps the satchel', () => {
-    it('never opens the item picker or consumes storage and freezes a null reward', async () => {
+describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
+    function scene(opts: { offer: unknown; options?: unknown[]; posted?: RescuePostResult; signedIn?: boolean }) {
         TestBed.configureTestingModule({});
         const store = TestBed.inject(DungeonTurnStore);
         store.startDungeon();
         store.resumeRunState(2, 80, [{ itemKey: 'oran_berry', count: 3 }]);
-        const post = vi.fn().mockResolvedValue({ kind: 'posted', job: { id: 42 } });
+        const post = vi.fn().mockResolvedValue(opts.posted ?? { kind: 'posted', job: { id: 42 } });
         const saveRunState = vi.fn();
-        const consumeFromStorage = vi.fn();
-        const open = vi.fn();
-        const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            auth: { isSignedIn: () => true }, dungeonTurnStore: store, nameText: (key: string) => key,
-            dialogService: { confirm: async () => true, open },
+        const open = vi.fn(() => ({ closed: of(opts.offer) }));
+        const confirm = vi.fn(async () => true);
+        const frozen = { id: 'tiny-woods', collapseSettlementId: 'settle-1' };
+        const setOffer = vi.fn().mockResolvedValue('offered');
+        const options = vi.fn().mockResolvedValue(opts.options ?? [{ itemId: 'oran_berry', from: 'bag', count: 3 }]);
+        const subject = Object.assign(Object.create(DungeonScene.prototype), {
+            auth: { isSignedIn: () => opts.signedIn ?? true, accountVersion: 1 }, dungeonTurnStore: store, nameText: (key: string) => key,
+            dialogService: { confirm, open },
             run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
-            rescue: { post }, db: { saveRunState },
-            saveService: { getProfile: async () => ({ teamName: 'Team' }), consumeFromStorage },
+            rescue: { post }, db: { saveRunState, getRunState: vi.fn().mockResolvedValue(frozen) },
+            rescueOffers: { options, setOffer },
+            saveService: { getProfile: async () => ({ teamName: 'Team' }) },
+            rescueCodes: { sosCodeFor: () => 'SOSCODE' },
+            trans: { instant: (key: string) => key },
+            turnEngine: { getTurnsOnFloor: () => 0 },
             snapshotPartyVitals: () => [],
         }) as DungeonScene;
-        expect(await DungeonScene.prototype['maybePostRescue'].call(scene, DUNGEON_REGISTRY[0])).toBe(true);
-        expect(open).not.toHaveBeenCalled();
-        expect(consumeFromStorage).not.toHaveBeenCalled();
-        expect(post.mock.calls[0][0]).not.toHaveProperty('rewardItemId');
-        expect(saveRunState).toHaveBeenCalledWith(expect.objectContaining({ inventory: [{ itemKey: 'oran_berry', count: 3 }], rescueRewardItem: null, rescueJobId: 42 }));
-        expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 3 }]);
+        return { subject, store, post, saveRunState, open, confirm, setOffer, options, frozen };
+    }
+
+    it('takes a bag offer out of the bag in the freeze itself, and posts it', async () => {
+        const h = scene({ offer: { itemId: 'oran_berry', from: 'bag' } });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.post.mock.calls[0][0]).toMatchObject({ rewardItemId: 'oran_berry' });
+        expect(h.saveRunState).toHaveBeenCalledWith(expect.objectContaining({
+            inventory: [{ itemKey: 'oran_berry', count: 2 }], rescueRewardItem: 'oran_berry', rescueJobId: 42 }));
+        expect(h.setOffer).not.toHaveBeenCalled();
+    });
+
+    it('escrows a storage offer through the escrow service after the freeze', async () => {
+        const h = scene({ offer: { itemId: 'max_elixir', from: 'storage' } });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.post.mock.calls[0][0]).toMatchObject({ rewardItemId: 'max_elixir' });
+        expect(h.saveRunState).toHaveBeenCalledWith(expect.objectContaining({
+            inventory: [{ itemKey: 'oran_berry', count: 3 }], rescueRewardItem: null }));
+        expect(h.setOffer).toHaveBeenCalledWith(h.frozen, { itemId: 'max_elixir', from: 'storage' }, expect.any(Function));
+    });
+
+    it('posts no offer and moves nothing when the player picks "No item"', async () => {
+        const h = scene({ offer: null });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.post.mock.calls[0][0]).not.toHaveProperty('rewardItemId');
+        expect(h.saveRunState).toHaveBeenCalledWith(expect.objectContaining({
+            inventory: [{ itemKey: 'oran_berry', count: 3 }], rescueRewardItem: null }));
+        expect(h.store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 3 }]);
+    });
+
+    it('does not ask when nothing can be offered', async () => {
+        const h = scene({ offer: undefined, options: [] });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.open).not.toHaveBeenCalled();
+        expect(h.post.mock.calls[0][0]).not.toHaveProperty('rewardItemId');
+    });
+
+    it('takes nothing when the board refuses the post and the SOS becomes a code', async () => {
+        const h = scene({ offer: { itemId: 'oran_berry', from: 'bag' }, posted: { kind: 'unavailable' } });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.saveRunState).toHaveBeenCalledWith(expect.objectContaining({
+            inventory: [{ itemKey: 'oran_berry', count: 3 }], rescueRewardItem: null, rescueCode: 'SOSCODE' }));
+        expect(h.setOffer).not.toHaveBeenCalled();
+    });
+
+    it('tells a guest why the SOS will be a code, and asks for no offer', async () => {
+        const h = scene({ offer: undefined, signedIn: false });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ body: 'story.rescue.sos.body-guest', confirmLabel: 'story.rescue.sos.code' }));
+        expect(h.options).not.toHaveBeenCalled();
+        expect(h.post).not.toHaveBeenCalled();
     });
 
     // api-time #552: 3 live calls or 10 a day answers 409 rescue-post-limit.
@@ -36,7 +88,7 @@ describe('posting an SOS keeps the satchel', () => {
     // board refused rather than claiming it could not be reached.
     it.each([
         [{ kind: 'post-limit' }, 'story.rescue.post-limit'],
-        [{ kind: 'unavailable' }, "The board couldn't be reached"],
+        [{ kind: 'unavailable' }, 'story.rescue.code.board-down'],
     ] as [RescuePostResult, string][])('freezes a %o post as a code and says why', async (posted, body) => {
         TestBed.configureTestingModule({});
         const store = TestBed.inject(DungeonTurnStore);
@@ -49,6 +101,7 @@ describe('posting an SOS keeps the satchel', () => {
             dialogService: { confirm: async () => true, open },
             run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
             rescue: { post: vi.fn().mockResolvedValue(posted) }, db: { saveRunState },
+            rescueOffers: { options: vi.fn().mockResolvedValue([]) },
             saveService: { getProfile: async () => ({ teamName: 'Team' }) },
             rescueCodes: { sosCodeFor: () => 'SOSCODE' },
             trans: { instant: (key: string) => key },

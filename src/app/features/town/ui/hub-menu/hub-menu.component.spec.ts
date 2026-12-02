@@ -13,6 +13,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
@@ -84,6 +86,8 @@ function harness(options: {
     portrait?: WritableSignal<boolean>;
     /** The developer gate is open (the Dev tools row). */
     devTools?: boolean;
+    /** The UI blip guard; a bare spy when absent. */
+    uiSfx?: { play: (key: string, opts?: { volume?: number }) => boolean };
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -118,6 +122,7 @@ function harness(options: {
             deviceFamily: signal('xbox'),
         } },
         { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+        { provide: UiSfxService, useValue: options.uiSfx ?? { play: vi.fn(() => false) } },
         { provide: TranslationService, useValue: { instant: options.instant ?? ((key: string) => key) } },
         { provide: PartySessionService, useValue: { worldState: options.worldState ?? (() => ({ state: 'off' })) } },
         { provide: ChatService, useValue: {
@@ -496,6 +501,33 @@ function mainLabels(root: HTMLElement): string[] {
  * folded into the Team and Online pages and the settings dialog, or left to
  * Chansey — and every one of them is at most two steps away.
  */
+describe('hub menu — its blips', () => {
+    it('plays them through UiSfxService, never the scene\'s raw sound.play', async () => {
+        // A scene whose sound manager throws, as Phaser 4 does for a key
+        // that never reached the audio cache (an Ogg-only file on an iPhone
+        // before iOS 18.4): the menu must not reach it directly.
+        const rawPlay = vi.fn(() => {
+            throw new Error('Audio key "menuSelect" not found in cache');
+        });
+        const scene = signal<unknown>({ scene: { key: Scenes.HubWorld }, sound: { play: rawPlay } });
+        const play = vi.fn(() => false);
+        const fixture = harness({ scene, uiSfx: { play } });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).not.toBeNull();
+            expect(play).toHaveBeenCalledWith('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+            expect(rawPlay).not.toHaveBeenCalled();
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
 describe('hub menu — the main page', () => {
     it('lists Bag, Moves, Team, Online, Wiki and Settings, in that order', async () => {
         const openDialog = vi.fn();

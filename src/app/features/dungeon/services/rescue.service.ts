@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { RescueJobSchema, RescueJobsListResponseSchema, hashString, pmdRescue } from '@singularity/pmd-contracts';
+import { RescueJobSchema, RescueJobsListResponseSchema, hashString, isRescueGiftItemId, pmdRescue } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
@@ -9,7 +9,34 @@ import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/ht
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
-export type PostRescueInput = Omit<PostRescueRequest, 'rewardItemId'>;
+/**
+ * An SOS post. `rewardItemId` is the thank-you offer (owner 2026-12-02): the
+ * one item the poster escrowed (`RescueOfferEscrowService`) for whoever
+ * rescues them. It rides the contract's `rewardItemId`, which api-time
+ * still stores and returns on every read of the job, completion included.
+ */
+export type PostRescueInput = Omit<PostRescueRequest, 'rewardItemId'> & { rewardItemId?: string | null };
+
+/**
+ * Whether an offer can be changed on an SOS already on the board. False:
+ * api-time has no route for it yet (the FLEET_TICKET in the PR that added
+ * the offer asks for `PUT /pmd/rescues/:id/offer`), and a change kept only
+ * on this device would pay the rescuer the posted item while holding
+ * another one in escrow. The escrow itself already supports a change
+ * (`RescueOfferEscrowService.setOffer`); this flag turns on the UI once the
+ * route exists.
+ */
+export const RESCUE_OFFER_CHANGES = false;
+
+/**
+ * The item a rescuer is paid for an SOS's offer, from the server's own copy
+ * of the job: null for none, or for an id no rescue can carry (api-time
+ * does not check the id it stores, so the client does).
+ */
+export function rescueOfferPaid(job: Pick<RescueJob, 'rewardItemId'> | null | undefined): string | null {
+    const item = job?.rewardItemId ?? null;
+    return item && isRescueGiftItemId(item) ? item : null;
+}
 
 /**
  * Why api-time refused a completion (`completeRescue`, pmd.service.ts):
@@ -175,9 +202,9 @@ export function rescueJobToMission(job: RescueJob): Mission {
             money: 0,
             rp: RESCUE_REWARD_RP,
             item: rescueRewardItem(difficulty, id),
-            // Poster's thank-you rides inside the Mission so it replicates
-            // P2P and pays out through the normal claim path
-            bonusItem: job.rewardItemId ?? undefined,
+            // The poster's thank-you offer, shown on the Accepted row. What is
+            // PAID is the completion's own copy (`rescueOfferPaid` at turn-in).
+            bonusItem: rescueOfferPaid(job) ?? undefined,
         },
     };
 }
@@ -227,10 +254,11 @@ export class RescueService {
 
     /** Post an SOS for a collapsed run. Anything but `posted` → the caller falls back to a code. */
     async post(input: PostRescueInput): Promise<RescuePostResult> {
-        const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies } = input;
+        const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, rewardItemId } = input;
+        const offer = rewardItemId && isRescueGiftItemId(rewardItemId) ? { rewardItemId } : {};
         const answer = await this.call(
             pmdRouteSend(this.http, pmdRescue.pmdPostRescue, {
-                body: { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies },
+                body: { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, ...offer },
             }),
             RescueJobSchema,
         );
