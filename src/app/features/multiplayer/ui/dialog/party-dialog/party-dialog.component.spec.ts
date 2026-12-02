@@ -45,7 +45,7 @@ class FakeSession {
     /** A teammate's link is live — the transport fact, not presence. */
     readonly live = signal(false);
     /** Nobody answered the join in time (`MpEventLogService.joinUnanswered`). */
-    readonly joinUnanswered = signal<'no-peer' | 'no-relay' | null>(null);
+    readonly joinUnanswered = signal<'no-peer' | 'no-relay' | 'no-route' | null>(null);
     joinResult = true;
 
     hasLivePeers(): boolean {
@@ -274,6 +274,23 @@ describe('PartyDialogComponent — joining', () => {
         expect(notice.textContent).toContain('story.party.join.connected');
     });
 
+    it('says a teammate answered but could not be reached, and offers Retry (Sentry 2026-12-02)', async () => {
+        const ui = await joined();
+        expect(ui.button('Retry')).toBeFalsy();
+        ui.session.joinUnanswered.set('no-route');
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')!.textContent).toContain('story.party.join.no-route {"code":"QK7PW3"}');
+        const joinParty = vi.spyOn(ui.session, 'joinParty');
+        ui.button('Retry')!.click();
+        await ui.fixture.whenStable();
+        expect(joinParty).toHaveBeenCalledWith('QK7PW3', 'join', { retryOnce: true });
+        // A live link takes the button away: there is nothing to retry.
+        ui.session.joinUnanswered.set('no-peer');
+        ui.session.live.set(true);
+        ui.fixture.detectChanges();
+        expect(ui.button('Retry')).toBeFalsy();
+    });
+
     it('drops the acknowledgement once the party is left', async () => {
         const ui = await joined();
         ui.button('Leave party')!.click();
@@ -336,7 +353,7 @@ describe('PartyDialogComponent — the code field', () => {
         type(ui, pasted);
         ui.button('Join')!.click();
         await ui.fixture.whenStable();
-        expect(joinParty).toHaveBeenCalledWith('QK7PW3');
+        expect(joinParty).toHaveBeenCalledWith('QK7PW3', 'join', { retryOnce: true });
     });
 
     it('joins on Enter in the field, as before', async () => {
@@ -347,7 +364,7 @@ describe('PartyDialogComponent — the code field', () => {
             .querySelector<HTMLInputElement>('input.code-input')!
             .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
         await ui.fixture.whenStable();
-        expect(joinParty).toHaveBeenCalledWith('QK7PW3');
+        expect(joinParty).toHaveBeenCalledWith('QK7PW3', 'join', { retryOnce: true });
     });
 
     it('still explains a code that is genuinely invalid', async () => {

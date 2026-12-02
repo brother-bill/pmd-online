@@ -4728,7 +4728,8 @@
                 "waiting": "La sala del equipo {{code}} está abierta. Esperando a que se conecte otro jugador…",
                 "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
                 "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
-                "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde."
+                "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde.",
+                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes estrictas (móviles, de centros de estudio o de trabajo) lo bloquean. Vuelve a intentarlo o prueba otra red, por ejemplo wifi en lugar de datos móviles."
             },
             "desync": {
                 "title": "El piso se desincronizó",
@@ -4787,6 +4788,14 @@
                 "restart": "Reiniciar ahora"
             },
             "controls": {
+                "ref": {
+                    "talk": {
+                        "label": "Hablar / Interactuar",
+                        "keyboard": "E o Espacio, o haz clic en el aviso",
+                        "gamepad": "Ⓧ en el pueblo · Ⓐ en una mazmorra",
+                        "touch": "Toca el aviso"
+                    }
+                },
                 "change": "Cambiar controles…"
             },
             "version": {
@@ -7581,7 +7590,8 @@
                 "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno",
                 "campCameraTurnLeft": "Cámara 3D del campamento: girar a la izquierda",
                 "campCameraTurnRight": "Cámara 3D del campamento: girar a la derecha",
-                "campHudFocus": "Campamento 3D: ir a los botones en pantalla"
+                "campHudFocus": "Campamento 3D: ir a los botones en pantalla",
+                "dungeonTalk": "Hablar con quien indica el aviso"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -11620,5 +11630,11 @@
             "source": "PMD Online es gratis, sin anuncios y sin nada que comprar. Es un proyecto de fans sin ánimo de lucro, y su código fuente está en GitHub. ¿Eres nuevo? Cómo jugar explica los controles, las mazmorras, el guardado y el juego con amigos, Acerca de PMD Online responde las preguntas frecuentes y la wiki enumera todas las páginas.",
             "notice": "PMD Online no está afiliado a Nintendo, Creatures, GAME FREAK, The Pokémon Company ni Spike Chunsoft, ni cuenta con su respaldo o patrocinio. Pokémon y Pokémon Mystery Dungeon pertenecen a sus respectivos propietarios."
         }
+    },
+    "save_closed": {
+        "title": "Tu partida se ha cerrado",
+        "body": "Otra pestaña o el navegador ha cerrado tu partida, así que no se ha guardado nada desde las {{time}}. Recarga para seguir jugando.",
+        "note": "Esto pasa cuando una versión más nueva del juego, abierta en otra pestaña, actualiza tu partida, o cuando el navegador borra los datos del sitio. Al recargar, tu partida se abre tal como estaba a las {{time}}.",
+        "reload": "Recargar"
     }
 }

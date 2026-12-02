@@ -187,8 +187,8 @@ describe('linkDropCause', () => {
     const link = (...steps: [kind: 'ice' | 'connection' | 'signalling' | 'gathering', state: string][]) =>
         ({ transitions: steps.map(([kind, state]) => ({ at, kind, state })) });
 
-    it('reads no observed connection as unknown', () => {
-        expect(linkDropCause(undefined)).toBe('unknown');
+    it('reads no connection at all as unbound', () => {
+        expect(linkDropCause(undefined)).toBe('unbound');
     });
 
     it('reads a link still connected, or connected then closed, as graceful', () => {

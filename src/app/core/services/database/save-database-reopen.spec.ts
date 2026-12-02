@@ -411,11 +411,12 @@ describe('save database reopened after the browser closed it', () => {
             const internals = db as unknown as {
                 database: object;
                 reopen: typeof stand;
-                saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail, connection?: SaveConnection): void;
+                saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail, dexieName?: string, connection?: SaveConnection): void;
             };
             internals.database = {};
             internals.reopen = stand;
-            return { db, closed, stand, reportSaveClosed, reportSaveReopened, connectionClosed: internals.saveConnectionClosed.bind(db) };
+            return { db, closed, stand, reportSaveClosed, reportSaveReopened, connectionClosed: (via: SaveClosedVia, detail: SaveClosedDetail, connection?: SaveConnection) =>
+                internals.saveConnectionClosed.call(db, via, detail, 'rxdb-dexie-pmd_online_db--0--pmdProfile', connection) };
         }
 
         function setVisibility(state: DocumentVisibilityState): void {

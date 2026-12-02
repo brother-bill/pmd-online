@@ -6914,6 +6914,32 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /** A walk-up Talk is open (`talkTo`): a second press waits for it. */
+    private talking = false;
+
+    /**
+     * Talk to the client or the Secret Bazaar keeper on `at`, from the
+     * leader's tile beside it (the walk-up prompt, owner 2026-12-02). The
+     * same conversation a step up to them starts, asked again, and no turn
+     * spent: talking is not an action. Only at the leader's own prompt, so
+     * it never lands in the middle of a round. False when nothing was said.
+     */
+    async talkTo(at: GridPosition): Promise<boolean> {
+        if (this.talking || this.halted || this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) {
+            return false;
+        }
+        const result = this.tileHandler.talkTo(this.playerAdapter.position, at, this);
+        if (!result) return false;
+        this.talking = true;
+        try {
+            if (result.delivery) await this.offerDelivery(result.delivery);
+            if (result.stallKind) await this.visitBazaarStall(result.stallKind);
+        } finally {
+            this.talking = false;
+        }
+        return true;
+    }
+
     /**
      * "Give <item> to <client>?" (doc 05 deliver jobs). The tile handler
      * found the client and proved the item is loose in the bag; the answer

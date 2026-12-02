@@ -130,6 +130,12 @@ const TAG_VALUES: Record<string, RegExp> = {
     reason: /^(password|pairing|join-error|unavailable|no-peer)$/,
     peers: /^\d$/,
     transport: /^(turn|turn-not-gathered|stun-only)$/,
+    stage: /^(signaling|announced|pairing|connected)$/,
+    local_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
+    remote_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
+    relay_candidates: /^\d+$/,
+    transports_tried: /^(stun|stun,turn)$/,
+    turn_in_room: /^(yes|no|unknown)$/,
 };
 
 function expectEnumTags(tags: Record<string, string> | undefined): void {
@@ -223,6 +229,8 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             expect(tags()).toEqual({
                 turn: 'signed-out', intent: 'create', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '0',
                 reason: 'pairing', peers: '0', transport: 'stun-only',
+                stage: 'pairing', local_candidates: 'host:2 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
             });
         });
 
@@ -235,6 +243,8 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             expect(tags()).toEqual({
                 turn: 'ok', intent: 'join', relay_gathered: 'yes', local_types: 'host,relay,srflx', sockets_open: '1+',
                 reason: 'pairing', peers: '0', transport: 'turn',
+                stage: 'pairing', local_candidates: 'host:4 srflx:1 relay:4', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '4', transports_tried: 'stun,turn', turn_in_room: 'unknown',
             });
         });
 
@@ -246,6 +256,8 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             expect(tags()).toEqual({
                 turn: 'ok', intent: 'join', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '1+',
                 reason: 'pairing', peers: '0', transport: 'turn-not-gathered',
+                stage: 'pairing', local_candidates: 'host:1 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '0', transports_tried: 'stun,turn', turn_in_room: 'unknown',
             });
         });
 
@@ -258,6 +270,8 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             expect(tags()).toEqual({
                 turn: 'none', intent: 'join', relay_gathered: 'no', local_types: 'none', sockets_open: '0',
                 reason: 'join-error', peers: '0', transport: 'stun-only',
+                stage: 'signaling', local_candidates: 'host:0 srflx:0 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
+                relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
             });
         });
 
