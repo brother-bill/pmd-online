@@ -921,7 +921,7 @@ describe('RegistryService — shipped route contracts', () => {
         server.install();
         localStorage.setItem(
             SAVE_SLOT_POINTER_KEY,
-            JSON.stringify({ active: 2, unlocked: true, devUnlocked: false, started: [1, 2] }),
+            JSON.stringify({ active: 2, started: [1, 2] }),
         );
         const { registry } = setup([entry({ id: 'local-a' }), entry({ id: 'local-b' })]);
         await registry.register(entry({ id: 'local-a' }), 'quiz', { nature: 'Brave' });

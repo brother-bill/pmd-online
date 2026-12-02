@@ -87,7 +87,6 @@ import { openStoryDevPanel } from '../../services/open-story-dev-panel';
 import type { StoryDevTab } from '../../services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
-import { SaveSlotsDevRowComponent } from '../../../settings/ui/dialog/audio-settings-dialog/save-slots-dev-row.component';
 
 /**
  * The Dev tools hub (owner 2026-11-14: "combine dev/debug flags so its more
@@ -256,7 +255,6 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
         DebugGardenPanelComponent,
         DebugFurniture3dPanelComponent,
         SpriteViewerEntryComponent,
-        SaveSlotsDevRowComponent,
         LibGameButtonDirective,
         LibGameCheckboxDirective,
         LibGameChoiceDirective,
@@ -670,7 +668,6 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                         }
                     </div>
                     <p id="dev-square-weather-hint" class="hint">{{ t('devTools.time.squareWeatherHint') }}</p>
-                    <app-save-slots-dev-row />
                 </section>
 
                 <section aria-labelledby="dev-sec-network">

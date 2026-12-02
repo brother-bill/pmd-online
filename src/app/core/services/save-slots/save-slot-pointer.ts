@@ -4,7 +4,10 @@ import type { SaveSlotId } from '@singularity/pmd-contracts';
 /**
  * Which save slot this device plays, and what it knows about the others
  * (owner 2026-11-03: "a second save state after completing the first
- * campaign. Completely separate saves").
+ * campaign. Completely separate saves"). Both slots are open to every player
+ * from the first boot since 2026-12-02 (owner: "anyone can use both save
+ * slots without having to beat the story"); a pointer stored before then may
+ * still carry its old `unlocked` / `devUnlocked` fields, which are ignored.
  *
  * ## One database per slot
  *
@@ -43,22 +46,12 @@ export function saveDatabaseName(slot: SaveSlotId): string {
 export interface SaveSlotPointer {
     /** The slot this device boots into. */
     readonly active: SaveSlotId;
-    /**
-     * Slot 2 is open on this device: the first campaign was finished here (in
-     * any slot), or the developer override was used. Remembered, so starting
-     * over in slot 2 never locks it again.
-     */
-    readonly unlocked: boolean;
-    /** The developer override (Dev tools → Time and previews) opened it, not the campaign. */
-    readonly devUnlocked: boolean;
     /** Slots this device has ever booted into, for "Empty" versus "Saved". */
     readonly started: readonly SaveSlotId[];
 }
 
 const DEFAULT_POINTER: SaveSlotPointer = {
     active: DEFAULT_SAVE_SLOT,
-    unlocked: false,
-    devUnlocked: false,
     started: [DEFAULT_SAVE_SLOT],
 };
 
@@ -70,7 +63,7 @@ function storage(): Storage | null {
     }
 }
 
-/** The stored pointer, defaulted field by field; anything unreadable is slot 1, locked. */
+/** The stored pointer, defaulted field by field; anything unreadable is slot 1. */
 export function readSaveSlotPointer(store: Pick<Storage, 'getItem'> | null = storage()): SaveSlotPointer {
     let raw: string | null = null;
     try {
@@ -88,8 +81,6 @@ export function readSaveSlotPointer(store: Pick<Storage, 'getItem'> | null = sto
         const active = parseSaveSlot(parsed['active']) ?? DEFAULT_SAVE_SLOT;
         return {
             active,
-            unlocked: parsed['unlocked'] === true,
-            devUnlocked: parsed['devUnlocked'] === true,
             started: [...new Set<SaveSlotId>([DEFAULT_SAVE_SLOT, ...started, active])].sort((a, b) => a - b),
         };
     } catch {
