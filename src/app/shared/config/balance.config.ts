@@ -704,6 +704,13 @@ export const BALANCE = {
      */
     partyIceGatherCapMs: 2_000,
     /**
+     * Past the cap, a description that holds no srflx or relay candidate yet
+     * waits for its first one (without trickling, a description without one
+     * cannot connect), but never longer than this from the start, under
+     * Trystero's own 15 s (`boundIceGathering`).
+     */
+    partyIceGatherBackstopMs: 10_000,
+    /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered
      * or not (and, for the floor host, how long migration took).

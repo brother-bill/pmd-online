@@ -55,6 +55,7 @@ class RelayHub {
     }
 
     private receive(socket: WebSocketRoute, raw: string): void {
+        if (process.env['DIAG_SIG']) require('fs').appendFileSync('/tmp/diag-signal.log', `${Date.now()} ${socket.url()} ${raw.slice(0, 120)}\n`);
         let frame: unknown;
         try {
             frame = JSON.parse(raw);

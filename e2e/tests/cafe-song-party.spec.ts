@@ -74,6 +74,10 @@ async function bootPlayer(
     await playFromMenu(page, { starter: { nature: 'Docile', species }, beats: BEATS });
     await useTurnRelay(page, relay);
     const selfId = await page.evaluate(() => (window as any).__pmdTestApi.partyState().selfId as string);
+    if (process.env['DIAG_THROTTLE']) {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env['DIAG_THROTTLE']) });
+    }
     return { name, context, page, selfId };
 }
 
@@ -118,10 +122,24 @@ test("the head chef's song plays for everyone in the café", async ({ browser, t
         await expect(bDialog).toBeVisible();
         await bDialog.getByRole('textbox', { name: 'Party code' }).fill(code!);
         await bDialog.locator('.join-row').getByRole('button', { name: /^join$/i }).click();
+        const joinT0 = Date.now();
         for (const player of [a, b]) {
+            try {
             await expect
                 .poll(() => partyPeers(player.page), { message: `${player.name} never met the other player`, timeout: LINK_BOUND_MS })
                 .toBe(1);
+            } catch (e) {
+                for (const p of [a, b]) {
+                    const log = await p.page.evaluate(() => JSON.stringify((window as any).__pmdTestApi.mpLog())).catch(err => String(err));
+                    const pcs = await p.page.evaluate(() => ((window as any).__e2ePeerConnections ?? []).map((pc: RTCPeerConnection) => [pc.connectionState, pc.iceConnectionState, pc.iceGatheringState, pc.signalingState, (pc.localDescription?.sdp.match(/a=candidate/g) ?? []).length, (pc.remoteDescription?.sdp.match(/a=candidate/g) ?? []).length])).catch(err => String(err));
+                    console.log(`DIAG ${p.name} ${p.selfId} pcs=${JSON.stringify(pcs)}`);
+                    require('fs').writeFileSync(`/tmp/diag-${p.name}.json`, log);
+                    const conn = await p.page.evaluate(async () => JSON.stringify(await (window as any).__pmdTestApi.partyConnectivity())).catch(err => String(err));
+                    require('fs').writeFileSync(`/tmp/diag-${p.name}-conn.json`, conn);
+                }
+                throw e;
+            }
+            console.log(`DIAG ${player.name} met after ${Date.now() - joinT0}ms`);
             for (const pair of await selectedPairs(player.page)) {
                 expect([pair.local.type, pair.remote.type], `${player.name} paired off the relay`).toEqual(['relay', 'relay']);
             }
