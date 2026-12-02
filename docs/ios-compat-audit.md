@@ -479,7 +479,7 @@ loader.
 |---|---|---|
 | F1 | `features/dungeon/lib/dungeon-item-manager/dungeon-item-manager.ts` | `dungeon-item-manager.spec.ts` (new; fails on the old code) |
 | F2 | `features/dungeon/scenes/boss-floor.ts` | `boss-floor-chest.spec.ts` (new) |
-| F3, F3b | `core/services/battle-sfx/battle-sfx.service.ts` | `battle-sfx.service.spec.ts` (+4; three fail on the old code) |
+| F3, F3b | `core/services/battle-sfx/battle-sfx.service.ts` | `battle-sfx.service.spec.ts` (+4; three fail on the old code); `shared/lib/audio/ios-mp3-twins.spec.ts`, whose fake loader now has `on`/`off` and names the failed file in its `loaderror`, as Phaser does |
 | F4 | `hub-menu.component.ts`, `dungeon-move-wheel.component.ts`, `dungeon-move-cards.component.ts`, `emote-wheel.component.ts` | `hub-menu.component.spec.ts` (+1), `dungeon-move-cards.component.spec.ts` (now asserts through `UiSfxService`) |
 
 #2122 landed first and changed one line inside the promise in
