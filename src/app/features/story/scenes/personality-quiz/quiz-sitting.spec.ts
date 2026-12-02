@@ -14,6 +14,8 @@ import {
     QUIZ_STARTERS,
     forgetQuizLength,
     isQuizStarterFor,
+    leadingNature,
+    offeredPoints,
     pickQuizQuestions,
     quizQuestionCount,
     quizStarterPair,
@@ -22,12 +24,21 @@ import {
     scoreQuizAnswers,
 } from './quiz-sitting';
 import type { QuizAnswer, QuizResumeStorage } from './quiz-sitting';
-import { answerAs, natureSpread, playQuizSitting } from './quiz-simulation';
+import {
+    QUIZ_HERO_SPECIES,
+    answerAs,
+    natureSpread,
+    naturesOffering,
+    playQuizSitting,
+    speciesAvailability,
+} from './quiz-simulation';
 
 /**
- * The Standard / Long choice (owner 2026-12-02): Standard is the quiz as it
- * always was, answer for answer, and Long draws more of the same pool under
- * the same rules.
+ * The Standard / Long choice (owner 2026-12-02): both lengths score with the
+ * original table under the same rules, and Long draws more of the same pool.
+ * And the fairness pass of the same day ("make sure all starter pokemon are
+ * correctly and fairly available"): a balanced draw, ties broken at random,
+ * and every nature and starter held to a bar under random answers.
  */
 
 const POOL = Object.keys(EN.personality_quiz.questions);
@@ -35,7 +46,8 @@ const POOL = Object.keys(EN.personality_quiz.questions);
 // ─── The scene's code before the choice, verbatim but for `this` ───
 // (personality-quiz.scene.ts at 91a1f868e: getRandomQuestions, handleAnswer's
 // score update and processQuizResults' reduce). Do not "tidy" this copy: it
-// is the reference Standard is held to.
+// is the reference the scoring is held to. Its draw (uniform) and its tie-break
+// (the earlier nature) are what the fairness pass of 2026-12-02 replaced.
 
 function legacyGetRandomQuestions(questions: string[], count: number, random: () => number): string[] {
     const shuffled = shuffleInPlace([...questions], random);
@@ -101,16 +113,8 @@ describe('quiz lengths', () => {
     });
 });
 
-describe('Standard is the quiz as it was', () => {
-    it('draws the same ten questions from the same random stream', () => {
-        for (let seed = 1; seed <= 500; seed++) {
-            expect(pickQuizQuestions(POOL, 'standard', mulberry32(seed)), `seed ${seed}`).toEqual(
-                legacyGetRandomQuestions(POOL, 10, mulberry32(seed)),
-            );
-        }
-    });
-
-    it('gives the same nature and total for the same answers', () => {
+describe('the scoring is the original table, untouched', () => {
+    it('gives the same totals as the old code for the same answers, and a leader of them', () => {
         const random = mulberry32(2026_12_02);
         for (let i = 0; i < 5000; i++) {
             const questionIds = legacyGetRandomQuestions(POOL, 10, random);
@@ -119,72 +123,161 @@ describe('Standard is the quiz as it was', () => {
                 optionId: answerAs({ kind: 'random' }, questionId, random),
             }));
             const [nature, score] = legacyResult(answers);
-            expect(scoreQuizAnswers(answers), JSON.stringify(answers)).toMatchObject({ nature, score });
+            const verdict = scoreQuizAnswers(answers, random);
+            expect(verdict.score, JSON.stringify(answers)).toBe(score);
+            // The old reduce's winner is always among the leaders; only who
+            // takes a TIE changed.
+            expect(verdict.leaders, JSON.stringify(answers)).toContain(nature);
+            expect(verdict.leaders).toContain(verdict.nature);
+            if (verdict.leaders.length === 1) expect(verdict.nature).toBe(nature);
         }
     });
 
-    it('keeps its pinned verdicts, ties to the earlier nature included', () => {
+    it('keeps its pinned verdicts', () => {
         const sitting = (ids: number[], option: (id: string) => string) =>
             ids.map(id => ({ questionId: String(id), optionId: option(String(id)) }));
         const range = (from: number) => Array.from({ length: 10 }, (_, i) => from + i);
         const last = (id: string) => String(Object.keys(QUIZ_SCORING[id]).length - 1);
 
-        // Hardy, Docile and Brave tie on 12: Hardy is listed first.
-        const tied = scoreQuizAnswers(sitting(range(0), () => '0'));
-        expect(tied).toMatchObject({ nature: 'Hardy', score: 12 });
-        expect([tied.scores['Docile'], tied.scores['Brave']]).toEqual([12, 12]);
-        expect(scoreQuizAnswers(sitting(range(20), () => '1'))).toMatchObject({ nature: 'Calm', score: 10 });
-        expect(scoreQuizAnswers(sitting(range(54), last))).toMatchObject({ nature: 'Bold', score: 8 });
-        expect(pickQuizQuestions(POOL, 'standard', mulberry32(42))).toEqual(
-            ['43', '51', '20', '56', '11', '23', '18', '39', '34', '17'],
-        );
+        // Hardy, Docile and Brave tie on 12: any of the three, by the draw.
+        const tied = sitting(range(0), () => '0');
+        expect(scoreQuizAnswers(tied, () => 0)).toMatchObject({ nature: 'Hardy', score: 12, leaders: ['Hardy', 'Docile', 'Brave'] });
+        expect(scoreQuizAnswers(tied, () => 0.5).nature).toBe('Docile');
+        expect(scoreQuizAnswers(tied, () => 0.99).nature).toBe('Brave');
+        expect(scoreQuizAnswers(sitting(range(20), () => '1'))).toMatchObject({ nature: 'Calm', score: 10, leaders: ['Calm'] });
+        expect(scoreQuizAnswers(sitting(range(54), last))).toMatchObject({ nature: 'Bold', score: 8, leaders: ['Bold'] });
     });
 });
 
-describe('Long', () => {
-    it('asks 25 distinct questions of the pool, the same rules applied', () => {
-        for (let seed = 1; seed <= 500; seed++) {
-            const asked = pickQuizQuestions(POOL, 'long', mulberry32(seed));
-            expect(asked).toHaveLength(25);
-            expect(new Set(asked).size, `seed ${seed} repeated a question`).toBe(25);
-            for (const id of asked) expect(POOL).toContain(id);
+describe('a tie goes to one of the leaders at random, never by list order', () => {
+    it('spreads a three-way tie evenly, the earlier nature no likelier', () => {
+        const scores = { ...Object.fromEntries(QUIZ_NATURES.map(nature => [nature, 0])), Hardy: 12, Docile: 12, Bold: 12 };
+        const random = mulberry32(31);
+        const wins: Record<string, number> = { Hardy: 0, Docile: 0, Bold: 0 };
+        const SITTINGS = 9000;
+        for (let i = 0; i < SITTINGS; i++) wins[leadingNature(scores, random).nature]++;
+        for (const nature of Object.keys(wins)) {
+            expect(wins[nature] / SITTINGS, nature).toBeGreaterThan(0.3);
+            expect(wins[nature] / SITTINGS, nature).toBeLessThan(0.37);
         }
     });
 
-    it('scores and breaks ties exactly as Standard does', () => {
-        const random = mulberry32(99);
-        for (let i = 0; i < 2000; i++) {
-            const { answers, nature } = playQuizSitting('long', { kind: 'random' }, random);
-            expect(nature).toBe(legacyResult(answers)[0]);
+    it('draws nothing when there is one leader, and ties all sixteen on an empty sitting', () => {
+        let draws = 0;
+        const counting = () => (draws++, 0.5);
+        expect(leadingNature({ Hardy: 4, Bold: 2 }, counting).nature).toBe('Hardy');
+        expect(draws).toBe(0);
+        const empty = scoreQuizAnswers([], () => 0.99);
+        expect(empty.leaders).toEqual([...QUIZ_NATURES]);
+        expect(empty.nature).toBe(QUIZ_NATURES.at(-1));
+        expect(leadingNature({}).nature).toBe('');
+    });
+});
+
+describe('the balanced draw', () => {
+    it('asks 25 distinct questions of the pool at Long, 10 at Standard', () => {
+        for (let seed = 1; seed <= 500; seed++) {
+            for (const length of QUIZ_LENGTHS) {
+                const asked = pickQuizQuestions(POOL, length, mulberry32(seed));
+                expect(asked).toHaveLength(quizQuestionCount(length));
+                expect(new Set(asked).size, `seed ${seed} repeated a question`).toBe(asked.length);
+                for (const id of asked) expect(POOL).toContain(id);
+            }
         }
+        expect(pickQuizQuestions(POOL.slice(0, 4), 'long', mulberry32(1)).sort()).toEqual(POOL.slice(0, 4).sort());
     });
 
     it('asks Standard\'s ten first, then fifteen more, from the same stream', () => {
-        const standard = pickQuizQuestions(POOL, 'standard', mulberry32(5));
-        expect(pickQuizQuestions(POOL, 'long', mulberry32(5)).slice(0, 10)).toEqual(standard);
+        for (let seed = 1; seed <= 50; seed++) {
+            const standard = pickQuizQuestions(POOL, 'standard', mulberry32(seed));
+            expect(pickQuizQuestions(POOL, 'long', mulberry32(seed)).slice(0, 10)).toEqual(standard);
+        }
+    });
+
+    it('is pinned for a seed', () => {
+        expect(pickQuizQuestions(POOL, 'standard', mulberry32(42))).toEqual(
+            ['55', '3', '17', '47', '43', '0', '36', '57', '14', '25'],
+        );
+    });
+
+    it('can still ask every question of the pool', () => {
+        const asked = new Set<string>();
+        const random = mulberry32(7);
+        for (let i = 0; i < 3000; i++) for (const id of pickQuizQuestions(POOL, 'standard', random)) asked.add(id);
+        expect([...asked].sort()).toEqual([...POOL].sort());
+    });
+
+    it('puts points on offer far more evenly than a uniform draw', () => {
+        const unevenness = (asked: readonly string[]) => {
+            const offered = QUIZ_NATURES.map((_, i) => asked.reduce((sum, id) => sum + offeredPoints(id)[i], 0));
+            const mean = offered.reduce((a, b) => a + b, 0) / offered.length;
+            return offered.reduce((sum, value) => sum + (value - mean) ** 2, 0) / offered.length;
+        };
+        for (const length of QUIZ_LENGTHS) {
+            const random = mulberry32(11);
+            let balanced = 0;
+            let uniform = 0;
+            for (let i = 0; i < 500; i++) {
+                balanced += unevenness(pickQuizQuestions(POOL, length, random));
+                uniform += unevenness(pickQuizQuestions(POOL, length, random, { candidates: 1 }));
+            }
+            expect(balanced, length).toBeLessThan(uniform / 4);
+        }
+    });
+
+    it('offers each nature the mean points of its options, and nothing for a question it does not know', () => {
+        // Question 6: Docile 4 | Timid 2 on one answer, Jolly 4, Relaxed 2, Bold 2 on the other.
+        const offer = offeredPoints('6');
+        const of = (nature: string) => offer[QUIZ_NATURES.indexOf(nature)];
+        expect([of('Docile'), of('Timid'), of('Jolly'), of('Relaxed'), of('Bold'), of('Hardy')]).toEqual([2, 1, 2, 1, 1, 0]);
+        expect(offeredPoints('no-such-question').every(value => value === 0)).toBe(true);
     });
 });
 
-describe('every nature stays reachable at both lengths', () => {
-    // 2000 sittings a cell keeps this spec quick; the PR's table is 20000
-    // (`scripts/quiz-length-table.ts`).
-    const SITTINGS = 2000;
+describe('every nature and starter is fairly reachable (owner 2026-12-02)', () => {
+    // The PR's tables are 20000 sittings a cell (`scripts/quiz-length-table.ts`).
+    const SITTINGS = 20_000;
+    const EVEN = 1 / QUIZ_NATURES.length;
+    const spreads = Object.fromEntries(
+        QUIZ_LENGTHS.map(length => [length, natureSpread(length, { kind: 'random' }, SITTINGS, 0x5eed)]),
+    );
 
     for (const length of QUIZ_LENGTHS) {
-        it(`${length}: a random player meets all sixteen`, () => {
-            const spread = natureSpread(length, { kind: 'random' }, SITTINGS, 0x5eed);
-            for (const nature of QUIZ_NATURES) expect(spread[nature], nature).toBeGreaterThan(0);
+        it(`${length}: every nature is within half to double the even 1/16 for a random player`, () => {
+            for (const nature of QUIZ_NATURES) {
+                const share = spreads[length][nature] / SITTINGS;
+                expect(share / EVEN, nature).toBeGreaterThanOrEqual(0.5);
+                expect(share / EVEN, nature).toBeLessThanOrEqual(2);
+            }
+        });
+
+        it(`${length}: every starter is offered to between half and double its even share`, () => {
+            const available = speciesAvailability(spreads[length]);
+            expect(Object.keys(available)).toEqual([...QUIZ_HERO_SPECIES]);
+            for (const species of QUIZ_HERO_SPECIES) {
+                const even = naturesOffering(species).length * EVEN;
+                expect(available[species] / even, species).toBeGreaterThanOrEqual(0.5);
+                expect(available[species] / even, species).toBeLessThanOrEqual(2);
+            }
         });
     }
 
+    it('the uniform draw is the one that failed the bar, which is why the draw changed', () => {
+        const uniform = natureSpread('long', { kind: 'random' }, SITTINGS, 0x5eed, { candidates: 1 });
+        const ratios = QUIZ_NATURES.map(nature => uniform[nature] / SITTINGS / EVEN);
+        expect(Math.min(...ratios)).toBeLessThan(0.5);
+        expect(Math.max(...ratios)).toBeGreaterThan(2);
+    });
+
     it('a consistent player is named more often by Long than by Standard', () => {
+        const PLAYS = 2000;
         for (const nature of QUIZ_NATURES) {
             const player = { kind: 'consistent', nature } as const;
-            const standard = natureSpread('standard', player, SITTINGS, 0xc0de)[nature] / SITTINGS;
-            const long = natureSpread('long', player, SITTINGS, 0xc0de)[nature] / SITTINGS;
+            const standard = natureSpread('standard', player, PLAYS, 0xc0de)[nature] / PLAYS;
+            const long = natureSpread('long', player, PLAYS, 0xc0de)[nature] / PLAYS;
             // Every nature is the likeliest single verdict for its own player
             // even at Standard, and Long settles it further.
-            expect(standard, `${nature} at standard`).toBeGreaterThan(0.15);
+            expect(standard, `${nature} at standard`).toBeGreaterThan(0.25);
             expect(long, `${nature} at long`).toBeGreaterThan(standard);
         }
     });
@@ -257,5 +350,56 @@ describe('each nature offers two starters, and the player chooses (owner 2026-12
         expect(isQuizStarterFor('Nonsense', 'Eevee')).toBe(false);
         expect(quizStarterPair('constructor')).toBeNull();
         expect(quizStarterPair(undefined)).toBeNull();
+    });
+});
+
+describe('the nineteen heroes (owner 2026-12-02: every starter fairly available)', () => {
+    /**
+     * Every species the quiz can make a hero of. A species dropped from (or
+     * added to) the pairs table fails here first, and the hero spec
+     * (`quiz-heroes.spec.ts`) walks each one through the first run.
+     */
+    const NINETEEN = [
+        'Bulbasaur', 'Charmander', 'Chikorita', 'Chimchar', 'Cyndaquil', 'Eevee', 'Mudkip', 'Phanpy', 'Pikachu',
+        'Piplup', 'Riolu', 'Shinx', 'Skitty', 'Squirtle', 'Torchic', 'Totodile', 'Treecko', 'Turtwig', 'Vulpix',
+    ];
+
+    it('the 32 slots hold exactly these nineteen species', () => {
+        expect(QUIZ_HERO_SPECIES).toEqual(NINETEEN);
+        expect(Object.values(QUIZ_STARTERS).flat()).toHaveLength(32);
+    });
+
+    it('thirteen are offered by two natures and six by one', () => {
+        const once = NINETEEN.filter(species => naturesOffering(species).length === 1);
+        const twice = NINETEEN.filter(species => naturesOffering(species).length === 2);
+        expect(once).toEqual(['Eevee', 'Phanpy', 'Riolu', 'Shinx', 'Skitty', 'Vulpix']);
+        expect(twice).toHaveLength(13);
+        expect(once.length + twice.length).toBe(NINETEEN.length);
+    });
+
+    it('the pairs are Explorers of Sky\'s, male column first, row for row', () => {
+        // Explorers of Sky's table (SkyTemple wiki, "Personalities"). Four
+        // rows differ from Time/Darkness's, each where Sky brought in a new
+        // hero: Jolly (T/D Totodile / Munchlax), Hasty (Skitty / Pikachu),
+        // Sassy (Meowth / Totodile) and Relaxed (Munchlax / Meowth). The
+        // owner decides those four; this pin keeps them as they are.
+        expect(QUIZ_STARTERS).toEqual({
+            Hardy: ['Torchic', 'Treecko'],
+            Docile: ['Charmander', 'Bulbasaur'],
+            Brave: ['Pikachu', 'Charmander'],
+            Jolly: ['Totodile', 'Eevee'],
+            Impish: ['Piplup', 'Chimchar'],
+            Naive: ['Chimchar', 'Skitty'],
+            Timid: ['Cyndaquil', 'Turtwig'],
+            Hasty: ['Shinx', 'Pikachu'],
+            Sassy: ['Riolu', 'Totodile'],
+            Calm: ['Chikorita', 'Cyndaquil'],
+            Relaxed: ['Phanpy', 'Vulpix'],
+            Lonely: ['Bulbasaur', 'Mudkip'],
+            Quirky: ['Squirtle', 'Piplup'],
+            Quiet: ['Treecko', 'Chikorita'],
+            Rash: ['Mudkip', 'Torchic'],
+            Bold: ['Turtwig', 'Squirtle'],
+        });
     });
 });

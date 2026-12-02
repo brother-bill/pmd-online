@@ -1096,6 +1096,19 @@ export const BALANCE = {
      * never pulls the party below the level a new save starts at.
      */
     starterLevel: 5,
+    /**
+     * The personality quiz's balanced draw (owner 2026-12-02: "all starter
+     * pokemon are correctly and fairly available"): each question of a
+     * sitting is the best-balancing of this many candidates drawn at random
+     * from the questions not yet asked (`pickQuizQuestions`, `quiz-sitting.ts`).
+     * 1 is the old uniform draw, which left Relaxed, Quiet and Calm at a
+     * fifth to a half of the even 1/16 share under random answers and Lonely
+     * and Bold near double it. At 12 every nature lands within 0.6x-1.7x of
+     * even at both lengths. Past 12 the shares barely move, and the questions
+     * the balance disfavors (39 and 59, which pay only already-crowded
+     * natures) come up rarer still. Measured with `scripts/quiz-length-table.ts`.
+     */
+    quizDrawCandidates: 12,
 
     /** Tutorial combat matches the starter; reward tuning never inflates its stats. */
     tutorialEnemyLevel: 5,

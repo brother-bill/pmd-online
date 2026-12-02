@@ -4,10 +4,16 @@
  * Pokémon each nature suits, of which the player chooses one (`quiz-sitting.ts`).
  *
  * `modes` is the two lengths the player picks between before the first
- * question (owner 2026-12-02): `standard` is the quiz as it always was, and
- * `long` draws more of the same pool. There is no points threshold or early
- * finish to scale with it: a sitting always asks its full count, and the
- * highest total wins (`quiz-sitting.ts`).
+ * question (owner 2026-12-02): `standard` asks the original ten, and `long`
+ * draws more of the same pool. There is no points threshold or early finish
+ * to scale with it: a sitting always asks its full count, and the highest
+ * total wins. Which questions a sitting asks is a balanced draw, and a tie
+ * goes to a leader at random (`quiz-sitting.ts`); `scoring` itself is never
+ * edited for fairness.
+ *
+ * `nature_to_pokemon` is Explorers of Sky's table, male column first, row for
+ * row (`quiz-sitting.spec.ts` pins it). Four rows differ from Time/Darkness's,
+ * each where Sky brought in a new hero: Jolly, Hasty, Sassy and Relaxed.
  */
 export const QUIZ_CONFIG = {
     modes: {
