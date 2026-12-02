@@ -5,6 +5,7 @@ import {
     OneShot,
     bootDestination,
     isAutoplayBlocked,
+    isMediaStartRefusal,
     settleWithin,
     shouldShowTitle,
 } from './boot-sequence';
@@ -248,6 +249,26 @@ describe('isAutoplayBlocked', () => {
         expect(isAutoplayBlocked(new Error('network'))).toBe(false);
         expect(isAutoplayBlocked(undefined)).toBe(false);
         expect(isAutoplayBlocked(null)).toBe(false);
+    });
+});
+
+describe('isMediaStartRefusal (PMD-ONLINE-10)', () => {
+    const named = (name: string, message: string) => new DOMException(message, name);
+
+    it("recognizes Chrome's and Firefox's refusal to start media", () => {
+        expect(isMediaStartRefusal(named('NotAllowedError', 'The play method is not allowed by the user agent or the platform in the current context, possibly because the user denied permission.'))).toBe(true);
+        expect(isMediaStartRefusal(named('NotAllowedError', "play() failed because the user didn't interact with the document first."))).toBe(true);
+        expect(isMediaStartRefusal(named('NotAllowedError', 'play() can only be initiated by a user gesture.'))).toBe(true);
+    });
+
+    it('leaves every other NotAllowedError, and every other error, to be reported', () => {
+        expect(isMediaStartRefusal(named('NotAllowedError', 'Write permission denied.'))).toBe(false);
+        expect(isMediaStartRefusal(named('NotAllowedError', 'The request is not allowed by the user agent or the platform in the current context, possibly because the user denied permission.'))).toBe(false);
+        expect(isMediaStartRefusal(named('SecurityError', 'play() failed'))).toBe(false);
+        expect(isMediaStartRefusal(named('NotSupportedError', 'The element has no supported sources.'))).toBe(false);
+        expect(isMediaStartRefusal({ name: 'NotAllowedError' })).toBe(false);
+        expect(isMediaStartRefusal(null)).toBe(false);
+        expect(isMediaStartRefusal(undefined)).toBe(false);
     });
 });
 

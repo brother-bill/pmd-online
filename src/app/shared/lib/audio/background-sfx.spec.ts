@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext } from '../../../../testing/fake-audio-context';
 import type { GuardedSoundManager } from './background-sfx';
-import { guardBackgroundSfx } from './background-sfx';
+import { PHASER_GAME_VISIBLE, VISIBLE_NUDGE_DELAY_MS, guardBackgroundSfx } from './background-sfx';
 
 /**
  * Phaser's WebAudioSoundManager as far as this bug goes: `play()` starts a
@@ -176,5 +176,105 @@ describe('guardBackgroundSfx', () => {
         setVisibility('hidden');
         expect(manager.play('menuSelect')).toBe(true);
         release = () => {};
+    });
+});
+
+/** The slice of Phaser's EventEmitter the visibility swap touches (`on` / `off` with a context). */
+class FakeGameEvents {
+    readonly listeners: { event: string; fn: () => void; context?: unknown }[] = [];
+
+    on(event: string, fn: () => void, context?: unknown): this {
+        this.listeners.push({ event, fn, context });
+        return this;
+    }
+
+    off(event: string, fn: () => void, context?: unknown): this {
+        const at = this.listeners.findIndex(l => l.event === event && l.fn === fn && (context === undefined || l.context === context));
+        if (at >= 0) this.listeners.splice(at, 1);
+        return this;
+    }
+
+    emit(event: string): void {
+        for (const l of [...this.listeners]) if (l.event === event) l.fn.call(l.context);
+    }
+}
+
+/**
+ * Sentry PMD-ONLINE-10: Phaser's WebAudioSoundManager registers
+ * `onGameVisible` on the game's VISIBLE event and, 100ms after every return
+ * to the tab, calls `context.suspend(); context.resume();` with neither
+ * promise caught. Before the first gesture the browser refuses that resume
+ * (Firefox: "NotAllowedError: The play method is not allowed by the user
+ * agent…"), and nobody handled the rejection.
+ */
+describe('guardBackgroundSfx: the return-to-tab nudge', () => {
+    const refusal = () =>
+        Object.assign(new Error('The play method is not allowed by the user agent or the platform in the current context'), {
+            name: 'NotAllowedError',
+        });
+
+    function phaserLikeManager(locked: boolean) {
+        const events = new FakeGameEvents();
+        const context = {
+            state: 'suspended',
+            suspend: vi.fn(() => Promise.resolve()),
+            resume: vi.fn(() => Promise.reject(refusal())),
+        };
+        const manager = {
+            pauseOnBlur: true,
+            locked,
+            volume: 1,
+            context,
+            game: { events },
+            play: () => true,
+            // Phaser's own: uncaught on purpose, so a leak fails the spec run.
+            onGameVisible(this: { context: typeof context }) {
+                setTimeout(() => {
+                    void this.context.suspend();
+                    void this.context.resume();
+                }, 100);
+            },
+        } satisfies GuardedSoundManager & Record<string, unknown>;
+        events.on(PHASER_GAME_VISIBLE, manager.onGameVisible, manager);
+        return { manager, events, context };
+    }
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("takes Phaser's uncaught handler off the VISIBLE event and catches a refused resume", async () => {
+        const { manager, events, context } = phaserLikeManager(false);
+        const release = guardBackgroundSfx(manager, { gain: () => 1 });
+
+        expect(events.listeners.filter(l => l.fn === manager.onGameVisible)).toEqual([]);
+        expect(events.listeners).toHaveLength(1);
+
+        events.emit(PHASER_GAME_VISIBLE);
+        await vi.advanceTimersByTimeAsync(VISIBLE_NUDGE_DELAY_MS);
+        // The iOS nudge still happens, and its refusal is caught: a leaked
+        // rejection would fail this spec file as an unhandled error.
+        expect(context.suspend).toHaveBeenCalledOnce();
+        expect(context.resume).toHaveBeenCalledOnce();
+        await expect(context.resume.mock.results[0].value).rejects.toThrow(/play method/);
+        release();
+    });
+
+    it('does not ask for a resume before the first gesture (Phaser still locked)', async () => {
+        const { manager, events, context } = phaserLikeManager(true);
+        const release = guardBackgroundSfx(manager, { gain: () => 1 });
+
+        events.emit(PHASER_GAME_VISIBLE);
+        events.emit(PHASER_GAME_VISIBLE);
+        await vi.advanceTimersByTimeAsync(VISIBLE_NUDGE_DELAY_MS * 3);
+        expect(context.suspend).not.toHaveBeenCalled();
+        expect(context.resume).not.toHaveBeenCalled();
+        release();
+    });
+
+    it("puts Phaser's handler back on release", () => {
+        const { manager, events } = phaserLikeManager(false);
+        guardBackgroundSfx(manager, { gain: () => 1 })();
+
+        expect(events.listeners).toEqual([{ event: PHASER_GAME_VISIBLE, fn: manager.onGameVisible, context: manager }]);
     });
 });
