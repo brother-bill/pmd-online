@@ -10583,7 +10583,14 @@
             "wiki": "Wiki",
             "back": "Back",
             "close": "Close",
-            "card": "Your card"
+            "card": "Your card",
+            "friends": "Friends",
+            "friends_account": "Account needed",
+            "friends_signed_out_aria": "Friends, needs an account",
+            "friends_waiting": {
+                "one": "Friends, {{count}} request waiting",
+                "other": "Friends, {{count}} requests waiting"
+            }
         },
         "zosma": {
             "menu": "Zosma",
@@ -11275,6 +11282,11 @@
                     "signed-out": "Sign in from Settings to add friends.",
                     "busy": "Working on it…"
                 }
+            },
+            "menu": {
+                "title": "Friends",
+                "signed-out": "Friends need an account. Sign in to see your friends and answer friend requests.",
+                "sign-in": "Sign in"
             }
         },
         "journal": {
@@ -16640,7 +16652,11 @@
         "y": "Y button: hold to aim without moving",
         "l": "L button: hold to open the move wheel",
         "r": "R button: hold to open the move wheel",
-        "start": "Start button: toggle menu"
+        "start": "Start button: toggle menu",
+        "start_friends": {
+            "one": "Start button: toggle menu. {{count}} friend request waiting",
+            "other": "Start button: toggle menu. {{count}} friend requests waiting"
+        }
     },
     "dialog_frame": {
         "close": "Close"

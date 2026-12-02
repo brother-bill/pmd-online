@@ -142,6 +142,14 @@
     --pmd-info: #80d8ff;
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
+    // Something waiting on the player (owner 2026-12-02: the red count on
+    // the menu's Friends row and on the control that opens the menu,
+    // `app-count-badge`). A fill, never text on the panel: its count is
+    // --pmd-alert-text on it (4.98:1), and the badge's white ring is what
+    // separates it from any panel or canvas behind it. Never color alone:
+    // the count is text, and its host's accessible name says it.
+    --pmd-alert: #d32f2f;
+    --pmd-alert-text: #ffffff;
     // A key term of the plot in the story box (#5072 R32, story-markup.ts's
     // [key] tag): the Refrain, the Old Well, the Lampkeepers' Guild where the
     // story first names them. A pale aqua, apart from the item gold and the

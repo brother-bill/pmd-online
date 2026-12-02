@@ -12,6 +12,8 @@ import {
     setVirtualStick as setPadStick,
 } from '../../../../shared/lib/input/virtual-pad';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
 import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
@@ -48,6 +50,7 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
 @Component({
     selector: 'app-touch-controls',
     standalone: true,
+    imports: [CountBadgeComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <!-- touchstart preventDefault: Safari ignores pointerdown's
@@ -93,7 +96,7 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                 type="button"
                 data-screen-notice-avoid
                 class="pill start"
-                [attr.aria-label]="aria.start"
+                [attr.aria-label]="startLabel()"
                 [class.pressed]="held().has(BTN.START)"
                 (pointerdown)="press($event, BTN.START)"
                 (pointerup)="release($event, BTN.START)"
@@ -101,6 +104,10 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                 (lostpointercapture)="release($event, BTN.START)"
             >
                 START
+                <!-- Friend requests waiting (owner 2026-12-02): START opens
+                     the town menu, whose Friends row they are on. The label
+                     says the count in words; the badge is decorative. -->
+                <app-count-badge class="start-badge" [count]="hubMenu.friendRequests()" />
             </button>
             <button
                 type="button"
@@ -298,7 +305,14 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                     min-height: var(--pmd-touch-shoulder-h, 64px);
                 }
 
-                .start { min-width: 72px; }
+                .start { min-width: 72px; position: relative; }
+                /* Over START's top right corner, clear of its label. */
+                .start-badge {
+                    position: absolute;
+                    top: -0.6em;
+                    right: -0.6em;
+                    pointer-events: none;
+                }
 
                 /* Clusters anchor to the bottom of the deck, where thumbs rest.
                    --pmd-touch-dock-reserve is the HUD dock's band under the
@@ -476,6 +490,16 @@ export class TouchControlsComponent {
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly BTN = LibGamepadButton;
+    protected readonly hubMenu = inject(HubMenuService);
+    /** START's name, with the town menu's waiting friend requests in words. */
+    protected readonly startLabel = computed(() => {
+        const count = this.hubMenu.friendRequests();
+        if (count === 0) return this.aria.start;
+        return String(this.trans.instant(
+            count === 1 ? 'touch_controls.start_friends.one' : 'touch_controls.start_friends.other',
+            { count },
+        ));
+    });
     protected reportLabel(): string { return this.trans.instant('story.issueReport.open'); }
 
     protected readonly aria = {
