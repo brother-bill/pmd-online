@@ -15,6 +15,7 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
@@ -39,6 +40,7 @@ import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-rec
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
+import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 
 interface QuizAnswer {
     id: string;
@@ -936,10 +938,12 @@ export class DatabaseService {
     /** Each mutation owns the current local save. Replacements invalidate queued
      * old work immediately, but wait for an already-started write to finish. */
     withSaveMutation<T>(generation: number, accountActive: () => boolean, write: (owned: () => boolean) => Promise<T>): Promise<T | null> {
-        // A save closed under the tab (#3123) takes no more writes until the
-        // page reloads; starting each one would only fail it again. (`?.`:
-        // the specs' constructor-less doubles of this service have no field.)
-        const owned = () => generation === this.saveGeneration && accountActive() && this.closedSave?.isClosed() !== true;
+        // A save closed under the tab for good (#3123) takes no more writes
+        // until the page reloads; starting each one would only fail it again.
+        // One that is reopening still does: its writes wait in the storage
+        // guard until it is open (`save-database-closed.ts`). (`?.`: the
+        // specs' constructor-less doubles of this service have no field.)
+        const owned = () => generation === this.saveGeneration && accountActive() && this.closedSave?.isLost() !== true;
         const operation = (this.saveOperations ?? Promise.resolve()).then(() => owned() ? write(owned) : null);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
@@ -967,19 +971,28 @@ export class DatabaseService {
      * switch to another slot reloads rather than reopening.
      */
     private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
+    /** The connections and revisions a reopen works from (`save-database-reopen.ts`). */
+    private readonly reopen = new SaveReopen();
+    /** What the first `close` of the current reopen said, for its report. */
+    private reopenDetail: SaveClosedDetail = {};
     /**
      * One storage for the life of the service: `recreate` removes through the
      * same one. Each collection's Dexie connection is watched for being
-     * taken away from the tab, and once the save is known closed no write
-     * reaches it (`save-database-closed.ts`).
+     * taken away from the tab; while the save reopens writes wait, and once
+     * it is known closed for good no write reaches it
+     * (`save-database-closed.ts`).
      */
     private readonly storage = closedSaveGuard(
         validatedSaveStorage(
             getRxStorageDexie({
-                onCreate: (dexie, name) => watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail)),
+                onCreate: (dexie, name) => {
+                    this.reopen.connectionCreated(dexie);
+                    watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, dexie));
+                },
             }),
         ) as RxStorage<unknown, unknown>,
-        () => this.closedSave.isClosed(),
+        () => this.closedSave.writable(),
+        instance => this.reopen.track(instance),
     );
     private resolveReady!: () => void;
     /**
@@ -1035,6 +1048,8 @@ export class DatabaseService {
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
+            // What a reopen is checked against; not on the boot's path.
+            void this.reopen.readAll();
             return true;
         } catch (error) {
             const failure = toSaveDatabaseOpenError(error, null);
@@ -1057,9 +1072,60 @@ export class DatabaseService {
      * browser). Only an OPEN save can close under the tab: while none is
      * (the open's own migrations, a recreate or a clear removing it) the
      * closes are this tab's own work.
+     *
+     * The browser closing it (`close`) is reopened in place, once the tab is
+     * visible (`reopenWhenVisible`). Anything else closes the save for good.
      */
-    private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
-        if (this.database) this.crashReports.reportSaveClosed(via, detail);
+    private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}, connection?: SaveConnection): void {
+        if (!this.database) return;
+        if (via === 'close' && connection && !this.closedSave.isLost()) {
+            this.reopen.connectionClosed(connection);
+            if (this.closedSave.markReopening()) {
+                this.reopenDetail = detail;
+                void this.reopenWhenVisible();
+            }
+            return;
+        }
+        this.crashReports.reportSaveClosed(via, detail);
+    }
+
+    /**
+     * Wait for the tab to be visible (iOS closes the save while it is not,
+     * and opening anything then can fail as well), let the burst of closes
+     * settle, then reopen and check (`SaveReopen.reopen`). It worked: the
+     * save is open and the writes held meanwhile go through. It did not: the
+     * save is closed for good, reported with why, and the Reload prompt goes
+     * up as it always did. A `versionchange` that arrives meanwhile has
+     * already closed it for good, and the outcome then changes nothing.
+     */
+    private async reopenWhenVisible(): Promise<void> {
+        const { settleMs, timeoutMs } = BALANCE.saveReopen;
+        await whenVisible(typeof document === 'undefined' ? undefined : document);
+        await new Promise(resolve => setTimeout(resolve, settleMs));
+        let outcome: SaveReopenOutcome;
+        const deadline = Date.now() + timeoutMs;
+        do {
+            outcome = await boundedReopen(this.reopen.reopen(), Math.max(0, deadline - Date.now()));
+            // A connection that closed after the reopen had looked is opened by another pass.
+        } while (outcome.ok && this.reopen.closedCount > 0);
+        if (this.closedSave.state() !== 'reopening') return;
+        const detail: SaveClosedDetail = { ...this.reopenDetail, reopen: reopenTag(outcome) };
+        if (outcome.ok) {
+            this.closedSave.markReopened();
+            this.crashReports.reportSaveReopened(detail);
+            return;
+        }
+        console.error('[save] could not reopen the save the browser closed', outcome);
+        this.crashReports.reportSaveClosed('close', detail);
+    }
+
+    /**
+     * TEST API ONLY: close the save's connections the way the browser does
+     * (`SaveReopen.closeLikeTheBrowser`), so a spec can watch the tab reopen
+     * them. Returns how many it closed.
+     */
+    closeSaveLikeTheBrowser(): number {
+        return this.reopen.closeLikeTheBrowser();
     }
 
     /**

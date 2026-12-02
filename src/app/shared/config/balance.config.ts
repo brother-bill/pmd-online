@@ -1432,6 +1432,28 @@ export const BALANCE = {
         attempts: 3,
     },
 
+    /**
+     * Reopening the save after the browser closed it under the tab
+     * (`save-database-reopen.ts`, PMD-ONLINE-G: iOS does it to a background
+     * tab).
+     */
+    saveReopen: {
+        /**
+         * How long the tab waits, once visible, before opening the closed
+         * connections again. iOS closes every collection's connection in one
+         * burst (some twenty), and opening the first while the rest are still
+         * closing would only mean opening them twice.
+         */
+        settleMs: 250,
+        /**
+         * The bound on the whole reopen: opening the connections and reading
+         * every collection to check it. A healthy one is well under a second
+         * on a phone; past this the save is treated as closed and the Reload
+         * prompt goes up, rather than holding every write for good.
+         */
+        timeoutMs: 15_000,
+    },
+
     bootWatch: {
         /** "Still loading: your connection to our servers is slow", with progress. */
         slowAfterMs: 8_000,

@@ -59,6 +59,7 @@ import type { DarknessLevel } from '../../shared/config/dungeon-registry';
 import { sceneHasHubMenu } from '../../shared/config/scene-registry';
 import type { PresenceLocation } from '../../shared/config/scene-registry';
 import { DatabaseService } from '../../core/services/database/database.service';
+import { SaveDatabaseClosedService } from '../../core/services/database/save-database-closed';
 import type { PmdRunState } from '../../core/services/database/database.service';
 import { AssetService } from '../../core/services/asset.service';
 import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.service';
@@ -375,6 +376,7 @@ export class TestApiService implements TestApiHookSink {
     private disposeOfferedSkip?: () => void;
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
+    private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
@@ -2975,6 +2977,17 @@ export class TestApiService implements TestApiHookSink {
              * this is for a probe that is measuring the wipe itself.
              */
             resetSave: () => this.save.resetSave(),
+            /**
+             * The browser closing the save under the tab (PMD-ONLINE-G: iOS
+             * with the tab in the background), each IndexedDB connection
+             * closed and its `close` event fired, as only the browser can
+             * (`DatabaseService.closeSaveLikeTheBrowser`). Returns how many
+             * connections it closed. `saveConnectionState` is what the tab
+             * made of it: `open`, `reopening` or `closed`
+             * (`SaveDatabaseClosedService.state`).
+             */
+            closeSaveLikeTheBrowser: () => this.db.closeSaveLikeTheBrowser(),
+            saveConnectionState: () => this.closedSave.state(),
             /**
              * The save as the cloud snapshot it would push
              * (`SyncService.buildSaveBlob`), and the restore that replaces

@@ -9,7 +9,7 @@ import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-v
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError } from '../app-update/app-update.service';
-import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
 // the dedupe and session bound, feedback) is ngx-utils' `CrashReportService`,
@@ -76,7 +76,8 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The save database closing under the tab (#3123): every write from then
  *    on fails the same way, and the player is already being asked to reload,
  *    so none is sent as an error; the first marks it closed and is reported
- *    once, as a degradation (`reportSaveClosed`).
+ *    once, as a degradation (`reportSaveClosed`). A close the tab reopened
+ *    from is reported once a page, as information (`reportSaveReopened`).
  *  - Party connectivity breadcrumbs, allow-listed so nothing but the event
  *    and the attempt number is recorded (`connectivityBreadcrumb`).
  *  - A lazy chunk that failed to load (PMD-ONLINE-7) is still sent, and asks
@@ -113,6 +114,7 @@ export function saveClosedTags(
     if (detail.at) tags['at'] = detail.at;
     if (detail.collection) tags['collection'] = detail.collection;
     if (detail.change) tags['change'] = detail.change;
+    if (detail.reopen) tags['reopen'] = detail.reopen;
     tags['build'] = tab.build;
     tags['visibility'] = tab.visibility;
     return tags;
@@ -143,13 +145,36 @@ export class CrashReportService extends SharedCrashReportService {
      * event (`DatabaseService`). The first marks the save closed, which stops
      * every write and puts the reload prompt up, and is reported once, as a
      * degradation; the rest change nothing.
+     *
+     * While the save is reopening after the browser closed it, a failed
+     * write or read is what that close looks like from the inside, so it
+     * goes to devtools only and does not end the reopen.
      */
     reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
+        if (via === 'write' && this.closedSave.state() === 'reopening') {
+            console.warn('[crash-report] (save database reopening)', detail);
+            return;
+        }
         if (!this.closedSave.markClosed()) return;
-        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, saveClosedTags(via, detail, {
+        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, this.saveClosedTags(via, detail));
+    }
+
+    /**
+     * The browser closed the save and the tab opened it again with every
+     * document as it was (`DatabaseService`, PMD-ONLINE-G). Sent once a page
+     * (the dedupe keys on `where`), as information: on an iPhone it is every
+     * app switch, and how often it works is the one thing worth counting.
+     */
+    reportSaveReopened(detail: SaveClosedDetail): void {
+        console.info('[save] reopened after the browser closed it', detail);
+        this.captureDegradation(SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message, this.saveClosedTags('close', detail), 'info');
+    }
+
+    private saveClosedTags(via: SaveClosedVia, detail: SaveClosedDetail): Record<string, string> {
+        return saveClosedTags(via, detail, {
             build: this.build.version(),
             visibility: typeof document === 'undefined' ? 'unknown' : document.visibilityState,
-        }));
+        });
     }
 
     protected override interceptDeduplicated(error: unknown, where: string): boolean {
