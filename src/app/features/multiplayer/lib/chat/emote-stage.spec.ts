@@ -28,6 +28,8 @@ function harness(
         hasAnimation?: (name: string) => boolean;
         noDriver?: boolean;
         portrait?: string | null;
+        /** A portrait load the spec settles itself (wins over `portrait`). */
+        portraitLoad?: () => Promise<string | null>;
         reducedMotion?: boolean;
     } = {},
 ): Harness {
@@ -53,9 +55,10 @@ function harness(
             bubbles.push({ speakerId, text, icon });
         },
         loadPortrait:
-            options.portrait === undefined
+            options.portraitLoad ??
+            (options.portrait === undefined
                 ? undefined
-                : () => Promise.resolve(options.portrait ?? null),
+                : () => Promise.resolve(options.portrait ?? null)),
         playParticle: (_id, sheet) => {
             calls.push(`particle:${sheet}`);
             particles.push(sheet);
@@ -146,25 +149,97 @@ describe('EmoteStage — anim (doc 23 §11.3)', () => {
 describe('EmoteStage — portrait (doc 23 §11.3)', () => {
     const happy = getEmoteDef('portrait.happy')!;
 
-    it('bubbles the glyph FIRST, then replaces it with the portrait', async () => {
-        // An emote that appears half a second after the button reads as lag.
+    /** A load the test resolves by hand, to stand in for a first CDN fetch. */
+    function deferred(): { load: () => Promise<string | null>; resolve(key: string | null): void; reject(): void } {
+        let settle!: (key: string | null) => void;
+        let fail!: () => void;
+        const promise = new Promise<string | null>((res, rej) => {
+            settle = res;
+            fail = () => rej(new Error('404'));
+        });
+        return { load: () => promise, resolve: key => settle(key), reject: () => fail() };
+    }
+
+    const flush = async () => {
+        for (let i = 0; i < 4; i++) await Promise.resolve();
+    };
+
+    it('shows a cached portrait at once, and only the portrait', async () => {
+        // Owner 2026-12-02: the glyph flashed up, then the face over it.
         const h = harness({ portrait: 'portrait-0025-Happy' });
         h.stage.perform('self', happy, 'Happy');
+        await flush();
+        expect(h.bubbles).toEqual([{ speakerId: 'self', text: 'Happy', icon: 'portrait-0025-Happy' }]);
+        // The grace timer firing afterwards adds nothing.
+        h.runTimers();
         expect(h.bubbles).toHaveLength(1);
-        expect(h.bubbles[0].text).toBe(happy.glyph);
-        await Promise.resolve();
-        await Promise.resolve();
-        expect(h.bubbles).toHaveLength(2);
-        expect(h.bubbles[1].icon).toBe('portrait-0025-Happy');
     });
 
-    it('keeps the glyph bubble when the species has no portrait', async () => {
+    it('an uncached portrait that lands within the grace shows ONE image, never the glyph first', async () => {
+        const load = deferred();
+        const h = harness({ portraitLoad: load.load });
+        h.stage.perform('self', happy, 'Happy');
+        await flush();
+        // Nothing yet: the bubble waits for the face rather than flash the glyph.
+        expect(h.bubbles).toEqual([]);
+        expect(h.timers.map(t => t.ms)).toEqual([BALANCE.emotePortraitGraceMs]);
+        load.resolve('portrait-0025-Happy');
+        await flush();
+        h.runTimers();
+        expect(h.bubbles).toEqual([{ speakerId: 'self', text: 'Happy', icon: 'portrait-0025-Happy' }]);
+    });
+
+    it('a portrait slower than the grace leaves the glyph standing, with no late swap', async () => {
+        const load = deferred();
+        const h = harness({ portraitLoad: load.load });
+        h.stage.perform('self', happy, 'Happy');
+        h.runTimers();
+        expect(h.bubbles).toEqual([{ speakerId: 'self', text: happy.glyph, icon: undefined }]);
+        load.resolve('portrait-0025-Happy');
+        await flush();
+        expect(h.bubbles).toHaveLength(1);
+    });
+
+    it('keeps the glyph bubble when the species has no portrait — at once, not after the grace', async () => {
         const h = harness({ portrait: null });
         h.stage.perform('self', happy, 'Happy');
-        await Promise.resolve();
-        await Promise.resolve();
+        await flush();
+        expect(h.bubbles).toEqual([{ speakerId: 'self', text: happy.glyph, icon: undefined }]);
+        h.runTimers();
         expect(h.bubbles).toHaveLength(1);
-        expect(h.bubbles[0].text).toBe(happy.glyph);
+    });
+
+    it('falls back to the glyph when the load fails', async () => {
+        const load = deferred();
+        const h = harness({ portraitLoad: load.load });
+        h.stage.perform('self', happy, 'Happy');
+        load.reject();
+        await flush();
+        h.runTimers();
+        expect(h.bubbles).toEqual([{ speakerId: 'self', text: happy.glyph, icon: undefined }]);
+    });
+
+    it("a speaker's newer emote is not overwritten by the older one's late portrait", async () => {
+        const load = deferred();
+        const h = harness({ portraitLoad: load.load });
+        h.stage.perform('self', happy, 'Happy');
+        h.stage.perform('self', getEmoteDef('emoji.happy')!, 'Happy');
+        load.resolve('portrait-0025-Happy');
+        await flush();
+        h.timers.splice(0).filter(t => t.ms === BALANCE.emotePortraitGraceMs).forEach(t => t.cb());
+        expect(h.bubbles.map(b => b.icon)).toEqual([undefined]);
+        expect(h.bubbles[0].text).toBe(getEmoteDef('emoji.happy')!.glyph);
+    });
+
+    it('waits the same under reduced motion: a timer, no added animation', async () => {
+        const load = deferred();
+        const h = harness({ portraitLoad: load.load, reducedMotion: true });
+        h.stage.perform('self', happy, 'Happy');
+        expect(h.bubbles).toEqual([]);
+        load.resolve('portrait-0025-Happy');
+        await flush();
+        expect(h.bubbles).toHaveLength(1);
+        expect(h.played).toEqual([]);
     });
 
     it('still bubbles when the scene cannot load portraits at all', () => {
