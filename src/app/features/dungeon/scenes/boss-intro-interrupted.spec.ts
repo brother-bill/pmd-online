@@ -285,6 +285,26 @@ describe('the boss intro on a scene that shuts down under it', () => {
         await expect(ctx.say([{ text: 'intro.1' }])).rejects.toBeInstanceOf(PartyVoteCancelledError);
     });
 
+    it('a party vote cancelled because the visit was lost ends the intro quietly (Sentry 2026-12-02)', async () => {
+        const h = harness();
+        vi.mocked(h.ctx.say).mockImplementationOnce(async () => {
+            // A new run while the question was open: the vote's cancellation, not a crash.
+            Object.assign((h.scene as { run: object }).run, { runInstanceId: () => 'another-run' });
+            throw new PartyVoteCancelledError();
+        });
+        await h.intro();
+        expect(h.errors).toEqual([]);
+        expect(h.boss.spawnBosses).not.toHaveBeenCalled();
+    });
+
+    it('a party vote cancelled on a visit that is still live is still a fault', async () => {
+        const h = harness();
+        vi.mocked(h.ctx.say).mockRejectedValueOnce(new PartyVoteCancelledError());
+        await h.intro();
+        expect(h.errors).toHaveLength(1);
+        expect(h.errors[0]).toBeInstanceOf(PartyVoteCancelledError);
+    });
+
     it('a cancellation is not swallowed when the scene is live: a real fault in the script still rejects', async () => {
         const h = harness();
         vi.mocked(h.ctx.say).mockRejectedValueOnce(new TypeError('a real bug'));

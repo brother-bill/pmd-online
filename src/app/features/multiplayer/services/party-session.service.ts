@@ -37,7 +37,7 @@ import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { WorldTicketService } from './world-ticket.service';
 import { WorldConfigService } from './world-config.service';
 import { forgetWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
-import { MpEventLogService } from './mp-event-log.service';
+import { MpEventLogService, type JoinUnanswered } from './mp-event-log.service';
 import { payloadBytes } from '../../../shared/lib/net/mp-event-log';
 import { ReceiveBudgets } from '../../../shared/lib/net/receive-budget';
 import { TurnCredentialsService } from './turn-credentials.service';
@@ -135,6 +135,16 @@ export type WorldSessionState =
 
 /** Which room a chat line or an emote arrived by (doc 50 §7a.4). */
 export type ArrivedVia = 'world' | 'party';
+
+/** How a join the player started is looked after (`PartySessionService.joinParty`). */
+export interface JoinPartyOptions {
+    /**
+     * Open the join again by itself, once, if it gets stuck in a way that
+     * can be transient (`retryStuckJoin`). The party dialog asks for it; the
+     * rejoin window does not, since it holds its own room and has Try again.
+     */
+    retryOnce?: boolean;
+}
 
 const WORLD_REFUSALS: readonly WorldCloseReason[] = ['auth', 'full', 'closed', 'version', 'banned'];
 const isRefusal = (reason: WorldCloseReason): reason is WorldRefuseReason =>
@@ -802,8 +812,10 @@ export class PartySessionService {
 
     constructor() {
         const destroyRef = inject(DestroyRef);
+        this.eventLog.onJoinStuck = why => this.retryStuckJoin(why);
         destroyRef.onDestroy(() => {
             this.roomEpoch += 1;
+            this.eventLog.onJoinStuck = undefined;
             this.eventLog.endAttempt();
         });
         // The name and rank badge are identity too, and the profile that
@@ -1185,12 +1197,44 @@ export class PartySessionService {
     /** Chat said before anyone was reachable — see `sendChat`. */
     private pendingChat: { payload: ChatPayload; at: number }[] = [];
 
-    async createParty(): Promise<string | null> {
+    async createParty(options: JoinPartyOptions = {}): Promise<string | null> {
         const code = generateShareCode();
-        return (await this.joinParty(code, 'create')) ? code : null;
+        return (await this.joinParty(code, 'create', options)) ? code : null;
     }
 
-    async joinParty(code: string, joinedBy: 'create' | 'join' = 'join'): Promise<boolean> {
+    /**
+     * The join the player started and is watching, armed for ONE automatic
+     * retry (`JoinPartyOptions.retryOnce`); null once spent, or for a join
+     * nobody asked to retry (the rejoin window has its own).
+     */
+    private joinRetry: { code: string; joinedBy: 'create' | 'join' } | null = null;
+
+    /**
+     * The event log says the join is stuck (`MpEventLogService.onJoinStuck`):
+     * no relay socket open at the no-peer check (`no-relay`), or a teammate
+     * answered and no path connected (`no-route`, the `pairing` failure).
+     * Both can be transient: a relay that timed out its announce, a TURN
+     * set that had not arrived when the offers were built. So the join is
+     * opened afresh once (new offers, a new TURN fetch, the announce
+     * schedule from its quick start), after the callback that reported it
+     * has returned. A second failure is the player's: the dialog's Retry.
+     */
+    private retryStuckJoin(why: JoinUnanswered): void {
+        const retry = this.joinRetry;
+        if (!retry || this.shareCode() !== retry.code || this.hasLivePeers()) return;
+        this.joinRetry = null;
+        const epoch = this.roomEpoch;
+        this.eventLog.system('party', 'join-retry', { detail: why });
+        queueMicrotask(() => {
+            if (this.roomEpoch !== epoch || this.shareCode() !== retry.code || this.hasLivePeers()) return;
+            void this.joinParty(retry.code, retry.joinedBy);
+        });
+    }
+
+    async joinParty(code: string, joinedBy: 'create' | 'join' = 'join', options: JoinPartyOptions = {}): Promise<boolean> {
+        // Armed before anything awaits: a retry opened from it passes no
+        // options, so it disarms itself, and so does any other join.
+        this.joinRetry = options.retryOnce ? { code, joinedBy } : null;
         // Carried across our own leave→join: `leaveParty` forgets the party
         // (that is how a proven-dead code stops being retried), but a REJOIN
         // of the SAME party still wants the tile it left from.
