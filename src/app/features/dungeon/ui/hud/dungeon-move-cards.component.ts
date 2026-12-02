@@ -6,7 +6,7 @@ import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { moveDetails, type MoveDetails, type PMDMoveRange } from '../../../../shared/lib/pokemon-data';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DUNGEON_MOVE_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -460,7 +460,7 @@ export class DungeonMoveCardsComponent {
     protected readonly lockWordKeys = MOVE_LOCK_WORD_KEYS;
     private readonly actions = inject(DungeonActionService);
     private readonly dialog = inject(DialogService);
-    private readonly scenes = inject(SceneService);
+    private readonly uiSfx = inject(UiSfxService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
 
@@ -571,11 +571,8 @@ export class DungeonMoveCardsComponent {
         return outcome;
     }
 
+    /** Through `UiSfxService`: never throws, and a blip the boot gave up on is loaded again. */
     private playSound(type: 'menuConfirm' | 'menuCancel'): void {
-        try {
-            this.scenes.getCurrentScene()?.sound?.play(type, { volume: UI_SFX_VOLUME.menuNav });
-        } catch {
-            /* sound not loaded */
-        }
+        this.uiSfx.play(type, { volume: UI_SFX_VOLUME.menuNav });
     }
 }
