@@ -64,7 +64,7 @@ const SPRINT_PX_PER_SECOND = 240;
  * raw report it replaced moved a whole send's worth, 3× a 60 fps frame.
  */
 const GLIDE_HEADROOM = 2.5;
-/** How far each leg walks, plot px: enough frames, short of the yard's fences. */
+/** How far each leg walks, plot px: from below the door it stays on open ground (128 ran into the camp's edge). */
 const LEG_PX = 64;
 
 const partyPeers = (page: Page) =>
@@ -203,62 +203,65 @@ function glideReport(samples: readonly Sample[]) {
     };
 }
 
-/** `walker` walks one leg and sprints back while `observer` samples their billboard in 3D. */
-async function sampleWhileWalking(observer: Player, walker: Player): Promise<ReturnType<typeof glideReport>> {
-    // Below the host's door, clear of the road the visit arrived by: a leg
-    // from the sign walked the guest off the camp.
-    const door = await walker.page.evaluate(() => (window as any).__pmdTestApi.plotBase().door as { x: number; y: number });
-    expect(await walker.page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y + 48), door)).toBe(true);
-    await walkerRested(walker.page);
-    await startSampling(observer.page, walker.selfId);
-    // That placement is a warp on the observer's screen: wait for the body to
-    // stand there, then sample the walk alone.
-    await observer.page.waitForFunction(() => {
-        const samples = (window as any).__glideSamples.samples as { x: number; y: number }[];
-        const [a, b] = samples.slice(-2);
-        if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) >= 0.05) return false;
-        samples.length = 0;
-        return true;
-    }, undefined, { timeout: 15_000 });
-    await walkLeg(walker.page, ['ArrowLeft'], LEG_PX);
-    await walkLeg(walker.page, ['Shift', 'ArrowRight'], LEG_PX);
-    // The glide settles on the last report once the walker stops.
-    const settled = await observer.page.waitForFunction(() => {
+/** Wait, in the page, for the sampled body to stand still on its last report: two equal samples. */
+async function bodySettled(page: Page, what: string): Promise<void> {
+    const settled = await page.waitForFunction(() => {
         const samples = (window as any).__glideSamples.samples as { x: number; y: number }[];
         const [a, b] = samples.slice(-2);
         return !!a && !!b && Math.hypot(a.x - b.x, a.y - b.y) < 0.05;
     }, undefined, { timeout: 15_000 }).then(() => true, () => false);
-    if (!settled) {
-        const why = await observer.page.evaluate(() => {
-            const api = (window as any).__pmdTestApi;
-            const samples = (window as any).__glideSamples.samples;
-            return {
-                samples: samples.length,
-                tail: samples.slice(-3),
-                frames: api.camp3d?.state()?.frames ?? null,
-                open: api.campRendererPreference.state(),
-                actors: api.camp3d?.walkerClearance()?.actors.map((actor: { id: string; x: number; z: number }) => ({ id: actor.id, x: actor.x, z: actor.z })),
-                ghosts: api.worldGhosts?.(),
-                scene: api.currentScene(),
-            };
-        });
-        throw new Error(`${walker.name}'s billboard never settled on ${observer.name}'s screen: ${JSON.stringify(why)}`);
-    }
+    if (settled) return;
+    const why = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        return {
+            tail: (window as any).__glideSamples.samples.slice(-3),
+            frames: api.camp3d?.state()?.frames ?? null,
+            actors: api.camp3d?.walkerClearance()?.actors.map((actor: { id: string }) => actor.id),
+            ghosts: api.worldGhosts?.(),
+            scene: api.currentScene(),
+        };
+    });
+    throw new Error(`${what}: the body never settled: ${JSON.stringify(why)}`);
+}
+
+/** One leg of `walker`'s, sampled on `observer`'s 3D view from a standing start to a standing finish. */
+async function sampleLeg(observer: Player, walker: Player, keys: readonly string[], leg: string): Promise<ReturnType<typeof glideReport>> {
+    await startSampling(observer.page, walker.selfId);
+    await bodySettled(observer.page, `${walker.name} before the ${leg}`);
+    await observer.page.evaluate(() => { (window as any).__glideSamples.samples.length = 0; });
+    await walkLeg(walker.page, keys, LEG_PX);
+    await bodySettled(observer.page, `${walker.name} after the ${leg}`);
     const report = glideReport(await stopSampling(observer.page));
-    await test.info().attach(`${walker.name} as ${observer.name} saw them`, {
+    await test.info().attach(`${walker.name}'s ${leg} as ${observer.name} saw it`, {
         contentType: 'application/json',
         body: JSON.stringify({ ...report, over: report.over.slice(0, 10) }, null, 1),
     });
     return report;
 }
 
+/** `walker` walks one leg and sprints back while `observer` samples their billboard in 3D. */
+async function sampleWhileWalking(observer: Player, walker: Player): Promise<ReturnType<typeof glideReport>[]> {
+    // Below the host's door, clear of the road the visit arrived by: a leg
+    // from the sign walked the guest off the camp. The placement is a warp on
+    // the observer's screen, which each leg waits out before it samples.
+    const door = await walker.page.evaluate(() => (window as any).__pmdTestApi.plotBase().door as { x: number; y: number });
+    expect(await walker.page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y + 48), door)).toBe(true);
+    await walkerRested(walker.page);
+    return [
+        await sampleLeg(observer, walker, ['ArrowLeft'], 'walk'),
+        await sampleLeg(observer, walker, ['Shift', 'ArrowRight'], 'sprint'),
+    ];
+}
+
 function expectSmooth(report: ReturnType<typeof glideReport>, who: string): void {
-    expect(report.frames, `${who}: enough drawn frames of the walk`).toBeGreaterThan(20);
-    expect(report.travelled, `${who}: the body crossed the walk`).toBeGreaterThan(LEG_PX);
+    // A software-rendered runner draws two views at ~5 fps, so a leg is a handful of frames there.
+    expect(report.frames, `${who}: enough drawn frames of the leg`).toBeGreaterThanOrEqual(3);
+    expect(report.travelled, `${who}: the body crossed the leg`).toBeGreaterThan(LEG_PX * 0.8);
     expect(report.over, `${who}: a frame moved the body further than a sprint covers in it (worst ${JSON.stringify(report.worst)})`).toEqual([]);
     // A body that waits for the next report stands still on the frames between
     // reports (two in three at 60 fps). That only shows where frames come faster
     // than reports; on a runner drawing slower than 20 fps every frame has one.
+    // Each leg is sampled from a standing start, so a rest is not counted.
     if (report.medianDtMs < 40) expect(report.stillShare, `${who}: frames the walking body stood still`).toBeLessThan(0.15);
 }
 
@@ -315,8 +318,8 @@ test('a visiting friend glides in the camp 3D view, on both sides of the visit',
         const hostSees = await sampleWhileWalking(host, guest);
         await test.info().attach('The host\'s camp in 3D, the guest standing in it', { body: await host.page.screenshot(), contentType: 'image/png' });
         const guestSees = await sampleWhileWalking(guest, host);
-        expectSmooth(hostSees, 'the host watching the guest');
-        expectSmooth(guestSees, 'the guest watching the host');
+        hostSees.forEach((leg, i) => expectSmooth(leg, `the host watching the guest ${i ? 'sprint' : 'walk'}`));
+        guestSees.forEach((leg, i) => expectSmooth(leg, `the guest watching the host ${i ? 'sprint' : 'walk'}`));
     } finally {
         await Promise.all([host?.context.close(), guest?.context.close()]);
     }
