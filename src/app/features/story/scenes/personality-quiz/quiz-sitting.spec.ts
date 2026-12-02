@@ -12,7 +12,9 @@ import {
     QUIZ_NATURES,
     QUIZ_SCORING,
     QUIZ_STARTERS,
+    QUIZ_STARTER_SPECIES,
     forgetQuizLength,
+    isQuizStarter,
     isQuizStarterFor,
     leadingNature,
     offeredPoints,
@@ -367,6 +369,14 @@ describe('the nineteen heroes (owner 2026-12-02: every starter fairly available)
     it('the 32 slots hold exactly these nineteen species', () => {
         expect(QUIZ_HERO_SPECIES).toEqual(NINETEEN);
         expect(Object.values(QUIZ_STARTERS).flat()).toHaveLength(32);
+    });
+
+    it('are the full list "Neither, let me choose" opens, and the only species the choice accepts', () => {
+        expect(QUIZ_STARTER_SPECIES).toEqual(NINETEEN);
+        for (const species of NINETEEN) expect(isQuizStarter(species), species).toBe(true);
+        expect(isQuizStarter('Meowth')).toBe(false);
+        expect(isQuizStarter('Munchlax')).toBe(false);
+        expect(isQuizStarter('')).toBe(false);
     });
 
     it('thirteen are offered by two natures and six by one', () => {

@@ -83,6 +83,22 @@ export function rollGender(
     return rng() < ratioM ? 'M' : 'F';
 }
 
+/**
+ * The genders a species can have, from the same @pkmn data `rollGender`
+ * reads: both for a ratio species (male first), one for a fixed gender, none
+ * for a genderless one or a name @pkmn does not know. The quiz's confirm step
+ * offers Male / Female only where this has both (owner 2026-12-02).
+ */
+export function speciesGenders(speciesName: string, genNum = 9): readonly ('M' | 'F')[] {
+    const sp = gens.get(genNum).species.get(speciesName);
+    if (!sp || sp.gender === 'N') return [];
+    if (sp.gender === 'F' || sp.gender === 'M') return [sp.gender];
+    const ratioM = sp.genderRatio?.M ?? 0.5;
+    if (ratioM <= 0) return ['F'];
+    if (ratioM >= 1) return ['M'];
+    return ['M', 'F'];
+}
+
 export function getPMDSpecies(speciesName: string, genNum = 9): PMDSpeciesInfo | null {
     const gen = gens.get(genNum);
     const species = gen.species.get(speciesName);

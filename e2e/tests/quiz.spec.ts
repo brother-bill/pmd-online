@@ -90,11 +90,16 @@ import type { Locator, Page, Route } from '@playwright/test';
  * choice: 25 questions. The rules themselves (the original scoring, the
  * balanced draw, ties at random, no repeats, every nature and starter within
  * the fairness bar) are `quiz-sitting.spec.ts`'s.
- * It then reloads on the starter choice, and Play comes back to the same two
- * Pokémon; takes the second, reloads on the partner pick, and Play comes back
- * to the reveal and the pick (player report, 2026-12-02); every other step between the result
- * and the beach is `onboarding-resume.spec.ts`'s and
- * `main-menu-onboarding-resume.spec.ts`'s.
+ * It then opens "Neither, let me choose" on the starter choice (owner
+ * 2026-12-02): all nineteen starters in a grid that fits 1280x720 and the
+ * 360x780 phone with its focus in view, every one reached with the arrow key
+ * alone, and Back to the two cards. It reloads on that grid, and Play comes
+ * back to the same two Pokémon; takes one from the grid as Female, reloads on
+ * the partner pick, and Play comes back to the reveal and the pick (player
+ * report, 2026-12-02); every other step between the result and the beach is
+ * `onboarding-resume.spec.ts`'s and `main-menu-onboarding-resume.spec.ts`'s.
+ * That each of the nineteen becomes the starter, and that a gender chosen is
+ * the one saved, are that spec's and `starter-choice-dialog.component.spec.ts`'s.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -179,14 +184,61 @@ function partnerPick(page: Page) {
     return page.locator('app-partner-select-dialog');
 }
 
-/** Choose the starter card at `index` by mouse and confirm "Start as …?" with Yes; returns its species. */
-async function chooseStarter(page: Page, index: number): Promise<string> {
-    const card = starterChoice(page).locator('.card').nth(index);
-    const species = (await card.getAttribute('data-species')) ?? '';
-    await card.click();
-    await starterChoice(page).getByRole('button', { name: /yes/i }).click();
-    await expect(starterChoice(page)).toHaveCount(0);
-    return species;
+/** Every starter "Neither, let me choose" offers, A to Z (`QUIZ_STARTER_SPECIES`). */
+const STARTERS = [
+    'Bulbasaur', 'Charmander', 'Chikorita', 'Chimchar', 'Cyndaquil', 'Eevee', 'Mudkip', 'Phanpy', 'Pikachu',
+    'Piplup', 'Riolu', 'Shinx', 'Skitty', 'Squirtle', 'Torchic', 'Totodile', 'Treecko', 'Turtwig', 'Vulpix',
+] as const;
+
+/** The full list's tiles (only the measured page is rendered). */
+function starterTiles(page: Page) {
+    return starterChoice(page).locator('.grid .tile');
+}
+
+/** The focused element's species, if it is a tile. */
+async function focusedSpecies(page: Page): Promise<string | null> {
+    return page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['species'] ?? null);
+}
+
+/**
+ * The grid view fits: every rendered tile, every footer button and the focus
+ * on screen, the tiles inside the grid's box (a windowed page, never a
+ * clipped row) and each one a real tap target. Polled, because the grid
+ * re-measures its window after a resize.
+ */
+async function expectStarterGridFits(page: Page, label: string): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => {
+                    const found: string[] = [];
+                    const host = document.querySelector('app-starter-choice-dialog');
+                    const gridBox = host?.querySelector('.grid')?.getBoundingClientRect();
+                    if (!host || !gridBox) return ['no grid'];
+                    const vw = window.innerWidth;
+                    const vh = window.innerHeight;
+                    const onScreen = (r: DOMRect) => r.left >= -1 && r.top >= -1 && r.right <= vw + 1 && r.bottom <= vh + 1;
+                    const tiles = [...host.querySelectorAll<HTMLElement>('.grid .tile')];
+                    if (tiles.length === 0) found.push('no tiles rendered');
+                    for (const tile of tiles) {
+                        const r = tile.getBoundingClientRect();
+                        const name = tile.dataset['species'];
+                        if (!onScreen(r)) found.push(`${name} is off screen`);
+                        if (r.top < gridBox.top - 1 || r.bottom > gridBox.bottom + 1 || r.left < gridBox.left - 1 ||
+                            r.right > gridBox.right + 1) found.push(`${name} is clipped by the grid`);
+                        if (r.width < 24 || r.height < 24) found.push(`${name} is ${r.width}x${r.height}`);
+                    }
+                    for (const button of host.querySelectorAll<HTMLElement>('.confirm button')) {
+                        if (!onScreen(button.getBoundingClientRect())) found.push(`"${button.textContent?.trim()}" is off screen`);
+                    }
+                    const focus = document.activeElement;
+                    if (!focus || !host.contains(focus)) found.push('the focus left the dialog');
+                    else if (!onScreen(focus.getBoundingClientRect())) found.push('the focus is off screen');
+                    return found;
+                }),
+            { message: label, timeout: 10_000 },
+        )
+        .toEqual([]);
 }
 
 /**
@@ -585,7 +637,7 @@ test.describe('personality quiz through the real scenes', () => {
             await page.unroute(isConfirmBlip, onBlip);
         }
     });
-    test('Long asks 25, a reload mid-quiz comes back to a Long quiz, one on the starter choice to the choice, and one on the partner pick to the pick', async ({ game }) => {
+    test('Long asks 25, a reload mid-quiz comes back to a Long quiz, the full starter grid fits, one on it to the choice, and one on the partner pick to the pick', async ({ game }) => {
         await game.skipWithoutAssets();
         try {
             await game.freshSave(async page => {
@@ -624,14 +676,46 @@ test.describe('personality quiz through the real scenes', () => {
                     'the finished quiz still claims a length in progress',
                 ).toBeNull();
 
-                // The tab reloads on the starter choice: the verdict is saved,
-                // no starter yet, and Play comes back to the nature and the
-                // same two Pokémon (owner 2026-12-02).
+                // "Neither, let me choose" (owner 2026-12-02): every starter,
+                // the cursor on the first, the nature's two marked.
                 await readStory(page, starterChoice(page));
                 // The host shows a frame before its cards render: wait for both.
                 await expect(starterChoice(page).locator('.card')).toHaveCount(2);
                 const pair = await starterChoice(page).locator('.card').evaluateAll(cards =>
                     cards.map(card => card.getAttribute('data-species')));
+                const neither = starterChoice(page).getByRole('button', { name: /neither, let me choose/i });
+                await neither.click();
+                await expect(starterChoice(page)).toContainText('None of these feel like you? Choose for yourself.');
+                await expect(starterTiles(page).first()).toBeFocused();
+                await expectStarterGridFits(page, '1280x720 grid');
+                await expect(starterChoice(page).locator('.grid .tile', { hasText: /suggested for you/i }).first())
+                    .toHaveAttribute('data-species', new RegExp(`^(${pair.join('|')})$`));
+                // Every one, by the arrow key alone: across rows and pages.
+                const walked: string[] = [];
+                for (let i = 0; i < STARTERS.length; i++) {
+                    walked.push((await focusedSpecies(page)) ?? '');
+                    if (i < STARTERS.length - 1) await page.keyboard.press('ArrowRight');
+                }
+                expect(walked).toEqual([...STARTERS]);
+                // The phone, browsing and confirming: nothing clipped, the
+                // focus in view, the gender and Yes on screen.
+                await settleAt(page, PHONE);
+                await expectStarterGridFits(page, `${PHONE.label} grid`);
+                await page.keyboard.press('Enter');
+                await expect(starterChoice(page).getByRole('button', { name: /yes/i })).toBeFocused();
+                await expectStarterGridFits(page, `${PHONE.label} confirm`);
+                await starterChoice(page).getByRole('button', { name: /choose again/i }).click();
+                await settleAt(page, DESKTOP);
+                // Back: the two cards again, the first holding the focus.
+                await starterChoice(page).getByRole('button', { name: /^back$/i }).click();
+                await expect(starterChoice(page).locator('.card')).toHaveCount(2);
+                await expect(starterChoice(page).locator('.card').first()).toBeFocused();
+
+                // The tab reloads on the grid: the verdict is saved, no
+                // starter yet, and Play comes back to the nature and the same
+                // two Pokémon.
+                await neither.click();
+                await expect(starterTiles(page).first()).toBeFocused();
                 await openApp(page);
                 expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(true);
                 expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(0);
@@ -641,8 +725,23 @@ test.describe('personality quiz through the real scenes', () => {
                 expect(await starterChoice(page).locator('.card').evaluateAll(cards =>
                     cards.map(card => card.getAttribute('data-species')))).toEqual(pair);
                 expect(pair).toHaveLength(2);
-                const chosen = await chooseStarter(page, 1);
-                expect(chosen).toBe(pair[1]);
+                const verdict = (await page.evaluate(() => (window as any).__pmdTestApi.getProfile())).quizNature;
+                expect(verdict).toBeTruthy();
+                // One from the grid, outside the pair, as Female.
+                const chosen = ['Eevee', 'Vulpix', 'Skitty'].find(species => !pair.includes(species))!;
+                await neither.click();
+                await expect(starterTiles(page).first()).toBeFocused();
+                for (let i = 0; i < STARTERS.length && (await focusedSpecies(page)) !== chosen; i++) {
+                    await page.keyboard.press('ArrowRight');
+                }
+                expect(await focusedSpecies(page)).toBe(chosen);
+                await page.keyboard.press('Enter');
+                await expect(starterChoice(page)).toContainText(`Start as ${chosen}?`);
+                const female = starterChoice(page).getByRole('button', { name: 'Female', exact: true });
+                await female.click();
+                await expect(female).toHaveAttribute('aria-pressed', 'true');
+                await starterChoice(page).getByRole('button', { name: /yes/i }).click();
+                await expect(starterChoice(page)).toHaveCount(0);
 
                 // The tab reloads on the partner pick (player report, launch
                 // day 2026-12-02: the game then skipped the tutorial and the
@@ -654,6 +753,9 @@ test.describe('personality quiz through the real scenes', () => {
                 expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(true);
                 const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
                 expect(roster.map((r: { species: string }) => r.species)).toEqual([chosen]);
+                expect(roster[0].gender).toBe('F');
+                // The nature is still the quiz's, though the starter is not its pair's.
+                expect((await page.evaluate(() => (window as any).__pmdTestApi.getProfile())).quizNature).toBe(verdict);
                 await toQuiz();
                 await readStory(page, partnerDialog);
                 await partnerDialog.locator('.card').first().click();

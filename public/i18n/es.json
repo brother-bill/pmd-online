@@ -10408,7 +10408,15 @@
             "hint": "Elige uno y luego confírmalo.",
             "confirm": "¿Empezar como {{name}}?",
             "yes": "¡Sí, soy yo!",
-            "back": "Elegir otra vez"
+            "back": "Elegir otra vez",
+            "neither": "Ninguno, quiero elegir yo",
+            "grid_prompt": "¿Ninguno de estos va contigo? Elige tú mismo.",
+            "grid_candidates": "Todos los Pokémon con los que puedes empezar",
+            "suggested": "Recomendado para ti",
+            "grid_back": "Volver",
+            "gender": "¿Macho o hembra?",
+            "male": "Macho",
+            "female": "Hembra"
         }
     },
     "dialog_frame": {

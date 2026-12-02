@@ -38,7 +38,7 @@ export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 
 // Species adapter
-export { getPMDSpriteInfo, getPMDSpecies, rollGender } from './pmd-species-adapter';
+export { getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';

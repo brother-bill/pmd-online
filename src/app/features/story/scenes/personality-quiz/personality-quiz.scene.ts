@@ -32,7 +32,7 @@ import {
     leadingNature,
     emptyNatureScores,
     forgetQuizLength,
-    isQuizStarterFor,
+    isQuizStarter,
     pickQuizQuestions,
     quizStarterPair,
     quizResumeStorage,
@@ -229,14 +229,15 @@ export class PersonalityQuizScene extends BaseScene {
         // until the choice is made: a reload there is back in town.
         if (!quizDone || owed === 'starter') await this.saveService.recordQuizVerdict(dominantNature);
 
-        // The nature first, then which of its two Pokémon the player is.
+        // The nature first, then who the player is: one of its two, or any starter.
         await this.revealNature(dominantNature);
-        const chosen = await this.chooseStarter(dominantNature);
-        const starter = await this.saveService.completeQuiz(dominantNature, chosen);
+        const { species: chosen, gender } = await this.chooseStarter(dominantNature);
+        const starter = await this.saveService.completeQuiz(dominantNature, chosen, gender);
         // File the starter with the Guild Register (doc 28 §1). Never awaited
         // into the reveal: the register is a networked door, and the quiz must
         // finish at exactly the same pace offline as online. Offline the call
-        // queues and the seal lands on a later hub entry.
+        // queues and the seal lands on a later hub entry. The nature is the
+        // quiz's even when the player chose a species outside its pair.
         void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
 
         // Who the player now is — BEFORE the partner pick, so they know who
@@ -270,8 +271,8 @@ export class PersonalityQuizScene extends BaseScene {
                 return;
             }
             await this.revealNature(nature);
-            const chosen = await this.chooseStarter(nature);
-            starter = await this.saveService.completeQuiz(nature, chosen);
+            const { species: chosen, gender } = await this.chooseStarter(nature);
+            starter = await this.saveService.completeQuiz(nature, chosen, gender);
             void this.guildRegistry.register(starter, 'quiz', { nature });
             await this.revealStarter(chosen);
         } else if (nature) {
@@ -290,11 +291,13 @@ export class PersonalityQuizScene extends BaseScene {
     }
 
     /**
-     * Which of the nature's two Pokémon the player is (owner 2026-12-02): both
-     * side by side, then "Start as …?". Always one of the pair; anything else
-     * (a dialog closed by something other than its own Yes) is the first.
+     * Who the player is (owner 2026-12-02): the nature's two side by side, or
+     * after "Neither, let me choose" any of the nineteen, then "Start as …?"
+     * with the gender where the species has both. Always a starter; anything
+     * else (a dialog closed by something other than its own Yes) is the
+     * pair's first, its gender rolled.
      */
-    private async chooseStarter(nature: string): Promise<string> {
+    private async chooseStarter(nature: string): Promise<StarterChoiceResult> {
         const pair = quizStarterPair(nature);
         if (!pair) throw new Error(`No starters for nature ${nature}`);
         const ref = this.dialogService.open<StarterChoiceDialogComponent, StarterChoiceData, StarterChoiceResult>(
@@ -302,7 +305,7 @@ export class PersonalityQuizScene extends BaseScene {
             { data: { natureLabel: this.natureLabel(nature), pair }, disableClose: true },
         );
         const chosen = await firstValueFrom(ref.closed);
-        return chosen && isQuizStarterFor(nature, chosen) ? chosen : pair[0];
+        return chosen && isQuizStarter(chosen.species) ? chosen : { species: pair[0] };
     }
 
     /**

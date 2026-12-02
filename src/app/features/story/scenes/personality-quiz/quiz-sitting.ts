@@ -62,9 +62,23 @@ export function quizStarterPair(nature: string | null | undefined): readonly [st
     return QUIZ_STARTERS[nature];
 }
 
-/** True when `species` is one of the two `nature` offers: the only valid starter for it. */
+/** True when `species` is one of the two `nature` offers: the pair the choice suggests. */
 export function isQuizStarterFor(nature: string, species: string): boolean {
     return quizStarterPair(nature)?.includes(species) ?? false;
+}
+
+/**
+ * Every species a player can start as, A to Z: the pairs' two columns, once
+ * each (nineteen). "Neither, let me choose" opens all of them (owner
+ * 2026-12-02: "lets people pick their starters if they don't like what they
+ * got from the quiz … should be available to everyone right away"), so the
+ * nature's pair is a suggestion and this list is what the choice accepts.
+ */
+export const QUIZ_STARTER_SPECIES: readonly string[] = [...new Set(Object.values(QUIZ_STARTERS).flat())].sort();
+
+/** True for any species the starter choice offers, the nature's pair or the full list. */
+export function isQuizStarter(species: string): boolean {
+    return QUIZ_STARTER_SPECIES.includes(species);
 }
 
 export function isQuizLength(value: unknown): value is QuizLength {

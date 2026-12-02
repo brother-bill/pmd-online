@@ -1497,7 +1497,15 @@
             "hint": "Pick one, then confirm.",
             "confirm": "Start as {{name}}?",
             "yes": "Yes, that's me!",
-            "back": "Choose again"
+            "back": "Choose again",
+            "neither": "Neither, let me choose",
+            "grid_prompt": "None of these feel like you? Choose for yourself.",
+            "grid_candidates": "Every Pokémon you can start as",
+            "suggested": "Suggested for you",
+            "grid_back": "Back",
+            "gender": "Male or female?",
+            "male": "Male",
+            "female": "Female"
         }
     },
     "story": {
