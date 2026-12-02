@@ -80,15 +80,7 @@ export const CDN_ROOTS: readonly string[] = [
  * this for convenience: a new key is uploaded first. Remove a key once it
  * answers 200 (the audit says which) and `--write` records it.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    // PMD-ONLINE-11 (2026-12-02): the UI blips' MP3 twins, for Safari on iOS
-    // before 18.4, which decodes no Ogg. Encoded from the CDN's own Ogg and
-    // staged in `cdn-upload/` (its README says how).
-    'sound/menu/Select.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-    'sound/menu/Confirm.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-    'sound/menu/Cancel.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-    'sound/menu/Speak.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
-};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on

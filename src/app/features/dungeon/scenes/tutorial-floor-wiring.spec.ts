@@ -63,9 +63,11 @@ function fixture() {
             isTutorial: () => true, isActive: () => active, isDojo: () => false,
             isPit: () => false, isRaid: () => false, dl: () => 3,
             runSeed: () => seed, floorSeed: () => 42, stairsLeadToBoss: vi.fn(() => false),
-            endRun: vi.fn(),
+            endRun: vi.fn(), dungeon: () => undefined,
         },
-        dungeonLoader: { load: async () => true, atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
+        dungeonLoader: {
+            load: async () => true, loadOrStandIn: async (_scene: unknown, mapName: string) => ({ mapName }),
+            loadedNames: () => [], atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
         tutorialSkip: { action: {} },
         tutorialChildFound: false,
         battleSfx: { preload: vi.fn(), play: vi.fn(async () => undefined) },
@@ -555,13 +557,13 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(end).toHaveBeenCalledOnce();
     });
 
-    it('polls the child approach once and holds input until the room resolves', async () => {
+    it('starts the child scene once from the spawn tile and holds input until the room resolves', async () => {
         const { scene } = fixture();
         await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
         const layout = buildMemoryRoom(42);
         let finish!: () => void;
         const update = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
-        Object.assign(scene, { tutorialMemoryRoom: { update }, player: { currentGridPosition: layout.approachAt } });
+        Object.assign(scene, { tutorialMemoryRoom: { update }, player: { currentGridPosition: layout.spawn } });
         const presenting = call(scene, 'pollTutorialMemoryRoom');
         expect(call(scene, 'isDungeonInputCaptured')).toBe(true);
         await call(scene, 'pollTutorialMemoryRoom');

@@ -57,6 +57,9 @@ export type RecoveryStep =
  *
  * - **Reload** — most failures are transient (another tab mid-migration, a
  *   migration a previous boot left in ERROR, which the next open resets).
+ * - **Reload, when the browser deleted the save while it opened**
+ *   (`storageDeleted`, PMD-ONLINE-15): the dialog says so, and the reload
+ *   opens a fresh save.
  * - **Neither, when the browser's storage itself is broken** — both lead back
  *   here, so the dialog adds what to do in the browser (`storageFailed`).
  * - **Restore from your cloud save** — fetch the `pmd/save` snapshot FIRST,
@@ -90,6 +93,13 @@ export type RecoveryStep =
                     <span> ({{ failure.collection }})</span>
                 }
             </p>
+            @if (failure.storageDeleted) {
+                <p class="body">
+                    Your browser deleted this site's data while the game was opening your save.
+                    Clearing site data, a privacy setting or a cleaner app can do this. Reload
+                    to start with a fresh save on this device, or restore your cloud save.
+                </p>
+            }
             @if (otherTab) {
                 <p class="body">
                     The game may be open in another tab or window. Close the others, then

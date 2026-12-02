@@ -80,7 +80,8 @@ export { IQ_SKILLS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset } from './pmd-learnset';
 
 // Damage calculator
-export { calculatePMDDamage } from './pmd-damage';
+export { calculatePMDDamage, explainPMDDamage } from './pmd-damage';
+export type { PMDDamageExplanation, PMDDamageModifierId, PMDDamageTrace } from './pmd-damage';
 export {
     MovePowerError,
     hiddenPowerFor,

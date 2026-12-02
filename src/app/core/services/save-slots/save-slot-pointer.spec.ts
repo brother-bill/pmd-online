@@ -15,15 +15,15 @@ import { LAST_RUN_LOG_KEY, readLastRunLog, writeLastRunLog, type LastRunLog } fr
 function inSlot(slot: 1 | 2): void {
     localStorage.setItem(
         SAVE_SLOT_POINTER_KEY,
-        JSON.stringify({ active: slot, unlocked: true, devUnlocked: false, started: [1, 2] }),
+        JSON.stringify({ active: slot, started: [1, 2] }),
     );
 }
 
 describe('save slot pointer', () => {
     afterEach(() => unfreezeSaveSlotForTests());
 
-    it('is slot 1, locked, on a device that has never seen slots, in the database every save already uses', () => {
-        expect(readSaveSlotPointer()).toEqual({ active: 1, unlocked: false, devUnlocked: false, started: [1] });
+    it('is slot 1 on a device that has never seen slots, in the database every save already uses', () => {
+        expect(readSaveSlotPointer()).toEqual({ active: 1, started: [1] });
         expect(activeSaveSlot()).toBe(1);
         expect(saveDatabaseName(1)).toBe('pmd_online_db');
         expect(saveDatabaseName(2)).toBe('pmd_online_db_slot2');
@@ -33,11 +33,11 @@ describe('save slot pointer', () => {
         localStorage.setItem(SAVE_SLOT_POINTER_KEY, '{not json');
         expect(readSaveSlotPointer().active).toBe(1);
         localStorage.setItem(SAVE_SLOT_POINTER_KEY, JSON.stringify({ active: 7, unlocked: 'yes', started: [2, 9] }));
-        expect(readSaveSlotPointer()).toEqual({ active: 1, unlocked: false, devUnlocked: false, started: [1, 2] });
+        expect(readSaveSlotPointer()).toEqual({ active: 1, started: [1, 2] });
     });
 
     it('round-trips a pointer and reports a write that does not read back', () => {
-        const pointer = { active: 2 as const, unlocked: true, devUnlocked: true, started: [1, 2] as (1 | 2)[] };
+        const pointer = { active: 2 as const, started: [1, 2] as (1 | 2)[] };
         expect(writeSaveSlotPointer(pointer)).toBe(true);
         expect(readSaveSlotPointer()).toEqual(pointer);
         const lying = { setItem: () => undefined, getItem: () => null };

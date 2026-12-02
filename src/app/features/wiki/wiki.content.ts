@@ -19,6 +19,7 @@ import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
+import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
@@ -37,6 +38,7 @@ import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -225,6 +227,41 @@ export const UNMODELLED_STATUSES: readonly string[] = ['Cross-Eyed', 'Transforme
 
 // ─── Traps ───
 
+/** "It works twice, then it is spent." for a trap with a use limit, else nothing. */
+function trapUsesNote(type: TrapType): string {
+    const uses = trapUseLimit(type);
+    if (uses === undefined) return '';
+    return ` It works ${uses === 1 ? 'once' : uses === 2 ? 'twice' : `${uses} times`}, then it is spent and disappears.`;
+}
+
+/** The traps a wild Pokémon walks over without setting off (`enemySpringsTrap`). */
+const PLAYER_ONLY_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
+    def => def.kind === 'trap' && !enemySpringsTrap(def.type),
+).map(def => def.type);
+
+/** " Wild Pokémon do not set it off." for a trap only the player's side springs. */
+function wildNote(type: TrapType): string {
+    return PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
+}
+
+/** "Enemies spring traps too, except …" as the trap rules have it today. */
+const ENEMY_TRAP_RULE =
+    PLAYER_ONLY_TRAPS.length === 0
+        ? 'Enemies spring traps too.'
+        : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+
+/** The traps that are spent after a number of uses (`trapUseLimit`). */
+const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
+    def => trapUseLimit(def.type) !== undefined,
+).map(def => def.type);
+
+/** "A sprung trap stays armed …", with the traps that do not as the exception. */
+const TRAP_REARM_RULE =
+    'A sprung trap stays armed and works again on the next step.' +
+    (LIMITED_TRAPS.length === 0
+        ? ''
+        : ` The ${listAnd(LIMITED_TRAPS.map(type => trapDisplayName(type)))} ${LIMITED_TRAPS.length === 1 ? 'is the exception: it is' : 'are the exceptions: they are'} spent after a set number of uses.`);
+
 /** What each trap does. The spec requires one entry per `TRAP_DEFS` row. */
 const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Warp]: 'Sends the stepper to a random spot on the floor.',
@@ -233,7 +270,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Trip]: 'Knocks one item loose: a bag item if the leader trips, otherwise the held item.',
     [TrapType.Mud]: `Lowers one of the stepper’s stats by ${BALANCE.trapMudStages} stage.`,
     [TrapType.Grimy]: 'Turns food in the bag grimy. Grimy food may poison or sleep you.',
-    [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.`,
+    [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.${trapUsesNote(TrapType.Summon)}${wildNote(TrapType.Summon)}`,
     [TrapType.Pitfall]: 'Drops the stepper to the next floor, alone.',
     [TrapType.Gust]: 'Blows the stepper back.',
     [TrapType.Slumber]: 'Puts the stepper to sleep.',
@@ -243,10 +280,10 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Explosion]: `A ${BALANCE.trapExplosionRadius}-tile blast for ${percent(BALANCE.trapExplosionHpFraction)} of each victim’s max HP (at least ${BALANCE.trapBlastMinDamage}).`,
     [TrapType.PpZero]: 'Empties the PP of one of the stepper’s moves.',
     [TrapType.Chestnut]: `A flat ${BALANCE.trapChestnutDamage} damage.`,
-    [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.`,
+    [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.${wildNote(TrapType.Pokemon)}`,
     [TrapType.Random]: 'Fires another trap’s effect at random.',
     [TrapType.Sticky]: 'Glues one bag pile, or the stepper’s held item, shut. Only a Cleanse Orb frees it.',
-    [TrapType.Trigger]: 'Alerts everything nearby to where you are.',
+    [TrapType.Trigger]: `Springs the floor’s Monster House if it has one. If not, one enemy appears beside the stepper.${wildNote(TrapType.Trigger)}`,
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
         : 'Every enemy on the floor bears a grudge: knocking one out empties the PP of the move that did it. The regular attack has no PP, so it is safe.',
@@ -1112,7 +1149,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Sandstorm and hail chip 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist them. Sun and rain boost Fire and Water. Fog halves Electric damage and how far enemies see. Cloudy weakens every move that is not Normal.`,
             ], difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
             { title: 'Enemies and allies', bullets: [
-                'Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. They spring traps too.',
+                `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
                 'Early enemies never use very strong moves.',
                 'You can give each ally standing orders and hand the lead to an ally mid-floor.',
                 'A move that hits an area also hits your partner. The menu warns you first.',
@@ -1131,7 +1168,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Deeper dungeons lay nastier traps.',
                 'Flying types and Levitate float over ground traps.',
                 'Trap Seer reveals a trap instead of springing it, Trap Buster can destroy one, and Trap Avoider keeps allies off them.',
-                'Enemies spring traps too.',
+                ENEMY_TRAP_RULE,
+                TRAP_REARM_RULE,
             ], table: TRAP_TABLE_WIKI },
             { title: 'The Wonder Tile', paragraphs: [
                 'The Wonder Tile is always visible and never used up. It clears every stat change, yours included, and ends any condition with a timer. It leaves your own guards alone, and conditions with no timer, like poison and burn.',
@@ -1162,7 +1200,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
-            ] },
+            ], links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
             { title: 'A worked example', paragraphs: [
                 `A level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.attacker} uses ${DAMAGE_EXAMPLE.move} on a level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.defender}. The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
                 `The middle is ${round2(EXAMPLE_MID)}. The PMD factor for Electric on Water is ×${DAMAGE_EXAMPLE.pmdFactor}, so: ${round2(EXAMPLE_MID)} × ${DAMAGE_EXAMPLE.pmdFactor} ÷ ${DAMAGE_EXAMPLE.mainlineFactor} = ${round2(EXAMPLE_ADJUSTED)}.`,
@@ -1174,7 +1212,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Erratic Player IQ skill makes these ×1.7, ×0.5 and ×0.25.',
             ], table: TYPE_CHART,
             difference: 'Type matters much less than in the main series: the wrong type costs you about 30% of your damage, not half or all of it.',
-            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.' },
+            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.',
+            links: [section(CALCULATOR_SECTION_ID, 'See a type matchup’s effect in the damage calculator')] },
             { title: 'STAB and the regular attack', paragraphs: [
                 'A move that matches one of the attacker’s types gets ×1.5 (×2 with Adaptability).',
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
@@ -1203,6 +1242,25 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Story bosses have ×${BALANCE.bossHpMultiplier} HP, plus ${BALANCE.bossHpPerExtraMember} for each extra teammate in the run.`,
                 `Raid bosses have ×${BALANCE.raidBossHpMultiplier} HP, plus ${BALANCE.raidBossHpPerExtraMember} for each extra member, and hit ×${BALANCE.raidBossEnrageDamage} harder below ${percent(BALANCE.raidBossEnrageAtHpFraction)} HP.`,
             ] },
+        ],
+    },
+    {
+        id: CALCULATOR_SECTION_ID, title: 'Damage calculator',
+        summary: 'Pick two Pokémon and a move to see the damage, the hits to defeat, and each step of how the game works it out.',
+        sources: [
+            'src/app/features/wiki/damage-calculator/damage-calculator.ts',
+            'src/app/features/wiki/damage-calculator/damage-steps.ts',
+            'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+            'src/app/features/dungeon/lib/turn-system/landed-damage.ts',
+        ],
+        topics: [
+            { title: 'Try a matchup', paragraphs: [
+                `It starts where a new player does: a level-${BALANCE.starterLevel} starter against an enemy on the first floor of Tiny Woods. Change the Pokémon, levels, move, ability, held item, stat stages or weather, or swap sides to see how hard the enemy hits back.`,
+                'It runs the same damage code as the dungeon, so its numbers are the game’s numbers. Each step shows its own number: the move’s power, Attack against Defense, the level, the same-type bonus, the type matchup and the random spread. Use the link under the result to share a matchup.',
+            ], figure: {
+                kind: 'damage-calculator',
+                caption: 'Damage, hits to defeat and every step, worked out by the game’s own damage code.',
+            } },
         ],
     },
     {
@@ -1395,13 +1453,19 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'multiplayer', title: 'Playing together',
-        summary: 'A party connects players directly. Zosma, the public town, adds everyone else.',
+        summary: 'You play solo until you team up: a party for friends, or Zosma, the shared town, to meet anyone.',
         sources: [
             'src/app/features/multiplayer/services/party-session.service.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/lib/world-room.ts',
+            'src/app/shared/lib/population/population.ts',
         ],
         topics: [
+            { title: 'Solo, party or Zosma', bullets: [
+                'Solo is how every game starts. Your town is yours alone: no other player walks in it.',
+                'A party is private. Only friends you share its code with, or invite, can join it, and you all see each other in town and in dungeons.',
+                `Zosma is the one shared town. Anyone signed in can join it from Chimecho, up to ${WORLD_CAPACITY_DEFAULT} at a time, and its row says how many are in it: "In Zosma: 23 of ${WORLD_CAPACITY_DEFAULT}". When it is full, the next world opens beside it.`,
+            ], note: '"Playing now", on the title and in the square, counts everyone with the game open, solo players too. You see only the players in your party or in Zosma with you.' },
             { title: 'Starting a party', paragraphs: [
                 `Talk to Chimecho in the square to open Play Together. Start a party and share its code, or type in a friend’s. A party holds up to ${BALANCE.partyMaxPlayers} players.`,
                 `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel.`,

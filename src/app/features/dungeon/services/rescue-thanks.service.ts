@@ -69,11 +69,36 @@ export type RescueThanksSendOutcome =
 
 const REFUSALS: readonly RescueThanksRefusal[] = ['already-thanked', 'bad-gift', 'not-rescued', 'not-your-job'];
 
-/** A journal change, plus a purse change that has to land in the same write. */
+/** A journal change, plus a purse or bank change that has to land in the same write. */
 interface JournalWrite<T> {
     journal?: RescueThanksJournal;
     money?: number;
+    bankMoney?: number;
     result: T;
+}
+
+/**
+ * Where an item gift's one copy is taken from, as `itemDebit.bagRowId`
+ * records it: the item id for the bag (the row's own key, as before),
+ * `storage:<item>` for Kangaskhan storage. The journal is this client's own,
+ * and no item id has a colon in it.
+ */
+const STORAGE_ROW = 'storage:';
+
+/** The copies of each giftable item the player can give: bag (unstuck) and storage. */
+export function giftableItems(
+    bag: readonly { itemId: string; qty: number; stickyQty: number }[],
+    storage: readonly { itemId: string; qty: number }[],
+): { itemId: string; bag: number; storage: number }[] {
+    const rows = new Map<string, { itemId: string; bag: number; storage: number }>();
+    const row = (itemId: string) => rows.get(itemId) ?? rows.set(itemId, { itemId, bag: 0, storage: 0 }).get(itemId)!;
+    for (const entry of bag) {
+        if (entry.qty - entry.stickyQty > 0 && isRescueGiftItemId(entry.itemId)) row(entry.itemId).bag += entry.qty - entry.stickyQty;
+    }
+    for (const entry of storage) {
+        if (entry.qty > 0 && isRescueGiftItemId(entry.itemId)) row(entry.itemId).storage += entry.qty;
+    }
+    return [...rows.values()];
 }
 
 /** The code a refusal names, from `{ code }` (or an older `{ message }`). */
@@ -91,8 +116,9 @@ function refusalOf(body: unknown): RescueThanksRefusal | null {
  * Rescue thank-yous (#2027; owner decision 2026-10-13: the gift is picked
  * AFTER the rescue, not attached when posting).
  *
- * The rescued player (the SOS poster) picks one bag item or an amount of
- * Poké up to `RESCUE_THANKS_POKE_CAP` and sends it with
+ * The rescued player (the SOS poster) picks one item from the bag or
+ * storage, or an amount of Poké (purse first, then the Persian Bank) up to
+ * `RESCUE_THANKS_POKE_CAP`, and sends it with
  * `POST /pmd/rescues/:id/thanks`; the rescuer's client picks it up from
  * `GET /pmd/rescues/thanks/pending` on its next town visit, adds it, and
  * collects it with `POST /pmd/rescues/thanks/:id/collect`.
@@ -125,7 +151,7 @@ export class RescueThanksService {
      * an unanswered earlier send is settled instead, so a job never carries
      * two gifts from here.
      */
-    async offer(jobId: number, rescuerName: string | null): Promise<RescueRewardResult> {
+    async offer(jobId: number, rescuerName: string | null, offeredItem: string | null = null): Promise<RescueRewardResult> {
         if (!this.auth.isSignedIn()) return 'skipped';
         const active = this.owner();
         const journal = readThanksJournal((await this.save.getProfile()).rescueThanksJournal);
@@ -135,14 +161,18 @@ export class RescueThanksService {
             if (earlier.phase !== 'debited') await this.resumeSend(earlier, active);
             return 'skipped';
         }
-        const [bag, profile] = await Promise.all([this.save.getBag(), this.save.getProfile()]);
+        // Everything the player owns at home, not only what is carried (owner
+        // 2026-12-02). A rescued team's carried bag is still in the frozen
+        // run at this moment (it goes back down with them on Accept &
+        // return), and entering a dungeon emptied the home bag into that
+        // run, so a picker reading the bag alone was empty for nearly
+        // everyone it was shown to.
+        const [bag, storage, profile] = await Promise.all([this.save.getBag(), this.save.getStorage(), this.save.getProfile()]);
         if (!active()) return 'skipped';
-        const options = bag
-            .filter(row => row.qty - row.stickyQty > 0 && isRescueGiftItemId(row.itemId))
-            .flatMap(row => {
-                const def = getItemDef(row.itemId);
-                return def ? [{ itemId: row.itemId, name: def.name, count: row.qty - row.stickyQty }] : [];
-            });
+        const options = giftableItems(bag, storage).flatMap(row => {
+            const def = getItemDef(row.itemId);
+            return def ? [{ itemId: row.itemId, name: def.name, count: row.bag + row.storage, bag: row.bag, storage: row.storage }] : [];
+        });
         const ref = this.dialogs.open<RescueRewardDialogComponent, RescueRewardData, RescueRewardResult>(
             RescueRewardDialogComponent,
             {
@@ -150,6 +180,8 @@ export class RescueThanksService {
                     rescuerName,
                     options,
                     money: profile.money,
+                    bank: profile.bankMoney ?? 0,
+                    offered: offeredItem ? (getItemDef(offeredItem)?.name ?? offeredItem) : null,
                     pokeCap: RESCUE_THANKS_POKE_CAP,
                     send: gift => this.send(jobId, gift),
                 },
@@ -288,17 +320,29 @@ export class RescueThanksService {
                 const current = journal[key];
                 if (current?.direction !== 'send' || current.phase !== 'accepted') return { result: false };
                 const next = checkedEntry({ ...current, phase: 'debited' as const, updatedAt: new Date().toISOString() });
-                return { journal: withEntry(journal, next), money: Math.max(0, profile.money - gift.amount), result: true };
+                // The purse first, the rest from the Persian Bank, in the one write.
+                const fromPurse = Math.min(Math.max(0, profile.money), gift.amount);
+                const bank = Math.max(0, profile.bankMoney ?? 0);
+                return {
+                    journal: withEntry(journal, next),
+                    money: profile.money - fromPurse,
+                    ...(fromPurse < gift.amount ? { bankMoney: Math.max(0, bank - (gift.amount - fromPurse)) } : {}),
+                    result: true,
+                };
             }, false);
             if (debited) this.sync.markDirty();
             return;
         }
         let current = entry;
         if (current.phase === 'accepted') {
+            // The bag first, then storage (owner 2026-12-02); the receipt says which.
             const row = (await this.save.getBag()).find(bagRow => bagRow.itemId === gift.itemId);
+            const fromBag = !!row && row.qty - row.stickyQty >= 1;
+            const stored = fromBag ? undefined : (await this.save.getStorage()).find(entry => entry.itemId === gift.itemId);
             // Gone since it was picked: the entry stays accepted, owed
-            if (!row || row.qty - row.stickyQty < 1 || !active()) return;
-            const itemDebit = { bagRowId: gift.itemId, beforeQty: row.qty, afterQty: row.qty - 1 };
+            if ((!fromBag && (!stored || stored.qty < 1)) || !active()) return;
+            const qty = fromBag ? row!.qty : stored!.qty;
+            const itemDebit = { bagRowId: fromBag ? gift.itemId : `${STORAGE_ROW}${gift.itemId}`, beforeQty: qty, afterQty: qty - 1 };
             const debiting = await this.writeJournal<SendEntry | null>(active, journal => {
                 const stored = journal[key];
                 if (stored?.direction !== 'send' || stored.phase !== 'accepted') return { result: null };
@@ -307,12 +351,14 @@ export class RescueThanksService {
             }, null);
             if (!debiting || !active()) return;
             current = debiting;
-            if (!(await this.save.removeFromBag(gift.itemId, 1))) return;
+            if (!(await this.takeOne(itemDebit.bagRowId, gift.itemId))) return;
         } else if (current.phase === 'debiting' && current.itemDebit) {
-            const qty = (await this.save.getBag()).find(bagRow => bagRow.itemId === gift.itemId)?.qty ?? 0;
+            const fromStorage = current.itemDebit.bagRowId.startsWith(STORAGE_ROW);
+            const rows = fromStorage ? await this.save.getStorage() : await this.save.getBag();
+            const qty = rows.find(row => row.itemId === gift.itemId)?.qty ?? 0;
             if (!active()) return;
             if (qty === current.itemDebit.beforeQty) {
-                if (!(await this.save.removeFromBag(gift.itemId, 1))) return;
+                if (!(await this.takeOne(current.itemDebit.bagRowId, gift.itemId))) return;
             } else if (qty !== current.itemDebit.afterQty) {
                 return;
             }
@@ -328,6 +374,11 @@ export class RescueThanksService {
         if (debited) this.sync.markDirty();
     }
 
+    /** Take the gift's one copy from where its receipt says it is. */
+    private takeOne(rowId: string, itemId: string): Promise<boolean> {
+        return rowId.startsWith(STORAGE_ROW) ? this.save.consumeFromStorage(itemId, 1) : this.save.removeFromBag(itemId, 1);
+    }
+
     private dropSend(entry: SendEntry, active: () => boolean): Promise<void> {
         return this.writeJournal(active, journal => {
             const current = journal[sendKey(entry.jobId, entry.requestId)];
@@ -336,15 +387,16 @@ export class RescueThanksService {
         }, undefined);
     }
 
-    /** Is this gift still in the bag (unstuck) or the purse, and allowed? */
+    /** Is this gift still in the bag (unstuck), storage, the purse or the bank, and allowed? */
     private async owns(gift: RescueThanksGift): Promise<boolean> {
         if (gift.kind === 'poke') {
             if (gift.amount < 1 || gift.amount > RESCUE_THANKS_POKE_CAP) return false;
-            return (await this.save.getProfile()).money >= gift.amount;
+            const profile = await this.save.getProfile();
+            return Math.max(0, profile.money) + Math.max(0, profile.bankMoney ?? 0) >= gift.amount;
         }
         if (!isRescueGiftItemId(gift.itemId)) return false;
-        const row = (await this.save.getBag()).find(bagRow => bagRow.itemId === gift.itemId);
-        return !!row && row.qty - row.stickyQty >= 1;
+        const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
+        return giftableItems(bag, storage).some(row => row.itemId === gift.itemId);
     }
 
     // ─── the rescuer's side ───
@@ -477,6 +529,7 @@ export class RescueThanksService {
             const patch: Partial<PmdProfile> = {};
             if (write.journal) patch.rescueThanksJournal = write.journal;
             if (write.money !== undefined) patch.money = write.money;
+            if (write.bankMoney !== undefined) patch.bankMoney = write.bankMoney;
             return { patch, result: write.result };
         });
     }

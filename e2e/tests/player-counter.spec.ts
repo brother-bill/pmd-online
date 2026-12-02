@@ -2,9 +2,10 @@ import type { Route } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 
 /**
- * The player counter (#3524): "1,234 rescue teams · 37 players online" over
- * the title screen's legal line, and the square's "37 online" badge under
- * its clock on arrival, which fades away after a few seconds (owner
+ * The player counter (#3524): "1,234 rescue teams · 37 playing now" over
+ * the title screen's legal line, and the square's "37 playing now" badge
+ * (with its one-line hint on meeting others, owner 2026-12-02) under its
+ * clock on arrival, which fades away after a few seconds (owner
  * 2026-11-03), from `GET /api/pmd/population` answered here by a stub. The
  * two stats in the Zosma row are asserted in `zosma-party.spec.ts`, the one
  * spec with a world to show them.
@@ -33,7 +34,7 @@ const POPULATION = { online: 37, inTown: 12, totalPlayers: 900, totalTrainers: 1
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via a Node-scope helper.
 
-test('the title footer shows rescue teams and players online, and the square flashes the online count', async ({ game }) => {
+test('the title footer shows rescue teams and players playing now, and the square flashes that count', async ({ game }) => {
     await game.skipWithoutAssets();
     const { page } = game;
 
@@ -55,7 +56,7 @@ test('the title footer shows rescue teams and players online, and the square fla
                 },
                 { message: 'the title footer never drew the counter', timeout: 15_000 },
             )
-            .toMatchObject({ visible: true, readable: true, text: expect.stringMatching(/^1,234 rescue teams · 37 players online\n/) });
+            .toMatchObject({ visible: true, readable: true, text: expect.stringMatching(/^1,234 rescue teams · 37 playing now\n/) });
 
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'MainMenuScene', undefined, {
@@ -66,10 +67,10 @@ test('the title footer shows rescue teams and players online, and the square fla
             timeout: 30_000,
         });
 
-        // The square shows the live count alone, under the clock, then
-        // lets it go: the badge fades and leaves the DOM.
+        // The square shows the live count alone (its hint under it), under
+        // the clock, then lets it go: the badge fades and leaves the DOM.
         const badge = page.getByTestId('hub-online');
-        await expect(badge).toHaveText('37 online');
+        await expect(badge.getByTestId('hub-online-count')).toHaveText('37 playing now');
         await expect(badge).toBeVisible();
         await expect(badge).toBeHidden({ timeout: 15_000 });
     } finally {

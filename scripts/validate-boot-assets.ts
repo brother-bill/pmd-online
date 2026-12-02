@@ -48,7 +48,7 @@ const paths = [
         bootWordmarkPath(1),
         bootWordmarkPath(2),
         MENU_BORDER_PATH,
-        ...Object.values(UI_SFX_ASSETS).flat(),
+        ...Object.values(UI_SFX_ASSETS),
         ...Array.from({ length: MENU_BACKGROUND_COUNT }, (_, i) => menuBackgroundPath(i + 1)),
         titleScreenPosterPath(),
         ...[INTRO_BGM, TITLE_BGM, MENU_BGM].map(musicTrackPath),
@@ -79,9 +79,9 @@ const absent = (
 ).filter((path): path is string => path !== null);
 
 // A key waiting on the owner's upload (`PENDING_UPLOAD`) is reported, not
-// failed: the UI blips' MP3 twins are a second source the boot falls back to
-// only where the Ogg cannot play, and the boot does not wait on their 404.
-// `audit-asset-refs.ts` fails once one answers, so the list only shrinks.
+// failed: the boot leaves a 404 out at once rather than waiting on it
+// (`isMissingFile`), and `audit-asset-refs.ts` fails once one answers, so
+// the list only shrinks.
 for (const path of absent.filter(key => Object.hasOwn(PENDING_UPLOAD, key))) {
     console.warn(`… ${path}: pending upload (${PENDING_UPLOAD[path]})`);
 }

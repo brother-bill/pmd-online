@@ -161,3 +161,13 @@
         [blocked]="false"
         [padClaimed]="reportPadClaimed()"></app-issue-report-shortcut>
 }
+<!-- This browser cannot draw the game with WebGL (webgl-support.ts): the
+     page instead of the game, with what to try, Try again and the game on
+     the Canvas renderer. Over every sibling above; with no game nothing
+     else is up anyway. -->
+@if (renderFailure(); as failure) {
+    <app-render-failure-page
+        [reason]="failure.reason"
+        (retry)="retryRenderer()"
+        (playCanvas)="playOnCanvas()"></app-render-failure-page>
+}

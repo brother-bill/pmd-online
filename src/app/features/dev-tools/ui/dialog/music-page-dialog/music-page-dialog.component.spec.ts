@@ -99,7 +99,7 @@ describe('the Music page', () => {
             const ids = page.rows().map(li => li.dataset['trackId']);
             expect(ids.slice(0, MUSIC_PASS.length)).toEqual(MUSIC_PASS.map(r => r.id));
             const extras = ids.slice(MUSIC_PASS.length);
-            expect(extras).toContain('feature/personality-quiz/quiz-music.ogg');
+            expect(extras).toContain('feature/personality-quiz/quiz-music.mp3');
             expect(extras).toContain(RESTAURANT_LOST_STING);
             expect(page.row(RESTAURANT_LOST_STING)!.querySelector('.meta')?.textContent).toContain('outside the listening pass');
             const first = page.row(MUSIC_PASS[0].id)!;

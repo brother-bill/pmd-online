@@ -19,6 +19,7 @@ import {
     EN_PACK,
     NOTE_LABEL,
     PARENT_PATH,
+    READER_FIGURES,
     pages,
     readerHref,
     renderFigure,
@@ -189,6 +190,17 @@ test('the planting figure shows its caption, a still only when one exists, and n
     assert.equal(img.getAttribute('width'), '320');
     assert.equal(img.getAttribute('height'), '64');
     assert.ok(!text(figure.body).includes('Open'));
+});
+
+test('a tool figure links its section on the reader, where it runs; a picture does not', () => {
+    for (const section of WIKI_SECTIONS) {
+        for (const { figure } of section.topics.filter(topic => topic.figure)) {
+            const label = READER_FIGURES[figure!.kind];
+            const links = [...docOf(section.id).querySelectorAll('main a')].filter(a => text(a) === label);
+            if (label) assert.deepEqual(links.map(a => a.getAttribute('href')), [`/wiki#${section.id}`], section.id);
+        }
+    }
+    assert.ok(WIKI_SECTIONS.some(section => section.topics.some(topic => topic.figure?.kind === 'damage-calculator')));
 });
 
 test('every page links Comments and Patch notes to the SPA reader, by fragment once the site allows it', () => {

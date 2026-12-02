@@ -2,11 +2,18 @@ import { Injectable, inject } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../asset.service';
 import { SceneService } from '../scene/scene.service';
+import { battleSfxPath } from '../../../shared/config/sfx-paths.config';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { capQueuedFileTimeouts } from '../../boot/boot-file-retry';
 
 /**
- * One-shot battle sound effects from the CDN's PMDODump rip
- * (`sound/battle/DUN_<Move_Name>.ogg`, 759 files — original names kept to
- * preserve the move mapping).
+ * One-shot battle sound effects from the CDN's PMDODump rip, one MP3 each
+ * (`sound/battle/DUN_<Move_Name>.mp3`, `battleSfxPath`; original names kept
+ * to preserve the move mapping). The rip itself is Ogg (759 files); the 307
+ * keys the game can ask for were encoded to MP3 on 2026-12-02, so every
+ * browser decodes them, Safari on iOS before 18.4 included.
+ * `scripts/audio/battle-sfx-keys.ts` lists them, and a new one is encoded
+ * with `scripts/audio/encode-mp3.ts`.
  *
  * SFX are Phaser-scene-scoped on purpose (unlike MusicService): a stray
  * move sound has no business outliving the dungeon scene. Files load on
@@ -68,7 +75,7 @@ export class BattleSfxService {
 
     /**
      * Play a one-shot that lives outside `sound/battle` — a fanfare such as
-     * `sound/fanfare/Item.ogg`. Same on-demand load, negative cache and
+     * `FANFARE_PATHS.item`. Same on-demand load, negative cache and
      * scene scoping; `key` is the audio cache key, so it must name the file
      * uniquely (two paths under one key would play whichever loaded first).
      */
@@ -128,7 +135,7 @@ export class BattleSfxService {
     private ensureLoaded(
         scene: Phaser.Scene,
         key: string,
-        path = `sound/battle/${key}.ogg`,
+        path = battleSfxPath(key),
     ): Promise<boolean> {
         if (this.missing.has(key)) return Promise.resolve(false);
         if (scene.cache.audio.exists(key)) return Promise.resolve(true);
@@ -137,16 +144,49 @@ export class BattleSfxService {
         if (inFlight) return inFlight;
 
         const promise = new Promise<boolean>(resolve => {
-            scene.load.audio(key, this.assets.getAssetUrl(path));
-            const done = () => {
+            const load = scene.load;
+            let settled = false;
+            // `cancelled`: the scene went away mid-load. Nothing is known
+            // about the file, so it is neither cached nor marked missing,
+            // and the next play on a live scene asks for it again.
+            const finish = (outcome: 'settled' | 'cancelled') => {
+                if (settled) return;
+                settled = true;
+                load.off(Phaser.Loader.Events.COMPLETE, onComplete);
+                load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+                scene.events?.off(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
                 this.loading.delete(key);
+                if (outcome === 'cancelled') {
+                    resolve(false);
+                    return;
+                }
                 const exists = scene.cache.audio.exists(key);
                 if (!exists) this.missing.add(key);
                 resolve(exists);
             };
-            scene.load.once(Phaser.Loader.Events.COMPLETE, done);
-            scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, done);
-            scene.load.start();
+            const onComplete = () => finish('settled');
+            // Only THIS key's failure: another file's error on the same
+            // loader used to settle this wait early and mark a sound that
+            // was still downloading as missing for the whole session.
+            const onError = (file: { key?: string } | undefined) => {
+                if (file?.key === key) finish('settled');
+            };
+            // Phaser's loader drops every listener at shutdown, so a load cut
+            // off there never reached COMPLETE and the key stayed "in
+            // flight", silent, for the session.
+            const onShutdown = () => finish('cancelled');
+
+            load.audio(key, this.assets.getAssetUrl(path));
+            // A mid-scene load gets no request bound from Phaser (`timeout:
+            // 0`). This file shares the scene's loader with whatever the
+            // scene loads next, and that loader's COMPLETE waits for every
+            // file on it: one hung sound held a dungeon floor's build
+            // (`ensureItemTexturesLoaded`) for good (docs/ios-compat-audit.md, F3).
+            if (load.list) capQueuedFileTimeouts(load.list, BALANCE.sceneLoading.fileTimeoutMs);
+            load.on(Phaser.Loader.Events.COMPLETE, onComplete);
+            load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+            scene.events?.once(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
+            load.start();
         });
         this.loading.set(key, promise);
         return promise;

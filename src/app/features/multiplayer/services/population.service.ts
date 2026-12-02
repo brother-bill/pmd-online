@@ -11,7 +11,7 @@ import type { Population } from '../../../shared/lib/population/population';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 
 /**
- * "1,234 rescue teams · 37 players online" (#3524): `GET /api/pmd/population`,
+ * "1,234 rescue teams · 37 playing now" (#3524): `GET /api/pmd/population`,
  * read while something is showing it.
  *
  * The title screen and the Zosma row (Play Together, the world roster) each

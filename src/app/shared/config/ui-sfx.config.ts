@@ -1,5 +1,3 @@
-import type { AudioSources } from '../lib/audio/playable-source';
-
 /**
  * THE canonical UI blip volumes. Menus, dialogs, and the story text
  * crawl all mix at these levels — a new component must reference this
@@ -16,7 +14,7 @@ export const UI_SFX_VOLUME = {
 } as const;
 
 /**
- * THE UI blip audio keys, each with the sources it loads.
+ * THE UI blip audio keys, each with the asset it loads.
  *
  * Phaser's audio cache is per GAME, not per scene, so this table is queued
  * once by the preloader and every later scene can play every key. Loading a
@@ -27,41 +25,38 @@ export const UI_SFX_VOLUME = {
  * LibSoundFxService swallows it (sound must never crash the typewriter) —
  * which is why it survived until a playtest noticed the quiet.
  *
- * Each key names its Ogg first and an MP3 of the same sound second
- * (PMD-ONLINE-11, 2026-12-02): Safari on iOS before 18.4 decodes no Ogg, so
- * an iPhone loaded none of these and had no UI sound. Phaser loads the first
- * source the device can play (`playable-source.ts`), so every other browser
- * still fetches the Ogg. The MP3s wait on the owner's upload
- * (`PENDING_UPLOAD`, `cdn-upload/README.md`); until then an iPhone's request
- * for one is a 404, which the boot does not wait on (`isMissingFile`), and
- * it stays as quiet as it was.
+ * Every game sound is one MP3 (2026-12-02). The CDN's rip was Ogg Vorbis,
+ * which Safari on iOS before 18.4 cannot decode, so an iPhone had no UI
+ * sound at all (PMD-ONLINE-11). For a day each blip named its Ogg and then
+ * an MP3 of it, and the owner asked for one format: every browser the game
+ * supports decodes MP3. A new sound is encoded with
+ * `scripts/audio/encode-mp3.ts`, which keeps the LAME gapless header that
+ * trims the encoder's delay (`cdn-upload/README.md` has the numbers). A boot
+ * file that answers 404 is left out at once rather than retried
+ * (`isMissingFile`).
  *
  * Scene-specific one-shots (fanfares, battle SFX) do NOT belong here; they
  * are loaded by the scene that owns them.
  */
 export const UI_SFX_ASSETS = {
     /** Selection/navigation blip. */
-    menuSelect: ['sound/menu/Select.ogg', 'sound/menu/Select.mp3'],
+    menuSelect: 'sound/menu/Select.mp3',
     /** Confirm blip. */
-    menuConfirm: ['sound/menu/Confirm.ogg', 'sound/menu/Confirm.mp3'],
+    menuConfirm: 'sound/menu/Confirm.mp3',
     /** Back/cancel blip. */
-    menuCancel: ['sound/menu/Cancel.ogg', 'sound/menu/Cancel.mp3'],
+    menuCancel: 'sound/menu/Cancel.mp3',
     /** Older alias of `menuConfirm`, still played by the main menu and quiz. */
-    menuClick: ['sound/menu/Confirm.ogg', 'sound/menu/Confirm.mp3'],
+    menuClick: 'sound/menu/Confirm.mp3',
     /** Per-character blip of the story text crawl. */
-    textSpeak: ['sound/menu/Speak.ogg', 'sound/menu/Speak.mp3'],
-} as const satisfies Record<string, AudioSources>;
+    textSpeak: 'sound/menu/Speak.mp3',
+} as const satisfies Record<string, string>;
 
 /** Every key the UI is allowed to ask `LibSoundFxService` to play. */
 export type UiSfxKey = keyof typeof UI_SFX_ASSETS;
 
-/**
- * The minimal slice of a Phaser loader `queueUiSfx` needs (keeps it
- * testable). Several URLs are sources in order of preference, and Phaser
- * loads the first one the device can play.
- */
+/** The minimal slice of a Phaser loader `queueUiSfx` needs (keeps it testable). */
 export interface UiSfxLoader {
-    audio(key: string, url: string | string[]): unknown;
+    audio(key: string, url: string): unknown;
 }
 
 /**
@@ -70,7 +65,7 @@ export interface UiSfxLoader {
  * with a key another scene lacks.
  */
 export function queueUiSfx(load: UiSfxLoader, resolveUrl: (path: string) => string): void {
-    for (const [key, sources] of Object.entries(UI_SFX_ASSETS)) {
-        load.audio(key, sources.map(path => resolveUrl(path)));
+    for (const [key, path] of Object.entries(UI_SFX_ASSETS)) {
+        load.audio(key, resolveUrl(path));
     }
 }

@@ -355,16 +355,21 @@ export function durationBucket(ms: number): DurationBucket {
  *    (Trystero closes a link 5 s into `disconnected`);
  *  - `ice-failed`: ICE or the connection reached `failed`;
  *  - `unknown`: there is no observed connection for the peer (no WebRTC
- *    observer, or the link was evicted from the log's retention).
+ *    observer, or the link was evicted from the log's retention);
+ *  - `stalled`: WE let it go, because its data channel stopped draining
+ *    and nothing sent to it got through (`PartySessionService.peerSendFailed`,
+ *    PMD-ONLINE-1K). Never read off the transitions: the event log is told.
  */
-export type LinkDropCause = 'graceful' | 'ice-disconnected' | 'ice-failed' | 'unknown';
+export type LinkDropCause = 'graceful' | 'ice-disconnected' | 'ice-failed' | 'unknown' | 'stalled';
 
 /**
  * Classify a drop by the connection's transitions since it last connected:
  * a `failed` among them wins over a `disconnected`. Signalling and gathering
  * transitions are not about the link and are skipped.
  */
-export function linkDropCause(connection: Pick<ObservedConnectionDiagnostics, 'transitions'> | undefined): LinkDropCause {
+export function linkDropCause(
+    connection: Pick<ObservedConnectionDiagnostics, 'transitions'> | undefined,
+): Exclude<LinkDropCause, 'stalled'> {
     if (!connection) return 'unknown';
     const since: string[] = [];
     for (const { kind, state } of connection.transitions) {

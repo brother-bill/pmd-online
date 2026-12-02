@@ -1,4 +1,5 @@
 import { waitOrSkip } from './retry-with-backoff';
+import { isRecord } from '../../shared/lib/util/is-record';
 
 /**
  * The loading screen's own downloads, retried with backoff (2026-10-28).
@@ -53,12 +54,13 @@ export async function retryBootFiles(
  * (404, 410), which no retry changes. Such a file is left out at once rather
  * than waited on for every round: a missing file is not a slow network.
  *
- * What made it matter (PMD-ONLINE-11, 2026-12-02): an iPhone before iOS 18.4
- * cannot play the UI blips' Ogg and loads their MP3 instead, and until the
- * owner uploads those the CDN answers 404. Retried, the five of them held
- * an iPhone's loading screen through all three rounds (1 + 3 + 9 seconds)
- * for files that would never come. A timeout (status 0) or a 5xx is still
- * retried: those are the link.
+ * What made it matter (PMD-ONLINE-11, 2026-12-02): the UI blips' MP3s
+ * answered 404 until the owner uploaded them, and retried, the five of them
+ * held an iPhone's loading screen through all three rounds (1 + 3 + 9
+ * seconds) for files that would never come. Every sound is one MP3 now, but
+ * a file missing from the CDN still never holds the boot, and is never
+ * retried. A timeout (status 0) or a 5xx is still retried: those are the
+ * link.
  */
 export function isMissingFile(status: number | null | undefined): boolean {
     return status === 404 || status === 410;
@@ -83,4 +85,26 @@ export function capQueuedFileTimeouts(files: Iterable<TimedFile>, ms: number): v
     for (const file of files) {
         if (!((file.xhrSettings.timeout ?? 0) > 0)) file.xhrSettings.timeout = ms;
     }
+}
+
+/**
+ * The files a loader's queue holds, read without trusting its shape.
+ *
+ * Phaser 4's `LoaderPlugin.list` is a native `Set`, but a mid-scene batch
+ * reads it at whatever moment the scene asks, and what sits there is not
+ * always that: a `Phaser.Structs.Set` (an `entries` array, not iterable),
+ * nothing at all, or a stand-in that only carries a `size`. Iterating any of
+ * those threw "files is not iterable" before `load.start()` ran, which
+ * replaced the loader's own error with this one (PR 2131). So an unknown
+ * shape is an empty queue, and an entry without request settings is skipped:
+ * capping is a bound on top of the load, never a reason for it to fail.
+ */
+export function queuedTimedFiles(list: unknown): TimedFile[] {
+    if (list === null || typeof list !== 'object') return [];
+    let entries: unknown[] = [];
+    if (Symbol.iterator in list) entries = [...(list as Iterable<unknown>)];
+    else if (Array.isArray((list as { entries?: unknown }).entries)) {
+        entries = (list as { entries: unknown[] }).entries;
+    }
+    return entries.filter((file): file is TimedFile => isRecord(file) && isRecord(file['xhrSettings']));
 }

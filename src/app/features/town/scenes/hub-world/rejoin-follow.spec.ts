@@ -30,6 +30,7 @@ const parked = (overrides: Partial<PmdRunState> = {}): PmdRunState => ({
     shopHostile: true,
     shopTheftValue: 120,
     lootedTiles: ['4,7', '11,2'],
+    trapUses: { '9,3': 2 },
     money: 350,
     status: 'active',
     updatedAt: '2026-09-30T00:00:00.000Z',
@@ -167,6 +168,7 @@ describe('ownRunResume', () => {
             shopHostile: true,
             shopTheftValue: 120,
             lootedTiles: ['4,7', '11,2'],
+            trapUses: { '9,3': 2 },
             money: 350,
         });
     });
@@ -184,6 +186,8 @@ describe('ownRunResume', () => {
         // B2F's looted tiles would erase B4F's items at the same coordinates,
         // its clock would start B4F part-spent, and its shop is not B4F's.
         expect(resume).not.toHaveProperty('lootedTiles');
+        // …and a Summon Trap spent on B2F says nothing about B4F's traps.
+        expect(resume).not.toHaveProperty('trapUses');
         expect(resume).not.toHaveProperty('turnsOnFloor');
         expect(resume).not.toHaveProperty('shopHostile');
     });

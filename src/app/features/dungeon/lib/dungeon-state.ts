@@ -3,6 +3,7 @@ import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../../shared
 import { gameplayRng } from '../../../shared/lib/util/rng';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
+import { trapUseLimit } from '../../../shared/config/trap-rules';
 
 export interface TileState {
     hasItem?: {
@@ -57,6 +58,13 @@ export interface TileState {
         trapType: string;
         revealed: boolean;
     };
+    /**
+     * Times the trap on this tile has sprung, kept only for a trap with a
+     * use limit (`trapUseLimit`: the Summon Trap). Beside `hasTrap` and not
+     * inside it, because it has to outlive the trap: a spent trap is off the
+     * tile, and the quicksave still has to say so (`getTrapUses`).
+     */
+    trapUses?: number;
     /** Mission client standing on this tile (doc 05 rescue/deliver). */
     hasMissionClient?: {
         missionId: string;
@@ -543,12 +551,14 @@ export class DungeonStateManager {
     }
 
     /**
-     * Take a trap off the floor for good — Trap Buster smashing one.
+     * Take a trap off the floor for good — Trap Buster smashing one, or the
+     * party's ledger saying a teammate smashed or spent it.
      *
-     * A SPRUNG trap never comes through here: it stays armed and fires again
-     * for whoever steps on it next (doc 30 §1.2), so this is the only thing
-     * that empties a trap tile. Returns what was destroyed, or null when
-     * there was nothing on the tile.
+     * A SPRUNG trap does not come through here: it stays armed and fires
+     * again for whoever steps on it next (doc 30 §1.2). The one trap that
+     * springing does use up, the Summon Trap, leaves through `useTrap`.
+     * Returns what was destroyed, or null when there was nothing on the
+     * tile.
      */
     clearTrap(x: number, y: number): string | null {
         const key = `${x},${y}`;
@@ -569,8 +579,89 @@ export class DungeonStateManager {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
         state.hasTrap = { trapType, revealed };
+        // A trap laid by hand is a new trap: it starts with all its uses.
+        delete state.trapUses;
         this.tileStates.set(key, state);
         this.changes.add(key);
+    }
+
+    /**
+     * Count one spring against the trap on this tile (owner 2026-12-02).
+     *
+     * Only a trap with a use limit counts (`trapUseLimit`, the Summon Trap);
+     * for every other trap this returns null and changes nothing, since they
+     * stay armed for the whole floor (doc 30 §1.2). When the count reaches
+     * the limit the trap is SPENT: it comes off the tile exactly as a
+     * smashed one does, so nothing that steps there afterwards finds a trap.
+     */
+    useTrap(x: number, y: number): { trapType: string; uses: number; spent: boolean } | null {
+        const state = this.tileStates.get(`${x},${y}`);
+        if (!state?.hasTrap) return null;
+        return this.recordTrapUses(x, y, (state.trapUses ?? 0) + 1);
+    }
+
+    /**
+     * Make this tile agree with a use count from somewhere else: the party's
+     * trap ledger (a teammate sprang it) or the quicksave (a resumed floor,
+     * rebuilt from its seed with every trap unsprung).
+     *
+     * The count only ever goes UP. Two clients that each sprang the trap
+     * hold their own count until the host has ordered both, and taking the
+     * lower one would hand a spent trap back its uses. A sprung trap is a
+     * seen one, so the tile is revealed too. Returns null when the tile has
+     * no trap with a limit, which is also the answer for one already spent.
+     */
+    syncTrapUses(
+        x: number,
+        y: number,
+        uses: number,
+    ): { trapType: string; uses: number; spent: boolean } | null {
+        const state = this.tileStates.get(`${x},${y}`);
+        if (!state?.hasTrap || !Number.isFinite(uses) || uses <= 0) return null;
+        const result = this.recordTrapUses(x, y, Math.max(state.trapUses ?? 0, Math.floor(uses)));
+        if (result && !result.spent) this.revealTrap(x, y);
+        return result;
+    }
+
+    private recordTrapUses(
+        x: number,
+        y: number,
+        uses: number,
+    ): { trapType: string; uses: number; spent: boolean } | null {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key);
+        if (!state?.hasTrap) return null;
+        const trapType = state.hasTrap.trapType || this.trapIdentityAt(x, y);
+        const limit = trapUseLimit(trapType);
+        if (limit === undefined) return null;
+        state.trapUses = uses;
+        this.changes.add(key);
+        const spent = uses >= limit;
+        if (spent) delete state.hasTrap;
+        return { trapType, uses, spent };
+    }
+
+    /**
+     * "x,y" → times sprung, for every trap on this floor that counts its
+     * uses, the spent ones included. The quicksave carries it: a resumed
+     * floor is rebuilt from the seed, and without this ledger a spent Summon
+     * Trap would be back on its tile with both uses.
+     */
+    getTrapUses(): Record<string, number> {
+        const uses: Record<string, number> = {};
+        this.tileStates.forEach((state, key) => {
+            if (state.trapUses) uses[key] = state.trapUses;
+        });
+        return uses;
+    }
+
+    /** Resume: put the quicksaved use counts back on the rebuilt floor. */
+    restoreTrapUses(uses: Readonly<Record<string, number>>): void {
+        for (const [key, count] of Object.entries(uses)) {
+            const [x, y] = key.split(',').map(Number);
+            if (!Number.isInteger(x) || !Number.isInteger(y)) continue;
+            this.syncTrapUses(x, y, count);
+        }
     }
 
     /** "x,y" tiles whose item was already taken — the quicksave carries

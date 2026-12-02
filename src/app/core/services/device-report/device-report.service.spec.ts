@@ -64,7 +64,7 @@ function setup(options: Setup = {}) {
     return { service, signedIn, sessionStarted$, sessionChangedElsewhere$, connectPad, gpuReads };
 }
 
-type Report = Partial<Record<'v' | 'vw' | 'vh' | 'dpr' | 'touch' | 'pad' | 'gl' | 'preset' | 'app' | 'pv', string>>;
+type Report = Partial<Record<'v' | 'vw' | 'vh' | 'dpr' | 'touch' | 'pad' | 'gl' | 'preset' | 'app' | 'pv' | 'persist', string>>;
 
 const report = async (service: DeviceReportService): Promise<Report> =>
     Object.fromEntries(new URLSearchParams(await service.header())) as Report;
@@ -137,6 +137,37 @@ describe('DeviceReportService', () => {
                 const pending = report(silent.service);
                 await vi.advanceTimersByTimeAsync(BALANCE.deviceReport.platformVersionWaitMs);
                 expect((await pending).pv).toBeUndefined();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('reads navigator.storage.persisted() at each report', async () => {
+            let kept = false;
+            const persisted = vi.fn(async () => kept);
+            const { service } = setup({ navigator: { maxTouchPoints: 0, storage: { persisted } } });
+            expect((await report(service)).persist).toBe('0');
+            // Granted since (StoragePersistenceService asked after the first save).
+            kept = true;
+            expect((await report(service)).persist).toBe('1');
+            expect(persisted).toHaveBeenCalledTimes(2);
+        });
+
+        it('goes without persist where there is no Storage API, or it throws or never answers', async () => {
+            expect((await report(setup({ navigator: { maxTouchPoints: 0 } }).service)).persist).toBeUndefined();
+            TestBed.resetTestingModule();
+            const throws = setup({ navigator: { storage: { persisted: () => Promise.reject(new Error('SecurityError')) } } });
+            const value = await report(throws.service);
+            expect(value.persist).toBeUndefined();
+            expect(value.vw).toBe('1280');
+
+            TestBed.resetTestingModule();
+            vi.useFakeTimers();
+            try {
+                const silent = setup({ navigator: { storage: { persisted: () => new Promise(() => undefined) } } });
+                const pending = report(silent.service);
+                await vi.advanceTimersByTimeAsync(BALANCE.deviceReport.platformVersionWaitMs);
+                expect((await pending).persist).toBeUndefined();
             } finally {
                 vi.useRealTimers();
             }

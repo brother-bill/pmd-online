@@ -8,7 +8,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { onlineBadgeText } from '../../../../shared/lib/population/population';
+import { POPULATION_KEYS, onlineBadgeText } from '../../../../shared/lib/population/population';
 
 /**
  * Where a visit's badge is: `waiting` for the square to be seen and a count
@@ -17,11 +17,17 @@ import { onlineBadgeText } from '../../../../shared/lib/population/population';
 export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
 
 /**
- * "37 online" at the top right of the square, under the hub clock, for a few
- * seconds after each entry (owner 2026-11-03: players need to see the world
- * is alive). It used to be a standing line, "1,234 trainers · 37 online · 12
- * in town" (#3524), which players could not read a meaning into. The full
- * counts, rescue teams and players online, now live in the Zosma row of Play
+ * "37 playing now" at the top right of the square, under the hub clock, for
+ * a few seconds after each entry (owner 2026-11-03: players need to see the
+ * world is alive), over one quieter line, "Each in their own town. Talk to
+ * Chimecho to team up." It said "37 online" until 2026-12-02, and players
+ * then looked for those 37 in their own square: the count is everyone with
+ * the game open, each in their own town unless they joined a party or
+ * Zosma, so the hint says where the others are and how to meet them.
+ *
+ * It used to be a standing line, "1,234 trainers · 37 online · 12 in town"
+ * (#3524), which players could not read a meaning into. The full counts,
+ * rescue teams and players playing now, now live in the Zosma row of Play
  * Together and the world roster, beside what they describe.
  *
  * Each `SceneService` publish of the square is a visit (`BaseScene.init`
@@ -46,13 +52,14 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (shownText(); as text) {
-            <p
+            <div
                 class="hub-online"
                 data-testid="hub-online"
                 [attr.data-state]="state()"
                 [style.transition-duration.ms]="fadeMs">
-                {{ text }}
-            </p>
+                <p class="count" data-testid="hub-online-count">{{ text }}</p>
+                <p class="hint">{{ hint() }}</p>
+            </div>
         }
     `,
     styles: [
@@ -81,11 +88,24 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
-                white-space: nowrap;
-                font-variant-numeric: tabular-nums;
+                text-align: right;
                 opacity: 1;
                 transition-property: opacity;
                 transition-timing-function: ease-in;
+            }
+            .count,
+            .hint {
+                margin: 0;
+            }
+            .count {
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+            /* The hint wraps inside the badge, a step smaller and quieter. */
+            .hint {
+                max-width: 300px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: rgba(255, 255, 255, 0.85);
             }
             .hub-online[data-state='fading'] {
                 opacity: 0;
@@ -132,6 +152,9 @@ export class HubOnlineBadgeComponent {
     private readonly text = computed(() =>
         onlineBadgeText(this.population.population(), (key, params) => this.t(key, params), document.documentElement.lang),
     );
+
+    /** "Each in their own town. Talk to Chimecho to team up.": shown with the count, never alone. */
+    protected readonly hint = computed(() => this.t(POPULATION_KEYS.badgeHint));
 
     protected readonly shownText = computed(() => {
         const state = this._state();
