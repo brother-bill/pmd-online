@@ -353,6 +353,26 @@ export function enemyLevelForFloor(
     return Math.max(1, Math.min(MAX_LEVEL, dl + Math.floor(progress * span)));
 }
 
+/**
+ * Levels taken off a regular floor's enemies by the opening ease
+ * (`BALANCE.openingFloorLevelEase`, owner 2026-12-02): 0 for every floor of
+ * every dungeon it does not name, and for a floor past its list.
+ */
+export function openingFloorLevelEase(dungeonId: string, floor: number): number {
+    const ease = (BALANCE.openingFloorLevelEase as Readonly<Record<string, readonly number[]>>)[dungeonId];
+    return ease?.[Math.floor(floor) - 1] ?? 0;
+}
+
+/**
+ * The enemy level on a regular floor of THIS dungeon: the main quest's ramp
+ * (`enemyLevelForFloor`) less the opening ease. What a run spawns at and what
+ * the gate states, so the two cannot disagree.
+ */
+export function dungeonEnemyLevel(def: Pick<DungeonDef, 'id' | 'index' | 'floors'>, floor: number): number {
+    const ramp = enemyLevelForFloor(dungeonLevel(def.index), floor, def.floors);
+    return Math.max(1, ramp - openingFloorLevelEase(def.id, floor));
+}
+
 export function bossLevel(dl: number): number {
     return Math.min(MAX_LEVEL, dl + BALANCE.dungeonBossLevelOffset);
 }

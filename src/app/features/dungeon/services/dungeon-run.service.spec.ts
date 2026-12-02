@@ -12,7 +12,7 @@ import { TUTORIAL_DUNGEON_ID } from '../../story/config/tutorial.config';
 import { RASCAL_CHASE_ID } from '../../story/config/story-runs.config';
 import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/types/turn-message';
-import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { dungeonLevel, enemyLevelForFloor, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -36,11 +36,21 @@ describe('DungeonRunService', () => {
         expect(service.dl()).toBe(3);
         // Regen rebalance 2026-07-15: floors span DL..DL+4 (was DL−2..DL+2)
         // Tiny Woods is three regular floors (PMD's 3F, 2026-10-26), and the
-        // ramp is proportional, so floor 3 is the top of the band.
-        expect(service.enemyLevelFor(1)).toBe(3);
-        expect(service.enemyLevelFor(2)).toBe(5);
-        expect(service.enemyLevelFor(3)).toBe(7);
+        // ramp is proportional, so floor 3 is the top of the band. The opening
+        // ease (2026-12-02, `BALANCE.openingFloorLevelEase`) takes one level
+        // off each of its floors: the ramp's 3 / 5 / 7 spawn at 2 / 4 / 6.
+        expect(service.enemyLevelFor(1)).toBe(2);
+        expect(service.enemyLevelFor(2)).toBe(4);
+        expect(service.enemyLevelFor(3)).toBe(6);
         expect(service.bossLevel()).toBe(8);
+    });
+
+    it('keeps the plain ramp on every dungeon the opening ease does not name', () => {
+        const frosty = getDungeonByIndex(2)!;
+        service.startRun(frosty);
+        for (let floor = 1; floor <= frosty.floors; floor++) {
+            expect(service.enemyLevelFor(floor)).toBe(enemyLevelForFloor(dungeonLevel(frosty.index), floor, frosty.floors));
+        }
     });
 
     it("routes the last regular floor's stairs to the boss floor", () => {
