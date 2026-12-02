@@ -16,6 +16,10 @@
  * - a figure shows its caption, and a still from the CDN when
  *   `FIGURE_STILLS` has one. Its `journalAction` is the Journal's button and
  *   is never rendered here, as on the public reader.
+ * - a `finder` (the reader's interactive "Where Pokémon live") is drawn as
+ *   tables from the same index the reader loads (`liveSpawnIndex`): every
+ *   dungeon with its Pokémon, most common first; every Pokémon with the
+ *   dungeons it lives in; and the Pokémon that come from somewhere else.
  * The reader's "Code sources" disclosure is left out. Comments and patch
  * notes stay on the SPA reader, which every page links to.
  *
@@ -30,6 +34,10 @@ import { DANGER_RANGE_TILES } from '../../../../src/app/features/multiplayer/lib
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
 import type { WikiFigure, WikiLink, WikiSection, WikiTable, WikiTopic } from '../../../../src/app/features/wiki/wiki.models.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
+import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
+import type { DungeonSpawnRow, SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
+import { TIER_WORDS, floorsText, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
+import { dungeonPath, speciesPath } from '../dungeons/wiki-data.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -181,6 +189,51 @@ ${still && html`<img src="${still.url}" alt="${still.alt}" width="${still.width}
 `;
 }
 
+/** `Tiny Woods (common, 7.7%, every floor)`: one place in words. */
+function placeWords(name: string, row: DungeonSpawnRow): string {
+    return `${name} (${TIER_WORDS[row.tier].toLowerCase()}, ${percentText(row.share)}, ${floorsText(row, true)})`;
+}
+
+/**
+ * The reader's "Where Pokémon live" finder as plain tables: the two views it
+ * offers (by dungeon, by Pokémon) and the Pokémon it says come from
+ * somewhere other than a dungeon floor.
+ */
+export function renderSpawnFinder(site: SiteContext, index: SpawnIndex = liveSpawnIndex()): Html {
+    const dungeonName = (id: string) => index.dungeonById.get(id)?.name ?? id;
+    const living = index.species.filter(species => species.foundIn.length > 0);
+    const elsewhere = index.species.filter(species => species.foundIn.length === 0 && species.otherLines.length > 0);
+    return html`<div class="spawn-finder">
+<p>The reader at ${site.link(READER_PATH, 'the in-game wiki')} has a search box for this list. Here it is in full.</p>
+<table>
+<caption>Pokémon in each dungeon, most common first</caption>
+<thead><tr><th scope="col">Dungeon</th><th scope="col">How to get there</th><th scope="col">Pokémon</th></tr></thead>
+<tbody>
+${index.dungeons.map(dungeon => html`<tr><th scope="row">${site.link(dungeonPath(dungeon.id), dungeon.name)}</th><td>${dungeon.reach}</td><td>${
+        dungeon.rows.map(row => placeWords(row.species, row)).join('; ')
+    }</td></tr>
+`)}</tbody>
+</table>
+<table>
+<caption>Where each Pokémon lives</caption>
+<thead><tr><th scope="col">Pokémon</th><th scope="col">Other names</th><th scope="col">Dungeons</th><th scope="col">Recruiting</th></tr></thead>
+<tbody>
+${living.map(species => html`<tr><th scope="row">${site.link(speciesPath(species.name), species.name)}</th><td>${
+        [species.ja && html`<span lang="ja">${species.ja}</span>`, species.es && html`<span lang="es">${species.es}</span>`].filter(Boolean).map((name, i) => (i ? html`, ${name}` : name))
+    }</td><td>${species.foundIn.map(({ dungeonId, row }) => placeWords(dungeonName(dungeonId), row)).join('; ')}</td><td>${species.recruitLine}</td></tr>
+`)}</tbody>
+</table>
+<table>
+<caption>Pokémon that come from somewhere other than a dungeon floor</caption>
+<thead><tr><th scope="col">Pokémon</th><th scope="col">Where it comes from</th></tr></thead>
+<tbody>
+${elsewhere.map(species => html`<tr><th scope="row">${site.link(speciesPath(species.name), species.name)}</th><td>${species.otherLines.join(' ')}</td></tr>
+`)}</tbody>
+</table>
+</div>
+`;
+}
+
 function renderTopic(topic: WikiTopic, id: string, site: SiteContext): Html {
     const coop = topic.title === COOP_TOPIC_TITLE;
     const title = coop ? translate(COOP_TITLE_KEY, COOP_PARAMS) : topic.title;
@@ -195,7 +248,7 @@ ${topic.bullets.map(bullet => html`<li>${bullet}</li>
 `}${topic.note && html`<p><strong>${NOTE_LABEL}</strong> ${topic.note}</p>
 `}${topic.table && renderTable(topic.table)}${topic.extraTable && renderTable(topic.extraTable)}${
         topic.figure && renderFigure(topic.figure)
-    }${topic.links && html`<ul>
+    }${topic.finder === 'spawn-finder' && renderSpawnFinder(site)}${topic.links && html`<ul>
 ${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
 `)}</ul>
 `}</section>

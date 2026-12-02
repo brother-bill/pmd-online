@@ -96,6 +96,9 @@
                                 }
                             </div>
                         }
+                        @if (topic.finder === 'spawn-finder') {
+                            <app-wiki-spawn-finder />
+                        }
                         @if (topic.links) {
                             <ul class="links">
                                 @for (link of topic.links; track link.href) {

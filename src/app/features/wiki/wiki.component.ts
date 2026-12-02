@@ -10,6 +10,7 @@ import { WIKI_SECTIONS } from './wiki.content';
 import { applyWikiReaderHead } from './wiki-head';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';
 import { WikiPlantingGuideButtonComponent } from './planting-guide-button/planting-guide-button.component';
+import { WikiSpawnFinderComponent } from './spawn-finder/spawn-finder.component';
 import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
 import { OnlineUnavailableComponent } from '../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../shared/lib/http/online-features';
@@ -22,6 +23,7 @@ import { ONLINE_FEATURES } from '../../shared/lib/http/online-features';
         PlantingTimelapseComponent,
         WikiDiscussionComponent,
         WikiPlantingGuideButtonComponent,
+        WikiSpawnFinderComponent,
     ],
     templateUrl: './wiki.component.html',
     styleUrl: './wiki.component.scss',

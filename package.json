@@ -38,6 +38,7 @@
         "test:coverage": "bash scripts/test-coverage-or-skip.sh ng test --configuration=coverage",
         "generate:spawn-tables": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-spawn-tables.ts",
         "generate:site-portraits": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-site-portraits.ts",
+        "generate:species-names": "node --experimental-strip-types scripts/generate-species-names.ts",
         "generate:fishing-pools": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-fishing-pools.ts",
         "generate:mega-stones": "node --experimental-strip-types scripts/generate-mega-stones.ts",
         "generate:move-data": "node --experimental-strip-types scripts/generate-move-data.ts",

@@ -15,6 +15,7 @@ import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
@@ -972,6 +973,36 @@ export const FLOWER_STAGE_TABLE: WikiTable = {
  * The page. Add a section here; the nav and rendering need no change. Keep
  * ids stable, because `/wiki#id` links and the Journal open them.
  */
+// ─── Shiny Pokémon ───
+
+/** `1 in 256`: a chance said the way players count shiny odds. */
+export const oneIn = (chance: number): string => `1 in ${commas(Math.round(1 / chance))}`;
+
+/** The Colosseum's per-bout shiny shares, first bout to the Final. */
+const COLOSSEUM_SHINY = { first: COLOSSEUM.shinyChance[0] ?? 0, final: COLOSSEUM.shinyChance[FINAL_BOUT] ?? 0 };
+
+/** Every roll in the game that can make a Pokémon shiny, each read from BALANCE. */
+export const SHINY_TABLE: WikiTable = {
+    caption: 'Where a shiny Pokémon can appear',
+    headings: ['Where', 'Odds', 'Can you keep it?'],
+    rows: [
+        ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
+            'Yes. Recruit it and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+        ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
+            'No. The coat lasts that fight. A boss that later asks to join comes in its usual colors.'],
+        ['The weekly raid’s legendary', 'Always',
+            'Yes. One member of the winning team takes it home, once per week each.'],
+        [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
+            'Yes. Beat it and it goes to your storage.'],
+        ['A Pokémon caught at Whiscash Pond', oneIn(BALANCE.fishShinyChance),
+            'Yes. A catch goes to your storage.'],
+        ['Whiscash Pond with the Super Rod, or the day’s contest species', oneIn(BALANCE.fishShinyChanceSuperRod),
+            'Yes. A catch goes to your storage.'],
+        ['A fighter in Marowak’s Colosseum', `${percent(COLOSSEUM_SHINY.first)} of fighters in the first bout, up to ${percent(COLOSSEUM_SHINY.final)} in the Final`,
+            'No. Colosseum fighters never join your team.'],
+    ],
+};
+
 export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'features', title: 'What the game has to offer',
@@ -990,6 +1021,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
                 section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
+                section('where-pokemon-live', 'Where each Pokémon lives: search by name, or pick a dungeon.'),
+                section('shiny', 'Shiny Pokémon: the odds, and every way to get one.'),
                 section('rank', 'Team rank, daily jobs on the bulletin board and rescue codes.'),
             ] },
             { title: 'With other players', links: [
@@ -1106,6 +1139,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Secret Bazaar: Kirlia heals the team, Mime Jr. fills your Belly, Shedinja takes you out of the dungeon, Ursaring sells wares and Swalot buys or swaps items.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses. A recruited shiny stays shiny.`,
+            ], links: [
+                section('where-pokemon-live', 'Which Pokémon live in each dungeon'),
+                section('shiny', 'Shiny Pokémon: every way to get one'),
             ] },
             { title: 'Weather', paragraphs: [
                 `A floor may roll weather from its dungeon’s list. Damaging weather ends after ${BALANCE.damagingWeatherTurns} turns; the rest lasts the floor.`,
@@ -1370,6 +1406,60 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
             ], table: IQ_TABLE },
+        ],
+    },
+    {
+        id: 'where-pokemon-live', title: 'Where Pokémon live',
+        summary: 'Search for a Pokémon to see every dungeon it lives in, or pick a dungeon to see who lives there.',
+        sources: [
+            'src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts',
+            'src/app/features/dungeon/lib/wildlife/wildlife-tiers.ts',
+            'src/app/features/dungeon/lib/progression/recruitment.ts',
+            'src/app/shared/config/regions/regions.config.ts',
+            'src/app/features/wiki/lib/spawn-index.ts',
+        ],
+        topics: [
+            { title: 'Find a Pokémon', paragraphs: [
+                'Type a name in English, Spanish or Japanese, or pick a dungeon. Every list comes from the tables the game spawns from.',
+                'How common is the share of the Pokémon on a floor that are this one, averaged over the dungeon’s floors. Common, Uncommon, Rare and Very rare are the words the dungeon gate uses, and they compare it with the most common Pokémon there.',
+                'Some Pokémon live only on a band of floors. Recruiting is the base rate before your bonuses; see Recruitment & IQ for the bonuses.',
+                'A searched Pokémon also lists its evolution family and where each of them lives, so if one is hard to find you can recruit another and evolve it.',
+            ], note: 'The dungeon gate hides Rare and Very rare Pokémon until your first clear there. This page shows them all.',
+            finder: 'spawn-finder',
+            links: [section('recruitment', 'Recruitment & IQ: the bonuses'), section('shiny', 'Shiny Pokémon')] },
+        ],
+    },
+    {
+        id: 'shiny', title: 'Shiny Pokémon',
+        summary: 'A shiny Pokémon wears a rare different coat. Here are the odds, where they roll, and how to keep one.',
+        sources: [
+            'src/app/shared/config/balance.config.ts',
+            'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
+            'src/app/features/dungeon/scenes/boss-floor.ts',
+            'src/app/features/fishing/lib/fishing-roll.ts',
+            'src/app/core/services/save/save.service.ts',
+        ],
+        topics: [
+            { title: 'Shiny odds', paragraphs: [
+                `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
+                'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+            ], table: SHINY_TABLE },
+            { title: 'Getting a shiny', bullets: [
+                'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
+                'Win the weekly raid. Its legendary is always shiny.',
+                `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
+                'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
+                'A Pokémon that travels here from the Minecraft server keeps its coat.',
+            ] },
+            { title: 'Keeping a shiny', bullets: [
+                'A recruited shiny stays shiny for good.',
+                'Evolving keeps the coat: the Luminous Spring changes the species and nothing else.',
+                'A boss’s shiny coat lasts only that fight, and Colosseum fighters never join, so neither can be kept.',
+            ], links: [
+                section('where-pokemon-live', 'Where each Pokémon lives'),
+                section('events', 'The weekly raid'),
+                section('fishing', 'Fishing'),
+            ] },
         ],
     },
     {
@@ -1814,6 +1904,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Explorers of Sky guides on GameFAQs by Stargleam, FatRatKnight / Leeland Eric Kirwan, jamescom1, OgreGunner / Sean Snyder, ZappedAmpharos and sonictrainer, and the learnset compilation built on Altissimo’s datamined movepools. Our data generators read numbers from them; the guides are not copied into the game.',
                 'EpicYoshiMaster’s dungeon-mystery, the Explorers of Sky floor generator our layouts are built on (GPL-3.0), itself built on pmdsky-debug, SkyTemple and End45’s notes.',
                 'Bulbapedia, for the item comparisons on this page.',
+                'PokéAPI and its contributors, for the Spanish and Japanese Pokémon names the Where Pokémon live search reads.',
             ], links: [
                 { label: 'Phaser', href: 'https://github.com/phaserjs/phaser' },
                 { label: 'Tiled', href: 'https://github.com/mapeditor/tiled' },
@@ -1823,6 +1914,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'Pokémon data libraries', href: 'https://github.com/pkmn/ps' },
                 { label: 'dungeon-mystery', href: 'https://github.com/EpicYoshiMaster/dungeon-mystery' },
                 { label: 'Explorers of Sky guides on GameFAQs', href: 'https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs' },
+                { label: 'PokéAPI', href: 'https://github.com/PokeAPI/pokeapi' },
             ] },
         ],
     },

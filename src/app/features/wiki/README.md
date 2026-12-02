@@ -11,7 +11,9 @@ the Colosseum HUD open them.
 
 Short plain sentences about what a player can do and how it works. No
 controls (the game shows its own prompts), no per-dungeon or per-floor
-numbers, and no notes about how a feature used to work. The first section,
+numbers in the text, and no notes about how a feature used to work. The one
+place per-dungeon numbers live is the finder below, which reads them from
+the tables. The first section,
 `features`, lists everything the game offers, one linked line each. A topic
 can carry a `difference` (works, but not as in the main series or Explorers
 of Sky) and a `note` (not built, or only in part); the page labels each box
@@ -27,6 +29,28 @@ draws each kind). Today there is one, the planting guide's time-lapse on the
 `planting-guide-button/` opens the planting guide there. The public /wiki
 has no game behind it, so it shows the figure and never builds that button
 or the services behind it.
+
+## Where Pokémon live
+
+The `where-pokemon-live` section carries a topic with `finder:
+'spawn-finder'`: `spawn-finder/` searches a Pokémon by its English, Spanish
+or Japanese name and lists every dungeon it spawns in, or lists one
+dungeon's Pokémon, most common first, filtered by type and by recruitable.
+Its data is `lib/spawn-index.ts`, built from the live spawn tables through
+the Set Out gate's own tiering
+(`features/dungeon/lib/wildlife/wildlife-tiers.ts`), the recruit rules,
+each dungeon's gate and the evolution edges. The finder loads it with one
+`import()` (`spawn-finder/spawn-index.service.ts`) once it nears the screen
+or is touched, so the 181 KB of tables stay out of the wiki's chunk; the
+light words and search it needs at once are `lib/spawn-words.ts`. The
+Spanish and Japanese names are `lib/species-names.generated.ts`
+(`pnpm run generate:species-names`, from PokéAPI at a pinned commit). The
+static section page draws the same index as tables, and the static dungeon
+and Pokémon pages read their "How common" column from it.
+
+The `shiny` section's table (`SHINY_TABLE`) is every roll that can make a
+Pokémon shiny, each read from `BALANCE`; `wiki.content.spec.ts` holds it
+there. List a way to get a shiny only after finding the code that grants it.
 
 ## Tables come from the game
 

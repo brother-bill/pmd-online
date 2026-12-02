@@ -88,3 +88,47 @@ test('real keyboard fragment links, history and table focus remain accessible', 
     await expect(table).toBeFocused();
     expect(await table.evaluate(node => getComputedStyle(node).outlineStyle)).toBe('solid');
 });
+
+// "Where Pokémon live" (owner 2026-12-02): the finder's tables are their own
+// chunk, fetched only once the finder nears the screen, so the browser-only
+// part is that split and the real keyboard through the controls. What it
+// lists is `spawn-index.spec.ts`'s and `spawn-finder.component.spec.ts`'s.
+// The reader's /api answers 503 here, so the connection banner is up; it is
+// not the subject of the two pictures.
+const HIDE_BANNER = 'app-connection-banner, lib-connection-health-banner { display: none !important; }';
+
+test('the spawn finder fetches its tables on demand and finds Gabite by keyboard, desktop and phone', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await reader(page, '#where-pokemon-live');
+    const finder = page.locator('app-wiki-spawn-finder');
+    await expect(finder.getByRole('status')).toHaveText('Type a Pokémon’s name, or pick a type.');
+    const search = finder.getByRole('searchbox', { name: /Pokémon name/ });
+    await search.focus();
+    await page.keyboard.type('Gabite');
+    const card = finder.locator('article').first();
+    await expect(card.locator('.card-title')).toContainText('Gabite');
+    await expect(card.locator('.card-title')).toContainText('ガバイト');
+    await expect(card.locator('caption')).toHaveText('Where Gabite lives');
+    expect(await card.locator('tbody tr').count()).toBeGreaterThan(0);
+    await expect(card.locator('.relatives')).toContainText('Garchomp:');
+    await card.scrollIntoViewIfNeeded();
+    await test.info().attach('finder: Gabite on a desktop', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+
+    // Tab from the search through the filters to the first dungeon, and Enter opens its table.
+    await search.focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    const firstDungeon = card.locator('tbody th button').first();
+    await expect(firstDungeon).toBeFocused();
+    const dungeonName = (await firstDungeon.textContent())!.trim();
+    await page.keyboard.press('Enter');
+    await expect(finder.locator('caption')).toHaveText(`Pokémon in ${dungeonName}`);
+    await expect(finder.locator('thead th[aria-sort="descending"]')).toContainText('How common');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await finder.getByRole('button', { name: 'By Pokémon' }).click();
+    await expect(card.locator('caption')).toHaveText('Where Gabite lives');
+    const box = (await finder.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await card.scrollIntoViewIfNeeded();
+    await test.info().attach('finder: Gabite on a phone', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+});

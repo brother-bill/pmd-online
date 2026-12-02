@@ -5,8 +5,12 @@
  *
  * A dungeon page has its facts (floors, recommended level, rank band,
  * weather), its boss and the Pokémon found on its floors, each linked to its
- * page under `/wiki/pokemon/`, and the dungeons before and after it.
+ * page under `/wiki/pokemon/` with how common it is there (the wiki
+ * finder's index, `liveSpawnIndex`: the dungeon gate's tier and share), and
+ * the dungeons before and after it.
  */
+import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
+import { TIER_WORDS, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
@@ -80,6 +84,15 @@ ${recruit}
 `;
 }
 
+/** The wiki's "Where Pokémon live" section page. */
+export const WHERE_POKEMON_LIVE_PATH = '/wiki/where-pokemon-live/';
+
+/** `Common, 7.7%`: the finder's words for one species in one dungeon. */
+export function howCommon(dungeonId: string, species: string): string {
+    const row = liveSpawnIndex().dungeonById.get(dungeonId)?.rows.find(r => r.species === species);
+    return row ? `${TIER_WORDS[row.tier]}, ${percentText(row.share)}` : 'Does not appear';
+}
+
 function spawnSection(dungeon: DungeonFacts, site: SiteContext): Html {
     return html`<section aria-labelledby="wild">
 <h2 id="wild">Pokémon found here</h2>
@@ -87,14 +100,15 @@ function spawnSection(dungeon: DungeonFacts, site: SiteContext): Html {
 <table>
 <caption>Wild Pokémon in ${dungeon.name}, by the floor they first appear on</caption>
 <thead>
-<tr><th scope="col">Pokémon</th><th scope="col">Floors</th></tr>
+<tr><th scope="col">Pokémon</th><th scope="col">Floors</th><th scope="col">How common</th></tr>
 </thead>
 <tbody>
 ${dungeon.spawns.map(
-        spawn => html`<tr><td>${site.link(speciesPath(spawn.species), spawn.species)}</td><td>${spawn.bands.map(bandName).join(', ')}</td></tr>
+        spawn => html`<tr><td>${site.link(speciesPath(spawn.species), spawn.species)}</td><td>${spawn.bands.map(bandName).join(', ')}</td><td>${howCommon(dungeon.def.id, spawn.species)}</td></tr>
 `,
     )}</tbody>
 </table>
+<p>How common is the Pokémon's share of the spawns on a floor, averaged over the dungeon's floors, in the dungeon gate's words. ${site.link(WHERE_POKEMON_LIVE_PATH, 'Where Pokémon live')} lists every dungeon this way.</p>
 </section>
 `;
 }
