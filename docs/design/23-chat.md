@@ -656,7 +656,11 @@ sixteen standard SpriteCollab emotions are near-universal (53–55/55:
 `Special0–3` are 5–11/55 and are not used. Every portrait row degrades to
 `Normal`, and a species with no portrait manifest at all falls back to the
 row's glyph — `PortraitLoaderService` already returns `null` rather than
-throwing for a missing manifest.
+throwing for a missing manifest. The bubble goes up once: the portrait if
+it lands within `BALANCE.emotePortraitGraceMs` (200 ms; a cached one
+lands at once), else the glyph, which then stands for that emote rather
+than be swapped for a late face (owner 2026-12-02: the glyph-then-portrait
+swap on a first use read as two emotes).
 
 **`emoji`.** Two flavors in one kind, because they are one thing to the
 player. A curated set of text glyphs, and the **nine** `Emote_*` particle

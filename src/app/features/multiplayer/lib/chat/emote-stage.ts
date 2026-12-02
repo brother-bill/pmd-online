@@ -21,9 +21,11 @@ import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
  *   `BALANCE.emoteAnimHoldMs`. A speaker with no driver (a peer whose ghost
  *   is not on this floor) gets the bubble instead.
  * - `portrait` — ask the scene to load the 40×40 portrait, then bubble it.
- *   A species with no portrait manifest, or a load that fails, falls back to
- *   the glyph bubble; `PortraitLoaderService` returns null rather than
- *   throwing, so this path is reached, not crashed into.
+ *   A species with no portrait manifest, a load that fails, or one that has
+ *   not landed within `BALANCE.emotePortraitGraceMs` falls back to the glyph
+ *   bubble; `PortraitLoaderService` returns null rather than throwing, so
+ *   this path is reached, not crashed into. ONE bubble either way, never the
+ *   glyph and then the face.
  * - `emoji` — a PMD row bubbles its glyph AND plays its `Emote_*` particle;
  *   a plain row just bubbles the glyph. The particle is never the only
  *   channel, which is what makes a surface with no particle layer still show
@@ -72,6 +74,13 @@ export interface EmoteDriverLike {
 }
 
 export class EmoteStage {
+    /**
+     * Each speaker's portrait emote still waiting on its load, by a token of
+     * its own. A newer emote from the same speaker takes the slot, so the
+     * older one's late answer cannot bubble over it.
+     */
+    private readonly waiting = new Map<string, object>();
+
     constructor(private readonly hooks: EmoteStageHooks) {}
 
     /**
@@ -79,6 +88,7 @@ export class EmoteStage {
      * an event handler, and an emote is the least important thing on screen.
      */
     perform(speakerId: string, def: EmoteDef, name: string): void {
+        this.waiting.delete(speakerId);
         try {
             switch (def.kind) {
                 case 'anim':
@@ -91,6 +101,8 @@ export class EmoteStage {
                     this.performEmoji(speakerId, def);
             }
         } catch {
+            // Nothing may still be waiting to bubble over this one.
+            this.waiting.delete(speakerId);
             // Last resort: the name in a bubble still tells the party who
             // did what, which is the whole point of the gesture.
             this.hooks.bubble(speakerId, name);
@@ -133,23 +145,40 @@ export class EmoteStage {
     }
 
     /**
-     * The portrait reaction. Asynchronous by nature (it is a CDN fetch), so
-     * the glyph bubble goes up FIRST and the portrait replaces it when it
-     * lands — an emote that appears half a second after the button reads as
-     * lag, and one that never appears reads as broken.
+     * The portrait reaction. Asynchronous by nature (a CDN fetch the first
+     * time a species shows that face), so it bubbles ONCE, whichever comes
+     * first: the portrait, or the glyph after `BALANCE.emotePortraitGraceMs`.
+     *
+     * It used to put the glyph up at once and swap the portrait in when it
+     * landed, and that swap was what a player saw on every first use (owner
+     * 2026-12-02: "the emoji first, then the portrait over it"). A cached
+     * portrait resolves in microtasks, before the next frame, so it never
+     * waits on the grace at all. A portrait that lands AFTER the glyph went
+     * up does not replace it: the glyph is this emote's bubble, and the
+     * texture the load left in the scene is what the next use shows at once.
+     * The wait is a timer, not an animation, so reduced motion has nothing
+     * to change here.
      */
     private performPortrait(speakerId: string, def: EmoteDef, name: string): void {
-        this.hooks.bubble(speakerId, def.glyph);
         const load = this.hooks.loadPortrait;
-        if (!load) return;
+        if (!load) {
+            this.hooks.bubble(speakerId, def.glyph);
+            return;
+        }
+        const token = {};
+        this.waiting.set(speakerId, token);
+        const settle = (text: string, iconTextureKey?: string): void => {
+            // Only the speaker's latest emote, and only once: the grace
+            // timer and the load both call this, and the later one is a no-op.
+            if (this.waiting.get(speakerId) !== token) return;
+            this.waiting.delete(speakerId);
+            this.hooks.bubble(speakerId, text, iconTextureKey);
+        };
         const emotion = def.portrait?.emotion ?? PORTRAIT_FALLBACK_EMOTION;
+        this.hooks.delay(BALANCE.emotePortraitGraceMs, () => settle(def.glyph));
         void load(speakerId, emotion)
-            .then(key => {
-                if (key) this.hooks.bubble(speakerId, name, key);
-            })
-            .catch(() => {
-                /* the glyph bubble is already up — that IS the fallback */
-            });
+            .then(key => (key ? settle(name, key) : settle(def.glyph)))
+            .catch(() => settle(def.glyph));
     }
 
     /**

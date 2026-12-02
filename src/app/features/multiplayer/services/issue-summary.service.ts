@@ -10,6 +10,7 @@ import type { JoinAttemptDiagnostics, PartyConnectionDiagnostics } from '../lib/
 import { FloorSyncService } from './floor-sync.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService } from './party-session.service';
+import { WorldAvailabilityService } from './world-availability.service';
 
 /**
  * The anonymised issue summary (`issue-report.ts`) as it stands now, read
@@ -24,6 +25,7 @@ export class IssueSummaryService {
     private readonly eventLog = inject(MpEventLogService);
     private readonly build = inject(BuildVersionService);
     private readonly floorSync = inject(FloorSyncService);
+    private readonly worldAvailability = inject(WorldAvailabilityService);
 
     /**
      * The summary now. The ICE routes are read from the party's links, so
@@ -55,6 +57,11 @@ export class IssueSummaryService {
             // Read wherever we are; the summary keeps them only on a floor.
             intentDelivery: this.floorSync.intentDeliveryStats(),
             turnClock: this.turnClock(),
+            world: {
+                state: this.session.worldState(),
+                transitions: this.session.worldTransitions(),
+                unavailable: this.worldAvailability.cause(),
+            },
         });
     }
 

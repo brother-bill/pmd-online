@@ -6,6 +6,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { FloorSyncService } from '../../../multiplayer/services/floor-sync.service';
 import { MpEventLogService } from '../../../multiplayer/services/mp-event-log.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
+import { WorldAvailabilityService } from '../../../multiplayer/services/world-availability.service';
 import { IssueReportService } from './issue-report.service';
 
 /**
@@ -78,6 +79,11 @@ function setup(opts: {
         inWorld: () => false,
         localWhereabouts: () => opts.where ?? { location: 'hub' as const, floor: 0 },
         connectionDiagnostics: vi.fn(opts.read),
+        worldState: () => ({ state: 'lost' as const, reason: 'lost' as const }),
+        worldTransitions: () => [
+            { at: Date.UTC(2026, 11, 2, 18, 40), state: 'in' as const, reason: null },
+            { at: Date.UTC(2026, 11, 2, 18, 41), state: 'lost' as const, reason: 'lost' },
+        ],
     };
     const eventLog = {
         summary: () => ({
@@ -108,6 +114,7 @@ function setup(opts: {
             { provide: BuildVersionService, useValue: { version: () => 'dev' } },
             { provide: CrashReportService, useValue: crashReports },
             { provide: FloorSyncService, useValue: floorSync },
+            { provide: WorldAvailabilityService, useValue: { cause: () => 'socket-lost' } },
         ],
     });
     return { service: TestBed.inject(IssueReportService), session, eventLog, crashReports };
@@ -124,6 +131,20 @@ describe('IssueReportService', () => {
         expect(report.summary.attempts).toHaveLength(1);
         expect(report.summary.attempts[0]).toMatchObject({ state: 'ended', failure: 'pairing', turn: 'ok' });
         expect(report.summary.attempts[0].connections[0]).toMatchObject({ role: 'attempt', ice: 'failed', selected: null });
+    });
+
+    it('carries the world state, why Zosma reads unavailable and its last changes (owner 2026-12-02)', async () => {
+        const { service } = setup({ active: false, read: async () => diagnostics([]) });
+        const report = await service.prepare('Zosma said unavailable');
+        expect(report.summary.world).toEqual({
+            state: 'lost',
+            reason: 'lost',
+            unavailable: 'socket-lost',
+            transitions: [
+                { at: '2026-12-02T18:40:00.000Z', state: 'in', reason: null },
+                { at: '2026-12-02T18:41:00.000Z', state: 'lost', reason: 'lost' },
+            ],
+        });
     });
 
     it('falls back to the event log\'s copy when the live read fails', async () => {

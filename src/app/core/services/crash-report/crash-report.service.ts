@@ -82,7 +82,9 @@ export interface ConnectivityBreadcrumb {
         | 'peer-connected'
         | 'paired'
         | 'link-drop'
-        | 'floor-desync';
+        | 'floor-desync'
+        /** The Zosma row went "unavailable" (`WorldAvailabilityService`, owner 2026-12-02). */
+        | 'world-unavailable';
     attempt: number;
     /**
      * Enum and bucket facts for `paired` and `link-drop`, the party events
@@ -103,6 +105,7 @@ const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
     'paired',
     'link-drop',
     'floor-desync',
+    'world-unavailable',
 ];
 
 /** The facts a connectivity breadcrumb may carry; anything else is dropped. */
@@ -113,6 +116,9 @@ const CONNECTIVITY_FACT_KEYS: readonly string[] = [
     // The party's random report tag (eight hex digits), so two players'
     // reports of one party can be matched (`party-report-tag.ts`).
     'party_tag',
+    // Zosma's "unavailable" (`worldUnavailableTags`): the relay's close code,
+    // the last directory try in ms, `navigator.onLine` and the loss's reason.
+    'close_code', 'directory_ms', 'online', 'world_reason',
 ];
 
 /** An enum or a bucket (`direct-nat`, `1-3s`, `>30s`, `host,srflx`), never free text. */

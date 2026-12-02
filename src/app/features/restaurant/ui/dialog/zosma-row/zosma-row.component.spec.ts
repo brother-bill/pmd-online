@@ -37,8 +37,26 @@ class FakeSession {
     leaveWorld = vi.fn(() => this.worldState.set({ state: 'off' }));
 }
 
+/** The directory service as the row reads it: what `load` answers lands in `worlds`, as the real one's does. */
+class FakeDirectory {
+    readonly worlds = signal<WorldDirectory | null>(null);
+    readonly stale = signal(false);
+    constructor(private readonly answer: () => WorldDirectory | null) {}
+    load = vi.fn(async () => {
+        const worlds = this.answer();
+        this.worlds.set(worlds);
+        return worlds;
+    });
+}
+
 async function setup(
-    options: { worldUrl?: string; signedIn?: boolean; directory?: WorldDirectory | null; population?: Population | null } = {},
+    options: {
+        worldUrl?: string;
+        signedIn?: boolean;
+        directory?: WorldDirectory | null;
+        population?: Population | null;
+        before?: (directory: FakeDirectory) => void;
+    } = {},
 ) {
     environment.worldUrl = options.worldUrl ?? 'wss://world.test';
     const session = new FakeSession();
@@ -48,12 +66,16 @@ async function setup(
     const stopWatching = vi.fn();
     const watch = vi.fn(() => stopWatching);
     const open = vi.fn();
-    const load = vi.fn(async () => options.directory ?? [{ ...ZOSMA, population: 23 }]);
+    const directory = new FakeDirectory(() =>
+        options.directory === undefined ? [{ ...ZOSMA, population: 23 }] : options.directory,
+    );
+    options.before?.(directory);
+    const load = directory.load;
     await TestBed.configureTestingModule({
         imports: [ZosmaRowComponent],
         providers: [
             { provide: PartySessionService, useValue: session },
-            { provide: WorldDirectoryService, useValue: { load } },
+            { provide: WorldDirectoryService, useValue: directory },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(options.signedIn ?? true) } },
             { provide: DialogService, useValue: { open } },
             { provide: PopulationService, useValue: { population, watch } },
@@ -77,7 +99,7 @@ async function setup(
     const status = () => root.querySelector('.status')?.textContent?.trim() ?? '';
     const button = (cls: string) => root.querySelector<HTMLButtonElement>(`button.${cls}`);
     const stats = () => Array.from(root.querySelectorAll('.stats li'), li => li.textContent?.trim());
-    return { fixture, root, session, open, load, settle, status, button, population, watch, stopWatching, stats };
+    return { fixture, root, session, open, load, directory, settle, status, button, population, watch, stopWatching, stats };
 }
 
 describe('ZosmaRowComponent', () => {
@@ -245,5 +267,57 @@ describe('ZosmaRowComponent', () => {
         session.worldState.set({ state: 'refused', reason: 'closed' });
         await settle();
         expect(root.querySelector('.zosma')).toBeNull();
+    });
+
+    it('says the world is restarting while the relay restarts, with Cancel (owner 2026-12-02)', async () => {
+        const { session, settle, status, button } = await setup();
+        session.worldState.set({ state: 'connecting', restarting: true });
+        await settle();
+        expect(status()).toBe('story.zosma.row.restarting {"world":"Zosma"}');
+        expect(status()).not.toContain('unavailable');
+        button('leave')!.click();
+        expect(session.leaveWorld).toHaveBeenCalled();
+    });
+
+    it('keeps the count through a failed load, marked as maybe out of date', async () => {
+        const { directory, settle, root, button } = await setup();
+        expect(root.querySelector('.stale')).toBeNull();
+        directory.stale.set(true);
+        await settle();
+        expect(root.querySelector('.status .count .number')?.textContent?.trim()).toBe('23');
+        expect(root.querySelector('.status .stale')?.textContent?.trim()).toBe('story.zosma.row.stale');
+        expect(button('join')).not.toBeNull();
+    });
+
+    it('says unavailable when the directory failed with nothing recent, and Try again asks again', async () => {
+        const { status, button, session } = await setup({ directory: null });
+        expect(status()).toBe('story.zosma.row.unavailable {"world":"Zosma"}');
+        button('join')!.click();
+        expect(session.joinWorld).toHaveBeenCalledWith('auto');
+    });
+
+    it('reads a failure from before this dialog as not asked yet, until its own load answers', async () => {
+        let answer: (worlds: WorldDirectory | null) => void = () => undefined;
+        const { status, root, directory, settle } = await setup({
+            before: fake => {
+                fake.load.mockImplementation(
+                    () => new Promise<WorldDirectory | null>(resolve => { answer = resolve; }),
+                );
+            },
+        });
+        expect(directory.worlds()).toBeNull();
+        expect(status()).not.toContain('unavailable');
+        expect(root.querySelector('button.join')).not.toBeNull();
+        answer(null);
+        await settle();
+        expect(status()).toContain('story.zosma.row.unavailable');
+    });
+
+    it('comes back by itself when the service re-checks and the directory answers', async () => {
+        const { status, directory, settle, root } = await setup({ directory: null });
+        expect(status()).toContain('story.zosma.row.unavailable');
+        directory.worlds.set([{ ...ZOSMA, population: 7 }]);
+        await settle();
+        expect(root.querySelector('.status .count .number')?.textContent?.trim()).toBe('7');
     });
 });

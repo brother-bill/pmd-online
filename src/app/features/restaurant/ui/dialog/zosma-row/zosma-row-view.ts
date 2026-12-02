@@ -15,9 +15,20 @@ import type { WorldSessionState } from '../../../../multiplayer/services/party-s
 export type ZosmaRowView =
     /** No world configured (`environment.worldUrl` is ''), or the beta gate is shut for this player. */
     | { kind: 'hidden' }
-    /** Not in a world: "In Zosma: 23 of 50" and Join. `population` is null until the directory answers. */
-    | { kind: 'join'; worldId: string | null; name: string; population: number | null; capacity: number }
+    /**
+     * Not in a world: "In Zosma: 23 of 50" and Join. `population` is null
+     * until the directory answers. `stale` (present only when true): the
+     * count is the last good directory's, kept through a load that failed
+     * (`WorldDirectoryService`), and says it may be out of date.
+     */
+    | { kind: 'join'; worldId: string | null; name: string; population: number | null; capacity: number; stale?: true }
     | { kind: 'connecting'; name: string }
+    /**
+     * The relay said it is restarting (a 1012 close, or `bye{restart}`) and
+     * the room is retrying every 2 s for up to 2 minutes: "Zosma is
+     * restarting…", and Cancel. Past the window it is `unavailable`.
+     */
+    | { kind: 'restarting'; name: string }
     /** In: the live count is the roster's, not the directory's. */
     | { kind: 'in'; name: string; population: number; capacity: number }
     | { kind: 'sign-in'; name: string }
@@ -37,6 +48,8 @@ export interface ZosmaRowInput {
     rosterSize: number;
     /** `GET /worlds`: undefined before it answers, null when it failed. */
     directory: WorldDirectory | null | undefined;
+    /** `directory` is kept from before a load that failed (`WorldDirectoryService.stale`). */
+    stale?: boolean;
     /** The world id the last Join asked for (`'auto'` for the default). */
     requested: string;
 }
@@ -53,7 +66,11 @@ export function autoWorld(directory: WorldDirectory): WorldDirectoryEntry | null
     );
 }
 
-/** The row, from everything it depends on. Pure, so every state is one spec line. */
+/**
+ * The row, from everything it depends on. Pure, so every state is one spec
+ * line. Its three "unavailable" faces are the ones `worldUnavailableCause`
+ * reports and re-checks (`zosma-row-view.spec.ts` holds the two together).
+ */
 export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
     if (!input.configured) return { kind: 'hidden' };
     const directory = input.directory ?? [];
@@ -74,7 +91,9 @@ export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
             };
         }
         case 'connecting':
-            return { kind: 'connecting', name: nameOf(requestedId) };
+            return state.restarting
+                ? { kind: 'restarting', name: nameOf(requestedId) }
+                : { kind: 'connecting', name: nameOf(requestedId) };
         case 'refused':
             switch (state.reason) {
                 // The beta allow-list (api-time's `world_closed`) or
@@ -107,7 +126,14 @@ export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
     if (!directory.some(world => world.open)) return { kind: 'hidden' };
     const pick = autoWorld(directory);
     if (pick === null) return { kind: 'full', name: nameOf(null), next: null };
-    return { kind: 'join', worldId: pick.id, name: pick.name, population: pick.population, capacity: pick.capacity };
+    return {
+        kind: 'join',
+        worldId: pick.id,
+        name: pick.name,
+        population: pick.population,
+        capacity: pick.capacity,
+        ...(input.stale === true ? { stale: true as const } : {}),
+    };
 }
 
 /**

@@ -30,6 +30,7 @@ import {
     WorldRoom,
     worldRoomKeyFor,
     type WorldCloseReason,
+    type WorldLinkFacts,
     type WorldRoomStatus,
 } from '../lib/world-room';
 import { partyTag } from '../lib/party-tag';
@@ -126,13 +127,30 @@ export function provideWorldRoom(): Provider {
  */
 export type WorldSessionState =
     | { state: 'off' }
-    | { state: 'connecting' }
+    /**
+     * `restarting` (present only when true): the relay said it is restarting
+     * (a 1012 close, or `bye{restart}`) and the room is retrying every 2 s
+     * for up to 2 minutes; the Zosma row reads "Zosma is restarting…".
+     */
+    | { state: 'connecting'; restarting?: true }
     | { state: 'in' }
     | { state: 'refused'; reason: WorldRefuseReason }
     | {
           state: 'lost';
           reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left'> | 'unavailable';
       };
+
+/**
+ * One change of `worldState` (owner 2026-12-02): what it became and when
+ * (epoch ms). The last `BALANCE.worldAvailability.transitionCap` of them go
+ * into the player's issue report, so "unavailable for a while" has a story.
+ */
+export interface WorldStateTransition {
+    at: number;
+    state: WorldSessionState['state'];
+    /** The refusal's or the loss's reason, `restarting` for a relay restart; null for the states that have none. */
+    reason: string | null;
+}
 
 /** Which room a chat line or an emote arrived by (doc 50 §7a.4). */
 export type ArrivedVia = 'world' | 'party';
@@ -973,6 +991,9 @@ export class PartySessionService {
     /** A relay round-trip read is in flight (`sampleWorldRtt`). */
     private worldRttSampling = false;
     private readonly _worldState = signal<WorldSessionState>({ state: 'off' });
+    private readonly _worldTransitions = signal<readonly WorldStateTransition[]>([]);
+    private readonly _worldLinkFacts = signal<WorldLinkFacts>({ attempts: 0, lastCloseCode: null });
+    private readonly _worldRequested = signal('auto');
     private readonly _worldHeld = signal(false);
     private readonly _worldSelfId = signal<string | null>(null);
     private readonly _worldId = signal<string | null>(null);
@@ -993,6 +1014,16 @@ export class PartySessionService {
 
     /** Where the world side stands — see `WorldSessionState`. */
     readonly worldState = this._worldState.asReadonly();
+    /** The last few `worldState` changes, oldest first (`WorldStateTransition`). */
+    readonly worldTransitions = this._worldTransitions.asReadonly();
+    /**
+     * The world socket's facts as of its last status change: the current
+     * (or last) room's connection attempts, and the last close code any room
+     * heard. What a "Town world unavailable" report carries.
+     */
+    readonly worldLinkFacts = this._worldLinkFacts.asReadonly();
+    /** What the last `joinWorld` asked for (`'auto'` or a world id), so a recovery asks again for the same. */
+    readonly worldRequested = this._worldRequested.asReadonly();
     /**
      * We hold a world room: connecting, in, or regaining our seat. True from
      * `joinWorld` so a town scene's presence reaches the room before `welcome`
@@ -2221,17 +2252,20 @@ export class PartySessionService {
      */
     joinWorld(world = 'auto'): boolean {
         this.closeWorld();
+        this._worldRequested.set(world);
+        // The attempts are this room's; the last close code is kept until a new one is heard.
+        this._worldLinkFacts.update(facts => ({ ...facts, attempts: 0 }));
         let room: WorldRoom;
         try {
             room = this.openWorldRoom(world);
         } catch {
-            this._worldState.set({ state: 'lost', reason: 'unavailable' });
+            this.setWorldState({ state: 'lost', reason: 'unavailable' });
             return false;
         }
         const epoch = ++this.worldEpoch;
         this.worldRoom = room;
         this._worldHeld.set(true);
-        this._worldState.set({ state: 'connecting' });
+        this.setWorldState({ state: 'connecting' });
         rememberWorld(world);
         const isCurrentWorld = (): boolean => this.worldRoom === room && this.worldEpoch === epoch;
 
@@ -2347,7 +2381,7 @@ export class PartySessionService {
     leaveWorld(): void {
         forgetWorld();
         this.closeWorld();
-        this._worldState.set({ state: 'off' });
+        this.setWorldState({ state: 'off' });
     }
 
     /**
@@ -2485,31 +2519,59 @@ export class PartySessionService {
                 : status.state === 'reconnecting' ? `reconnecting ${status.attempt}`
                 : status.state,
         });
+        this.noteWorldLinkFacts(room);
         switch (status.state) {
             case 'open': {
                 const world = room.world;
                 this._worldSelfId.set(room.selfId);
                 this._worldId.set(world?.id ?? null);
                 if (world) rememberWorld(world.id);
-                this._worldState.set({ state: 'in' });
+                this.setWorldState({ state: 'in' });
                 this.setWorldIdInPresence(room.selfId ?? '');
                 return;
             }
             case 'connecting':
             case 'reconnecting':
             case 'parked':
-                this._worldState.set({ state: 'connecting' });
+                this.setWorldState({ state: 'connecting' });
+                return;
+            case 'restarting':
+                this.setWorldState({ state: 'connecting', restarting: true });
                 return;
             case 'closed': {
                 const reason = status.reason;
                 if (reason === 'left') return;
                 this.closeWorld();
-                this._worldState.set(
+                this.setWorldState(
                     isRefusal(reason) ? { state: 'refused', reason } : { state: 'lost', reason },
                 );
                 return;
             }
         }
+    }
+
+    /**
+     * Every `worldState` change goes through here, so the issue report's
+     * transitions (`worldTransitions`) cannot miss one. A repeat of the same
+     * state and reason (each reconnect attempt is `connecting` again) is not
+     * a transition.
+     */
+    private setWorldState(next: WorldSessionState): void {
+        this._worldState.set(next);
+        const reason = 'reason' in next ? next.reason : next.state === 'connecting' && next.restarting ? 'restarting' : null;
+        const last = this._worldTransitions().at(-1);
+        if (last && last.state === next.state && last.reason === reason) return;
+        const cap = BALANCE.worldAvailability.transitionCap;
+        this._worldTransitions.update(list => [...list, { at: Date.now(), state: next.state, reason }].slice(-cap));
+    }
+
+    /** The room's attempts and last close code, read before a close drops the room. */
+    private noteWorldLinkFacts(room: WorldRoom): void {
+        const facts = room.linkFacts;
+        this._worldLinkFacts.update(before => ({
+            attempts: facts.attempts,
+            lastCloseCode: facts.lastCloseCode ?? before.lastCloseCode,
+        }));
     }
 
     /** Drop the world room and everything that rode it. Neither forgets it nor touches the party. */
