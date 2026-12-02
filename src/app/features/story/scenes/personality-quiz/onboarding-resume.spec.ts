@@ -16,6 +16,11 @@ import { StarterChoiceDialogComponent } from '../../ui/dialog/starter-choice-dia
 import type { StarterChoiceData } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
 import { StoryTextDialogComponent } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { onboardingOwed } from '../../../../shared/lib/save-repair/onboarding-owed';
+import { mulberry32 } from '@singularity/pmd-contracts';
+import EN from '../../../../../../public/i18n/en.json';
+import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
+import { QUIZ_LENGTHS, QUIZ_NATURES, quizQuestionCount } from './quiz-sitting';
+import type { QuizLength } from './quiz-sitting';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
 /**
@@ -32,6 +37,14 @@ type Row = Record<string, unknown>;
 const NATURE = 'Hardy';
 const STARTER = QUIZ_STARTERS[NATURE][0];
 const PARTNER = 'Pikachu';
+
+/** The real question pool, as the scene reads it from the English pack. */
+function packText(key: string): unknown {
+    const questions = EN.personality_quiz.questions as Record<string, unknown>;
+    if (key === 'personality_quiz.questions') return questions;
+    const id = /^personality_quiz\.questions\.(.+)$/.exec(key)?.[1];
+    return id ? questions[id] : key;
+}
 
 function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[] } = {}) {
     const profile = { id: 'main', teamName: 'Rescue Team', money: 0, rankPoints: 0, storyFlags: {},
@@ -55,14 +68,16 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
     const save = TestBed.inject(SaveService);
     const storyState = TestBed.inject(StoryStateService);
     /** A fresh scene: what a page load (or a reload) builds. `choose` is the pair index the player picks. */
-    const scene = (opts: { partnerPick?: 'answer' | 'reload'; choose?: 0 | 1 | 'reload' } = {}) => {
+    const scene = (opts: { partnerPick?: 'answer' | 'reload'; choose?: 0 | 1 | 'reload'; questions?: 'pack' } = {}) => {
         const { partnerPick = 'answer', choose = 0 } = opts;
         const opened: unknown[] = [];
         const data = new Map<unknown, unknown>();
         const stand = Object.assign(Object.create(PersonalityQuizScene.prototype), {
-            trans: { instant: (key: string) => (key === 'personality_quiz.questions' ? { q1: {} } : key) },
+            trans: { instant: (key: string) =>
+                opts.questions === 'pack' ? packText(key) : key === 'personality_quiz.questions' ? { q1: {} } : key },
             logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn() },
             menuController: { openMenu: vi.fn(), clear: vi.fn() },
+            uiSfx: { play: vi.fn() },
             sound: { stopAll: vi.fn() },
             databaseService: TestBed.inject(DatabaseService),
             saveService: save, storyState,
@@ -237,6 +252,62 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
         const profile = await f.save.getProfile();
         expect((await f.save.getRoster()).find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);
         expect(profile.quizNature).toBe('Jolly');
+    });
+});
+
+describe('a tent retake is the same fair sitting as the first quiz (owner 2026-12-02)', () => {
+    /**
+     * The real scene, retaken at the tent over and over by a player who
+     * answers at random: it asks the length, draws its questions, scores them
+     * and offers the verdict's pair exactly as the first run does
+     * (`startSitting`, `processQuizResults`), so every nature comes up and the
+     * choice is open. `Math.random` (the scene's draw and tie-break) is a
+     * seeded stream here, so the run is the same every time.
+     */
+    const RETAKES = 320;
+    afterEach(() => vi.restoreAllMocks());
+
+    it(`reaches all sixteen natures over ${RETAKES} retakes, each sitting its full length with no repeat`, async () => {
+        const random = mulberry32(0x7e47);
+        vi.spyOn(Math, 'random').mockImplementation(random);
+        // A roster id is the species and the millisecond: hundreds of retakes
+        // in one test would share milliseconds no player's could.
+        let now = Date.UTC(2026, 11, 2);
+        vi.spyOn(Date, 'now').mockImplementation(() => now++);
+        const f = fixture();
+        await f.save.completeQuiz(NATURE, STARTER);
+        await f.save.recruitPartner(PARTNER);
+        const verdicts: Record<string, number> = Object.fromEntries(QUIZ_NATURES.map(nature => [nature, 0]));
+        const offered = new Set<string>();
+        for (let retake = 0; retake < RETAKES; retake++) {
+            const length: QuizLength = QUIZ_LENGTHS[retake % QUIZ_LENGTHS.length];
+            const s = f.scene({ choose: (retake % 2) as 0 | 1, questions: 'pack' });
+            await s.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
+            const menus = s.stand.menuController.openMenu.mock.calls as [MenuOption[]][];
+            // The length choice first, Standard on row 0.
+            menus[0][0][QUIZ_LENGTHS.indexOf(length)].action?.();
+            const asked = new Set<string>();
+            for (let answered = 0; answered < quizQuestionCount(length); answered++) {
+                const options = menus[answered + 1][0];
+                asked.add(options[0].description ?? '');
+                // The menu types an action as void; the scene's answer is async, and is awaited here.
+                await (options[Math.floor(random() * options.length)].action?.() as unknown as Promise<void>);
+            }
+            expect(menus, `retake ${retake}: one menu per question after the length`).toHaveLength(quizQuestionCount(length) + 1);
+            expect(asked.size, `retake ${retake} repeated a question`).toBe(quizQuestionCount(length));
+            const nature = (await f.save.getProfile()).quizNature!;
+            verdicts[nature]++;
+            expect(s.choiceData()?.pair).toEqual(QUIZ_STARTERS[nature]);
+            expect(s.opened).not.toContain(PartnerSelectDialogComponent);
+            offered.add(QUIZ_STARTERS[nature][retake % 2]);
+        }
+        for (const nature of QUIZ_NATURES) expect(verdicts[nature], nature).toBeGreaterThan(0);
+        // No nature runs away with the retakes either (even is 20 of 320).
+        expect(Math.max(...Object.values(verdicts))).toBeLessThanOrEqual(2 * RETAKES / QUIZ_NATURES.length + 10);
+        // The hero is still the first quiz's starter; every retake only added one.
+        const profile = await f.save.getProfile();
+        expect((await f.save.getRoster()).find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);
+        expect(offered.size).toBeGreaterThan(12);
     });
 });
 

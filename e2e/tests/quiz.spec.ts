@@ -82,13 +82,14 @@ import type { Locator, Page, Route } from '@playwright/test';
  * ## Standard or Long (owner 2026-12-02)
  *
  * The quiz opens on a choice of length, in the same answer menu: Standard
- * (10 questions, the quiz as it was) holds the cursor and the focus, and Long
+ * (10 questions) holds the cursor and the focus, and Long
  * asks 25. The first test takes Standard with Enter and counts ten
  * questions; its screenshot of the choice is `quiz-length-choice.png` in the
  * test's output folder. The third takes Long with the arrow key, reloads
  * after one answer, and Play comes back to a Long quiz with no second
- * choice: 25 questions. The rules themselves (Standard identical to the old
- * code, no repeats, every nature reachable) are `quiz-sitting.spec.ts`'s.
+ * choice: 25 questions. The rules themselves (the original scoring, the
+ * balanced draw, ties at random, no repeats, every nature and starter within
+ * the fairness bar) are `quiz-sitting.spec.ts`'s.
  * It then reloads on the starter choice, and Play comes back to the same two
  * Pokémon; takes the second, reloads on the partner pick, and Play comes back
  * to the reveal and the pick (player report, 2026-12-02); every other step between the result
