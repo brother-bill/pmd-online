@@ -236,6 +236,17 @@ describe('settleWithin', () => {
         reject(new Error('too late'));
         await expect(result).resolves.toBe('gave-up');
     });
+
+    it("hands the rejection itself on under rejections: 'throw', and still caps a stall", async () => {
+        const refused = settleWithin(Promise.reject(new Error('refused')), 8000, 'gave-up', { rejections: 'throw' });
+        const caught = refused.catch((error: Error) => error.message);
+        await vi.advanceTimersByTimeAsync(0);
+        await expect(caught).resolves.toBe('refused');
+
+        const stalled = settleWithin(new Promise<string>(() => {}), 8000, 'gave-up', { rejections: 'throw' });
+        await vi.advanceTimersByTimeAsync(8000);
+        await expect(stalled).resolves.toBe('gave-up');
+    });
 });
 
 describe('isAutoplayBlocked', () => {
@@ -305,6 +316,42 @@ describe('AudioUnlockGate', () => {
         allowed = true;
         expect(await gate.attemptPlayback()).toBe('playing');
     });
+
+    describe('with a time limit (iPhone audit F6)', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('is failed, not stuck, when play() never settles: a stalled stream', async () => {
+            const gate = new AudioUnlockGate(() => new Promise<void>(() => {}), 5000);
+            let state: string | undefined;
+            void gate.attemptPlayback().then(s => (state = s));
+
+            await vi.advanceTimersByTimeAsync(4999);
+            expect(state).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(state).toBe('failed');
+            expect(gate.state()).toBe('failed');
+        });
+
+        it('still tells a refusal from a stall inside the limit', async () => {
+            const gate = new AudioUnlockGate(
+                () => Promise.reject(Object.assign(new Error('gesture'), { name: 'NotAllowedError' })),
+                5000,
+            );
+            const state = gate.attemptPlayback();
+            await vi.advanceTimersByTimeAsync(0);
+            await expect(state).resolves.toBe('blocked');
+        });
+
+        it('is playing when the start lands inside the limit', async () => {
+            let start: () => void = () => {};
+            const gate = new AudioUnlockGate(() => new Promise<void>(resolve => (start = resolve)), 5000);
+            const state = gate.attemptPlayback();
+            await vi.advanceTimersByTimeAsync(3000);
+            start();
+            await expect(state).resolves.toBe('playing');
+        });
+    });
 });
 
 describe('OneShot', () => {
@@ -363,12 +410,19 @@ describe('bootDestination', () => {
 });
 
 describe('playWithGestureGate', () => {
+    const LIMIT = 5000;
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     it('continues automatic desktop playback without a gesture', async () => {
         const attempt = vi.fn().mockResolvedValue(undefined);
         await expect(playWithGestureGate({
             unlock: async () => true,
             attempt,
             showPrompt: () => {},
+            limitMs: LIMIT,
         })).resolves.toBe('playing');
         expect(attempt).toHaveBeenCalledOnce();
     });
@@ -382,6 +436,7 @@ describe('playWithGestureGate', () => {
             unlock: async () => true,
             attempt,
             showPrompt: retry => { tap = retry; },
+            limitMs: LIMIT,
         });
         tap?.();
         reject(new Error('late failure'));
@@ -399,11 +454,84 @@ describe('playWithGestureGate', () => {
             unlock: async () => false,
             attempt,
             showPrompt: retry => { tap = retry; },
+            limitMs: LIMIT,
         });
         await Promise.resolve();
         tap?.();
         await Promise.resolve();
         tap?.();
         await expect(result).resolves.toBe('failed');
+    });
+
+    describe('a play() that never settles (iPhone audit F6)', () => {
+        const stalled = () => new Promise<void>(() => {});
+
+        it('goes on without the sound at the limit when nobody taps', async () => {
+            vi.useFakeTimers();
+            const attempt = vi.fn(stalled);
+            let outcome: string | undefined;
+            void playWithGestureGate({
+                unlock: async () => true,
+                attempt,
+                showPrompt: () => {},
+                limitMs: LIMIT,
+            }).then(state => (outcome = state));
+
+            await vi.advanceTimersByTimeAsync(LIMIT - 1);
+            expect(outcome).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(outcome).toBe('failed');
+        });
+
+        it('gives a tap\'s retry a limit of its own, and goes on when that one stalls too', async () => {
+            vi.useFakeTimers();
+            const attempt = vi.fn()
+                .mockRejectedValueOnce({ name: 'NotAllowedError' })
+                .mockImplementation(stalled);
+            let tap: (() => void) | undefined;
+            let outcome: string | undefined;
+            void playWithGestureGate({
+                unlock: async () => false,
+                attempt,
+                showPrompt: retry => { tap = retry; },
+                limitMs: LIMIT,
+            }).then(state => (outcome = state));
+
+            // Refused: the prompt waits for the player, however long that takes.
+            await vi.advanceTimersByTimeAsync(LIMIT * 3);
+            expect(outcome).toBeUndefined();
+
+            tap?.();
+            expect(attempt).toHaveBeenCalledTimes(2);
+            await vi.advanceTimersByTimeAsync(LIMIT - 1);
+            expect(outcome).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(outcome).toBe('failed');
+        });
+
+        it('a tap during a stalled attempt supersedes it: the old attempt\'s limit moves nothing', async () => {
+            vi.useFakeTimers();
+            let start: () => void = () => {};
+            const attempt = vi.fn()
+                .mockImplementationOnce(stalled)
+                .mockImplementationOnce(() => new Promise<void>(resolve => (start = resolve)));
+            let tap: (() => void) | undefined;
+            let outcome: string | undefined;
+            void playWithGestureGate({
+                unlock: async () => true,
+                attempt,
+                showPrompt: retry => { tap = retry; },
+                limitMs: LIMIT,
+            }).then(state => (outcome = state));
+
+            await vi.advanceTimersByTimeAsync(LIMIT - 1000);
+            tap?.();
+            // The first attempt's limit passes while the tap's is still running.
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(outcome).toBeUndefined();
+            start();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(outcome).toBe('playing');
+        });
     });
 });
