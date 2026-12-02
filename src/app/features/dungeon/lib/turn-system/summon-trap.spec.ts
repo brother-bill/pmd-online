@@ -479,6 +479,33 @@ describe('the Summon Trap is spent after its uses (BALANCE.trapSummonUses)', () 
         expect(state.getTileStateAt(ROOM_TRAP.x, ROOM_TRAP.y)?.hasTrap?.trapType).toBe(TrapType.Slow);
         expect(state.getTrapUses()).toEqual({});
     });
+
+    it('a Random Trap that fires a summon is not counted: the tile’s own trap is', async () => {
+        // Three visits, each one a summon by way of the Random Trap. It is
+        // the Summon Trap that is spent after two, not the summon effect.
+        seedGameplayRng(SEED);
+        spySpawner(false);
+        vi.spyOn(TrapEffectHandler.prototype, 'random').mockImplementation(function (
+            this: TrapEffectHandler,
+            entity,
+            context,
+        ) {
+            return this.applyTrapEffect(TrapType.Summon, entity, context);
+        });
+        const run = sim({
+            turns: 6,
+            traps: [{ at: ROOM_TRAP, type: TrapType.Random }],
+            leaderAt: AWAY,
+            leaderSteps: THREE_VISITS,
+        });
+
+        await run.engine.run();
+
+        expect(run.count('dungeon.log.trap.summon')).toBe(3);
+        expect(run.count('dungeon.log.trap.spent')).toBe(0);
+        expect(run.trapAt(ROOM_TRAP)?.trapType).toBe(TrapType.Random);
+        expect(run.state.getTrapUses()).toEqual({});
+    });
 });
 
 describe('a spent Summon Trap survives a mid-run reload (the quicksave’s trapUses)', () => {
