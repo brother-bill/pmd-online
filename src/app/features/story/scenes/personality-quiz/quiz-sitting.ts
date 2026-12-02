@@ -79,7 +79,7 @@ export function addAnswerPoints(
 }
 
 /** The winning nature and its total: the highest, ties to the earlier nature. */
-export function dominantNature(scores: Readonly<Record<string, number>>): { nature: string; score: number } {
+export function leadingNature(scores: Readonly<Record<string, number>>): { nature: string; score: number } {
     const [nature, score] = Object.entries(scores).reduce<[string, number]>(
         ([prevNature, prevScore], [candidate, value]) =>
             value > prevScore ? [candidate, value] : [prevNature, prevScore],
@@ -104,7 +104,7 @@ export function scoreQuizAnswers(answers: readonly QuizAnswer[], scoring: QuizSc
     for (const { questionId, optionId } of answers) {
         addAnswerPoints(scores, scoring[questionId]?.[optionId] ?? {});
     }
-    return { ...dominantNature(scores), scores };
+    return { ...leadingNature(scores), scores };
 }
 
 // ─── A reload mid-quiz keeps its length ───

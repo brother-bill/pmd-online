@@ -28,7 +28,7 @@ import {
     QUIZ_SCORING,
     QUIZ_STARTERS,
     addAnswerPoints,
-    dominantNature,
+    leadingNature,
     emptyNatureScores,
     forgetQuizLength,
     pickQuizQuestions,
@@ -179,29 +179,29 @@ export class PersonalityQuizScene extends BaseScene {
     private async processQuizResults() {
         // The sitting is answered: a reload from here on is past the quiz.
         forgetQuizLength(quizResumeStorage());
-        const { nature, score: highestScore } = dominantNature(this.natureScores);
+        const { nature: dominantNature, score: highestScore } = leadingNature(this.natureScores);
 
-        this.logger.debug(`Dominant nature: ${nature} with score ${highestScore}`);
+        this.logger.debug(`Dominant nature: ${dominantNature} with score ${highestScore}`);
 
         // Get matched Pokémon for the nature
-        const matchedPokemon = QUIZ_STARTERS[nature];
+        const matchedPokemon = QUIZ_STARTERS[dominantNature];
         this.logger.debug(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
 
-        await this.databaseService.saveQuizAnswer('result', QUIZ_NATURES.indexOf(nature));
+        await this.databaseService.saveQuizAnswer('result', QUIZ_NATURES.indexOf(dominantNature));
 
         // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
         // retakes add a starter without resetting quizCompletedAt
         const firstQuiz = !(await this.saveService.isQuizCompleted());
-        const starter = await this.saveService.completeQuiz(nature, matchedPokemon[0]);
+        const starter = await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
         // File the starter with the Guild Register (doc 28 §1). Never awaited
         // into the reveal: the register is a networked door, and the quiz must
         // finish at exactly the same pace offline as online. Offline the call
         // queues and the seal lands on a later hub entry.
-        void this.guildRegistry.register(starter, 'quiz', { nature });
+        void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
 
         // The reveal: who the quiz made you — BEFORE the partner pick, so
         // the player knows who they're choosing a partner FOR.
-        await this.revealStarter(nature, matchedPokemon[0]);
+        await this.revealStarter(dominantNature, matchedPokemon[0]);
 
         // First quiz only (doc 13 §2): pick the Partner — the second half of
         // the starter pair. Tent retakes skip this; the bond is already made.
