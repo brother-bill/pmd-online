@@ -25,6 +25,9 @@ import {
     type ResetMigration,
     type SaveDatabaseOpenError,
 } from './open-save-database';
+import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-database';
+import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
+import { environment } from '../../../../environments/environment';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
@@ -968,17 +971,31 @@ export class DatabaseService {
      */
     private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
     /**
+     * The collections this build opens. The e2e build alone can raise one a
+     * version, to play the next deploy beside today's (`test-schema-bump.ts`).
+     */
+    private readonly collectionCreators = withTestSchemaBump(
+        saveCollections(this.logger) as unknown as Record<string, RxCollectionCreator>,
+        environment.debugHooks ? (globalThis as Record<string, unknown>)[TEST_SCHEMA_BUMP_GLOBAL] : undefined,
+    );
+    /**
      * One storage for the life of the service: `recreate` removes through the
      * same one. Each collection's Dexie connection is watched for being
-     * taken away from the tab, and once the save is known closed no write
-     * reaches it (`save-database-closed.ts`).
+     * taken away from the tab, once the save is known closed no write
+     * reaches it (`save-database-closed.ts`), and the database a migration
+     * empties is deleted, so a tab still on the previous build is told
+     * (`retire-migrated-database.ts`).
      */
     private readonly storage = closedSaveGuard(
-        validatedSaveStorage(
-            getRxStorageDexie({
-                onCreate: (dexie, name) => watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail)),
-            }),
-        ) as RxStorage<unknown, unknown>,
+        retireMigratedStorage(
+            validatedSaveStorage(
+                getRxStorageDexie({
+                    onCreate: (dexie, name) => watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail)),
+                }),
+            ) as RxStorage<unknown, unknown>,
+            Object.fromEntries(Object.entries(this.collectionCreators).map(([name, creator]) => [name, creator.schema.version])),
+            name => this.retireDatabase(name),
+        ),
         () => this.closedSave.isClosed(),
     );
     private resolveReady!: () => void;
@@ -1029,7 +1046,7 @@ export class DatabaseService {
             this.database = (await openSaveDatabase({
                 name: this.DB_NAME,
                 storage: this.storage,
-                collections: saveCollections(this.logger) as unknown as Record<string, RxCollectionCreator>,
+                collections: this.collectionCreators,
                 onMigrationReset: reset => this.reportMigrationReset(reset),
             })) as unknown as MyDatabase;
             this.logger.info('Database initialized successfully');
@@ -1060,6 +1077,19 @@ export class DatabaseService {
      */
     private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
         if (this.database) this.crashReports.reportSaveClosed(via, detail);
+    }
+
+    /**
+     * Delete the IndexedDB database of a collection version this build
+     * migrated out of (`retireMigratedStorage`). Never rejects; a delete that
+     * did not go through is a devtools line, as the old tab reports its own
+     * close.
+     */
+    private async retireDatabase(name: string): Promise<void> {
+        if (typeof indexedDB === 'undefined') return;
+        const outcome = await deleteRetiredDatabase(indexedDB, name);
+        if (outcome === 'deleted') this.logger.info(`Deleted ${name}: this build migrated it`);
+        else this.logger.warn(`Deleting ${name} after its migration: ${outcome}`);
     }
 
     /**
