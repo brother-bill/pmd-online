@@ -92,6 +92,32 @@ describe('TitleVideoService: the film has a soundtrack', () => {
         resume.mockRestore();
     });
 
+    it('a film the browser refuses to start waits for the first tap or key, then plays; the refusal goes nowhere (PMD-ONLINE-10)', async () => {
+        const ready = service.prepare({ video: 'intro' });
+        video().dispatchEvent(new Event('canplay'));
+        expect(await ready).toBe(true);
+        const refusal = new DOMException(
+            'The play method is not allowed by the user agent or the platform in the current context, possibly because the user denied permission.',
+            'NotAllowedError',
+        );
+        const play = vi.spyOn(video(), 'play').mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
+        let tap: (() => void) | undefined;
+        const prompt = vi.fn((retry: () => void) => { tap = retry; });
+
+        // The preloader's gate, as it calls it (`openTheDoor`).
+        const outcome = playWithGestureGate({ unlock: () => graph.unlock(), attempt: () => service.play(), showPrompt: prompt });
+        await Promise.resolve();
+        await Promise.resolve();
+        // Refused: the "press anything" prompt stands, nothing has moved on.
+        expect(play).toHaveBeenCalledOnce();
+        expect(prompt).toHaveBeenCalledOnce();
+
+        tap?.();
+        expect(play).toHaveBeenCalledTimes(2);
+        await expect(outcome).resolves.toBe('playing');
+        expect(video().muted).toBe(false);
+    });
+
     it('fetches the film CORS-clean so its audio can be tapped', async () => {
         const ready = service.prepare({ video: 'intro' });
         expect(video().crossOrigin).toBe('anonymous');

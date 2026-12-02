@@ -229,6 +229,27 @@ describe('CrashReportService (pmd-online)', () => {
         expect(exception).toHaveBeenCalledOnce();
     });
 
+    it('the browser refusing to start media before a gesture is not a fault: nothing sent, a console note (PMD-ONLINE-10)', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const exception = vi.spyOn(reports, 'captureException');
+        const refusal = (message: string) => new DOMException(message, 'NotAllowedError');
+
+        // Firefox (media, and a Web Audio start it blocks), then Chrome's two.
+        reports.captureUnhandled(refusal('The play method is not allowed by the user agent or the platform in the current context, possibly because the user denied permission.'));
+        reports.captureUnhandled(refusal("play() failed because the user didn't interact with the document first. https://goo.gl/xX8pDD"));
+        reports.reportRejection('title/loop')(refusal('play() can only be initiated by a user gesture.'));
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledTimes(3);
+
+        // The same name from anything that is not starting media is still sent.
+        reports.captureUnhandled(refusal('Write permission denied.'));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
     it('a lazy chunk that failed to load is still sent, and asks whether this tab is an old build (PMD-ONLINE-7)', () => {
         const reports = withLoader(deferredLoader().load);
         const exception = vi.spyOn(reports, 'captureException');
