@@ -1,6 +1,7 @@
 /**
- * A species' evolution line for its static page: every Pokémon in its family
- * the game lets it become or come from, and what each step needs.
+ * A species' evolution line, for the wiki's finder and the static species pages:
+ * every Pokémon in its family the game lets it become or come from, and what
+ * each step needs.
  *
  * It walks the game's own edges, never a second table: forward through
  * `evolutionTargets` (what the Luminous Spring can offer, the same list the
@@ -11,10 +12,10 @@
  * (`PMD_EVOLUTIONS`) when the table has one, and otherwise the rule
  * `evolution.ts` falls back to: the level @pkmn gives, or a Luminous Ribbon.
  */
-import { evolutionTargets } from '../../../../src/app/features/dungeon/lib/progression/evolution.ts';
-import { PMD_EVOLUTIONS, type EvoReq } from '../../../../src/app/features/dungeon/lib/progression/pmd-evolution.generated.ts';
-import { getItemDef } from '../../../../src/app/shared/config/item-registry.ts';
-import { pmdGenerations } from '../../../../src/app/shared/lib/pokemon-data/index.ts';
+import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
+import { PMD_EVOLUTIONS, type EvoReq } from '../../dungeon/lib/progression/pmd-evolution.generated';
+import { getItemDef } from '../../../shared/config/item-registry';
+import { pmdGenerations } from '../../../shared/lib/pokemon-data';
 
 /** One step of a line: `from` becomes `to` when `condition` is met. */
 export interface EvolutionStep {

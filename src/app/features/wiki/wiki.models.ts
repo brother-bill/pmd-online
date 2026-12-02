@@ -46,6 +46,12 @@ export interface WikiTopic {
     links?: readonly WikiLink[];
     /** A picture after the topic's text. */
     figure?: WikiFigure;
+    /**
+     * An interactive tool after the topic's text, named by kind:
+     * `spawn-finder` is "Where Pokémon live" (`spawn-finder/`). The static
+     * section page draws it as tables from the same data.
+     */
+    finder?: 'spawn-finder';
 }
 
 export interface WikiSection {

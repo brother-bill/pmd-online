@@ -36,7 +36,11 @@ import {
     type WildRecruit,
 } from '../dungeons/wiki-data.ts';
 import { learnedMoves, moveHref, type Learnset } from '../moves/page.ts';
-import { evolutionLine, type EvolutionLine } from './evolution.ts';
+import { WHERE_POKEMON_LIVE_PATH, howCommon } from '../dungeons/page.ts';
+
+/** The wiki's "Shiny Pokémon" section page. */
+export const SHINY_PATH = '/wiki/shiny/';
+import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
 
 /**
  * The phrases a player searches a species by (owner 2026-11-29): where to
@@ -123,18 +127,19 @@ function whereSection(species: SpeciesFacts, site: SiteContext): Html {
 <table>
 <caption>Dungeons where ${species.name} is found, in quest order</caption>
 <thead>
-<tr><th scope="col">Dungeon</th><th scope="col">Floors</th><th scope="col">Recommended level</th></tr>
+<tr><th scope="col">Dungeon</th><th scope="col">Floors</th><th scope="col">How common</th><th scope="col">Recommended level</th></tr>
 </thead>
 <tbody>
 ${found.map(
-                  ({ dungeon, bands }) => html`<tr><td>${site.link(dungeon.path, dungeon.name)}</td><td>${bands.map(bandName).join(', ')}</td><td>${dungeon.recommendedLevel}</td></tr>
+                  ({ dungeon, bands }) => html`<tr><td>${site.link(dungeon.path, dungeon.name)}</td><td>${bands.map(bandName).join(', ')}</td><td>${howCommon(dungeon.def.id, species.name)}</td><td>${dungeon.recommendedLevel}</td></tr>
 `,
               )}</tbody>
 </table>
 `;
     return html`<section aria-labelledby="where">
 <h2 id="where">Where to find it</h2>
-${body}</section>
+${body}<p>Any wild Pokémon can turn up shiny: ${site.link(SHINY_PATH, 'Shiny Pokémon')} has the odds and every way to get one. ${site.link(WHERE_POKEMON_LIVE_PATH, 'Where Pokémon live')} searches every dungeon at once.</p>
+</section>
 `;
 }
 
