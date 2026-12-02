@@ -6,6 +6,7 @@ import { PlayerAliasService } from '../../../../../core/services/alias/player-al
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PlaytimeService } from '../../../../../core/services/playtime/playtime.service';
+import { HOME_SCREEN_SAVE_HINT } from '../../../../../core/services/storage-persistence/home-screen-hint';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -78,6 +79,12 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
  * under the notice. It is plain text, never a live region: the total moves
  * every minute or so, and a screen reader must not announce each one.
  *
+ * On an iPhone or iPad in a browser tab (not a Home Screen app), a guest's
+ * card adds one calm line under the state (iPhone audit A2): Safari deletes
+ * a site's storage after 7 days without a visit, and signing in or adding
+ * the game to the Home Screen keeps the save
+ * (`HOME_SCREEN_SAVE_HINT`).
+ *
  * Screen space inside a CDK pane, so real px, like the dialog's own rows.
  */
 @Component({
@@ -116,6 +123,9 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                         </p>
                         @if (state() === 'signed-out') {
                         <p class="card-hint" data-testid="settings-player-guest-hint">{{ t('story.settings.account.guestNumber') }}</p>
+                        @if (homeScreenHint) {
+                        <p class="card-hint" data-testid="settings-keep-save-hint">{{ t('story.settings.account.keepSaveIos') }}</p>
+                        }
                         }
                         <p class="card-time" data-testid="settings-time-played">{{ timePlayed() }}</p>
                     </div>
@@ -235,6 +245,8 @@ export class AccountSettingsSectionComponent {
     private readonly localTeam = inject(LOCAL_TEAM_CARD);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly playtime = inject(PlaytimeService);
+    /** iOS in a browser tab: the guest line about keeping the save shows. */
+    protected readonly homeScreenHint = inject(HOME_SCREEN_SAVE_HINT);
 
     protected readonly signedIn = computed(() => this.auth.isSignedIn());
 

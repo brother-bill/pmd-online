@@ -124,17 +124,59 @@ pivot; a placement declares offset in body-cell pixels, clockwise rotation in
 degrees, front/behind layer and visibility. Direction overrides apply next.
 Ordered animation/frame rules apply last and can override any placement field
 (including rotation or `hidden` for individual zero-based frames). Offset
-overrides replace the whole `{x,y}` pair. Add species-specific fitting only
-when a later fitting pass has measurements; the current offsets are a modest
-generic fit, not a promise that one hat fits every anatomy.
+overrides replace the whole `{x,y}` pair.
 
-Body depth remains 10, shadow 9, and effects 9.5/10.5. Accessories use
-**body depth ± `BALANCE.accessoryDepthOffset` (0.1)**: normally 9.9 behind and
-10.1 in front. This also follows outdoor/plot depth changes. Up-facing hats
-are wholly behind the body; this cannot represent a brim partly in front of
-the head while the rest is behind. The pendant is hidden on back facings
-instead of drawing it on the Pokémon's back. Depth relative to other Pokémon
-continues to use the game's existing flat-body-depth convention.
+### Seats: where a slot sits on each body (placement audit, 2026-12-02)
+
+The head dot is not one body part across facings: it is the mouth from the
+front, the snout's tip in profile and the middle of the skull from behind. One
+offset from it (the café's, tuned on six town regulars' Idle frames) therefore
+put a hat 4 to 6px over the head of nearly every Pokémon facing away, and
+Piplup's glasses 3px over its eye in profile (owner report). So each slot has
+a **seat** per facing:
+
+- `DEFAULT_SLOT_SEATS` (`accessory-pose.ts`): the café's offsets, what every
+  body got before the audit and what an unmeasured body still gets. Every
+  catalog offset is written against them; a piece's offset minus its slot's
+  seat is what the piece adds of its own (the beret a row lower, the halo
+  higher, the monocle on one eye).
+- `cosmetic-fit.generated.ts`: each measured body's hat and face seats, per
+  facing, relative to the head dot. `pnpm run audit:cosmetics -- --write`
+  writes it from every species' default sprite, the Substitute and every form
+  or female body (a shiny coat is the same body), reading Idle and Walk off the
+  CDN: the crown (the solid silhouette's top over the head's middle, or the
+  head's own outline under a bulb or a shell rim behind it), the eyes (a level
+  dark pair either side of the mouth from the front; from the front's depth
+  under the crown elsewhere, on the profile's own eye where it reads), and the
+  head's middle (behind the eye in profile, half that in a three-quarter view).
+  The script is also the audit: it ranks every body, facing and slot by how far
+  the default seat misses, with counts by cause, and draws before/after contact
+  sheets (`--sheets`, `--inspect <key>`, `--gallery <keys>`).
+- `resolveAccessoryPose(def, frame, offsets, fit)` is THE placement, for every
+  Phaser body that wears anything (dungeon, town, party ghosts, the café, the
+  club, Dev tools' cosmetics preview), through `PokemonAccessoryRig`. The
+  dot is still read per frame, so a piece follows the head; the seat moves per
+  facing. The table is a lazy chunk (`loadCosmeticFit()`, started at idle by
+  the game host); a body drawn before it lands is re-seated the frame it does.
+- Neck pieces keep the body dot: a hanging piece has nothing in the silhouette
+  to sit on. The audit measures them against the 40% neck point and changes
+  nothing.
+- The 3D views draw no cosmetics at all (`figure-snapshot.ts`: only Phaser
+  draws them); a billboard that wears one later calls `resolveAccessoryPose`
+  with `cosmeticFitFor(textureKey)` rather than placing anything itself.
+- A per-species hand override goes in as data in the catalog's `directions`
+  or `frameRules`; there are none yet. Dev tools' cosmetics preview nudges and
+  exports them.
+
+An accessory sorts one representable depth in front of or behind its body
+(`accessoryDepth`), so whatever covers the body covers what it wears. Draw order
+by facing: a hat draws over the head in all eight facings (from behind, the
+brim's back edge is in front of the skull; it drew behind there until the
+placement audit). Glasses draw behind the head facing away, on a measured body
+only (`seatedOnly`: the default seat would hold them over the skull); a piece
+on one eye hides when that eye faces away. The pendant and the bow tie are
+hidden on back facings; a cape draws over the back there and behind the body
+elsewhere.
 
 Only equipped bodies allocate a rig: at most two Phaser **Images**, one
 `postupdate` callback, and no animation clocks, duplicate body/shadow sprites,

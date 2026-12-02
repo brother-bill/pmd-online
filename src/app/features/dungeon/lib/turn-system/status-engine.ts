@@ -14,6 +14,7 @@ import {
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
 import type { DungeonEntity, EntityStatus } from './entity-types';
+import { screenScalar } from './landed-damage';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
@@ -1212,11 +1213,10 @@ export function isMoveProof(entity: DungeonEntity): boolean {
  * cast with Tackle's Physical category), Light Screen covers Special.
  */
 export function screenScalarFor(entity: DungeonEntity, category?: string): number {
-    if (category === 'Physical' && hasStatus(entity, 'reflect')) return BALANCE.screenDamageScalar;
-    if (category === 'Special' && hasStatus(entity, 'lightScreen')) {
-        return BALANCE.screenDamageScalar;
-    }
-    return 1;
+    return screenScalar(category, {
+        reflect: hasStatus(entity, 'reflect'),
+        lightScreen: hasStatus(entity, 'lightScreen'),
+    });
 }
 
 /**

@@ -542,13 +542,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 14,
-        "fingerprint": "60fada18",
+        "version": 15,
+        "fingerprint": "c47519a2",
         "previous": {
-            "version": 13,
-            "commit": "8c10bcab",
+            "version": 14,
+            "commit": "e4385c7a",
             "schema": {
-                "version": 13,
+                "version": 14,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -636,6 +636,25 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "restedBellyBonus": {
                         "type": "number"
+                    },
+                    "cafeMeal": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "dish": {
+                                "type": "string",
+                                "maxLength": 32
+                            },
+                            "floorsLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                            }
+                        },
+                        "required": [
+                            "dish",
+                            "floorsLeft"
+                        ]
                     },
                     "tutorialSkipSettlement": {
                         "type": "object",

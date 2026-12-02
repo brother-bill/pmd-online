@@ -6,6 +6,7 @@ import { provideSpriteFallback } from '../../../../shared/lib/pokemon-sprite/spr
 import { accessoryFrame, anchorPoint, resolveAccessoryPose } from '../../../../shared/lib/sprites/accessory-pose';
 import type { AccessoryDefinition, SnapPoint } from '../../../../shared/lib/sprites/accessory-pose';
 import { frameToWorld, offsetFrameFor } from '../../../../shared/lib/sprites/body-joints';
+import { cosmeticFitFor, loadCosmeticFit } from '../../../../shared/lib/sprites/cosmetic-fit';
 import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import {
     COSMETIC_ANIMATIONS,
@@ -279,7 +280,8 @@ class PhaserCosmeticsPreviewStage implements CosmeticsPreviewStage {
         const images = figure.rig?.images ?? [];
         return figure.cell.cosmetics.map((def: AccessoryDefinition, i) => {
             const point = read ? anchorPoint(offsetFrameFor(read.offsets, read.frame), def.anchor) : null;
-            const pose = read ? resolveAccessoryPose(def, read.frame, read.offsets) : null;
+            // The rig's own seats (`cosmetic-fit.ts`), so the report says where the piece is drawn.
+            const pose = read ? resolveAccessoryPose(def, read.frame, read.offsets, cosmeticFitFor(figure.body.texture.key)) : null;
             return {
                 id: def.id,
                 slot: def.slot,
@@ -351,6 +353,10 @@ export async function createCosmeticsPreviewStage(options: CosmeticsPreviewStage
         resolveUrl: options.resolveUrl,
         report: fault => console.warn(`[CosmeticsPreview] fallback: ${fault.species} (${fault.variant}) ${fault.reason}`),
     });
-    await scene.ready;
+    // The measured seats, before the first figure: what the owner reviews is what players get.
+    await Promise.all([
+        scene.ready,
+        loadCosmeticFit().catch(error => console.warn('[CosmeticsPreview] no cosmetic fit table; default seats', error)),
+    ]);
     return new PhaserCosmeticsPreviewStage(game, scene, options);
 }

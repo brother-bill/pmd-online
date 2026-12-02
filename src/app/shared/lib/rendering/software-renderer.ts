@@ -1,8 +1,9 @@
 /**
  * Is the game being drawn without a graphics card?
  *
- * With hardware acceleration off, a browser either refuses WebGL (Phaser's
- * AUTO then falls back to its Canvas renderer) or hands out a CPU
+ * With hardware acceleration off, a browser either refuses WebGL (the
+ * render-failure page then offers Phaser's Canvas renderer, the player's
+ * choice since 2026-12-02, `shell/phaser-game/webgl-support.ts`) or hands out a CPU
  * rasteriser behind the WebGL API: Chrome and Edge's SwiftShader, Mesa's
  * llvmpipe/softpipe on Linux, Windows' Basic Render Driver. Either way every
  * frame is painted on the CPU and the game stutters. The renderer string is

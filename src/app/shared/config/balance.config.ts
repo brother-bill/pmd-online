@@ -681,19 +681,12 @@ export const BALANCE = {
     mpDiagnosticAttemptExportCap: 4,
     mpConnectivityBreadcrumbCap: 64,
     /**
-     * Connectivity OUTCOME telemetry (`MpEventLogService`), beside the
-     * failure warnings, so Sentry holds a failure RATE and not only failures.
-     * The share of sessions, decided once per page session, that send one
-     * info-level `Party connection paired` with the time to first peer as a
-     * bucket. Not gameplay RNG: `Math.random` decides it.
-     */
-    connectivityOutcomeSampleRate: 0.2,
-    /**
      * A `join` attempt (never a `create`) that still has no peer this long
      * after it began, while at least one relay socket is open, is reported
      * as the `no-peer` failure: a wrong code, or a host that is gone, raises
      * nothing else (Trystero's `onJoinError` needs an SDP exchange first).
-     * Telemetry only; the join dialog does not change.
+     * The join notice changes at the same moment, open relay or not, from
+     * "waiting" to what the player can do (`MpEventLogService.joinUnanswered`).
      */
     partyJoinNoPeerMs: 30_000,
     /**
@@ -984,6 +977,30 @@ export const BALANCE = {
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */
     dungeonBossLevelOffset: 5,
+    /**
+     * The opening ease (owner 2026-12-02, launch-day feedback: "make the
+     * first dungeon (not the tutorial one) slightly easier on players, but
+     * not too much easier as we need the scaling to feel good"): levels taken
+     * off each regular floor's enemies, by dungeon id and floor (index 0 is
+     * the first floor). A dungeon left out keeps the main quest's ramp
+     * (`enemyLevelForFloor`), and so does a floor past its list. Read only
+     * through `dungeonEnemyLevel`, which the run and the gate both use.
+     *
+     * Tiny Woods' floors were Lv 3 / 5 / 7 into the Lv 8 Bidoof pair; one
+     * level off each makes them 2 / 4 / 6, an even two-level climb into the
+     * same boss, and Frosty Forest (Lv 4 / 5 / 6 / 8, boss 9) still opens
+     * below Tiny Woods' last floor, so the next dungeon joins without a
+     * cliff. Measured with
+     * `pnpm sim:opening` (2026-12-02, every quiz starter and partner, 8 seeds
+     * a pair, a new save with the tutorial's haul): a melee leader with a
+     * melee partner cleared 49% before and 63% after (with a ranged partner
+     * 59% → 72%), a party of two melee leaders 65% → 78%, against 68-75%
+     * solo and 81-97% in a party for a ranged leader before the ease. The
+     * boss and every later dungeon keep today's curve.
+     */
+    openingFloorLevelEase: {
+        'tiny-woods': [1, 1, 1],
+    } as Readonly<Record<string, readonly number[]>>,
     /**
      * The level the quiz starter and the story partner join at
      * (`SaveService.completeQuiz` / `recruitPartner`). Also the floor of the
@@ -1547,7 +1564,8 @@ export const BALANCE = {
         /**
          * The report waits this long at most for `navigator.userAgentData`'s
          * platform version (asked at boot, normally answered long before),
-         * then goes without it.
+         * then goes without it. `navigator.storage.persisted()`, read at the
+         * report, has the same bound.
          */
         platformVersionWaitMs: 500,
     },
@@ -1563,6 +1581,23 @@ export const BALANCE = {
          * reload, which goes ahead either way.
          */
         handoffTimeoutMs: 4_000,
+        /**
+         * The worker registers once the app is stable, or after this long at
+         * most (Angular's `registerWhenStable:30000`), so its prefetch never
+         * competes with the boot's own downloads (`worker-registration.ts`).
+         */
+        registerWithinMs: 30_000,
+        /**
+         * A worker failure's report says the storage quota is full when
+         * `navigator.storage.estimate()` puts usage at this share of it or more.
+         */
+        quotaFullShare: 0.9,
+        /**
+         * Reload pressed while the worker is being taken away waits for the
+         * unregister and the cache deletes, so the old worker cannot answer
+         * the navigation, but never longer than this (`AppUpdateService.reload`).
+         */
+        reloadWaitMs: 5_000,
     },
 
     /**
@@ -2986,6 +3021,42 @@ export const BALANCE = {
     /** Summon Trap: how many enemies appear around the stepper (inclusive). */
     trapSummonMin: 1,
     trapSummonMax: 3,
+    /**
+     * Summon Trap: how many times it springs before it is spent and leaves
+     * the floor (owner 2026-12-02: "ideally a summon trap only works 1 or
+     * twice and that's it"). Every other trap stays armed for as long as the
+     * floor lasts; this one called up to three more enemies each time, so
+     * an armed-forever one refilled the floor to
+     * `maxEnemiesAfterReinforcements` as fast as the party could clear it.
+     *
+     * The count is the floor's, not the stepper's: it travels in the party's
+     * trap ledger (`FloorTrapState.uses`) and in the quicksave
+     * (`PmdRunState.trapUses`). 0 turns the limit off and restores the
+     * armed-forever trap. Read through `trapUseLimit` (`trap-rules.ts`).
+     */
+    trapSummonUses: 2,
+    /**
+     * Does a WILD Pokémon's step spring these three traps? `false` for all
+     * of them (owner 2026-12-02): only the player's side sets them off, as
+     * in the original games, where wild Pokémon never trigger a trap. A wild
+     * Pokémon walks over the plate and nothing happens: no reveal, no log
+     * line, no use spent.
+     *
+     * These are the three whose effect lands on the FLOOR rather than on
+     * the stepper, so an enemy pacing a corridor out of sight used them
+     * against the player:
+     *  - Summon: 1 to 3 more enemies per step, up to the floor's enemy cap;
+     *  - Pokémon: up to `trapPokemonMaxSpawns` of the floor's unclaimed
+     *    items turned into enemies per step, loot the player never saw;
+     *  - Trigger: the Monster House sprung before the party reached it, or,
+     *    on a floor without one, one more enemy per step.
+     * A Random Trap sprung by a wild Pokémon never picks one that is off
+     * here either. Every other trap still catches whoever stands on it.
+     * Read through `enemySpringsTrap` (`trap-rules.ts`).
+     */
+    trapSummonEnemiesSpring: false,
+    trapPokemonEnemiesSpring: false,
+    trapTriggerEnemiesSpring: false,
     /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */

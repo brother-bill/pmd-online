@@ -86,6 +86,19 @@
         "step_download": "Downloading the game…",
         "step_start": "Starting up…"
     },
+    "render_failure": {
+        "title": "PMD Online can't start its graphics",
+        "bodyNoWebgl": "Your browser didn't let the game use WebGL, the graphics it is drawn with, so it can't start.",
+        "bodyBlocked": "Your browser blocked the game from loading its pictures into WebGL, usually because of a privacy or anti-fingerprinting setting, so it can't start.",
+        "steps": {
+            "firefoxFingerprinting": "Firefox: fingerprinting protection can block the game. Click the shield in the address bar and turn off Enhanced Tracking Protection for this site, and if you turned on privacy.resistFingerprinting in about:config, set it back to false.",
+            "privacy": "A privacy setting or extension that blocks canvas or WebGL fingerprinting can stop the game: allow this site in it, or turn it off here.",
+            "otherBrowser": "Still stuck? Update your browser, or open the game in another one, such as Chrome, Edge, Firefox or Safari."
+        },
+        "retry": "Try again",
+        "canvas": "Play with simple graphics",
+        "canvasNote": "Simple graphics draw without WebGL: no day and night lighting or color effects, and some places, such as the Colosseum, may not work."
+    },
     "app_update": {
         "title": "A new version of PMD Online is ready",
         "description": "Reload to play it. Your progress is saved.",
@@ -612,10 +625,11 @@
     },
     "personality_quiz": {
         "modes": {
-            "normal": "Normal Quiz",
-            "normal_count": "10 questions",
-            "full": "Full Quiz",
-            "full_count": "64 questions"
+            "prompt": "How long a quiz would you like?",
+            "standard": "Standard (10 questions)",
+            "standard_line": "The usual quiz, quick to answer.",
+            "long": "Long (25 questions)",
+            "long_line": "More questions, for a more settled result."
         },
         "nature_descriptions": {
             "Hardy": "You seem to be... The Hardy Type!-You're so determined! You don't whine or feel sorry for yourself, and you never need help with anything. You also have a strong sense of responsibility. You work toward your goals steadily and never require attention along the way. Your resilient spirit is the only thing you need to guide you toward your goals. But be careful! You risk wearing yourself out if you work too long all on your own! You should recognize that sometimes you need help from friends. So, a hardy, determined type like you...",
@@ -1482,7 +1496,7 @@
                 "label": "Skip tutorial",
                 "menu": "Tutorial menu",
                 "title": "Skip the tutorial?",
-                "warning": "You will skip the tutorial reward: {{money}} Poké, {{rp}} RP, and starter crafting materials ({{wood}} wood, {{twigs}} twigs, {{plantFiber}} plant fiber). You keep items, money, levels and moves already earned in the dungeon. Your partner will show you your new home and the road to town.",
+                "warning": "You still get everything the tutorial gives: {{money}} Poké, {{rp}} RP, starter crafting materials ({{wood}} wood, {{twigs}} twigs, {{plantFiber}} plant fiber), its Apple, Oran Berry and Reviver Seed, and the experience its fights would have earned. You keep items, money, levels and moves already earned in the dungeon. Your partner will show you your new home and the road to town.",
                 "confirm": "Skip tutorial",
                 "cancel": "Keep playing",
                 "busy": "Finishing your tutorial skip…",
@@ -7236,7 +7250,9 @@
             },
             "join": {
                 "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
-                "connected": "Connected to party {{code}}: another player is linked."
+                "connected": "Connected to party {{code}}: another player is linked.",
+                "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
+                "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later."
             },
             "dialog": {
                 "label": "Play together",
@@ -7292,6 +7308,7 @@
                 "retrySignOut": "Try again",
                 "guest": "Guest",
                 "guestNumber": "Sign in to get your player name and number, the one other players see.",
+                "keepSaveIos": "On iPhone and iPad, Safari can clear a save after 7 days without a visit. Signing in, or adding the game to your Home Screen, keeps it safe.",
                 "timePlayed": "Time played: {{hours}} h {{minutes}} min",
                 "timePlayedMinutes": "Time played: {{minutes}} min"
             },
@@ -9140,6 +9157,131 @@
             "document": {
                 "title": "PMD Online wiki: the in-game guide to every system",
                 "description": "The player wiki inside PMD Online, a free Pokémon Mystery Dungeon fan game: dungeons, battle math, recruiting, items, co-op and the town, by the numbers."
+            },
+            "calculator": {
+                "loading": "Loading the damage calculator…",
+                "load-failed": "The damage calculator could not load. Check your connection and reload the page.",
+                "intro": "Pick two Pokémon and a move. The numbers below come from the game's own damage code, so they match what happens in a dungeon.",
+                "attacker": "Attacker",
+                "defender": "Defender",
+                "battle": "Move and battle",
+                "species": "Pokémon",
+                "level": "Level",
+                "ability": "Ability",
+                "item": "Held item",
+                "item-none": "None",
+                "stage-attack": "Attacking stat stage change",
+                "stage-defense": "Defending stat stage change",
+                "decrease": "Decrease",
+                "increase": "Increase",
+                "move": "Move",
+                "move-known": "Knows at this level",
+                "move-other": "Every other move",
+                "side": "Who attacks",
+                "side-team": "Your team attacks a foe",
+                "side-foe": "A foe attacks your team",
+                "foe": "The foe is",
+                "foe-wild": "A wild Pokémon",
+                "foe-boss": "A story boss",
+                "foe-raid": "The weekly raid boss",
+                "team-size": "Pokémon on your side",
+                "weather": "Weather",
+                "weather-clear": "Clear",
+                "critical": "Critical hit",
+                "burned": "The attacker is burned",
+                "screen": "The defender has Reflect or Light Screen",
+                "swap": "Swap sides",
+                "reset": "Back to a new player's first floor",
+                "result": "Result",
+                "steps": "Step by step",
+                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, and floor effects. A move that misses does nothing.",
+                "error": "This matchup could not be worked out. Try another move.",
+                "summary": {
+                    "matchup": "Level {{attackerLevel}} {{attacker}} ({{attackerTypes}}) uses {{move}} ({{moveType}}) on level {{defenderLevel}} {{defender}} ({{defenderTypes}}).",
+                    "damage": "{{min}} to {{max}} damage per hit",
+                    "damage-exact": "{{damage}} damage per hit",
+                    "hp": "{{defender}} has {{hp}} HP.",
+                    "hp-boss": "{{defender}} has {{hp}} HP, because a boss gets ×{{multiplier}} HP against {{team}} Pokémon.",
+                    "hits": "Hits to defeat it from full HP: {{fewest}} to {{most}}.",
+                    "hits-exact": "Hits to defeat it from full HP: {{hits}}.",
+                    "no-hits": "This move cannot defeat it."
+                },
+                "share": {
+                    "link": "Link to this matchup",
+                    "copy": "Copy link",
+                    "copied": "Link copied.",
+                    "copy-failed": "Could not copy. Copy the link next to this button instead."
+                },
+                "correction": {
+                    "invalid": "Not a number. Kept {{value}}.",
+                    "below": "The lowest is {{min}}. Set to {{value}}.",
+                    "above": "The highest is {{max}}. Set to {{value}}."
+                },
+                "step": {
+                    "strikes": "{{move}} strikes {{min}} to {{max}} times, and each strike rolls its own damage. Every number here is one strike.",
+                    "fixed": "{{move}} does fixed damage: {{damage}}. Stats, levels and the type chart do not change it.",
+                    "power": "Move power: {{move}} has {{power}}.",
+                    "stats": "Attack against defense: {{attacker}}'s {{attackStat}} is {{attack}}, and {{defender}}'s {{defenseStat}} is {{defense}}. Stat stages, abilities and a critical hit are already counted.",
+                    "level": "Level term: {{level}} × 2 ÷ 5 + 2, rounded down, is {{term}}.",
+                    "base": "Base damage: {{term}} × {{power}} × {{attack}} ÷ {{defense}} ÷ 50 + 2, rounding down after each division, is {{base}}.",
+                    "stab": "Same-type bonus: {{move}} is {{type}}, one of {{attacker}}'s types, so ×{{factor}}.",
+                    "no-stab": "No same-type bonus: {{move}} is {{type}}, and {{attacker}} is {{types}}.",
+                    "critical": "Critical hit: ×1.5.",
+                    "mainline": "The main-series damage formula multiplies the base damage by a random 85% to 100%, the same-type bonus and the main-series type factor (×{{factor}}), plus a critical hit, weather and abilities when they apply: {{min}} to {{max}}.",
+                    "middle": "This game starts from the middle of that range: {{middle}}.",
+                    "type": "Type matchup: {{type}} against {{types}} is ×{{pmd}} here and ×{{mainline}} in the main series. The game swaps one for the other: {{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}.",
+                    "mod": {
+                        "not-team": "The attacker is not on your team: ×{{factor}} (÷ 340/256) = {{value}}.",
+                        "typeless-stab": "A move with no type gets no same-type bonus: ×{{factor}} = {{value}}.",
+                        "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
+                        "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
+                        "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
+                        "weather": "{{weather}}: ×{{factor}} = {{value}}.",
+                        "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
+                        "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
+                        "attack-bonus": "A held item or vitamins add to the attacking stat: ×{{factor}} = {{value}}.",
+                        "defense-bonus": "A held item or vitamins add to the defending stat: ×{{factor}} = {{value}}.",
+                        "move-rule": "The move's own rule: ×{{factor}} = {{value}}."
+                    },
+                    "spread": "Random spread: {{base}} × 87.5% to 112.5% is {{low}} to {{high}}. Rounded down, at least 1, the 16 possible rolls run {{min}} to {{max}}, and one is picked at random.",
+                    "burn": "Burn: a physical move does ×{{factor}}, rounded down: {{min}} to {{max}}.",
+                    "tuning": {
+                        "wild": "An enemy hitting your team: ×{{factor}}, rounded, at least 1: {{min}} to {{max}}.",
+                        "ranged": "An enemy hitting your team from a distance: ×{{factor}}, and ×{{ranged}} more for a ranged move, rounded, at least 1: {{min}} to {{max}}.",
+                        "boss": "A story boss hitting your team: ×{{factor}}, rounded, at least 1: {{min}} to {{max}}.",
+                        "raid": "The raid boss hitting your team: ×{{factor}}, rounded, at least 1: {{min}} to {{max}}."
+                    },
+                    "reflect": "Reflect on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
+                    "light-screen": "Light Screen on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
+                    "flat": "Nothing after that changes a fixed-damage move: it does {{min}}.",
+                    "none": {
+                        "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
+                        "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",
+                        "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing."
+                    }
+                },
+                "type": {
+                    "normal": "Normal",
+                    "fire": "Fire",
+                    "water": "Water",
+                    "electric": "Electric",
+                    "grass": "Grass",
+                    "ice": "Ice",
+                    "fighting": "Fighting",
+                    "poison": "Poison",
+                    "ground": "Ground",
+                    "flying": "Flying",
+                    "psychic": "Psychic",
+                    "bug": "Bug",
+                    "rock": "Rock",
+                    "ghost": "Ghost",
+                    "dragon": "Dragon",
+                    "dark": "Dark",
+                    "steel": "Steel",
+                    "fairy": "Fairy",
+                    "stellar": "Stellar",
+                    "unknown": "???"
+                }
             }
         },
         "restaurant": {
@@ -16702,6 +16844,7 @@
                 "pitfall": "{{name}} fell through a hole in the floor!",
                 "alarm": "The trap let out a piercing alarm!",
                 "nothing-appeared": "…but nothing appeared.",
+                "spent": "The {{trap}} is spent. It crumbled away.",
                 "scrambled-out": "{{name}} scrambled back out of the hole!",
                 "grudge": "A grudge settled over the floor!",
                 "grudge-drained": "{{name}}'s grudge drained {{killer}}'s {{move}} of all its PP!"

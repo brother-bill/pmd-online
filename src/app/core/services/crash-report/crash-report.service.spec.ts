@@ -2,11 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { CRASH_REPORTING_OPTIONS, CrashReportService as SharedCrashReportService } from '@singularity/ngx-utils';
 import { environment } from '../../../../environments/environment';
-import { CrashReportService, SENTRY_SDK_LOADER, type SentrySdk } from './crash-report.service';
+import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type SentrySdk } from './crash-report.service';
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
-import { SAVE_CLOSED_REPORT } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService } from '../database/save-database-closed';
+import { SaveDatabaseDeletedService } from '../database/save-database-deleted';
 import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { AppUpdateService } from '../app-update/app-update.service';
 import { FOREIGN_SUMMARY_WHERE } from './foreign-reports';
@@ -179,6 +180,33 @@ describe('CrashReportService (pmd-online)', () => {
         expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap + 1);
     });
 
+    it('a paired or link-drop breadcrumb keeps only allow-listed enum facts (PMD-ONLINE-H, PMD-ONLINE-K)', async () => {
+        configure();
+        const sentry = fakeSdk();
+        const reports = withLoader(() => Promise.resolve(sentry));
+        reports.connectivityBreadcrumb({
+            event: 'paired',
+            attempt: 3,
+            facts: {
+                ttfp: '1-3s', route: 'direct-nat', local_types: 'host,srflx',
+                // Not on the list, or not an enum: dropped.
+                roomId: 'party-SHARE7', peer: 'aliceAAAAAAAAAAAAAAA', turn: 'turns://turn.example:3478',
+                intent: 'a free text value with spaces',
+            },
+        });
+        reports.connectivityBreadcrumb({ event: 'link-drop', attempt: 3, facts: { cause: 'graceful', recovered: 'no', peers: '1' } });
+        // A breadcrumb rides on the next report; it never opens one.
+        expect(sentry.captureMessage).not.toHaveBeenCalled();
+        reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+        await flush();
+        expect(sentry.addBreadcrumb.mock.calls.map(([crumb]) => crumb)).toEqual([
+            { category: 'connectivity', message: 'paired', timestamp: expect.any(Number),
+                data: { ttfp: '1-3s', route: 'direct-nat', local_types: 'host,srflx', attempt: 3 } },
+            { category: 'connectivity', message: 'link-drop', timestamp: expect.any(Number),
+                data: { cause: 'graceful', recovered: 'no', peers: '1', attempt: 3 } },
+        ]);
+    });
+
     it('stops sending after the game\'s session bound, and still logs what it holds back', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const reports = withLoader(deferredLoader().load);
@@ -210,6 +238,106 @@ describe('CrashReportService (pmd-online)', () => {
         expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, {
             via: 'write',
             at: 'dungeon/quicksave',
+            build: 'dev',
+            visibility: 'visible',
+        });
+    });
+
+    /** What Chrome rejects with when the player clears the site's data (PMD-ONLINE-14). */
+    function deletedByUser(): Error {
+        return Object.assign(new Error('Database deleted by request of the user'), { name: 'UnknownError' });
+    }
+
+    /** Dexie's wrapper over a request of a transaction the deletion aborted (e2e, 2026-12-02). */
+    function abortedRequest(): Error {
+        const inner = Object.assign(new Error('The transaction was aborted, so the request cannot be fulfilled.'), { name: 'AbortError' });
+        return Object.assign(new Error(inner.message), { name: 'AbortError', inner });
+    }
+
+    it('the save deleted while it opens: the raw IndexedDB errors are not sent, the open reports it (PMD-ONLINE-14)', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const deleted = TestBed.inject(SaveDatabaseDeletedService);
+        const exception = vi.spyOn(reports, 'captureException');
+        const degradation = vi.spyOn(reports, 'captureDegradation');
+        deleted.beginOpen();
+
+        reports.captureUnhandled(deletedByUser());
+        expect(deleted.deletion()).toEqual({ via: 'error', detail: { change: 'delete' } });
+        // Once a deletion is known, every IndexedDB error of the open is its noise.
+        reports.captureUnhandled(abortedRequest());
+        reports.reportRejection('save/profile')(abortedRequest());
+        deleted.endOpen('failed');
+        reports.captureUnhandled(abortedRequest());
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(degradation).not.toHaveBeenCalled();
+        expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
+        expect(warn).toHaveBeenCalledWith(
+            '[crash-report] (save deleted while opening, not reported: the open reports it)',
+            { where: 'unhandled' },
+            expect.anything(),
+        );
+
+        // Anything else is still a fault.
+        reports.captureUnhandled(new TypeError('x is undefined'));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
+    it('once the save is closed, the IndexedDB errors its close leaves are not sent either (a clear after the open)', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const deleted = TestBed.inject(SaveDatabaseDeletedService);
+        deleted.beginOpen();
+        deleted.endOpen('open');
+        const exception = vi.spyOn(reports, 'captureException');
+        const degradation = vi.spyOn(reports, 'captureDegradation');
+
+        // What a site-data clear leaves when the open had already finished:
+        // Dexie hears the close first, then the aborted requests reject.
+        reports.reportSaveClosed('close', { collection: 'quizAnswers' });
+        reports.captureUnhandled(abortedRequest());
+        reports.reportRejection('save/profile')(abortedRequest());
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(degradation).toHaveBeenCalledOnce();
+        expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, expect.objectContaining({ via: 'close' }));
+        // Anything else is still a fault.
+        reports.captureUnhandled(new TypeError('x is undefined'));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
+    it('an IndexedDB error with no deletion known is still sent', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        TestBed.inject(SaveDatabaseDeletedService).beginOpen();
+        const exception = vi.spyOn(reports, 'captureException');
+        reports.captureUnhandled(abortedRequest());
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
+    it('the save deleted under an OPEN save is the closed save: one degradation, every write refused (#3123)', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const deleted = TestBed.inject(SaveDatabaseDeletedService);
+        deleted.beginOpen();
+        deleted.endOpen('open');
+        const exception = vi.spyOn(reports, 'captureException');
+        const degradation = vi.spyOn(reports, 'captureDegradation');
+
+        reports.reportRejection('save/roster')(deletedByUser());
+        reports.captureUnhandled(deletedByUser());
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(true);
+        expect(degradation).toHaveBeenCalledOnce();
+        expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, {
+            via: 'write',
+            at: 'save/roster',
+            change: 'delete',
             build: 'dev',
             visibility: 'visible',
         });
@@ -330,5 +458,39 @@ describe('CrashReportService (pmd-online)', () => {
                 fingerprint: [FOREIGN_SUMMARY_WHERE],
             });
         });
+    });
+
+    it('a worker the update service took away is one warning with the worker\'s own words (2026-12-02)', () => {
+        const reports = withLoader(deferredLoader().load);
+        const message = vi.spyOn(reports, 'captureMessage');
+        const error = `Hash mismatch (cacheBustedFetchFromNetwork): https://pmd-online.com/${'chunk-'.repeat(50)}.js`;
+        // The update service reaches this instance through the hook it registered at construction.
+        const appUpdate = TestBed.inject(AppUpdateService) as unknown as { report(failure: object): void };
+        appUpdate.report({
+            event: 'VERSION_INSTALLATION_FAILED',
+            error,
+            build: '2026.12.02+75433af',
+            browser: 'Firefox 133',
+            quota: 'ok',
+            usageBytes: 3 * 2 ** 20,
+            quotaBytes: 2 ** 30,
+            controlledAtBoot: false,
+            controlledNow: true,
+        });
+        expect(message).toHaveBeenCalledOnce();
+        const [text, context] = message.mock.calls[0];
+        expect(text).toBe(WORKER_FAILURE_REPORT.message);
+        expect(context.level).toBe('warning');
+        expect(context.tags).toMatchObject({
+            where: 'app-update',
+            event: 'VERSION_INSTALLATION_FAILED',
+            build: '2026.12.02+75433af',
+            browser: 'Firefox 133',
+            quota: 'ok',
+            controlled_at_boot: 'false',
+            controlled_now: 'true',
+        });
+        expect(context.tags['error']).toHaveLength(200);
+        expect(context.extra).toEqual({ error, usageMiB: 3, quotaMiB: 1024 });
     });
 });

@@ -821,7 +821,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 14,
+    version: 15,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -892,6 +892,13 @@ export const pmdRunStateSchema = {
             items: {
                 type: 'string',
             },
+        },
+        /** "x,y" → times sprung, for the CURRENT floor's traps with a use
+         *  limit (v15: the Summon Trap). Resume rebuilds the floor from its
+         *  seed, so a spent trap must not come back armed. */
+        trapUses: {
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 1, maximum: 99 },
         },
         /** Money found DURING the run (v3) — run-locked like items: parked
          *  money can't be Persian-Bank-deposited to dodge the collapse. */

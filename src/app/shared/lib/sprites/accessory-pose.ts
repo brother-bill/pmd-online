@@ -18,6 +18,13 @@ export interface AccessoryPlacement {
     rotation: number;
     layer: 'front' | 'behind';
     hidden: boolean;
+    /**
+     * Drawn only on a body whose seat for this facing was measured
+     * (`CosmeticBodyFit`), hidden elsewhere. Glasses behind the head facing
+     * away need the head's real eye line: the default seat, read off a dot
+     * that is mid-skull from behind, would hold them in the air over it.
+     */
+    seatedOnly?: boolean;
 }
 
 export interface AccessoryFrameRule {
@@ -103,10 +110,88 @@ export interface AccessoryPose extends SnapPoint {
     layer: 'front' | 'behind';
 }
 
+/** The dot each slot rides: a hat and a face piece the head, a neck piece the body. */
+export const SLOT_ANCHOR: Readonly<Record<AccessorySlot, AccessoryAnchor>> = { hat: 'head', face: 'head', neck: 'body' };
+
+/** Eight facings from the right-hand side's x (left mirrored, straight on and away 0) and one y. */
+function mirroredSeats(y: number, right: Partial<Record<'down-right' | 'right' | 'up-right', number>>): Readonly<Record<Direction8, SnapPoint>> {
+    const at = (x: number) => ({ x, y });
+    // `0 - x`, not `-x`: a seat of 0 mirrors to 0, never -0.
+    const mirror = (x: number | undefined) => at(0 - (x ?? 0));
+    return {
+        down: at(0), up: at(0),
+        'down-right': at(right['down-right'] ?? 0), 'down-left': mirror(right['down-right']),
+        right: at(right.right ?? 0), left: mirror(right.right),
+        'up-right': at(right['up-right'] ?? 0), 'up-left': mirror(right['up-right']),
+    };
+}
+
+/**
+ * Where a slot's piece sits from its dot when the body has no measured seat:
+ * the café's seats (doc 45 §16.7), tuned once on the six town regulars' Idle
+ * frames, where the head dot is the mouth. A hat's brim 7px above it and back
+ * off the snout in profile; glasses 3px above it, further back; a neck piece
+ * on the body dot, swung toward the facing in profile.
+ *
+ * The catalogue writes every offset against these, so a piece's offset minus
+ * its slot's seat is what that piece adds of its own (the beret one row
+ * lower, the halo three higher, the monocle on one eye), and
+ * `resolveAccessoryPose` adds that to a body's measured seat instead.
+ */
+export const DEFAULT_SLOT_SEATS: Readonly<Record<AccessorySlot, Readonly<Record<Direction8, SnapPoint>>>> = {
+    hat: mirroredSeats(-7, { 'down-right': -1, right: -2 }),
+    face: mirroredSeats(-3, { 'down-right': -2, right: -4 }),
+    neck: mirroredSeats(0, { right: 3 }),
+};
+
+/**
+ * One body's measured seats (`cosmetic-fit.generated.ts`, written by
+ * `pnpm run audit:cosmetics -- --write`): per slot, per sheet row (down
+ * first, clockwise), where that slot's piece sits relative to its dot. Null
+ * where nothing could be read; that facing keeps `DEFAULT_SLOT_SEATS`.
+ */
+export type CosmeticSeatRow = readonly (SnapPoint | null)[];
+export type CosmeticBodyFit = Readonly<Partial<Record<AccessorySlot, CosmeticSeatRow>>>;
+
+/**
+ * The offset from the dot a piece is drawn at in one facing: its own offset,
+ * moved from the slot's default seat onto the body's measured one when there
+ * is one. With no fit (a body not measured, a facing with nothing read) it is
+ * exactly the catalogue's offset, so an unmeasured body sits where it always
+ * did.
+ */
+export function seatedOffset(
+    definition: AccessoryDefinition,
+    direction: Direction8,
+    directionIndex: number,
+    offset: SnapPoint,
+    fit: CosmeticBodyFit | undefined,
+): SnapPoint {
+    const seat = measuredSeat(definition, directionIndex, fit);
+    if (!seat) return offset;
+    const base = DEFAULT_SLOT_SEATS[definition.slot][direction];
+    return { x: offset.x - base.x + seat.x, y: offset.y - base.y + seat.y };
+}
+
+/** The body's measured seat for a piece's slot in one facing, or null (the default seat applies). */
+export function measuredSeat(definition: AccessoryDefinition, directionIndex: number, fit: CosmeticBodyFit | undefined): SnapPoint | null {
+    if (definition.anchor !== SLOT_ANCHOR[definition.slot]) return null;
+    return fit?.[definition.slot]?.[directionIndex] ?? null;
+}
+
+/**
+ * THE placement: where a worn piece's pivot lands on one displayed frame, in
+ * untrimmed frame pixels, and on which side of the body it draws. Every
+ * Phaser body that wears anything (the dungeon's, the town's, a party
+ * ghost, the café's crowd, the club, the preview) reaches it through
+ * `PokemonAccessoryRig`. The anchor is the frame's own dot, so a piece
+ * follows the head frame by frame; `fit` moves the seat per facing.
+ */
 export function resolveAccessoryPose(
     definition: AccessoryDefinition,
     frame: AccessoryFrame,
     offsets: OffsetData | undefined,
+    fit?: CosmeticBodyFit,
 ): AccessoryPose | null {
     const placement = { ...definition.placement, ...definition.directions?.[frame.direction] };
     for (const rule of definition.frameRules ?? []) {
@@ -117,15 +202,17 @@ export function resolveAccessoryPose(
         }
     }
     if (placement.hidden) return null;
+    if (placement.seatedOnly && !measuredSeat(definition, frame.directionIndex, fit)) return null;
     // Select by explicit row id, not array position: sparse direction sheets are legal.
     const point = anchorPoint(
         offsets?.find(row => row.direction === frame.directionIndex)?.frames[frame.index],
         definition.anchor,
     );
     if (!point) return null; // Never leave yesterday's hat floating at an old anchor.
+    const offset = seatedOffset(definition, frame.direction, frame.directionIndex, placement.offset, fit);
     return {
-        x: point.x + placement.offset.x,
-        y: point.y + placement.offset.y,
+        x: point.x + offset.x,
+        y: point.y + offset.y,
         rotation: placement.rotation * Math.PI / 180,
         layer: placement.layer,
     };

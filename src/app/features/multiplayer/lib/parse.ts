@@ -188,6 +188,12 @@ const MAX_HITS = 32;
 export const MAX_PEERS_IN_SNAPSHOT = 16;
 /** Claimed tiles / dead enemies / reinforcements accumulated over a floor. */
 const MAX_TILE_KEYS = 2048;
+/**
+ * Ceiling on one trap's recorded use count in a snapshot. Room to spare
+ * over `BALANCE.trapSummonUses` (2 today): the count stops at the limit,
+ * so this only bounds what a hostile snapshot can claim.
+ */
+const MAX_TRAP_USES = 99;
 const MAX_ENEMY_IDS = 512;
 /**
  * Missions in one `runStart` (doc 50 §7a.7). Every board — daily, story,
@@ -1952,8 +1958,14 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
             if (ledgerTileKey(key) === null || !isRecord(entry)) return null;
             const type = trapType(entry['trapType']);
             const gone = optional(entry['gone'], flag);
-            if (!type || bad(gone)) return null;
-            return { trapType: type, gone: gone ?? undefined };
+            // Times sprung, for a trap with a use limit (the Summon Trap).
+            const uses = optional(entry['uses'], value => int(value, 1, MAX_TRAP_USES));
+            if (!type || bad(gone) || bad(uses)) return null;
+            return {
+                trapType: type,
+                gone: gone ?? undefined,
+                ...(uses !== undefined ? { uses } : {}),
+            };
         }),
     );
     const trapReports = optional(raw['trapReports'], v =>

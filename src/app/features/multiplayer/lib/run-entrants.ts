@@ -89,3 +89,8 @@ export function bossHpMultiplier(options: {
         ? BALANCE.raidBossHpMultiplier + BALANCE.raidBossHpPerExtraMember * options.extraMembers
         : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * options.extraMembers;
 }
+
+/** A boss body's max HP under that multiplier (boss-floor.ts builds every boss with it). */
+export function scaledBossMaxHp(maxHp: number, hpScale: number): number {
+    return Math.round(maxHp * hpScale);
+}

@@ -48,10 +48,23 @@ describe('pmdRunStateSchema', () => {
     });
 
     it('records a parked run’s café meal at v14 without requiring it on legacy runs (doc 75 §4.3)', () => {
-        expect(pmdRunStateSchema.version).toBe(14);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(14);
         expect(pmdRunStateSchema.properties.cafeMeal.required).toEqual(['dish', 'floorsLeft']);
         expect(pmdRunStateSchema.properties.cafeMeal.additionalProperties).toBe(false);
         expect(pmdRunStateSchema.required).not.toContain('cafeMeal');
+    });
+
+    it('records the parked floor’s spent trap uses at v15 without requiring them on legacy runs', () => {
+        // The Summon Trap is spent after `BALANCE.trapSummonUses` springs
+        // (owner 2026-12-02). A resumed floor is rebuilt from its seed, so
+        // the count has to be in the row, or the trap comes back armed. A
+        // run parked before v15 has no count, which reads as none sprung.
+        expect(pmdRunStateSchema.version).toBe(15);
+        expect(pmdRunStateSchema.properties.trapUses).toEqual({
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 1, maximum: 99 },
+        });
+        expect(pmdRunStateSchema.required).not.toContain('trapUses');
     });
 });
 

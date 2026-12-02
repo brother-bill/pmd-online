@@ -39,7 +39,7 @@ import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
-import { FANFARE_SOURCES } from '../../../shared/config/sfx-sources.config';
+import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
@@ -71,7 +71,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import type { Direction8 } from '../../../shared/types/grid';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
-import { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.service';
+import { DungeonLoaderService, TILESET_STAND_IN } from '../lib/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
@@ -1340,12 +1340,9 @@ export class DungeonScene extends BaseScene {
 
         // Dungeon-only fanfares. The UI blips (textSpeak/menu*) used to be
         // re-loaded here too, which made them audible ONLY in the dungeon —
-        // they now come from the preloader's game-global queueUiSfx(). Each
-        // is an Ogg then its MP3 twin, and Phaser fetches the first the
-        // device plays (`FANFARE_SOURCES`, PMD-ONLINE-11).
-        const fanfareUrl = (path: string) => this.assetService.getAssetUrl(path);
-        this.load.audio('fanfareItem', FANFARE_SOURCES.item.map(fanfareUrl));
-        this.load.audio('fanfareFloor', FANFARE_SOURCES.newArea.map(fanfareUrl));
+        // they now come from the preloader's game-global queueUiSfx().
+        this.load.audio('fanfareItem', this.assetService.getAssetUrl(FANFARE_PATHS.item));
+        this.load.audio('fanfareFloor', this.assetService.getAssetUrl(FANFARE_PATHS.newArea));
 
         // 3) finally queue + START tileset load (this starts the single loader pass)
         await this.dungeonLoader.load(this, this.currentMapName);
@@ -1355,7 +1352,8 @@ export class DungeonScene extends BaseScene {
      * A story run's own tileset may not be on the CDN yet: it wears the one
      * it names as its stand-in (`StoryRunDef.fallbackTileset`) rather than
      * fail the build. Any other run wears `own` without a request, and one
-     * whose tileset is missing fails loudly at the build as before.
+     * whose tileset will not load gets a stand-in at the build
+     * (`tilesetStandIns`), said once there.
      *
      * Wearing the stand-in is said once a session (R73): the player sees
      * another dungeon's walls, and nothing told anyone the art was missing.
@@ -1372,6 +1370,35 @@ export class DungeonScene extends BaseScene {
             { 'run.id': runId ?? '', 'tileset.missing': own, 'tileset.standIn': fallback },
         );
         return fallback;
+    }
+
+    /**
+     * Who wears a floor whose own tileset will not load, in order: the story
+     * run's named stand-in, a tileset already in the texture cache (at a
+     * floor change, the floor being left: no request at all), then
+     * `TILESET_STAND_IN`. `loadOrStandIn` skips the one that failed.
+     */
+    private tilesetStandIns(): string[] {
+        const storyFallback = storyRun(this.run.dungeon()?.id)?.fallbackTileset;
+        return [
+            ...(storyFallback ? [storyFallback] : []),
+            ...this.dungeonLoader.loadedNames(),
+            TILESET_STAND_IN,
+        ];
+    }
+
+    /**
+     * A floor built on a stand-in is said once a session per pair, as
+     * `chooseVisitTileset`'s is: `captureDegradation` dedupes on the message,
+     * which names the tileset that failed and the one worn instead.
+     */
+    private reportTilesetStandIn(missing: string, standIn: string): void {
+        const runId = this.run.dungeon()?.id ?? '';
+        this.crashReports.captureDegradation(
+            'dungeon/tileset-stand-in',
+            `Tileset ${missing} did not load; the floor was built on ${standIn}`,
+            { 'run.id': runId, 'tileset.missing': missing, 'tileset.standIn': standIn },
+        );
     }
 
     override onInit() {
@@ -2978,6 +3005,13 @@ export class DungeonScene extends BaseScene {
                     this.dungeonState.markLooted(resume.lootedTiles);
                     this.itemManager?.clear();
                     this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+                }
+                // …and it laid every trap again with all its uses. A Summon
+                // Trap this run already spent stays spent, and one sprung
+                // once comes back seen, with one use left.
+                if (resume.trapUses) {
+                    this.dungeonState.restoreTrapUses(resume.trapUses);
+                    this.drawVisibleTraps();
                 }
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.resumed', {
                     floor: resume.floor,
@@ -5153,6 +5187,15 @@ export class DungeonScene extends BaseScene {
             );
         });
 
+        // A Summon Trap sprang for the last time (`BALANCE.trapSummonUses`):
+        // it is off the tile state already, so the sprite goes too. Nothing
+        // is reported from here: the spring that spent it went out as an
+        // ordinary `sprung` report, and the shared ledger counts it to the
+        // same limit for everyone else (`applyReplicatedTrap`).
+        this.onBus(AppEvents.TRAP_SPENT, data => {
+            this.objectManager?.removeObject(data.x, data.y);
+        });
+
         // Floor items an ally's Pickup took, or the Pokémon trap ate:
         // re-render, and in a party claim the tiles so the stack vanishes
         // for everyone (doc 10 §2). Only a pickup sounds like one, here and
@@ -6702,9 +6745,16 @@ export class DungeonScene extends BaseScene {
         this.storyGuestScenePending = false;
         this.clearTutorialCoach();
         const tutorial = this.run.isTutorial?.() && floorNumber === 1;
-        // Ensure tileset is loaded
-        const loaded = await this.dungeonLoader.load(this, mapName);
-        if (!loaded) throw new Error(`Tileset not found: ${mapName}`);
+        // Ensure tileset is loaded. One that will not (a 404, a failed or
+        // timed-out request) is worn by a stand-in, so the floor still
+        // builds (iPhone audit F5); only when nothing loads at all is there
+        // no floor to build.
+        const tileset = await this.dungeonLoader.loadOrStandIn(this, mapName, this.tilesetStandIns());
+        if (!tileset) throw new Error(`Tileset not found: ${mapName}, and no stand-in loaded`);
+        if (tileset.standInFor) {
+            this.reportTilesetStandIn(tileset.standInFor, tileset.mapName);
+            mapName = tileset.mapName;
+        }
 
         // A dojo bout replaces PIGO generation outright — one symmetric mat,
         // no stairs, no items, no monster house (dojo-arena-builder).
@@ -7281,9 +7331,14 @@ export class DungeonScene extends BaseScene {
      */
     private applyReplicatedTrap(trap: ReplicatedTrap): void {
         const { x, y } = trap.at;
-        if (trap.outcome === 'smashed') {
+        if (trap.outcome === 'smashed' || trap.ledger?.gone) {
             // Gone for good — off the tile state, not merely off the screen,
-            // or we would still spring a trap that no longer exists.
+            // or we would still spring a trap that no longer exists. Smashed,
+            // or SPENT: this spring was a Summon Trap's last, by the floor's
+            // own count (`FloorTrapState.uses`). The count is taken first, so
+            // a trap a TEAMMATE spent is in our quicksave as spent too
+            // (`getTrapUses`) and does not come back armed on a resume.
+            this.recordSpentTrap(x, y, trap.ledger?.uses);
             this.dungeonState.clearTrap(x, y);
             this.objectManager?.removeObject(x, y);
         } else {
@@ -7292,6 +7347,7 @@ export class DungeonScene extends BaseScene {
             // the tile (authority bucket 1). `revealTrap` returns null when
             // this client has no trap there at all — nothing to draw then.
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
+            this.adoptTrapUses(x, y, trap.ledger?.uses);
         }
         if (!trap.targetEnemyId) return;
         const status = trap.status ?? [];
@@ -7307,17 +7363,48 @@ export class DungeonScene extends BaseScene {
      * only carries what the party has walked onto since.
      */
     private reconcileFloorTraps(
-        ledger: { at: GridPosition; trap: { trapType: string; gone?: boolean } }[],
+        ledger: { at: GridPosition; trap: { trapType: string; gone?: boolean; uses?: number } }[],
     ): void {
         for (const entry of ledger) {
             const { x, y } = entry.at;
             if (entry.trap.gone) {
+                this.recordSpentTrap(x, y, entry.trap.uses);
                 this.dungeonState.clearTrap(x, y);
                 this.objectManager?.removeObject(x, y);
                 continue;
             }
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, entry.trap.trapType);
+            this.adoptTrapUses(x, y, entry.trap.uses);
         }
+    }
+
+    /**
+     * Take the floor's count of a trap's uses (the Summon Trap,
+     * `BALANCE.trapSummonUses`) over our own, when it is the higher one.
+     *
+     * Our own springs are counted by our own engine as they happen, and a
+     * teammate's reach us here. A count that has reached the limit by the
+     * floor's reckoning spends the trap on this client as well, which is the
+     * case of two players each springing it once before either heard of the
+     * other's.
+     */
+    private adoptTrapUses(x: number, y: number, uses: number | undefined): void {
+        if (!uses) return;
+        if (this.dungeonState.syncTrapUses(x, y, uses)?.spent) {
+            this.objectManager?.removeObject(x, y);
+        }
+    }
+
+    /**
+     * Before a trap the floor calls gone is cleared from our tile: keep its
+     * use count, when it has one. `clearTrap` alone forgets it, and the
+     * quicksave reads the count off the tile state (`getTrapUses`), so a
+     * Summon Trap a teammate spent would have been armed again on a floor
+     * resumed from our own save. A smashed trap carries no count and is
+     * left to `clearTrap`.
+     */
+    private recordSpentTrap(x: number, y: number, uses: number | undefined): void {
+        if (uses) this.dungeonState.syncTrapUses(x, y, uses);
     }
 
     /**
@@ -10085,6 +10172,9 @@ export class DungeonScene extends BaseScene {
             // Resume rebuilds this floor from the seed — without the looted
             // ledger, every park/resume respawned the items already taken
             lootedTiles: this.dungeonState.getLootedTiles(),
+            // …and every trap with all its uses: a Summon Trap spent before
+            // the park would be armed again after it
+            trapUses: this.dungeonState.getTrapUses(),
             // Mid-run money stays run-locked while parked (no bank runs)
             money: this.dungeonTurnStore.runMoney(),
             ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),
