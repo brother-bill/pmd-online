@@ -557,13 +557,13 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(end).toHaveBeenCalledOnce();
     });
 
-    it('polls the child approach once and holds input until the room resolves', async () => {
+    it('starts the child scene once from the spawn tile and holds input until the room resolves', async () => {
         const { scene } = fixture();
         await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
         const layout = buildMemoryRoom(42);
         let finish!: () => void;
         const update = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
-        Object.assign(scene, { tutorialMemoryRoom: { update }, player: { currentGridPosition: layout.approachAt } });
+        Object.assign(scene, { tutorialMemoryRoom: { update }, player: { currentGridPosition: layout.spawn } });
         const presenting = call(scene, 'pollTutorialMemoryRoom');
         expect(call(scene, 'isDungeonInputCaptured')).toBe(true);
         await call(scene, 'pollTutorialMemoryRoom');
