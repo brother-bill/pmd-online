@@ -502,8 +502,12 @@ export class PreloaderScene extends Scene {
         if (this.video.isReady()) {
             const state = await this.playOrAsk(() => this.video.play());
             if (state === 'playing') return this.enter(true);
-            // 'failed' — a broken or absent file. A gesture cannot fix that,
-            // so fall through to the title screen's own music.
+            // 'failed' — a broken or absent file, or a play() that never
+            // started (`playStartCapMs`). A gesture cannot fix either, so fall
+            // through to the title screen's own music. The film comes down
+            // first: a stalled play() that started late would otherwise sing
+            // the intro song over the title from a layer nobody can see.
+            this.video.teardown();
             console.info('[Boot] intro video unplayable — going straight to the title');
         }
 
@@ -533,6 +537,10 @@ export class PreloaderScene extends Scene {
             unlock: () => this.audioGraph.unlock(),
             attempt,
             showPrompt: retry => this.askForGesture(retry),
+            // A stalled stream must not hold the loading screen: past this
+            // the gate goes on without the sound (iPhone audit F6). A late
+            // title loop is harmless, the title scene asks for it anyway.
+            limitMs: BALANCE.titleSequence.playStartCapMs,
         });
         this.clearGesturePrompt();
         return state;

@@ -11,7 +11,8 @@ import { CAMP_3D_MIST } from '../../config/camp-3d-atmosphere.config';
  * (`CAMP_3D.post`), with the camp's height mist as its pass after the
  * scene's. This file is its own lazy chunk (`Camp3dScene.loadPost`), asked
  * for only when a setting first wants AO or bloom, so Low never downloads
- * it; with both off the scene renders straight to the canvas instead.
+ * it; with both off the scene renders straight to the canvas instead, and
+ * so it does on a GPU without half-float targets (the chain answers `null`).
  *
  * What the AO pass's normal pass must not see is the camp's list
  * (`Camp3dScene.hiddenFromAo`): cut-out cards, billboards, the sky and the
@@ -90,7 +91,7 @@ export async function createCampPost(
     mist: CampMist,
     /** The camp's water level: the mist's floor. */
     floorY: number,
-): Promise<CampPost> {
+): Promise<CampPost | null> {
     return createStagePost(renderer, scene, camera, {
         numbers: CAMP_3D.post,
         hiddenFromAo,

@@ -1201,7 +1201,10 @@ export class Home3dScene {
     /**
      * Load the post chain once (`options.loadPost`), the first time a setting
      * asks for it, and build it at the room's numbers. Until it lands, or if
-     * it never does, the room draws straight.
+     * it never does, the room draws straight. On a GPU that cannot draw into
+     * the chain's half-float target the chain is `null` (iOS audit A4), and
+     * `postLoading` stays held: the room draws straight for good, asking
+     * nothing again.
      */
     private ensurePost(): void {
         const load = this.options.loadPost;
@@ -1213,13 +1216,13 @@ export class Home3dScene {
             afterOutput: () => this.afterOutput(),
         })).then(
             post => {
-                this.postLoading = false;
+                this.postLoading = !post;
                 if (this.disposed) {
-                    post.dispose();
+                    post?.dispose();
                     return;
                 }
                 this.post = post;
-                post.setEffects(this.graphics);
+                post?.setEffects(this.graphics);
                 this.sizePost();
             },
             () => {

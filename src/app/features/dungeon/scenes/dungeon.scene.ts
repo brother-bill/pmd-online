@@ -415,6 +415,12 @@ import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../services/resc
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
+import {
+    RescueOfferDialogComponent,
+    type RescueOfferData,
+    type RescueOfferResult,
+} from '../ui/dialog/rescue-offer-dialog/rescue-offer-dialog.component';
+import { RescueOfferEscrowService, takeOneFromBag } from '../../../core/services/save/rescue-offer-escrow.service';
 import type { RescueCodeDialogData } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import { TestApiHooks } from '../../dev-tools/services/test-api-hooks.service';
 import { firstValueFrom } from 'rxjs';
@@ -603,6 +609,7 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
+    private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
     /**
@@ -6526,8 +6533,7 @@ export class DungeonScene extends BaseScene {
         const pos = this.player?.currentGridPosition;
         if (!room || !layout || !controller || controller.signal.aborted || !pos ||
             !this.run.isActive() || this.tutorialSpeaking || this.isDungeonInputCaptured() ||
-            this.dungeonTurnStore.phase() !== 'player' ||
-            pos.x !== layout.approachAt.x || pos.y !== layout.approachAt.y) return;
+            this.dungeonTurnStore.phase() !== 'player') return;
         this.tutorialSpeaking = true;
         this.cutsceneActive = true;
         try {
@@ -10137,19 +10143,24 @@ export class DungeonScene extends BaseScene {
     private async maybePostRescue(def: DungeonDef): Promise<boolean> {
         const online = this.auth.isSignedIn();
         const floor = this.dungeonTurnStore.floorNumber();
+        const say = (key: string, params?: Record<string, string>) => String(this.trans.instant(key, params));
+        // Signed out, the body says why the SOS will be a code and not a
+        // board post, at the one moment it matters (owner 2026-12-02).
         const wantsRescue = await this.dialogService.confirm({
-            title: 'Send an SOS?',
-            body:
-                `Your team collapsed on B${floor}F of ${dungeonName(this.nameText, def)}. ` +
-                (online
-                    ? 'Post a rescue job so another player can save you? '
-                    : 'Send out a rescue code so a friend can come and get you? ') +
-                'Abandoning applies the normal collapse penalty.',
-            confirmLabel: online ? 'Post SOS' : 'Get a rescue code',
-            cancelLabel: 'Abandon run',
+            title: say('story.rescue.sos.title'),
+            body: say(online ? 'story.rescue.sos.body-board' : 'story.rescue.sos.body-guest', {
+                floor: String(floor),
+                dungeon: dungeonName(this.nameText, def),
+            }),
+            confirmLabel: say(online ? 'story.rescue.sos.post' : 'story.rescue.sos.code'),
+            cancelLabel: say('story.rescue.sos.abandon'),
         });
         if (!wantsRescue) return false;
 
+        // The thank-you offer (owner 2026-12-02): board SOSes only, since a
+        // code has no server to carry an item to a rescuer. Nothing moves
+        // until the board has taken the post.
+        const offer = online ? await this.pickRescueOffer() : null;
         const posted = online
             ? await this.rescue.post({
                   dungeonId: def.id,
@@ -10158,6 +10169,7 @@ export class DungeonScene extends BaseScene {
                   seed: String(this.run.runSeed() >>> 0),
                   teamName: (await this.saveService.getProfile()).teamName,
                   leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
+                  ...(offer ? { rewardItemId: offer.itemId } : {}),
               })
             : null;
         if (posted?.kind !== 'posted') {
@@ -10169,6 +10181,10 @@ export class DungeonScene extends BaseScene {
 
         const inventory = this.dungeonTurnStore.inventory()
             .map(i => ({ itemKey: i.itemKey, count: i.count }));
+        // A bag offer is set aside IN the freeze: the copy leaves the bag and
+        // becomes the escrow in the one write. A storage offer crosses two
+        // documents, so the escrow service moves it after (with receipts).
+        const fromBag = offer?.from === 'bag' ? takeOneFromBag(inventory, offer.itemId) : null;
 
         // Freeze the run: loot intact, no penalty, continue offered on rescue
         await this.db.saveRunState({
@@ -10176,7 +10192,7 @@ export class DungeonScene extends BaseScene {
             runSeed: this.run.runSeed(),
             floorNumber: floor,
             belly: this.dungeonTurnStore.belly(),
-            inventory,
+            inventory: fromBag ?? inventory,
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
@@ -10190,9 +10206,37 @@ export class DungeonScene extends BaseScene {
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
             status: 'awaiting-rescue',
             rescueJobId: job.id,
-            rescueRewardItem: null,
+            rescueRewardItem: fromBag && offer ? offer.itemId : null,
         });
+        if (offer && !fromBag) {
+            const account = this.auth.accountVersion;
+            const frozen = await this.db.getRunState(def.id);
+            const escrowed = frozen
+                ? await this.rescueOffers.setOffer(frozen, offer, () => this.auth.accountVersion === account)
+                : 'no-sos';
+            if (escrowed !== 'offered') this.dungeonTurnStore.addMessage('dungeon.log.rescue.offer-failed');
+        }
+        if (offer) {
+            this.dungeonTurnStore.addMessage('dungeon.log.rescue.offered', { item: getItemDef(offer.itemId)?.name ?? offer.itemId });
+        }
         return true;
+    }
+
+    /**
+     * "Offer a thank-you?" before a board SOS goes up: one item from the
+     * carried bag or from storage, or none. Skipped when there is nothing a
+     * rescue can carry.
+     */
+    private async pickRescueOffer(): Promise<RescueOfferResult> {
+        const inventory = this.dungeonTurnStore.inventory()
+            .map(i => ({ itemKey: i.itemKey, count: i.count, ...(i.sticky ? { sticky: true } : {}) }));
+        const options = await this.rescueOffers.options(inventory);
+        if (options.length === 0) return null;
+        const ref = this.dialogService.open<RescueOfferDialogComponent, RescueOfferData, RescueOfferResult>(
+            RescueOfferDialogComponent,
+            { data: { options }, disableClose: true },
+        );
+        return (await firstValueFrom(ref.closed)) ?? null;
     }
 
     /**
@@ -10277,16 +10321,14 @@ export class DungeonScene extends BaseScene {
                 data: {
                     show: {
                         code,
-                        title: 'Your team’s SOS code',
+                        title: String(this.trans.instant('story.rescue.code.title')),
                         // The Rescue Post's cap (api-time's 409
                         // `rescue-post-limit`: 3 calls open at once, 10 a
                         // day). The server does not tell a poster how many
                         // they have left, so this is said when it refuses.
                         body: postLimit
                             ? String(this.trans.instant('story.rescue.post-limit'))
-                            : triedBoard
-                            ? "The board couldn't be reached, so your SOS went out as a code. Give it to anyone with the game — they can reach you offline, and send back an all-clear code when they do."
-                            : 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do. It is on the bulletin board any time you need it again.',
+                            : String(this.trans.instant(triedBoard ? 'story.rescue.code.board-down' : 'story.rescue.code.body')),
                     },
                 },
             },

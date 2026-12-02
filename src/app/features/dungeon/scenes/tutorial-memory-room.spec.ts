@@ -71,19 +71,18 @@ describe('TutorialMemoryRoom', () => {
         room.destroy();
     });
 
-    it('triggers once at the approach, stops walking, and uses only the room keys in order', async () => {
+    it('starts once on arrival, stops walking, and uses only the room keys in order', async () => {
         const { room, floor, say, circuit, actor, onFound } = setup();
         const dialog = deferred<void>();
         say.mockImplementation(() => dialog.promise);
         await room.start();
-        await room.update(floor.spawn);
-        expect(say).not.toHaveBeenCalled();
-        const found = room.update(floor.approachAt);
+        // From the spawn tile: no walking up to the child first
+        const found = room.update(floor.spawn);
         await Promise.resolve();
         await room.update(floor.approachAt);
         expect(circuit.destroy).toHaveBeenCalledOnce();
         expect(actor.faceToward).toHaveBeenCalledWith({
-            x: tileToWorld(floor.approachAt.x), y: tileToWorld(floor.approachAt.y),
+            x: tileToWorld(floor.spawn.x), y: tileToWorld(floor.spawn.y),
         });
         const lines = say.mock.calls[0]?.[0];
         expect(lines).toEqual([

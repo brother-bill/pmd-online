@@ -130,7 +130,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
             hubVisitId: 1,
             auth: { accountVersion: 1 },
             scene: { isActive: () => true },
-            awaitRejoinFollow: async () => undefined,
+            awaitRejoinFollow: async () => undefined, rescueOffers: { reconcile: async () => {} },
             run: { isActive: () => false },
             db: {
                 listRunStates: async () => states.filter(state => !cleared.includes(state.dungeonId)),

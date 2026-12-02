@@ -647,8 +647,8 @@ describe('BulletinBoardDialogComponent', () => {
         const el = await render();
         const hub = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: TestBed.inject(PmdAuthService), scene: { isActive: () => true },
-            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, db: financial.service, save,
-            rescue: TestBed.inject(RescueService), dialogService: { confirm: async () => true },
+            run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} }, db: financial.service, save,
+            rescue: TestBed.inject(RescueService), dialogService: { confirm: async () => true }, trans: { instant: (key: string) => key },
         }) as HubWorldScene;
         const review = () => HubWorldScene.prototype['resolveFrozenRun'].call(hub);
         const eventReviews: Promise<void>[] = [];
@@ -717,6 +717,30 @@ describe('BulletinBoardDialogComponent', () => {
         expect(abandonMission).toHaveBeenCalledWith('player-rescue-42');
         expect(TestBed.inject(ItemGrantService).grant).not.toHaveBeenCalled();
         expect(setMissionStatus).not.toHaveBeenCalled();
+    });
+
+    // Owner 2026-12-02: the SOS offer is the rescuer's on success, paid from
+    // the server's copy of the job at the completion, never the claim-time
+    // snapshot the mission carries.
+    it.each([
+        ['joy_seed', 'oran_berry', 'oran_berry'],
+        ['joy_seed', null, null],
+        [null, 'no_such_item', null],
+    ] as const)('pays the offer the completion names (claimed %s, completed %s)', async (atClaim, atCompletion, paid) => {
+        const h = rescueProviders([]);
+        h.complete.mockResolvedValue({ kind: 'success', job: rescueJob({ status: 'rescued', rewardItemId: atCompletion }) });
+        const setMissionStatus = vi.fn().mockResolvedValue(true);
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], setMissionStatus, earnMoney: vi.fn(), awardRp: vi.fn().mockResolvedValue({ crossed: [] }), mutateProfile: vi.fn() } });
+        missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob({ rewardItemId: atClaim })), progress: {} }];
+        const el = await render();
+        clickTab(el, 'Accepted');
+        el.querySelector<HTMLButtonElement>('.missions button')!.click();
+        for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
+        const grant = TestBed.inject(ItemGrantService).grant as ReturnType<typeof vi.fn>;
+        const bonus = grant.mock.calls.map(([request]) => request as { id: string; itemId: string }).filter(request => request.id.endsWith(':bonus'));
+        expect(bonus.map(request => request.itemId)).toEqual(paid ? [paid] : []);
+        expect(setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
     });
 
     /** A completed board rescue turned in, the server refusing it; what the board then did. */

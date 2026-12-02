@@ -354,11 +354,10 @@
                 "subtitle": "¡Tu equipo fue rescatado! ¿Quieres enviar un regalo de agradecimiento?",
                 "subtitle-named": "¡{{name}} rescató a tu equipo! ¿Quieres enviarle un regalo de agradecimiento?",
                 "choices": "Regalos de agradecimiento",
-                "empty": "No tienes nada en la bolsa ni en el monedero para enviar.",
                 "poke-cell": "Poké",
-                "poke-label": "Poké, {{money}} en tu monedero",
+                "poke-label": "Poké: {{money}} en tu monedero, {{bank}} en el banco",
                 "poke-info": "Envía algo de Poké, hasta {{max}}.",
-                "item-label": "{{item}}, {{count}} en tu bolsa",
+                "item-label": "{{item}}: {{bag}} en tu bolsa, {{storage}} en el almacén",
                 "amount-label": "¿Cuántos Poké? (de 1 a {{max}})",
                 "amount-invalid": "Escribe una cantidad de 1 a {{max}}.",
                 "prompt": "Elige un regalo",
@@ -377,7 +376,42 @@
                     "not-rescued": "Este rescate aún no está confirmado. No se ha quitado nada.",
                     "not-your-job": "Solo el equipo rescatado puede agradecer este rescate. No se ha quitado nada."
                 },
-                "received": "¡{{fromName}}, de {{teamName}}, te envió {{gift}} como agradecimiento!"
+                "received": "¡{{fromName}}, de {{teamName}}, te envió {{gift}} como agradecimiento!",
+                "offer-sent": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Si quieres, puedes añadir un regalo más.",
+                "nothing": "Ahora mismo no tienes nada que dar, y no pasa nada. Quien te rescató recibe igualmente la recompensa del tablón.",
+                "nothing-offered": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Ahora mismo no tienes nada más que dar, y no pasa nada.",
+                "nothing-ok": "Aceptar"
+            },
+            "sos": {
+                "title": "¿Enviar un SOS?",
+                "body-board": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. ¿Publicar un SOS en el tablón para que otro jugador venga a salvarte? Si abandonas, se aplica la penalización normal por caer.",
+                "body-guest": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Si abandonas, se aplica la penalización normal por caer.",
+                "post": "Publicar SOS",
+                "code": "Obtener un código",
+                "abandon": "Abandonar"
+            },
+            "code": {
+                "title": "El código SOS de tu equipo",
+                "body": "Dáselo a cualquiera que tenga el juego. Puede llegar hasta ti sin iniciar sesión y enviarte un código de todo despejado cuando lo haga. Lo tienes en el tablón siempre que lo necesites.",
+                "board-down": "No se pudo conectar con el tablón, así que tu SOS salió como un código. Dáselo a cualquiera que tenga el juego: puede llegar hasta ti sin conexión y enviarte un código de todo despejado cuando lo haga."
+            },
+            "offer": {
+                "title": "¿Ofrecer un agradecimiento?",
+                "intro": "Quienes rescatan verán tu oferta en el tablón antes de aceptar tu SOS. Un objeto será para quien te salve. Queda apartado hasta entonces y vuelve al almacén si nadie lo hace.",
+                "list": "Objetos que puedes ofrecer",
+                "none": "Ningún objeto",
+                "none-detail": "Publicar el SOS sin oferta",
+                "from-bag": "{{count}} en tu bolsa",
+                "from-storage": "{{count}} en el almacén"
+            },
+            "ended": {
+                "expired-title": "No llegó ningún rescate…",
+                "expired-body": "El SOS caducó. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "withdrawn-title": "SOS retirado",
+                "withdrawn-body": "Tu SOS se retiró. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "offer-back": "Tu oferta, {{item}}, volvió al almacén.",
+                "ok": "Aceptar",
+                "close": "Cerrar"
             }
         },
         "campaign": {
@@ -7845,7 +7879,8 @@
                 },
                 "rescue": {
                     "1": "¡Llegaste hasta allí por nosotros…! ¡Gracias, {{player}}!",
-                    "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento."
+                    "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento.",
+                    "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!"
                 }
             },
             "handout": {
@@ -9222,6 +9257,31 @@
             },
             "post": {
                 "1b": "He recuperado mi lista. Así que ahora puedo decirlo yo, nombre por nombre. (un tilín suave) {{partner}}. Lo siento. Por la campana. Por el escalón. Por Canto de Vísperas. Eres el primero de la lista."
+            }
+        },
+        "expeditions": {
+            "label": "Tablón de expediciones",
+            "title": "Expediciones en curso",
+            "floor": "B{{floor}}F",
+            "pit-level": "Copias de Nv. {{level}}",
+            "belly": "barriga {{belly}}",
+            "awaiting": "🆘 esperando rescate",
+            "rescued": "💖 ¡rescatado!",
+            "rescued-by": "💖 ¡rescatado por {{name}}!",
+            "offer": "🎁 Ofreces {{item}} a quien te rescate",
+            "offer-given": "🎁 {{item}} fue para quien te rescató",
+            "offer-returns": "Tu oferta, {{item}}, vuelve al almacén.",
+            "sos-left": "En el tablón: quedan {{time}}",
+            "accept": "Aceptar y volver",
+            "resume": "Continuar",
+            "give-up": "Rendirse",
+            "abandon": "Abandonar",
+            "later": "Más tarde",
+            "already-rescued": "¡Te rescataron! Elige Aceptar y volver para seguir.",
+            "aria": {
+                "resume": "Continuar {{name}}",
+                "give-up": "Rendirse en {{name}}",
+                "abandon": "Abandonar {{name}}"
             }
         }
     },
@@ -10760,7 +10820,9 @@
                 "claim-taken": "Tu reclamación de rescate caducó y este SOS ya no está abierto. No hay recompensa disponible.",
                 "reclaim-unavailable": "Tu reclamación de rescate caducó y no se pudo contactar con el tablón para reclamarlo de nuevo. Llega hasta el equipo en otra expedición para intentarlo otra vez.",
                 "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",
-                "aok-minted": "Envíales el código de confirmación: lo tienes en el tablón de anuncios."
+                "aok-minted": "Envíales el código de confirmación: lo tienes en el tablón de anuncios.",
+                "offered": "Tu SOS ofrece {{item}} a quien te rescate.",
+                "offer-failed": "No se pudo apartar ese objeto, así que tu SOS no ofrece nada. Podrás agradecer a quien te rescate después."
             },
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",

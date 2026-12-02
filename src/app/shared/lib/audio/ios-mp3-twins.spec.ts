@@ -67,7 +67,17 @@ function battleSfx() {
         sys: { isActive: () => true },
         cache: { audio: { exists: (key: string) => cached.has(key) } },
         sound: { play: vi.fn() },
-        load: { audio, once: loader.once.bind(loader), start: vi.fn() },
+        // Phaser's loader as BattleSfxService uses it: `on`/`off` for its
+        // own key's FILE_LOAD_ERROR and COMPLETE, `list` for the request
+        // time limit (docs/ios-compat-audit.md, F3).
+        load: {
+            audio,
+            list: new Set<{ xhrSettings: { timeout?: number } }>(),
+            on: loader.on.bind(loader),
+            off: loader.off.bind(loader),
+            once: loader.once.bind(loader),
+            start: vi.fn(),
+        },
     };
     TestBed.configureTestingModule({
         providers: [
@@ -102,11 +112,12 @@ describe('iOS 18.1 plays the MP3 twin of an Ogg-only sound', () => {
     it('a battle twin not uploaded yet costs one request per key: the 404 is negative-cached, never retried', async () => {
         const { service, audio, loader } = battleSfx();
         service.playMove('Ember');
-        loader.emit('loaderror');
+        // Phaser emits FILE_LOAD_ERROR with the file that failed.
+        loader.emit('loaderror', { key: 'DUN_Ember' });
         await Promise.resolve();
         // The move's own sound failed, so its fallback is asked for once, as before.
         expect(audio.mock.calls.map(([key]) => key)).toEqual(['DUN_Ember', 'DUN_Attack']);
-        loader.emit('loaderror');
+        loader.emit('loaderror', { key: 'DUN_Attack' });
         await Promise.resolve();
 
         service.playMove('Ember');

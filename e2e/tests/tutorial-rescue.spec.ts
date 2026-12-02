@@ -146,14 +146,11 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     expect(journalRead.value, 'the actual tutorial hint opened its recruitment chapter').toBe(true);
     await awaitFloorTwo(page);
     await waitForFloor(page);
-    // The new floor offers the skip again: the HUD's Skip is registered by
-    // each floor's scene (tutorial-skip's second-floor case, cut 2026-11-05),
-    // in the HUD toolbar beside Face (R70).
-    await expect(page.getByRole('toolbar', { name: 'HUD view' }).getByRole('button', { name: 'Skip tutorial', exact: true })).toBeVisible();
-    // The authored room puts the approach two tiles right of the spawn.
-    await takeTurn(page, () => page.keyboard.press('ArrowRight'));
-    await takeTurn(page, () => page.keyboard.press('ArrowRight'));
+    // The child's scene starts by itself on arrival: no walking up to it
+    // (owner 2026-12-02). The floor offers the skip again, inside the scene's
+    // own dialog now that it opens before the HUD is free.
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Skip tutorial', exact: true })).toBeVisible();
     // Every scene from here until home: the rescue is settled at home now,
     // and the team never passes through the square on the way.
     await page.evaluate(() => {
