@@ -392,6 +392,20 @@ describe('Home3dScene — the post chain (GTAO and bloom) where the setting want
         expect(chain.loadPost).toHaveBeenCalledOnce();
     });
 
+    it('draws straight at High and Ultra, asking once, when the chain answers that the GPU has no half-float targets (iOS audit A4)', async () => {
+        const chain = fakeChain();
+        chain.createStagePost.mockResolvedValue(null as unknown as typeof chain.post);
+        const scene = make(graphicsPreset('high'), { loadPost: chain.loadPost });
+        renderFrame(scene);
+        await settle();
+        scene.setGraphics(graphicsPreset('ultra'));
+        renderFrame(scene);
+        await settle();
+        expect(chain.createStagePost).toHaveBeenCalledOnce();
+        expect(scene.gl.render).toHaveBeenCalledTimes(2);
+        expect(chain.post.render).not.toHaveBeenCalled();
+    });
+
     it('never fetches it at Low or Medium, and draws straight there', () => {
         for (const preset of ['low', 'medium'] as const) {
             const chain = fakeChain();
