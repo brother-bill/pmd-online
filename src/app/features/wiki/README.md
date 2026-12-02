@@ -77,18 +77,18 @@ The `damage-calculator` section carries a form instead of a picture
 (`damage-calculator/`): pick two Pokémon and a move and it shows the damage,
 the hits to defeat and each step of the formula. It calls the game's code
 rather than copying it: `explainPMDDamage` is `calculatePMDDamage` with the
-numbers it used recorded, `landedDamage` (`dungeon/lib/turn-system/`) is the
+numbers it used recorded, `landedDamage` (`features/dungeon/lib/turn-system/`) is the
 combat resolver's burn, enemy tuning and screen layers, and the bodies are
-`createEntityStats`. `damage-calculator.engine.spec.ts` holds every result
+`createEntityStats`. `damage-calculator/damage-calculator.engine.spec.ts` holds every result
 equal to a real `CombatResolver` strike for a table of matchups, so a change
 to the damage code that the calculator does not follow turns it red.
 
 The reader loads it with `@defer`, so its chunk (and the damage code behind
 it) is never part of the reader's chunk or the game's boot. Only
-`calculator-link.ts`, which imports nothing, is read eagerly. A matchup
+`damage-calculator/calculator-link.ts`, which imports nothing, is read eagerly. A matchup
 travels in the fragment, `/wiki#damage-calculator?a=pikachu&al=5&…`;
 `scrollTo` reads the part before the `?` as the section. The static
-`/wiki/damage-calculator/` page links to the reader, where the form runs.
+/wiki/damage-calculator/ page links to the reader, where the form runs.
 
 ## Checks that keep it honest
 
