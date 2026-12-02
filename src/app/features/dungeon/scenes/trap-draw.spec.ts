@@ -153,6 +153,28 @@ describe('a spent Summon Trap leaves the floor on screen too (owner 2026-12-02)'
         expect(sprite()).toBe(false);
     });
 
+    it('a trap a teammate spent is in our quicksave as spent, and stays off a resumed floor', () => {
+        // We never stepped on it: both springs were a teammate's.
+        const { scene, dungeonState } = floorWithSummonTrap();
+
+        scene.applyReplicatedTrap({
+            at: { x: 2, y: 1 },
+            trapType: TrapType.Summon,
+            outcome: 'sprung',
+            ledger: { trapType: TrapType.Summon, uses: USES, gone: true },
+        });
+
+        // What `quicksaveRun` writes as `trapUses`
+        const saved = dungeonState.getTrapUses();
+        expect(saved).toEqual({ '2,1': USES });
+        // A resume rebuilds the floor from its seed, the trap armed again…
+        const rebuilt = new DungeonStateManager();
+        rebuilt.setTrapAt(2, 1, TrapType.Summon);
+        rebuilt.restoreTrapUses(saved);
+        // …and the saved count takes it back off
+        expect(rebuilt.getTileStateAt(2, 1)?.hasTrap).toBeUndefined();
+    });
+
     it('the ledger a joiner adopts spends, counts and reveals in one pass', () => {
         const { scene, dungeonState, sprite } = floorWithSummonTrap();
         dungeonState.setTrapAt(4, 1, TrapType.Summon);
@@ -169,7 +191,7 @@ describe('a spent Summon Trap leaves the floor on screen too (owner 2026-12-02)'
             trapType: TrapType.Summon,
             revealed: true,
         });
-        expect(dungeonState.getTrapUses()).toEqual({ '4,1': 1 });
+        expect(dungeonState.getTrapUses()).toEqual({ '2,1': USES, '4,1': 1 });
         // Nobody has touched the third: still hidden, all its uses left
         expect(dungeonState.getTileStateAt(6, 1)?.hasTrap).toEqual({
             trapType: TrapType.Summon,

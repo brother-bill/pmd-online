@@ -62,11 +62,18 @@ import { pushLogKeys } from '../../../../../testing/log-text';
  * `the unfixed rules` below keeps that behaviour runnable behind the BALANCE
  * knobs.
  *
- * Why the walker keeps coming back: see the ticket filed with this change.
- * In short, `EnemyAI.corridorWander` carries a wanderer the whole length of
- * a corridor, and `randomWander` then takes a uniformly random step in the
- * room, with no exit in mind, so it drifts back out of the door it came in
- * by and is carried the whole length again.
+ * Why the walker keeps coming back (left as it is here; a ticket was filed
+ * with this change). `EnemyAI.corridorWander` carries a wanderer the whole
+ * length of a corridor. The corridor's last tile before a room has four
+ * walkable neighbors (the corridor behind and three room tiles), so
+ * `isInRoom` calls it a room and `randomWander` picks a step with no memory
+ * of the heading. The two diagonals cut a wall corner, so the only legal
+ * steps are on into the room and back the way it came: half the time the
+ * walker turns round in the doorway and is carried the whole length again.
+ * Once inside, the room wander is a uniform random walk with no exit in
+ * mind, so it also drifts back out of the door it came in by. On this floor
+ * a lone walker (nothing summoned) spent 6 to 49 of its 50 turns in the
+ * corridor over eight seeds, and crossed the trap up to 7 times.
  */
 
 const WIDTH = 44;

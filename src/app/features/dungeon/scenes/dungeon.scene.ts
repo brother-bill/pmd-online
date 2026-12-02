@@ -7295,7 +7295,10 @@ export class DungeonScene extends BaseScene {
             // Gone for good — off the tile state, not merely off the screen,
             // or we would still spring a trap that no longer exists. Smashed,
             // or SPENT: this spring was a Summon Trap's last, by the floor's
-            // own count (`FloorTrapState.uses`).
+            // own count (`FloorTrapState.uses`). The count is taken first, so
+            // a trap a TEAMMATE spent is in our quicksave as spent too
+            // (`getTrapUses`) and does not come back armed on a resume.
+            this.recordSpentTrap(x, y, trap.ledger?.uses);
             this.dungeonState.clearTrap(x, y);
             this.objectManager?.removeObject(x, y);
         } else {
@@ -7325,6 +7328,7 @@ export class DungeonScene extends BaseScene {
         for (const entry of ledger) {
             const { x, y } = entry.at;
             if (entry.trap.gone) {
+                this.recordSpentTrap(x, y, entry.trap.uses);
                 this.dungeonState.clearTrap(x, y);
                 this.objectManager?.removeObject(x, y);
                 continue;
@@ -7349,6 +7353,18 @@ export class DungeonScene extends BaseScene {
         if (this.dungeonState.syncTrapUses(x, y, uses)?.spent) {
             this.objectManager?.removeObject(x, y);
         }
+    }
+
+    /**
+     * Before a trap the floor calls gone is cleared from our tile: keep its
+     * use count, when it has one. `clearTrap` alone forgets it, and the
+     * quicksave reads the count off the tile state (`getTrapUses`), so a
+     * Summon Trap a teammate spent would have been armed again on a floor
+     * resumed from our own save. A smashed trap carries no count and is
+     * left to `clearTrap`.
+     */
+    private recordSpentTrap(x: number, y: number, uses: number | undefined): void {
+        if (uses) this.dungeonState.syncTrapUses(x, y, uses);
     }
 
     /**
