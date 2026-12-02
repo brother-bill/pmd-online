@@ -26,6 +26,7 @@ class FakeRejoin {
     readonly code = signal<string | null>('QK7PW3');
     readonly dismissed = signal(false);
     readonly windowMs = 45_000;
+    readonly lostLink = signal(false);
     readonly notifying = computed(() => this.status() !== 'idle' && !this.dismissed());
     readonly canTryAgain = computed(() => this.status() === 'empty' || this.status() === 'offline');
     tryAgain = vi.fn(() => this.status.set('rejoining'));

@@ -88,6 +88,10 @@ import type { Page, Route } from '@playwright/test';
  * after one answer, and Play comes back to a Long quiz with no second
  * choice: 25 questions. The rules themselves (Standard identical to the old
  * code, no repeats, every nature reachable) are `quiz-sitting.spec.ts`'s.
+ * It then reloads on the partner pick, and Play comes back to the reveal and
+ * the pick (player report, 2026-12-02); every other step between the result
+ * and the beach is `onboarding-resume.spec.ts`'s and
+ * `main-menu-onboarding-resume.spec.ts`'s.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -121,6 +125,38 @@ async function expectLengthChoice(page: Page): Promise<void> {
     await expect(options.nth(0)).toBeFocused();
     await expect(quizText(page)).toContainText(/how long a quiz/i);
     await expect(quizText(page)).toContainText(/the usual quiz/i);
+}
+
+/**
+ * Read the starter reveal through to its end and return its lines. Each
+ * click either finishes the typing or advances the line, so the state to wait
+ * on is the line itself — the box's text, or the box going away. A fixed
+ * 350ms was long enough for neither on a loaded box and wasted on an idle one.
+ */
+async function readReveal(page: Page): Promise<string[]> {
+    const reveal = page.locator('app-story-text-dialog .story-box');
+    await expect(reveal).toBeVisible({ timeout: 15_000 });
+    const said: string[] = [];
+    for (let i = 0; i < 8; i++) {
+        if ((await reveal.count()) === 0) break;
+        const line = await reveal.textContent().catch(() => null);
+        // The sizer carries the whole line while the box types it.
+        const full = await reveal
+            .locator('.story-line-sizer')
+            .getAttribute('data-text', { timeout: 1500 })
+            .catch(() => null);
+        if (full) said.push(full);
+        await reveal.click({ timeout: 1500 }).catch(() => undefined);
+        await expect
+            .poll(
+                async () =>
+                    (await reveal.count()) === 0 ||
+                    (await reveal.textContent().catch(() => null)) !== line,
+                { timeout: 5_000 },
+            )
+            .toBeTruthy();
+    }
+    return said;
 }
 
 /**
@@ -359,32 +395,7 @@ test.describe('personality quiz through the real scenes', () => {
             // quiz can be retaken at the tent: 3 lines) plays first. Advance
             // through it (each click completes typing, then advances), and
             // keep what the box said for the retake line's check below.
-            const reveal = page.locator('app-story-text-dialog .story-box');
-            await expect(reveal).toBeVisible({ timeout: 15_000 });
-            const revealSaid: string[] = [];
-            for (let i = 0; i < 8; i++) {
-                if ((await reveal.count()) === 0) break;
-                // Each click either finishes the typing or advances the line, so
-                // the state to wait on is the line itself — the box's text, or the
-                // box going away. A fixed 350ms was long enough for neither on a
-                // loaded box and wasted on an idle one.
-                const line = await reveal.textContent().catch(() => null);
-                // The sizer carries the whole line while the box types it.
-                const full = await reveal
-                    .locator('.story-line-sizer')
-                    .getAttribute('data-text', { timeout: 1500 })
-                    .catch(() => null);
-                if (full) revealSaid.push(full);
-                await reveal.click({ timeout: 1500 }).catch(() => undefined);
-                await expect
-                    .poll(
-                        async () =>
-                            (await reveal.count()) === 0 ||
-                            (await reveal.textContent().catch(() => null)) !== line,
-                        { timeout: 5_000 },
-                    )
-                    .toBeTruthy();
-            }
+            const revealSaid = await readReveal(page);
             // Owner 2026-11-28: the reveal says where the quiz can be taken
             // again.
             expect(revealSaid.join('\n')).toMatch(
@@ -520,7 +531,7 @@ test.describe('personality quiz through the real scenes', () => {
             await page.unroute(isConfirmBlip, onBlip);
         }
     });
-    test('Long asks 25, and a reload mid-quiz comes back to a Long quiz', async ({ game }) => {
+    test('Long asks 25, a reload mid-quiz comes back to a Long quiz, and one on the partner pick to the pick', async ({ game }) => {
         await game.skipWithoutAssets();
         try {
             await game.freshSave(async page => {
@@ -558,6 +569,28 @@ test.describe('personality quiz through the real scenes', () => {
                     await page.evaluate(() => sessionStorage.getItem('pmd-quiz-length-in-progress')),
                     'the finished quiz still claims a length in progress',
                 ).toBeNull();
+
+                // The tab reloads on the partner pick (player report, launch
+                // day 2026-12-02: the game then skipped the tutorial and the
+                // Partner). The result is saved, the Partner is not, and Play
+                // comes back to the reveal and the pick, not to the square.
+                await readReveal(page);
+                const partnerDialog = page.locator('app-partner-select-dialog');
+                await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
+                await openApp(page);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(true);
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(1);
+                await toQuiz();
+                await readReveal(page);
+                await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
+                await partnerDialog.locator('.card').first().click();
+                await partnerDialog.getByRole('button', { name: /team up/i }).click();
+                // …and the first run goes on to the beach with its Partner.
+                await page.waitForFunction(
+                    () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                    { timeout: 60_000 },
+                );
+                expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(2);
             });
         } finally {
             // Never leave a length in progress for the next test's quiz.

@@ -27,7 +27,7 @@ function fixture() {
     });
     const scene = Object.assign(Object.create(MainMenuScene.prototype), {
         recoveryInjector: TestBed.inject(Injector), events, scene: { isActive: () => true }, recoveryDb: db, recoveryAuth: auth,
-        skipRecovery: { recoverPending: recover }, saveService: { isQuizCompleted: quiz },
+        skipRecovery: { recoverPending: recover }, saveService: { isQuizCompleted: quiz, onboardingOwed: async () => null },
         storyState: { hasBeat: async () => true, cast: async () => null },
         homeArrival: { coldStartAtHome: async () => true }, trans: { instant: (key: string) => key },
         dialogService: { open: notice }, ensureScene: vi.fn(async (key: string) => key),

@@ -71,6 +71,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.DUNGEON_FOLD_LOG]: 'story.controls.action.dungeonFoldLog',
     [INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS]: 'story.controls.action.dungeonFoldRequests',
     [INPUT_ACTIONS.DUNGEON_HUD_FOCUS]: 'story.controls.action.dungeonHudFocus',
+    [INPUT_ACTIONS.DUNGEON_TALK]: 'story.controls.action.dungeonTalk',
 };
 
 export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {

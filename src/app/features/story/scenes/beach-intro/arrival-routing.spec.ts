@@ -40,6 +40,7 @@ function menu(opts: SaveOpts & { quizDone: boolean; atHome?: boolean }) {
         skipRecovery: { recoverPending: async () => true },
         saveService: {
             isQuizCompleted: async () => opts.quizDone,
+            onboardingOwed: async () => null,
             getStoryFlag: async (flag: string) => opts.found === true && flag === 'tutorial-child-found',
         },
         storyState: storyState(opts),

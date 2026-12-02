@@ -186,6 +186,11 @@ export const INPUT_ACTIONS = {
      * §6.2). Gameplay keeps the keyboard until this is pressed.
      */
     DUNGEON_HUD_FOCUS: 'dhud.hud-focus',
+    /**
+     * Talk to the client or keeper the walk-up prompt names (owner
+     * 2026-12-02), walking the last step to them if one is left.
+     */
+    DUNGEON_TALK: 'dhud.talk',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -387,6 +392,12 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // F6 is the browser's own "cycle the page's panes" key, so it means the
     // same here; R3 is read by nothing in a dungeon.
     [INPUT_ACTIONS.DUNGEON_HUD_FOCUS]: { keys: ['F6'], buttons: [LibGamepadButton.R3] },
+    // E, as every town's walk-up is. No pad button: every face button is
+    // taken on a floor (Ⓐ attacks, Ⓑ runs, Ⓧ is the menu, Ⓨ aims), and the
+    // pad already has Talk two ways: walking up beside a client or a keeper
+    // starts them talking, and Ⓐ facing one talks instead of swinging at the
+    // air (`DungeonPlayer.talkInstead`). A pad can still bind one here.
+    [INPUT_ACTIONS.DUNGEON_TALK]: { keys: ['e'], buttons: [] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -514,6 +525,7 @@ export const DUNGEON_VIEW_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.DUNGEON_FOLD_LOG,
     INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS,
     INPUT_ACTIONS.DUNGEON_HUD_FOCUS,
+    INPUT_ACTIONS.DUNGEON_TALK,
 ];
 
 /** Every dungeon HUD action, in the order its keyboard matcher resolves them. */

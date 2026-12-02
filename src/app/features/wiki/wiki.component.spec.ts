@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
+import { WIKI_MEDIA } from './wiki-media';
 import { WikiCommentsService } from './wiki-comments/wiki-comments.service';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
@@ -93,6 +94,54 @@ describe('WikiComponent', () => {
         expect(root.querySelectorAll('app-planting-timelapse')).toHaveLength(1);
         expect(root.querySelector('app-wiki-planting-guide-button')).toBeNull();
         expect(root.textContent).not.toContain('Open the planting guide');
+        fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+
+    it('shows each game capture as a lazy still, its loop only where motion is welcome', async () => {
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const pictures = [...root.querySelectorAll('.figure picture')];
+        expect(pictures).toHaveLength(Object.keys(WIKI_MEDIA).length);
+        for (const picture of pictures) {
+            const img = picture.querySelector('img')!;
+            expect(img.getAttribute('loading')).toBe('lazy');
+            expect(img.getAttribute('src')).toMatch(/^\/wiki-media\/[a-z-]+\.webp$/);
+            // keyEchoTranslation answers with the key: the alt is the row's pack key.
+            expect(img.getAttribute('alt')).toMatch(/^story\.wiki\.media\./);
+            expect(Number(img.getAttribute('width'))).toBeGreaterThan(0);
+            expect(Number(img.getAttribute('height'))).toBeGreaterThan(0);
+        }
+        const attack = root.querySelector('img[src="/wiki-media/dungeon-attack.webp"]')!.closest('picture')!;
+        const source = attack.querySelector('source')!;
+        expect(source.getAttribute('media')).toBe('(prefers-reduced-motion: no-preference)');
+        expect(source.getAttribute('srcset')).toBe('/wiki-media/dungeon-attack.loop.webp');
+        expect(source.getAttribute('type')).toBe('image/webp');
+        // A still has no loop to offer.
+        expect(root.querySelector('img[src="/wiki-media/town-shop.webp"]')!.closest('picture')!.querySelector('source')).toBeNull();
+        fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+
+    it('opens a first-read page with its two lines, draws diagrams as steps and folds the long text', async () => {
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const battle = root.querySelector('#battle')!.closest('section')!;
+        const lines = [...battle.querySelectorAll('.in-short li')].map(li => li.textContent!.trim());
+        expect(lines).toEqual([...WIKI_SECTIONS.find(s => s.id === 'battle')!.inShort!]);
+        // The summary first, then the two lines, then the first topic.
+        expect(battle.querySelector('.summary')!.nextElementSibling!.classList).toContain('in-short');
+        const steps = battle.querySelectorAll('.diagram ol > li');
+        expect(steps.length).toBeGreaterThan(3);
+        expect(battle.querySelector('.diagram figcaption')?.textContent).toContain('How one hit is worked out');
+        const more = [...battle.querySelectorAll('details.more')];
+        expect(more.length).toBeGreaterThan(0);
+        expect(more.every(details => !details.hasAttribute('open'))).toBe(true);
+        expect(more[0].querySelector('summary')?.textContent).toMatch(/^More about /);
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 

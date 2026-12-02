@@ -11,6 +11,25 @@ import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-seq
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
+import {
+    FOREIGN_SUMMARY_WHERE,
+    ForeignReportTally,
+    foreignErrorReason,
+    foreignSummaryMessage,
+    type TallyStorage,
+} from './foreign-reports';
+
+/**
+ * The `where` ngx-utils' `captureUnhandled` files under: what reached the
+ * window or Angular's handler uncaught. Only there can a foreign script's
+ * throw arrive; a `reportRejection` is the game's own call site.
+ */
+const UNHANDLED_WHERE = 'unhandled';
+
+/** localStorage throws outright in some privacy modes. */
+function tallyStorage(): TallyStorage | null {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+}
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
 // the dedupe and session bound, feedback) is ngx-utils' `CrashReportService`,
@@ -158,6 +177,13 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - A pending `play()` the page overtook by taking off or swapping its
  *    element's source (`isMediaPlayInterrupted`, PMD-ONLINE-1Q) is not sent:
  *    the browser's `AbortError` there means the play is no longer wanted.
+ *  - An uncaught error that is not the game's (`foreignErrorReason`: a
+ *    wallet extension's `window.ethereum`, Firefox for iOS's `__firefox__`,
+ *    a throw from an extension's script or from no script of this origin)
+ *    is not sent (PMD-ONLINE-16, -17). It is counted per day instead, and an
+ *    earlier day's count goes out as one sampled "filtered N foreign
+ *    reports" event (`ForeignReportTally`), so a filter that swallows a real
+ *    fault is still seen.
  *  - The offline shell's worker taken away (`AppUpdateService`, 2026-12-02)
  *    is one warning per build per device, with the worker's own error text
  *    (`reportWorkerFailure`).
@@ -194,6 +220,7 @@ export class CrashReportService extends SharedCrashReportService {
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
     private readonly appUpdate = inject(AppUpdateService);
     private readonly build = inject(BuildVersionService);
+    private readonly foreignTally = new ForeignReportTally(tallyStorage, BALANCE.crashReportForeignSummarySampleRate);
 
     constructor() {
         super();
@@ -245,6 +272,7 @@ export class CrashReportService extends SharedCrashReportService {
     }
 
     protected override interceptDeduplicated(error: unknown, where: string): boolean {
+        if (where === UNHANDLED_WHERE && this.dropForeign(error)) return true;
         if (isCutsceneCancelled(error)) return true;
         if (isMediaStartRefusal(error)) {
             // The browser's autoplay policy, not a fault: the screen that
@@ -282,6 +310,28 @@ export class CrashReportService extends SharedCrashReportService {
         if (!isDatabaseClosedError(error)) return false;
         console.error('[crash-report] (save database closed)', { where }, error);
         this.reportSaveClosed('write', { at: where });
+        return true;
+    }
+
+    /**
+     * Whether `error` is not the game's and was dropped: counted, noted in
+     * the console, never sent. The first one dropped on a later day may send
+     * the earlier day's count (sampled), outside the session bound.
+     */
+    private dropForeign(error: unknown): boolean {
+        const reason = foreignErrorReason(error, typeof location === 'undefined' ? '' : location.origin);
+        if (reason === null) return false;
+        console.info('[crash-report] not the game\'s (an extension or injected script), not reported', { reason }, error);
+        const message = error instanceof Error ? `${error.name}: ${error.message}` : typeof error === 'string' ? error : typeof error;
+        const summary = this.foreignTally.record(reason, message, Date.now());
+        if (summary) {
+            this.captureMessage(foreignSummaryMessage(summary), {
+                level: 'info',
+                tags: { where: FOREIGN_SUMMARY_WHERE, day: summary.day, sample_rate: String(summary.sampleRate) },
+                extra: { count: summary.count, reasons: summary.reasons, sample: summary.sample },
+                fingerprint: [FOREIGN_SUMMARY_WHERE],
+            });
+        }
         return true;
     }
 }

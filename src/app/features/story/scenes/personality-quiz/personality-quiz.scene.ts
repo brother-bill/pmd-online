@@ -37,6 +37,7 @@ import {
     resumedQuizLength,
 } from './quiz-sitting';
 import type { QuizLength } from './quiz-sitting';
+import type { OnboardingOwed } from '../../../../shared/lib/save-repair/onboarding-owed';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 
@@ -88,6 +89,22 @@ export class PersonalityQuizScene extends BaseScene {
             return;
         }
         this.questionIds = Object.keys(questions);
+
+        // The first run past its result: a reload on the reveal or the
+        // partner pick, or a save the old order left with no Partner, picks
+        // up there rather than asking the quiz again (`onboarding-owed.ts`).
+        if (!this.returnTo) {
+            let owed: OnboardingOwed | null = null;
+            try {
+                owed = await this.saveService.onboardingOwed();
+            } catch (error) {
+                this.logger.error('Could not read what the first run still owes', error);
+            }
+            if (owed) {
+                await this.resumeOnboarding(owed);
+                return;
+            }
+        }
 
         // A reload in the middle of the first-run quiz comes back at the
         // length the player picked; anything else asks (`quiz-sitting.ts`).
@@ -190,8 +207,13 @@ export class PersonalityQuizScene extends BaseScene {
         await this.databaseService.saveQuizAnswer('result', QUIZ_NATURES.indexOf(dominantNature));
 
         // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
-        // retakes add a starter without resetting quizCompletedAt
-        const firstQuiz = !(await this.saveService.isQuizCompleted());
+        // retakes add a starter without resetting quizCompletedAt. A save
+        // that finished a quiz but never got its Partner is still on its
+        // first run: asked BEFORE this quiz's starter joins, which `cast()`
+        // would otherwise adopt as the Partner.
+        const firstQuiz =
+            !(await this.saveService.isQuizCompleted()) ||
+            (await this.saveService.onboardingOwed()) !== null;
         const starter = await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
         // File the starter with the Guild Register (doc 28 §1). Never awaited
         // into the reveal: the register is a networked door, and the quiz must
@@ -209,6 +231,31 @@ export class PersonalityQuizScene extends BaseScene {
             await this.choosePartner(matchedPokemon[0]);
         }
 
+        await this.changeScene();
+    }
+
+    /**
+     * Back to the step a reload interrupted: the starter the stamped result
+     * never stocked, then the reveal and the partner pick, then on as the
+     * first run goes. Nothing else in the save is touched.
+     */
+    private async resumeOnboarding(owed: OnboardingOwed): Promise<void> {
+        forgetQuizLength(quizResumeStorage());
+        const saved = (await this.saveService.getProfile()).quizNature;
+        const nature = saved && QUIZ_STARTERS[saved] ? saved : null;
+        let starter = (await this.saveService.getRoster())[0];
+        if (owed === 'starter') {
+            // No verdict to stock it from: the quiz is asked again, and its
+            // result picks the Partner too (`firstQuiz`).
+            if (!nature) {
+                this.askLength();
+                return;
+            }
+            starter = await this.saveService.completeQuiz(nature, QUIZ_STARTERS[nature][0]);
+            void this.guildRegistry.register(starter, 'quiz', { nature });
+        }
+        if (nature) await this.revealStarter(nature, starter.species);
+        await this.choosePartner(starter.species);
         await this.changeScene();
     }
 

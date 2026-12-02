@@ -16,15 +16,20 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * progress silently stopped being kept.
  *
  * What does NOT close it (PMD-ONLINE-G, launch day 2026-12-01): a second tab
- * of the game, of the same build or of a newer one. Every collection is its
- * own IndexedDB database named `rxdb-dexie-<db>--<schema version>--<name>`
- * and always opened at the same IndexedDB version (RxDB's Dexie storage
- * declares `version(1)`), so a build with the same schemas opens exactly
- * what this tab holds, at the version it holds it. A schema bump does not
- * upgrade the old database either: it opens a NEW one under the new
- * version's name, and the migration ends with the old one's `remove()`,
- * which in this storage clears its table and never deletes the database.
- * `e2e/tests/save-closed-two-tabs.spec.ts` holds both halves in a browser.
+ * of the game, of the same build or of a newer one with the same schemas.
+ * Every collection is its own IndexedDB database named
+ * `rxdb-dexie-<db>--<schema version>--<name>` and always opened at the same
+ * IndexedDB version (RxDB's Dexie storage declares `version(1)`), so a build
+ * with the same schemas opens exactly what this tab holds, at the version it
+ * holds it. `e2e/tests/save-closed-two-tabs.spec.ts` holds that in a browser.
+ *
+ * What DOES, since ticket #5276: a newer build that bumps one of the
+ * schemas. It opens a NEW database under the new version's name, migrates
+ * into it, and then deletes the old one (`retire-migrated-database.ts`),
+ * which is a `versionchange` here. Before that it only cleared the old
+ * database's table, and this tab heard only from RxDB, which closed the
+ * collection under it with no prompt
+ * (`e2e/tests/save-schema-bump-two-tabs.spec.ts`).
  *
  * What it does instead: `CrashReportService.reportSaveClosed` marks the save
  * closed (`closedAt`) on whichever comes first, Dexie saying its connection
@@ -71,7 +76,8 @@ export interface SaveClosedDetail {
     /**
      * For a `versionchange`: whether the other connection is upgrading the
      * database (`upgrade`, a higher version) or deleting it (`delete`, no
-     * version: the browser's site-data settings, or a page that deletes it).
+     * version: a newer build of the game that migrated this collection, the
+     * browser's site-data settings, or devtools).
      */
     change?: 'upgrade' | 'delete';
     /** For a failed write: where the write came from (its `where`). */
@@ -106,10 +112,11 @@ export function saveCollectionOf(dexieName: string | undefined): string | undefi
  *
  * - `versionchange`: another connection is upgrading this database to a
  *   higher IndexedDB version or deleting it, and Dexie's own handler closes
- *   the connection to let it. No build of the game does either today (see
- *   the top of this file), so this is the browser's site-data settings, a
- *   devtools delete, or Dexie patching a schema it found short of its
- *   declared indexes (it bumps the version to add them).
+ *   the connection to let it. A delete is a newer build that migrated this
+ *   collection (see the top of this file), the browser's site-data settings
+ *   or devtools. No build of the game upgrades one: that is Dexie patching
+ *   a schema it found short of its declared indexes (it bumps the version
+ *   to add them).
  * - `close`: the browser closed it (site data cleared, storage evicted, its
  *   storage backend lost).
  *
