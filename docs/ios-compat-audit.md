@@ -9,8 +9,10 @@ The background:
 - So the UI click sound never loaded, and the personality quiz froze on its
   first question. #2113 fixed the freeze (`UiSfxService`), and #2118 gave the
   four menu sounds MP3 twins.
-- Ticket 5288 (PR #2122) gives the same twins to the battle sounds, the three
-  fanfares and the quiz music. This document does not redo that work.
+- Ticket 5288 (PR #2122) gave the same twins to the battle sounds, the three
+  fanfares and the quiz music, and #2125 recorded their 311 MP3s as uploaded
+  (all answer 200 on the CDN). Both landed while this audit ran; this document
+  does not redo that work, and its tables below describe the game with them.
 
 The audit asked three questions:
 
@@ -95,9 +97,9 @@ every API below. They differ from iOS only where a row says so.
 | F6 | Front-door gesture gate: an awaited `play()` that never settles keeps "press anything" up for good | a film stream that stalls after `canplay` | blocks play (stall only) | ticket T2 |
 | A1 | The 3D chunk (three.js core) uses class static blocks; iOS 16.0–16.3 cannot parse it | iOS 16.0–16.3 | degrades (every 3D view falls back to 2D) | ticket T3 |
 | A2 | Nothing asks for persistent storage; Add to Home Screen opens a Safari tab, so a guest's save is deleted after 7 days of Safari use without a visit | iOS Safari guests (not signed in) | degrades (save lost) | tickets T4, T5 |
-| A3 | Music's gesture retry listens to `pointerdown`/`keydown` only, and re-parks a track that failed to decode | iPhones (device check); the Ogg quiz music before #2122 | degrades (silence, refetch per tap) | ticket T6 |
+| A3 | Music's gesture retry listens to `pointerdown`/`keydown` only, and re-parks a track that failed to decode or load | iPhones (device check); any track whose file fails | degrades (silence, refetch per tap) | ticket T6 |
 | A4 | The 3D post chain renders to a half-float MSAA target without checking that the GPU can | 3D camp and room with AO or bloom on (device check) | degrades (black view, then 2D) | ticket T7 |
-| Ogg | 759 battle sounds, 10 kitchen keys, 3 fanfares, the quiz music: Ogg only | iOS 16 through 18.3 | degrades (silent) | ticket 5288 / PR #2122 |
+| Ogg | 307 battle sound keys (the kitchen's 10 among them), 3 fanfares, the quiz music were Ogg only | iOS 16 through 18.3 | degrades (silent) | fixed by #2122, files uploaded (#2125) |
 
 The rest of this document is the detail behind each row, then everything that
 was checked and found fine.
@@ -117,24 +119,27 @@ M4A, Opus, WebM, FLAC or audio sprite. The game has no Pokémon cries.
 | Group | Format | Count | Loaded by | iOS 16 / 17 / 18.0–18.3 | current, Android |
 |---|---|---|---|---|---|
 | UI blips (Select, Confirm, Cancel, Speak; `menuClick` reuses Confirm) | Ogg, then an MP3 twin | 5 keys, 4 files each | `ui-sfx.config.ts:43`, preloader, `UiSfxService` late load | MP3 plays (twins uploaded with #2118) | Ogg |
-| Battle, cutscene, pickup and gray-patch sounds | Ogg only | 759 files under `sound/battle/`; 34 static keys plus `DUN_<Move_Name>` | `BattleSfxService.ensureLoaded`, `battle-sfx.service.ts` | **silent** | plays |
-| Café kitchen sounds | Ogg only (reuse `sound/battle` files) | 10 keys | `kitchen-sfx.config.ts:57` | **silent** | plays |
-| Fanfares Item, NewArea, LevelUp | Ogg only | 3 | `dungeon.scene.ts:1336`, `level-up-panel.component.ts:52`, `reward-scene.service.ts:64` | **silent** | plays |
-| Personality quiz music | Ogg only | 1 | `music-registry.ts:344`, an `HTMLAudioElement` | **silent** | plays |
+| Battle, cutscene, pickup and gray-patch sounds | Ogg, then an MP3 twin (#2122) | 307 keys the game can ask for (`BATTLE_SFX_TWIN_KEYS`), out of 759 files under `sound/battle/` | `BattleSfxService.ensureLoaded` over `battleSfxSources` (`sfx-sources.config.ts`) | MP3 plays | Ogg |
+| Café kitchen sounds | the same `sound/battle` pairs | 10 keys | `kitchen-sfx.config.ts:62` | MP3 plays | Ogg |
+| Fanfares Item, NewArea, LevelUp | Ogg, then an MP3 twin | 3 | `FANFARE_SOURCES` (`sfx-sources.config.ts`) | MP3 plays | Ogg |
+| Personality quiz music | Ogg, then an MP3 twin, picked by the element's `canPlayType` | 1 | `musicTrackSources` (`music-registry.ts:365`), an `HTMLAudioElement` | MP3 plays | Ogg |
 | Music library (BGM, title, menu, stings, café radio, rhythm song) | MP3 | 300 catalog tracks | `MusicService` (`HTMLAudioElement`) | plays | plays |
 | Fanfare jingles | MP3 | 2 static plus the café's lost sting | `BattleSfxService.playAsset`, `MusicService` | plays | plays |
 | Ambience (sea, pond) | MP3 | 2 shipped | `AmbienceService` | plays | plays |
 | Intro film's song | AAC inside the MP4 | 1 | the intro `<video>` | plays | plays |
 
-How silence happens: Phaser's loader picks the first URL the device can play
-(`AudioFile.getAudioURL` over `game.device.audio`, whose flags come from
-`canPlayType`). Given one Ogg URL on iOS before 18.4, it warns "No audio URLs
-for … can play on this device" and adds no file, so the key never reaches the
-cache. Every Ogg-only row above is therefore silent on those iPhones. None of
-them is awaited (section 3), so the loss is the sound, not the flow. PR #2122
-lists an MP3 after each of them. Until the owner uploads those files, the MP3
-is a 404 that `BattleSfxService` negative-caches, so the iPhone stays quiet as
-it does today.
+How silence happened, and why it no longer does: Phaser's loader picks the
+first URL the device can play (`AudioFile.getAudioURL` over
+`game.device.audio`, whose flags come from `canPlayType`). Given one Ogg URL
+on iOS before 18.4, it warned "No audio URLs for … can play on this device"
+and added no file, so the key never reached the cache, and every Ogg-only row
+was silent on those iPhones. None of them is awaited (section 3), so the loss
+was the sound, not the flow. Since #2122 each names its MP3 second, so every
+browser that plays Ogg fetches what it always did and an older iPhone fetches
+the MP3. **No Ogg-only sound is left on any path the game requests**; a new
+battle key needs its twin (`scripts/audio/list-battle-sfx-keys.ts` says how),
+and a key the CDN lacks either way is a 404 that `BattleSfxService`
+negative-caches.
 
 `.ogg` names in the Tiled maps (`public/maps/*.json`, e.g. `Base Town.ogg`)
 are labels that `music-registry.ts:89` translates to MP3 library tracks. They
@@ -273,18 +278,18 @@ The scan of the e2e build found:
   - Levels go through GainNodes because `el.volume` is read-only on iOS.
   - The boot gate (`playWithGestureGate`) runs its attempt inside the
     gesture.
-- **Open:** `MusicService.hookGestureRetry` (`music.service.ts:583`) re-arms
+- **Open:** `MusicService.hookGestureRetry` (`music.service.ts:593`) re-arms
   a refused track on `pointerdown` and `keydown` only. By the HTML spec a
   touch `pointerdown` is not an activation-triggering event (`pointerup` and
   `touchend` are). Whether WebKit lets a media element's `play()` through
   from a touch `pointerdown` is **device check**. If it does not, in-game
   music after an autoplay refusal waits for a second tap.
 - **Open:** the same function parks every failed `play()`, not only an
-  autoplay refusal (`music.service.ts:225`). So the quiz's undecodable Ogg is
-  rebuilt and re-requested on every tap and key on iOS before 18.4 until
-  #2122's MP3 lands.
-- **Severity and fix:** degrades; ticket T6, after #2122, which also edits
-  `music.service.ts`.
+  autoplay refusal. So a track whose file 404s or will not decode is rebuilt
+  and re-requested on every tap and key. Before #2122 that was the quiz's
+  Ogg on every iPhone before 18.4; #2122's `canPlayType` pick removed that
+  case, and the rule is still there for the next broken file.
+- **Severity and fix:** degrades; ticket T6.
 
 ### WebRTC for parties
 
@@ -444,10 +449,10 @@ loader.
 | F4 | `hub-menu.component.ts:1255`, `dungeon-move-wheel.component.ts:601`, `dungeon-move-cards.component.ts:574`, `emote-wheel.component.ts:775` | menus and wheels | raw `scene.sound.play` in a try/catch: no throw, but a blip that missed the boot stayed silent for the session | `UiSfxService.play` (late load) | degrades | **fixed here**, `hub-menu.component.spec.ts`, `dungeon-move-cards.component.spec.ts` |
 | F5 | `dungeon-loader.service.ts:40` (HEAD probe, `fetch` with no timeout), `:107` (atlas batch via `SceneLoadVisit.start`, unbounded), `dungeon.scene.ts:6697` (`throw new Error('Tileset not found')`) | dungeon entry and every floor change | a hung HEAD or atlas request holds the floor at camera alpha 0 (black); a missing or failed tileset throws out of `buildDungeon` | none | blocks play | ticket T1 |
 | F6 | `boot-sequence.ts:252`, `playWithGestureGate`; `title-video.service.ts:217` | the front door | a 404 or an undecodable film rejects and falls through to the title (fine); a stream that stalls after `canplay` leaves `play()` pending, the gate shows "press anything", and each tap retries the same pending `play()` | none | blocks play (stall only) | ticket T2 |
-| F7 | `music.service.ts:417`, `seekAndPlay` | a mid-song rhythm join | an unbounded `el.play()` keeps the join on "loading"; Escape and START still leave | none | degrades | in T2 (same bound) |
+| F7 | `music.service.ts:407`, `seekAndPlay` | a mid-song rhythm join | an unbounded `el.play()` keeps the join on "loading"; Escape and START still leave | none | degrades | in T2 (same bound) |
 | — | `preloader.scene.ts:420` boot loader | the boot | per-file 30 s bound, retries at 1, 3 and 9 s, a `create()` backstop | yes | — | fine |
 | — | `title-video.service.ts:183`, film prepare | the boot | capped at `videoReadyCapMs` | yes | — | fine |
-| — | `music.service.ts:144`, `preload` | the boot | capped at `bgmReadyCapMs` | yes | — | fine |
+| — | `music.service.ts:145`, `preload` | the boot | capped at `bgmReadyCapMs` | yes | — | fine |
 | — | `title.scene.ts:317` title loop | the title | `VIDEO_ERROR`/`VIDEO_UNSUPPORTED` keep the poster | yes | — | fine |
 | — | `story-backdrops.ts:96`, `vignette-bell-cutscene.ts:70`, `summit-blizzard.ts:270` | cutscenes | their own-key error and a scene-clock timeout | yes | — | fine |
 | — | `zone.scene.ts:297`, `boss-arena-backdrop.ts:282`, `sheet-loader.service.ts:300`, `district-anim-layer.ts:91`, `particle-loader.service.ts:214`, `ambient-anim-layer.ts`, `plant-sway-layer.ts` | visuals | own-key error plus shutdown, no request bound; nothing waits on them but the picture | partial | cosmetic | T1 bounds `SceneLoadVisit.start`, which the last two share |
@@ -477,9 +482,10 @@ loader.
 | F3, F3b | `core/services/battle-sfx/battle-sfx.service.ts` | `battle-sfx.service.spec.ts` (+4; three fail on the old code) |
 | F4 | `hub-menu.component.ts`, `dungeon-move-wheel.component.ts`, `dungeon-move-cards.component.ts`, `emote-wheel.component.ts` | `hub-menu.component.spec.ts` (+1), `dungeon-move-cards.component.spec.ts` (now asserts through `UiSfxService`) |
 
-PR #2122 rewrites one line inside the promise in `BattleSfxService.ensureLoaded`
-(`load.audio(key, sources.map(…))`). Whichever lands second keeps this PR's
-promise body with #2122's `sources` argument.
+#2122 landed first and changed one line inside the promise in
+`BattleSfxService.ensureLoaded` (`load.audio(key, sources.map(…))`). This PR
+was rebased onto it and keeps that `sources` argument inside its own promise
+body.
 
 ## 5. Tickets
 
@@ -507,7 +513,7 @@ promise body with #2122's `sources` argument.
 - **T6. MusicService's gesture retry.** Re-arm on `touchend`/`pointerup` as
   well, removing the other listeners when one fires, and park a track only
   on an autoplay refusal (`isAutoplayBlocked`), not on a decode or network
-  failure. After #2122 (A3).
+  failure (A3).
 - **T7. 3D post chain: check the half-float color buffer before building it.**
   Read `EXT_color_buffer_half_float`/`EXT_color_buffer_float` in
   `createStagePost`, and draw straight (no post) when neither is there (A4).
@@ -517,8 +523,9 @@ promise body with #2122's `sources` argument.
 What only a device can settle, in the order worth doing. Test on iOS 16.x,
 17.x, 18.0–18.3 and the current release where one is at hand.
 
-1. **The quiz, the square, a floor, a boss.** On iOS before 18.4: UI blips
-   play, and battle sounds play once #2122's MP3s are uploaded.
+1. **The quiz, the square, a floor, a boss.** On iOS before 18.4: UI blips,
+   battle sounds, fanfares and the quiz music all play (the MP3 twins of
+   #2118 and #2122, uploaded).
 2. **The 3D camp and room on iOS 16.0–16.3:** today the fallback notice
    (A1). On 16.4 and later: the 3D view, with AO and bloom on (A4).
 3. **Music after the first tap:** does it start on one tap or need two (A3)?
