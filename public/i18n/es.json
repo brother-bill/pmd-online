@@ -10399,7 +10399,8 @@
                 "no-deal": "Kecleon: «¡Yo no hago tratos con ladrones!»",
                 "kept": "Te quedaste {{item}}.",
                 "sold": "Vendiste {{item}} por {{amount}} Poké.",
-                "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»"
+                "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»",
+                "still-owed": "Kecleon: “¡Un momento! No está todo el {{item}}. Tendrás que pagarlo.”"
             },
             "iq": {
                 "counter-basher": "¡{{name}} contraatacó con todas sus fuerzas!",
