@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { WIKI_MEDIA, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
 import { buildSite } from '../../core/build.ts';
@@ -109,7 +110,7 @@ test('every page renders the summary and every topic as an h2, with its paragrap
 
 test('every table renders its caption, scoped headings and every row', () => {
     for (const section of WIKI_SECTIONS) {
-        const tables = section.topics.flatMap(topic => [topic.table, topic.extraTable].filter(t => t !== undefined));
+        const tables = section.topics.flatMap(topic => [topic.table, topic.extraTable, topic.more?.table].filter(t => t !== undefined));
         // The finder's tables are its own (the next test), not a topic's.
         const rendered = [...docOf(section.id).querySelectorAll('main table')].filter(table => !table.closest('.spawn-finder'));
         assert.equal(rendered.length, tables.length, section.id);
@@ -209,7 +210,8 @@ test('the planting figure shows its caption, a still only when one exists, and n
             assert.ok([...main.querySelectorAll('figcaption')].map(text).includes(figure!.caption));
             if (figure!.journalAction) assert.ok(!text(main).includes(figure!.journalAction), 'no journal action');
         }
-        assert.equal(main.querySelectorAll('figure img').length, 0, 'no still on the CDN yet');
+        // The planting time-lapse has no still yet; a game capture always has one.
+        assert.equal(main.querySelectorAll('figure:not(.site-capture) img').length, 0, 'no still for the time-lapse yet');
     }
     const still = { url: 'https://assets.tahatime.com/x.png', alt: 'A flower bed', width: 320, height: 64 };
     const figure = parseHtml(`<!DOCTYPE html><html><body>${renderFigure({ kind: 'planting-timelapse', caption: 'c', journalAction: 'Open' }, { 'planting-timelapse': still })}</body></html>`);
@@ -219,6 +221,47 @@ test('the planting figure shows its caption, a still only when one exists, and n
     assert.equal(img.getAttribute('width'), '320');
     assert.equal(img.getAttribute('height'), '64');
     assert.ok(!text(figure.body).includes('Open'));
+});
+
+test('a game capture is a lazy still with its English alt, and its loop plays only where motion is welcome', () => {
+    const en = JSON.parse(readFileSync(EN_PACK, 'utf8'));
+    const shown = WIKI_SECTIONS.flatMap(section => section.topics.flatMap(topic =>
+        topic.figure?.kind === 'capture' ? [{ section, media: WIKI_MEDIA[topic.figure.media], caption: topic.figure.caption }] : []));
+    assert.equal(shown.length, Object.keys(WIKI_MEDIA).length);
+    for (const { section, media, caption } of shown) {
+        const img = docOf(section.id).querySelector(`main figure.site-capture img[src="${wikiMediaStill(media)}"]`);
+        assert.ok(img, `${section.id}: ${media.id}`);
+        const alt = media.altKey.split('.').reduce((at, part) => at[part], en);
+        assert.equal(img.getAttribute('alt'), alt);
+        assert.equal(img.getAttribute('loading'), 'lazy');
+        assert.equal(img.getAttribute('width'), String(media.width));
+        assert.equal(img.getAttribute('height'), String(media.height));
+        assert.equal(text(img.closest('figure')!.querySelector('figcaption')), caption);
+        const source = img.closest('picture')!.querySelector('source');
+        if (media.kind === 'loop') {
+            assert.equal(source?.getAttribute('srcset'), wikiMediaLoop(media));
+            assert.equal(source?.getAttribute('media'), '(prefers-reduced-motion: no-preference)');
+            assert.equal(source?.getAttribute('type'), 'image/webp');
+        } else {
+            assert.equal(source, null, `${media.id} is a still`);
+        }
+    }
+});
+
+test('a first-read page opens with its two lines, and folds the longer text under its topic', () => {
+    for (const section of WIKI_SECTIONS.filter(s => s.inShort)) {
+        const main = docOf(section.id).querySelector('main')!;
+        assert.deepEqual([...main.querySelectorAll('.site-in-short li')].map(text), [...section.inShort!]);
+        const folded = section.topics.filter(topic => topic.more);
+        assert.equal(main.querySelectorAll('details').length, folded.length, section.id);
+        for (const topic of folded) {
+            assert.ok([...main.querySelectorAll('details summary')].map(text).includes(`More about ${topic.title}`));
+        }
+        for (const topic of section.topics.filter(t => t.diagram)) {
+            const steps = [...main.querySelectorAll('.site-diagram li strong')].map(text);
+            for (const step of topic.diagram!.steps) assert.ok(steps.includes(step.label), step.label);
+        }
+    }
 });
 
 test('a tool figure links its section on the reader, where it runs; a picture does not', () => {

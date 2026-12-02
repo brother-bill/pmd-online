@@ -6373,6 +6373,18 @@
                 "title": "Wiki de PMD Online: la guía de cada sistema del juego",
                 "description": "La wiki para jugadores de PMD Online, un fangame gratuito de Pokémon Mystery Dungeon: mazmorras, combate, reclutamiento, objetos, cooperativo y el pueblo."
             },
+            "media": {
+                "dungeon_stairs": "Pikachu camina por un sendero de hierba del Bosque Diminuto hasta una escalera gris, la pisa y la pantalla pasa al piso S2 del Bosque Diminuto.",
+                "dungeon_attack": "Pikachu usa Impactrueno contra un Wingull que tiene al lado. El registro dice que es supereficaz, el Wingull se debilita y se abre el panel de subida de nivel.",
+                "dungeon_level_up": "El panel de subida de nivel en un piso de la mazmorra: Pikachu pasa del nivel 5 al 6, y suben sus PS, Ataque, Defensa, Ataque Especial, Defensa Especial y Velocidad.",
+                "dungeon_bag": "La bolsa abierta en un piso de la mazmorra, con una Baya Atania, tres Bayas Aranja y una Semilla Revivir. La Baya Aranja está elegida y la línea de abajo dice que restaura 100 PS.",
+                "dungeon_shop": "Una tienda de Kecleon en un piso de la mazmorra: objetos sobre una alfombra naranja alrededor de Pikachu, y Kecleon de pie en el borde de la alfombra.",
+                "town_shop": "La tienda de Kecleon en la Plaza Pokémon: los objetos del día en dos columnas, cada uno con su precio en Poké, y los detalles del objeto elegido a la derecha.",
+                "play_together": "La ventana Jugar juntos sobre la Plaza Pokémon, con un botón para crear un grupo y un campo para escribir el código del grupo de un amigo junto a un botón para unirse.",
+                "square_players": "La Plaza Pokémon de día: un Eevee, un Squirtle y un Bulbasaur alrededor de Pikachu, cada uno con el nombre de su jugador encima, y Pikachu dice ¡Hola! en un bocadillo.",
+                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D.",
+                "home_room": "El interior de la casa en 2D con el editor abierto: un reloj de pared, una silla de madera y una mesa en la habitación, Pikachu junto a la puerta y un botón de vista 3D arriba del editor."
+            },
             "calculator": {
                 "loading": "Cargando la calculadora de daño…",
                 "load-failed": "No se pudo cargar la calculadora de daño. Revisa tu conexión y recarga la página.",
