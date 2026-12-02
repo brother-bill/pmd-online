@@ -11,6 +11,7 @@ import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { FloorSyncService } from './floor-sync.service';
 import { MP_LOG_RELAY, MpEventLogService } from './mp-event-log.service';
+import { MESSAGE_KINDS } from '../lib/link-health';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
 
 /**
@@ -334,12 +335,75 @@ describe('MpEventLogService — the party room, the world room and floor sync on
     it('stays inside its bound', async () => {
         const h = harness();
         await h.session.joinParty(CODE);
-        // Ten a second: inside presence's receive budget, so every one is admitted and logged.
+        // Ten a second: inside the default receive budget, so every one is
+        // admitted and logged. Chat lines, not presence: presence is a
+        // heartbeat, and heartbeats fold into one line per burst (below).
         for (let i = 0; i < BALANCE.mpEventLogCap + 50; i++) {
-            vi.setSystemTime(Date.now() + 100);
-            h.deliver('presence', MATE, BOB);
+            vi.setSystemTime(Date.now() + 1_100);
+            h.deliver('chat', { k: 'q', p: 'hello' }, BOB);
         }
         expect(h.log.snapshot()).toHaveLength(BALANCE.mpEventLogCap);
         expect(h.log.summary().dropped).toBeGreaterThanOrEqual(50);
+    });
+
+    it('rates every party channel by its own name: each one the session makes is a known message kind', async () => {
+        const h = harness();
+        await h.session.joinParty(CODE);
+        const made = [...h.party.actions.keys()];
+        expect(made.length).toBeGreaterThan(40);
+        expect(made.filter(name => !MESSAGE_KINDS.includes(name))).toEqual([]);
+    });
+
+    it('hands the party report tag to each teammate once, as it is admitted, and a joiner takes the one it hears', async () => {
+        const creator = harness();
+        await creator.session.joinParty(CODE, 'create');
+        const tag = creator.log.reportTag();
+        expect(tag).toMatch(/^[0-9a-f]{8}$/);
+        creator.deliver('presence', MATE, BOB);
+        creator.deliver('presence', MATE, BOB);
+        expect(creator.party.sent.filter(sent => sent.name === 'diagTag')).toEqual([
+            { name: 'diagTag', payload: { t: tag }, target: BOB },
+        ]);
+        // Nothing but the tag: no code, no name, no id.
+        expect(JSON.stringify(creator.party.sent.filter(sent => sent.name === 'diagTag'))).not.toContain(CODE);
+        TestBed.resetTestingModule();
+
+        const joiner = harness();
+        await joiner.session.joinParty(CODE);
+        expect(joiner.log.reportTag()).toBeNull();
+        joiner.deliver('presence', MATE, BOB);
+        // A joiner holds no tag yet, so it hands none on.
+        expect(joiner.party.sent.some(sent => sent.name === 'diagTag')).toBe(false);
+        joiner.deliver('diagTag', { t: '0000beef' }, BOB);
+        expect(joiner.log.reportTag()).toBe('0000beef');
+        joiner.deliver('diagTag', { t: `${SENTINEL}` }, BOB);
+        joiner.deliver('diagTag', { t: 'ffffffff', name: 'Team Bolt' }, BOB);
+        expect(joiner.log.reportTag()).toBe('0000beef');
+        // …and hands it on to whoever arrives next.
+        joiner.deliver('presence', MATE, 'p-cy-Zz8Yy7Xx6Ww5');
+        expect(joiner.party.sent.filter(sent => sent.name === 'diagTag')).toEqual([
+            { name: 'diagTag', payload: { t: '0000beef' }, target: 'p-cy-Zz8Yy7Xx6Ww5' },
+        ]);
+    });
+
+    it('folds a presence burst into one line, so a walk does not push the real events out', async () => {
+        const h = harness();
+        await h.session.joinParty(CODE);
+        h.log.system('party', 'desync', { detail: 'the event this report is about' });
+        // A walk: 20 Hz presence for well over the ring's length.
+        for (let i = 0; i < BALANCE.mpEventLogCap * 2; i++) {
+            vi.setSystemTime(Date.now() + 50);
+            h.deliver('presence', MATE, BOB);
+        }
+        const snapshot = h.log.snapshot();
+        expect(h.log.summary().dropped).toBe(0);
+        expect(find(snapshot, { kind: 'desync' })).toBeDefined();
+        const bursts = snapshot.filter(entry => entry.kind === 'presence' && entry.dir === 'recv');
+        // 1024 messages over 51 s: one burst line until its span, then the next.
+        expect(bursts.length).toBeLessThanOrEqual(2);
+        expect(bursts.reduce((sum, entry) => sum + (entry.count ?? 1), 0)).toBe(BALANCE.mpEventLogCap * 2);
+        expect(bursts[0].spanMs).toBeGreaterThan(0);
+        // Every message is still counted in the traffic and the rate window.
+        expect(h.log.summary().traffic.party.recv).toBeGreaterThanOrEqual(BALANCE.mpEventLogCap * 2);
     });
 });

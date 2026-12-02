@@ -5,6 +5,7 @@ import type {
 } from './connection-diagnostics';
 import { UNKNOWN_LINK, pingSpread } from './connection-diagnostics';
 import type { IceRoute } from './connection-diagnostics';
+import { MESSAGE_KINDS, type LinkHealthFacts } from './link-health';
 import {
     buildIssueReportSummary,
     exportJoinAttempts,
@@ -184,24 +185,37 @@ describe('issue report', () => {
         const summary = buildIssueReportSummary(input);
         expect(summary).toEqual({
             build: '2026.09.30+abc1234',
+            // No health facts handed over: this device never held a tag.
+            reportTag: null,
             party: { active: true, size: 3 },
             inWorld: true,
             location: 'dungeon',
             floor: 4,
             isHost: true,
             links: [
-                { room: 'party', peer: 'P1', samples: 6, medianMs: 84, jitterMs: 12, route: 'direct-nat' },
-                { room: 'world', peer: 'relay', samples: 3, medianMs: 40, jitterMs: 5, route: null },
+                { room: 'party', peer: 'P1', samples: 6, medianMs: 84, jitterMs: 12, route: 'direct-nat', relayProtocol: null, session: null },
+                { room: 'world', peer: 'relay', samples: 3, medianMs: 40, jitterMs: 5, route: null, relayProtocol: null, session: null },
                 // Routed, but no ping answered yet: the route still reports.
-                { room: 'party', peer: 'P2', samples: null, medianMs: null, jitterMs: null, route: 'direct-lan' },
+                { room: 'party', peer: 'P2', samples: null, medianMs: null, jitterMs: null, route: 'direct-lan', relayProtocol: null, session: null },
             ],
             hostChanges: 1,
             desyncs: 2,
             recoveries: 1,
             // Nothing known: the log was handed no connectivity line.
-            connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
+            connectivity: { routes: [], relayProtocols: [], localCandidates: [], turn: null, rejoin: null },
             // On a floor, but no delivery counts handed over.
             intentDelivery: null,
+            // …nor a turn clock.
+            turnClock: null,
+            // No health facts: every count a real zero, every list empty.
+            health: {
+                rates: [],
+                buffered: [],
+                drops: { graceful: 0, 'ice-disconnected': 0, 'ice-failed': 0, unbound: 0, stalled: 0 },
+                rejoins: { rejoining: 0, rejoined: 0, empty: 0, offline: 0, full: 0 },
+                rejoinHistory: [],
+                degraded: { tripped: [], active: [] },
+            },
             // No attempts handed over: an empty list, not a guess.
             attempts: [],
             log: {
@@ -262,6 +276,7 @@ describe('issue report', () => {
                 { peer: 'P1', route: 'relayed' },
                 { peer: 'pc3', route: 'direct-nat' },
             ],
+            relayProtocols: [],
             localCandidates: ['host', 'relay'],
             turn: true,
             rejoin: 'follow blocked:raid-week',
@@ -283,6 +298,7 @@ describe('issue report', () => {
         });
         expect(summary.connectivity).toEqual({
             routes: [{ peer: '[peer]', route: 'unknown' }],
+            relayProtocols: [],
             localCandidates: ['host'],
             turn: null,
             rejoin: null,
@@ -566,6 +582,172 @@ describe('issue report', () => {
             });
             const text = JSON.stringify(tags);
             for (const secret of [BOB, RELAY_URL, CODE]) expect(text).not.toContain(secret);
+        });
+    });
+
+    describe('link health and the report tag (owner 2026-12-02)', () => {
+        const HOSTILE = [BOB, CY, SELF, CHAT_SENTINEL, NAME, CODE, ROOM_ID, RELAY_URL, '203.0.113.77'];
+
+        /** Every key a hostile input fills with something that is not a number, a closed word or an alias. */
+        function hostileHealth(): LinkHealthFacts {
+            return {
+                reportTag: CODE,
+                pings: [
+                    { room: 'party', peer: BOB, samples: 5, minMs: 1, medianMs: 2, maxMs: 3 },
+                    { room: RELAY_URL as never, peer: 'P1', samples: 5, minMs: 1, medianMs: 2, maxMs: 3 },
+                    { room: 'party', peer: 'P1', samples: CHAT_SENTINEL as never, minMs: NAME as never, medianMs: -4, maxMs: Infinity },
+                ],
+                rates: [
+                    { room: 'party', kind: CHAT_SENTINEL, sendPerS: 1, recvPerS: 1 },
+                    { room: 'party', kind: `presence ${CODE}`, sendPerS: 1, recvPerS: 1 },
+                    { room: 'party', kind: RELAY_URL, sendPerS: 1, recvPerS: 1 },
+                    { room: 'party', kind: 'presence', sendPerS: NAME as never, recvPerS: 0.6666 },
+                    { room: CODE as never, kind: 'chat', sendPerS: 1, recvPerS: 1 },
+                ],
+                buffered: [{ peer: SELF, currentBytes: NAME as never, maxBytes: 90_000 }],
+                drops: { graceful: 1, [CODE]: 4, stalled: NAME as never } as never,
+                rejoins: { rejoining: 2, [ROOM_ID]: 9 },
+                rejoinHistory: [
+                    { t: 10, state: 'rejoining' },
+                    { t: 20, state: `rejoined ${CODE}` },
+                    { t: 30, state: RELAY_URL },
+                    { t: 40, state: 'follow blocked:raid-week' },
+                ],
+                degraded: { tripped: ['ping', CODE as never], active: [NAME as never] },
+            };
+        }
+
+        /** Every string anywhere in `value`, with the path it sits at. */
+        function strings(value: unknown, path = '$'): [string, string][] {
+            if (typeof value === 'string') return [[path, value]];
+            if (Array.isArray(value)) return value.flatMap((item, i) => strings(item, `${path}[${i}]`));
+            if (value && typeof value === 'object') {
+                // A key is the builder's own field name (`reportTag`, `ice-failed`);
+                // the hostile input's keys are checked by the text test below.
+                return Object.entries(value).flatMap(([key, item]) => strings(item, `${path}.${key}`));
+            }
+            return [];
+        }
+
+        /** What a string in the summary may be: an alias, a closed word, a time, the build, a channel name or the tag. */
+        const ALLOWED = new RegExp([
+            '^(?:P\\d{1,4}|me|relay|\\[peer\\]|\\[pc\\]|pc\\d{1,5})$',
+            '^[0-9a-f]{8}$',
+            '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$',
+            '^2026\\.09\\.30\\+abc1234$',
+            // Closed words: every enum the summary has, and every object key.
+            '^[a-z][a-z0-9.-]{0,31}(?: [a-z-]{1,8}(?::[a-z-]{1,32})?)?$',
+        ].join('|'));
+        /** …or one of the game's own channel names (`rttProbe`, `tblIntent`), a closed list. */
+        const allowed = (value: string): boolean => ALLOWED.test(value) || MESSAGE_KINDS.includes(value);
+
+        it('copies the health facts out of an allow-list: no string beyond aliases, closed words and the tag', () => {
+            const { input } = scene();
+            const summary = buildIssueReportSummary({
+                ...input,
+                log: facts({ ...input.log, health: hostileHealth() }),
+                turnClock: { round: CODE as never, waitingOn: 2, waitedMs: -1 },
+            });
+            const found = strings(summary);
+            for (const [path, value] of found) expect(allowed(value), `${path}: ${value}`).toBe(true);
+            const text = JSON.stringify([summary, issueReportTags(summary)]);
+            for (const secret of HOSTILE) expect(text).not.toContain(secret);
+
+            expect(summary.reportTag).toBeNull();
+            expect(summary.health.rates).toEqual([{ room: 'party', kind: 'presence', sendPerS: 0, recvPerS: 0.67 }]);
+            expect(summary.health.buffered).toEqual([{ peer: '[peer]', currentBytes: null, maxBytes: 90_000 }]);
+            expect(summary.health.drops).toEqual({ graceful: 1, 'ice-disconnected': 0, 'ice-failed': 0, unbound: 0, stalled: 0 });
+            expect(summary.health.rejoins).toEqual({ rejoining: 2, rejoined: 0, empty: 0, offline: 0, full: 0 });
+            expect(summary.health.rejoinHistory).toEqual([
+                { t: 10, state: 'rejoining' },
+                { t: 40, state: 'follow blocked:raid-week' },
+            ]);
+            expect(summary.health.degraded).toEqual({ tripped: ['ping'], active: [] });
+            expect(summary.turnClock).toEqual({ round: 0, waitingOn: 2, waitedMs: 0 });
+        });
+
+        it('carries the tag, each link\'s session ping and TURN transport, and the time in signaling', () => {
+            const { input } = scene();
+            const summary = buildIssueReportSummary({
+                ...input,
+                diagnostics: {
+                    peers: [peer(BOB, { route: 'relayed', localCandidate: 'relay', remoteCandidate: 'srflx', relayProtocol: 'tcp' })],
+                },
+                log: facts({
+                    ...input.log,
+                    health: {
+                        ...hostileHealth(),
+                        reportTag: '3fa9c2e1',
+                        pings: [{ room: 'party', peer: 'P1', samples: 118, minMs: 40, medianMs: 405, maxMs: 1_210 }],
+                    },
+                }),
+                attempts: attempts(),
+                turnClock: { round: 41, waitingOn: 1, waitedMs: 7_000 },
+            });
+            expect(summary.reportTag).toBe('3fa9c2e1');
+            expect(summary.links[0]).toMatchObject({
+                peer: 'P1', route: 'relayed', relayProtocol: 'tcp',
+                session: { samples: 118, minMs: 40, medianMs: 405, maxMs: 1_210 },
+            });
+            expect(summary.turnClock).toEqual({ round: 41, waitingOn: 1, waitedMs: 7_000 });
+            expect(summary.attempts.map(attempt => attempt.signalingMs)).toEqual(
+                attempts().map(attempt => {
+                    const starts = attempt.connections.flatMap(c => (c.pairingStartedAt === undefined ? [] : [c.pairingStartedAt]));
+                    return starts.length === 0 ? null : Math.min(...starts) - attempt.startedAt;
+                }),
+            );
+            const tags = issueReportTags(summary);
+            expect(tags).toMatchObject({ party_tag: '3fa9c2e1', relay_protocol: 'tcp', degraded: 'ping' });
+        });
+
+        it('reads the time in signaling from the first connection that began pairing, or none', () => {
+            const [ended] = attempts();
+            const paired = (startedAfter: (number | undefined)[]) => exportJoinAttempts([{
+                ...ended,
+                connections: startedAfter.map((after, i) => observed({
+                    pc: `pc${i + 1}`,
+                    ...(after === undefined ? {} : { pairingStartedAt: ended.startedAt + after }),
+                })),
+            }])[0].signalingMs;
+            expect(paired([undefined, 2_400, 900])).toBe(900);
+            expect(paired([undefined])).toBeNull();
+            expect(paired([])).toBeNull();
+        });
+
+        it('tags a missing tag, relay and trip as none', () => {
+            const { input } = scene();
+            const tags = issueReportTags(buildIssueReportSummary(input));
+            expect(tags).toMatchObject({ party_tag: 'none', relay_protocol: 'none', degraded: 'none' });
+        });
+
+        it('a whole report with a long session stays a few kilobytes', () => {
+            const { input } = scene();
+            const health = hostileHealth();
+            const summary = buildIssueReportSummary({
+                ...input,
+                log: facts({
+                    ...input.log,
+                    health: {
+                        ...health,
+                        reportTag: '3fa9c2e1',
+                        pings: [
+                            { room: 'party', peer: 'P1', samples: 720, minMs: 40, medianMs: 65, maxMs: 1_210 },
+                            { room: 'party', peer: 'P2', samples: 720, minMs: 40, medianMs: 65, maxMs: 1_210 },
+                            { room: 'world', peer: 'relay', samples: 720, minMs: 20, medianMs: 35, maxMs: 300 },
+                        ],
+                        rates: MESSAGE_KINDS.map(kind => ({ room: 'party' as const, kind, sendPerS: 12.25, recvPerS: 24.5 })),
+                        rejoinHistory: Array.from({ length: 16 }, (_, i) => ({ t: 1_000_000 + i, state: 'rejoining' })),
+                    },
+                }),
+                turnClock: { round: 41, waitingOn: 1, waitedMs: 7_000 },
+            });
+            const added = JSON.stringify({
+                reportTag: summary.reportTag,
+                health: summary.health,
+                turnClock: summary.turnClock,
+                sessions: summary.links.map(link => [link.session, link.relayProtocol]),
+            });
+            expect(added.length).toBeLessThan(4_096);
         });
     });
 });

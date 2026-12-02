@@ -43,6 +43,7 @@ const REPORT: IssueReport = {
     message: 'It froze on B4F',
     summary: {
         build: 'dev',
+        reportTag: '3fa9c2e1',
         party: { active: true, size: 2 },
         inWorld: false,
         location: 'dungeon',
@@ -54,6 +55,15 @@ const REPORT: IssueReport = {
         recoveries: 0,
         connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
         intentDelivery: { pending: 0, oldestAgeMs: 0, maxTries: 0, resends: 0, giveUps: 0, buffered: 0 },
+        turnClock: { round: 4, waitingOn: 1, waitedMs: 2_000 },
+        health: {
+            rates: [],
+            buffered: [],
+            drops: { graceful: 0, 'ice-disconnected': 0, 'ice-failed': 0, unbound: 0, stalled: 0 },
+            rejoins: { rejoining: 0, rejoined: 0, empty: 0, offline: 0, full: 0 },
+            rejoinHistory: [],
+            degraded: { tripped: [], active: [] },
+        },
         attempts: [],
         log: { entries: 0, dropped: 0, sessionMs: 0, traffic: { party: { send: 0, recv: 0 }, world: { send: 0, recv: 0 } } },
     },

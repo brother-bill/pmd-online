@@ -6,6 +6,8 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { PartySessionService } from '../../../services/party-session.service';
 import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService } from '../../../services/mp-event-log.service';
+import { IssueSummaryService } from '../../../services/issue-summary.service';
+import type { LinkDegradedKind } from '../../../lib/link-health';
 import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
@@ -49,6 +51,20 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
     unavailable: 'story.party.status.chip.unavailable',
     stale: 'story.party.status.chip.stale',
     disconnected: 'story.party.status.chip.disconnected',
+};
+
+/**
+ * The Co-op panel's one-line hint while a link is degraded (owner
+ * 2026-12-02), by cause. A link relayed to its TURN server over TCP or TLS
+ * names the likely culprit before any other cause, since that is what the
+ * player can change. Static keys so `validate:story-keys` can see them.
+ */
+export const LINK_HINT_KEY: Record<LinkDegradedKind | 'tcp', string> = {
+    tcp: 'story.party.status.health.tcp',
+    ping: 'story.party.status.health.ping',
+    buffer: 'story.party.status.health.buffer',
+    rejoins: 'story.party.status.health.rejoins',
+    hash: 'story.party.status.health.hash',
 };
 
 /** Keeps each open screen's heading ids unique. */
@@ -113,6 +129,16 @@ let nextDialogId = 0;
                 <p class="count" role="status">
                     {{ t('story.party.status.count', { count: presentCount() }) }}
                 </p>
+                @if (linkHintKey(); as hintKey) {
+                <!-- A degraded link says so in one plain line, with the
+                     report beside it (owner 2026-12-02). -->
+                <div class="link-hint">
+                    <p class="hint-text" role="status">{{ t(hintKey) }}</p>
+                    <button type="button" libGameBtn variant="secondary" class="hint-report" (click)="openIssueReport()">
+                        {{ t('story.issueReport.open') }}
+                    </button>
+                </div>
+                }
                 <ul class="members" [attr.aria-label]="t('story.party.status.list')">
                     @for (row of rows(); track row.peerId) {
                     <!-- Each row is named by its heading, so a screen reader
@@ -247,7 +273,8 @@ let nextDialogId = 0;
 
             .notice,
             .count,
-            .note {
+            .note,
+            .hint-text {
                 margin: 0;
                 font-size: 12px;
             }
@@ -260,6 +287,19 @@ let nextDialogId = 0;
             .report-status {
                 margin: 0;
                 font-size: 12px;
+            }
+
+            .link-hint {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+            }
+
+            .hint-text {
+                flex: 1 1 200px;
+                color: var(--pmd-warn);
             }
 
             .report-fallback {
@@ -457,6 +497,7 @@ export class PartyStatusDialogComponent {
     private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
     private readonly portraits = inject(PortraitLoaderService);
     private readonly eventLog = inject(MpEventLogService);
+    private readonly summaries = inject(IssueSummaryService);
     private readonly document = inject(DOCUMENT);
     /** Prefix for the row heading ids each `<li>` is labelled by. */
     protected readonly idBase = `party-status-${nextDialogId++}`;
@@ -498,6 +539,18 @@ export class PartyStatusDialogComponent {
             now: Date.now(),
             floorHostId: this.floorSync.hostId(),
         });
+    });
+
+    /**
+     * The degraded-link hint's key, or null while every link is fine. Read
+     * on the session's ping tick, like the rows; reading it sends nothing.
+     */
+    protected readonly linkHintKey = computed(() => {
+        this.session.statusClock();
+        if (!this.session.isActive()) return null;
+        const hint = this.eventLog.linkHint();
+        if (hint.kinds.length === 0) return null;
+        return LINK_HINT_KEY[hint.relayedOverTcp ? 'tcp' : hint.kinds[0]];
     });
 
     /** Us plus everyone still connected — the departed are not counted. */
@@ -576,15 +629,19 @@ export class PartyStatusDialogComponent {
         this.reportText.set('');
         this.reportStatus.set('preparing');
         try {
+            const links = await this.session.connectionDiagnostics();
+            // The link health numbers and the party's report tag, from the
+            // same anonymised summary Send a report carries.
+            const health = await this.summaries.summary(links).catch(() => undefined);
             const diagnostics = {
-                ...(await this.session.connectionDiagnostics()),
+                ...links,
                 // The game half (owner playtest 2026-10-06): the report used
                 // to carry transport facts only, and the fault was game state.
                 game: this.aliasedRoundDiagnostics(),
                 recentEvents: this.eventLog.snapshot().slice(-REPORT_RECENT_EVENTS),
             };
             const members = this.session.peers().map(({ peerId, name, species }) => ({ peerId, name, species }));
-            const report = formatConnectionReport(diagnostics, members, (key, params) => this.t(key, params));
+            const report = formatConnectionReport(diagnostics, members, (key, params) => this.t(key, params), health);
             this.reportText.set(report);
 
             // copyText, not libCopy: the text exists only once the press has

@@ -40,6 +40,13 @@ export interface MpLogEntry {
     /** The other end, as an alias. Absent for a broadcast send. */
     peer?: string;
     detail?: string;
+    /**
+     * A folded heartbeat burst (`HeartbeatFolder`): how many messages this
+     * one line stands for, and the milliseconds from the first to the last.
+     * Absent on a line that stands for one; `bytes` is then the largest.
+     */
+    count?: number;
+    spanMs?: number;
 }
 
 /** A `detail` never grows past this (an `mplog` line can be long). */
@@ -91,6 +98,58 @@ export class MpEventLog<T = MpLogEntry> {
     /** A copy, oldest first. */
     toArray(): T[] {
         return [...this.slots.slice(this.head), ...this.slots.slice(0, this.head)];
+    }
+}
+
+/**
+ * The messages that repeat on a timer whatever the party is doing: presence
+ * (a 3 s heartbeat, and 20 Hz while walking) and the ping and its echo.
+ * They used to be one entry each, so a 512-entry log covered seconds of a
+ * walk and the events a report is for were long evicted (ticket 5337's two
+ * reports had dropped 2,297 and 5,622 entries).
+ */
+export const MP_LOG_FOLDED_KINDS: readonly string[] = ['presence', 'rttProbe', 'rttReply'];
+
+/**
+ * Folds heartbeat messages (`MP_LOG_FOLDED_KINDS`) into one line per BURST:
+ * the burst's first entry stays in the ring and every later message of the
+ * same room, direction, kind and peer raises its `count` and `spanMs`, until
+ * a gap longer than `gapMs` or a span past `spanMs` opens the next line. The
+ * traffic counters and the rate window still count every message; only the
+ * ring's lines are folded. Anything else is never folded.
+ */
+export class HeartbeatFolder {
+    private readonly open = new Map<string, MpLogEntry>();
+
+    constructor(
+        private readonly gapMs: number,
+        private readonly spanMs: number,
+    ) {}
+
+    /**
+     * True when `entry` was folded into the burst it continues (do not push
+     * it); false when it is a line of its own, which then opens a burst.
+     */
+    fold(entry: MpLogEntry): boolean {
+        if (entry.dir === 'sys' || !MP_LOG_FOLDED_KINDS.includes(entry.kind)) return false;
+        const key = `${entry.room}|${entry.dir}|${entry.kind}|${entry.peer ?? ''}`;
+        const burst = this.open.get(key);
+        if (burst) {
+            const last = burst.t + (burst.spanMs ?? 0);
+            if (entry.t - last <= this.gapMs && entry.t - burst.t <= this.spanMs) {
+                burst.count = (burst.count ?? 1) + 1;
+                burst.spanMs = entry.t - burst.t;
+                if (entry.bytes !== undefined) burst.bytes = Math.max(burst.bytes ?? 0, entry.bytes);
+                return true;
+            }
+        }
+        this.open.set(key, entry);
+        return false;
+    }
+
+    /** Close every burst: the next heartbeat of each kind opens a new line. */
+    reset(): void {
+        this.open.clear();
     }
 }
 

@@ -110,6 +110,9 @@ const CONNECTIVITY_FACT_KEYS: readonly string[] = [
     'ttfp', 'route', 'turn', 'intent', 'relay_gathered', 'local_types',
     'cause', 'recovered', 'recover_ms', 'was_host', 'migration_ms', 'peers',
     'round', 'host_round',
+    // The party's random report tag (eight hex digits), so two players'
+    // reports of one party can be matched (`party-report-tag.ts`).
+    'party_tag',
 ];
 
 /** An enum or a bucket (`direct-nat`, `1-3s`, `>30s`, `host,srflx`), never free text. */

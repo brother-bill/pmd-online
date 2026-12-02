@@ -2,7 +2,7 @@ import { boundIceGathering } from '../lib/bounded-ice-gathering';
 import { probeRoundTrip, upkeepPeerLinks } from '../lib/peer-link-upkeep';
 import { VOTE_ACTIONS } from '../lib/party-vote';
 import type { PartyVoteMessage } from '../lib/party-vote';
-import { isPresenceSlug, parsePartyVoteMessage } from '../lib/parse';
+import { isPresenceSlug, parseDiagTag, parsePartyVoteMessage } from '../lib/parse';
 import { RHYTHM_ACTIONS } from '../lib/rhythm-protocol';
 import type { RhythmMessage } from '../lib/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../lib/rhythm-world-codec';
@@ -760,6 +760,8 @@ export class PartySessionService {
     private presenceSkips = 0;
     private sendRttProbeAction?: (payload: RttProbePayload, to: string) => void;
     private sendRttReplyAction?: (payload: RttProbePayload, to: string) => void;
+    /** The party's report tag to one teammate (`diagTag`, `party-report-tag.ts`). */
+    private sendDiagTagAction?: (to: string) => void;
     private sendRunStartAction?: (payload: RunStartPayload) => void;
     private heartbeat?: ReturnType<typeof setInterval>;
     /** The ping tick (`BALANCE.partyPingProbeMs`): one probe per connected peer. */
@@ -1394,6 +1396,20 @@ export class PartySessionService {
             void rttReply.send(payload, { target: to });
         this.sendRunStartAction = payload => void runStart.send(payload);
 
+        // The party's report tag (owner 2026-12-02): sent once to each
+        // teammate as it is admitted, by whoever holds one, so two players'
+        // reports of this party can be matched. Never periodic.
+        const diagTag = makeAction<{ t: string }>('diagTag');
+        this.sendDiagTagAction = to => {
+            const tag = this.eventLog.reportTag();
+            if (tag !== null) void diagTag.send({ t: tag }, { target: to });
+        };
+        diagTag.onMessage = payload => {
+            if (!isCurrentRoom()) return;
+            const tag = parseDiagTag(payload);
+            if (tag !== null) this.eventLog.hearReportTag(tag);
+        };
+
         // The party cap (`MAX_PEERS`): a settled member at capacity tells the
         // one arriving, and the arrival leaves. Honoured only while WE are
         // arriving — later it could only be a teammate trying to kick us.
@@ -1812,6 +1828,7 @@ export class PartySessionService {
             this.peerConnectionRevision.update(value => value + 1);
             this.markPeerConnected(peerId);
             this.probePeer(peerId);
+            this.sendDiagTagAction?.(peerId);
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
@@ -1900,6 +1917,7 @@ export class PartySessionService {
         this.presencePacer.stop();
         this.sendRttProbeAction = undefined;
         this.sendRttReplyAction = undefined;
+        this.sendDiagTagAction = undefined;
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
         this.sendEventAction = undefined;

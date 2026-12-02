@@ -7144,7 +7144,8 @@
                         "events-heading": "Recent multiplayer events (last {{count}})",
                         "events-none": "No multiplayer events recorded.",
                         "last-unstuck": "Last Unstuck on this floor: {{detail}}"
-                    }
+                    },
+                    "health-heading": "Link health (numbers for the developers)"
                 },
                 "conn": {
                     "self": "This device",
@@ -7251,6 +7252,13 @@
                         "unavailable": "unavailable"
                     },
                     "unknown": "unknown"
+                },
+                "health": {
+                    "tcp": "Relayed over TCP: a firewall or VPN is slowing this connection.",
+                    "ping": "High ping to a teammate: turns may lag.",
+                    "buffer": "Messages are backing up on this connection.",
+                    "rejoins": "This connection keeps dropping and rejoining.",
+                    "hash": "Your game fell out of step with the host and is catching up."
                 }
             },
             "follow": {

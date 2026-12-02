@@ -69,6 +69,8 @@ export interface PeerConnectionReport {
     detail: string;
     /** `ice-route` only: the route, for the summary. */
     route?: IceRoute;
+    /** `ice-route` only: how a relayed link reaches its TURN server. */
+    relayProtocol?: PeerLinkStats['relayProtocol'];
 }
 
 export interface PeerConnectionSink {
@@ -304,8 +306,8 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
     let heldGather: string | null = null;
     let readConnected = false;
 
-    const report = (kind: PeerConnectionReportKind, detail: string, route?: IceRoute): void =>
-        { if (active) sink.report(pc, route ? { kind, detail, route } : { kind, detail }); };
+    const report = (kind: PeerConnectionReportKind, detail: string, link?: PeerLinkStats): void =>
+        { if (active) sink.report(pc, link ? { kind, detail, route: link.route, relayProtocol: link.relayProtocol } : { kind, detail }); };
 
     const startPairing = (): void => {
         if (pairing) return;
@@ -352,7 +354,7 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
         report('ice-remote', formatCandidateCounts(countStatsCandidates(stats, 'remote-candidate')));
         if (!withRoute) return;
         const link = summarizeLinkStats(stats);
-        report('ice-route', formatRoute(link), link.route);
+        report('ice-route', formatRoute(link), link);
     };
 
     listen('icecandidate', event => {

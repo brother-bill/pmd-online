@@ -103,6 +103,7 @@ const TAG_VALUES: Record<string, RegExp> = {
     cause: /^graceful$/,
     peers: /^\d$/,
     transport: /^(turn|p2p|turn-not-gathered|stun-only|unknown)$/,
+    party_tag: /^[0-9a-f]{8}$/,
 };
 
 /** No URL, no IPv4 or IPv6 address, no peer id, and only the known enum values. */
@@ -254,6 +255,8 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 data: {
                     attempt: 1, ttfp: '<1s', route: 'direct-lan', turn: 'none', intent: 'create',
                     relay_gathered: 'no', local_types: 'host',
+                    // The party's report tag, minted by the creator (owner 2026-12-02).
+                    party_tag: log.reportTag(),
                 },
             });
         });
