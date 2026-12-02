@@ -11,9 +11,9 @@ import {
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence,
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    XRAY_ITEMS, ZOOM_ITEMS,
+    XRAY_ITEMS, ZOOM_ITEMS, oneIn,
 } from './wiki.content';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enText } from '../../../testing/en-pack';
@@ -698,5 +698,35 @@ describe('Marowak’s Colosseum manual', () => {
         expect(COLOSSEUM_TOKEN_TABLE.rows.map(row => row[0])).toEqual(
             CONSUMABLE_IDS.map(id => enText(`story.colosseum.consumable.${id}.name`)),
         );
+    });
+});
+
+describe('Shiny Pokémon (owner 2026-12-02)', () => {
+    it('reads every shiny roll from BALANCE', () => {
+        const odds = SHINY_TABLE.rows.map(row => row[1]);
+        expect(odds).toEqual([
+            oneIn(BALANCE.shinySpawnChance),
+            oneIn(BALANCE.shinyBossChance),
+            'Always',
+            'Always',
+            oneIn(BALANCE.fishShinyChance),
+            oneIn(BALANCE.fishShinyChanceSuperRod),
+            expect.stringContaining(`${Math.round(BALANCE.colosseum.shinyChance[0]! * 1000) / 10}%`),
+        ]);
+        expect(oneIn(1 / 256)).toBe('1 in 256');
+        expect(oneIn(1 / 1024)).toBe('1 in 1,024');
+        const colosseum = SHINY_TABLE.rows.at(-1)![1];
+        expect(colosseum).toContain(`${Math.round(BALANCE.colosseum.shinyChance[BALANCE.colosseum.bouts - 1]! * 1000) / 10}%`);
+    });
+
+    it('is a section of its own that a search for "shiny" finds, linked from the dungeon finds and the feature list', () => {
+        const shiny = WIKI_SECTIONS.find(section => section.id === 'shiny')!;
+        expect(shiny.title).toBe('Shiny Pokémon');
+        expect(shiny.topics.some(topic => topic.table === SHINY_TABLE)).toBe(true);
+        const links = WIKI_SECTIONS.flatMap(section => section.topics.flatMap(topic => topic.links ?? []));
+        expect(links.filter(link => link.href === '/wiki#shiny').length).toBeGreaterThanOrEqual(2);
+        expect(links.filter(link => link.href === '/wiki#where-pokemon-live').length).toBeGreaterThanOrEqual(2);
+        const finder = WIKI_SECTIONS.find(section => section.id === 'where-pokemon-live')!;
+        expect(finder.topics.filter(topic => topic.finder === 'spawn-finder')).toHaveLength(1);
     });
 });

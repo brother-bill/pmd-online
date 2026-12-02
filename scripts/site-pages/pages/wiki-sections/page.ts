@@ -16,6 +16,10 @@
  * - a figure shows its caption, and a still from the CDN when
  *   `FIGURE_STILLS` has one. Its `journalAction` is the Journal's button and
  *   is never rendered here, as on the public reader.
+ * - a `finder` (the reader's interactive "Where Pokémon live") is drawn as
+ *   tables from the same index the reader loads (`liveSpawnIndex`): every
+ *   dungeon with its Pokémon, most common first; every Pokémon with the
+ *   dungeons it lives in; and the Pokémon that come from somewhere else.
  * The reader's "Code sources" disclosure is left out. Comments and patch
  * notes stay on the SPA reader, which every page links to.
  *
@@ -31,6 +35,11 @@ import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts
 import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
 import type { WikiDiagram, WikiFigure, WikiLink, WikiMore, WikiSection, WikiTable, WikiTimelapseFigure, WikiTopic } from '../../../../src/app/features/wiki/wiki.models.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
+import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
+import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
+import type { DungeonSpawnRow, SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
+import { TIER_WORDS, floorsText, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
+import { dungeonPath, speciesPath } from '../dungeons/wiki-data.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -107,6 +116,15 @@ export interface FigureStill {
  * the page shows its caption alone until a row lands here.
  */
 export const FIGURE_STILLS: Readonly<Partial<Record<WikiTimelapseFigure['kind'], FigureStill>>> = {};
+
+/**
+ * The figures that are a tool rather than a picture: they run only on the
+ * reader (a static page has no scripts), so the page links there under the
+ * caption, at the section the figure belongs to.
+ */
+export const READER_FIGURES: Readonly<Partial<Record<WikiFigure['kind'], string>>> = {
+    'damage-calculator': 'Open the damage calculator',
+};
 
 /** The ids the frame or this module already uses on every page. */
 const RESERVED_IDS = new Set(['main', 'comments-and-patch-notes']);
@@ -226,7 +244,59 @@ ${more.bullets.map(bullet => html`<li>${bullet}</li>
 `;
 }
 
-function renderTopic(topic: WikiTopic, id: string, site: SiteContext): Html {
+/** `Tiny Woods (common, 7.7%, every floor)`: one place in words. */
+function placeWords(name: string, row: DungeonSpawnRow): string {
+    return `${name} (${TIER_WORDS[row.tier].toLowerCase()}, ${percentText(row.share)}, ${floorsText(row, true)})`;
+}
+
+/**
+ * The reader's "Where Pokémon live" finder as plain tables: the two views it
+ * offers (by dungeon, by Pokémon) and the Pokémon it says come from
+ * somewhere other than a dungeon floor.
+ */
+export function renderSpawnFinder(site: SiteContext, index: SpawnIndex = liveSpawnIndex(DUNGEON_SPAWN_TABLES)): Html {
+    const dungeonName = (id: string) => index.dungeonById.get(id)?.name ?? id;
+    const living = index.species.filter(species => species.foundIn.length > 0);
+    const elsewhere = index.species.filter(species => species.foundIn.length === 0 && species.otherLines.length > 0);
+    return html`<div class="spawn-finder">
+<p>The reader at ${site.link(READER_PATH, 'the in-game wiki')} has a search box for this list. Here it is in full.</p>
+<table>
+<caption>Pokémon in each dungeon, most common first</caption>
+<thead><tr><th scope="col">Dungeon</th><th scope="col">How to get there</th><th scope="col">Pokémon</th></tr></thead>
+<tbody>
+${index.dungeons.map(dungeon => html`<tr><th scope="row">${site.link(dungeonPath(dungeon.id), dungeon.name)}</th><td>${dungeon.reach}</td><td>${
+        dungeon.rows.map(row => placeWords(row.species, row)).join('; ')
+    }</td></tr>
+`)}</tbody>
+</table>
+<table>
+<caption>Where each Pokémon lives</caption>
+<thead><tr><th scope="col">Pokémon</th><th scope="col">Other names</th><th scope="col">Dungeons</th><th scope="col">Recruiting</th></tr></thead>
+<tbody>
+${living.map(species => html`<tr><th scope="row">${site.link(speciesPath(species.name), species.name)}</th><td>${
+        [species.ja && html`<span lang="ja">${species.ja}</span>`, species.es && html`<span lang="es">${species.es}</span>`].filter(Boolean).map((name, i) => (i ? html`, ${name}` : name))
+    }</td><td>${species.foundIn.map(({ dungeonId, row }) => placeWords(dungeonName(dungeonId), row)).join('; ')}</td><td>${species.recruitLine}</td></tr>
+`)}</tbody>
+</table>
+<table>
+<caption>Pokémon that come from somewhere other than a dungeon floor</caption>
+<thead><tr><th scope="col">Pokémon</th><th scope="col">Where it comes from</th></tr></thead>
+<tbody>
+${elsewhere.map(species => html`<tr><th scope="row">${site.link(speciesPath(species.name), species.name)}</th><td>${species.otherLines.join(' ')}</td></tr>
+`)}</tbody>
+</table>
+</div>
+`;
+}
+
+/** A tool figure's link to the reader, at its section. Nothing for a picture. */
+export function renderReaderLink(figure: WikiFigure, sectionId: string, site: SiteContext): Html | null {
+    const label = READER_FIGURES[figure.kind];
+    return label ? html`<p>${site.link(`${READER_PATH}#${sectionId}`, label)}</p>
+` : null;
+}
+
+function renderTopic(topic: WikiTopic, id: string, site: SiteContext, sectionId: string): Html {
     const coop = topic.title === COOP_TOPIC_TITLE;
     const title = coop ? translate(COOP_TITLE_KEY, COOP_PARAMS) : topic.title;
     const paragraphs = coop ? COOP_PARAGRAPH_KEYS.map(key => translate(key, COOP_PARAMS)) : (topic.paragraphs ?? []);
@@ -239,8 +309,10 @@ ${topic.bullets.map(bullet => html`<li>${bullet}</li>
 `}${topic.difference && html`<p><strong>${DIFFERENCE_LABEL}</strong> ${topic.difference}</p>
 `}${topic.note && html`<p><strong>${NOTE_LABEL}</strong> ${topic.note}</p>
 `}${topic.diagram && renderDiagram(topic.diagram)}${topic.figure && renderFigure(topic.figure)}${
-        topic.table && renderTable(topic.table)
-    }${topic.extraTable && renderTable(topic.extraTable)}${topic.more && renderMore(topic.more, title)}${topic.links && html`<ul>
+        topic.figure && renderReaderLink(topic.figure, sectionId, site)
+    }${topic.table && renderTable(topic.table)}${topic.extraTable && renderTable(topic.extraTable)}${
+        topic.finder === 'spawn-finder' && renderSpawnFinder(site)
+    }${topic.more && renderMore(topic.more, title)}${topic.links && html`<ul>
 ${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
 `)}</ul>
 `}</section>
@@ -268,7 +340,7 @@ ${section.inShort && html`<div class="site-in-short">
 ${section.inShort.map(line => html`<li>${line}</li>
 `)}</ul>
 </div>
-`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site))}<section aria-labelledby="comments-and-patch-notes">
+`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}<section aria-labelledby="comments-and-patch-notes">
 <h2 id="comments-and-patch-notes">Comments and patch notes</h2>
 <p>Player comments and the game's patch notes are on the in-game reader: <a href="${readerHref(site, 'comments')}">Comments</a> and <a href="${readerHref(site, 'patch-notes')}">Patch notes</a>. You can also ${site.link(`${READER_PATH}#${section.id}`, 'read this section there')}.</p>
 </section>

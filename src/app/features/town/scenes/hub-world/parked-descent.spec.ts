@@ -121,7 +121,7 @@ describe('a parked expedition resumes as the descent it was parked as', () => {
             run,
             dungeonTurnStore: store,
             db: { saveRunState },
-            dungeonState: { getLootedTiles: () => [] },
+            dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },
             snapshotPartyVitals: () => [],
         } as unknown as DungeonScene;
         await DungeonScene.prototype['quicksaveRun'].call(scene);

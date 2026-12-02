@@ -222,18 +222,17 @@ describe('UI blips are loaded once, game-globally', () => {
     });
 
     it('queues every key in the table, resolved through the asset service', () => {
-        const queued: Record<string, string | string[]> = {};
+        const queued: Record<string, string> = {};
         queueUiSfx(
-            { audio: (key: string, url: string | string[]) => (queued[key] = url) },
+            { audio: (key: string, url: string) => (queued[key] = url) },
             path => `https://cdn.test/${path}`,
         );
 
-        // Every source, in order: Phaser loads the first the device plays.
         expect(queued).toEqual(
             Object.fromEntries(
-                Object.entries(UI_SFX_ASSETS).map(([key, sources]) => [
+                Object.entries(UI_SFX_ASSETS).map(([key, path]) => [
                     key,
-                    sources.map(path => `https://cdn.test/${path}`),
+                    `https://cdn.test/${path}`,
                 ]),
             ),
         );

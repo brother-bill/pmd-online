@@ -80,7 +80,29 @@ interface PendingLinkDrop {
     recoveredMs: number | null;
     /** Leave to the next floor `host` entry naming somebody else (`wasHost` only). */
     migrationMs: number | null;
+    /** Party peers still linked right after this one left. */
+    peersLeft: number;
     timer: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * Why a join has no teammate yet, for the join notice (`MpEventLogService.joinUnanswered`):
+ * `no-peer` when a relay answered and nobody was in the room (or the relays
+ * could not be read), `no-relay` when no relay socket is open at all.
+ */
+export type JoinUnanswered = 'no-peer' | 'no-relay';
+
+/**
+ * How the party reached (or could reach) a peer, as one searchable tag:
+ * `turn` through a TURN relay, `p2p` on a direct route, `turn-not-gathered`
+ * when TURN credentials were held and no relay candidate came of them,
+ * `stun-only` with no TURN at all, `unknown` when the route was never read.
+ */
+type TransportTag = 'turn' | 'p2p' | 'turn-not-gathered' | 'stun-only' | 'unknown';
+
+function routeTransport(route: IceRoute): TransportTag {
+    if (route === 'relayed') return 'turn';
+    return route === 'unknown' ? 'unknown' : 'p2p';
 }
 
 /** One link, as `summary()` reports it. */
@@ -176,10 +198,22 @@ export class MpEventLogService {
      */
     private attemptFirstPeerMs: number | null = null;
     private noPeerTimer?: ReturnType<typeof setTimeout>;
-    /** The paired event's sampling ran (it runs once per session, sampled in or not). */
-    private pairedDecided = false;
-    /** A sampled paired event waiting for its link's route (`flushPaired`). */
-    private pendingPaired: { peer: string; tags: Record<string, string>; timer: ReturnType<typeof setTimeout> } | null = null;
+    private readonly _joinUnanswered = signal<JoinUnanswered | null>(null);
+    /**
+     * Set `BALANCE.partyJoinNoPeerMs` into a join that still has no peer, and
+     * cleared by a peer, the next attempt or the leave: what the join notice
+     * tells the player to do instead of "waiting…" for ever (PMD-ONLINE-Y).
+     */
+    readonly joinUnanswered = this._joinUnanswered.asReadonly();
+    /** A paired breadcrumb waiting for its link's route (`flushPaired`). */
+    private pendingPaired: {
+        peer: string;
+        attempt: number;
+        facts: Record<string, string>;
+        timer: ReturnType<typeof setTimeout>;
+    } | null = null;
+    /** Peers the party let go because sends to them stopped draining (`noteSendStall`). */
+    private readonly stalledLinks = new Set<string>();
     /** Party peers admitted and not yet gone, by id: a leave of one of these is a link drop. */
     private readonly linkedPeers = new Set<string>();
     /** Each named peer's observed connection, by id: what a drop is classified from. */
@@ -194,19 +228,29 @@ export class MpEventLogService {
             measuredAt: Date.now(), sockets: null, turn: this.lastTurn, connectedPeers: 0,
             failure: null, observerAvailable: typeof globalThis.RTCPeerConnection === 'function', connections: [] };
         this.attemptFirstPeerMs = null;
+        this._joinUnanswered.set(null);
         const attempt = this.currentAttempt;
         if (intent === 'join') this.noPeerTimer = setTimeout(() => this.checkNoPeer(attempt), BALANCE.partyJoinNoPeerMs);
         this.crashReports.connectivityBreadcrumb({ event: 'attempt-start', attempt: this.attemptOrdinal });
     }
 
     /**
-     * `BALANCE.partyJoinNoPeerMs` into a join: a relay answered and nobody
-     * was there. Reported, never shown — the join dialog's own copy stands.
+     * `BALANCE.partyJoinNoPeerMs` into a join with nobody there. The join
+     * notice changes from "waiting" to what to do (`joinUnanswered`). When a
+     * relay answered, it is also the `no-peer` report: a wrong code, or a
+     * host that is gone. With no relay open it is not reported: that is the
+     * network, and the socket breadcrumbs already say so.
+     *
+     * Nothing is retried, because nothing failed: the room stays open and
+     * Trystero keeps announcing on every relay, so a teammate who opens the
+     * party later still connects. TURN is no fallback here either; it only
+     * matters once there is a peer to reach.
      */
     private checkNoPeer(attempt: JoinAttemptDiagnostics): void {
         if (this.currentAttempt !== attempt || this.attemptFirstPeerMs !== null) return;
-        if (!attempt.sockets?.some(state => state === 'open')) return;
-        this.pairingFailure('no-peer');
+        const anyOpen = attempt.sockets?.some(state => state === 'open') === true;
+        this._joinUnanswered.set(anyOpen || attempt.sockets === null ? 'no-peer' : 'no-relay');
+        if (anyOpen) this.pairingFailure('no-peer');
     }
 
     endAttempt(): void {
@@ -214,6 +258,7 @@ export class MpEventLogService {
         this.socketTimer = undefined;
         clearTimeout(this.noPeerTimer);
         this.noPeerTimer = undefined;
+        this._joinUnanswered.set(null);
         for (const remove of this.socketListeners.values()) remove();
         this.socketListeners.clear();
         if (this.currentAttempt) {
@@ -252,7 +297,7 @@ export class MpEventLogService {
         if (category !== 'no-peer') attempt.failure = category;
         this.crashReports.connectivityBreadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
         this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party connection failed: ${category}`,
-            this.failureTags(attempt));
+            this.failureTags(attempt, category));
     }
 
     /**
@@ -260,9 +305,16 @@ export class MpEventLogService {
      * TURN" and "TURN gathered but failed" are two different queries. Never a
      * URL, an address, a peer id or a share code.
      */
-    private failureTags(attempt: JoinAttemptDiagnostics): Record<string, string> {
+    private failureTags(attempt: JoinAttemptDiagnostics, category: JoinFailureCategory): Record<string, string> {
+        const tags = this.attemptTags(attempt);
+        const transport: TransportTag = attempt.turn?.startsWith('ok')
+            ? (tags['relay_gathered'] === 'yes' ? 'turn' : 'turn-not-gathered')
+            : 'stun-only';
         return {
-            ...this.attemptTags(attempt),
+            ...tags,
+            reason: category,
+            peers: String(attempt.connectedPeers),
+            transport,
             sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
         };
     }
@@ -284,8 +336,10 @@ export class MpEventLogService {
 
     /**
      * The current attempt's first peer arrived: its time is logged, the
-     * no-peer check stands down, and the session's one paired event is
-     * sampled (`BALANCE.connectivityOutcomeSampleRate`, decided once).
+     * no-peer check stands down, and a `paired` breadcrumb carries the time
+     * to first peer and the route. A breadcrumb, not an issue
+     * (PMD-ONLINE-H): pairing is what a working party does, and it rides on
+     * whatever report comes next, where it says how this session connected.
      */
     private noteFirstPeer(peerId: string): void {
         const attempt = this.currentAttempt;
@@ -294,19 +348,24 @@ export class MpEventLogService {
         this.attemptFirstPeerMs = ms;
         clearTimeout(this.noPeerTimer);
         this.noPeerTimer = undefined;
+        this._joinUnanswered.set(null);
         const peer = this.aliases.alias(peerId);
         this.push({ room: 'party', dir: 'sys', kind: 'first-peer', peer, detail: `${Math.round(ms)}ms` });
-        if (this.pairedDecided) return;
-        this.pairedDecided = true;
-        if (!(Math.random() < BALANCE.connectivityOutcomeSampleRate)) return;
-        const tags = { ttfp: durationBucket(ms), ...this.attemptTags(attempt) };
+        // One attempt's breadcrumb still waiting for a route goes out first.
+        this.flushPaired();
+        const facts = { ttfp: durationBucket(ms), ...this.attemptTags(attempt) };
         // The route is read once ICE connects, which is nearly always before
         // the data channel opens; when it is not, wait one stats read for it.
         if (this.routes.has(peer)) {
-            this.sendPaired(peer, tags);
+            this.sendPaired(peer, attempt.ordinal, facts);
             return;
         }
-        this.pendingPaired = { peer, tags, timer: setTimeout(() => this.flushPaired(), BALANCE.mpDiagnosticStatsTimeoutMs) };
+        this.pendingPaired = {
+            peer,
+            attempt: attempt.ordinal,
+            facts,
+            timer: setTimeout(() => this.flushPaired(), BALANCE.mpDiagnosticStatsTimeoutMs),
+        };
     }
 
     private flushPaired(peer?: string): void {
@@ -314,12 +373,27 @@ export class MpEventLogService {
         if (!pending || (peer !== undefined && peer !== pending.peer)) return;
         clearTimeout(pending.timer);
         this.pendingPaired = null;
-        this.sendPaired(pending.peer, pending.tags);
+        this.sendPaired(pending.peer, pending.attempt, pending.facts);
     }
 
-    private sendPaired(peer: string, tags: Record<string, string>): void {
-        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, 'Party connection paired',
-            { ...tags, route: this.routes.get(peer) ?? 'unknown' }, 'info');
+    private sendPaired(peer: string, attempt: number, facts: Record<string, string>): void {
+        this.crashReports.connectivityBreadcrumb({
+            event: 'paired',
+            attempt,
+            facts: { ...facts, route: this.routes.get(peer) ?? 'unknown' },
+        });
+    }
+
+    /**
+     * The party let `peerId` go because what it sent stopped draining
+     * (`PartySessionService.peerSendFailed`, PMD-ONLINE-1K). Logged now; the
+     * link drop that follows is classified `stalled` rather than read off
+     * the connection, whose `closed` would otherwise read as graceful.
+     */
+    noteSendStall(peerId: string, channel: string): void {
+        if (!this.linkedPeers.has(peerId)) return;
+        this.stalledLinks.add(peerId);
+        this.push({ room: 'party', dir: 'sys', kind: 'send-stall', peer: this.aliases.alias(peerId), detail: channel });
     }
 
     /** An admitted party peer arrived: a peer that dropped within the window has recovered. */
@@ -345,7 +419,7 @@ export class MpEventLogService {
         const snapshot = this.linkSnapshots.get(peerId);
         // A rejoin is a new connection, bound afresh; this one is spent.
         this.linkSnapshots.delete(peerId);
-        const cause = linkDropCause(snapshot);
+        const cause: LinkDropCause = this.stalledLinks.delete(peerId) ? 'stalled' : linkDropCause(snapshot);
         this.linkDrops.set(peerId, {
             cause,
             route: this.routes.get(alias) ?? snapshot?.link.route ?? 'unknown',
@@ -354,24 +428,45 @@ export class MpEventLogService {
             wasHost: this.floorHost === peerId,
             recoveredMs: null,
             migrationMs: null,
+            peersLeft: this.linkedPeers.size,
             timer: setTimeout(() => this.reportLinkDrop(peerId), BALANCE.partyLinkRecoverWindowMs),
         });
         this.push({ room: 'party', dir: 'sys', kind: 'link-drop', peer: alias, detail: cause });
     }
 
-    /** One drop's report, deduplicated by cause (the message) for the session. */
+    /**
+     * One drop's report. A `graceful` drop (a teammate left: a closed tab, a
+     * Leave, a reload) is a breadcrumb, not an issue (PMD-ONLINE-K): it is
+     * how a party normally ends. Every other cause is a real failure, sent
+     * once per cause per session, tagged with the reason, the peers left and
+     * the transport the link was on.
+     */
     private reportLinkDrop(peerId: string): void {
         const drop = this.linkDrops.get(peerId);
         if (!drop) return;
         clearTimeout(drop.timer);
         this.linkDrops.delete(peerId);
-        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party link dropped: ${drop.cause}`, {
+        const tags = {
             route: drop.route,
             turn: drop.turn,
             recovered: drop.recoveredMs === null ? 'no' : 'yes',
             recover_ms: drop.recoveredMs === null ? 'none' : durationBucket(drop.recoveredMs),
             was_host: drop.wasHost ? 'yes' : 'no',
             ...(drop.wasHost ? { migration_ms: drop.migrationMs === null ? 'none' : durationBucket(drop.migrationMs) } : {}),
+            peers: String(drop.peersLeft),
+        };
+        if (drop.cause === 'graceful') {
+            this.crashReports.connectivityBreadcrumb({
+                event: 'link-drop',
+                attempt: this.attemptOrdinal,
+                facts: { ...tags, cause: drop.cause },
+            });
+            return;
+        }
+        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party link dropped: ${drop.cause}`, {
+            ...tags,
+            reason: drop.cause,
+            transport: routeTransport(drop.route),
         });
     }
 
@@ -565,6 +660,7 @@ export class MpEventLogService {
         if (kind === 'leave') {
             this.linkedPeers.clear();
             this.linkSnapshots.clear();
+            this.stalledLinks.clear();
         }
         else if (kind === 'peerJoin' && extra.peer) this.notePeerAdmitted(extra.peer);
         else if (kind === 'peerLeave' && extra.peer) this.noteLinkDrop(extra.peer);

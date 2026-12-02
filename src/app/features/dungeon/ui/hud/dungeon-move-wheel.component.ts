@@ -17,6 +17,7 @@ import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { castMoveSlot, MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS, moveCastRefusal } from './move-cast';
@@ -326,6 +327,7 @@ export class DungeonMoveWheelComponent {
     private readonly actionService = inject(DungeonActionService);
     private readonly dialogService = inject(DialogService);
     private readonly sceneService = inject(SceneService);
+    private readonly uiSfx = inject(UiSfxService);
     private readonly gamepad = inject(LibGamepadService);
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly document = inject(DOCUMENT);
@@ -598,12 +600,9 @@ export class DungeonMoveWheelComponent {
         if (this.open()) this.latched.set(true);
     }
 
+    /** Through `UiSfxService`: never throws, and a blip the boot gave up on is loaded again. */
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {
-        try {
-            this.sceneService.getCurrentScene()?.sound?.play(type, { volume: UI_SFX_VOLUME.menuNav });
-        } catch {
-            /* sound not loaded */
-        }
+        this.uiSfx.play(type, { volume: UI_SFX_VOLUME.menuNav });
     }
 }
 

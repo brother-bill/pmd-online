@@ -18,12 +18,13 @@ import { LoggerService } from '../logger/logger.service';
 import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
+    STORAGE_DELETED_CODE,
+    SaveDatabaseOpenError,
     openLockName,
     openSaveDatabase,
     toSaveDatabaseOpenError,
     webLock,
     type ResetMigration,
-    type SaveDatabaseOpenError,
 } from './open-save-database';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
@@ -39,6 +40,7 @@ import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-rec
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
+import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 
 interface QuizAnswer {
     id: string;
@@ -520,6 +522,13 @@ export interface PmdRunState {
     pitParty?: PmdPitPartyMember[];
     /** Looted "x,y" tiles on the current floor — resume must not respawn them. */
     lootedTiles?: string[];
+    /**
+     * "x,y" → times sprung, for the current floor's traps with a use limit
+     * (v15: the Summon Trap, `BALANCE.trapSummonUses`). The floor is rebuilt
+     * from its seed on resume with every trap unsprung, so without this a
+     * spent trap would be armed again. Absent on older saves = none sprung.
+     */
+    trapUses?: Record<string, number>;
     /** Money found during the run — run-locked (collapse loses it). */
     money?: number;
     /** ISO week of a parked weekly raid (v5); stale weeks are not resumable. */
@@ -900,6 +909,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // `parkedDescentBeat` infers from the floor)
             // v14 added optional cafeMeal (a Zosma café meal, doc 75 §4.3 —
             // absent means the run took no meal, which those saves did not)
+            // v15 added optional trapUses (a Summon Trap's spent uses on the
+            // parked floor — absent means none was sprung, which is what a
+            // floor resumed from those saves has always assumed)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -915,6 +927,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 12: (d: unknown) => d,
                 13: (d: unknown) => d,
                 14: (d: unknown) => d,
+                15: (d: unknown) => d,
             },
         },
     };
@@ -927,6 +940,7 @@ export class DatabaseService {
     private logger = inject(LoggerService);
     private crashReports = inject(CrashReportService);
     private readonly closedSave = inject(SaveDatabaseClosedService);
+    private readonly deletedSave = inject(SaveDatabaseDeletedService);
 
     private database: MyDatabase | null = null;
     private saveOperations: Promise<unknown> = Promise.resolve();
@@ -1025,31 +1039,69 @@ export class DatabaseService {
     }
 
     private async initDatabase(): Promise<boolean> {
+        this.deletedSave.beginOpen();
         try {
-            this.database = (await openSaveDatabase({
+            const database = (await openSaveDatabase({
                 name: this.DB_NAME,
                 storage: this.storage,
                 collections: saveCollections(this.logger) as unknown as Record<string, RxCollectionCreator>,
                 onMigrationReset: reset => this.reportMigrationReset(reset),
             })) as unknown as MyDatabase;
+            // The browser deleted the storage under the open and Dexie
+            // reopened what it could: not a save to play on. The open fails
+            // like any other, and Reload opens a fresh one.
+            if (this.deletedSave.deletion()) {
+                await database.close().catch(() => undefined);
+                throw new SaveDatabaseOpenError(
+                    STORAGE_DELETED_CODE,
+                    null,
+                    'the browser deleted the save while it was opening',
+                );
+            }
+            this.database = database;
+            this.deletedSave.endOpen('open');
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
             return true;
         } catch (error) {
-            const failure = toSaveDatabaseOpenError(error, null);
+            const opened = toSaveDatabaseOpenError(error, null);
+            const deleted = this.deletedSave.deletion() !== null || isSaveStorageDeletedError(error);
+            const failure = deleted
+                ? new SaveDatabaseOpenError(opened.code, opened.collection, opened.detail, opened.source, opened.storageFailed, true)
+                : opened;
+            this.deletedSave.endOpen('failed');
             this.logger.error('Failed to initialize database:', failure);
-            this.crashReports.captureException(failure, {
-                tags: {
-                    'save_db.code': failure.code,
-                    'save_db.collection': failure.collection ?? 'none',
-                },
-                extra: { detail: failure.detail, source: failure.source },
-                fingerprint: ['save-db-open', failure.code, failure.collection ?? 'none'],
-            });
+            if (deleted) this.reportDeletedWhileOpening(failure);
+            else
+                this.crashReports.captureException(failure, {
+                    tags: {
+                        'save_db.code': failure.code,
+                        'save_db.collection': failure.collection ?? 'none',
+                    },
+                    extra: { detail: failure.detail, source: failure.source },
+                    fingerprint: ['save-db-open', failure.code, failure.collection ?? 'none'],
+                });
             this._openFailure.set(failure);
             return false;
         }
+    }
+
+    /**
+     * The browser deleted the save while it was opening (PMD-ONLINE-14,
+     * -15): one degradation, tagged with how the open learned of it, since
+     * the player asked for it and a reload copes.
+     */
+    private reportDeletedWhileOpening(failure: SaveDatabaseOpenError): void {
+        const deletion = this.deletedSave.deletion();
+        const tags: Record<string, string> = {
+            cause: 'storage-deleted',
+            via: deletion?.via ?? 'error',
+            'save_db.code': failure.code,
+            'save_db.collection': failure.collection ?? deletion?.detail.collection ?? 'none',
+        };
+        if (deletion?.detail.change) tags['change'] = deletion.detail.change;
+        this.crashReports.captureDegradation(SAVE_DELETED_REPORT.where, SAVE_DELETED_REPORT.message, tags);
     }
 
     /**
@@ -1059,7 +1111,17 @@ export class DatabaseService {
      * closes are this tab's own work.
      */
     private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
-        if (this.database) this.crashReports.reportSaveClosed(via, detail);
+        if (this.database) {
+            this.crashReports.reportSaveClosed(via, detail);
+            return;
+        }
+        // During an open, the browser taking a connection away (a `close`,
+        // or another page deleting the database) is the save deleted under
+        // the open (`save-database-deleted.ts`). An upgrade is not: RxDB's
+        // own opens never raise one, and the open goes on as it would.
+        if (this.deletedSave.openState() === 'opening' && (via === 'close' || detail.change === 'delete')) {
+            this.deletedSave.markDeleted({ via, detail });
+        }
     }
 
     /**

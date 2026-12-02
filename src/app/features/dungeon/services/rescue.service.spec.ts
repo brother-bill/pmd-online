@@ -10,6 +10,7 @@ import {
     rescueJobToMission,
     rescueMissionId,
     rescueRewardItem,
+    rescueOfferPaid,
     rescueCodeMissionId,
     RESCUE_REWARD_ITEMS,
 } from './rescue.service';
@@ -157,13 +158,18 @@ describe('rescue transport boundary', () => {
         expect(await answered(completion, 'POST', COMPLETE, { body: job({ status: 'rescued' }) })).toEqual({ kind: 'unavailable' });
     });
 
-    it('posts a whitelisted body without a stale attached reward', async () => {
-        const staleCaller = { ...job(), rewardItemId: 'joy_seed' };
-        const posting = service.post(staleCaller);
-        const request = answerPmdApi(http, 'POST', BOARD, { body: job() });
-        expect(await posting).toEqual({ kind: 'posted', job: job() });
+    it('posts a whitelisted body carrying a giftable thank-you offer', async () => {
+        const posting = service.post({ ...job(), rewardItemId: 'joy_seed' });
+        const request = answerPmdApi(http, 'POST', BOARD, { body: job({ rewardItemId: 'joy_seed' }) });
+        expect((await posting).kind).toBe('posted');
         expect(request.request.body).toEqual({ dungeonId: 'miracle-sea', dungeonIndex: 32,
-            floor: 3, seed: '123456789', teamName: 'Team Poképals', leaderSpecies: 'Pikachu' });
+            floor: 3, seed: '123456789', teamName: 'Team Poképals', leaderSpecies: 'Pikachu', rewardItemId: 'joy_seed' });
+    });
+    it.each([null, 'no_such_item'])('posts no offer for %s', async rewardItemId => {
+        const posting = service.post({ ...job(), rewardItemId });
+        const request = answerPmdApi(http, 'POST', BOARD, { body: job() });
+        await posting;
+        expect(request.request.body).not.toHaveProperty('rewardItemId');
     });
     it('keeps the existing authenticated POST cancellation route', async () => {
         const cancelling = service.cancel(42);
@@ -239,8 +245,13 @@ describe('rescue transport boundary', () => {
         expect(await answered(service.lapsedClaimState(42), 'GET', BOARD, { status: 500 })).toBe('unreachable');
         expect(await offline(service.lapsedClaimState(42), 'GET', BOARD)).toBe('unreachable');
     });
-    it('retains legacy attached reward conversion', () => {
+    it('shows the offer on the claimed mission, and only an item a rescue can carry', () => {
         expect(rescueJobToMission(job({ rewardItemId: 'joy_seed' })).reward.bonusItem).toBe('joy_seed');
+        expect(rescueJobToMission(job({ rewardItemId: 'no_such_item' })).reward.bonusItem).toBeUndefined();
+        expect(rescueOfferPaid(job({ rewardItemId: 'joy_seed' }))).toBe('joy_seed');
+        expect(rescueOfferPaid(job({ rewardItemId: 'no_such_item' }))).toBeNull();
+        expect(rescueOfferPaid(job())).toBeNull();
+        expect(rescueOfferPaid(null)).toBeNull();
     });
 });
 

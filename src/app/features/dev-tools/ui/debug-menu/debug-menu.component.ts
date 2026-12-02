@@ -83,6 +83,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { openModelViewer } from '../../services/open-model-viewer';
 import { openMusicPage } from '../../services/open-music-page';
+import { openCosmeticsPreview } from '../../services/open-cosmetics-preview';
 import { openStoryDevPanel } from '../../services/open-story-dev-panel';
 import type { StoryDevTab } from '../../services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';
@@ -416,6 +417,18 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                         {{ t('devTools.pokemon.viewerHint') }}
                         <kbd class="hotkey" [attr.aria-label]="t('devTools.hotkey', { key: 'V' })">V</kbd>
                     </p>
+                    <!-- Any species in any cosmetics, all eight facings side by
+                         side (owner, 2026-12-02). A lazy dialog
+                         (openCosmeticsPreview), so the hub closes as it opens. -->
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary"
+                        data-testid="open-cosmetics-preview"
+                        aria-describedby="dev-cosmetics-hint"
+                        (click)="openCosmeticsPreview()">
+                        {{ t('devTools.pokemon.cosmetics') }}
+                    </button>
+                    <p class="hint" id="dev-cosmetics-hint">{{ t('devTools.pokemon.cosmeticsHint') }}</p>
                 </section>
 
                 <section aria-labelledby="dev-sec-progress">
@@ -1220,6 +1233,11 @@ export class DebugMenuComponent {
     /** Home and garden → Model viewer: the hub closes, so the viewer has the pad. */
     protected async openModelViewer(): Promise<void> {
         if (await openModelViewer(this.dialogs, this.tools)) this.close();
+    }
+
+    /** Pokémon → Cosmetics preview (owner, 2026-12-02): the hub closes, so the page has the pad. */
+    protected async openCosmeticsPreview(): Promise<void> {
+        if (await openCosmeticsPreview(this.dialogs, this.tools)) this.close();
     }
 
     /** Music → Music page (owner R19): the hub closes, so the page has the pad. */

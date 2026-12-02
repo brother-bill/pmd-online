@@ -1,6 +1,5 @@
 import { BALANCE } from './balance.config';
 import type { DungeonDef, ThemeTag } from './dungeon-registry';
-import type { AudioSources } from '../lib/audio/playable-source';
 
 /**
  * BGM mapping over the CDN soundtrack library (`sound/<game>/<slug>.mp3`,
@@ -14,7 +13,7 @@ import type { AudioSources } from '../lib/audio/playable-source';
 
 /**
  * A track id's path under the CDN root: `<game>/<slug>` becomes
- * `sound/<game>/<slug>.mp3`, an explicit `.mp3`/`.ogg` keeps its extension,
+ * `sound/<game>/<slug>.mp3`, an explicit `.mp3` keeps its extension,
  * and a `feature/` screen theme stays where it is. The ONE place that rule
  * is spelled — MusicService streams from it and the title registry names
  * the intro film's song with it.
@@ -22,7 +21,7 @@ import type { AudioSources } from '../lib/audio/playable-source';
 export function musicTrackPath(track: string): string {
     const original = ORIGINAL_TRACK_FILES[track];
     if (original) return original;
-    const file = track.endsWith('.mp3') || track.endsWith('.ogg') ? track : `${track}.mp3`;
+    const file = track.endsWith('.mp3') ? track : `${track}.mp3`;
     return file.startsWith('feature/') ? file : `sound/${file}`;
 }
 
@@ -341,31 +340,15 @@ export const MENU_BGM = 'rescue_team_dx/1-3-file-select';
  * against the CDN root (`musicTrackPath`). Playing these through
  * MusicService keeps them on the master/music volume sliders — the menu
  * theme used to bypass the mixer at a hardcoded whisper.
+ *
+ * The quiz theme was an Ogg until 2026-12-02, which Safari on iOS before
+ * 18.4 cannot decode, so the quiz played in silence on an iPhone
+ * (PMD-ONLINE-11). It is now an MP3 like the library, encoded from that Ogg.
+ * Its native loop is the file's own: a fade-out to silence and 1.18 s of
+ * quiet across the seam (0.665 s at the tail, 0.515 s of exact zeros at the
+ * head), the same in both encodings to the sample (`cdn-upload/README.md`).
  */
-export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.ogg';
-
-/**
- * The MP3 twin of each track whose file is Ogg (PMD-ONLINE-11, 2026-12-02):
- * Safari on iOS before 18.4 decodes no Ogg, so the quiz played in silence on
- * an iPhone on iOS 17 or 18.1. The library itself is MP3. The twin waits on
- * the owner's upload (`PENDING_UPLOAD`, staged in `cdn-upload/`); until then
- * an iPhone's element gets a 404 where it got an Ogg it could not play, and
- * is exactly as quiet.
- */
-const MUSIC_MP3_TWINS: Readonly<Record<string, string>> = {
-    [QUIZ_BGM]: 'feature/personality-quiz/quiz-music.mp3',
-};
-
-/**
- * A track's files in order of preference: its own (`musicTrackPath`), then
- * its MP3 twin when it has one. `MusicService` plays the first one the
- * browser's `canPlayType` accepts, so a browser that plays Ogg streams
- * exactly what it streamed before.
- */
-export function musicTrackSources(track: string): AudioSources {
-    const twin = MUSIC_MP3_TWINS[track];
-    return twin ? [musicTrackPath(track), twin] : [musicTrackPath(track)];
-}
+export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.mp3';
 
 /**
  * The title screen's loop (doc 40 §4) — Rescue Team DX's title theme

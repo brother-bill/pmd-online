@@ -15,10 +15,12 @@ import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
+import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
@@ -37,6 +39,7 @@ import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -225,6 +228,41 @@ export const UNMODELLED_STATUSES: readonly string[] = ['Cross-Eyed', 'Transforme
 
 // ─── Traps ───
 
+/** "It works twice, then it is spent." for a trap with a use limit, else nothing. */
+function trapUsesNote(type: TrapType): string {
+    const uses = trapUseLimit(type);
+    if (uses === undefined) return '';
+    return ` It works ${uses === 1 ? 'once' : uses === 2 ? 'twice' : `${uses} times`}, then it is spent and disappears.`;
+}
+
+/** The traps a wild Pokémon walks over without setting off (`enemySpringsTrap`). */
+const PLAYER_ONLY_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
+    def => def.kind === 'trap' && !enemySpringsTrap(def.type),
+).map(def => def.type);
+
+/** " Wild Pokémon do not set it off." for a trap only the player's side springs. */
+function wildNote(type: TrapType): string {
+    return PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
+}
+
+/** "Enemies spring traps too, except …" as the trap rules have it today. */
+const ENEMY_TRAP_RULE =
+    PLAYER_ONLY_TRAPS.length === 0
+        ? 'Enemies spring traps too.'
+        : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+
+/** The traps that are spent after a number of uses (`trapUseLimit`). */
+const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
+    def => trapUseLimit(def.type) !== undefined,
+).map(def => def.type);
+
+/** "A sprung trap stays armed …", with the traps that do not as the exception. */
+const TRAP_REARM_RULE =
+    'A sprung trap stays armed and works again on the next step.' +
+    (LIMITED_TRAPS.length === 0
+        ? ''
+        : ` The ${listAnd(LIMITED_TRAPS.map(type => trapDisplayName(type)))} ${LIMITED_TRAPS.length === 1 ? 'is the exception: it is' : 'are the exceptions: they are'} spent after a set number of uses.`);
+
 /** What each trap does. The spec requires one entry per `TRAP_DEFS` row. */
 const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Warp]: 'Sends the stepper to a random spot on the floor.',
@@ -233,7 +271,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Trip]: 'Knocks one item loose: a bag item if the leader trips, otherwise the held item.',
     [TrapType.Mud]: `Lowers one of the stepper’s stats by ${BALANCE.trapMudStages} stage.`,
     [TrapType.Grimy]: 'Turns food in the bag grimy. Grimy food may poison or sleep you.',
-    [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.`,
+    [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.${trapUsesNote(TrapType.Summon)}${wildNote(TrapType.Summon)}`,
     [TrapType.Pitfall]: 'Drops the stepper to the next floor, alone.',
     [TrapType.Gust]: 'Blows the stepper back.',
     [TrapType.Slumber]: 'Puts the stepper to sleep.',
@@ -243,10 +281,10 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Explosion]: `A ${BALANCE.trapExplosionRadius}-tile blast for ${percent(BALANCE.trapExplosionHpFraction)} of each victim’s max HP (at least ${BALANCE.trapBlastMinDamage}).`,
     [TrapType.PpZero]: 'Empties the PP of one of the stepper’s moves.',
     [TrapType.Chestnut]: `A flat ${BALANCE.trapChestnutDamage} damage.`,
-    [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.`,
+    [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.${wildNote(TrapType.Pokemon)}`,
     [TrapType.Random]: 'Fires another trap’s effect at random.',
     [TrapType.Sticky]: 'Glues one bag pile, or the stepper’s held item, shut. Only a Cleanse Orb frees it.',
-    [TrapType.Trigger]: 'Alerts everything nearby to where you are.',
+    [TrapType.Trigger]: `Springs the floor’s Monster House if it has one. If not, one enemy appears beside the stepper.${wildNote(TrapType.Trigger)}`,
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
         : 'Every enemy on the floor bears a grudge: knocking one out empties the PP of the move that did it. The regular attack has no PP, so it is safe.',
@@ -1115,6 +1153,36 @@ export const SECRET_BAZAAR_TABLE: WikiTable = {
  * The page. Add a section here; the nav and rendering need no change. Keep
  * ids stable, because `/wiki#id` links and the Journal open them.
  */
+// ─── Shiny Pokémon ───
+
+/** `1 in 256`: a chance said the way players count shiny odds. */
+export const oneIn = (chance: number): string => `1 in ${commas(Math.round(1 / chance))}`;
+
+/** The Colosseum's per-bout shiny shares, first bout to the Final. */
+const COLOSSEUM_SHINY = { first: COLOSSEUM.shinyChance[0] ?? 0, final: COLOSSEUM.shinyChance[FINAL_BOUT] ?? 0 };
+
+/** Every roll in the game that can make a Pokémon shiny, each read from BALANCE. */
+export const SHINY_TABLE: WikiTable = {
+    caption: 'Where a shiny Pokémon can appear',
+    headings: ['Where', 'Odds', 'Can you keep it?'],
+    rows: [
+        ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
+            'Yes. Recruit it and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+        ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
+            'No. The coat lasts that fight. A boss that later asks to join comes in its usual colors.'],
+        ['The weekly raid’s legendary', 'Always',
+            'Yes. One member of the winning team takes it home, once per week each.'],
+        [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
+            'Yes. Beat it and it goes to your storage.'],
+        ['A Pokémon caught at Whiscash Pond', oneIn(BALANCE.fishShinyChance),
+            'Yes. A catch goes to your storage.'],
+        ['Whiscash Pond with the Super Rod, or the day’s contest species', oneIn(BALANCE.fishShinyChanceSuperRod),
+            'Yes. A catch goes to your storage.'],
+        ['A fighter in Marowak’s Colosseum', `${percent(COLOSSEUM_SHINY.first)} of fighters in the first bout, up to ${percent(COLOSSEUM_SHINY.final)} in the Final`,
+            'No. Colosseum fighters never join your team.'],
+    ],
+};
+
 export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'features', title: 'What the game has to offer',
@@ -1133,6 +1201,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
                 section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
+                section('where-pokemon-live', 'Where each Pokémon lives: search by name, or pick a dungeon.'),
+                section('shiny', 'Shiny Pokémon: the odds, and every way to get one.'),
                 section('rank', 'Team rank, daily jobs on the bulletin board and rescue codes.'),
             ] },
             { title: 'With other players', links: [
@@ -1262,7 +1332,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses. A recruited shiny stays shiny.`,
             ], figure: { kind: 'capture', media: 'dungeon-shop',
                 caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
-            more: { table: SECRET_BAZAAR_TABLE } },
+            more: { table: SECRET_BAZAAR_TABLE },
+            links: [
+                section('where-pokemon-live', 'Which Pokémon live in each dungeon'),
+                section('shiny', 'Shiny Pokémon: every way to get one'),
+            ] },
             { title: 'Water, lava and chasms', paragraphs: [
                 'Some tiles stop most Pokémon. Lava burns anyone who is not a Fire type, a flyer or a Ghost.',
             ], table: TERRAIN_TABLE },
@@ -1271,7 +1345,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: WEATHER_TABLE,
             difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
             { title: 'Enemies and allies', bullets: [
-                'Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. They spring traps too.',
+                `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
                 'Early enemies never use very strong moves.',
                 'You can give each ally standing orders and hand the lead to an ally mid-floor.',
                 'A move that hits an area also hits your partner. The menu warns you first.',
@@ -1290,7 +1364,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Deeper dungeons lay nastier traps.',
                 'Flying types and Levitate float over ground traps.',
                 'Trap Seer reveals a trap instead of springing it, Trap Buster can destroy one, and Trap Avoider keeps allies off them.',
-                'Enemies spring traps too.',
+                ENEMY_TRAP_RULE,
+                TRAP_REARM_RULE,
             ], table: TRAP_TABLE_WIKI },
             { title: 'The Wonder Tile', paragraphs: [
                 'The Wonder Tile is always visible and never used up. It clears every stat change, yours included, and ends any condition with a timer. It leaves your own guards alone, and conditions with no timer, like poison and burn.',
@@ -1327,7 +1402,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
-            ] } },
+            ] }, links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
             { title: 'A worked example', paragraphs: [
                 `A level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.attacker} uses ${DAMAGE_EXAMPLE.move} on a level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.defender}: the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}, and a critical hit ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}.`,
             ], table: DAMAGE_EXAMPLE_TABLE, more: { paragraphs: [
@@ -1342,7 +1417,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             figure: { kind: 'capture', media: 'dungeon-attack',
                 caption: 'Pikachu’s Thunder Shock on a Wingull, which is weak to Electric twice over (Water and Flying), so the hit is ×1.96. This one is a critical hit as well, and the Wingull faints.' },
             difference: 'Type matters much less than in the main series: the wrong type costs you about 30% of your damage, not half or all of it.',
-            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.' },
+            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.',
+            links: [section(CALCULATOR_SECTION_ID, 'See a type matchup’s effect in the damage calculator')] },
             { title: 'STAB and the regular attack', paragraphs: [
                 'A move that matches one of the attacker’s types gets ×1.5 (×2 with Adaptability).',
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
@@ -1373,6 +1449,25 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Bosses', paragraphs: [
                 'Bosses have more HP than their level gives, and more again for each extra teammate.',
             ], table: BOSS_TABLE },
+        ],
+    },
+    {
+        id: CALCULATOR_SECTION_ID, title: 'Damage calculator',
+        summary: 'Pick two Pokémon and a move to see the damage, the hits to defeat, and each step of how the game works it out.',
+        sources: [
+            'src/app/features/wiki/damage-calculator/damage-calculator.ts',
+            'src/app/features/wiki/damage-calculator/damage-steps.ts',
+            'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+            'src/app/features/dungeon/lib/turn-system/landed-damage.ts',
+        ],
+        topics: [
+            { title: 'Try a matchup', paragraphs: [
+                `It starts where a new player does: a level-${BALANCE.starterLevel} starter against an enemy on the first floor of Tiny Woods. Change the Pokémon, levels, move, ability, held item, stat stages or weather, or swap sides to see how hard the enemy hits back.`,
+                'It runs the same damage code as the dungeon, so its numbers are the game’s numbers. Each step shows its own number: the move’s power, Attack against Defense, the level, the same-type bonus, the type matchup and the random spread. Use the link under the result to share a matchup.',
+            ], figure: {
+                kind: 'damage-calculator',
+                caption: 'Damage, hits to defeat and every step, worked out by the game’s own damage code.',
+            } },
         ],
     },
     {
@@ -1568,6 +1663,60 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
             ], table: IQ_TABLE },
+        ],
+    },
+    {
+        id: 'where-pokemon-live', title: 'Where Pokémon live',
+        summary: 'Search for a Pokémon to see every dungeon it lives in, or pick a dungeon to see who lives there.',
+        sources: [
+            'src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts',
+            'src/app/features/dungeon/lib/wildlife/wildlife-tiers.ts',
+            'src/app/features/dungeon/lib/progression/recruitment.ts',
+            'src/app/shared/config/regions/regions.config.ts',
+            'src/app/features/wiki/lib/spawn-index.ts',
+        ],
+        topics: [
+            { title: 'Find a Pokémon', paragraphs: [
+                'Type a name in English, Spanish or Japanese, or pick a dungeon. Every list comes from the tables the game spawns from.',
+                'How common is the share of the Pokémon on a floor that are this one, averaged over the dungeon’s floors. Common, Uncommon, Rare and Very rare are the words the dungeon gate uses, and they compare it with the most common Pokémon there.',
+                'Some Pokémon live only on a band of floors. Recruiting is the base rate before your bonuses; see Recruitment & IQ for the bonuses.',
+                'A searched Pokémon also lists its evolution family and where each of them lives, so if one is hard to find you can recruit another and evolve it.',
+            ], note: 'The dungeon gate hides Rare and Very rare Pokémon until your first clear there. This page shows them all.',
+            finder: 'spawn-finder',
+            links: [section('recruitment', 'Recruitment & IQ: the bonuses'), section('shiny', 'Shiny Pokémon')] },
+        ],
+    },
+    {
+        id: 'shiny', title: 'Shiny Pokémon',
+        summary: 'A shiny Pokémon wears a rare different coat. Here are the odds, where they roll, and how to keep one.',
+        sources: [
+            'src/app/shared/config/balance.config.ts',
+            'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
+            'src/app/features/dungeon/scenes/boss-floor.ts',
+            'src/app/features/fishing/lib/fishing-roll.ts',
+            'src/app/core/services/save/save.service.ts',
+        ],
+        topics: [
+            { title: 'Shiny odds', paragraphs: [
+                `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
+                'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+            ], table: SHINY_TABLE },
+            { title: 'Getting a shiny', bullets: [
+                'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
+                'Win the weekly raid. Its legendary is always shiny.',
+                `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
+                'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
+                'A Pokémon that travels here from the Minecraft server keeps its coat.',
+            ] },
+            { title: 'Keeping a shiny', bullets: [
+                'A recruited shiny stays shiny for good.',
+                'Evolving keeps the coat: the Luminous Spring changes the species and nothing else.',
+                'A boss’s shiny coat lasts only that fight, and Colosseum fighters never join, so neither can be kept.',
+            ], links: [
+                section('where-pokemon-live', 'Where each Pokémon lives'),
+                section('events', 'The weekly raid'),
+                section('fishing', 'Fishing'),
+            ] },
         ],
     },
     {
@@ -2029,6 +2178,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Explorers of Sky guides on GameFAQs by Stargleam, FatRatKnight / Leeland Eric Kirwan, jamescom1, OgreGunner / Sean Snyder, ZappedAmpharos and sonictrainer, and the learnset compilation built on Altissimo’s datamined movepools. Our data generators read numbers from them; the guides are not copied into the game.',
                 'EpicYoshiMaster’s dungeon-mystery, the Explorers of Sky floor generator our layouts are built on (GPL-3.0), itself built on pmdsky-debug, SkyTemple and End45’s notes.',
                 'Bulbapedia, for the item comparisons on this page.',
+                'PokéAPI and its contributors, for the Spanish and Japanese Pokémon names the Where Pokémon live search reads.',
             ], links: [
                 { label: 'Phaser', href: 'https://github.com/phaserjs/phaser' },
                 { label: 'Tiled', href: 'https://github.com/mapeditor/tiled' },
@@ -2038,6 +2188,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'Pokémon data libraries', href: 'https://github.com/pkmn/ps' },
                 { label: 'dungeon-mystery', href: 'https://github.com/EpicYoshiMaster/dungeon-mystery' },
                 { label: 'Explorers of Sky guides on GameFAQs', href: 'https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs' },
+                { label: 'PokéAPI', href: 'https://github.com/PokeAPI/pokeapi' },
             ] },
         ],
     },

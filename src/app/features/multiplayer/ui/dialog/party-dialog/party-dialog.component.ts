@@ -24,6 +24,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { mayReclaim } from '../../../lib/trade/trade-machine';
 import type { RequesterLedgerRow } from '../../../lib/trade-protocol';
+import type { JoinUnanswered } from '../../../services/mp-event-log.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Why every Trade button is off (doc 54 §6.1): the reason shown under the list. */
@@ -75,6 +76,20 @@ let nextPartyDialogId = 0;
  * already trading, so a pad's focus can still land on one, and the reason
  * is one line under the list that each of them is described by.
  */
+/**
+ * The join notice's words. "Waiting" until `BALANCE.partyJoinNoPeerMs` has
+ * passed with nobody there; then what to do about it (PMD-ONLINE-Y): check
+ * the code and that the party is still open when a relay answered and found
+ * nobody, check the connection when no relay could be reached. Either way
+ * the room stays open, so the notice says a teammate can still arrive.
+ */
+export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null): string {
+    if (linked) return 'story.party.join.connected';
+    if (unanswered === 'no-peer') return 'story.party.join.no-peer';
+    if (unanswered === 'no-relay') return 'story.party.join.no-relay';
+    return 'story.party.join.waiting';
+}
+
 @Component({
     selector: 'app-party-dialog',
     standalone: true,
@@ -468,12 +483,7 @@ export class PartyDialogComponent {
     protected readonly joinNotice = computed(() => {
         const code = this.joinedCode();
         if (code === null || this.session.shareCode() !== code) return null;
-        return String(
-            this.trans.instant(
-                this.session.hasLivePeers() ? 'story.party.join.connected' : 'story.party.join.waiting',
-                { code },
-            ),
-        );
+        return String(this.trans.instant(joinNoticeKey(this.session.hasLivePeers(), this.session.joinUnanswered()), { code }));
     });
     protected readonly tab = signal<'party' | 'spar'>('party');
     protected readonly tabs = [

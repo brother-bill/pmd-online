@@ -19,8 +19,11 @@ import type { WikiMediaId } from './wiki-media';
  * stays plain data with no HTML.
  */
 export interface WikiTimelapseFigure {
-    /** `planting-timelapse`: the planting guide's time-lapse of one flower bed (`PlantingTimelapseComponent`). */
-    kind: 'planting-timelapse';
+    /**
+     * `planting-timelapse`: the planting guide's time-lapse of one flower bed (`PlantingTimelapseComponent`).
+     * `damage-calculator`: the damage calculator (`damage-calculator/`), a form the reader loads with `@defer`.
+     */
+    kind: 'planting-timelapse' | 'damage-calculator';
     /** Shown under the figure, in words. */
     caption: string;
     /**
@@ -80,6 +83,12 @@ export interface WikiTopic {
     diagram?: WikiDiagram;
     /** The rest of the explanation, folded below the topic. */
     more?: WikiMore;
+    /**
+     * An interactive tool after the topic's text, named by kind:
+     * `spawn-finder` is "Where Pokémon live" (`spawn-finder/`). The static
+     * section page draws it as tables from the same data.
+     */
+    finder?: 'spawn-finder';
 }
 
 export interface WikiSection {

@@ -122,7 +122,7 @@ export class StaticPageHandoffComponent implements OnInit {
         if (!storage || this.readGuard(storage, guard)) return this.showNotFound();
         if (!(await this.updates.activateLatestVersion())) return this.showNotFound();
         if (!this.writeGuard(storage, guard)) return this.showNotFound();
-        this.updates.reload();
+        await this.updates.reload();
     }
 
     private showNotFound(): void {

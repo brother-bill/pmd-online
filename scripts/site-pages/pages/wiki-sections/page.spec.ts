@@ -5,6 +5,8 @@ import { test } from 'node:test';
 
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { WIKI_MEDIA, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
+import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
+import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
 import { buildSite } from '../../core/build.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
@@ -20,6 +22,7 @@ import {
     EN_PACK,
     NOTE_LABEL,
     PARENT_PATH,
+    READER_FIGURES,
     pages,
     readerHref,
     renderFigure,
@@ -108,7 +111,8 @@ test('every page renders the summary and every topic as an h2, with its paragrap
 test('every table renders its caption, scoped headings and every row', () => {
     for (const section of WIKI_SECTIONS) {
         const tables = section.topics.flatMap(topic => [topic.table, topic.extraTable, topic.more?.table].filter(t => t !== undefined));
-        const rendered = [...docOf(section.id).querySelectorAll('main table')];
+        // The finder's tables are its own (the next test), not a topic's.
+        const rendered = [...docOf(section.id).querySelectorAll('main table')].filter(table => !table.closest('.spawn-finder'));
         assert.equal(rendered.length, tables.length, section.id);
         tables.forEach((table, i) => {
             const element = rendered[i];
@@ -124,6 +128,32 @@ test('every table renders its caption, scoped headings and every row', () => {
         });
     }
 });
+
+test('the spawn finder is drawn as tables of the live index: every dungeon, every living Pokémon, and the rest', () => {
+    const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
+    const finders = WIKI_SECTIONS.filter(section => section.topics.some(topic => topic.finder === 'spawn-finder'));
+    assert.deepEqual(finders.map(section => section.id), ['where-pokemon-live']);
+    const [byDungeon, bySpecies, elsewhere] = [...docOf('where-pokemon-live').querySelectorAll('.spawn-finder table')];
+    const rowHeads = (table: Element) => [...table.querySelectorAll('tbody tr')].map(row => {
+        assert.equal(row.children[0].getAttribute('scope'), 'row');
+        return text(row.children[0]);
+    });
+    assert.deepEqual(rowHeads(byDungeon), index.dungeons.map(dungeon => dungeon.name));
+    assert.deepEqual(rowHeads(bySpecies), index.species.filter(s => s.foundIn.length > 0).map(s => s.name));
+    assert.deepEqual(rowHeads(elsewhere), index.species.filter(s => s.foundIn.length === 0 && s.otherLines.length > 0).map(s => s.name));
+    const gabite = [...bySpecies.querySelectorAll('tbody tr')].find(row => text(row.children[0]) === 'Gabite')!;
+    assert.equal(row(gabite, 1), 'ガバイト');
+    for (const { dungeonId } of index.speciesByName.get('Gabite')!.foundIn) {
+        assert.ok(row(gabite, 2).includes(index.dungeonById.get(dungeonId)!.name), dungeonId);
+    }
+    assert.ok(row(byDungeon.querySelector('tbody tr')!, 1).startsWith('In Hometown Wilds.'));
+    for (const table of [byDungeon, bySpecies, elsewhere]) {
+        assert.ok(text(table.querySelector('caption')));
+        for (const th of table.querySelectorAll('thead th')) assert.equal(th.getAttribute('scope'), 'col');
+    }
+});
+
+const row = (tr: Element, cell: number) => text(tr.children[cell]);
 
 test('/wiki#id links become /wiki/<id>/ pages that exist; https links carry rel="noopener"', () => {
     let rewritten = 0;
@@ -232,6 +262,17 @@ test('a first-read page opens with its two lines, and folds the longer text unde
             for (const step of topic.diagram!.steps) assert.ok(steps.includes(step.label), step.label);
         }
     }
+});
+
+test('a tool figure links its section on the reader, where it runs; a picture does not', () => {
+    for (const section of WIKI_SECTIONS) {
+        for (const { figure } of section.topics.filter(topic => topic.figure)) {
+            const label = READER_FIGURES[figure!.kind];
+            const links = [...docOf(section.id).querySelectorAll('main a')].filter(a => text(a) === label);
+            if (label) assert.deepEqual(links.map(a => a.getAttribute('href')), [`/wiki#${section.id}`], section.id);
+        }
+    }
+    assert.ok(WIKI_SECTIONS.some(section => section.topics.some(topic => topic.figure?.kind === 'damage-calculator')));
 });
 
 test('every page links Comments and Patch notes to the SPA reader, by fragment once the site allows it', () => {
