@@ -80,12 +80,6 @@
                         @if (topic.note) {
                             <p class="note"><strong>Current limitation:</strong> {{ topic.note }}</p>
                         }
-                        @if (topic.table; as table) {
-                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
-                        }
-                        @if (topic.extraTable; as table) {
-                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
-                        }
                         @if (topic.diagram; as diagram) {
                             <figure class="diagram">
                                 <ol>
@@ -122,6 +116,13 @@
                                     }
                                 }
                             </div>
+                        }
+                        <!-- The picture comes before the tables, so it sits beside the words it shows. -->
+                        @if (topic.table; as table) {
+                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
+                        }
+                        @if (topic.extraTable; as table) {
+                            <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
                         }
                         @if (topic.more; as more) {
                             <details class="more">

@@ -342,7 +342,7 @@ figcaption {
 .site-diagram ol {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.75rem;
+    gap: 0.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -350,7 +350,6 @@ figcaption {
 }
 
 .site-diagram li {
-    position: relative;
     flex: 1 1 10rem;
     max-width: 16rem;
     padding: 0.6rem 0.75rem;
@@ -366,13 +365,9 @@ figcaption {
     font-weight: 700;
 }
 
-.site-diagram li + li::after {
-    content: '→';
-    position: absolute;
-    left: -1.4rem;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--site-gold);
+/* The arrow leads each later step, inline, so a box that starts a new row keeps it inside the column. */
+.site-diagram li + li::before {
+    content: '→ ' counter(step) '. ';
 }
 
 .site-diagram li span {

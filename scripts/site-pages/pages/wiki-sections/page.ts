@@ -238,9 +238,9 @@ ${topic.bullets.map(bullet => html`<li>${bullet}</li>
 `)}</ul>
 `}${topic.difference && html`<p><strong>${DIFFERENCE_LABEL}</strong> ${topic.difference}</p>
 `}${topic.note && html`<p><strong>${NOTE_LABEL}</strong> ${topic.note}</p>
-`}${topic.table && renderTable(topic.table)}${topic.extraTable && renderTable(topic.extraTable)}${
-        topic.diagram && renderDiagram(topic.diagram)
-    }${topic.figure && renderFigure(topic.figure)}${topic.more && renderMore(topic.more, title)}${topic.links && html`<ul>
+`}${topic.diagram && renderDiagram(topic.diagram)}${topic.figure && renderFigure(topic.figure)}${
+        topic.table && renderTable(topic.table)
+    }${topic.extraTable && renderTable(topic.extraTable)}${topic.more && renderMore(topic.more, title)}${topic.links && html`<ul>
 ${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
 `)}</ul>
 `}</section>
