@@ -1,0 +1,227 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { BALANCE, isMeleeRange } from '../../../shared/config/balance.config';
+import { dungeonLevel, enemyLevelForFloor, floorsForDungeon, DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { calculatePMDDamage, getPMDMove } from '../../../shared/lib/pokemon-data';
+import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
+import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { WIKI_SECTIONS } from '../wiki.content';
+import { CALCULATOR_SECTION_ID, fragmentSectionId } from './calculator-link';
+import {
+    DEFAULT_ATTACKER,
+    DEFAULT_DEFENDER,
+    DEFAULT_MOVE,
+    calculableMoves,
+    calculateMatchup,
+    defaultInputs,
+    heldStatItems,
+    inputsFromFragment,
+    isCalculableMove,
+    matchupFragment,
+    speciesNames,
+    type CalcInputs,
+} from './damage-calculator';
+import { STAT_KEYS, TYPE_KEYS, WEATHER_KEYS, damageSteps } from './damage-steps';
+
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const ROOT = nodeProcess?.cwd() ?? '';
+
+interface Tree {
+    [key: string]: Tree | string;
+}
+const pack = (lang: string) => JSON.parse(readFileSync(join(ROOT, `public/i18n/${lang}.json`), 'utf8')) as Tree;
+const resolve = (tree: Tree, key: string): unknown =>
+    key.split('.').reduce<unknown>((node, part) => (node && typeof node === 'object' ? (node as Tree)[part] : undefined), tree);
+
+function variant(change: (inputs: CalcInputs) => void): CalcInputs {
+    const inputs = defaultInputs();
+    change(inputs);
+    return inputs;
+}
+
+describe('the damage calculator’s defaults: a new player’s first floor', () => {
+    it('is the starter at the starting level against a Tiny Woods enemy at floor 1’s level', () => {
+        const inputs = defaultInputs();
+        const first = DUNGEON_REGISTRY[0];
+        expect(first.id).toBe('tiny-woods');
+        expect(inputs.attacker).toMatchObject({ species: DEFAULT_ATTACKER, level: BALANCE.starterLevel, stage: 0, item: '' });
+        expect(DUNGEON_SPAWN_TABLES['tiny-woods'].map(entry => entry.species)).toContain(DEFAULT_DEFENDER);
+        expect(inputs.defender.level).toBe(enemyLevelForFloor(dungeonLevel(first.index), 1, floorsForDungeon(first.index)));
+        expect(inputs).toMatchObject({ side: 'team', foe: 'wild', teamSize: 1, weather: '', critical: false });
+    });
+
+    it('opens on a move the starter knows at that level, one the calculator shows', async () => {
+        const moves = await getDefaultMoveset(DEFAULT_ATTACKER, BALANCE.starterLevel);
+        expect(moves).toContain(DEFAULT_MOVE);
+        expect(isCalculableMove(DEFAULT_MOVE)).toBe(true);
+    });
+
+    it('lists the dex’s species and the moves it can show, never a status move or a rolled one', () => {
+        expect(speciesNames()).toEqual(expect.arrayContaining([DEFAULT_ATTACKER, DEFAULT_DEFENDER]));
+        const moves = calculableMoves();
+        expect(moves.length).toBeGreaterThan(300);
+        expect(moves).toEqual(expect.arrayContaining(['Tackle', 'Thunder Shock', 'Seismic Toss', 'Super Fang']));
+        for (const absent of ['Growl', 'Magnitude', 'Present', 'Psywave', 'Hidden Power', 'Spit Up']) {
+            expect(moves).not.toContain(absent);
+        }
+        expect(heldStatItems().map(item => item.id)).toEqual(
+            expect.arrayContaining(['power_band', 'special_band', 'defense_scarf', 'zinc_band']),
+        );
+    });
+});
+
+describe('the share link', () => {
+    it('carries every input through a plain #hash and back', () => {
+        const inputs = variant(c => {
+            c.attacker = { species: 'Charmander', level: 12, ability: 'Solar Power', item: 'special_band', stage: 3 };
+            c.defender = { species: 'Wingull', level: 9, ability: 'Hydration', item: 'zinc_band', stage: -2 };
+            c.move = 'Ember';
+            c.side = 'foe';
+            c.foe = 'raid';
+            c.teamSize = 4;
+            c.weather = 'sunny';
+            c.critical = true;
+            c.burned = true;
+            c.screen = true;
+        });
+        const fragment = matchupFragment(inputs);
+        expect(fragment.startsWith(`${CALCULATOR_SECTION_ID}?`)).toBe(true);
+        expect(fragmentSectionId(fragment)).toBe(CALCULATOR_SECTION_ID);
+        expect(inputsFromFragment(`#${fragment}`)).toEqual(inputs);
+    });
+
+    it('keeps the default link short, and the default is what an empty link opens', () => {
+        expect(matchupFragment(defaultInputs())).toBe('damage-calculator?a=pikachu&al=5&d=wingull&dl=3&m=thundershock&s=team');
+        expect(inputsFromFragment(CALCULATOR_SECTION_ID)).toEqual(defaultInputs());
+    });
+
+    it('falls back field by field on anything unknown or out of range', () => {
+        const opened = inputsFromFragment('damage-calculator?a=missingno&al=500&aa=hugepower&ai=gold&as=99&m=growl&s=x&w=lava&t=0');
+        expect(opened).toEqual(variant(c => {
+            c.attacker.level = 100;
+            c.attacker.stage = 10;
+        }));
+    });
+
+    it('is not the calculator’s for any other fragment', () => {
+        expect(inputsFromFragment('#battle')).toBeNull();
+        expect(fragmentSectionId('battle')).toBe('battle');
+    });
+
+    it('names a section the reader really has', () => {
+        expect(WIKI_SECTIONS.map(section => section.id)).toContain(CALCULATOR_SECTION_ID);
+    });
+});
+
+describe('the explanation', () => {
+    it('is the engine’s own result for the default matchup', () => {
+        const { inputs, engine } = calculateMatchup(defaultInputs());
+        expect(engine).toEqual(calculatePMDDamage(inputs.attacker.species, inputs.defender.species, inputs.move, {
+            attackerLevel: inputs.attacker.level, defenderLevel: inputs.defender.level,
+            attackerAbility: inputs.attacker.ability, defenderAbility: inputs.defender.ability,
+            isCritical: false, isTeamMember: true,
+        }));
+    });
+
+    it('adds up: the level term and base damage, the middle, the type swap and the spread', () => {
+        for (const inputs of [defaultInputs(), variant(c => { c.critical = true; c.attacker.stage = 4; c.weather = 'fog'; })]) {
+            const { trace, rolls } = calculateMatchup(inputs);
+            const { level, levelTerm = 0, power = 0, attack = 0, defense = 0 } = trace;
+            expect(levelTerm).toBe(Math.floor((2 * level) / 5) + 2);
+            expect(trace.baseDamage).toBe(Math.floor(Math.floor((levelTerm * power * attack) / defense) / 50) + 2);
+            const [low, high] = trace.mainlineRange!;
+            expect(trace.middle).toBe((low + high) / 2);
+            expect(trace.afterType).toBeCloseTo((trace.middle! * trace.pmdTypeFactor) / trace.mainlineTypeFactor, 10);
+            const last = trace.modifiers.at(-1)?.value ?? trace.afterType!;
+            expect(trace.beforeSpread).toBe(last);
+            expect(rolls[0].roll).toBe(Math.max(1, Math.floor(last * 0.875)));
+            expect(rolls[15].roll).toBe(Math.max(1, Math.floor(last * 1.125)));
+        }
+    });
+
+    it('shows the default matchup in the order the game works it out', () => {
+        const keys = damageSteps(calculateMatchup(defaultInputs())).map(step => step.key.replace('story.wiki.calculator.step.', ''));
+        expect(keys).toEqual(['power', 'stats', 'level', 'base', 'stab', 'mainline', 'middle', 'type', 'spread']);
+    });
+
+    it('shows the enemy’s side: not on your team, then the tuning, with its ranged penalty for a ranged move', () => {
+        const ranged = calculableMoves().find(move => !isMeleeRange(getPMDMove(move).range) && getPMDMove(move).type === 'Water');
+        for (const move of ['Water Gun', ranged!]) {
+            const result = calculateMatchup(variant(c => {
+                c.attacker = { species: 'Wingull', level: 3, ability: 'Keen Eye', item: '', stage: 0 };
+                c.defender = { species: 'Pikachu', level: 5, ability: 'Static', item: '', stage: 0 };
+                c.move = move;
+                c.side = 'foe';
+            }));
+            const keys = damageSteps(result).map(step => step.key);
+            expect(keys).toContain('story.wiki.calculator.step.mod.not-team');
+            expect(keys.at(-1)).toBe(isMeleeRange(getPMDMove(move).range)
+                ? 'story.wiki.calculator.step.tuning.wild'
+                : 'story.wiki.calculator.step.tuning.ranged');
+            expect(result.hitsToDefeat![0]).toBeLessThanOrEqual(result.hitsToDefeat![1]);
+        }
+    });
+
+    it('says why a hit does nothing', () => {
+        const result = calculateMatchup(variant(c => {
+            c.defender = { species: 'Lanturn', level: 5, ability: 'Volt Absorb', item: '', stage: 0 };
+        }));
+        expect(result.noDamage).toBe('absorbed');
+        expect(result.range).toEqual([0, 0]);
+        expect(result.hitsToDefeat).toBeNull();
+        expect(damageSteps(result).at(-1)?.key).toBe('story.wiki.calculator.step.none.absorbed');
+    });
+});
+
+describe('its words', () => {
+    const steps = [
+        defaultInputs(),
+        variant(c => { c.side = 'foe'; c.foe = 'boss'; c.burned = true; c.screen = true; c.move = 'Quick Attack'; }),
+        variant(c => { c.side = 'foe'; c.foe = 'raid'; c.weather = 'fog'; c.critical = true; c.attacker.item = 'special_band'; c.defender.item = 'zinc_band'; }),
+        variant(c => { c.side = 'foe'; c.move = 'Thunder'; }),
+        variant(c => { c.move = 'Seismic Toss'; }),
+        variant(c => { c.move = 'Double Kick'; }),
+        variant(c => { c.attacker.species = 'Rattata'; c.attacker.ability = 'Run Away'; c.move = 'Tackle'; c.defender.species = 'Gastly'; }),
+        variant(c => { c.defender = { species: 'Shedinja', level: 5, ability: 'Wonder Guard', item: '', stage: 0 }; c.move = 'Tackle'; }),
+        variant(c => { c.attacker.species = 'Machop'; c.attacker.ability = 'Guts'; c.move = 'Karate Chop'; c.burned = true; c.screen = true; }),
+    ].flatMap(inputs => damageSteps(calculateMatchup(inputs)));
+
+    it('reach every kind of line, and every line has a row in en, es and ja', () => {
+        const keys = new Set(steps.map(step => step.key));
+        expect(keys.size).toBeGreaterThan(20);
+        const terms = steps.flatMap(step => Object.values(step.params))
+            .flatMap(value => (Array.isArray(value) ? value : [value]))
+            .flatMap(value => (typeof value === 'object' && value && 'term' in value ? [value.term] : []));
+        const all = [
+            ...keys, ...terms, ...Object.values(TYPE_KEYS), ...Object.values(STAT_KEYS), ...Object.values(WEATHER_KEYS),
+        ];
+        for (const lang of ['en', 'es', 'ja']) {
+            const tree = pack(lang);
+            expect(all.filter(key => typeof resolve(tree, key) !== 'string'), lang).toEqual([]);
+        }
+    });
+
+    it('fill every {{hole}} a line has', () => {
+        const en = pack('en');
+        for (const step of steps) {
+            const holes = [...String(resolve(en, step.key)).matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map(match => match[1]);
+            for (const hole of holes) expect(Object.keys(step.params), `${step.key} {{${hole}}}`).toContain(hole);
+        }
+    });
+
+    it('have the same holes in every language', () => {
+        const en = pack('en');
+        const calculator = resolve(en, 'story.wiki.calculator') as Tree;
+        const leaves = (tree: Tree, prefix: string): string[] => Object.entries(tree).flatMap(([key, value]) =>
+            typeof value === 'string' ? [`${prefix}.${key}`] : leaves(value, `${prefix}.${key}`));
+        const holes = (tree: Tree, key: string) =>
+            [...String(resolve(tree, key)).matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map(match => match[1]).sort();
+        for (const lang of ['es', 'ja']) {
+            const other = pack(lang);
+            for (const key of leaves(calculator, 'story.wiki.calculator')) {
+                expect(holes(other, key), `${lang} ${key}`).toEqual(holes(en, key));
+            }
+        }
+    });
+});
