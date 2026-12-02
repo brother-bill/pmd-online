@@ -24,11 +24,17 @@ function sources(dir: string): string[] {
 /** `export function provideX(): Provider | Provider[] | EnvironmentProviders`. */
 const PROVIDER = /^export function (provide[A-Z]\w*)\(\): (?:Provider(?:\[\])?|EnvironmentProviders)\b/gm;
 
+/**
+ * Provider functions that belong to a component, not to the app: each one
+ * re-provides a token for one host's subtree, so `app.config.ts` must NOT
+ * call it. Each has to be in some component's `providers: [...]` instead.
+ */
+const COMPONENT_SCOPED = ['provideHeldInputGlyphDevice'];
+
 describe('app seams', () => {
     const config = readFileSync(join(appRoot, 'app.config.ts'), 'utf8');
-    const declared = sources(appRoot).flatMap(file =>
-        [...readFileSync(file, 'utf8').matchAll(PROVIDER)].map(match => match[1]),
-    );
+    const files = sources(appRoot).map(file => readFileSync(file, 'utf8'));
+    const declared = files.flatMap(text => [...text.matchAll(PROVIDER)].map(match => match[1]));
 
     it('finds the provider functions (the audit is not scanning a stub)', () => {
         expect(declared).toEqual(expect.arrayContaining(['provideGameClock', 'providePartyRoster', 'provideGameScenes']));
@@ -36,7 +42,17 @@ describe('app seams', () => {
     });
 
     it('app.config.ts calls every provider function the app defines', () => {
-        const missing = declared.filter(name => !new RegExp(`^\\s+${name}\\(\\),$`, 'm').test(config));
+        const missing = declared
+            .filter(name => !COMPONENT_SCOPED.includes(name))
+            .filter(name => !new RegExp(`^\\s+${name}\\(\\),$`, 'm').test(config));
         expect(missing, 'defined but not provided in app.config.ts').toEqual([]);
+    });
+
+    it('every component-scoped provider function is in a component\'s providers', () => {
+        const unused = COMPONENT_SCOPED.filter(
+            name => !files.some(text => new RegExp(`providers: \\[[^\\]]*\\b${name}\\(\\)`).test(text)),
+        );
+        expect(unused, 'component-scoped but in no providers list').toEqual([]);
+        expect(COMPONENT_SCOPED.filter(name => !declared.includes(name)), 'listed but not defined').toEqual([]);
     });
 });
