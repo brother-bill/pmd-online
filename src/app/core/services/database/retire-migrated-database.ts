@@ -21,17 +21,26 @@
  * the player's tab. Deleting loses nothing: the documents are copied and
  * the table cleared by then.
  *
- * Why inside `remove()` and not once the migration has finished: the next
- * thing the migration does is delete the old version's collection document
- * from RxDB's internal store, and RxDB in the old tab answers that by
- * closing its collection, which closes its connection to the old database
- * itself. A delete sent after that reaches nobody, so the old tab saw no
- * prompt; only one sent before it is sure to arrive (the e2e lost that race
- * once it was written the other way). Without any delete, that close is
- * all the old tab got (measured 2026-12-02 with the delete taken out): no
- * prompt, no report, and every later read or write of that collection a
- * `TypeError` on a collection RxDB no longer lists ("Cannot read properties
- * of undefined (reading 'findOne')"), while the tab played on.
+ * Why inside `remove()`: it is the one moment the documents are known
+ * copied and the table cleared, before RxDB's own clean-up goes on. Nothing
+ * closes the old tab's connection on the way (RxDB's Dexie storage keeps
+ * its connection ref count under the wrong key, so neither the migration's
+ * `remove()` here nor RxDB closing the old tab's collection ever closes a
+ * Dexie connection), so the old tab is still listening when it arrives.
+ * Without any delete, all the old tab got (measured 2026-12-02 with the
+ * delete taken out) was RxDB closing that collection under it when the
+ * migration deleted the old version's collection document: no prompt, no
+ * report, and every later read or write of that collection a `TypeError`
+ * on a collection RxDB no longer lists ("Cannot read properties of
+ * undefined (reading 'findOne')"), while the tab played on.
+ *
+ * The same ref count is why the delete also reaches THIS tab's own
+ * connection to the old database, which `remove()` left open: Dexie closes
+ * it, as it does the old tab's, and `DatabaseService` must not take that
+ * `versionchange` for the save closing or being deleted under the open
+ * (`retiringDatabases`). Read as a deletion mid-open, it failed the open,
+ * and `ready` never came (found 2026-12-02 with #2117's mid-open deletion
+ * handling merged beside this).
  *
  * What the old tab loses at that moment: whatever it wrote into the
  * migrated collection after the migration's last sync, up to its
@@ -68,10 +77,11 @@ export const RETIRE_DATABASE_TIMEOUT_MS = 5_000;
  * (`success`, or `blocked` when one did not let go: the delete then stays
  * queued and runs when it does). Never rejects.
  *
- * The open awaits this so the `versionchange` reaches a connection THIS tab
- * still holds to the old database while its save is not open yet, when
- * `DatabaseService` ignores it, rather than after, when it would close the
- * save this tab has just opened.
+ * Bounded: every answer settles it, and the timer settles it if none
+ * comes, so a migration that retires a database waits at most
+ * `timeoutMs` for it. The `versionchange` it sends reaches this tab's own
+ * connection to `name` too; the caller must expect it (`DatabaseService`'s
+ * `retiringDatabases`).
  */
 export function deleteRetiredDatabase(
     factory: Pick<IDBFactory, 'deleteDatabase'>,
@@ -107,8 +117,7 @@ export function deleteRetiredDatabase(
  *
  * `retire` gets the Dexie database's name and must not reject. It is
  * awaited, so the delete has reached every other connection before the
- * migration goes on, and does so inside the open, while this tab's own save
- * is not open yet.
+ * migration goes on.
  */
 export function retireMigratedStorage<Internals, Options>(
     storage: RxStorage<Internals, Options>,
