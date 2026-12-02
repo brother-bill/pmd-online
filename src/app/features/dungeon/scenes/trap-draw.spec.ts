@@ -82,8 +82,12 @@ describe('a sprung trap is drawn on its tile (doc 30 §1.2)', () => {
  */
 describe('a spent Summon Trap leaves the floor on screen too (owner 2026-12-02)', () => {
     const USES = BALANCE.trapSummonUses;
-    type Ledger = { trapType: string; gone?: boolean; uses?: number };
-    type TrapScene = {
+    interface Ledger {
+        trapType: string;
+        gone?: boolean;
+        uses?: number;
+    }
+    interface TrapScene {
         setupEventHandlers(): void;
         applyReplicatedTrap(trap: {
             at: { x: number; y: number };
@@ -92,7 +96,7 @@ describe('a spent Summon Trap leaves the floor on screen too (owner 2026-12-02)'
             ledger?: Ledger;
         }): void;
         reconcileFloorTraps(ledger: { at: { x: number; y: number }; trap: Ledger }[]): void;
-    };
+    }
 
     function floorWithSummonTrap() {
         const fake = fakeScene();
