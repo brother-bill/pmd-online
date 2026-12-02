@@ -688,15 +688,19 @@ test.describe('personality quiz through the real scenes', () => {
                 await expect(starterChoice(page)).toContainText('None of these feel like you? Choose for yourself.');
                 await expect(starterTiles(page).first()).toBeFocused();
                 await expectStarterGridFits(page, '1280x720 grid');
-                await expect(starterChoice(page).locator('.grid .tile', { hasText: /suggested for you/i }).first())
-                    .toHaveAttribute('data-species', new RegExp(`^(${pair.join('|')})$`));
                 // Every one, by the arrow key alone: across rows and pages.
-                const walked: string[] = [];
+                // The nature's two say "Suggested for you", and no other does.
+                // Each press waits for its tile: a page turn renders the next
+                // page before the focus lands on it.
+                const suggested: string[] = [];
                 for (let i = 0; i < STARTERS.length; i++) {
-                    walked.push((await focusedSpecies(page)) ?? '');
+                    await expect.poll(() => focusedSpecies(page), { message: `tile ${i}` }).toBe(STARTERS[i]);
+                    if (/suggested for you/i.test(await page.evaluate(() => document.activeElement?.textContent ?? ''))) {
+                        suggested.push(STARTERS[i]);
+                    }
                     if (i < STARTERS.length - 1) await page.keyboard.press('ArrowRight');
                 }
-                expect(walked).toEqual([...STARTERS]);
+                expect(suggested.sort()).toEqual([...pair].sort());
                 // The phone, browsing and confirming: nothing clipped, the
                 // focus in view, the gender and Yes on screen.
                 await settleAt(page, PHONE);
@@ -731,10 +735,11 @@ test.describe('personality quiz through the real scenes', () => {
                 const chosen = ['Eevee', 'Vulpix', 'Skitty'].find(species => !pair.includes(species))!;
                 await neither.click();
                 await expect(starterTiles(page).first()).toBeFocused();
-                for (let i = 0; i < STARTERS.length && (await focusedSpecies(page)) !== chosen; i++) {
+                for (let i = 0; STARTERS[i] !== chosen; i++) {
+                    await expect.poll(() => focusedSpecies(page)).toBe(STARTERS[i]);
                     await page.keyboard.press('ArrowRight');
                 }
-                expect(await focusedSpecies(page)).toBe(chosen);
+                await expect.poll(() => focusedSpecies(page)).toBe(chosen);
                 await page.keyboard.press('Enter');
                 await expect(starterChoice(page)).toContainText(`Start as ${chosen}?`);
                 const female = starterChoice(page).getByRole('button', { name: 'Female', exact: true });

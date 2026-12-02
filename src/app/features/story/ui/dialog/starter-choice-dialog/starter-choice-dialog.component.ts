@@ -99,7 +99,8 @@ interface StarterCard {
                 ? t('personality_quiz.choice.prompt', { nature: data.natureLabel })
                 : t('personality_quiz.choice.grid_prompt')"
             [size]="view() === 'grid' ? 'full' : 'auto'"
-            [scroll]="view() === 'grid' ? 'none' : 'body'">
+            [scroll]="view() === 'grid' ? 'none' : 'body'"
+            [fillBody]="view() === 'grid' ? 'rest' : 'screen'">
             @if (view() === 'pair') {
             <ul class="cards" [attr.aria-label]="t('personality_quiz.choice.candidates', { nature: data.natureLabel })">
                 @for (card of pairCards(); track card.species; let i = $index) {
@@ -232,13 +233,16 @@ interface StarterCard {
             /* Screen space (a CDK pane): real px, and an explicit unitless
                line-height for every line of text. The two cards keep the
                narrow frame; the grid view is size full, the partner pick's
-               workspace, so its window gets every row the screen can spare. */
+               workspace, so its window gets every row the screen can spare.
+               On a phone its body is what the column has left (fillBody
+               rest), so Back and the confirm row stay on the same screen,
+               and a 150px tile puts two columns on a 360px phone. */
             app-pmd-dialog-frame.pair {
                 width: 520px;
             }
 
             app-pmd-dialog-frame {
-                --starter-cell-w: 168px;
+                --starter-cell-w: 150px;
                 --starter-cell-h: 72px;
                 --starter-gap: 6px;
             }
