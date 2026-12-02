@@ -52,7 +52,15 @@ select {
 
 .calc-steps li { overflow-wrap: anywhere; }
 .calc-note { color: #cbd5e3; font-size: 0.95rem; }
-.calc-share a { display: inline-flex; align-items: center; min-height: 44px; }
+.calc-share a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    // The reader's link look (wiki.component.scss), which its encapsulated styles do not reach.
+    color: var(--pmd-gold);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
 
 @media (forced-colors: active) {
     .calc-group, .calc-summary, select { border-color: CanvasText; }
