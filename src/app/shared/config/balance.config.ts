@@ -1423,6 +1423,15 @@ export const BALANCE = {
      * their own copies (neither can afford this file); `boot-watch.spec.ts`
      * holds them equal.
      */
+    /**
+     * A UI blip the boot gave up on (`UiSfxService`, PMD-ONLINE-11): how many
+     * times a session may fetch it again, on a press that found it missing.
+     * Each is bounded by `bootWatch.fileTimeoutMs`.
+     */
+    uiSfxLateLoad: {
+        attempts: 3,
+    },
+
     bootWatch: {
         /** "Still loading: your connection to our servers is slow", with progress. */
         slowAfterMs: 8_000,

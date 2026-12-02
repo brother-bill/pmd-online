@@ -20,7 +20,7 @@ function scene(devTools = false) {
         trans: { instant: (key: string) => key },
         menuController: { openMenu },
         dialogService: { open },
-        cache: { audio: { exists: () => false } },
+        uiSfx: { play: vi.fn(() => false) },
         add: { image: vi.fn(() => ({ width: 1920, height: 1080, setScale: vi.fn() })) },
         cameras: { main: { centerX: 960, centerY: 540, width: 1920, height: 1080 } },
         music: { play: vi.fn() },
