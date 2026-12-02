@@ -1553,6 +1553,23 @@ export const BALANCE = {
          * reload, which goes ahead either way.
          */
         handoffTimeoutMs: 4_000,
+        /**
+         * The worker registers once the app is stable, or after this long at
+         * most (Angular's `registerWhenStable:30000`), so its prefetch never
+         * competes with the boot's own downloads (`worker-registration.ts`).
+         */
+        registerWithinMs: 30_000,
+        /**
+         * A worker failure's report says the storage quota is full when
+         * `navigator.storage.estimate()` puts usage at this share of it or more.
+         */
+        quotaFullShare: 0.9,
+        /**
+         * Reload pressed while the worker is being taken away waits for the
+         * unregister and the cache deletes, so the old worker cannot answer
+         * the navigation, but never longer than this (`AppUpdateService.reload`).
+         */
+        reloadWaitMs: 5_000,
     },
 
     /**

@@ -6,7 +6,6 @@ import {
     provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { provideServiceWorker } from '@angular/service-worker';
 import { appRoutes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
@@ -25,6 +24,7 @@ import { provideBuildStampedTranslations } from './shared/providers/build-stampe
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
+import { provideOfflineShell } from './core/services/app-update/worker-registration';
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
@@ -77,10 +77,9 @@ export const appConfig: ApplicationConfig = {
         // from local cache even when the CDN is slow. Registered once the app
         // is stable, or after 30s at most, so its prefetch never competes
         // with the boot's own downloads. Production only (environment.spec).
-        provideServiceWorker('ngsw-worker.js', {
-            enabled: environment.serviceWorker,
-            registrationStrategy: 'registerWhenStable:30000',
-        }),
+        // Not on a build this device's worker already failed to install
+        // (worker-registration.ts): that browser plays from the network.
+        provideOfflineShell(environment.serviceWorker),
         // offlineBuildInterceptor first: in the community build (no server) it
         // refuses every API request before anything else sees it, and passes
         // everything through in every other build. Then authInterceptor, so
