@@ -115,6 +115,22 @@ describe('AppComponent', () => {
     });
 
     /*
+     * PMD-ONLINE-1N (launch day 2026-12-02): "Failed to execute 'insertBefore'
+     * on 'Node'" in Angular's renderer. Page translation rewrites the text
+     * nodes Angular owns; the game has its own language picker. The static
+     * pages (scripts/site-pages/core/layout.ts) carry neither opt-out and
+     * stay translatable.
+     */
+    it('opts the app shell out of browser page translation, and only the app shell', () => {
+        const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+        const doc = new DOMParser().parseFromString(readFileSync(join(cwd, 'src/index.html'), 'utf8'), 'text/html');
+        expect(doc.documentElement.getAttribute('translate')).toBe('no');
+        expect(doc.head.querySelector('meta[name="google"]')?.getAttribute('content')).toBe('notranslate');
+        const layout = readFileSync(join(cwd, 'scripts/site-pages/core/layout.ts'), 'utf8');
+        expect(layout).not.toMatch(/notranslate|translate="no"/);
+    });
+
+    /*
      * The pre-boot splash covers the page until the game's loading screen
      * retires it. A first page that is not the game would open under it and
      * stay there, so the app retires it for any route not flagged as owning it.

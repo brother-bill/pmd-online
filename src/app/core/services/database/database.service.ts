@@ -38,7 +38,7 @@ import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
-import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
+import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 
 interface QuizAnswer {
     id: string;
@@ -929,6 +929,16 @@ export class DatabaseService {
     private readonly closedSave = inject(SaveDatabaseClosedService);
 
     private database: MyDatabase | null = null;
+    /**
+     * The database's collections as they stood when it opened. RxDB deletes
+     * a collection from `database.collections` (and its getter on the
+     * database) once it has closed it, and another tab can close one under
+     * this tab (`watchSaveCollections`). Read through this, a call on it
+     * throws COL21, which is the closed save's notice and nothing else
+     * (`isDatabaseClosedError`), instead of a TypeError on `undefined` that
+     * reaches the crash reporter as a new fault (PMD-ONLINE-1J).
+     */
+    private openCollections: DatabaseCollections | null = null;
     private saveOperations: Promise<unknown> = Promise.resolve();
     private readonly saveEpoch = signal(0);
     get saveGeneration(): number { return this.saveEpoch(); }
@@ -1032,6 +1042,11 @@ export class DatabaseService {
                 collections: saveCollections(this.logger) as unknown as Record<string, RxCollectionCreator>,
                 onMigrationReset: reset => this.reportMigrationReset(reset),
             })) as unknown as MyDatabase;
+            this.openCollections = { ...this.database.collections };
+            // Another tab migrating or removing a collection closes it here
+            // too (COL21 on every call after); say so at once, not on the
+            // next read.
+            watchSaveCollections(this.database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
@@ -1099,6 +1114,7 @@ export class DatabaseService {
         this._recreated.set(true);
         await this.database?.close().catch(() => undefined);
         this.database = null;
+        this.openCollections = null;
         try {
             await webLock(openLockName(this.DB_NAME), () =>
                 removeRxDatabase(this.DB_NAME, this.storage),
@@ -1112,7 +1128,7 @@ export class DatabaseService {
     /** Direct collection access for the SaveService (await `ready` first). */
     async collections() {
         await this.ready;
-        return this.database!.collections;
+        return this.openCollections ?? this.database!.collections;
     }
 
     /**
@@ -1129,8 +1145,8 @@ export class DatabaseService {
 
     /** Load (or create) the single main-quest progress doc. */
     async getProgress(): Promise<PmdProgress> {
-        await this.ready;
-        const existing = await this.database!.pmdProgress.findOne('main').exec();
+        const { pmdProgress } = await this.collections();
+        const existing = await pmdProgress.findOne('main').exec();
         if (existing) return existing.toJSON() as PmdProgress;
         const fresh: PmdProgress = {
             id: 'main',
@@ -1138,7 +1154,7 @@ export class DatabaseService {
             clearedIds: [],
             updatedAt: new Date().toISOString(),
         };
-        await this.database!.pmdProgress.insert(fresh);
+        await pmdProgress.insert(fresh);
         return fresh;
     }
 
@@ -1155,8 +1171,8 @@ export class DatabaseService {
      * insert collide with ours.
      */
     progressChanges(): Observable<PmdProgress | null> {
-        return from(this.ready).pipe(
-            switchMap(() => this.database!.pmdProgress.findOne('main').$),
+        return from(this.collections()).pipe(
+            switchMap(collections => collections.pmdProgress.findOne('main').$),
             map(doc => (doc ? (doc.toJSON() as PmdProgress) : null)),
         );
     }
@@ -1174,7 +1190,7 @@ export class DatabaseService {
                 : current.firstClearedAt,
             updatedAt: new Date().toISOString(),
         };
-        await this.database!.pmdProgress.upsert(updated);
+        await (await this.collections()).pmdProgress.upsert(updated);
         return updated;
     }
 
@@ -1202,7 +1218,7 @@ export class DatabaseService {
             ),
             updatedAt: new Date().toISOString(),
         };
-        await this.database!.pmdProgress.upsert(updated);
+        await (await this.collections()).pmdProgress.upsert(updated);
         return updated;
     }
 
@@ -1222,8 +1238,7 @@ export class DatabaseService {
             firstClearedAt: {},
             updatedAt: new Date().toISOString(),
         };
-        await this.ready;
-        await this.database!.pmdProgress.upsert(fresh);
+        await (await this.collections()).pmdProgress.upsert(fresh);
         return fresh;
     }
 
@@ -1241,8 +1256,8 @@ export class DatabaseService {
 
     /** Every parked run, newest first — the hub expedition board's rows. */
     async listRunStates(): Promise<PmdRunState[]> {
-        await this.ready;
-        const docs = await this.database!.pmdRunState.find().exec();
+        const { pmdRunState } = await this.collections();
+        const docs = await pmdRunState.find().exec();
         return docs
             .map(d => withParkedFloorInRange(d.toJSON() as PmdRunState))
             .filter(row => !row.tutorialSkipSettlement && row.dungeonId !== TUTORIAL_SKIP_ACTIVITY)
@@ -1268,16 +1283,16 @@ export class DatabaseService {
 
     private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
-        await this.ready;
+        const { pmdRunState } = await this.collections();
         // One parked run per activity: drop docs for the same dungeon under
         // OTHER primary keys (the pre-multi-run singleton used id 'active')
-        const stale = await this.database!.pmdRunState.find().exec();
+        const stale = await pmdRunState.find().exec();
         for (const doc of stale) {
             if (doc.dungeonId === state.dungeonId && doc.id !== state.dungeonId) {
                 await doc.remove();
             }
         }
-        await this.database!.pmdRunState.upsert({
+        await pmdRunState.upsert({
             ...state,
             collapseSettlementId: state.status === 'awaiting-rescue'
                 ? (state.collapseSettlementId ?? crypto.randomUUID()) : undefined,
@@ -1418,6 +1433,7 @@ export class DatabaseService {
         if (database) {
             // Not open while it is removed: its closes are this tab's own.
             this.database = null;
+            this.openCollections = null;
             await database.remove();
             this.logger.info('Database cleared');
             await this.initDatabase();

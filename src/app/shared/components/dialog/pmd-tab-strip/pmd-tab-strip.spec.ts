@@ -222,6 +222,54 @@ describe('PmdTabStripComponent', () => {
         expect(fixture.componentInstance.tab()).toBe('buy');
     });
 
+    it('ignores the shoulders until its inputs are bound, and after it is destroyed (PMD-ONLINE-1F, NG0950)', async () => {
+        // The host's strip is out of the way: only the bare one may answer.
+        fixture.destroy();
+        const errors: unknown[] = [];
+        const onError = (event: ErrorEvent) => {
+            errors.push(event.error);
+            event.preventDefault();
+        };
+        window.addEventListener('error', onError);
+        try {
+            // Constructed, `tabs` and `selected` not bound yet: what a keydown
+            // landing before the first change detection found.
+            const bare = TestBed.createComponent(PmdTabStripComponent<Side>);
+            document.body.appendChild(bare.nativeElement as HTMLElement);
+            const early = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(early);
+            pad.next({ type: 'down', action: PAD_NEXT });
+            expect(early.defaultPrevented).toBe(false);
+
+            // Bound: it answers.
+            const picks: Side[] = [];
+            bare.componentInstance.selectedChange.subscribe(key => picks.push(key));
+            bare.componentRef.setInput('tabs', [
+                { key: 'buy', label: 'Buy' },
+                { key: 'sell', label: 'Sell' },
+            ]);
+            bare.componentRef.setInput('selected', 'buy');
+            bare.detectChanges();
+            const bound = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(bound);
+            expect(bound.defaultPrevented).toBe(true);
+            expect(picks).toEqual(['sell']);
+
+            // Destroyed: silent again, pad included.
+            (bare.nativeElement as HTMLElement).remove();
+            bare.destroy();
+            const late = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(late);
+            pad.next({ type: 'down', action: PAD_NEXT });
+            expect(late.defaultPrevented).toBe(false);
+            expect(picks).toEqual(['sell']);
+            await Promise.resolve();
+            expect(errors).toEqual([]);
+        } finally {
+            window.removeEventListener('error', onError);
+        }
+    });
+
     it('lands focus in the new panel when the press came from outside the strip', async () => {
         root().querySelector<HTMLButtonElement>('.in-panel')!.focus();
         await padPress(PAD_NEXT);

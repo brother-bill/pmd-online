@@ -204,6 +204,30 @@ describe('save database closed under the tab', () => {
         await db.close();
     });
 
+    it('a read on a collection RxDB closed under the tab (COL21, PMD-ONLINE-1J): the same prompt and one degradation, never an error', async () => {
+        const { host, closed, reports, errors, degradations, confirm } = make();
+        confirm.mockResolvedValue(true);
+        host.installHost();
+        const { db, notes } = await openNotes(saveTestStorage());
+        // What another tab's migration does to this tab's collection (save-collection-closed.spec.ts).
+        await notes.close();
+
+        await Promise.resolve()
+            .then(() => notes.findOne('main').exec())
+            .catch(reports.reportRejection('town/records'));
+        await Promise.resolve()
+            .then(() => notes.findOne('main').exec())
+            .catch(reports.reportRejection('town/records'));
+        await settle();
+
+        expect(closed.isClosed()).toBe(true);
+        expect(degradations).toHaveBeenCalledTimes(1);
+        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'write', at: 'town/records', build: 'dev', visibility: 'visible' });
+        expect(errors).not.toHaveBeenCalled();
+        expect(confirm).toHaveBeenCalledTimes(1);
+        await db.close();
+    });
+
     it('cannot be left without reloading: a prompt closed any other way opens again', async () => {
         const { host, reports, confirm, reload } = make();
         confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
