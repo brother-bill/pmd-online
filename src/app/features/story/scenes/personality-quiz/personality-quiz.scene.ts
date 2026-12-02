@@ -6,7 +6,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
-import { QUIZ_CONFIG } from './game-config';
 import { MusicService } from '../../../../core/services/music/music.service';
 import { QUIZ_BGM } from '../../../../shared/config/music-registry';
 import { StoryTextDialogComponent } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -23,7 +22,21 @@ import { quizRevealLines } from './quiz-reveal';
 import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
-import { shuffleInPlace } from '../../../../shared/lib/util/rng';
+import {
+    QUIZ_LENGTHS,
+    QUIZ_NATURES,
+    QUIZ_SCORING,
+    QUIZ_STARTERS,
+    addAnswerPoints,
+    dominantNature,
+    emptyNatureScores,
+    forgetQuizLength,
+    pickQuizQuestions,
+    quizResumeStorage,
+    rememberQuizLength,
+    resumedQuizLength,
+} from './quiz-sitting';
+import type { QuizLength } from './quiz-sitting';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 
@@ -41,6 +54,8 @@ export class PersonalityQuizScene extends BaseScene {
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
     private natureScores: Record<string, number> = {};
+    /** The pool's question ids, read once per sitting from the i18n pack. */
+    private questionIds: string[] = [];
     /** Who opened the quiz, and where they want the player put back. */
     private returnTo: QuizReturn | null = null;
 
@@ -62,9 +77,9 @@ export class PersonalityQuizScene extends BaseScene {
         }
 
         // Initialize scores for all possible natures
-        this.natureScores = Object.fromEntries(
-            Object.keys(QUIZ_CONFIG.nature_to_pokemon).map(nature => [nature, 0]),
-        );
+        this.natureScores = emptyNatureScores();
+        this.selectedQuestionIds = [];
+        this.currentQuestionIndex = 0;
 
         // Get all available questions
         const questions = this.trans.instant('personality_quiz.questions');
@@ -72,19 +87,42 @@ export class PersonalityQuizScene extends BaseScene {
             this.logger.error('Questions translations not found');
             return;
         }
+        this.questionIds = Object.keys(questions);
 
-        // Select random questions based on mode
-        const questionIds = Object.keys(questions);
-        const questionCount = QUIZ_CONFIG.modes.normal.questionCount;
-        this.selectedQuestionIds = this.getRandomQuestions(questionIds, questionCount);
-        this.currentQuestionIndex = 0;
-
-        this.updateMenuOptions();
+        // A reload in the middle of the first-run quiz comes back at the
+        // length the player picked; anything else asks (`quiz-sitting.ts`).
+        const resumed = this.returnTo ? null : resumedQuizLength(quizResumeStorage());
+        if (resumed) {
+            this.startSitting(resumed);
+            return;
+        }
+        this.askLength();
     }
 
-    private getRandomQuestions(questions: string[], count: number): string[] {
-        const shuffled = shuffleInPlace([...questions], Math.random);
-        return shuffled.slice(0, Math.min(count, shuffled.length));
+    /**
+     * Standard or Long, before the first question (owner 2026-12-02), in the
+     * same answer menu the questions use: keyboard, pad and touch reach it,
+     * and its first row, Standard, holds the cursor when it opens.
+     */
+    private askLength(): void {
+        const prompt = this.trans.instant('personality_quiz.modes.prompt');
+        const options: MenuOption[] = QUIZ_LENGTHS.map(length => ({
+            label: this.trans.instant(`personality_quiz.modes.${length}`),
+            description: `${prompt} ${this.trans.instant(`personality_quiz.modes.${length}_line`)}`,
+            action: () => {
+                this.uiSfx.play('menuClick', { volume: UI_SFX_VOLUME.menuNav }, this);
+                this.startSitting(length);
+            },
+        }));
+        // `openMenu` puts the cursor on row 0, which is the default length.
+        this.menuController.openMenu(options);
+    }
+
+    private startSitting(length: QuizLength): void {
+        if (!this.returnTo) rememberQuizLength(quizResumeStorage(), length);
+        this.selectedQuestionIds = pickQuizQuestions(this.questionIds, length);
+        this.currentQuestionIndex = 0;
+        this.updateMenuOptions();
     }
 
     private updateMenuOptions() {
@@ -95,8 +133,7 @@ export class PersonalityQuizScene extends BaseScene {
 
         const currentQuestionId = this.selectedQuestionIds[this.currentQuestionIndex];
         const question = this.trans.instant(`personality_quiz.questions.${currentQuestionId}`);
-        // @ts-expect-error - scoring is dynamically accessed
-        const questionScores = QUIZ_CONFIG.scoring[currentQuestionId];
+        const questionScores = QUIZ_SCORING[currentQuestionId];
 
         if (!question || !questionScores) {
             this.logger.error(`Question or scores not found for ${currentQuestionId}`);
@@ -119,12 +156,10 @@ export class PersonalityQuizScene extends BaseScene {
     private async handleAnswer(
         questionId: string,
         optionId: string,
-        scores: Record<string, number>,
+        scores: Readonly<Record<string, number>>,
     ) {
         // Update nature scores
-        Object.entries(scores).forEach(([nature, points]) => {
-            this.natureScores[nature] = (this.natureScores[nature] || 0) + points;
-        });
+        addAnswerPoints(this.natureScores, scores);
 
         await this.databaseService.saveQuizAnswer(questionId, parseInt(optionId));
 
@@ -142,37 +177,31 @@ export class PersonalityQuizScene extends BaseScene {
     }
 
     private async processQuizResults() {
-        const [dominantNature, highestScore] = Object.entries(this.natureScores).reduce(
-            ([prevNature, prevScore], [nature, score]) =>
-                score > prevScore ? [nature, score] : [prevNature, prevScore],
-            ['', 0],
-        );
+        // The sitting is answered: a reload from here on is past the quiz.
+        forgetQuizLength(quizResumeStorage());
+        const { nature, score: highestScore } = dominantNature(this.natureScores);
 
-        this.logger.debug(`Dominant nature: ${dominantNature} with score ${highestScore}`);
+        this.logger.debug(`Dominant nature: ${nature} with score ${highestScore}`);
 
         // Get matched Pokémon for the nature
-        // @ts-expect-error - nature_to_pokemon is dynamically accessed
-        const matchedPokemon = QUIZ_CONFIG.nature_to_pokemon[dominantNature];
+        const matchedPokemon = QUIZ_STARTERS[nature];
         this.logger.debug(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
 
-        await this.databaseService.saveQuizAnswer(
-            'result',
-            Object.keys(QUIZ_CONFIG.nature_to_pokemon).indexOf(dominantNature),
-        );
+        await this.databaseService.saveQuizAnswer('result', QUIZ_NATURES.indexOf(nature));
 
         // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
         // retakes add a starter without resetting quizCompletedAt
         const firstQuiz = !(await this.saveService.isQuizCompleted());
-        const starter = await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
+        const starter = await this.saveService.completeQuiz(nature, matchedPokemon[0]);
         // File the starter with the Guild Register (doc 28 §1). Never awaited
         // into the reveal: the register is a networked door, and the quiz must
         // finish at exactly the same pace offline as online. Offline the call
         // queues and the seal lands on a later hub entry.
-        void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
+        void this.guildRegistry.register(starter, 'quiz', { nature });
 
         // The reveal: who the quiz made you — BEFORE the partner pick, so
         // the player knows who they're choosing a partner FOR.
-        await this.revealStarter(dominantNature, matchedPokemon[0]);
+        await this.revealStarter(nature, matchedPokemon[0]);
 
         // First quiz only (doc 13 §2): pick the Partner — the second half of
         // the starter pair. Tent retakes skip this; the bond is already made.
