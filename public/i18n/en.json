@@ -16766,7 +16766,8 @@
                 "no-deal": "Kecleon: “I don’t deal with thieves!”",
                 "kept": "You kept the {{item}}.",
                 "sold": "Sold the {{item}} for {{amount}} Poké.",
-                "reclaimed": "Kecleon: “I’ll be taking those back, friend.”"
+                "reclaimed": "Kecleon: “I’ll be taking those back, friend.”",
+                "still-owed": "Kecleon: “Not so fast! The {{item}} isn’t all here. You’ll have to pay for it.”"
             },
             "iq": {
                 "counter-basher": "{{name}} countered with full force!",
