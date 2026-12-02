@@ -415,6 +415,7 @@ export class FloorSyncService {
     private failDesync(reason: string): void {
         if (this._desync()) return;
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
+        this.eventLog.noteFloorDesync('desync', this.state?.round);
         this._desync.set(reason);
         this.reportFloor();
         this.lastDesyncReason = reason;
@@ -1885,6 +1886,7 @@ export class FloorSyncService {
         this.sweepStrikes.clear();
         this.pendingSpends = [];
         this.reseating = false;
+        this.cutsceneSince.clear();
         this.intentOutbox = createOutbox();
         this.intentSeen = {};
         this.intentAhead = {};
@@ -2111,6 +2113,9 @@ export class FloorSyncService {
             : this.pendingSpends.length;
         return me.spent + inFlight >= clampAllowance(spd, me.allowance);
     }
+
+    /** Floor host: when each teammate's presence was first seen in a cutscene by the turn clock. */
+    private readonly cutsceneSince = new Map<string, number>();
 
     /** Waits `waitAlreadySpent` kept off the wire (the co-op report). */
     private waitsHeldBack = 0;
@@ -3115,7 +3120,7 @@ export class FloorSyncService {
         mplog('event', `#${event.seq}`, event.body.kind, event.body);
 
         if (event.body.kind === 'stateHash') {
-            this.checkRemoteHash(event.seq, event.body.hash, fromPeerId);
+            this.checkRemoteHash(event.seq, event.body.hash, fromPeerId, event.body.round);
             return;
         }
 
@@ -3925,11 +3930,23 @@ export class FloorSyncService {
             this.armTurnTimer();
         };
         if (this.isCatchingUp()) return retry();
-        const inCutscene = new Set(
+        // A watcher is exempt for `readerHoldMs` at most (launch day
+        // 2026-12-02): a guest whose presence said "in a cutscene" for good
+        // (a boss intro replayed after a rejoin, a scene that never ended)
+        // held the host's round open forever, "waiting for" a player whose
+        // turns never came. Past the hold the turn clock speaks for them.
+        const watching = new Set(
             this.session
                 .peers()
                 .filter(p => p.inCutscene === 1)
                 .map(p => p.peerId),
+        );
+        for (const peerId of [...this.cutsceneSince.keys()]) {
+            if (!watching.has(peerId)) this.cutsceneSince.delete(peerId);
+        }
+        for (const peerId of watching) if (!this.cutsceneSince.has(peerId)) this.cutsceneSince.set(peerId, now);
+        const inCutscene = new Set(
+            [...watching].filter(peerId => now - (this.cutsceneSince.get(peerId) ?? now) < BALANCE.partySceneWait.readerHoldMs),
         );
         const overdue = [...this._turnClocks()]
             .filter(([, at]) => at <= now)
@@ -4027,12 +4044,12 @@ export class FloorSyncService {
         if (!this.state || this.isCatchingUp()) return;
         if (this.host) {
             this.broadcastAndApply([
-                this.host.stateHashEvent(floorStateHash(this.state, { scene: this.partySpeaksScene() })),
+                this.host.stateHashEvent(floorStateHash(this.state, { scene: this.partySpeaksScene() }), this.state.round),
             ]);
         }
     }
 
-    private checkRemoteHash(seq: number, remoteHash: number, fromPeerId?: string): void {
+    private checkRemoteHash(seq: number, remoteHash: number, fromPeerId?: string, hostRound?: number): void {
         if (!this.state || this.host) return;
         // Only comparable when we've applied everything up to the hash event
         if (this.state.seq < seq) {
@@ -4041,7 +4058,9 @@ export class FloorSyncService {
         }
         if (this.state.seq !== seq) return;
         if (floorStateHash(this.state, { scene: this.partySpeaksScene() }) !== remoteHash) {
-            mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
+            mplog('resync', `state hash mismatch at seq ${seq} (round ${this.state.round}, host ${hostRound ?? '?'}) — requesting snapshot`);
+            // The one Sentry-visible trace a desync leaves (rounds only, no ids).
+            this.eventLog.noteFloorDesync('hash-mismatch', this.state.round, hostRound);
             this.requestSnapshot(this.state.floor);
         }
     }

@@ -5,6 +5,7 @@ vi.mock('phaser', async () =>
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FLOOR_SWEEP_INTERVAL_MS, SWEEP_STRIKES_GONE } from '../lib/protocol';
 import { FakeNet, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
+import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 import { type CoopClient, GUEST, HOST, coopClient } from '../../../../testing/coop-client.harness';
 
 /**
@@ -166,6 +167,41 @@ describe('a co-op link that drops mid-round and comes back (launch day 2026-12-0
         expectOneFloor(host, guest);
     });
 
+    it('the screenshots\' case: a short drop the guest promotes on, back during the boss intro, and the host does not wait forever', async () => {
+        const { host, guest } = pair(3);
+        await settle();
+
+        // Trystero's leave reaches the guest, which elects itself at once; the
+        // host's sweep needs two strikes, and the link is back before them.
+        net.cut(HOST, GUEST);
+        guest.session.presence = [];
+        letPlay(GUEST, 6);
+        await settle(2, 500);
+        expect(guest.sync.isHosting()).toBe(true);
+        expect(host.sync.roundPeers().map(peer => peer.peerId)).toContain(GUEST);
+
+        // Back while the guest's scene plays the boss intro: no presence-tick
+        // election there, and its presence says it is in a cutscene.
+        inIntro.add(GUEST);
+        net.heal(HOST, GUEST);
+        guest.session.presence = [dungeonPresence(HOST, 1)];
+        host.session.presence = [{ ...dungeonPresence(GUEST, 1), inCutscene: 1 }];
+        letPlay(HOST, 4);
+        await settle(4, FLOOR_SWEEP_INTERVAL_MS);
+        expect(guest.sync.isHosting()).toBe(false);
+        expect(guest.sync.round()).toBe(host.sync.round());
+
+        // The intro never ends on the guest's side: the host's round still moves.
+        const before = host.sync.round();
+        letPlay(HOST, before + 1);
+        // One-second steps: the fake wire delivers between steps, and a longer
+        // one would let a resync's own timeout run before its answer lands.
+        await settle((BALANCE.coopTurnTimeoutMs + BALANCE.partySceneWait.readerHoldMs) / 1000 + 10, 1000);
+        expect(host.sync.round()).toBeGreaterThan(before);
+        expect(guest.sync.round()).toBe(host.sync.round());
+        expectOneFloor(host, guest);
+    });
+
     it('a drop short enough that presence never notices: the lost events are caught up, not skipped', async () => {
         const { host, guest } = pair(3);
         await settle();
@@ -178,5 +214,28 @@ describe('a co-op link that drops mid-round and comes back (launch day 2026-12-0
         await settle(12);
         expectOneFloor(host, guest);
         expect(host.sync.round()).toBe(5);
+    });
+});
+
+describe('the trace a desync leaves (2026-12-02)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('a hash that disagrees reports both round numbers to the event log, which breadcrumbs them', async () => {
+        vi.useFakeTimers();
+        const net = new FakeNet();
+        const noted: unknown[][] = [];
+        const log = SILENT_MP_EVENT_LOG as { useValue: { noteFloorDesync: (...args: unknown[]) => void } };
+        const spy = vi.spyOn(log.useValue, 'noteFloorDesync').mockImplementation((...args) => void noted.push(args));
+        const host = coopClient(net, HOST, GUEST, () => null);
+        const guest = coopClient(net, GUEST, HOST, () => null);
+        net.flush();
+        // The guest's copy goes wrong without an event to say so.
+        (guest.sync as unknown as { state: { round: number } }).state.round = 7;
+        await vi.advanceTimersByTimeAsync(BALANCE.floorHashIntervalMs);
+        net.flush();
+        expect(noted).toContainEqual(['hash-mismatch', 7, 0]);
+        spy.mockRestore();
+        await host.stop();
+        await guest.stop();
     });
 });

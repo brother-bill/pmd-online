@@ -1679,7 +1679,9 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
         case 'stateHash': {
             const hash = int(raw['hash'], 0, 0xffffffff);
             if (hash === null) return null;
-            return { kind: 'stateHash', hash };
+            const round = raw['round'] === undefined ? undefined : int(raw['round'], 0, 0xffffffff);
+            if (round === null) return null;
+            return { kind: 'stateHash', hash, ...(round !== undefined ? { round } : {}) };
         }
         default:
             return null;

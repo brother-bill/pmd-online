@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
 import { FAKE_SELF_ID, FakeSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
@@ -97,5 +98,42 @@ describe('a held or auto-repeated wait sends one intent per round, never a flood
 
         expect(session.intentsSent.map(envelope => envelope.intent.kind)).toEqual(['wait']);
         expect(sync.intentDeliveryStats().waitsHeldBack).toBe(29);
+    });
+});
+
+describe('the floor host never waits forever on a teammate (launch day 2026-12-02)', () => {
+    let sync: FloorSyncService;
+    let session: FakeSession;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({
+            providers: [{ provide: PartySessionService, useClass: FakeSession }],
+        });
+        sync = TestBed.inject(FloorSyncService);
+        session = TestBed.inject(PartySessionService) as unknown as FakeSession;
+    });
+
+    afterEach(() => {
+        sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    it('a teammate whose presence says "in a cutscene" for good is passed once the reader hold is over', async () => {
+        session.presence = [{ ...dungeonPresence(PEER, 1), inCutscene: 1 }];
+        sync.startFloor(1);
+        sync.seedExpectedPeers(SPAWNS);
+        sync.seedFloorEnemies([FIGHT]);
+        sync.submitIntent({ kind: 'wait' });
+        expect(sync.round()).toBe(0);
+
+        // Inside the hold the watcher is exempt, as before.
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs + 1_000);
+        expect(sync.round()).toBe(0);
+
+        await vi.advanceTimersByTimeAsync(BALANCE.partySceneWait.readerHoldMs + BALANCE.coopTurnClockRetryMs);
+        expect(sync.round()).toBe(1);
+        const passed = session.sent.filter(event => event.body.kind === 'peerWaited' && event.body.peerId === PEER);
+        expect(passed.map(event => event.body)).toEqual([{ kind: 'peerWaited', peerId: PEER, timedOut: true }]);
     });
 });
