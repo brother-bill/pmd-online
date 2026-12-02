@@ -15,7 +15,7 @@ import {
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     XRAY_ITEMS, ZOOM_ITEMS,
 } from './wiki.content';
-import type { WikiSection, WikiTable } from './wiki.models';
+import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enText } from '../../../testing/en-pack';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
@@ -52,22 +52,27 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const cwd = (): string => nodeProcess?.cwd() ?? '';
 
 const section = (id: string): WikiSection => WIKI_SECTIONS.find(s => s.id === id)!;
-const prose = (id: string): string => section(id).topics
-    .flatMap(topic => [...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? ''])
-    .join(' ');
+/** A topic's sentences, the folded ones (`more`) and a diagram's steps included. */
+const topicProse = (topic: WikiTopic): string[] => [
+    ...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? '',
+    ...(topic.more?.paragraphs ?? []), ...(topic.more?.bullets ?? []),
+    ...(topic.diagram?.steps ?? []).flatMap(step => [step.label, step.detail ?? '']),
+];
+const prose = (id: string): string => [...(section(id).inShort ?? []), ...section(id).topics.flatMap(topicProse)].join(' ');
 const allProse = (): string => WIKI_SECTIONS.map(s => `${s.summary} ${prose(s.id)}`).join(' ');
 const tablesOf = (s: WikiSection): WikiTable[] =>
-    s.topics.flatMap(topic => [topic.table, topic.extraTable]).filter((t): t is WikiTable => !!t);
+    s.topics.flatMap(topic => [topic.table, topic.extraTable, topic.more?.table]).filter((t): t is WikiTable => !!t);
 
 /** Every string the page renders, tables and links included. */
 function everyString(): string[] {
     return WIKI_SECTIONS.flatMap(s => [
-        s.title, s.summary, ...s.sources,
+        s.title, s.summary, ...(s.inShort ?? []), ...s.sources,
         ...s.topics.flatMap(topic => [
-            topic.title, ...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? '',
+            topic.title, ...topicProse(topic),
             ...(topic.links ?? []).map(link => link.label),
             ...(topic.figure ? [topic.figure.caption, topic.figure.journalAction ?? ''] : []),
-            ...[topic.table, topic.extraTable].flatMap(t => t ? [t.caption, ...t.headings, ...t.rows.flat()] : []),
+            topic.diagram?.caption ?? '',
+            ...[topic.table, topic.extraTable, topic.more?.table].flatMap(t => t ? [t.caption, ...t.headings, ...t.rows.flat()] : []),
         ]),
     ]);
 }

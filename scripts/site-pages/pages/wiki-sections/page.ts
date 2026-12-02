@@ -28,7 +28,8 @@ import { fileURLToPath, URL } from 'node:url';
 
 import { DANGER_RANGE_TILES } from '../../../../src/app/features/multiplayer/lib/floor-state.ts';
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
-import type { WikiFigure, WikiLink, WikiSection, WikiTable, WikiTopic } from '../../../../src/app/features/wiki/wiki.models.ts';
+import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
+import type { WikiDiagram, WikiFigure, WikiLink, WikiMore, WikiSection, WikiTable, WikiTimelapseFigure, WikiTopic } from '../../../../src/app/features/wiki/wiki.models.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
@@ -91,7 +92,7 @@ export const COOP_PARAMS: Readonly<Record<string, number>> = {
 /** The English pack the co-op lines come from. */
 export const EN_PACK = fileURLToPath(new URL('../../../../public/i18n/en.json', import.meta.url));
 
-/** A CDN still standing in for a figure the reader draws live. */
+/** A still standing in for a figure the reader draws live. */
 export interface FigureStill {
     /** Absolute https, on the asset CDN. */
     url: string;
@@ -105,7 +106,7 @@ export interface FigureStill {
  * reader from the garden's strips, and the CDN has no still of it yet, so
  * the page shows its caption alone until a row lands here.
  */
-export const FIGURE_STILLS: Readonly<Partial<Record<WikiFigure['kind'], FigureStill>>> = {};
+export const FIGURE_STILLS: Readonly<Partial<Record<WikiTimelapseFigure['kind'], FigureStill>>> = {};
 
 /** The ids the frame or this module already uses on every page. */
 const RESERVED_IDS = new Set(['main', 'comments-and-patch-notes']);
@@ -171,13 +172,57 @@ ${table.rows.map(row => html`<tr>${row.map((cell, i) => (i === 0 ? html`<th scop
 `;
 }
 
+/**
+ * A capture (`WIKI_MEDIA`): the still in an `<img>` with its English alt,
+ * and for a loop a `<source>` that only a reader who has not asked for
+ * reduced motion takes. No script either way, and lazy.
+ */
+export function renderCapture(figure: Extract<WikiFigure, { kind: 'capture' }>, alt: (key: string) => string = key => translate(key, {})): Html {
+    const media = WIKI_MEDIA[figure.media];
+    const loop = wikiMediaLoop(media);
+    return html`<picture>
+${loop && html`<source type="image/webp" media="${WIKI_MEDIA_MOTION_QUERY}" srcset="${loop}">
+`}<img src="${wikiMediaStill(media)}" alt="${alt(media.altKey)}" width="${media.width}" height="${media.height}" loading="lazy" decoding="async">
+</picture>
+`;
+}
+
 /** A figure: the still when there is one, then the caption. Never the Journal's action. */
-export function renderFigure(figure: WikiFigure, stills: Readonly<Partial<Record<WikiFigure['kind'], FigureStill>>> = FIGURE_STILLS): Html {
+export function renderFigure(figure: WikiFigure, stills: Readonly<Partial<Record<WikiTimelapseFigure['kind'], FigureStill>>> = FIGURE_STILLS): Html {
+    if (figure.kind === 'capture') {
+        return html`<figure class="site-capture">
+${renderCapture(figure)}<figcaption>${figure.caption}</figcaption>
+</figure>
+`;
+    }
     const still = stills[figure.kind];
     return html`<figure>
 ${still && html`<img src="${still.url}" alt="${still.alt}" width="${still.width}" height="${still.height}" loading="lazy">
 `}<figcaption>${figure.caption}</figcaption>
 </figure>
+`;
+}
+
+/** A diagram in words: an ordered list of steps the stylesheet draws as boxes joined by arrows. */
+export function renderDiagram(diagram: WikiDiagram): Html {
+    return html`<figure class="site-diagram">
+<ol>
+${diagram.steps.map(step => html`<li><strong>${step.label}</strong>${step.detail && html` <span>${step.detail}</span>`}</li>
+`)}</ol>
+<figcaption>${diagram.caption}</figcaption>
+</figure>
+`;
+}
+
+/** The longer explanation, folded under the short one. */
+export function renderMore(more: WikiMore, title: string): Html {
+    return html`<details>
+<summary>More about ${title}</summary>
+${(more.paragraphs ?? []).map(paragraph => html`<p>${paragraph}</p>
+`)}${more.bullets && html`<ul>
+${more.bullets.map(bullet => html`<li>${bullet}</li>
+`)}</ul>
+`}${more.table && renderTable(more.table)}</details>
 `;
 }
 
@@ -194,8 +239,8 @@ ${topic.bullets.map(bullet => html`<li>${bullet}</li>
 `}${topic.difference && html`<p><strong>${DIFFERENCE_LABEL}</strong> ${topic.difference}</p>
 `}${topic.note && html`<p><strong>${NOTE_LABEL}</strong> ${topic.note}</p>
 `}${topic.table && renderTable(topic.table)}${topic.extraTable && renderTable(topic.extraTable)}${
-        topic.figure && renderFigure(topic.figure)
-    }${topic.links && html`<ul>
+        topic.diagram && renderDiagram(topic.diagram)
+    }${topic.figure && renderFigure(topic.figure)}${topic.more && renderMore(topic.more, title)}${topic.links && html`<ul>
 ${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
 `)}</ul>
 `}</section>
@@ -217,7 +262,13 @@ function body(section: WikiSection, index: number, site: SiteContext): Html {
     const previous = WIKI_SECTIONS[index - 1];
     const next = WIKI_SECTIONS[index + 1];
     return html`<p class="site-lede">${section.summary}</p>
-${section.topics.map((topic, i) => renderTopic(topic, ids[i], site))}<section aria-labelledby="comments-and-patch-notes">
+${section.inShort && html`<div class="site-in-short">
+<p><strong>In short</strong></p>
+<ul>
+${section.inShort.map(line => html`<li>${line}</li>
+`)}</ul>
+</div>
+`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site))}<section aria-labelledby="comments-and-patch-notes">
 <h2 id="comments-and-patch-notes">Comments and patch notes</h2>
 <p>Player comments and the game's patch notes are on the in-game reader: <a href="${readerHref(site, 'comments')}">Comments</a> and <a href="${readerHref(site, 'patch-notes')}">Patch notes</a>. You can also ${site.link(`${READER_PATH}#${section.id}`, 'read this section there')}.</p>
 </section>
