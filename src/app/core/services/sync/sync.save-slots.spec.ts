@@ -62,7 +62,7 @@ describe('SyncService save slots', () => {
     function inSlot(slot: 1 | 2): void {
         localStorage.setItem(
             SAVE_SLOT_POINTER_KEY,
-            JSON.stringify({ active: slot, unlocked: true, devUnlocked: false, started: [1, 2] }),
+            JSON.stringify({ active: slot, started: [1, 2] }),
         );
     }
 

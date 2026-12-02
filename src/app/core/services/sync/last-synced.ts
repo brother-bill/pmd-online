@@ -70,6 +70,18 @@ export function writeLastSynced(stamp: LastSyncedStamp): void {
 }
 
 /**
+ * Forget the stamp of the slot in use: its save was erased on this device
+ * (Settings → Reset this save), so it has agreed with no cloud snapshot.
+ */
+export function clearLastSynced(): void {
+    try {
+        localStorage.removeItem(slotScopedKey(LAST_SYNCED_KEY));
+    } catch {
+        /* storage disabled: there was nothing readable to forget */
+    }
+}
+
+/**
  * The stamp, but only if it can speak for `userId` — a stamp written under a
  * different account says nothing about this one's cloud save, and acting on
  * it would skip the prompt that stops one account's save being pushed over
