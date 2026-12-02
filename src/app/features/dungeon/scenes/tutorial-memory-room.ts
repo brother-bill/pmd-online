@@ -35,6 +35,14 @@ export interface TutorialMemoryRoomDeps {
      * room before that only steps the gray aside, and stays silent.
      */
     revealCue?(): void;
+    /**
+     * The leader's short scripted walk to its mark (`approachAt`, one tile
+     * from the child) before the first line, so the child is spoken to up
+     * close (owner 2026-12-02). Resolves to the tile the leader ends on.
+     * Optional theater: a walk that throws or stalls leaves the scene to
+     * play from wherever the leader stands, never unstarted.
+     */
+    takeMark?(at: GridPosition): Promise<GridPosition>;
 }
 
 /** A staged child, never a combat entity. The scene owns input locking. */
@@ -71,7 +79,9 @@ export class TutorialMemoryRoom {
         await this.start();
         if (this.isDestroyed()) return;
         this.stopCircuit();
-        this.actor?.faceToward({ x: tileToWorld(playerPos.x), y: tileToWorld(playerPos.y) });
+        const leaderAt = await this.takeMarks(playerPos);
+        if (this.isDestroyed()) return;
+        this.actor?.faceToward({ x: tileToWorld(leaderAt.x), y: tileToWorld(leaderAt.y) });
 
         const { script, child, say } = this.deps;
         const speak = script.as({ ...child, name: child.species });
@@ -94,6 +104,21 @@ export class TutorialMemoryRoom {
         if (this.isDestroyed()) return;
         this.state = 'done';
         await this.deps.onFound();
+    }
+
+    /**
+     * The child steps back onto its own tile from wherever its circuit left
+     * it, while the leader walks up to its mark. Both bounded, and neither
+     * can keep the scene from starting.
+     */
+    private async takeMarks(from: GridPosition): Promise<GridPosition> {
+        const child = this.actor ? this.actor.walkTo({ x: tileToWorld(this.room.childAt.x), y: tileToWorld(this.room.childAt.y) }) : undefined;
+        const leader = this.deps.takeMark?.(this.room.approachAt);
+        const [, leaderAt] = await Promise.all([
+            child ? bounded(child).catch(() => undefined) : undefined,
+            leader ? bounded(leader).catch(() => undefined) : undefined,
+        ]);
+        return leaderAt ?? from;
     }
 
     /**

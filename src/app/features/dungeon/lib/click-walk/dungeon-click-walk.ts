@@ -206,6 +206,19 @@ function nearestBeside(from: GridPosition, target: GridPosition, grid: ClickWalk
 }
 
 /**
+ * A walk to the nearest reachable tile beside `target`, facing it: what a
+ * click on a Pokémon starts, for somebody the planner's grid does not count
+ * as a body (a mission client, a Secret Bazaar keeper: tile state, never an
+ * entity). The walk-up prompt's Talk walks the last step this way. Null when
+ * no tile beside it can be reached.
+ */
+export function besideGoal(from: GridPosition, target: GridPosition, grid: ClickWalkGrid): ClickGoal | null {
+    const tile = nearestBeside(from, target, grid);
+    if (!tile) return null;
+    return { tile, clicked: { x: target.x, y: target.y }, kind: 'occupant', face: deltaToDir(target.x - tile.x, target.y - tile.y) };
+}
+
+/**
  * Where a click on `clicked` sends a leader standing on `from`.
  *
  * - An unexplored tile, a wall (or water the leader cannot cross), or the
