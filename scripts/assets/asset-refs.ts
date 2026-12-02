@@ -51,6 +51,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
+import { BATTLE_SFX_TWIN_KEYS, battleTwinPath } from '../audio/battle-sfx-twins.ts';
 
 /** The CDN's top-level folders the client fetches from by a fixed key. */
 export const CDN_ROOTS: readonly string[] = [
@@ -88,6 +89,16 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'sound/menu/Confirm.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
     'sound/menu/Cancel.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
     'sound/menu/Speak.mp3': 'UI blip for iOS before 18.4, staged in cdn-upload/',
+    // The same for the fanfares, the quiz music and every battle sound the
+    // game can ask for (`BATTLE_SFX_TWIN_KEYS`, built at run time, so the
+    // audit asks for them as its `battle` group).
+    'sound/fanfare/Item.mp3': 'fanfare for iOS before 18.4, staged in cdn-upload/',
+    'sound/fanfare/NewArea.mp3': 'fanfare for iOS before 18.4, staged in cdn-upload/',
+    'sound/fanfare/LevelUp.mp3': 'fanfare for iOS before 18.4, staged in cdn-upload/',
+    'feature/personality-quiz/quiz-music.mp3': 'quiz music for iOS before 18.4, staged in cdn-upload/',
+    ...Object.fromEntries(
+        BATTLE_SFX_TWIN_KEYS.map(key => [battleTwinPath(key), 'battle sound for iOS before 18.4, staged in cdn-upload/']),
+    ),
 };
 
 /**

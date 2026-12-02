@@ -1,4 +1,4 @@
-import { KITCHEN_SFX, isKitchenSfxKey, kitchenSfxPath, queueKitchenSfx } from '../../config/kitchen-sfx.config';
+import { KITCHEN_SFX, isKitchenSfxKey, kitchenSfxSources, queueKitchenSfx } from '../../config/kitchen-sfx.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { gridOf, initKitchen, stepKitchen } from '../../lib/kitchen/kitchen-machine';
@@ -50,7 +50,7 @@ describe('KITCHEN_SFX (the stand-in table)', () => {
         expect(new Set(rows.map(row => row.key)).size).toBe(10);
         const levels: number[] = Object.values(UI_SFX_VOLUME);
         for (const row of rows) {
-            expect(kitchenSfxPath(row.key)).toBe(`sound/battle/${row.key}.ogg`);
+            expect(kitchenSfxSources(row.key)).toEqual([`sound/battle/${row.key}.ogg`, `sound/battle/${row.key}.mp3`]);
             expect(levels).toContain(row.volume);
             expect(isKitchenSfxKey(row.key)).toBe(true);
         }
@@ -66,7 +66,10 @@ describe('KITCHEN_SFX (the stand-in table)', () => {
         );
         expect(queued).toHaveLength(Object.keys(KITCHEN_SFX).length - 1);
         expect(queued.map(([key]) => key)).not.toContain(KITCHEN_SFX.chop.key);
-        expect(queued).toContainEqual([KITCHEN_SFX.wash.key, `cdn/sound/battle/${KITCHEN_SFX.wash.key}.ogg`]);
+        expect(queued).toContainEqual([
+            KITCHEN_SFX.wash.key,
+            [`cdn/sound/battle/${KITCHEN_SFX.wash.key}.ogg`, `cdn/sound/battle/${KITCHEN_SFX.wash.key}.mp3`],
+        ]);
     });
 });
 

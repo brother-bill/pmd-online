@@ -22,15 +22,33 @@ Upload with `Content-Type: audio/mpeg`. Until they are up, an iPhone's
 request for one answers 404, the boot does not wait on it, and the iPhone
 stays as quiet as before; every other browser keeps fetching the Ogg.
 
+## The battle sounds', fanfares' and quiz music's MP3 twins (2026-12-02)
+
+The same fix for every other Ogg the game plays. 311 files, 9,132,317 bytes
+(8.7 MiB), each encoded from the Ogg of the same key:
+
+| Upload to keys | Files | Bytes | Played by |
+|---|---|---|---|
+| `sound/battle/<key>.mp3` | 307 | 5,178,965 | `BattleSfxService` and the café kitchen (`battleSfxSources`); the keys are `BATTLE_SFX_TWIN_KEYS` in `scripts/audio/battle-sfx-twins.ts` |
+| `sound/fanfare/Item.mp3`, `NewArea.mp3`, `LevelUp.mp3` | 3 | 72,452 | `FANFARE_SOURCES` (`src/app/shared/config/sfx-sources.config.ts`) |
+| `feature/personality-quiz/quiz-music.mp3` | 1 | 3,880,900 | `MusicService`, picked by the element's `canPlayType` (`musicTrackSources`) |
+
+Same `Content-Type`, same behavior until they are up: a battle key's 404 is
+negative-cached by `BattleSfxService` (one request per key, no retry), a
+fanfare's is one failed file in its scene's load, and the quiz's element
+fails to play exactly as it did on the Ogg.
+
 After the upload:
 
 1. `pnpm run audit:asset-refs` fails with "answers 200 now; take it off
-   PENDING_UPLOAD": remove the four keys from `PENDING_UPLOAD`
-   (`scripts/assets/asset-refs.ts`) and run
+   PENDING_UPLOAD": remove the uploaded keys from `PENDING_UPLOAD`
+   (`scripts/assets/asset-refs.ts`; the battle twins are the one spread of
+   `BATTLE_SFX_TWIN_KEYS`, and the audit's `battle` group stays) and run
    `pnpm run audit:asset-refs -- --write`.
 2. Delete the files from this folder.
 
-To encode them again (ffmpeg with LAME on the PATH):
+To encode them again (ffmpeg with LAME on the PATH; with no arguments it
+encodes every `.mp3` on `PENDING_UPLOAD`, all of the above):
 
 ```bash
 node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audio/encode-mp3-twins.ts
