@@ -50,6 +50,7 @@ import {
     type AppliedCandidateType,
     type ObservedConnectionDiagnostics,
     asCandidateType,
+    candidateRelayProtocol,
     summarizeLinkStats,
     type CandidateType,
     type IceRoute,
@@ -60,7 +61,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 
 export type CandidateCounts = Record<CandidateType, number>;
 
-export type PeerConnectionReportKind = 'ice-gather' | 'ice-state' | 'pc-state' | 'ice-remote' | 'ice-route';
+export type PeerConnectionReportKind = 'ice-gather' | 'ice-state' | 'pc-state' | 'ice-remote' | 'ice-route' | 'ice-restart';
 
 export interface PeerConnectionReport {
     kind: PeerConnectionReportKind;
@@ -133,9 +134,28 @@ export function countStatsCandidates(
     return counts;
 }
 
-/** `relayed tls` / `direct-nat`: the route, and how we reach the TURN server when relayed. */
+/**
+ * `relayed tcp relay↔srflx` / `direct-nat srflx↔host`: the route, how we
+ * reach the TURN server when relayed, and the selected pair's two candidate
+ * types, ours first (ticket 5337 follow-up: "TURN over TCP on one side,
+ * server-reflexive UDP on the other" had to be read off two reports).
+ */
 export function formatRoute(link: PeerLinkStats): string {
-    return link.relayProtocol ? `${link.route} ${link.relayProtocol}` : link.route;
+    const route = link.relayProtocol ? `${link.route} ${link.relayProtocol}` : link.route;
+    if (link.localCandidate === null || link.remoteCandidate === null) return route;
+    return `${route} ${link.localCandidate}↔${link.remoteCandidate}`;
+}
+
+export type RelayProtocolCounts = Record<'udp' | 'tcp' | 'tls', number>;
+
+/**
+ * ` (udp:1 tcp:1)`: how each gathered relay candidate reached the TURN
+ * server, from the browser's own `relayProtocol`. Empty when no relay
+ * candidate said, so a browser without the field reads as before.
+ */
+export function formatRelayProtocols(counts: RelayProtocolCounts): string {
+    const known = (['udp', 'tcp', 'tls'] as const).filter(protocol => counts[protocol] > 0);
+    return known.length ? ` (${known.map(protocol => `${protocol}:${counts[protocol]}`).join(' ')})` : '';
 }
 
 /**
@@ -179,9 +199,10 @@ export function observePeerConnections(
         }
 
         // The offering side's channel: Trystero opens exactly one ("data").
+        // A negotiated channel is ours (`peer-link-upkeep.ts`), not the one Trystero's queue is on.
         override createDataChannel(label: string, init?: RTCDataChannelInit): RTCDataChannel {
             const channel = super.createDataChannel(label, init);
-            this.sendChannel = channel;
+            if (!init?.negotiated) this.sendChannel = channel;
             return channel;
         }
 
@@ -201,7 +222,8 @@ export function observePeerConnections(
             const applied = super.setRemoteDescription(description);
             // Answered is pairing, even if ICE never leaves `new` after it.
             const observer = this.observer;
-            applied.then(() => observer?.remoteDescriptionApplied(), () => undefined);
+            const type = description?.type;
+            applied.then(() => observer?.remoteDescriptionApplied(type), () => undefined);
             return applied;
         }
 
@@ -227,7 +249,7 @@ export function observePeerConnections(
 
 interface ConnectionWatch {
     detach(): void;
-    remoteDescriptionApplied(): void;
+    remoteDescriptionApplied(type: RTCSdpType | undefined): void;
     remoteCandidateApplied(type: AppliedCandidateType): void;
 }
 
@@ -266,6 +288,17 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
         changed();
     };
     let local = emptyCandidateCounts();
+    let relayProtocols: RelayProtocolCounts = { udp: 0, tcp: 0, tls: 0 };
+    /**
+     * When the far side's offer or answer was applied here, and whether this
+     * tab was hidden then (ticket 5337 follow-up, timing marks). The socket
+     * side of the same exchange is `signaling-clock.ts`.
+     */
+    const markSignal = (type: RTCSdpType | undefined): void => {
+        if (type !== 'offer' && type !== 'answer') return;
+        const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        snapshot.signalMarks = [...(snapshot.signalMarks ?? []), { at: Date.now(), remote: type, hidden }].slice(-4);
+    };
     let iceState = pc.iceConnectionState;
     let pcState = pc.connectionState;
     let pairing = false;
@@ -325,19 +358,25 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
     };
 
     listen('icecandidate', event => {
-        const type = asCandidateType((event as RTCPeerConnectionIceEvent).candidate?.type);
+        const candidate = (event as RTCPeerConnectionIceEvent).candidate;
+        const type = asCandidateType(candidate?.type);
         if (type) local[type] += 1;
+        const protocol = candidateRelayProtocol(candidate);
+        if (type === 'relay' && protocol) relayProtocols[protocol] += 1;
         changed();
     });
 
     listen('icegatheringstatechange', () => {
-        if (pc.iceGatheringState === 'gathering') local = emptyCandidateCounts();
+        if (pc.iceGatheringState === 'gathering') {
+            local = emptyCandidateCounts();
+            relayProtocols = { udp: 0, tcp: 0, tls: 0 };
+        }
         snapshot.gathering = pc.iceGatheringState;
         transition('gathering', snapshot.gathering);
         // An ICE restart gathers afresh; its entry counts only its own candidates.
         if (pc.iceGatheringState !== 'complete') return;
         sink.gathered({ ...local });
-        const detail = formatCandidateCounts(local);
+        const detail = formatCandidateCounts(local) + formatRelayProtocols(relayProtocols);
         if (pairing) report('ice-gather', detail);
         else heldGather = detail;
     });
@@ -379,9 +418,10 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): C
     sink.watch?.(pc, snapshot, detach);
     return {
         detach,
-        remoteDescriptionApplied: () => {
-            if (!active || pairing) return;
-            startPairing();
+        remoteDescriptionApplied: type => {
+            if (!active) return;
+            markSignal(type);
+            if (!pairing) startPairing();
             changed();
         },
         remoteCandidateApplied: type => {

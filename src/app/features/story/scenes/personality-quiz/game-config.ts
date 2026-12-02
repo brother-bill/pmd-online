@@ -1,6 +1,7 @@
 /**
  * The personality quiz's data: the 64-question pool's points (Explorers of
- * Time/Darkness's pool and its 4/2 awards), and nature to starter.
+ * Time/Darkness's pool and its 4/2 awards), and nature to starter: the two
+ * Pokémon each nature suits, of which the player chooses one (`quiz-sitting.ts`).
  *
  * `modes` is the two lengths the player picks between before the first
  * question (owner 2026-12-02): `standard` is the quiz as it always was, and
@@ -320,6 +321,7 @@ export const QUIZ_CONFIG = {
     },
 
     nature_to_pokemon: {
+        // Two per nature, both offered: the player picks which one they are.
         Hardy: ['Torchic', 'Treecko'],
         Docile: ['Charmander', 'Bulbasaur'],
         Brave: ['Pikachu', 'Charmander'],
@@ -336,5 +338,5 @@ export const QUIZ_CONFIG = {
         Quiet: ['Treecko', 'Chikorita'],
         Rash: ['Mudkip', 'Torchic'],
         Bold: ['Turtwig', 'Squirtle'],
-    },
+    } satisfies Record<string, readonly [string, string]>,
 };

@@ -11,9 +11,12 @@ import {
     QUIZ_LENGTH_RESUME_KEY,
     QUIZ_NATURES,
     QUIZ_SCORING,
+    QUIZ_STARTERS,
     forgetQuizLength,
+    isQuizStarterFor,
     pickQuizQuestions,
     quizQuestionCount,
+    quizStarterPair,
     rememberQuizLength,
     resumedQuizLength,
     scoreQuizAnswers,
@@ -227,5 +230,32 @@ describe('a reload mid-quiz keeps its length', () => {
         expect(resumedQuizLength(refusing)).toBeNull();
         expect(() => forgetQuizLength(refusing)).not.toThrow();
         expect(resumedQuizLength(null)).toBeNull();
+    });
+});
+
+describe('each nature offers two starters, and the player chooses (owner 2026-12-02)', () => {
+    it('every nature has a pair of two different species the dex knows', () => {
+        expect(Object.keys(QUIZ_STARTERS)).toEqual([...QUIZ_NATURES]);
+        for (const nature of QUIZ_NATURES) {
+            const pair = quizStarterPair(nature);
+            expect(pair, nature).toHaveLength(2);
+            expect(pair![0], nature).not.toBe(pair![1]);
+        }
+    });
+
+    it('the owner\'s three are starters now, each in its own nature', () => {
+        expect(quizStarterPair('Jolly')).toEqual(['Totodile', 'Eevee']);
+        expect(quizStarterPair('Naive')).toEqual(['Chimchar', 'Skitty']);
+        expect(quizStarterPair('Relaxed')).toEqual(['Phanpy', 'Vulpix']);
+    });
+
+    it('a species is a valid choice only for a nature that offers it', () => {
+        for (const nature of QUIZ_NATURES) {
+            for (const species of QUIZ_STARTERS[nature]) expect(isQuizStarterFor(nature, species)).toBe(true);
+        }
+        expect(isQuizStarterFor('Jolly', 'Skitty')).toBe(false);
+        expect(isQuizStarterFor('Nonsense', 'Eevee')).toBe(false);
+        expect(quizStarterPair('constructor')).toBeNull();
+        expect(quizStarterPair(undefined)).toBeNull();
     });
 });

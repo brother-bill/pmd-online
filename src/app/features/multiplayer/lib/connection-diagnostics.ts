@@ -93,6 +93,17 @@ export const asCandidateType = (value: unknown): CandidateType | null =>
         ? (value as CandidateType)
         : null;
 
+/**
+ * How a relay candidate reached the TURN server, from the browser's own
+ * `RTCIceCandidate.relayProtocol` (not in every browser, nor in TypeScript's
+ * DOM types yet); null when it does not say.
+ */
+export function candidateRelayProtocol(candidate: unknown): 'udp' | 'tcp' | 'tls' | null {
+    if (typeof candidate !== 'object' || candidate === null) return null;
+    const protocol = (candidate as { relayProtocol?: unknown }).relayProtocol;
+    return protocol === 'udp' || protocol === 'tcp' || protocol === 'tls' ? protocol : null;
+}
+
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
     typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : null;
 
@@ -200,7 +211,15 @@ export function relaySocketCounts(sockets: Record<string, { readyState: number }
 export interface PeerDiagnostics extends PeerLinkStats {
     /** Trystero's per-session random id, not a network identifier. */
     peerId: string;
+    /** The game ping: the probe channel's round trip where it answers, else `queuedPingRttMs`. */
     pingRttMs: number | null;
+    /**
+     * The same ping through Trystero's ordered channel, behind whatever the
+     * game queued there. Its gap to `pingRttMs` is that queue.
+     */
+    queuedPingRttMs?: number | null;
+    /** Which path `pingRttMs` came over: the probe channel, or the game's channel. */
+    pingPath?: 'probe' | 'channel' | null;
     pingSpread: PingSpread;
     /**
      * This peer's time to connect: from its pairing start (or our
@@ -307,6 +326,12 @@ export interface ObservedConnectionDiagnostics {
     remoteApplied: Record<AppliedCandidateType, number>;
     stats: 'not-requested' | 'pending' | 'available' | 'unavailable';
     link: PeerLinkStats;
+    /**
+     * Each remote offer or answer applied, newest last (at most four: an ICE
+     * restart adds one), with whether the tab was hidden then. Times only,
+     * never the description.
+     */
+    signalMarks?: { at: number; remote: 'offer' | 'answer'; hidden: boolean }[];
 }
 
 /**

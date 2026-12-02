@@ -3,7 +3,10 @@ import type { StoryLine } from '../../ui/dialog/story-text-dialog/story-text-dia
 /**
  * The quiz's verdict, as the story box's lines.
  *
- * Three lines: the nature, then the starter in its own portrait, then a
+ * Two halves, with the starter choice between them (owner 2026-12-02: each
+ * nature suits two Pokémon and the player picks which one they are,
+ * `StarterChoiceDialogComponent`). Before it, the nature. After it, the
+ * chosen starter in its own portrait, then a
  * narrator line saying the quiz can be taken again (owner 2026-11-28: so a
  * player is at ease with the result rather than upset by it). That last line
  * is only true because the tent exists. Wobbuffet's Quiz Tent on the Guild
@@ -25,12 +28,17 @@ export const QUIZ_RETAKE_PLACE_KEYS = {
     place: 'story.loading.place.north',
 } as const;
 
-export function quizRevealLines(
+/** The first half: the nature the quiz settled on. */
+export function quizNatureLines(t: QuizRevealTranslate, reveal: { natureLabel: string }): StoryLine[] {
+    return [{ text: t('personality_quiz.reveal.nature', { nature: reveal.natureLabel }) }];
+}
+
+/** The second half, once the player has chosen: who they are, and the retake line. */
+export function quizStarterLines(
     t: QuizRevealTranslate,
-    reveal: { natureLabel: string; species: string; dexNo: number },
+    reveal: { species: string; dexNo: number },
 ): StoryLine[] {
     return [
-        { text: t('personality_quiz.reveal.nature', { nature: reveal.natureLabel }) },
         {
             text: t('personality_quiz.reveal.species', { species: reveal.species }),
             speaker: { dexNo: reveal.dexNo, name: reveal.species },

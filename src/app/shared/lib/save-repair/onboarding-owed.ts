@@ -2,17 +2,19 @@
  * Which half of the first run's onboarding a save still owes, after the quiz
  * has stamped `quizCompletedAt` (player report, launch day 2026-12-02).
  *
- * The quiz saves its result before the reveal and the partner pick
- * (`SaveService.completeQuiz`), and `quizCompletedAt` used to be all Play
- * asked. A reload on the reveal or the pick therefore went straight to the
+ * The quiz saves its result before the starter choice, the reveal and the
+ * partner pick (`SaveService.recordQuizVerdict`, then `completeQuiz`), and
+ * `quizCompletedAt` used to be all Play asked. A reload on the reveal or the pick therefore went straight to the
  * square with no Partner, which also skipped the beach and the tutorial
  * (they need a Partner to play). That state is derived here rather than
  * stored, so the same rule resumes a fresh reload AND repairs a save already
  * stuck there: Play sends either back to the quiz scene, which picks up at the
- * starter or the partner pick and writes nothing else.
+ * starter choice or the partner pick and writes nothing else.
  *
- * - `'starter'`: the stamp landed and the starter did not (a reload inside
- *   `completeQuiz`).
+ * - `'starter'`: the stamp landed and the starter did not: a reload on the
+ *   starter choice (the first run records its verdict before the player
+ *   picks which of the nature's two Pokémon they are), or inside
+ *   `completeQuiz`. The quiz scene shows the choice again.
  * - `'partner'`: the starter is there, the Partner is not.
  *
  * A save whose story has begun owes neither, and nor does one that has

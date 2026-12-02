@@ -16,9 +16,11 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
+import { StarterChoiceDialogComponent } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
+import type { StarterChoiceData, StarterChoiceResult } from '../../ui/dialog/starter-choice-dialog/starter-choice-dialog.component';
 
 import { quizExit } from './quiz-return';
-import { quizRevealLines } from './quiz-reveal';
+import { quizNatureLines, quizStarterLines } from './quiz-reveal';
 import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
@@ -26,12 +28,13 @@ import {
     QUIZ_LENGTHS,
     QUIZ_NATURES,
     QUIZ_SCORING,
-    QUIZ_STARTERS,
     addAnswerPoints,
     leadingNature,
     emptyNatureScores,
     forgetQuizLength,
+    isQuizStarterFor,
     pickQuizQuestions,
+    quizStarterPair,
     quizResumeStorage,
     rememberQuizLength,
     resumedQuizLength,
@@ -196,89 +199,130 @@ export class PersonalityQuizScene extends BaseScene {
     private async processQuizResults() {
         // The sitting is answered: a reload from here on is past the quiz.
         forgetQuizLength(quizResumeStorage());
-        const { nature: dominantNature, score: highestScore } = leadingNature(this.natureScores);
+        const leading = leadingNature(this.natureScores);
+        // No points at all would leave no leader; the tie-break order's first
+        // nature wins a tie, and an all-zero sitting is one.
+        const dominantNature = leading.nature || QUIZ_NATURES[0];
+        const pair = quizStarterPair(dominantNature);
+        if (!pair) {
+            this.logger.error(`No starters for nature ${dominantNature}`);
+            return;
+        }
 
-        this.logger.debug(`Dominant nature: ${dominantNature} with score ${highestScore}`);
-
-        // Get matched Pokémon for the nature
-        const matchedPokemon = QUIZ_STARTERS[dominantNature];
-        this.logger.debug(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
+        this.logger.debug(`Dominant nature: ${dominantNature} with score ${leading.score}`);
+        this.logger.debug(`Matched Pokémon: ${pair.join(', ')}`);
 
         await this.databaseService.saveQuizAnswer('result', QUIZ_NATURES.indexOf(dominantNature));
 
-        // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
-        // retakes add a starter without resetting quizCompletedAt. A save
+        // The starter the player chooses becomes the starter/leader (doc 09
+        // §4); retakes add a starter without resetting quizCompletedAt. A save
         // that finished a quiz but never got its Partner is still on its
         // first run: asked BEFORE this quiz's starter joins, which `cast()`
         // would otherwise adopt as the Partner.
-        const firstQuiz =
-            !(await this.saveService.isQuizCompleted()) ||
-            (await this.saveService.onboardingOwed()) !== null;
-        const starter = await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
+        const quizDone = await this.saveService.isQuizCompleted();
+        const owed = await this.saveService.onboardingOwed();
+        const firstQuiz = !quizDone || owed !== null;
+        // A save with no starter yet records the verdict BEFORE the choice, so
+        // a reload on the choice is a save owing its starter and Play brings
+        // it back here (`resumeOnboarding`). A tent retake writes nothing
+        // until the choice is made: a reload there is back in town.
+        if (!quizDone || owed === 'starter') await this.saveService.recordQuizVerdict(dominantNature);
+
+        // The nature first, then which of its two Pokémon the player is.
+        await this.revealNature(dominantNature);
+        const chosen = await this.chooseStarter(dominantNature);
+        const starter = await this.saveService.completeQuiz(dominantNature, chosen);
         // File the starter with the Guild Register (doc 28 §1). Never awaited
         // into the reveal: the register is a networked door, and the quiz must
         // finish at exactly the same pace offline as online. Offline the call
         // queues and the seal lands on a later hub entry.
         void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
 
-        // The reveal: who the quiz made you — BEFORE the partner pick, so
-        // the player knows who they're choosing a partner FOR.
-        await this.revealStarter(dominantNature, matchedPokemon[0]);
+        // Who the player now is — BEFORE the partner pick, so they know who
+        // they're choosing a partner FOR.
+        await this.revealStarter(chosen);
 
-        // First quiz only (doc 13 §2): pick the Partner — the second half of
-        // the starter pair. Tent retakes skip this; the bond is already made.
+        // First quiz only (doc 13 §2): pick the Partner, never the species
+        // just chosen. Tent retakes skip this; the bond is already made.
         if (firstQuiz) {
-            await this.choosePartner(matchedPokemon[0]);
+            await this.choosePartner(chosen);
         }
 
         await this.changeScene();
     }
 
     /**
-     * Back to the step a reload interrupted: the starter the stamped result
-     * never stocked, then the reveal and the partner pick, then on as the
-     * first run goes. Nothing else in the save is touched.
+     * Back to the step a reload interrupted: the starter choice the stamped
+     * verdict never got an answer to, then the reveal and the partner pick,
+     * then on as the first run goes. Nothing else in the save is touched.
      */
     private async resumeOnboarding(owed: OnboardingOwed): Promise<void> {
         forgetQuizLength(quizResumeStorage());
         const saved = (await this.saveService.getProfile()).quizNature;
-        const nature = saved && QUIZ_STARTERS[saved] ? saved : null;
+        const nature = saved && quizStarterPair(saved) ? saved : null;
         let starter = (await this.saveService.getRoster())[0];
         if (owed === 'starter') {
-            // No verdict to stock it from: the quiz is asked again, and its
+            // No verdict to choose from: the quiz is asked again, and its
             // result picks the Partner too (`firstQuiz`).
             if (!nature) {
                 this.askLength();
                 return;
             }
-            starter = await this.saveService.completeQuiz(nature, QUIZ_STARTERS[nature][0]);
+            await this.revealNature(nature);
+            const chosen = await this.chooseStarter(nature);
+            starter = await this.saveService.completeQuiz(nature, chosen);
             void this.guildRegistry.register(starter, 'quiz', { nature });
+            await this.revealStarter(chosen);
+        } else if (nature) {
+            await this.revealNature(nature);
+            await this.revealStarter(starter.species);
         }
-        if (nature) await this.revealStarter(nature, starter.species);
         await this.choosePartner(starter.species);
         await this.changeScene();
     }
 
+    /** The quiz's verdict: the nature, before the player chooses who they are. */
+    private async revealNature(nature: string): Promise<void> {
+        await this.say(quizNatureLines((key, params) => this.trans.instant(key, params), {
+            natureLabel: this.natureLabel(nature),
+        }));
+    }
+
     /**
-     * The quiz verdict, with the starter's own portrait doing the talking,
-     * and the line that says the tent can be revisited (`quiz-reveal.ts`).
+     * Which of the nature's two Pokémon the player is (owner 2026-12-02): both
+     * side by side, then "Start as …?". Always one of the pair; anything else
+     * (a dialog closed by something other than its own Yes) is the first.
      */
-    private async revealStarter(nature: string, species: string): Promise<void> {
-        const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
-        const natureLabel = this.trans.instant(`natures.${nature}`) || nature;
-        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-            StoryTextDialogComponent,
-            {
-                data: {
-                    lines: quizRevealLines((key, params) => this.trans.instant(key, params), {
-                        natureLabel,
-                        species,
-                        dexNo,
-                    }),
-                },
-                disableClose: true,
-            },
+    private async chooseStarter(nature: string): Promise<string> {
+        const pair = quizStarterPair(nature);
+        if (!pair) throw new Error(`No starters for nature ${nature}`);
+        const ref = this.dialogService.open<StarterChoiceDialogComponent, StarterChoiceData, StarterChoiceResult>(
+            StarterChoiceDialogComponent,
+            { data: { natureLabel: this.natureLabel(nature), pair }, disableClose: true },
         );
+        const chosen = await firstValueFrom(ref.closed);
+        return chosen && isQuizStarterFor(nature, chosen) ? chosen : pair[0];
+    }
+
+    /**
+     * Who the player now is, with the starter's own portrait doing the
+     * talking, and the line that says the tent can be revisited
+     * (`quiz-reveal.ts`).
+     */
+    private async revealStarter(species: string): Promise<void> {
+        const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
+        await this.say(quizStarterLines((key, params) => this.trans.instant(key, params), { species, dexNo }));
+    }
+
+    private natureLabel(nature: string): string {
+        return this.trans.instant(`natures.${nature}`) || nature;
+    }
+
+    private async say(lines: StoryTextData['lines']): Promise<void> {
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+            data: { lines },
+            disableClose: true,
+        });
         await firstValueFrom(ref.closed);
     }
 

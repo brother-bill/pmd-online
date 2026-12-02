@@ -4562,6 +4562,7 @@
                     "ice-rtt-unavailable": "RTT de ICE no disponible (el navegador no informó de la ida y vuelta del par seleccionado).",
                     "game-ping": "Ida y vuelta del ping del juego: {{ms}} ms",
                     "game-ping-unavailable": "RTT del ping del juego no disponible (no se midió una respuesta reciente).",
+                    "queued-ping": "Ping del juego detrás del tráfico del juego en cola: {{ms}} ms",
                     "jitter": "Proxy de fluctuación (variación del ping del juego): {{ms}} ms en {{samples}} muestras",
                     "jitter-unavailable": "Proxy de fluctuación no disponible (se necesitan al menos dos muestras de ping del juego).",
                     "loss": "Proxy de pérdida (comprobaciones de consentimiento ICE): {{answered}} de {{sent}} respuestas recibidas; esto no es pérdida de paquetes.",
@@ -10398,6 +10399,16 @@
             "nature": "El test ha hablado... tu naturaleza es {{nature}}.",
             "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora.",
             "retake": "¿No te convence? Puedes repetir el test más tarde en la {{tent}} del {{place}}."
+        },
+        "choice": {
+            "title": "¿Quién eres?",
+            "prompt": "Una naturaleza {{nature}} encaja con estos dos. ¿Cuál eres tú?",
+            "candidates": "Los dos Pokémon que encajan con una naturaleza {{nature}}",
+            "types": "Tipo: {{types}}",
+            "hint": "Elige uno y luego confírmalo.",
+            "confirm": "¿Empezar como {{name}}?",
+            "yes": "¡Sí, soy yo!",
+            "back": "Elegir otra vez"
         }
     },
     "dialog_frame": {

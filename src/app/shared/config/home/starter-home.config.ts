@@ -9,9 +9,12 @@ import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
  *
  * Playtest: "from outside, the starter home should be a tent themed on the
  * player's starter." So the tier-0 campsite is not one tent but sixteen, one
- * per starter the personality quiz can hand out (`nature_to_pokemon` in the
- * quiz's `game-config.ts` — only the FIRST species of each pair is ever
- * given), and the one standing on the plot is picked by the hero's line.
+ * per species in the first column of the quiz's `nature_to_pokemon`
+ * (`game-config.ts`), which was every starter the quiz gave until the player
+ * chose between both of a nature's pair (owner 2026-12-02). The second column
+ * adds three species no line here holds (Eevee, Skitty and Vulpix): their
+ * heroes get the plain tent and house until they have art of their own. The
+ * one standing on the plot is picked by the hero's line.
  *
  * Keyed by evolution LINE, not by species, because the hero is the quiz
  * starter's roster entry and that entry evolves: a Charizard hero still

@@ -534,6 +534,16 @@ export const BALANCE = {
      */
     partyRejoinTtlMs: 30 * 60 * 1000,
     partyRejoinWindowMs: 45_000,
+    /**
+     * A window that runs out while a pairing is still PROGRESSING (an offer
+     * sent and not yet expired, an answer received, ICE checking) is not
+     * closed: it is extended by `partyRejoinExtendMs` at a time, up to
+     * `partyRejoinWindowCapMs` from its start (`PartyRejoinService`,
+     * 2026-12-02: answers that took 40 s in signaling, and a 45 s window
+     * that left each pairing just before it finished).
+     */
+    partyRejoinExtendMs: 15_000,
+    partyRejoinWindowCapMs: 90_000,
     partyWhereaboutsWaitMs: 6_000,
     partyWhereaboutsRetryMs: 1_500,
     /** Entry negotiation window for every connected member's mission manifest. */
@@ -746,6 +756,25 @@ export const BALANCE = {
      * Trystero's own 15 s (`boundIceGathering`).
      */
     partyIceGatherBackstopMs: 10_000,
+    /**
+     * Between the cap and this, a description goes only with a COMPLETE set
+     * (a srflx, a UDP relay when TURN over UDP is configured, an IPv6 srflx
+     * when the device showed IPv6); from here any routable candidate will
+     * do, as it did at the cap before (`boundIceGathering`, 2026-12-02: a
+     * home pair rode TURN over TCP with a UDP relay a moment behind).
+     */
+    partyIceGatherExtendedCapMs: 5_000,
+    /**
+     * A party link that is still RELAYED this long after it connected gets
+     * one ICE restart, sent over the link itself, to look for a direct or a
+     * UDP route (`peer-link-upkeep.ts`). The working link carries the party
+     * throughout; a restart the far side does not answer inside
+     * `partyIceRestartTimeoutMs` is rolled back, and one that ends on the
+     * same route changes nothing. The timeout covers both sides gathering
+     * to the backstop, since a restart waits for gathering to end.
+     */
+    partyIceRestartAfterMs: 20_000,
+    partyIceRestartTimeoutMs: 25_000,
     /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered

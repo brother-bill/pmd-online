@@ -1488,6 +1488,16 @@
             "nature": "The quiz has spoken... your nature is {{nature}}.",
             "species": "And so, you wake as... {{species}}! This is who you are now.",
             "retake": "Not quite you? You can retake the quiz later at the {{tent}} on the {{place}}."
+        },
+        "choice": {
+            "title": "Who are you?",
+            "prompt": "The {{nature}} nature suits these two. Which one are you?",
+            "candidates": "The two Pokémon the {{nature}} nature suits",
+            "types": "Type: {{types}}",
+            "hint": "Pick one, then confirm.",
+            "confirm": "Start as {{name}}?",
+            "yes": "Yes, that's me!",
+            "back": "Choose again"
         }
     },
     "story": {
@@ -7086,6 +7096,7 @@
                     "ice-rtt-unavailable": "ICE RTT unavailable (the browser did not report the selected-pair round trip).",
                     "game-ping": "Game ping round trip: {{ms}} ms",
                     "game-ping-unavailable": "Game ping RTT unavailable (no recent game-ping response was measured).",
+                    "queued-ping": "Game ping behind queued game traffic: {{ms}} ms",
                     "jitter": "Jitter proxy (game-ping variation): {{ms}} ms across {{samples}} samples",
                     "jitter-unavailable": "Jitter proxy unavailable (at least two game-ping samples are needed).",
                     "loss": "Loss proxy (ICE consent checks): {{answered}} of {{sent}} replies received; this is not packet loss.",

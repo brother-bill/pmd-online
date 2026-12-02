@@ -1,4 +1,5 @@
 import { boundIceGathering } from '../lib/bounded-ice-gathering';
+import { probeRoundTrip, upkeepPeerLinks } from '../lib/peer-link-upkeep';
 import { VOTE_ACTIONS } from '../lib/party-vote';
 import type { PartyVoteMessage } from '../lib/party-vote';
 import { isPresenceSlug, parseDiagTag, parsePartyVoteMessage } from '../lib/parse';
@@ -770,8 +771,16 @@ export class PartySessionService {
     private readonly pendingRtt = new Map<string, { id: number; sentAt: number }>();
     /** When we last echoed each peer — a peer cannot make us reply faster than this. */
     private readonly lastRttReply = new Map<string, number>();
-    /** Recent app-level round trips per peer, oldest first (`connectionDiagnostics`). */
+    /** Recent round trips per peer, as the player sees them (`recordRtt`), oldest first (`connectionDiagnostics`). */
     private readonly rttSamples = new Map<string, number[]>();
+    /**
+     * The last round trip through Trystero's ordered channel (`rttProbe`),
+     * per peer: what the game ping read before the probe channel, kept for
+     * the diagnostics because its gap to the probe IS the queue.
+     */
+    private readonly queuedRtt = new Map<string, number>();
+    /** When each peer's probe channel last answered (`peer-link-upkeep.ts`). */
+    private readonly probeAnsweredAt = new Map<string, number>();
     /** When the current room was opened, and by which path (`connectionDiagnostics`). */
     private joinedAt: number | null = null;
     private joinedBy: 'create' | 'join' | null = null;
@@ -1277,9 +1286,17 @@ export class PartySessionService {
         // candidates, and an answerer that checks no pair until its own
         // wait is over (`boundIceGathering`, see `trickleIce` below).
         const watched = this.eventLog.peerConnectionClass();
-        const observed = watched && boundIceGathering(watched, {
+        // Outermost, the link's own upkeep: a ping that skips the game's
+        // queue and one ICE restart for a relayed link (`upkeepPeerLinks`).
+        const bounded = watched && boundIceGathering(watched, {
             capMs: BALANCE.partyIceGatherCapMs,
+            extendedCapMs: BALANCE.partyIceGatherExtendedCapMs,
             backstopMs: BALANCE.partyIceGatherBackstopMs,
+        });
+        const observed = bounded && upkeepPeerLinks(bounded, {
+            restartAfterMs: BALANCE.partyIceRestartAfterMs,
+            restartTimeoutMs: BALANCE.partyIceRestartTimeoutMs,
+            sink: this.eventLog.linkUpkeepSink,
         });
         const testIce = this.testIceServers;
         const config: JoinRoomConfig = {
@@ -1451,15 +1468,13 @@ export class PartySessionService {
             const pending = this.pendingRtt.get(context.peerId);
             if (!pending || pending.id !== payload.id) return;
             this.pendingRtt.delete(context.peerId);
-            const metric = this._peerConnections().get(context.peerId);
-            if (!metric?.connected) return;
             const rttMs = Math.max(0, Math.round(Date.now() - pending.sentAt));
-            const samples = [...(this.rttSamples.get(context.peerId) ?? []), rttMs];
-            this.rttSamples.set(context.peerId, samples.slice(-RTT_SAMPLES_KEPT));
-            const next = new Map(this._peerConnections());
-            next.set(context.peerId, { ...metric, rttMs, measuredAt: Date.now() });
-            this._peerConnections.set(next);
-            this.eventLog.rtt('party', context.peerId, rttMs);
+            this.queuedRtt.set(context.peerId, rttMs);
+            // The probe channel is the game ping wherever it answers; this
+            // one stands in only for a link without it.
+            const probedAt = this.probeAnsweredAt.get(context.peerId);
+            if (probedAt !== undefined && Date.now() - probedAt < BALANCE.partyPingStaleMs) return;
+            this.recordRtt(context.peerId, rttMs);
         };
 
         runStart.onMessage = payload => {
@@ -1945,6 +1960,8 @@ export class PartySessionService {
         this.pendingRtt.clear();
         this.lastRttReply.clear();
         this.rttSamples.clear();
+        this.queuedRtt.clear();
+        this.probeAnsweredAt.clear();
         this.joinedAt = null;
         this.joinedBy = null;
         this._shareCode.set(null);
@@ -1991,6 +2008,8 @@ export class PartySessionService {
         this.pendingRtt.delete(peerId);
         this.lastRttReply.delete(peerId);
         this.rttSamples.delete(peerId);
+        this.queuedRtt.delete(peerId);
+        this.probeAnsweredAt.delete(peerId);
         const connections = new Map(this._peerConnections());
         const metric = connections.get(peerId);
         connections.set(peerId, {
@@ -3237,6 +3256,8 @@ export class PartySessionService {
                 peerId,
                 ...link,
                 pingRttMs: metric?.rttMs ?? null,
+                queuedPingRttMs: this.queuedRtt.get(peerId) ?? null,
+                pingPath: this.probeAnsweredAt.has(peerId) ? 'probe' : this.queuedRtt.has(peerId) ? 'channel' : null,
                 pingSpread: pingSpread(this.rttSamples.get(peerId) ?? []),
                 connectedAfterJoinMs:
                     metric?.connected && joinedAt !== null
@@ -3290,12 +3311,43 @@ export class PartySessionService {
         );
     }
 
-    /** One targeted request; the echoed id is timed locally as a full RTT. */
+    /**
+     * One targeted request; the echoed id is timed locally as a full RTT.
+     * Beside it, one probe on the link's own probe channel
+     * (`peer-link-upkeep.ts`), which no bulk send queues in front of: when
+     * it answers, it is the game ping, and the `rttProbe` echo is kept as
+     * the queued figure (ticket 5337 follow-up: a 44 ms ICE round trip read
+     * as a 385 ms ping, because the ping waited behind snapshots).
+     */
     private probePeer(peerId: string): void {
         if (!this.sendRttProbeAction) return;
         const probe = { id: ++this.rttProbeId };
         this.pendingRtt.set(peerId, { id: probe.id, sentAt: Date.now() });
         this.sendRttProbeAction(probe, peerId);
+        const room = this.room;
+        let connection: unknown;
+        try {
+            connection = room?.getPeers()[peerId];
+        } catch {
+            return;
+        }
+        void probeRoundTrip(connection, BALANCE.partyPingProbeMs).then(ms => {
+            if (ms === null || this.room !== room) return;
+            this.probeAnsweredAt.set(peerId, Date.now());
+            this.recordRtt(peerId, ms);
+        });
+    }
+
+    /** A round trip the player sees as the game ping: the probe's, or the queued one where there is no probe. */
+    private recordRtt(peerId: string, rttMs: number): void {
+        const metric = this._peerConnections().get(peerId);
+        if (!metric?.connected) return;
+        const samples = [...(this.rttSamples.get(peerId) ?? []), rttMs];
+        this.rttSamples.set(peerId, samples.slice(-RTT_SAMPLES_KEPT));
+        const next = new Map(this._peerConnections());
+        next.set(peerId, { ...metric, rttMs, measuredAt: Date.now() });
+        this._peerConnections.set(next);
+        this.eventLog.rtt('party', peerId, rttMs);
     }
 
     /**
