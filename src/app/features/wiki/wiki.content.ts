@@ -1033,16 +1033,14 @@ export const EXPERIENCE_STEPS = {
 
 // ─── Playing together ───
 
-/** Who hears and sees what in Zosma. */
+/** Who sees what in Zosma. */
 export const ZOSMA_TABLE: WikiTable = {
-    caption: 'Zosma: who sees and hears what',
+    caption: 'Zosma: who sees what',
     headings: ['What', 'Who'],
     rows: [
         ['Players in one world', `Up to ${WORLD_CAPACITY_DEFAULT}`],
         ['Your Pokémon, outfit and rank', 'Everyone, under a made-up name'],
         ['Your team name', 'Only your party'],
-        ['Quick Chat and emotes', 'Everyone in the same place'],
-        ['Team Talk, the free typing', 'It stays in your party'],
     ],
 };
 
@@ -1635,6 +1633,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'Your own Reviver Seed cannot help once you are down. Carry seeds for your friends.' },
             { title: 'Zosma, the public town', paragraphs: [
                 'Sign in, open Play Together and press Join. The square, the districts, the Stadium and the café fill with other players. Leave takes you out without touching your party.',
+                'Quick Chat and emotes reach everyone in the same place. Team Talk, the free typing, stays in your party.',
                 'Dungeons, spars, trades and home visits still happen in your party.',
             ], table: ZOSMA_TABLE,
             figure: { kind: 'capture', media: 'square-players',
