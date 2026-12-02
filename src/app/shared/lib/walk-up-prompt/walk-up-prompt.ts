@@ -125,25 +125,88 @@ const PROMPT_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
     stroke: '#20242c',
     strokeThickness: 4,
 };
-const MARKER_TEXT = '!';
 /** World px between the head and what hangs over it. */
 const HEAD_GAP_PX = 2;
 /** Fallback head height when a spot gives none (a dungeon sprite's). */
 const DEFAULT_HEAD_PX = 20;
 
+/**
+ * Makes a world label a control (the walk-up rule's "a prompt you can
+ * click"): a click or a tap on it does `onUse`, what the key does. The
+ * press is stopped there, so it does not also reach the scene's own
+ * click-to-walk underneath and send the leader somewhere else. Any map's
+ * own prompt goes through this (`DistrictScene`, `PlotScene`), not a copy.
+ */
+export function makeWalkUpPromptClickable<T extends Pick<WalkUpLabel, 'setInteractive' | 'on'>>(label: T, onUse: () => void): T {
+    label.setInteractive({ useHandCursor: true });
+    label.on('pointerdown', (_pointer: unknown, _x: number, _y: number, event?: { stopPropagation(): void }) => {
+        event?.stopPropagation();
+        onUse();
+    });
+    return label;
+}
+
+/**
+ * The walk-up rule's markers on their own: a gold `!` over each spot it is
+ * handed, bobbing unless reduced motion. `WalkUpPrompt` draws its markers
+ * with one; a map with a prompt of its own (`DistrictScene`) uses one beside
+ * it for what is waiting to be talked to.
+ */
+export class WalkUpMarkers {
+    private readonly labels: WalkUpLabel[] = [];
+    private bob = 0;
+
+    constructor(
+        private readonly make: () => WalkUpLabel,
+        private readonly reducedMotion: () => boolean,
+    ) {}
+
+    /** How many are showing. */
+    get shown(): number {
+        return this.labels.filter(label => label.visible).length;
+    }
+
+    /** Once a frame: one marker over each spot, and every other one hidden. */
+    draw(spots: readonly WalkUpSpot[]): void {
+        // A slow bob, the same for every marker, so a marker reads as
+        // "something here" rather than as a fixed label.
+        this.bob = (this.bob + 1) % 60;
+        const lift = this.reducedMotion() ? 0 : Math.round(Math.sin((this.bob / 60) * Math.PI * 2) * 1.5);
+        spots.forEach((spot, index) => {
+            const marker = (this.labels[index] ??= this.make());
+            marker.setPosition(spot.x, spot.y - (spot.headPx ?? DEFAULT_HEAD_PX) - HEAD_GAP_PX - lift).setVisible(true);
+        });
+        for (let index = spots.length; index < this.labels.length; index++) this.labels[index].setVisible(false);
+    }
+
+    destroy(): void {
+        for (const label of this.labels) label.destroy();
+        this.labels.length = 0;
+    }
+}
+
+/** A marker label: the `!`, bold, over a head (origin bottom center). */
+export function makeWalkUpMarkerLabel(label: WalkUpLabel, depth: number): WalkUpLabel {
+    return label.setOrigin(0.5, 1).setDepth(depth).setVisible(false);
+}
+
+/** The marker's text and style, for a map that makes its own label. */
+export const WALK_UP_MARKER = { text: '!', style: { color: '#ffd54f', stroke: '#20242c', strokeThickness: 4, fontStyle: 'bold' } } as const;
+
 /** The Phaser half: one clickable prompt and a pool of markers. */
 export class WalkUpPrompt {
     private prompt: WalkUpLabel | null = null;
-    private readonly markers: WalkUpLabel[] = [];
+    private readonly markers: WalkUpMarkers;
     private current: WalkUpSpot | null = null;
     private announced: string | null = null;
-    private bob = 0;
     private destroyed = false;
 
     constructor(
         private readonly scene: Phaser.Scene,
         private readonly options: WalkUpPromptOptions,
-    ) {}
+    ) {
+        this.markers = new WalkUpMarkers(() => this.makeMarker(), () => !!this.options.reducedMotion);
+    }
 
     /** The spot the prompt names right now, or null. */
     get prompted(): WalkUpSpot | null {
@@ -152,7 +215,7 @@ export class WalkUpPrompt {
 
     /** How many markers are showing (specs, the test API). */
     get markersShown(): number {
-        return this.markers.filter(marker => marker.visible).length;
+        return this.markers.shown;
     }
 
     /** The prompt's words as drawn, or null while it is hidden. */
@@ -166,7 +229,7 @@ export class WalkUpPrompt {
         const frame = walkUpFrame(leader, spots, reach, hidden);
         this.current = frame.prompt;
         this.drawPrompt(frame.prompt);
-        this.drawMarkers(frame.markers);
+        this.markers.draw(frame.markers);
         if (frame.prompt?.key !== this.announced) {
             this.announced = frame.prompt?.key ?? null;
             if (frame.prompt) this.options.announce?.(frame.prompt);
@@ -187,8 +250,7 @@ export class WalkUpPrompt {
         this.current = null;
         this.prompt?.destroy();
         this.prompt = null;
-        for (const marker of this.markers) marker.destroy();
-        this.markers.length = 0;
+        this.markers.destroy();
     }
 
     private drawPrompt(spot: WalkUpSpot | null): void {
@@ -202,39 +264,20 @@ export class WalkUpPrompt {
         prompt.setPosition(spot.x, spot.y - (spot.headPx ?? DEFAULT_HEAD_PX) - HEAD_GAP_PX).setVisible(true);
     }
 
-    private drawMarkers(spots: readonly WalkUpSpot[]): void {
-        // A slow bob (unless reduced motion), the same for every marker, so
-        // a marker reads as "something here" rather than as a fixed label.
-        this.bob = (this.bob + 1) % 60;
-        const lift = this.options.reducedMotion ? 0 : Math.round(Math.sin((this.bob / 60) * Math.PI * 2) * 1.5);
-        spots.forEach((spot, index) => {
-            const marker = (this.markers[index] ??= this.makeMarker());
-            marker.setPosition(spot.x, spot.y - (spot.headPx ?? DEFAULT_HEAD_PX) - HEAD_GAP_PX - lift).setVisible(true);
-        });
-        for (let index = spots.length; index < this.markers.length; index++) this.markers[index].setVisible(false);
-    }
-
     private makePrompt(): WalkUpLabel {
         const label = this.label('', this.options.promptSizePx ?? 8, PROMPT_STYLE)
             .setOrigin(0.5, 1)
             .setDepth(this.options.depth ?? 60)
             .setVisible(false);
         // The prompt IS a control: a click or a tap does what the key does.
-        // Stopped here, so the press does not also reach the scene's own
-        // click-to-walk underneath it and send the leader somewhere else.
-        label.setInteractive({ useHandCursor: true });
-        label.on('pointerdown', (_pointer: unknown, _x: number, _y: number, event?: { stopPropagation(): void }) => {
-            event?.stopPropagation();
-            this.use();
-        });
-        return label;
+        return makeWalkUpPromptClickable(label, () => this.use());
     }
 
     private makeMarker(): WalkUpLabel {
-        return this.label(MARKER_TEXT, this.options.markerSizePx ?? 10, { ...PROMPT_STYLE, fontStyle: 'bold' })
-            .setOrigin(0.5, 1)
-            .setDepth(this.options.depth ?? 60)
-            .setVisible(false);
+        return makeWalkUpMarkerLabel(
+            this.label(WALK_UP_MARKER.text, this.options.markerSizePx ?? 10, { ...WALK_UP_MARKER.style }),
+            this.options.depth ?? 60,
+        );
     }
 
     private label(text: string, size: number, style: Phaser.Types.GameObjects.Text.TextStyle): WalkUpLabel {

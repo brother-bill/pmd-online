@@ -282,7 +282,7 @@ import {
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
 import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beach-intro/intro-owed';
-import { guildTourHandOffData } from '../district/guild-tour-handoff';
+import { GUILD_TOUR_BEAT, guildTourHandOffData } from '../district/guild-tour-handoff';
 import {
     askGuildTour,
     playDeskNews,
@@ -778,6 +778,7 @@ export class HubWorldScene extends DistrictScene {
         this.townsfolkExpected = [];
         this.river = undefined;
         this.squareStaging = undefined;
+        this.guildWaiting = false;
         this.lampLights?.destroy();
         this.lampLights = undefined;
         this.ambientAnims?.destroy();
@@ -894,6 +895,7 @@ export class HubWorldScene extends DistrictScene {
         // feature remembered mid-visit re-renders on the next entry.
         this.remembered = await this.featureGates.refresh();
         if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+        void this.refreshGuildWaiting().catch(this.crashReports.reportRejection('hub/guild-waiting'));
 
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
@@ -1674,6 +1676,30 @@ export class HubWorldScene extends DistrictScene {
     protected override onUiClosed(): void {
         super.onUiClosed();
         void this.refreshTownsfolkLines();
+        void this.refreshGuildWaiting().catch(this.crashReports.reportRejection('hub/guild-waiting'));
+    }
+
+    /**
+     * The induction (A1-4) waits at the desk: the team has seen Team Alakazam
+     * walk through (A1-3) and has not yet been inducted. The one scene in town
+     * that every later feature hangs off, and it only starts when the player
+     * talks to Ampharos, so his desk wears the walk-up `!` until then (owner
+     * 2026-12-02, the walk-up rule; `DistrictScene.promptMarkerKeys`).
+     */
+    private guildWaiting = false;
+
+    private async refreshGuildWaiting(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const [sighted, inducted] = await Promise.all([
+            this.storyState.hasBeat('act1.alakazam-sighting'),
+            this.storyState.hasBeat(GUILD_TOUR_BEAT),
+        ]);
+        if (visitId !== this.hubVisitId) return;
+        this.guildWaiting = sighted && !inducted;
+    }
+
+    protected override promptMarkerKeys(): readonly string[] {
+        return this.guildWaiting ? [GUILD_DESK_STATION] : [];
     }
 
     /**
@@ -3286,6 +3312,7 @@ export class HubWorldScene extends DistrictScene {
                         await this.playTeamAlakazam(script);
                         await this.save.setStoryFlag('team-alakazam-intro');
                         await this.recordStoryBeat(due, beat);
+                        await this.refreshGuildWaiting();
                         return beat;
                     case 'act1.vignette-bell':
                         await this.playVignetteBell(script);

@@ -1050,9 +1050,9 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         touch: 'story.settings.controls.ref.attack.touch',
     },
     // Talk / Interact (owner 2026-12-02: a player opened Options looking
-    // for how to talk to Smeargle and found nothing). E and Ⓧ in a town,
-    // E or Ⓐ facing them on a floor, and the walk-up prompt itself is a
-    // control on every device.
+    // for how to talk to Smeargle and found nothing). E, Space or Ⓧ in a
+    // town, E, Space or Ⓐ on a floor while the prompt names somebody, and
+    // the walk-up prompt itself is a control on every map and device.
     {
         label: 'story.settings.controls.ref.talk.label',
         keyboard: 'story.settings.controls.ref.talk.keyboard',

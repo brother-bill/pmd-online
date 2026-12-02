@@ -154,6 +154,7 @@ import {
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
+import { makeWalkUpMarkerLabel, makeWalkUpPromptClickable, WALK_UP_MARKER, WalkUpMarkers, type WalkUpSpot } from '../../../../shared/lib/walk-up-prompt/walk-up-prompt';
 import { cropToView, mountLetterboxBackdrop, outdoorFitZoom, paintingViewRect } from '../../../../core/scenes/district-kit/district-letterbox';
 import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
@@ -1006,6 +1007,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 .setOrigin(0.5, 1)
                 .setDepth(this.promptDepth)
                 .setVisible(false);
+            // The prompt is a control too (owner 2026-12-02, the walk-up
+            // rule): a click or a tap on its words does what its key does.
+            makeWalkUpPromptClickable(this.interactPrompt, () => this.pressPrompt());
+            this.mountPromptMarkers();
             this.attachExitOverlaps();
             this.mountExitMarkers(alive);
 
@@ -1885,6 +1890,63 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return;
         if (this.player?.isMoving) return;
         this.openOwnCard('key');
+    }
+
+    /**
+     * A click or a tap on the prompt's words: what its key does. A map
+     * whose key does more than the base walk-up (the plot's `interact`)
+     * says so here.
+     */
+    protected pressPrompt(): void {
+        if (!this.interactPrompt?.visible || !this.nearestTarget) return;
+        this.useWalkUp(this.nearestTarget);
+    }
+
+    // ─── the walk-up markers (owner 2026-12-02, `walk-up-prompt.ts`) ───
+
+    /** The `!` over whatever this map has waiting to be talked to (`promptMarkerKeys`). */
+    private promptMarkers?: WalkUpMarkers;
+
+    /**
+     * The walk-up keys with something waiting: a story scene that only
+     * starts when the player talks to them. Each gets a gold `!` over it, on
+     * screen from as far as the camera shows it, so the player can find who
+     * to talk to before they are in reach. None by default.
+     */
+    protected promptMarkerKeys(): readonly string[] {
+        return [];
+    }
+
+    private mountPromptMarkers(): void {
+        this.promptMarkers?.destroy();
+        const markers = new WalkUpMarkers(
+            () => makeWalkUpMarkerLabel(
+                makeWorldTextReadable(this.addDistrictText(0, 0, WALK_UP_MARKER.text, 14, { ...WALK_UP_MARKER.style })),
+                this.promptDepth,
+            ),
+            () => this.effectiveReducedMotion(),
+        );
+        this.promptMarkers = markers;
+        this.onFrame('postupdate', () => {
+            if (this.promptMarkers !== markers) return;
+            markers.draw(this.promptMarkerSpots());
+        });
+        // Its labels are this visit's display list, which the shutdown
+        // sweeps; the next visit's create builds a new set.
+    }
+
+    /** Where the markers stand this frame: over each waiting body's head, never while a scene or a card owns the screen. */
+    private promptMarkerSpots(): WalkUpSpot[] {
+        if (this.cutsceneActive || this.playerCard.isOpen() || this.isUiCaptured()) return [];
+        const spots: WalkUpSpot[] = [];
+        for (const key of this.promptMarkerKeys()) {
+            // The prompt stands where its marker would.
+            if (key === this.nearestTarget && this.interactPrompt?.visible) continue;
+            const sprite = (this.stationNpcs.get(key) ?? this.interactables.bodyOf(key))?.sprite;
+            if (!sprite?.visible) continue;
+            spots.push({ key, x: sprite.x, y: sprite.y, label: '', headPx: sprite.displayHeight * sprite.originY });
+        }
+        return spots;
     }
 
     /**

@@ -1007,6 +1007,7 @@ describe('Settings opens on the account', () => {
         expect(rows()).toEqual([
             ['Move', 'Arrow keys / WASD'],
             ['Attack', 'Space'],
+            ['Talk / Interact', 'E or Space, or click the prompt'],
             ['Quick moves', 'Hold Q → direction'],
             ['Menu / Items', 'Esc'],
             ['Aim / target', 'Hold Z / C / R'],
@@ -1018,6 +1019,7 @@ describe('Settings opens on the account', () => {
         expect(rows().map(([, binding]) => binding)).toEqual([
             'Left stick / d-pad',
             'Ⓐ',
+            'Ⓧ in town · Ⓐ in a dungeon',
             'Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ',
             'START / Ⓧ',
             'Ⓨ',

@@ -348,7 +348,7 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { deltaToDir } from '../../../shared/lib/grid/grid-util';
+import { deltaToDir, dirToDelta } from '../../../shared/lib/grid/grid-util';
 import { dungeonTalkReach, facedTarget, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
@@ -6202,7 +6202,6 @@ export class DungeonScene extends BaseScene {
             .filter(e => canTarget(playerPos, e.position, deps));
     }
 
-    /** What the click walk asks of the floor (`DungeonPointerWalk`). */
     // ─── the walk-up prompt (owner 2026-12-02, `dungeon-talk-prompt.ts`) ───
 
     /**
@@ -6210,7 +6209,7 @@ export class DungeonScene extends BaseScene {
      * keeper, the clickable `[E] Talk to …` near one, and the Talk key. The
      * key is heard through Phaser's keyboard, which hands it over on the
      * next game step, so a walk it starts is not the one the click walk's
-     * own "any key stops a walk" listener just cancelled.
+     * own "any key stops a walk" listener just canceled.
      */
     private installTalkPrompt(reducedMotion: boolean): void {
         this.talkPrompt?.destroy();
@@ -6268,26 +6267,42 @@ export class DungeonScene extends BaseScene {
     /** Talk (the key, or a press on the prompt): from beside them, talk; from farther, walk the last step. */
     private talkToTarget(key: string): void {
         const target = this.talkTargets().find(entry => entry.key === key);
-        const pos = this.player?.currentGridPosition;
-        if (!target || !pos || this.isDungeonInputCaptured()) return;
+        const player = this.player;
+        const pos = player?.currentGridPosition;
+        if (!target || !player || !pos || this.isDungeonInputCaptured()) return;
         if (talkMove(pos, target.at) === 'walk') {
             this.pointerWalk?.walkBeside(target.at);
             return;
         }
-        this.player.faceToward(deltaToDir(target.at.x - pos.x, target.at.y - pos.y));
+        player.faceToward(deltaToDir(target.at.x - pos.x, target.at.y - pos.y));
         void this.turnEngine?.talkTo(target.at).catch(this.crashReports.reportRejection('dungeon/talk'));
     }
 
-    /** `DungeonPlayer.talkInstead`: an attack press facing a client or a keeper talks to them. */
+    /**
+     * `DungeonPlayer.talkInstead`: an attack press (Ⓐ, Space, the touch
+     * deck's A) facing a client or a keeper talks to them, and so does one
+     * at nobody while the prompt names somebody, which is what the prompt's
+     * `[Ⓐ]` promises from two tiles away. A body on the faced tile (a foe,
+     * a teammate) still takes the swing.
+     */
     private talkFacing(facing: Direction8): boolean {
         const pos = this.player?.currentGridPosition;
         if (!pos || !this.turnEngine) return false;
         const target = facedTarget(pos, facing, this.talkTargets());
-        if (!target) return false;
-        void this.turnEngine.talkTo(target.at).catch(this.crashReports.reportRejection('dungeon/talk'));
+        if (target) {
+            void this.turnEngine.talkTo(target.at).catch(this.crashReports.reportRejection('dungeon/talk'));
+            return true;
+        }
+        const prompted = this.talkPrompt?.prompted;
+        if (!prompted) return false;
+        const delta = dirToDelta(facing);
+        const body = this.entityGrid?.getAt({ x: pos.x + delta.x, y: pos.y + delta.y });
+        if (body && body !== this.playerAdapter) return false;
+        this.talkToTarget(prompted.key);
         return true;
     }
 
+    /** What the click walk asks of the floor (`DungeonPointerWalk`). */
     private pointerWalkHost(): PointerWalkHost {
         let explored: { tiles: readonly string[]; keys: Set<string> } | null = null;
         const tile = (x: number, y: number) => this.dungeonState?.getTileStateAt(x, y);
@@ -6577,6 +6592,7 @@ export class DungeonScene extends BaseScene {
         this.tutorialMemoryRoom = new TutorialMemoryRoom({
             scene: this, stage: this.cutsceneStage, script, child: tutorialCast().child,
             revealCue: () => this.playGraypatchReveal(),
+            takeMark: at => this.walkLeaderToMark(at),
             say: async lines => {
                 if (!live()) return;
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
@@ -6619,6 +6635,37 @@ export class DungeonScene extends BaseScene {
     private pollTutorialMoments(): void {
         void this.pollTutorialMemoryRoom().catch(this.crashReports.reportRejection('dungeon/tutorial-memory'));
         void this.pollTutorialCoach().catch(this.crashReports.reportRejection('dungeon/tutorial-coach'));
+    }
+
+    /**
+     * The memory room's scripted walk: the leader to `at` (one tile from the
+     * child) before the first line, the boss floors' cinematic walk and the
+     * same grid resync after it. Only a straight walk across the open room,
+     * onto a free tile, from three tiles or nearer; otherwise (a reload left
+     * the leader elsewhere, the partner stands there) the leader stays put.
+     * Reduce motion stands it there at once.
+     */
+    private async walkLeaderToMark(at: GridPosition): Promise<GridPosition> {
+        const player = this.player;
+        const room = this.tutorialMemoryLayout;
+        if (!player || !room) return at;
+        const from = { ...player.currentGridPosition };
+        const far = Math.max(Math.abs(at.x - from.x), Math.abs(at.y - from.y));
+        const straight = from.x === at.x || from.y === at.y || Math.abs(at.x - from.x) === Math.abs(at.y - from.y);
+        if (far === 0 || far > 3 || !straight) return from;
+        const taken = this.entityGrid?.getAt(at);
+        const tile = this.dungeonRenderer?.getDataManager().getTileAt(at.x, at.y);
+        if (!tile || tile.type === 0 || (taken && taken !== this.playerAdapter)) return from;
+        try {
+            if (prefersReducedMotion()) {
+                player.cinematicStandAt(at.x, at.y, deltaToDir(Math.sign(at.x - from.x), Math.sign(at.y - from.y)));
+            } else {
+                await player.cinematicWalkTo(at.x, at.y);
+            }
+        } finally {
+            this.resyncPlayerGrid(from);
+        }
+        return { ...player.currentGridPosition };
     }
 
     private async pollTutorialMemoryRoom(): Promise<void> {

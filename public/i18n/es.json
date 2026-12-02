@@ -4740,8 +4740,8 @@
                 "ref": {
                     "talk": {
                         "label": "Hablar / Interactuar",
-                        "keyboard": "E, o haz clic en el aviso",
-                        "gamepad": "Ⓧ en el pueblo · Ⓐ mirando hacia ellos en una mazmorra",
+                        "keyboard": "E o Espacio, o haz clic en el aviso",
+                        "gamepad": "Ⓧ en el pueblo · Ⓐ en una mazmorra",
                         "touch": "Toca el aviso"
                     }
                 },

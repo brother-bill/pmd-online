@@ -7423,8 +7423,8 @@
                     },
                     "talk": {
                         "label": "Talk / Interact",
-                        "keyboard": "E, or click the prompt",
-                        "gamepad": "Ⓧ in town · Ⓐ facing them in a dungeon",
+                        "keyboard": "E or Space, or click the prompt",
+                        "gamepad": "Ⓧ in town · Ⓐ in a dungeon",
                         "touch": "Tap the prompt"
                     }
                 },

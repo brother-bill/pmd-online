@@ -339,6 +339,9 @@ describe('square local-day integration', () => {
             applyPartyPostKeeper: () => Promise.resolve(false),
             createStations: () => new Promise<void>(resolve => { finishStations = resolve; }),
             registerLightAnchor,
+            // The guild desk's walk-up `!` (owner 2026-12-02), read beside the gates.
+            refreshGuildWaiting: () => Promise.resolve(),
+            crashReports: { reportRejection: () => () => undefined },
         };
         const pending = call(scene, 'onDistrictCreate');
         // Wait until the stations are actually loading (the post keeper is read first).

@@ -21,6 +21,7 @@ function setup() {
         sprite: {}, shadow: {}, walkSpeed: 72,
         driver: { playWalk: vi.fn() },
         faceToward: vi.fn(),
+        walkTo: vi.fn(async () => { /* the step back onto its tile */ }),
     };
     const circuit = { destroy: vi.fn() };
     const chain = vi.fn((_config: unknown) => circuit);
@@ -80,6 +81,7 @@ describe('TutorialMemoryRoom', () => {
         const found = room.update(floor.spawn);
         await Promise.resolve();
         await room.update(floor.approachAt);
+        await vi.waitFor(() => expect(say).toHaveBeenCalled());
         expect(circuit.destroy).toHaveBeenCalledOnce();
         expect(actor.faceToward).toHaveBeenCalledWith({
             x: tileToWorld(floor.spawn.x), y: tileToWorld(floor.spawn.y),
@@ -99,6 +101,32 @@ describe('TutorialMemoryRoom', () => {
         await found;
         await room.update(floor.spawn);
         await room.update(floor.approachAt);
+        expect(say).toHaveBeenCalledOnce();
+        expect(onFound).toHaveBeenCalledOnce();
+        room.destroy();
+    });
+
+    it('walks the leader to its mark and the child back to its tile before the first line', async () => {
+        const { room, floor, deps, actor, say } = setup();
+        const order: string[] = [];
+        deps.takeMark = vi.fn(async at => { order.push('mark'); return at; });
+        say.mockImplementation(async () => { order.push('say'); });
+        await room.start();
+        await room.update(floor.spawn);
+        expect(deps.takeMark).toHaveBeenCalledExactlyOnceWith(floor.approachAt);
+        expect(actor.walkTo).toHaveBeenCalledWith({ x: tileToWorld(floor.childAt.x), y: tileToWorld(floor.childAt.y) });
+        expect(order).toEqual(['mark', 'say']);
+        // The child faces where the leader ended up, one tile away
+        expect(actor.faceToward).toHaveBeenCalledWith({ x: tileToWorld(floor.approachAt.x), y: tileToWorld(floor.approachAt.y) });
+        room.destroy();
+    });
+
+    it('still starts the scene from where the leader stands when the walk fails', async () => {
+        const { room, floor, deps, actor, say, onFound } = setup();
+        deps.takeMark = vi.fn(async () => { throw new Error('no walk'); });
+        await room.start();
+        await room.update(floor.spawn);
+        expect(actor.faceToward).toHaveBeenCalledWith({ x: tileToWorld(floor.spawn.x), y: tileToWorld(floor.spawn.y) });
         expect(say).toHaveBeenCalledOnce();
         expect(onFound).toHaveBeenCalledOnce();
         room.destroy();
