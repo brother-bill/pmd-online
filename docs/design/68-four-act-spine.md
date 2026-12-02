@@ -2357,8 +2357,17 @@ study (2026-11-03): no migration needed.** **Open to everyone since
 2026-12-02** (owner: "anyone can use both save slots without having to beat
 the story"): there is no unlock and no developer override left, and
 Settings → Save slots also has Reset this save, which erases the slot in
-use on this device for a player who is not signed in
-(`SaveSlotsService.resetActive`).
+use (`SaveSlotsService.resetActive`). For a guest it is this device's copy.
+For a signed-in player (owner 2026-12-02: "signed in users should be able
+to reset") it is the slot on their account first, through api-time's
+`POST /pmd/save/reset` (ticket 5290), and the device's copy only once the
+server has answered that it did. The other slot is untouched in both
+places. Each slot keeps its own revision base on the device
+(`pmd.sync.revision`, slot-scoped), and the server answers with the slot's
+`slotRevision`, so another device or tab still holding the old save is
+refused when it pushes it and starts the slot over instead. An api-time
+from before the route (404 or 405) leaves the button refused with the
+Discord line, as it was before.
 
 - **On the device**, a slot is its own IndexedDB database
   (`pmd_online_db`, `pmd_online_db_slot2`), picked at boot; switching slots

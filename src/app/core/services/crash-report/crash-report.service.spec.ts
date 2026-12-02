@@ -379,6 +379,26 @@ describe('CrashReportService (pmd-online)', () => {
         expect(exception).toHaveBeenCalledOnce();
     });
 
+    it('a pending play() overtaken by a source change is not a fault: nothing sent, a console note (PMD-ONLINE-1Q)', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const exception = vi.spyOn(reports, 'captureException');
+        const abort = (message: string) => new DOMException(message, 'AbortError');
+
+        // Firefox's wording (the launch-day issue), then Chrome's.
+        reports.captureUnhandled(abort("The fetching process for the media resource was aborted by the user agent at the user's request."));
+        reports.reportRejection('title/loop')(abort('The play() request was interrupted by a new load request. https://goo.gl/LdLk22'));
+
+        expect(exception).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledTimes(2);
+
+        // An AbortError that is not media (an IndexedDB transaction) is still sent.
+        reports.captureUnhandled(abort('The transaction was aborted, so the request cannot be fulfilled.'));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
     it('a lazy chunk that failed to load is still sent, and asks whether this tab is an old build (PMD-ONLINE-7)', () => {
         const reports = withLoader(deferredLoader().load);
         const exception = vi.spyOn(reports, 'captureException');

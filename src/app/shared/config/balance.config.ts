@@ -7037,6 +7037,12 @@ export const SAVE_SYNC = {
     pushTimeoutMs: 60_000,
     /** `POST /pmd/unlocks`: one batch of the audit ledger. Nothing awaits it. */
     unlocksTimeoutMs: 20_000,
+    /**
+     * `POST /pmd/save/reset`: Settings → Reset this save for a signed-in
+     * player, who waits on it with the button pressed. Past this nothing is
+     * erased on the device, and the player is told the server did not answer.
+     */
+    resetTimeoutMs: 20_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

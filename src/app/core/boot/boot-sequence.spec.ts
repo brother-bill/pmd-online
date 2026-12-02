@@ -5,6 +5,7 @@ import {
     OneShot,
     bootDestination,
     isAutoplayBlocked,
+    isMediaPlayInterrupted,
     isMediaStartRefusal,
     settleWithin,
     shouldShowTitle,
@@ -280,6 +281,24 @@ describe('isMediaStartRefusal (PMD-ONLINE-10)', () => {
         expect(isMediaStartRefusal({ name: 'NotAllowedError' })).toBe(false);
         expect(isMediaStartRefusal(null)).toBe(false);
         expect(isMediaStartRefusal(undefined)).toBe(false);
+    });
+});
+
+describe('isMediaPlayInterrupted (PMD-ONLINE-1Q)', () => {
+    const named = (name: string, message: string) => new DOMException(message, name);
+
+    it("recognizes Firefox's and Chrome's words for a play() whose source was taken away", () => {
+        expect(isMediaPlayInterrupted(named('AbortError', "The fetching process for the media resource was aborted by the user agent at the user's request."))).toBe(true);
+        expect(isMediaPlayInterrupted(named('AbortError', 'The play() request was interrupted by a new load request. https://goo.gl/LdLk22'))).toBe(true);
+        expect(isMediaPlayInterrupted(named('AbortError', 'The play() request was interrupted by a call to pause().'))).toBe(true);
+    });
+
+    it('leaves every other AbortError, and every other error, to be reported', () => {
+        expect(isMediaPlayInterrupted(named('AbortError', 'The transaction was aborted, so the request cannot be fulfilled.'))).toBe(false);
+        expect(isMediaPlayInterrupted(named('AbortError', 'The user aborted a request.'))).toBe(false);
+        expect(isMediaPlayInterrupted(named('NotSupportedError', 'The play() request was interrupted by a new load request.'))).toBe(false);
+        expect(isMediaPlayInterrupted({ name: 'AbortError' })).toBe(false);
+        expect(isMediaPlayInterrupted(null)).toBe(false);
     });
 });
 

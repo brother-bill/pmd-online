@@ -17,6 +17,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { DEFAULT_TEAM_NAME } from '../../../../../shared/lib/team/team-name';
 import {
     SaveSlotsService,
+    type SaveResetOutcome,
     type SaveSlotSwitchBlock,
 } from '../../../services/save-slots.service';
 import { openResetSaveDialog } from '../reset-save-dialog/reset-save-dialog.component';
@@ -30,18 +31,33 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
     resetting: 'saveSlots.block.resetting',
 };
 
-/** Why a reset is refused when a switch is not: the save is backed up to an account. */
+/**
+ * Why a reset is refused when a switch is not: the save is backed up to an
+ * account, and api-time has no reset route yet (it answered 404 or 405).
+ */
 const SIGNED_IN_KEY = 'saveSlots.reset.signedIn';
+
+/** What a reset that changed nothing says, by how it ended. */
+const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
+    refused: 'saveSlots.reset.notice.failed',
+    failed: 'saveSlots.reset.notice.failed',
+    // The Discord line itself is shown under the button from now on (`resetBlock`).
+    unavailable: 'saveSlots.reset.notice.unavailable',
+    superseded: 'saveSlots.reset.notice.superseded',
+};
 
 /**
  * Settings → Save slots (owner 2026-11-03): the two saves, which one is in
  * use, and the way to the other, open to every player from the first boot
  * (owner 2026-12-02). Under them, Reset this save (owner 2026-12-02): erase
- * the slot in use on this device and start over at the personality quiz,
- * asked first by `ResetSaveDialogComponent` (the slot and team named, the
- * team's name typed). It is refused, said in words under it, wherever a
- * switch is, and for a signed-in player, whose save is backed up to their
- * account (`SaveSlotResetBlock`): they are pointed to Discord instead.
+ * the slot in use and start over at the personality quiz, asked first by
+ * `ResetSaveDialogComponent` (the slot and team named, the team's name
+ * typed). For a signed-in player it erases the slot on their account too
+ * (`SaveSlotsService.resetActive`), and the row and the confirm say so. It
+ * is refused, said in words under it, wherever a switch is, and for a
+ * signed-in player whose api-time has no reset route yet
+ * (`SaveSlotResetBlock`): they are pointed to Discord instead. A reset that
+ * failed says why here, and nothing was erased.
  *
  * A row per slot in a list named by the heading, each with its state in
  * words; the one action per row is a real `libGameBtn`, and the switch is
@@ -87,7 +103,9 @@ const SIGNED_IN_KEY = 'saveSlots.reset.signedIn';
         <div class="account-row reset-row" data-testid="save-slot-reset">
             <span class="account-status" id="save-reset-status">
                 <strong>{{ t('saveSlots.reset.title') }}</strong>
-                <span class="slot-detail">{{ t('saveSlots.reset.detail', { slot: slots.active }) }}</span>
+                <span class="slot-detail">{{
+                    t(slots.resetsAccountCopy() ? 'saveSlots.reset.detailAccount' : 'saveSlots.reset.detail', { slot: slots.active })
+                }}</span>
             </span>
             <button
                 type="button"
@@ -237,13 +255,18 @@ export class SaveSlotsSectionComponent {
             teamName,
             rosterCount,
             accountBackup: this.slots.hasAccountBackup(),
+            account: this.slots.resetsAccountCopy(),
         });
         // A no (Cancel, Escape, the X) changes nothing; the dialog hands
         // focus back to this button as it closes.
         if ((await firstValueFrom(ref.closed)) !== true) return;
         this.notice.set(this.t('saveSlots.reset.notice.erasing', { slot: active }));
-        if (await this.slots.resetActive()) return;
-        this.notice.set(this.t('saveSlots.reset.notice.failed'));
+        const outcome = await this.slots.resetActive();
+        if (outcome === 'reset') return;
+        // A signed-in player's reset that changed nothing: no answer from the
+        // server reads differently from a guest's that could not be done.
+        const key = outcome === 'failed' && this.slots.resetsAccountCopy() ? 'saveSlots.reset.notice.serverFailed' : RESET_FAILED_KEYS[outcome];
+        this.notice.set(this.t(key, { slot: active }));
         this.focusReset();
     }
 
