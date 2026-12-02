@@ -1404,6 +1404,14 @@ export const BALANCE = {
          */
         gatePromptDelayMs: 350,
         /**
+         * How long each of the boot gate's `play()` attempts (the film, or
+         * the title loop) gets to start before the gate goes on without it
+         * (iPhone audit F6). A stalled stream can leave `play()` pending for
+         * good; both files are already warmed by then (`canplay`, or
+         * `bgmReadyCapMs`), so a start that misses this is not coming.
+         */
+        playStartCapMs: 5000,
+        /**
          * The front door's prompt (`front-door-prompt.ts`): one slow pulse,
          * steady at full alpha under reduced motion. It used to blink down
          * to 0.25 every 800ms, which over the boot's night blue is 2.2:1
@@ -6434,6 +6442,12 @@ export const BALANCE = {
         audioPrepareTimeoutMs: 8_000,
         /** Bound on an element reporting metadata before a seek is attempted. */
         audioMetadataTimeoutMs: 8_000,
+        /**
+         * Bound on the `play()` after that seek starting (iPhone audit F7): a
+         * stalled stream can leave it pending for good. Past it the start is
+         * `failed` and the element is paused, so the run goes on without sound.
+         */
+        audioPlayTimeoutMs: 8_000,
         /** Audio within this much of the shared timeline is left alone. */
         driftDeadbandMs: 30,
         /** Playback-rate nudge per ms of drift outside the deadband. */
