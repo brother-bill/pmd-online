@@ -85,7 +85,8 @@ describe('TutorialSkipGrantService', () => {
     });
 
     it('owes nothing to a save that never skipped, or that played the rescue through', async () => {
-        for (const flags of [{}, { 'tutorial-skipped': true, 'tutorial-child-found': true }]) {
+        const saves: Record<string, boolean>[] = [{}, { 'tutorial-skipped': true, 'tutorial-child-found': true }];
+        for (const flags of saves) {
             const { service, state, grant, save } = setup(flags);
             expect(await service.settle(() => true)).toBe(true);
             expect(grant).not.toHaveBeenCalled();

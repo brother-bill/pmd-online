@@ -989,11 +989,14 @@ export const BALANCE = {
      * Tiny Woods' floors were Lv 3 / 5 / 7 into the Lv 8 Bidoof pair; one
      * level off each makes them 2 / 4 / 6, an even two-level climb into the
      * same boss, and Frosty Forest (Lv 4 / 5 / 6 / 8, boss 9) still opens
-     * above the floor before it. Measured with `pnpm sim:opening` (every quiz
-     * starter and partner, at a new save's level): a melee leader with a
-     * melee partner who played the tutorial cleared 46% before and 63% after,
-     * a party of two such leaders 65% → 79%, against 69% / 82% for a ranged
-     * leader today. The boss and every later dungeon keep today's curve.
+     * below Tiny Woods' last floor, so the next dungeon joins without a
+     * cliff. Measured with
+     * `pnpm sim:opening` (2026-12-02, every quiz starter and partner, 8 seeds
+     * a pair, a new save with the tutorial's haul): a melee leader with a
+     * melee partner cleared 49% before and 63% after (with a ranged partner
+     * 59% → 72%), a party of two melee leaders 65% → 78%, against 68-75%
+     * solo and 81-97% in a party for a ranged leader before the ease. The
+     * boss and every later dungeon keep today's curve.
      */
     openingFloorLevelEase: {
         'tiny-woods': [1, 1, 1],

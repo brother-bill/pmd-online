@@ -3,20 +3,11 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import { SaveService } from '../../../core/services/save/save.service';
 import { levelForXp } from '../../../shared/lib/xp-engine/xp-engine';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { tutorialExperience, tutorialFloorItems } from '../config/tutorial-haul';
+import { TUTORIAL_SKIP_GRANT_FLAG, tutorialExperience, tutorialSkipItemGrantId, tutorialSkipOwedItems } from '../config/tutorial-haul';
 import { TUTORIAL_REWARD } from '../config/tutorial.config';
 
-/**
- * The profile flag that makes the skip grant pay once. It is also the Poké
- * and RP's receipt (`claimStoryReward`), stamped in the same commit as they
- * land, after everything else. It is NOT the tutorial's own
- * `tutorial-reward-paid`, which the home routing reads as "the rescue was
- * played and paid" (`HomeArrivalService`).
- */
-export const TUTORIAL_SKIP_GRANT_FLAG = 'tutorial-skip-grant-paid';
-
-/** Each tutorial floor item's grant id on a skip: the receipt that makes it pay-once. */
-export const tutorialSkipItemGrantId = (itemId: string) => `story:act1.tutorial-skip:${itemId}`;
+/** Re-exported for the service's callers; they live in `tutorial-haul.ts` so a Playwright spec can read them. */
+export { TUTORIAL_SKIP_GRANT_FLAG, tutorialSkipItemGrantId };
 
 /**
  * Skipping the tutorial leaves nobody weaker (owner 2026-12-02, from
@@ -59,11 +50,9 @@ export class TutorialSkipGrantService {
         if (flags['tutorial-child-found']) return true;
         if (!alive()) return false;
 
-        for (const [itemId, qty] of Object.entries(tutorialFloorItems())) {
-            const owed = qty - Math.max(0, opts.carried?.[itemId] ?? 0);
-            if (owed <= 0) continue;
+        for (const [itemId, qty] of Object.entries(tutorialSkipOwedItems(opts.carried))) {
             if (!alive()) return false;
-            await this.grants.grant({ id: tutorialSkipItemGrantId(itemId), itemId, qty: owed, source: 'generic' });
+            await this.grants.grant({ id: tutorialSkipItemGrantId(itemId), itemId, qty, source: 'generic' });
         }
 
         const roster = await this.save.getRoster();
@@ -77,10 +66,6 @@ export class TutorialSkipGrantService {
             await this.save.updateRosterEntry(entry.id, { xp: target, level: Math.max(entry.level, levelForXp(target)) }, alive);
         }
 
-        for (const material of TUTORIAL_REWARD.materials) {
-            if (!alive()) return false;
-            await this.grants.grant({ id: tutorialSkipItemGrantId(material.itemId), itemId: material.itemId, qty: material.qty, source: 'generic' });
-        }
         if (!alive()) return false;
         await this.save.claimStoryReward(TUTORIAL_SKIP_GRANT_FLAG, TUTORIAL_REWARD.money, TUTORIAL_REWARD.rp);
         return true;

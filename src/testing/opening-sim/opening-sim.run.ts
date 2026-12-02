@@ -77,7 +77,7 @@ describe('opening-dungeon sim', () => {
             const total = new Map<string, Cell>();
             let seed = 1;
             const haulFor = (starter: string, partner?: string): SimPlayer => {
-                const haul = tutorialHaul(starter, partner);
+                const haul = tutorialHaul();
                 return { starter, partner, level: haul.starterLevel, starterXp: haul.starterXp, partnerLevel: haul.partnerLevel, partnerXp: haul.partnerXp, bag: haul.items };
             };
             const play = async (condition: string, starter: string, players: SimPlayer[], useItems: boolean, k: string) => {
