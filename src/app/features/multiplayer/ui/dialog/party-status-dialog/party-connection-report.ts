@@ -120,6 +120,11 @@ function peerLines(peer: PeerDiagnostics, member: ConnectionReportMember, t: Con
     } else {
         lines.push(t('story.party.status.report.game-ping', { ms: whole(peer.pingRttMs) }));
     }
+    // The same ping behind the game's own queue, where the probe channel gave the one above.
+    const queued = finiteNonNegative(peer.queuedPingRttMs);
+    if (peer.pingPath === 'probe' && queued !== null) {
+        lines.push(t('story.party.status.report.queued-ping', { ms: whole(queued) }));
+    }
 
     const jitter = finiteNonNegative(peer.pingSpread.jitterMs);
     const samples = finiteNonNegative(peer.pingSpread.samples);

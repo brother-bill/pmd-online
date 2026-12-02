@@ -435,7 +435,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             { kind: 'ice-state', peer: 'pc1', detail: 'new→checking' },
             { kind: 'ice-state', peer: 'pc1', detail: 'checking→connected' },
             { kind: 'ice-remote', peer: 'pc1', detail: 'host:1 srflx:0 prflx:1 relay:1' },
-            { kind: 'ice-route', peer: 'pc1', detail: 'relayed tls' },
+            { kind: 'ice-route', peer: 'pc1', detail: 'relayed tls relay↔prflx' },
             { kind: 'pc-state', peer: 'pc1', detail: 'new→connecting' },
             { kind: 'pc-state', peer: 'pc1', detail: 'connecting→connected' },
             { kind: 'ice-state', peer: 'pc1', detail: 'connected→disconnected' },
@@ -477,7 +477,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             { kind: 'ice-state', peer: 'P1', detail: 'checking→connected' },
             { kind: 'ice-state', peer: 'pc1', detail: 'checking→failed' },
             { kind: 'ice-remote', peer: 'P1', detail: 'host:1 srflx:0 relay:0' },
-            { kind: 'ice-route', peer: 'P1', detail: 'direct-lan' },
+            { kind: 'ice-route', peer: 'P1', detail: 'direct-lan host↔host' },
             { kind: 'ice-remote', peer: 'pc1', detail: 'host:0 srflx:0 relay:0' },
         ]);
     });

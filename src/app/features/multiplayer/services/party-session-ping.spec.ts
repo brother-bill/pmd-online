@@ -16,6 +16,8 @@ interface FakeRoom {
     sent: { action: string; payload: unknown; target?: string }[];
     onPeerJoin?: (peerId: string) => void;
     onPeerLeave?: (peerId: string) => void;
+    /** What `getPeers` hands the OTHER rooms for this one: Trystero's connection. */
+    connection: object;
 }
 
 /**
@@ -36,6 +38,7 @@ function partyBus() {
             peerId: `peer-${joined++}`,
             handlers: new Map(),
             sent: [],
+            connection: {},
         };
         rooms.push(room);
         return {
@@ -64,7 +67,7 @@ function partyBus() {
             },
             getPeers: () =>
                 Object.fromEntries(
-                    rooms.filter(other => other !== room).map(other => [other.peerId, {}]),
+                    rooms.filter(other => other !== room).map(other => [other.peerId, other.connection]),
                 ),
             leave: () => Promise.resolve(),
             set onPeerJoin(handler: (peerId: string) => void) {
@@ -170,6 +173,31 @@ describe('party status — ping lifecycle, membership and HP replication', () =>
         expect(probesFrom(bus.rooms[0]).length).toBe(before + 1);
         expect(probesFrom(bus.rooms[0]).at(-1)?.target).toBe(peerB);
         expect(a.connectionFor(peerB)).toEqual({ state: 'connected', rttMs: 50 });
+    });
+
+    it('reads the game ping off the link’s probe channel, and keeps the queued ping beside it (ticket 5337 follow-up)', async () => {
+        const bus = partyBus();
+        // The ordered channel is backed up: its ping takes 300 ms.
+        bus.delay('rttProbe', 150);
+        bus.delay('rttReply', 150);
+        const a = await connect();
+        await connect();
+        const peerB = bus.rooms[1].peerId;
+        // The probe channel (`peer-link-upkeep.ts`) on A's connection to B: 44 ms.
+        bus.rooms[1].connection = {
+            probeRoundTrip: () => new Promise<number>(resolve => setTimeout(() => resolve(44), 44)),
+        };
+        await vi.advanceTimersByTimeAsync(300);
+        // Through the queue the link reads as poor…
+        expect(a.connectionFor(peerB)).toEqual({ state: 'poor', rttMs: 300 });
+        await vi.advanceTimersByTimeAsync(BALANCE.partyPingProbeMs - 300 + 44);
+        // …and the probe says what the link itself does.
+        expect(a.connectionFor(peerB)).toEqual({ state: 'connected', rttMs: 44 });
+        // The queued echo lands after, and does not overwrite it.
+        await vi.advanceTimersByTimeAsync(300);
+        expect(a.connectionFor(peerB)).toEqual({ state: 'connected', rttMs: 44 });
+        const [peer] = (await a.connectionDiagnostics()).peers;
+        expect(peer).toMatchObject({ peerId: peerB, pingRttMs: 44, queuedPingRttMs: 300, pingPath: 'probe' });
     });
 
     it('reports 0 ms as a measurement, not as missing', async () => {

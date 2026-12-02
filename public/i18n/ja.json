@@ -4562,6 +4562,7 @@
                     "ice-rtt-unavailable": "ICE RTTは はかれません（えらばれたペアの おうふくじかんを ブラウザーから しゅとくできません）。",
                     "game-ping": "ゲームPingのおうふくじかん：{{ms}} ms",
                     "game-ping-unavailable": "ゲームPing RTTは はかれません（さいきんの おうとうを そくていできませんでした）。",
+                    "queued-ping": "ゲームのつうしんの うしろに ならんだ ゲームPing：{{ms}} ms",
                     "jitter": "ゆらぎのプロキシ（ゲームPingのへんか）：{{samples}}かいの そくていで {{ms}} ms",
                     "jitter-unavailable": "ゆらぎのプロキシは ありません（ゲームPingを 2かい いじょう はかるひつようがあります）。",
                     "loss": "ロスのプロキシ（ICEの せつぞくかくにん）：{{sent}}かいのうち {{answered}}かい おうとうあり。パケットロスではありません。",

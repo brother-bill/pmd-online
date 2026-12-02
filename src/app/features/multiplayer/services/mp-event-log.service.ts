@@ -31,6 +31,9 @@ import {
     type PeerConnectionSink,
 } from '../lib/observed-peer-connection';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
+import { SignalingClock, type SignalingSocket } from '../lib/signaling-clock';
+import type { LinkUpkeepSink } from '../lib/peer-link-upkeep';
 
 /** Round trips kept per peer for `summary()` — the party service keeps as many. */
 const RTT_SAMPLES_KEPT = 12;
@@ -267,6 +270,7 @@ export class MpEventLogService {
             failure: null, observerAvailable: typeof globalThis.RTCPeerConnection === 'function', connections: [] };
         this.attemptFirstPeerMs = null;
         this._joinUnanswered.set(null);
+        this.signalingClock.reset();
         const attempt = this.currentAttempt;
         if (intent === 'join') this.noPeerTimer = setTimeout(() => this.checkNoPeer(attempt), BALANCE.partyJoinNoPeerMs);
         this.crashReports.connectivityBreadcrumb({ event: 'attempt-start', attempt: this.attemptOrdinal });
@@ -303,6 +307,7 @@ export class MpEventLogService {
         this._joinUnanswered.set(null);
         for (const remove of this.socketListeners.values()) remove();
         this.socketListeners.clear();
+        this.signalingClock.unwatch();
         if (this.currentAttempt) {
             this.currentAttempt.endedAt = Date.now();
             for (const { snapshot } of this.watched.values()) {
@@ -618,6 +623,7 @@ export class MpEventLogService {
             try {
                 const sockets = read();
                 const values = Object.values(sockets ?? {}).slice(0, BALANCE.mpDiagnosticConnectionCap);
+                this.signalingClock.watch(signalingSockets(sockets));
                 states = sockets === null ? null : values.map(s => relaySocketState(s.readyState));
                 for (const [target, remove] of this.socketListeners) {
                     if (!values.includes(target as EventTarget & { readyState: number })) {
@@ -668,6 +674,12 @@ export class MpEventLogService {
     private readonly localTypes = new Set<CandidateType>();
     private turnPresent: boolean | null = null;
     private lastRejoin: string | null = null;
+    /** Offer→answer timing per relay (`signaling-clock.ts`), into `signal` entries. */
+    private readonly signalingClock = new SignalingClock(detail => this.push({ room: 'party', dir: 'sys', kind: 'signal', detail }));
+    /** An ICE restart's steps (`peer-link-upkeep.ts`), logged like the connection's other reports. */
+    readonly linkUpkeepSink: LinkUpkeepSink = {
+        report: (pc, detail, route) => this.notePeerConnection(pc, route ? { kind: 'ice-restart', detail, route } : { kind: 'ice-restart', detail }),
+    };
     private readonly pcSink: PeerConnectionSink = {
         observing: pc => this.watched.has(pc),
         scope: () => this.currentAttempt ?? (this.attemptOrdinal === 0 ? this : null),
@@ -845,6 +857,23 @@ export class MpEventLogService {
     }
 
     /**
+     * Is a pairing still under way (ticket 5337 follow-up): an offer sent
+     * that Trystero has not let go, an answer exchanged whose ICE is still
+     * being given its chance (`SignalingClock.inProgress`), or a watched
+     * connection that is answered and still checking. The rejoin window is
+     * extended on this rather than leaving a pairing seconds from done.
+     */
+    pairingInProgress(): boolean {
+        if (this.signalingClock.inProgress()) return true;
+        for (const { snapshot } of this.watched.values()) {
+            if (!snapshot.pairing) continue;
+            if ((snapshot.ice === 'new' || snapshot.ice === 'checking')
+                && (snapshot.connection === 'new' || snapshot.connection === 'connecting')) return true;
+        }
+        return false;
+    }
+
+    /**
      * When pairing on `connection` began (`ObservedConnectionDiagnostics.
      * pairingStartedAt`), or null for a connection this log is not watching.
      */
@@ -1007,4 +1036,16 @@ export class MpEventLogService {
     private now(): number {
         return Date.now() - this.origin;
     }
+}
+
+/**
+ * Trystero's relay sockets with their position in `PARTY_SIGNALING_RELAYS`
+ * (1-based; a relay not on the list goes by its place in the map, after
+ * them). The URL is read here to find the position and goes no further.
+ */
+function signalingSockets(sockets: Record<string, unknown> | null): SignalingSocket[] {
+    return Object.entries(sockets ?? {}).map(([url, socket], index) => {
+        const pinned = PARTY_SIGNALING_RELAYS.indexOf(url);
+        return { relay: pinned >= 0 ? pinned + 1 : PARTY_SIGNALING_RELAYS.length + index + 1, socket };
+    });
 }
