@@ -59,7 +59,7 @@ describe('a story run parks and comes back as itself (R73)', () => {
             run,
             dungeonTurnStore: store,
             db: { saveRunState },
-            dungeonState: { getLootedTiles: () => [] },
+            dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },
             snapshotPartyVitals: () => [],
         } as unknown as DungeonScene;
         await DungeonScene.prototype['quicksaveRun'].call(scene);
@@ -130,7 +130,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
             hubVisitId: 1,
             auth: { accountVersion: 1 },
             scene: { isActive: () => true },
-            awaitRejoinFollow: async () => undefined,
+            awaitRejoinFollow: async () => undefined, rescueOffers: { reconcile: async () => {} },
             run: { isActive: () => false },
             db: {
                 listRunStates: async () => states.filter(state => !cleared.includes(state.dungeonId)),

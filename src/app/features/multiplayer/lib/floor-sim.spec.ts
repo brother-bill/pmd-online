@@ -2607,6 +2607,149 @@ describe('a trap resolves once and reveals everywhere (doc 30 §1.2)', () => {
 });
 
 /**
+ * The Summon Trap is spent after `BALANCE.trapSummonUses` springs (owner
+ * 2026-12-02), and the count is the FLOOR's: each client's engine counts its
+ * own party's springs, the host orders them, and this reducer adds them up
+ * and takes the trap off the floor on the one that reaches the limit. So two
+ * players who each sprang it once agree it is gone, and so does a replay of
+ * the log and a player who joins afterwards.
+ */
+describe('a Summon Trap is spent on the floor after its uses (owner 2026-12-02)', () => {
+    const TILE = { x: 11, y: 7 };
+    const USES = BALANCE.trapSummonUses;
+
+    function arena(start = seedState()) {
+        const host = new FloorHost(2, start.seq);
+        let state = start;
+        const log: FloorEvent[] = [];
+        const counters: Record<string, number> = {};
+        return {
+            get state() {
+                return state;
+            },
+            get log() {
+                return log;
+            },
+            /** One trap report from `from`, with that peer's next report id. */
+            trap(
+                from: string,
+                outcome: 'sprung' | 'revealed' | 'smashed',
+                trapType = 'Summon',
+            ): string[] {
+                counters[from] = (counters[from] ?? 0) + 1;
+                const events = host.validate(state, from, {
+                    kind: 'trapSprung',
+                    reportId: counters[from],
+                    at: TILE,
+                    trapType,
+                    outcome,
+                });
+                for (const event of events) {
+                    log.push(event);
+                    state = applyEvent(state, event);
+                }
+                return events.map(e => e.body.kind);
+            },
+        };
+    }
+
+    it('ships with a limit of two', () => {
+        expect(USES).toBe(2);
+    });
+
+    it('counts each spring, and the last one takes the trap off the floor', () => {
+        const world = arena();
+        for (let spring = 1; spring < USES; spring++) {
+            world.trap(spring % 2 === 1 ? PEER : HOST, 'sprung');
+            expect(floorTrapAt(world.state, TILE)).toEqual({
+                trapType: 'Summon',
+                gone: undefined,
+                uses: spring,
+            });
+        }
+        // Two different players, one spring each: the floor adds them up
+        world.trap(USES % 2 === 1 ? PEER : HOST, 'sprung');
+        expect(floorTrapAt(world.state, TILE)).toEqual({
+            trapType: 'Summon',
+            gone: true,
+            uses: USES,
+        });
+    });
+
+    it('a spent trap counts nothing more and never comes back', () => {
+        const world = arena();
+        for (let spring = 0; spring < USES; spring++) world.trap(PEER, 'sprung');
+        const spent = floorTrapAt(world.state, TILE);
+        // A third player who had not heard yet springs their own copy
+        world.trap(HOST, 'sprung');
+        world.trap(HOST, 'revealed');
+        expect(floorTrapAt(world.state, TILE)).toEqual(spent);
+    });
+
+    it('seeing it without springing it uses nothing', () => {
+        const world = arena();
+        world.trap(PEER, 'revealed');
+        expect(floorTrapAt(world.state, TILE)).toEqual({ trapType: 'Summon', gone: undefined });
+        world.trap(PEER, 'sprung');
+        expect(floorTrapAt(world.state, TILE)?.uses).toBe(1);
+    });
+
+    it('every other trap stays armed however often it springs', () => {
+        const world = arena();
+        for (let spring = 0; spring < USES + 3; spring++) world.trap(PEER, 'sprung', 'Slow');
+        expect(floorTrapAt(world.state, TILE)).toEqual({ trapType: 'Slow', gone: undefined });
+    });
+
+    it('replays to the same floor on every peer, and the hash sees a missed spring', () => {
+        const world = arena();
+        world.trap(PEER, 'sprung');
+        const once = world.state;
+        world.trap(HOST, 'sprung');
+
+        const simA = replay(world.log, seedState());
+        const simB = replay(world.log, seedState());
+        expect(simA.traps).toEqual(world.state.traps);
+        expect(floorStateHash(simA)).toBe(floorStateHash(simB));
+        expect(floorStateHash(simA)).toBe(floorStateHash(world.state));
+        // One use left and no uses left are different floors…
+        expect(floorStateHash(once)).not.toBe(floorStateHash(world.state));
+        // …and so are one use gone and none, which `gone` alone cannot tell
+        const unsprung = { ...once, traps: { [`${TILE.x},${TILE.y}`]: { trapType: 'Summon' } } };
+        expect(floorStateHash(unsprung)).not.toBe(floorStateHash(once));
+    });
+
+    it('a late joiner inherits the count and the spent trap from the snapshot', () => {
+        const world = arena();
+        world.trap(PEER, 'sprung');
+        const joinedEarly = parseFloorSnapshot(JSON.parse(JSON.stringify(world.state)));
+        expect(joinedEarly && floorTrapAt(joinedEarly, TILE)).toEqual({
+            trapType: 'Summon',
+            gone: undefined,
+            uses: 1,
+        });
+
+        for (let spring = 1; spring < USES; spring++) world.trap(PEER, 'sprung');
+        const joinedLate = parseFloorSnapshot(JSON.parse(JSON.stringify(world.state)));
+        expect(joinedLate && floorTrapAt(joinedLate, TILE)).toEqual({
+            trapType: 'Summon',
+            gone: true,
+            uses: USES,
+        });
+        expect(joinedLate && floorStateHash(joinedLate)).toBe(floorStateHash(world.state));
+    });
+
+    it('a snapshot cannot claim a nonsense count', () => {
+        const world = arena();
+        world.trap(PEER, 'sprung');
+        const raw = JSON.parse(JSON.stringify(world.state)) as {
+            traps: Record<string, { uses: unknown }>;
+        };
+        raw.traps[`${TILE.x},${TILE.y}`].uses = -4;
+        expect(parseFloorSnapshot(raw)).toBeNull();
+    });
+});
+
+/**
  * The co-op turn timeout runs only with somebody else to wait on (owner,
  * 2026-09-30: "when playing alone, we don't need this timer").
  */

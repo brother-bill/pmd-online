@@ -86,6 +86,19 @@
         "step_download": "Descargando el juego…",
         "step_start": "Iniciando…"
     },
+    "render_failure": {
+        "title": "PMD Online no puede iniciar sus gráficos",
+        "bodyNoWebgl": "Tu navegador no dejó que el juego usara WebGL, los gráficos con los que se dibuja, así que no puede iniciarse.",
+        "bodyBlocked": "Tu navegador impidió que el juego cargara sus imágenes en WebGL, normalmente por un ajuste de privacidad o contra la huella digital, así que no puede iniciarse.",
+        "steps": {
+            "firefoxFingerprinting": "Firefox: la protección contra huellas digitales puede bloquear el juego. Haz clic en el escudo de la barra de direcciones y desactiva la protección antirrastreo mejorada para este sitio; y si activaste privacy.resistFingerprinting en about:config, vuelve a ponerlo en false.",
+            "privacy": "Un ajuste o una extensión de privacidad que bloquee la huella digital de canvas o WebGL puede impedir el juego: permite este sitio en ella o desactívala aquí.",
+            "otherBrowser": "¿Sigue sin funcionar? Actualiza tu navegador o abre el juego en otro, como Chrome, Edge, Firefox o Safari."
+        },
+        "retry": "Reintentar",
+        "canvas": "Jugar con gráficos simples",
+        "canvasNote": "Los gráficos simples no usan WebGL: sin la luz del día y de la noche ni efectos de color, y algunos lugares, como el Coliseo, pueden no funcionar."
+    },
     "app_update": {
         "title": "Hay una nueva versión de PMD Online lista",
         "description": "Recarga para jugarla. Tu progreso está guardado.",
@@ -314,7 +327,7 @@
                 "label": "Saltar tutorial",
                 "menu": "Menú del tutorial",
                 "title": "¿Saltar el tutorial?",
-                "warning": "Omitirás la recompensa del tutorial: {{money}} Poké, {{rp}} RP y materiales de fabricación iniciales ({{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal). Conservas los objetos, el dinero, los niveles y los movimientos que ya ganaste en la mazmorra. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
+                "warning": "Recibirás igualmente todo lo que da el tutorial: {{money}} Poké, {{rp}} RP, materiales de fabricación iniciales ({{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal), su Manzana, Baya Aranja y Semilla Revivir, y la experiencia de sus combates. Conservas los objetos, el dinero, los niveles y los movimientos que ya ganaste en la mazmorra. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
                 "confirm": "Saltar tutorial",
                 "cancel": "Seguir jugando",
                 "busy": "Terminando de saltar el tutorial…",
@@ -354,11 +367,10 @@
                 "subtitle": "¡Tu equipo fue rescatado! ¿Quieres enviar un regalo de agradecimiento?",
                 "subtitle-named": "¡{{name}} rescató a tu equipo! ¿Quieres enviarle un regalo de agradecimiento?",
                 "choices": "Regalos de agradecimiento",
-                "empty": "No tienes nada en la bolsa ni en el monedero para enviar.",
                 "poke-cell": "Poké",
-                "poke-label": "Poké, {{money}} en tu monedero",
+                "poke-label": "Poké: {{money}} en tu monedero, {{bank}} en el banco",
                 "poke-info": "Envía algo de Poké, hasta {{max}}.",
-                "item-label": "{{item}}, {{count}} en tu bolsa",
+                "item-label": "{{item}}: {{bag}} en tu bolsa, {{storage}} en el almacén",
                 "amount-label": "¿Cuántos Poké? (de 1 a {{max}})",
                 "amount-invalid": "Escribe una cantidad de 1 a {{max}}.",
                 "prompt": "Elige un regalo",
@@ -377,7 +389,42 @@
                     "not-rescued": "Este rescate aún no está confirmado. No se ha quitado nada.",
                     "not-your-job": "Solo el equipo rescatado puede agradecer este rescate. No se ha quitado nada."
                 },
-                "received": "¡{{fromName}}, de {{teamName}}, te envió {{gift}} como agradecimiento!"
+                "received": "¡{{fromName}}, de {{teamName}}, te envió {{gift}} como agradecimiento!",
+                "offer-sent": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Si quieres, puedes añadir un regalo más.",
+                "nothing": "Ahora mismo no tienes nada que dar, y no pasa nada. Quien te rescató recibe igualmente la recompensa del tablón.",
+                "nothing-offered": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Ahora mismo no tienes nada más que dar, y no pasa nada.",
+                "nothing-ok": "Aceptar"
+            },
+            "sos": {
+                "title": "¿Enviar un SOS?",
+                "body-board": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. ¿Publicar un SOS en el tablón para que otro jugador venga a salvarte? Si abandonas, se aplica la penalización normal por caer.",
+                "body-guest": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Si abandonas, se aplica la penalización normal por caer.",
+                "post": "Publicar SOS",
+                "code": "Obtener un código",
+                "abandon": "Abandonar"
+            },
+            "code": {
+                "title": "El código SOS de tu equipo",
+                "body": "Dáselo a cualquiera que tenga el juego. Puede llegar hasta ti sin iniciar sesión y enviarte un código de todo despejado cuando lo haga. Lo tienes en el tablón siempre que lo necesites.",
+                "board-down": "No se pudo conectar con el tablón, así que tu SOS salió como un código. Dáselo a cualquiera que tenga el juego: puede llegar hasta ti sin conexión y enviarte un código de todo despejado cuando lo haga."
+            },
+            "offer": {
+                "title": "¿Ofrecer un agradecimiento?",
+                "intro": "Quienes rescatan verán tu oferta en el tablón antes de aceptar tu SOS. Un objeto será para quien te salve. Queda apartado hasta entonces y vuelve al almacén si nadie lo hace.",
+                "list": "Objetos que puedes ofrecer",
+                "none": "Ningún objeto",
+                "none-detail": "Publicar el SOS sin oferta",
+                "from-bag": "{{count}} en tu bolsa",
+                "from-storage": "{{count}} en el almacén"
+            },
+            "ended": {
+                "expired-title": "No llegó ningún rescate…",
+                "expired-body": "El SOS caducó. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "withdrawn-title": "SOS retirado",
+                "withdrawn-body": "Tu SOS se retiró. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "offer-back": "Tu oferta, {{item}}, volvió al almacén.",
+                "ok": "Aceptar",
+                "close": "Cerrar"
             }
         },
         "campaign": {
@@ -4679,7 +4726,9 @@
             },
             "join": {
                 "waiting": "La sala del equipo {{code}} está abierta. Esperando a que se conecte otro jugador…",
-                "connected": "Conectado al equipo {{code}}: otro jugador está enlazado."
+                "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
+                "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
+                "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde."
             },
             "desync": {
                 "title": "El piso se desincronizó",
@@ -4709,6 +4758,7 @@
                 "retrySignOut": "Reintentar",
                 "guest": "Invitado",
                 "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores.",
+                "keepSaveIos": "En iPhone y iPad, Safari puede borrar el progreso tras 7 días sin visitar el juego. Iniciar sesión, o añadir el juego a tu pantalla de inicio, lo mantiene a salvo.",
                 "timePlayed": "Tiempo de juego: {{hours}} h {{minutes}} min",
                 "timePlayedMinutes": "Tiempo de juego: {{minutes}} min"
             },
@@ -6313,6 +6363,131 @@
             "document": {
                 "title": "Wiki de PMD Online: la guía de cada sistema del juego",
                 "description": "La wiki para jugadores de PMD Online, un fangame gratuito de Pokémon Mystery Dungeon: mazmorras, combate, reclutamiento, objetos, cooperativo y el pueblo."
+            },
+            "calculator": {
+                "loading": "Cargando la calculadora de daño…",
+                "load-failed": "No se pudo cargar la calculadora de daño. Revisa tu conexión y recarga la página.",
+                "intro": "Elige dos Pokémon y un movimiento. Los números de abajo salen del propio código de daño del juego, así que coinciden con lo que pasa en una mazmorra.",
+                "attacker": "Atacante",
+                "defender": "Defensor",
+                "battle": "Movimiento y combate",
+                "species": "Pokémon",
+                "level": "Nivel",
+                "ability": "Habilidad",
+                "item": "Objeto equipado",
+                "item-none": "Ninguno",
+                "stage-attack": "Cambio de nivel de la estadística de ataque",
+                "stage-defense": "Cambio de nivel de la estadística de defensa",
+                "decrease": "Bajar",
+                "increase": "Subir",
+                "move": "Movimiento",
+                "move-known": "Lo conoce a este nivel",
+                "move-other": "Todos los demás movimientos",
+                "side": "Quién ataca",
+                "side-team": "Tu equipo ataca a un rival",
+                "side-foe": "Un rival ataca a tu equipo",
+                "foe": "El rival es",
+                "foe-wild": "Un Pokémon salvaje",
+                "foe-boss": "Un jefe de la historia",
+                "foe-raid": "El jefe de la incursión semanal",
+                "team-size": "Pokémon de tu lado",
+                "weather": "Clima",
+                "weather-clear": "Despejado",
+                "critical": "Golpe crítico",
+                "burned": "El atacante está quemado",
+                "screen": "El defensor tiene Reflejo o Pantalla de Luz",
+                "swap": "Cambiar de lado",
+                "reset": "Volver al primer piso de un jugador nuevo",
+                "result": "Resultado",
+                "steps": "Paso a paso",
+                "not-counted": "No se cuentan aquí: habilidades de CI, PS bajos, problemas de estado distintos de la quemadura ni efectos del piso. Un movimiento que falla no hace nada.",
+                "error": "No se pudo calcular este enfrentamiento. Prueba otro movimiento.",
+                "summary": {
+                    "matchup": "{{attacker}} de nivel {{attackerLevel}} ({{attackerTypes}}) usa {{move}} ({{moveType}}) contra {{defender}} de nivel {{defenderLevel}} ({{defenderTypes}}).",
+                    "damage": "De {{min}} a {{max}} de daño por golpe",
+                    "damage-exact": "{{damage}} de daño por golpe",
+                    "hp": "{{defender}} tiene {{hp}} PS.",
+                    "hp-boss": "{{defender}} tiene {{hp}} PS, porque un jefe recibe ×{{multiplier}} PS contra {{team}} Pokémon.",
+                    "hits": "Golpes para derrotarlo con los PS al máximo: de {{fewest}} a {{most}}.",
+                    "hits-exact": "Golpes para derrotarlo con los PS al máximo: {{hits}}.",
+                    "no-hits": "Este movimiento no puede derrotarlo."
+                },
+                "share": {
+                    "link": "Enlace a este enfrentamiento",
+                    "copy": "Copiar enlace",
+                    "copied": "Enlace copiado.",
+                    "copy-failed": "No se pudo copiar. Copia el enlace que está junto a este botón."
+                },
+                "correction": {
+                    "invalid": "No es un número. Se mantiene {{value}}.",
+                    "below": "El mínimo es {{min}}. Se fija en {{value}}.",
+                    "above": "El máximo es {{max}}. Se fija en {{value}}."
+                },
+                "step": {
+                    "strikes": "{{move}} golpea de {{min}} a {{max}} veces, y cada golpe calcula su propio daño. Todos los números de aquí son de un solo golpe.",
+                    "fixed": "{{move}} hace daño fijo: {{damage}}. Ni las estadísticas, ni el nivel, ni la tabla de tipos lo cambian.",
+                    "power": "Potencia: {{move}} tiene {{power}}.",
+                    "stats": "Ataque contra defensa: {{attackStat}} de {{attacker}} es {{attack}} y {{defenseStat}} de {{defender}} es {{defense}}. Los niveles de estadística, las habilidades y el golpe crítico ya están incluidos.",
+                    "level": "Término de nivel: {{level}} × 2 ÷ 5 + 2, redondeado hacia abajo, es {{term}}.",
+                    "base": "Daño base: {{term}} × {{power}} × {{attack}} ÷ {{defense}} ÷ 50 + 2, redondeando hacia abajo tras cada división, es {{base}}.",
+                    "stab": "Bonificación por mismo tipo: {{move}} es de tipo {{type}}, uno de los tipos de {{attacker}}, así que ×{{factor}}.",
+                    "no-stab": "Sin bonificación por mismo tipo: {{move}} es de tipo {{type}} y {{attacker}} es de tipo {{types}}.",
+                    "critical": "Golpe crítico: ×1,5.",
+                    "mainline": "La fórmula de daño de la saga principal multiplica el daño base por un azar del 85 % al 100 %, la bonificación por mismo tipo y el factor de tipo de la saga principal (×{{factor}}), además del golpe crítico, el clima y las habilidades cuando cuentan: de {{min}} a {{max}}.",
+                    "middle": "Este juego parte del punto medio de ese intervalo: {{middle}}.",
+                    "type": "Eficacia de tipos: {{type}} contra {{types}} es ×{{pmd}} aquí y ×{{mainline}} en la saga principal. El juego cambia uno por otro: {{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}.",
+                    "mod": {
+                        "not-team": "El atacante no es de tu equipo: ×{{factor}} (÷ 340/256) = {{value}}.",
+                        "typeless-stab": "Un movimiento sin tipo no recibe la bonificación por mismo tipo: ×{{factor}} = {{value}}.",
+                        "pinch": "Su habilidad duplica un movimiento de su tipo con pocos PS: ×{{factor}} = {{value}}.",
+                        "guts": "Agallas con un problema de estado: ×{{factor}} = {{value}}.",
+                        "marvel-scale": "Escama Especial con un problema de estado: ×{{factor}} = {{value}}.",
+                        "weather": "{{weather}}: ×{{factor}} = {{value}}.",
+                        "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
+                        "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
+                        "attack-bonus": "Un objeto equipado o las vitaminas suben la estadística de ataque: ×{{factor}} = {{value}}.",
+                        "defense-bonus": "Un objeto equipado o las vitaminas suben la estadística de defensa: ×{{factor}} = {{value}}.",
+                        "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}."
+                    },
+                    "spread": "Variación al azar: {{base}} × del 87,5 % al 112,5 % va de {{low}} a {{high}}. Redondeadas hacia abajo, como mínimo 1, las 16 tiradas posibles van de {{min}} a {{max}}, y se elige una al azar.",
+                    "burn": "Quemadura: un movimiento físico hace ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}.",
+                    "tuning": {
+                        "wild": "Un enemigo golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}.",
+                        "ranged": "Un enemigo golpea a tu equipo a distancia: ×{{factor}}, y ×{{ranged}} más por ser un movimiento a distancia, redondeado, como mínimo 1: de {{min}} a {{max}}.",
+                        "boss": "Un jefe de la historia golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}.",
+                        "raid": "El jefe de la incursión golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}."
+                    },
+                    "reflect": "Reflejo en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
+                    "light-screen": "Pantalla de Luz en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
+                    "flat": "Nada de lo que viene después cambia un movimiento de daño fijo: hace {{min}}.",
+                    "none": {
+                        "no-effect": "{{move}} no afecta a {{defender}}, así que el golpe no hace nada.",
+                        "absorbed": "{{ability}} de {{defender}} absorbe {{move}}, así que el golpe no hace nada.",
+                        "wonder-guard": "Superguarda de {{defender}} detiene todo golpe que no sea supereficaz, así que este no hace nada."
+                    }
+                },
+                "type": {
+                    "normal": "Normal",
+                    "fire": "Fuego",
+                    "water": "Agua",
+                    "electric": "Eléctrico",
+                    "grass": "Planta",
+                    "ice": "Hielo",
+                    "fighting": "Lucha",
+                    "poison": "Veneno",
+                    "ground": "Tierra",
+                    "flying": "Volador",
+                    "psychic": "Psíquico",
+                    "bug": "Bicho",
+                    "rock": "Roca",
+                    "ghost": "Fantasma",
+                    "dragon": "Dragón",
+                    "dark": "Siniestro",
+                    "steel": "Acero",
+                    "fairy": "Hada",
+                    "stellar": "Astral",
+                    "unknown": "???"
+                }
             }
         },
         "restaurant": {
@@ -7845,7 +8020,8 @@
                 },
                 "rescue": {
                     "1": "¡Llegaste hasta allí por nosotros…! ¡Gracias, {{player}}!",
-                    "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento."
+                    "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento.",
+                    "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!"
                 }
             },
             "handout": {
@@ -9223,6 +9399,31 @@
             "post": {
                 "1b": "He recuperado mi lista. Así que ahora puedo decirlo yo, nombre por nombre. (un tilín suave) {{partner}}. Lo siento. Por la campana. Por el escalón. Por Canto de Vísperas. Eres el primero de la lista."
             }
+        },
+        "expeditions": {
+            "label": "Tablón de expediciones",
+            "title": "Expediciones en curso",
+            "floor": "B{{floor}}F",
+            "pit-level": "Copias de Nv. {{level}}",
+            "belly": "barriga {{belly}}",
+            "awaiting": "🆘 esperando rescate",
+            "rescued": "💖 ¡rescatado!",
+            "rescued-by": "💖 ¡rescatado por {{name}}!",
+            "offer": "🎁 Ofreces {{item}} a quien te rescate",
+            "offer-given": "🎁 {{item}} fue para quien te rescató",
+            "offer-returns": "Tu oferta, {{item}}, vuelve al almacén.",
+            "sos-left": "En el tablón: quedan {{time}}",
+            "accept": "Aceptar y volver",
+            "resume": "Continuar",
+            "give-up": "Rendirse",
+            "abandon": "Abandonar",
+            "later": "Más tarde",
+            "already-rescued": "¡Te rescataron! Elige Aceptar y volver para seguir.",
+            "aria": {
+                "resume": "Continuar {{name}}",
+                "give-up": "Rendirse en {{name}}",
+                "abandon": "Abandonar {{name}}"
+            }
         }
     },
     "species": {
@@ -9288,10 +9489,11 @@
     },
     "personality_quiz": {
         "modes": {
-            "normal": "Test normal",
-            "normal_count": "10 preguntas",
-            "full": "Test completo",
-            "full_count": "64 preguntas"
+            "prompt": "¿Qué test prefieres?",
+            "standard": "Normal (10 preguntas)",
+            "standard_line": "El test de siempre, rápido de responder.",
+            "long": "Largo (25 preguntas)",
+            "long_line": "Más preguntas, para un resultado más firme."
         },
         "nature_descriptions": {
             "Hardy": "Parece que tu naturaleza es... ¡Fuerte!-¡Tienes muchísima determinación! No te quejas ni te lamentas, y nunca necesitas ayuda con nada. Además, tienes un gran sentido de la responsabilidad. Avanzas hacia tus metas con constancia y sin reclamar la atención de nadie por el camino. Tu espíritu incansable es lo único que necesitas para llegar hasta ellas. Pero ¡cuidado! Si trabajas demasiado tiempo por tu cuenta, podrías agotarte. Recuerda que a veces necesitas la ayuda de tus amigos. Así que una persona fuerte y decidida como tú...",
@@ -10265,6 +10467,7 @@
                 "pitfall": "¡{{name}} cayó por un agujero del suelo!",
                 "alarm": "¡La trampa soltó una alarma estridente!",
                 "nothing-appeared": "…pero no apareció nada.",
+                "spent": "{{trap}} se ha agotado y se deshizo.",
                 "scrambled-out": "¡{{name}} salió trepando del agujero!",
                 "grudge": "¡Un rencor se cierne sobre el piso!",
                 "grudge-drained": "¡El rencor de {{name}} dejó sin PP {{move}} de {{killer}}!"
@@ -10759,7 +10962,9 @@
                 "claim-taken": "Tu reclamación de rescate caducó y este SOS ya no está abierto. No hay recompensa disponible.",
                 "reclaim-unavailable": "Tu reclamación de rescate caducó y no se pudo contactar con el tablón para reclamarlo de nuevo. Llega hasta el equipo en otra expedición para intentarlo otra vez.",
                 "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",
-                "aok-minted": "Envíales el código de confirmación: lo tienes en el tablón de anuncios."
+                "aok-minted": "Envíales el código de confirmación: lo tienes en el tablón de anuncios.",
+                "offered": "Tu SOS ofrece {{item}} a quien te rescate.",
+                "offer-failed": "No se pudo apartar ese objeto, así que tu SOS no ofrece nada. Podrás agradecer a quien te rescate después."
             },
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",

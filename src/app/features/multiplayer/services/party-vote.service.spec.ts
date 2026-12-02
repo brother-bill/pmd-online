@@ -198,15 +198,21 @@ describe('PartyVoteService broadcast mesh', () => {
     });
     it('retries a dropped arrival and choice until the host acknowledges with a result', async () => {
         const { run, bus } = await mesh();
+        // The first two votes peer 7 sends are lost whole: a broadcast to
+        // seven peers is seven targeted transport sends (`settledPartySend`),
+        // so the drop is made where the vote leaves the session.
+        const sendVote = vi.spyOn(sessions[7], 'sendVote');
+        sendVote.mockImplementationOnce(() => undefined).mockImplementationOnce(() => undefined);
         const sender = bus.rooms[7].actions.get('pVote')!.send;
-        sender.mockImplementationOnce(async () => {}).mockImplementationOnce(async () => {});
         const promises = Array.from({ length: 8 }, (_, i) => run(i, Promise.resolve('fight')));
         await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
         const results = await Promise.all(promises);
         expect(results.every(result => result.reason === 'all-in' && result.tally['fight'] === 8)).toBe(true);
-        expect(sender).toHaveBeenCalledTimes(3);
+        expect(sendVote).toHaveBeenCalledTimes(3);
+        // Only the third reached the wire, once to each of the seven others.
+        expect(sender).toHaveBeenCalledTimes(7);
         await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
-        expect(sender).toHaveBeenCalledTimes(3);
+        expect(sendVote).toHaveBeenCalledTimes(3);
     });
     it('hands broadcast ballots to the new host when the old host leaves', async () => {
         const { run, leave } = await mesh();

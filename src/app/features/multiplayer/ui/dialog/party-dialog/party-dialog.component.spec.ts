@@ -44,6 +44,8 @@ class FakeSession {
     readonly connectionAttemptsRecorded = signal(0);
     /** A teammate's link is live — the transport fact, not presence. */
     readonly live = signal(false);
+    /** Nobody answered the join in time (`MpEventLogService.joinUnanswered`). */
+    readonly joinUnanswered = signal<'no-peer' | 'no-relay' | null>(null);
     joinResult = true;
 
     hasLivePeers(): boolean {
@@ -251,6 +253,25 @@ describe('PartyDialogComponent — joining', () => {
         ui.session.live.set(false);
         ui.fixture.detectChanges();
         expect(notice.textContent).toContain('story.party.join.waiting');
+    });
+
+    it('says what to do once nobody has answered, in the same status line (PMD-ONLINE-Y)', async () => {
+        const ui = await joined();
+        const notice = ui.root.querySelector('.join-notice')!;
+        ui.session.joinUnanswered.set('no-peer');
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')).toBe(notice);
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.textContent).toContain('story.party.join.no-peer {"code":"QK7PW3"}');
+
+        ui.session.joinUnanswered.set('no-relay');
+        ui.fixture.detectChanges();
+        expect(notice.textContent).toContain('story.party.join.no-relay {"code":"QK7PW3"}');
+
+        // The room stayed open, and a teammate who arrives late wins.
+        ui.session.live.set(true);
+        ui.fixture.detectChanges();
+        expect(notice.textContent).toContain('story.party.join.connected');
     });
 
     it('drops the acknowledgement once the party is left', async () => {

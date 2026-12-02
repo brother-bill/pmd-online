@@ -1,23 +1,22 @@
 /**
- * The `sound/battle` keys that get an MP3 twin (PMD-ONLINE-11, 2026-12-02):
- * every key the game can ask for whose Ogg the CDN carries, 307 of them
- * (4,540,205 bytes of Ogg on 2026-12-02). `list-battle-sfx-keys.ts` derived
- * the list and says how; run it again when a move sound or a cue key is
- * added, and give a new key its twin.
+ * Every `sound/battle` key the game can ask the CDN for: 307 of them on
+ * 2026-12-02, each one MP3 (`battleSfxPath`, `sound/battle/<key>.mp3`).
+ * `list-battle-sfx-keys.ts` derived the list and says how; run it again when
+ * a move sound or a cue key is added, and encode the new key's MP3 with
+ * `encode-mp3.ts`.
  *
  * The client does not read this list: `BattleSfxService` (and the café's
- * `queueKitchenSfx`) name every key's Ogg and then its MP3
- * (`battleSfxSources`), and Phaser fetches the first the device plays. The
- * list is what the scripts need, because those paths are built at run time
- * and the static reference scan cannot see them:
+ * `queueKitchenSfx`) build each path at run time from a move name or a cue
+ * key, which the static reference scan cannot see. So the audit
+ * (`audit-asset-refs.ts`, its `battle` group) HEADs every one, and a sound
+ * that goes missing from the CDN fails it.
  *
- *  - `encode-mp3-twins.ts` encodes them (they are on `PENDING_UPLOAD`);
- *  - `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) holds their `.mp3`
- *    keys until the owner's upload;
- *  - `audit-asset-refs.ts` HEADs every one (its `battle` group), so a twin
- *    that goes missing after the upload fails the audit.
+ * History: the rip on the CDN is Ogg Vorbis (759 files), which Safari on iOS
+ * before 18.4 cannot decode. On 2026-12-02 these keys were given an MP3
+ * each, first as a second source after the Ogg and the same day as the only
+ * one (one format, owner's call). The Oggs stay on the CDN for old builds.
  */
-export const BATTLE_SFX_TWIN_KEYS: readonly string[] = [
+export const BATTLE_SFX_KEYS: readonly string[] = [
     'DUN_Absorb',
     'DUN_Aerial_Ace',
     'DUN_Air_Slash',
@@ -327,7 +326,3 @@ export const BATTLE_SFX_TWIN_KEYS: readonly string[] = [
     '_UNK_DUN_Twinkle',
 ];
 
-/** A battle key's MP3 twin on the CDN: `DUN_Ember` → `sound/battle/DUN_Ember.mp3`. */
-export function battleTwinPath(key: string): string {
-    return `sound/battle/${key}.mp3`;
-}

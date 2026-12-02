@@ -48,6 +48,9 @@ export interface DeviceReportNavigator {
     readonly userAgentData?: {
         getHighEntropyValues?(hints: string[]): Promise<{ platformVersion?: unknown }>;
     };
+    readonly storage?: {
+        persisted?(): Promise<boolean>;
+    };
 }
 
 /** The part of `window` the report reads; `document.defaultView` in the app, a stand-in in a spec. */
@@ -97,7 +100,10 @@ export function deviceReportRecorded(status: number): boolean {
  * context, once a session. The platform version is the one async read
  * (`userAgentData.getHighEntropyValues`), started in `start()` so it has
  * long answered by the first report, and waited for at most
- * `BALANCE.deviceReport.platformVersionWaitMs`.
+ * `BALANCE.deviceReport.platformVersionWaitMs`. `navigator.storage.persisted()`
+ * (iPhone audit A2/T5: is a granted `persist()` what keeps an iPhone's save
+ * past Safari's 7 days?) is read at the moment of each report, under the same
+ * bound, because `StoragePersistenceService` may have been granted it since.
  */
 @Injectable({ providedIn: 'root' })
 export class DeviceReportService {
@@ -152,8 +158,8 @@ export class DeviceReportService {
 
     /** The header's value as the device stands now. Never rejects. */
     async header(): Promise<string> {
-        const platformVersion = await this.boundedPlatformVersion();
-        return deviceReportHeader({ ...this.facts(), platformVersion });
+        const [platformVersion, persisted] = await Promise.all([this.bounded(this.platformVersion), this.bounded(this.readPersisted())]);
+        return deviceReportHeader({ ...this.facts(), platformVersion, persisted });
     }
 
     /** Everything but the platform version: synchronous reads. */
@@ -211,11 +217,22 @@ export class DeviceReportService {
         }
     }
 
-    private boundedPlatformVersion(): Promise<string | null> {
+    /** `navigator.storage.persisted()`, or null where there is none or it throws. Never rejects. */
+    private async readPersisted(): Promise<boolean | null> {
+        try {
+            const persisted = await this.win?.navigator.storage?.persisted?.();
+            return typeof persisted === 'boolean' ? persisted : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** `read`'s answer, or null once `BALANCE.deviceReport.platformVersionWaitMs` has passed. */
+    private bounded<T>(read: Promise<T | null>): Promise<T | null> {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<null>(resolve => {
             timer = setTimeout(() => resolve(null), BALANCE.deviceReport.platformVersionWaitMs);
         });
-        return Promise.race([this.platformVersion, timeout]).finally(() => clearTimeout(timer));
+        return Promise.race([read, timeout]).finally(() => clearTimeout(timer));
     }
 }

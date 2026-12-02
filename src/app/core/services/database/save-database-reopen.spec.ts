@@ -358,6 +358,16 @@ describe('save database reopened after the browser closed it', () => {
             });
         });
 
+        it('a save deleted under the tab while it reopens is closed for good: there is nothing to reopen', async () => {
+            const { closed, reports, degradations, confirm } = make();
+            closed.markReopening();
+            reports.reportSaveClosed('write', { at: 'hub/owed-grants', change: 'delete' });
+            await settle();
+            expect(closed.state()).toBe('closed');
+            expect(confirm).toHaveBeenCalledTimes(1);
+            expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, expect.objectContaining({ via: 'write', change: 'delete' }));
+        });
+
         it('a reopen that worked is reported once a page, as information, and never hides a later failure', async () => {
             const { closed, reports, degradations, confirm } = make();
             reports.reportSaveReopened({ collection: '_rxdb_internal', reopen: 'ok' });

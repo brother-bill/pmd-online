@@ -1,8 +1,6 @@
 /**
- * Every `sound/battle` key the game can ask the CDN for whose Ogg the CDN
- * carries: the list `battle-sfx-twins.ts` holds, so each has an MP3 twin
- * for Safari on iOS before 18.4, which decodes no Ogg (PMD-ONLINE-11,
- * 2026-12-02).
+ * Every `sound/battle` key the game can ask the CDN for whose MP3 the CDN
+ * carries: the list `battle-sfx-keys.ts` holds.
  *
  * Which keys the game can ask for:
  *
@@ -15,15 +13,17 @@
  *    the same keys). A key a comment quotes is a candidate too, which can
  *    only add a key the HEAD then keeps or drops.
  *
- * Each candidate's `.ogg` is HEAD-checked at the asset base; the ones that
- * answer 200 are printed one per line, the count and their total size on
- * stderr. A key whose Ogg is not on the CDN has nothing to be twinned from
- * (a move with no sound of its own plays `DUN_Attack`).
+ * Each candidate's `.mp3` (`battleSfxPath`) is HEAD-checked at the asset
+ * base; the ones that answer 200 are printed one per line, the count and
+ * their total size on stderr. A candidate with no MP3 whose Ogg the rip does
+ * carry is named on stderr too: the game would ask for it and hear nothing
+ * (a move falls back to `DUN_Attack`), so encode it from that Ogg with
+ * `encode-mp3.ts` and hand it to the owner's upload. A key with neither has
+ * no sound of its own.
  *
  * Run (from apps/pmd-online):
  *   node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audio/list-battle-sfx-keys.ts > /tmp/battle-keys.txt
- * then compare with `BATTLE_SFX_TWIN_KEYS`, and give a new key its twin
- * (`encode-mp3-twins.ts --keys`). Env: ASSET_BASE_URL.
+ * then compare with `BATTLE_SFX_KEYS`. Env: ASSET_BASE_URL.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
 import { assetBase } from '../assets/asset-base.ts';
 import { clientSourceFiles } from '../assets/asset-refs.ts';
+import { battleSfxPath } from '../../src/app/shared/config/sfx-paths.config.ts';
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -63,22 +64,33 @@ async function main(): Promise<void> {
     const moves = Dex.forGen(9).moves.all().map(move => moveSfxKey(move.name));
     const candidates = [...new Set([...moves, ...literalKeys()])].sort();
     const found: { key: string; bytes: number }[] = [];
+    const oggOnly: string[] = [];
+    const head = async (path: string): Promise<Response | null> => {
+        const response = await fetch(`${base}/${path}`, { method: 'HEAD', signal: AbortSignal.timeout(20_000) });
+        if (response.ok) return response;
+        if (response.status !== 404) throw new Error(`${path}: HTTP ${response.status}; run again`);
+        return null;
+    };
     let next = 0;
     // A dozen in flight: the CDN rate-limits a wide sweep, which reads as false misses.
     await Promise.all(
         Array.from({ length: 12 }, async () => {
             while (next < candidates.length) {
                 const key = candidates[next++];
-                const response = await fetch(`${base}/sound/battle/${key}.ogg`, { method: 'HEAD', signal: AbortSignal.timeout(20_000) });
-                if (response.ok) found.push({ key, bytes: Number(response.headers.get('content-length') ?? 0) });
-                else if (response.status !== 404) throw new Error(`${key}.ogg: HTTP ${response.status}; run again`);
+                const mp3 = await head(battleSfxPath(key));
+                if (mp3) found.push({ key, bytes: Number(mp3.headers.get('content-length') ?? 0) });
+                else if (await head(`sound/battle/${key}.ogg`)) oggOnly.push(key);
             }
         }),
     );
     found.sort((a, b) => (a.key < b.key ? -1 : 1));
     for (const { key } of found) console.log(key);
     const total = found.reduce((sum, row) => sum + row.bytes, 0);
-    console.error(`${found.length} of ${candidates.length} candidate keys have an Ogg at ${base} (${total} bytes)`);
+    console.error(`${found.length} of ${candidates.length} candidate keys have an MP3 at ${base} (${total} bytes)`);
+    if (oggOnly.length) {
+        console.error(`${oggOnly.length} have only the rip's Ogg; encode each with encode-mp3.ts: ${oggOnly.sort().join(', ')}`);
+        process.exitCode = 1;
+    }
 }
 
 await main();

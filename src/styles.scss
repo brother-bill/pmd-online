@@ -100,6 +100,9 @@
     // - connection: the connection notice (app-connection-banner), readable
     //   over every scene and view, under the dev tools and every dialog (a
     //   modal's buttons are never under it).
+    // - render-failure: the page shown instead of the game when the browser
+    //   cannot draw it with WebGL (app-render-failure-page), over every
+    //   canvas sibling and the Dev tools, under the boot notice and dialogs.
     // - boot-notice: the slow-boot notice, level with CDK's own overlay
     //   container (1000), where every dialog — the story box included — lives.
     --pmd-z-hud-readout: -1;
@@ -117,6 +120,7 @@
     --pmd-z-connection: 910;
     /* The Dev tools hub (F3): over every canvas sibling, the chat log included. */
     --pmd-z-dev-tools: 950;
+    --pmd-z-render-failure: 990;
     --pmd-z-boot-notice: 1000;
 
     // Pokémon gold accents — the ONLY source for the gold highlight family.

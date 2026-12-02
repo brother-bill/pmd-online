@@ -58,6 +58,8 @@ describe('RescueRewardDialogComponent', () => {
     const button = (text: string) =>
         [...pane().querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === text)!;
     const status = () => pane().querySelector('p.status')!.textContent?.trim();
+    /** The buttons a player can reach: none inside the hidden (empty) grid pane. */
+    const shown = () => [...pane().querySelectorAll<HTMLButtonElement>('button')].filter(b => !b.closest('[hidden]'));
     const active = () => document.activeElement as HTMLElement | null;
 
     function press(key: string): KeyboardEvent {
@@ -132,9 +134,9 @@ describe('RescueRewardDialogComponent', () => {
         expect(pane().textContent).toContain(lookup('story.rescue.thanks.subtitle-named', { name: 'Brave Charizard #4821' }));
         expect(grid().getAttribute('aria-label')).toBe(lookup('story.rescue.thanks.choices'));
         expect(cells().map(cell => cell.getAttribute('aria-label'))).toEqual([
-            'Poké, 500 in your purse',
-            'Oran Berry, 2 in your bag',
-            'Apple, 1 in your bag',
+            'Poké: 500 in your purse, 0 in the bank',
+            'Oran Berry: 2 in your bag, 0 in storage',
+            'Apple: 1 in your bag, 0 in storage',
         ]);
         // One tab stop for the whole grid
         expect(grid().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
@@ -144,7 +146,7 @@ describe('RescueRewardDialogComponent', () => {
         open();
         focusGrid();
         press('ArrowRight');
-        expect(active()?.getAttribute('aria-label')).toBe('Oran Berry, 2 in your bag');
+        expect(active()?.getAttribute('aria-label')).toBe('Oran Berry: 2 in your bag, 0 in storage');
 
         pressEnter();
         const sendButton = button('Send Oran Berry');
@@ -231,22 +233,50 @@ describe('RescueRewardDialogComponent', () => {
         expect(status()).toBe(lookup('story.rescue.thanks.unavailable'));
     });
 
-    it('skips without sending, and offers no Poké from an empty purse', () => {
-        open({ money: 0, options: [] });
+    // Owner 2026-12-02: never an empty picker. Nothing anywhere to give is
+    // a kind sentence and ONE button.
+    it('with nothing to give, says so kindly and offers one button', () => {
+        open({ money: 0, bank: 0, options: [] });
         expect(cells()).toHaveLength(0);
-        expect(pane().textContent).toContain(lookup('story.rescue.thanks.empty'));
-        button(lookup('story.rescue.thanks.skip')).click();
+        expect(pane().querySelector<HTMLElement>('.pane')!.hidden).toBe(true);
+        expect(pane().querySelector('p.nothing')?.textContent?.trim()).toBe(lookup('story.rescue.thanks.nothing'));
+        const buttons = shown();
+        expect(buttons.map(b => b.textContent?.trim())).toEqual([lookup('story.rescue.thanks.nothing-ok')]);
+        buttons[0].click();
         expect(closed).toBe('skipped');
         expect(send).not.toHaveBeenCalled();
+    });
+
+    it('says what the SOS offer already sent, and still offers one more gift', () => {
+        open({ offered: 'Joy Seed' });
+        expect(pane().querySelector('p.offered')?.textContent?.trim()).toBe(lookup('story.rescue.thanks.offer-sent', { item: 'Joy Seed' }));
+        expect(cells().length).toBeGreaterThan(0);
+    });
+
+    it('with only the offer sent and nothing else, names the offer and has one button', () => {
+        open({ money: 0, options: [], offered: 'Joy Seed' });
+        expect(pane().querySelector('p.nothing')?.textContent?.trim()).toBe(lookup('story.rescue.thanks.nothing-offered', { item: 'Joy Seed' }));
+        expect(shown()).toHaveLength(1);
+    });
+
+    it('draws Poké from the purse and the bank together', () => {
+        open({ money: 0, bank: 300, options: [] });
+        expect(cells()).toHaveLength(1);
+        expect(cells()[0].getAttribute('aria-label')).toBe('Poké: 0 in your purse, 300 in the bank');
+    });
+
+    it('names where an item is: the bag and storage', () => {
+        open({ options: [{ itemId: 'max_elixir', name: 'Max Elixir', count: 3, bag: 1, storage: 2 }] });
+        expect(cells()[1].getAttribute('aria-label')).toBe('Max Elixir: 1 in your bag, 2 in storage');
     });
 
     it('picks and sends with the d-pad and A', async () => {
         open();
         tap(LibGamepadButton.DPAD_DOWN);
-        expect(active()?.getAttribute('aria-label')).toBe('Poké, 500 in your purse');
+        expect(active()?.getAttribute('aria-label')).toBe('Poké: 500 in your purse, 0 in the bank');
         tap(LibGamepadButton.DPAD_RIGHT);
         tap(LibGamepadButton.DPAD_RIGHT);
-        expect(active()?.getAttribute('aria-label')).toBe('Apple, 1 in your bag');
+        expect(active()?.getAttribute('aria-label')).toBe('Apple: 1 in your bag, 0 in storage');
         tap(LibGamepadButton.A);
         expect(active()).toBe(button('Send Apple'));
         tap(LibGamepadButton.A);

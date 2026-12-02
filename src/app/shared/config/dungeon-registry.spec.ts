@@ -5,12 +5,14 @@ import {
     MIN_DUNGEON_FLOORS,
     bandFloorFor,
     bossLevel,
+    dungeonEnemyLevel,
     dungeonLevel,
     enemyLevelForFloor,
     floorsForDungeon,
     getDungeonById,
     getDungeonByIndex,
     missionFloorFor,
+    openingFloorLevelEase,
     parkedFloorFor,
     rankBand,
     rescaleFloorBand,
@@ -19,6 +21,7 @@ import {
 import { DUNGEON_SPAWN_TABLES } from '../../features/dungeon/config/dungeon-spawn-tables.generated';
 import { THREADS } from './regions/regions.config';
 import { STORY_QUESTS } from '../../features/story/config/story-quests';
+import { BALANCE } from './balance.config';
 
 describe('dungeon registry', () => {
     it('has 104 contiguous entries in unlock order', () => {
@@ -65,6 +68,49 @@ describe('dungeon registry', () => {
         expect(enemyLevelForFloor(99, 5)).toBe(100); // ceiling of 100
         expect(bossLevel(10)).toBe(15);
         expect(bossLevel(100)).toBe(100);
+    });
+
+    describe('the opening ease (owner 2026-12-02)', () => {
+        const levels = (index: number) => {
+            const def = getDungeonByIndex(index)!;
+            return Array.from({ length: def.floors }, (_, i) => dungeonEnemyLevel(def, i + 1));
+        };
+
+        it("takes one level off each of Tiny Woods' floors and leaves its boss", () => {
+            expect(levels(1)).toEqual([2, 4, 6]);
+            expect(bossLevel(dungeonLevel(1))).toBe(8);
+        });
+
+        it('still climbs every floor into the boss', () => {
+            const floors = levels(1);
+            for (let i = 1; i < floors.length; i++) expect(floors[i]).toBeGreaterThan(floors[i - 1]);
+            expect(bossLevel(dungeonLevel(1))).toBeGreaterThan(floors[floors.length - 1]);
+        });
+
+        it('names only dungeons that exist, and never takes a floor below 1 or above the ramp', () => {
+            for (const [id, ease] of Object.entries(BALANCE.openingFloorLevelEase)) {
+                const def = getDungeonById(id)!;
+                expect(def, id).toBeDefined();
+                expect(ease.length).toBeLessThanOrEqual(def.floors);
+                for (let floor = 1; floor <= def.floors; floor++) {
+                    const ramp = enemyLevelForFloor(dungeonLevel(def.index), floor, def.floors);
+                    expect(dungeonEnemyLevel(def, floor)).toBeGreaterThanOrEqual(1);
+                    expect(dungeonEnemyLevel(def, floor)).toBeLessThanOrEqual(ramp);
+                }
+            }
+        });
+
+        it("keeps today's curve on every other dungeon, so the next one joins without a cliff", () => {
+            for (const def of DUNGEON_REGISTRY) {
+                if (def.id in BALANCE.openingFloorLevelEase) continue;
+                for (let floor = 1; floor <= def.floors; floor++) {
+                    expect(openingFloorLevelEase(def.id, floor)).toBe(0);
+                    expect(dungeonEnemyLevel(def, floor)).toBe(enemyLevelForFloor(dungeonLevel(def.index), floor, def.floors));
+                }
+            }
+            // Frosty Forest still opens no higher than Tiny Woods' last floor: no cliff into the next dungeon.
+            expect(levels(2)[0]).toBeLessThanOrEqual(levels(1)[2]);
+        });
     });
 
     describe('floor counts (PMD-scaled, owner 2026-10-26)', () => {

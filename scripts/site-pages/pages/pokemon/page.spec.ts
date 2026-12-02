@@ -14,7 +14,7 @@ import { fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
 import { pages as movePages } from '../moves/page.ts';
 import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData } from '../dungeons/wiki-data.ts';
-import { evolutionLine, requirementText } from './evolution.ts';
+import { evolutionLine, requirementText } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
 import { pages, portraitAlt } from './page.ts';
 
 const dirs: string[] = [];

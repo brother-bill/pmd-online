@@ -9,6 +9,7 @@ import type { PlayerAlias } from '../../../../../core/services/alias/player-alia
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PlaytimeService } from '../../../../../core/services/playtime/playtime.service';
+import { HOME_SCREEN_SAVE_HINT } from '../../../../../core/services/storage-persistence/home-screen-hint';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
@@ -63,6 +64,8 @@ describe('Settings → Account section', () => {
         playedSeconds?: number;
         /** False is the community build (`ONLINE_FEATURES`). */
         online?: boolean;
+        /** iOS in a browser tab (`HOME_SCREEN_SAVE_HINT`); false when left out. */
+        homeScreenHint?: boolean;
     }): void {
         auth = {
             isSignedIn: signal(state.signedIn),
@@ -103,6 +106,7 @@ describe('Settings → Account section', () => {
                 { provide: LOCAL_TEAM_CARD, useValue: { read: teamRead } },
                 { provide: PortraitLoaderService, useValue: portraits },
                 { provide: TranslationService, useValue: { instant: english } },
+                { provide: HOME_SCREEN_SAVE_HINT, useValue: state.homeScreenHint ?? false },
             ],
         });
         const fixture = TestBed.createComponent(AccountSettingsSectionComponent);
@@ -317,6 +321,28 @@ describe('Settings → Account section', () => {
                 english('story.settings.account.guestNumber'),
             );
             expect(text(action())).toBe(english('story.settings.account.signIn'));
+        });
+
+        it('signed out on an iPhone in Safari: one line says signing in or the Home Screen keeps the save', async () => {
+            render({ signedIn: false, team: null, homeScreenHint: true });
+            await vi.waitFor(() => expect(teamRead).toHaveBeenCalledOnce());
+            const line = host.querySelector('[data-testid="settings-keep-save-hint"]');
+            expect(text(line!)).toBe(english('story.settings.account.keepSaveIos'));
+            // Under the state line, plain text: not a second live region.
+            expect(line!.getAttribute('role')).toBeNull();
+            expect(line!.getAttribute('aria-live')).toBeNull();
+            expect(text(status())).toBe(english('story.settings.account.signedOut'));
+        });
+
+        it('says nothing about the Home Screen elsewhere, or once signed in', async () => {
+            render({ signedIn: false, team: null });
+            await vi.waitFor(() => expect(teamRead).toHaveBeenCalledOnce());
+            expect(host.querySelector('[data-testid="settings-keep-save-hint"]')).toBeNull();
+            host.remove();
+            TestBed.resetTestingModule();
+
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, homeScreenHint: true });
+            expect(host.querySelector('[data-testid="settings-keep-save-hint"]')).toBeNull();
         });
 
         it('signed out with no save yet (the main menu, before Play): "Guest", no portrait, Sign in', async () => {

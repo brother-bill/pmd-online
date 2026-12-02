@@ -51,6 +51,7 @@ import { SaveService } from '../../core/services/save/save.service';
 import { ItemGrantService } from '../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../core/services/progress/progress.service';
 import { ProgressionService } from '../../features/story/services/progression.service';
+import { forgetQuizLength, quizResumeStorage } from '../../features/story/scenes/personality-quiz/quiz-sitting';
 import { StoryStateService } from '../../features/story/services/story-state.service';
 import { TutorialSkipControlsService } from '../../features/story/services/tutorial-skip-controls.service';
 import { DungeonRunService } from '../../features/dungeon/services/dungeon-run.service';
@@ -673,6 +674,10 @@ export class TestApiService implements TestApiHookSink {
         // The hub's "Last Expedition" slot lives in localStorage, outside
         // the save, so the wipe above does not reach it (DungeonRunService).
         this.run.clearLastRunLog();
+        // So is a first-run quiz's length in progress, in this tab's session
+        // storage: a test that left the quiz mid-sitting would hand the next
+        // test's quiz its length, with no choice asked (quiz-sitting.ts).
+        forgetQuizLength(quizResumeStorage());
         // `ProgressService` publishes the cleared set as SIGNALS. They follow
         // the doc through a live query now, so the wipe above does reach
         // them — but on the stream's schedule, and this reset is awaited by

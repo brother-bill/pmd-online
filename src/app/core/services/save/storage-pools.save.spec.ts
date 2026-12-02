@@ -328,7 +328,7 @@ describe('storage limits in the save (doc 57)', () => {
             const open = vi.fn();
             const hub = Object.assign(Object.create(HubWorldScene.prototype), {
                 hubVisitId: 2, auth: { accountVersion: 2 }, scene: { isActive: () => true },
-                run: { isActive: () => false }, awaitRejoinFollow: async () => {}, db: service, save, dialogService: { open },
+                run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} }, db: service, save, dialogService: { open },
             }) as HubWorldScene;
             await HubWorldScene.prototype['resolveFrozenRun'].call(hub);
             expect(open).not.toHaveBeenCalled();

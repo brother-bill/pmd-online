@@ -1,12 +1,11 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { loopSeam, musicTrackSources } from '../../../shared/config/music-registry';
-import { mediaAudioSupport, pickPlayableSource } from '../../../shared/lib/audio/playable-source';
+import { loopSeam, musicTrackPath } from '../../../shared/config/music-registry';
 import type { LoopSeam } from '../../../shared/config/music-registry';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
-import { isAutoplayBlocked } from '../../boot/boot-sequence';
+import { isAutoplayBlocked, settleWithin } from '../../boot/boot-sequence';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
@@ -28,7 +27,12 @@ import { BALANCE } from '../../../shared/config/balance.config';
  *
  * Autoplay: browsers block play() before the first user gesture. When
  * that happens the requested track is parked and retried on the next
- * pointer/keydown, so "start BGM on scene create" is always safe to call.
+ * gesture, so "start BGM on scene create" is always safe to call. Which
+ * event a browser counts as the gesture differs (iOS grants media its
+ * activation at the END of a tap: `touchend`, `pointerup`), so the retry
+ * listens for every one of them and stays armed until the track starts,
+ * something newer replaces it, or it fails for a reason a gesture cannot
+ * fix (a load or decode error). Only an autoplay refusal ever parks.
  *
  * Loop seams: a track whose file cannot loop on its own (`loopSeam`, the
  * owner's two originals) still loops natively, and on top of that a second
@@ -70,9 +74,10 @@ export class MusicService {
     }
     /** Tracks warmed by preload(), adopted (and removed) by play(). */
     private readonly preloaded = new Map<string, WarmedTrack>();
-    /** Track blocked by the autoplay policy, replayed on first gesture. */
-    private pendingGestureTrack: { track: string; opts: PlayOptions } | null = null;
-    private gestureHooked = false;
+    /** Track blocked by the autoplay policy, retried on its element from the next gesture. */
+    private parked: ParkedTrack | null = null;
+    /** Takes the gesture listeners off (`park`), while they are on. */
+    private gestureListeners: AbortController | null = null;
     /**
      * Generation of synchronized operations (the Stadium). Every synced call
      * takes a new one, and so do `play()` and `stop()`: an operation that
@@ -182,6 +187,7 @@ export class MusicService {
         }
         this.supersedeSynced();
         this.disarmSeam();
+        this.unpark();
         this.currentTrack = track;
 
         const previous = this.audio;
@@ -211,24 +217,39 @@ export class MusicService {
                 { once: true },
             );
         }
-        const level = this.levelOf(el);
-        level.set(opts.fadeInMs ? 0 : this.volume);
+        this.levelOf(el).set(opts.fadeInMs ? 0 : this.volume);
         this.audio = el;
 
+        return this.start(el, track, opts);
+    }
+
+    /**
+     * `el.play()` for `play()` and for the gesture retry, and what follows
+     * it: the fade-in and the seam once it sounds; on an autoplay refusal,
+     * the track parked on this element for the next gesture; on any other
+     * failure, nothing parked, since a gesture cannot fix a missing or
+     * undecodable file.
+     */
+    private start(el: HTMLAudioElement, track: string, opts: PlayOptions): Promise<MusicPlayResult> {
         return el.play().then(
             () => {
-                this.pendingGestureTrack = null;
-                if (opts.fadeInMs) void level.fadeTo(this.volume, opts.fadeInMs);
+                if (this.audio !== el) return 'playing' as const;
+                this.unpark();
+                if (opts.fadeInMs) void this.levelOf(el).fadeTo(this.volume, opts.fadeInMs);
                 this.armSeam(el, track);
                 return 'playing' as const;
             },
             (error: unknown) => {
-                if (opts.parkOnBlock !== false) {
-                    // Autoplay policy — retry on the first user gesture
-                    this.pendingGestureTrack = { track, opts };
-                    this.hookGestureRetry();
+                const blocked = isAutoplayBlocked(error);
+                const parked = this.parked;
+                if (parked?.el === el) parked.trying = false;
+                const ours = this.audio === el && this.currentTrack === track;
+                if (blocked && ours && opts.parkOnBlock !== false) {
+                    if (parked?.el !== el) this.park({ el, track, opts, trying: false });
+                } else if (parked?.el === el) {
+                    this.unpark();
                 }
-                return isAutoplayBlocked(error) ? ('blocked' as const) : ('failed' as const);
+                return blocked ? ('blocked' as const) : ('failed' as const);
             },
         );
     }
@@ -237,8 +258,8 @@ export class MusicService {
     stop(fadeOutMs = 0): Promise<void> {
         this.supersedeSynced();
         this.disarmSeam();
+        this.unpark();
         this.currentTrack = null;
-        this.pendingGestureTrack = null;
         const el = this.audio;
         this.audio = null;
         if (!el) return Promise.resolve();
@@ -319,7 +340,7 @@ export class MusicService {
      */
     async startSynced(track: string, positionMs: () => number): Promise<SyncedPlayResult> {
         const op = ++this.syncOp;
-        this.pendingGestureTrack = null;
+        this.unpark();
         this.disarmSeam();
         let el = this.currentTrack === track ? this.audio : null;
         if (!el) {
@@ -415,13 +436,25 @@ export class MusicService {
         const duration = Number.isFinite(el.duration) ? el.duration : Number.POSITIVE_INFINITY;
         el.currentTime = Math.max(0, Math.min(duration, positionMs() / 1000));
         if (!el.paused) return 'playing';
+        let started: boolean;
         try {
-            await el.play();
+            started = await settleWithin(el.play().then(() => true), BALANCE.stadiumSync.audioPlayTimeoutMs, false, {
+                rejections: 'throw',
+            });
         } catch (error: unknown) {
             if (op !== this.syncOp) return 'superseded';
             return isAutoplayBlocked(error) ? 'blocked' : 'failed';
         }
-        return op === this.syncOp && this.audio === el ? 'playing' : 'superseded';
+        const ours = op === this.syncOp && this.audio === el;
+        if (started) return ours ? 'playing' : 'superseded';
+        // A play() that never started (iPhone audit F7: a stalled stream can
+        // leave it pending for good). Pause it, which settles it, so a late
+        // start cannot sound at a position the run has long since passed;
+        // the run goes on without sound. An element somebody newer holds is
+        // theirs to leave alone.
+        if (!ours) return 'superseded';
+        el.pause();
+        return 'failed';
     }
 
     /**
@@ -560,21 +593,12 @@ export class MusicService {
     private element(track: string): HTMLAudioElement {
         const el = new Audio();
         el.crossOrigin = 'anonymous';
-        el.src = this.trackUrl(track, el);
+        el.src = this.trackUrl(track);
         return el;
     }
 
-    /**
-     * The first of the track's files the element can play (an Ogg track's
-     * MP3 twin on iOS before 18.4, PMD-ONLINE-11), else its own file, which
-     * is what it always fetched: an element that answers `canPlayType` with
-     * nothing (jsdom, a browser that plays neither) behaves as before.
-     */
-    private trackUrl(track: string, el: HTMLAudioElement): string {
-        const sources = musicTrackSources(track);
-        const probe = sources.length > 1 && typeof el.canPlayType === 'function';
-        const path = probe ? pickPlayableSource(sources, mediaAudioSupport(el)) : null;
-        return this.assets.getAssetUrl(path ?? sources[0]);
+    private trackUrl(track: string): string {
+        return this.assets.getAssetUrl(musicTrackPath(track));
     }
 
     /** Done with this element: stop it and hand its nodes back to the graph. */
@@ -590,22 +614,60 @@ export class MusicService {
             .then(() => this.silence(el));
     }
 
-    private hookGestureRetry(): void {
-        if (this.gestureHooked) return;
-        this.gestureHooked = true;
-        const retry = () => {
-            this.gestureHooked = false;
-            const pending = this.pendingGestureTrack;
-            this.pendingGestureTrack = null;
-            // Only replay if nothing newer superseded the parked track
-            if (pending && this.currentTrack === pending.track) {
-                this.currentTrack = null; // force play() through the no-op guard
-                this.play(pending.track, pending.opts);
-            }
-        };
-        window.addEventListener('pointerdown', retry, { once: true });
-        window.addEventListener('keydown', retry, { once: true });
+    /** Park a refused track on its element and listen for the gesture that can start it. */
+    private park(parked: ParkedTrack): void {
+        this.unpark();
+        this.parked = parked;
+        const listeners = new AbortController();
+        this.gestureListeners = listeners;
+        const retry = () => this.retryParked();
+        for (const type of GESTURE_EVENTS) {
+            window.addEventListener(type, retry, { signal: listeners.signal, passive: true });
+        }
     }
+
+    /** Forget the parked track and take every gesture listener off. */
+    private unpark(): void {
+        this.parked = null;
+        this.gestureListeners?.abort();
+        this.gestureListeners = null;
+    }
+
+    /**
+     * A gesture: play the parked track's element again, from inside the
+     * event. One tap is several events (`pointerdown` … `touchend`,
+     * `pointerup`), and on iOS only the late ones can start media, so a
+     * refusal on the first leaves the listeners armed for the next. While a
+     * retry is still pending (the browser allowed it and is buffering) the
+     * next event waits for it rather than playing on top.
+     */
+    private retryParked(): void {
+        const parked = this.parked;
+        if (!parked) return;
+        if (this.audio !== parked.el || this.currentTrack !== parked.track) {
+            this.unpark();
+            return;
+        }
+        if (parked.trying) return;
+        parked.trying = true;
+        void this.start(parked.el, parked.track, parked.opts);
+    }
+}
+
+/**
+ * The events a parked track is retried on. `pointerdown` and `keydown` are
+ * the gesture on a desktop; iOS Safari grants media playback its activation
+ * at the end of a tap instead, so `touchend` and `pointerup` too.
+ */
+const GESTURE_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
+
+/** A track the autoplay policy refused, waiting on its own element for a gesture. */
+interface ParkedTrack {
+    readonly el: HTMLAudioElement;
+    readonly track: string;
+    readonly opts: PlayOptions;
+    /** A retry's `play()` is pending. */
+    trying: boolean;
 }
 
 export interface PlayOptions {
