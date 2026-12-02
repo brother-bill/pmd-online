@@ -132,6 +132,14 @@ export class DungeonPlayer {
     /** When this returns true a UI layer (ground menu) owns input — gameplay polling pauses. */
     public isUiCaptured?: () => boolean;
     /**
+     * An attack press (Space, Z's tap, pad Ⓐ) facing somebody you can only
+     * talk to (a mission client, a Secret Bazaar keeper): the scene talks to
+     * them and returns true, and the swing never happens. A swing at either
+     * hits nothing, so nothing a player relies on is lost (owner 2026-12-02,
+     * the walk-up prompt).
+     */
+    public talkInstead?: (facing: Direction8) => boolean;
+    /**
      * The HUD toolbar's "Face in place" toggle (doc 69 §3 [E], ticket H7):
      * while it reads true the leader turns instead of walking, exactly as if
      * Z (pad Y) were held. A level, not an edge: releasing a held Z while
@@ -578,7 +586,8 @@ export class DungeonPlayer {
                         !this.rotationLocked &&
                         !this.turnLocked &&
                         !this.isWarping &&
-                        !this.isDisplacing
+                        !this.isDisplacing &&
+                        !this.talkInstead?.(this.currentDirection as Direction8)
                     ) {
                         this.isAttacking = true;
                         this.startAttackAnimation();

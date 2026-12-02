@@ -1770,6 +1770,14 @@ export const BALANCE = {
     storyMiniBossHpMultiplier: 2.5,
     /** How close (tiles, Chebyshev) the leader comes before a floor encounter speaks. */
     storyEncounterReachTiles: 3,
+    /**
+     * The dungeon's walk-up prompt (owner 2026-12-02: "show a prompt you can
+     * click when near enough"): `[E] Talk to …` over a mission client or a
+     * Secret Bazaar keeper from this many tiles (Chebyshev), and a `!` over
+     * them from `dungeonTalkMarkerTiles` once their tile has been seen.
+     */
+    dungeonTalkPromptTiles: 2,
+    dungeonTalkMarkerTiles: 7,
     /** A3-5c: how long the dreaming star waits for the player's wave before the Partner waves. */
     storyStarWaveWaitMs: 5000,
     /**

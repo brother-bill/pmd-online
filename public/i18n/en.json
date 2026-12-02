@@ -7420,6 +7420,12 @@
                     "history": {
                         "label": "Message history",
                         "keyboard": "T"
+                    },
+                    "talk": {
+                        "label": "Talk / Interact",
+                        "keyboard": "E, or click the prompt",
+                        "gamepad": "Ⓧ in town · Ⓐ facing them in a dungeon",
+                        "touch": "Tap the prompt"
                     }
                 },
                 "change": "Change controls…"
@@ -10268,7 +10274,8 @@
                 "colosseumItem": "Colosseum: use a seed or orb next turn",
                 "campCameraTurnLeft": "3D camera: turn left",
                 "campCameraTurnRight": "3D camera: turn right",
-                "campHudFocus": "3D camp: go to the on-screen buttons"
+                "campHudFocus": "3D camp: go to the on-screen buttons",
+                "dungeonTalk": "Talk to who the prompt names"
             },
             "key": {
                 "arrowUp": "Up Arrow",

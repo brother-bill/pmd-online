@@ -512,6 +512,35 @@ export class TileInteractionHandler {
     }
 
     /**
+     * Talk to the client or the keeper standing on `at`, from `pos` beside it
+     * (the walk-up prompt's Talk: its key, a click on it, or Ⓐ facing them,
+     * owner 2026-12-02). What a step up to them would have said, asked
+     * again: a client already spoken to on this approach is forgotten first,
+     * so a "no" to the Give prompt can become a yes without walking off and
+     * back. Null when nobody is there or `pos` is not beside it.
+     */
+    talkTo(
+        pos: GridPosition,
+        at: GridPosition,
+        context: TurnEngineContext,
+    ): { delivery?: DeliveryOffer; stallKind?: string } | null {
+        if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) !== 1) return null;
+        const tile = this.dungeonState.getTileStateAt(at.x, at.y);
+        const client = tile?.hasMissionClient;
+        if (client) {
+            this.promptedClients.delete(client.missionId);
+            const delivery = this.checkAdjacentMissionClients(pos, context);
+            return delivery ? { delivery } : {};
+        }
+        const stall = tile?.hasBazaarStall;
+        if (stall) {
+            this.greetedStalls.add(stall.kind);
+            return { stallKind: stall.kind };
+        }
+        return null;
+    }
+
+    /**
      * The player's answer to a {@link DeliveryOffer}. A yes spends exactly
      * ONE of the item and completes the objective (`MISSION_CLIENT_REACHED`,
      * which the scene turns into the save write); a no costs nothing and the
