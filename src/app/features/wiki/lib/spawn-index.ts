@@ -1,0 +1,306 @@
+/**
+ * "Where Pokémon live" (owner 2026-12-02, a launch-day player asking where
+ * Dreepy and Gabite are): who spawns in which dungeon, how common, on which
+ * floors, whether it can join, and how to reach the place. Built from the
+ * live tables, never a hand copy, and read twice: the wiki's finder
+ * (`spawn-finder/`, the tables loaded on demand) and the static section page
+ * (`scripts/site-pages/pages/wiki-sections/`), so both say the same thing.
+ *
+ * Every fact comes from the module the game decides it with:
+ *  - the dungeons, their floors and order from `DUNGEON_REGISTRY`, and the
+ *    door to each from its placement (`placementFor`), the same gate the
+ *    dungeon list evaluates;
+ *  - who spawns where from the generated spawn tables, through the Set Out
+ *    gate's own tiering (`tierWildlife`): the same share, the same
+ *    common / uncommon / rare / very rare words, and the same sprite filter
+ *    `DungeonRunService.buildEnemyPool` applies (a species with no sprite
+ *    never spawns, so it is not listed);
+ *  - recruiting from `recruitment.ts` over `PMD_RECRUIT_DATA`, called the way
+ *    `TurnEngine.tryWildRecruit` calls it;
+ *  - evolution from `evolutionLine` (the Luminous Spring's edges);
+ *  - the other ways in from the boss rows, the weekly raid schedule, the Pit's
+ *    trial floors, the fishing pools and the partner list.
+ */
+import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
+import { DUNGEON_REGISTRY, type DungeonDef, type SpawnEntry } from '../../../shared/config/dungeon-registry';
+import { PIT_BOSS_INTERVAL, PIT_NAME, pitSegmentDef } from '../../../shared/config/pit-config';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { REGIONS, placementFor } from '../../../shared/config/regions/regions.config';
+import { getItemDef } from '../../../shared/config/item-registry';
+import type { Gate } from '../../../shared/lib/progression-gate/gate';
+import { getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { MAX_LEVEL } from '../../../shared/types/pokemon';
+import type { FishTier } from '../../../shared/config/fishing/fishing.config';
+import { PMD_RECRUIT_DATA } from '../../dungeon/lib/progression/pmd-recruit-data.generated';
+import { bossRecruitChance, recruitBase, wildRecruitChance } from '../../dungeon/lib/progression/recruitment';
+import { tierWildlife } from '../../dungeon/lib/wildlife/wildlife-tiers';
+import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
+import { evolutionLine } from './evolution-line';
+import { percentText } from './spawn-words';
+import type {
+    DungeonSpawnRow, DungeonSpawns, FloorBand, OtherSource, RecruitInfo, SpawnIndex, SpawnIndexSources, SpeciesSpawns,
+} from './spawn-types';
+
+export type {
+    DungeonSpawnRow, DungeonSpawns, FloorBand, OtherSource, RecruitInfo, SpawnIndex, SpawnIndexSources, SpawnTables,
+    SpeciesNameTables, SpeciesSpawns,
+} from './spawn-types';
+
+// ─── Words ───
+
+/** English region names. `spawn-index.spec.ts` holds each one to en.json's `<keyBase>.name`. */
+export const REGION_NAMES: Readonly<Record<string, string>> = {
+    'the-hometown-wilds': 'Hometown Wilds',
+    'the-sealed-coast': 'The Sealed Coast',
+    'the-spine-of-the-sky': 'The Spine of the Sky',
+    'the-riven-hours': 'The Riven Hours',
+    'the-northern-reach': 'The Northern Reach',
+    'the-lantern-marches': 'The Lantern Marches',
+    'the-riftfall-isles': 'The Riftfall Isles',
+    'the-sunless-span': 'The Sunless Span',
+    'the-hollow-crown': 'The Hollow Crown',
+    'the-worlds-edge': "The World's Edge",
+};
+
+export const FISH_TIER_WORDS: Readonly<Record<FishTier, string>> = {
+    common: 'common',
+    uncommon: 'uncommon',
+    rare: 'rare',
+    veryRare: 'very rare',
+    legendary: 'legendary',
+};
+
+function listOr(items: readonly string[]): string {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
+}
+
+function listAnd(items: readonly string[]): string {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+const dungeonNameOf = (id: string): string => DUNGEON_REGISTRY.find(d => d.id === id)?.displayName ?? id;
+const regionNameOf = (id: string): string => REGION_NAMES[id] ?? id;
+
+/** A gate in words, as a clause: `clearing Tiny Woods`, `reaching Silver rank`. */
+export function gateClause(gate: Gate): string {
+    switch (gate.kind) {
+        case 'beat': return 'a story event';
+        case 'cleared': return (gate.times ?? 1) > 1
+            ? `clearing ${dungeonNameOf(gate.dungeonId)} ${gate.times} times`
+            : `clearing ${dungeonNameOf(gate.dungeonId)}`;
+        case 'region': return `traveling to ${regionNameOf(gate.regionId)}`;
+        case 'rank': return `reaching ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `tier ${gate.tier}`} rank`;
+        case 'token': return `${gate.count} gang tokens`;
+        case 'key': return 'a key item';
+        case 'choice': return 'a story choice';
+        case 'all':
+        case 'any': {
+            // Nested groups get brackets so "and" and "or" never blur; a
+            // clause said twice (two story beats) reads once.
+            const other = gate.kind === 'all' ? 'any' : 'all';
+            const flat = (of: readonly Gate[]): Gate[] =>
+                of.flatMap(child => (child.kind === gate.kind ? flat(child.of) : [child]));
+            const parts = [...new Set(flat(gate.of).map(child => {
+                const text = gateClause(child);
+                return child.kind === other && child.of.length > 1 && /, | and | or /.test(text) ? `(${text})` : text;
+            }))];
+            if (parts.length === 0) return 'nothing';
+            return gate.kind === 'all' ? listAnd(parts) : listOr(parts);
+        }
+    }
+}
+
+const isOpen = (gate: Gate): boolean => gate.kind === 'all' && gate.of.length === 0;
+
+/**
+ * How to reach a dungeon: its region, the door on the dungeon itself, and,
+ * when that door is arriving in the region, the region's own travel gate.
+ */
+export function reachText(dungeonId: string): string {
+    const placement = placementFor(dungeonId);
+    if (!placement) return '';
+    const region = REGIONS.find(r => r.id === placement.regionId);
+    const where = `In ${regionNameOf(placement.regionId)}.`;
+    const own = placement.gate;
+    const regionTravel = region && !isOpen(region.travel) ? region.travel : null;
+    const isRegionDoor = (gate: Gate) => gate.kind === 'region' && gate.regionId === placement.regionId;
+    if (isOpen(own) || (isRegionDoor(own) && !regionTravel)) return `${where} Open from the start.`;
+    if (isRegionDoor(own) && regionTravel) return `${where} Opens after ${gateClause(regionTravel)}.`;
+    return `${where} Opens after ${gateClause(own)}.`;
+}
+
+// ─── Building ───
+
+function mergeBands(bands: readonly FloorBand[]): FloorBand[] {
+    const sorted = [...bands].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const out: [number, number][] = [];
+    for (const [from, to] of sorted) {
+        const last = out.at(-1);
+        if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+        else out.push([from, to]);
+    }
+    return out;
+}
+
+/** The pool builder's sprite filter: a species with no sprite never spawns. */
+function spawnable(table: readonly SpawnEntry[]): SpawnEntry[] {
+    return table.filter(entry => entry.weight > 0 && getPMDSpriteInfo(entry.species).hasSprite);
+}
+
+function dungeonSpawns(def: DungeonDef, table: readonly SpawnEntry[]): DungeonSpawns {
+    const entries = spawnable(table);
+    const bands = new Map<string, FloorBand[] | null>();
+    for (const entry of entries) {
+        const clamped: FloorBand | null = entry.floors
+            ? [Math.max(1, entry.floors[0]), Math.min(def.floors, entry.floors[1])]
+            : null;
+        const known = bands.get(entry.species);
+        if (known === null) continue;
+        if (!clamped) bands.set(entry.species, null);
+        else if (clamped[0] <= clamped[1]) bands.set(entry.species, [...(known ?? []), clamped]);
+    }
+    const rows: DungeonSpawnRow[] = tierWildlife(entries, def.floors)
+        .map(({ species, tier, share }) => {
+            const own = bands.get(species);
+            const merged = own ? mergeBands(own) : null;
+            // A band set that covers every floor is every floor.
+            const whole = merged?.length === 1 && merged[0][0] === 1 && merged[0][1] === def.floors;
+            return { species, tier, share, bands: !merged || whole ? null : merged };
+        })
+        .sort((a, b) => b.share - a.share || a.species.localeCompare(b.species));
+    const placement = placementFor(def.id);
+    return {
+        id: def.id,
+        name: def.displayName,
+        order: def.index,
+        floors: def.floors,
+        regionId: placement?.regionId ?? '',
+        reach: reachText(def.id),
+        boss: def.boss.species,
+        rows,
+    };
+}
+
+/** The Fast Friend IQ skill's recruit bonus (`iqFastFriendBonus`). */
+const FAST_FRIEND_BONUS = 0.05;
+
+export function recruitInfo(species: string): RecruitInfo {
+    const info = getPMDSpecies(species);
+    // TurnEngine.tryWildRecruit's own arguments: id, base stat total (300 for
+    // a species the dex lacks), and whether it evolves from something.
+    const id = info?.id ?? '';
+    const bst = info ? Object.values(info.baseStats).reduce((sum, value) => sum + value, 0) : 300;
+    const opts = { hasPrevo: info?.hasPrevo ?? false };
+    const data = recruitBase(id, bst, PMD_RECRUIT_DATA, opts);
+    const best = wildRecruitChance(id, bst, MAX_LEVEL, PMD_RECRUIT_DATA, opts, {
+        rankBonus: Math.max(...RANK_TIERS.map(tier => tier.recruitBonus)),
+        friendBowBonus: getItemDef('friend_bow')?.held?.recruitBonus ?? 0,
+        iqBonus: FAST_FRIEND_BONUS,
+    });
+    return {
+        recruitable: best > 0,
+        baseRate: data.baseRate,
+        always: data.fixed === true,
+        boostable: data.boostable,
+        best,
+    };
+}
+
+/** The deepest Pit floor the game checks a trial on before it repeats: one full lap of the registry. */
+function pitTrialFloors(): Map<string, number> {
+    const firstFloor = new Map<string, number>();
+    for (let trial = 1; trial <= DUNGEON_REGISTRY.length; trial++) {
+        const floor = trial * PIT_BOSS_INTERVAL;
+        const species = pitSegmentDef(floor).boss.species;
+        if (!firstFloor.has(species)) firstFloor.set(species, floor);
+    }
+    return firstFloor;
+}
+
+function otherSources(sources: SpawnIndexSources): Map<string, OtherSource[]> {
+    const out = new Map<string, OtherSource[]>();
+    const add = (species: string, source: OtherSource) => out.set(species, [...(out.get(species) ?? []), source]);
+    for (const def of DUNGEON_REGISTRY) {
+        add(def.boss.species, { kind: 'boss', dungeonId: def.id, group: (def.boss.count ?? 1) > 1 });
+    }
+    for (const species of new Set(RAID_SCHEDULE.map(week => week.boss))) add(species, { kind: 'raid' });
+    for (const [species, floor] of pitTrialFloors()) add(species, { kind: 'pit', floor });
+    for (const tier of Object.keys(sources.fishing) as FishTier[]) {
+        for (const entry of sources.fishing[tier]) add(entry.species, { kind: 'fishing', tier });
+    }
+    for (const species of PARTNER_CANDIDATES) add(species, { kind: 'partner' });
+    return out;
+}
+
+/** Every species worth a row: the dex's base formes, and any forme a source names. */
+function speciesNames(named: Iterable<string>): string[] {
+    const names = new Set<string>();
+    for (const species of pmdGenerations.get(9).species) {
+        if (!species.forme && species.num > 0) names.add(species.name);
+    }
+    for (const name of named) if (getPMDSpecies(name)) names.add(name);
+    return [...names];
+}
+
+export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
+    const dungeons = [...DUNGEON_REGISTRY]
+        .sort((a, b) => a.index - b.index)
+        .map(def => dungeonSpawns(def, sources.tables[def.id] ?? []));
+    const foundIn = new Map<string, { dungeonId: string; row: DungeonSpawnRow }[]>();
+    for (const dungeon of dungeons) {
+        for (const row of dungeon.rows) {
+            foundIn.set(row.species, [...(foundIn.get(row.species) ?? []), { dungeonId: dungeon.id, row }]);
+        }
+    }
+    const other = otherSources(sources);
+    const species: SpeciesSpawns[] = speciesNames([...foundIn.keys(), ...other.keys()]).map(name => {
+        const info = getPMDSpecies(name);
+        const dexNo = info?.num ?? 0;
+        const recruit = recruitInfo(name);
+        return {
+            name,
+            dexNo,
+            types: info ? [...info.types] : [],
+            es: sources.names.es[dexNo] ?? null,
+            ja: sources.names.ja[dexNo] ?? null,
+            foundIn: foundIn.get(name) ?? [],
+            recruit,
+            family: evolutionLine(name),
+            other: other.get(name) ?? [],
+            recruitLine: recruitText(recruit),
+            otherLines: (other.get(name) ?? []).map(otherSourceText),
+        };
+    });
+    species.sort((a, b) => a.dexNo - b.dexNo || a.name.localeCompare(b.name));
+    return {
+        dungeons,
+        species,
+        dungeonById: new Map(dungeons.map(d => [d.id, d])),
+        speciesByName: new Map(species.map(s => [s.name, s])),
+    };
+}
+
+// ─── Reading it ───
+
+/** `Always joins`, `8.2% base rate`, `Never joins`, `−10% base rate: needs bonuses first`. */
+export function recruitText(recruit: RecruitInfo): string {
+    if (recruit.always) return 'Always joins';
+    if (!recruit.recruitable) return 'Cannot be recruited';
+    if (!recruit.boostable) return `${percentText(recruit.baseRate)}, no bonus raises it`;
+    if (recruit.baseRate <= 0) return `${percentText(recruit.baseRate)} base rate: joins only with bonuses (up to ${percentText(recruit.best)})`;
+    return `${percentText(recruit.baseRate)} base rate (up to ${percentText(recruit.best)})`;
+}
+
+export function otherSourceText(source: OtherSource): string {
+    switch (source.kind) {
+        case 'boss': return source.group
+            ? `Boss of ${dungeonNameOf(source.dungeonId)}, as a group: a group never asks to join.`
+            : `Boss of ${dungeonNameOf(source.dungeonId)}. Clear it, then beat the boss there again: ${percentText(bossRecruitChance())} chance it asks to join (up to ${percentText(bossRecruitChance({ rankBonus: 1 }))}).`;
+        case 'raid': return 'A weekly raid legendary, always shiny. One member of the winning team takes it home, once per week each.';
+        case 'pit': return `A shiny prize of the ${PIT_NAME}: the trial on floor ${source.floor} and every lap after.`;
+        case 'fishing': return source.tier === 'legendary'
+            ? 'Caught at Whiscash Pond (legendary: the Super Rod, after clearing the dungeon it guards).'
+            : `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}).`;
+        case 'partner': return 'Offered as a partner after the personality quiz.';
+    }
+}

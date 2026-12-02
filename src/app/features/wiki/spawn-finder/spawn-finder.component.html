@@ -1,0 +1,137 @@
+<div class="finder">
+    <div class="modes" role="group" aria-label="Look up by">
+        <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="mode() === 'pokemon'" (click)="setMode('pokemon')">By Pokémon</button>
+        <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="mode() === 'dungeon'" (click)="setMode('dungeon')">By dungeon</button>
+    </div>
+
+    <div class="filters">
+        @if (mode() === 'pokemon') {
+            <label class="field name-field">
+                <span>Pokémon name (English, Spanish or Japanese)</span>
+                <input type="search" autocomplete="off" spellcheck="false" placeholder="Gabite, ガバイト…"
+                    [value]="query()" (input)="onQuery($event)">
+            </label>
+        } @else {
+            <label class="field">
+                <span>Dungeon</span>
+                <select (change)="onDungeon($event)">
+                    @for (option of index()?.dungeons ?? []; track option.id) {
+                        <option [value]="option.id" [selected]="option.id === dungeon()?.id">{{ option.order }}. {{ option.name }}</option>
+                    }
+                </select>
+            </label>
+        }
+        <label class="field">
+            <span>Type</span>
+            <select (change)="onType($event)">
+                <option value="" [selected]="typeFilter() === ''">Any type</option>
+                @for (type of types; track type) {
+                    <option [value]="type" [selected]="typeFilter() === type">{{ type }}</option>
+                }
+            </select>
+        </label>
+        <label class="check">
+            <input type="checkbox" [checked]="recruitableOnly()" (change)="onRecruitable($event)">
+            <span>Recruitable only</span>
+        </label>
+    </div>
+
+    <p class="status" role="status">{{ status() }}</p>
+    @if (loadState() === 'failed') {
+        <button type="button" libGameBtn variant="secondary" (click)="requestData()">Try again</button>
+    }
+
+    <div #results class="results" tabindex="-1" data-lib-focus-target>
+        @if (index()) {
+            @if (mode() === 'pokemon') {
+                @for (species of speciesShown(); track species.name) {
+                    <article class="card" [attr.aria-labelledby]="cardId(species)">
+                        <p class="card-title" [id]="cardId(species)">
+                            <strong>{{ species.name }}</strong>
+                            @if (species.ja) { <span class="alt" lang="ja">{{ species.ja }}</span> }
+                            @if (species.es) { <span class="alt" lang="es">{{ species.es }}</span> }
+                        </p>
+                        <p class="meta">No. {{ species.dexNo }} · {{ species.types.join(' / ') }}</p>
+                        @if (species.foundIn.length > 0) {
+                            <p class="meta">Recruiting: {{ species.recruitLine }}</p>
+                            <div class="finder-scroll">
+                                <table>
+                                    <caption>Where {{ species.name }} lives</caption>
+                                    <thead><tr>
+                                        <th scope="col">Dungeon</th>
+                                        <th scope="col">Floors</th>
+                                        <th scope="col">How common</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        @for (place of species.foundIn; track place.dungeonId) {
+                                            <tr>
+                                                <th scope="row">
+                                                    <button type="button" libGameBtn variant="ghost" class="jump" (click)="showDungeon(place.dungeonId)">{{ dungeonName(place.dungeonId) }}</button>
+                                                    <span class="reach">{{ dungeonReach(place.dungeonId) }}</span>
+                                                </th>
+                                                <td>{{ floorsText(place.row) }}</td>
+                                                <td>{{ tierWords[place.row.tier] }}, {{ percentText(place.row.share) }}</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        } @else {
+                            <p>Not found in dungeons.</p>
+                        }
+                        @if (species.otherLines.length > 0) {
+                            <ul class="other">
+                                @for (line of species.otherLines; track $index) { <li>{{ line }}</li> }
+                            </ul>
+                        }
+                        @if (species.family; as family) {
+                            <p class="family">Evolution: {{ familyLine(species) }}. A recruit evolves at the Luminous Spring.</p>
+                            <ul class="relatives">
+                                @for (relative of relatives(species); track relative.name) {
+                                    <li>
+                                        <button type="button" libGameBtn variant="ghost" class="jump" (click)="showSpecies(relative.name)">{{ relative.name }}</button>:
+                                        {{ relative.places }}
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </article>
+                }
+            } @else {
+                @if (dungeon(); as dungeon) {
+                    <p class="reach-line">{{ dungeon.reach }} {{ dungeon.floors }} floors, then {{ dungeon.boss }} on the boss floor.</p>
+                    @if (dungeonRows().length > 0) {
+                        <div class="finder-scroll">
+                            <table>
+                                <caption>Pokémon in {{ dungeon.name }}</caption>
+                                <thead><tr>
+                                    <th scope="col" [attr.aria-sort]="ariaSort('name')">
+                                        <button type="button" libGameBtn variant="ghost" class="sort" (click)="sortBy('name')">Pokémon<span aria-hidden="true">{{ ariaSort('name') === 'ascending' ? ' ▲' : ariaSort('name') === 'descending' ? ' ▼' : '' }}</span></button>
+                                    </th>
+                                    <th scope="col">Floors</th>
+                                    <th scope="col" [attr.aria-sort]="ariaSort('share')">
+                                        <button type="button" libGameBtn variant="ghost" class="sort" (click)="sortBy('share')">How common<span aria-hidden="true">{{ ariaSort('share') === 'ascending' ? ' ▲' : ariaSort('share') === 'descending' ? ' ▼' : '' }}</span></button>
+                                    </th>
+                                    <th scope="col">Recruit</th>
+                                </tr></thead>
+                                <tbody>
+                                    @for (item of dungeonRows(); track item.row.species) {
+                                        <tr>
+                                            <th scope="row">
+                                                <button type="button" libGameBtn variant="ghost" class="jump" (click)="showSpecies(item.row.species)">{{ item.row.species }}</button>
+                                                <span class="reach">{{ item.species?.types?.join(' / ') }}</span>
+                                            </th>
+                                            <td>{{ floorsText(item.row) }}</td>
+                                            <td>{{ tierWords[item.row.tier] }}, {{ percentText(item.row.share) }}</td>
+                                            <td>{{ recruitShort(item.species) }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                }
+            }
+        }
+    </div>
+</div>
