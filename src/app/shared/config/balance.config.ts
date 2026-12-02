@@ -714,6 +714,22 @@ export const BALANCE = {
      * to the party. `partyPresenceStaleMs` is three of these missed.
      */
     partyPresenceIntervalMs: 3_000,
+    /**
+     * Presence is sent on change, the LATEST record at most once per this
+     * gap (`PresencePacer`): five a second while walking, nothing between
+     * heartbeats while standing still. The scenes push every 50-100 ms, and
+     * each push used to be a send into the one ordered, reliable channel an
+     * intent waits behind (launch-day reports 2026-12-02: a 44 ms ICE round
+     * trip, a 385 ms game ping, and presences landing eight at once).
+     */
+    partyPresenceMinGapMs: 200,
+    /**
+     * A peer whose data channel holds more than this unsent is skipped by
+     * presence (replaceable state; the next send carries it) instead of
+     * queueing more in front of the intents and snapshots that cannot be
+     * replaced. Trystero's own backpressure starts at 64 KiB.
+     */
+    partyPresenceBacklogBytes: 8 * 1024,
     /** Co-op voting deadline from the first arrival; solo choices have no deadline. */
     partyVoteTimeoutMs: 20_000,
     /** Ballot retries and host/deadline polling, until the host result arrives. */

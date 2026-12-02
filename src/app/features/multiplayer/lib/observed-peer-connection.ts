@@ -141,6 +141,20 @@ export function formatRoute(link: PeerLinkStats): string {
  * class (its statics, its prototype, the configuration it is built with) is
  * `base`'s own.
  */
+/**
+ * What a peer's data channel still holds unsent, in bytes: the queue every
+ * later message to that peer waits behind (launch-day reports 2026-12-02,
+ * a 44 ms ICE round trip under a 385 ms game ping). Null when it cannot be
+ * read: a connection this file did not build, or no open channel yet.
+ */
+export function sendBacklogBytes(connection: unknown): number | null {
+    if (typeof connection !== 'object' || connection === null) return null;
+    const read = (connection as { sendBacklog?: unknown }).sendBacklog;
+    if (typeof read !== 'function') return null;
+    const bytes: unknown = read.call(connection);
+    return typeof bytes === 'number' && Number.isFinite(bytes) ? bytes : null;
+}
+
 export function observePeerConnections(
     base: typeof RTCPeerConnection,
     sink: PeerConnectionSink,
@@ -149,10 +163,30 @@ export function observePeerConnections(
         private observedScope: object | null | undefined;
         private observer: ConnectionWatch | undefined;
         private remoteDescriptionSet = false;
+        /** The data channel Trystero opened on this connection (see `sendBacklogBytes`). */
+        private sendChannel: RTCDataChannel | undefined;
 
         constructor(configuration?: RTCConfiguration) {
             super(configuration);
             this.attachObserver();
+            // The answering side's channel arrives this way; Trystero sets
+            // `ondatachannel`, which a listener does not displace.
+            this.addEventListener('datachannel', event => {
+                this.sendChannel = (event as RTCDataChannelEvent).channel;
+            });
+        }
+
+        // The offering side's channel: Trystero opens exactly one ("data").
+        override createDataChannel(label: string, init?: RTCDataChannelInit): RTCDataChannel {
+            const channel = super.createDataChannel(label, init);
+            this.sendChannel = channel;
+            return channel;
+        }
+
+        /** Bytes queued on this connection's channel and not yet sent (`sendBacklogBytes`). */
+        sendBacklog(): number | null {
+            const channel = this.sendChannel;
+            return channel && channel.readyState === 'open' ? channel.bufferedAmount : null;
         }
 
         // A pooled offer can be checked out by a later room. Adopt it only
