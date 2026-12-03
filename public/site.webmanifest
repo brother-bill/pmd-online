@@ -5,6 +5,7 @@
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
+    "display_override": ["fullscreen", "standalone"],
     "background_color": "#212121",
     "theme_color": "#212121",
     "icons": [

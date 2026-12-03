@@ -30,6 +30,8 @@ interface StoredSettings {
     dungeonHud?: Partial<DungeonHudPrefs>;
     /** Absent until the player picks one — see `readLogAloud`. */
     readLogAloud?: ReadLogAloud;
+    /** Absent until the player turns it off — see `onScreenControls`. */
+    onScreenControls?: boolean;
 }
 
 /**
@@ -72,6 +74,7 @@ export class UiSettingsService {
     private readonly _language = signal<GameLanguage | undefined>(undefined);
     private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
+    private readonly _onScreenControls = signal(true);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -121,6 +124,14 @@ export class UiSettingsService {
      */
     readonly readLogAloud = this._readLogAloud.asReadonly();
 
+    /**
+     * Whether the touch deck (the on-screen buttons under a touch screen's
+     * canvas) is shown. On by default. Off, a phone plays with a paired
+     * controller or the keyboard, and the deck is not mounted at all
+     * (`phaser-game.component.html`), so its virtual pad is never connected.
+     */
+    readonly onScreenControls = this._onScreenControls.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -143,6 +154,9 @@ export class UiSettingsService {
                 if (isReadLogAloud(stored.readLogAloud)) {
                     this._readLogAloud.set(stored.readLogAloud);
                     this.readLogAloudChosen = true;
+                }
+                if (typeof stored.onScreenControls === 'boolean') {
+                    this._onScreenControls.set(stored.onScreenControls);
                 }
             }
         } catch {
@@ -178,6 +192,11 @@ export class UiSettingsService {
         if (!isReadLogAloud(value)) return;
         this._readLogAloud.set(value);
         this.readLogAloudChosen = true;
+        this.persist();
+    }
+
+    setOnScreenControls(value: boolean): void {
+        this._onScreenControls.set(value);
         this.persist();
     }
 
@@ -226,6 +245,9 @@ export class UiSettingsService {
                     ...(this._language() ? { language: this._language() } : {}),
                     ...(Object.keys(this._dungeonHud()).length > 0 ? { dungeonHud: this._dungeonHud() } : {}),
                     ...(this.readLogAloudChosen ? { readLogAloud: this._readLogAloud() } : {}),
+                    // Written only when turned off: on is the default, and an
+                    // untouched install should not carry a copy of it.
+                    ...(this._onScreenControls() ? {} : { onScreenControls: false }),
                 } satisfies StoredSettings),
             );
         } catch {

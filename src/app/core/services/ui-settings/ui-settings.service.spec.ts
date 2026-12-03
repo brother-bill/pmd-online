@@ -219,6 +219,41 @@ describe('Shared reduced-motion preference', () => {
     });
 });
 
+describe('On-screen controls persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is on until the player turns it off, and writes nothing while it is on', () => {
+        expect(freshService().onScreenControls()).toBe(true);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('onScreenControls');
+    });
+
+    it('survives a reload off and back on, beside the other settings', () => {
+        const service = freshService();
+        service.setScale(1.5);
+        service.setOnScreenControls(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ scale: 1.5, onScreenControls: false });
+        expect(freshService().onScreenControls()).toBe(false);
+        expect(freshService().scale()).toBe(1.5);
+        freshService().setOnScreenControls(true);
+        expect(freshService().onScreenControls()).toBe(true);
+    });
+
+    it('reads only a real boolean, so a hand-edited blob keeps the default', () => {
+        for (const onScreenControls of ['false', 0, null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, onScreenControls }));
+            expect(freshService().onScreenControls(), JSON.stringify(onScreenControls)).toBe(true);
+        }
+    });
+
+    it('keeps the session choice when storage cannot persist it', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const service = freshService();
+        service.setOnScreenControls(false);
+        expect(service.onScreenControls()).toBe(false);
+    });
+});
+
 describe('Language persistence', () => {
     afterEach(() => vi.restoreAllMocks());
 

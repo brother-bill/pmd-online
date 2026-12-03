@@ -11,6 +11,8 @@ import { AudioSettingsService } from '../../../../../core/services/audio-setting
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
+import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/auth-contract';
@@ -278,6 +280,65 @@ import type { Provider } from '@angular/core';
                         {{ t('story.settings.language.restart') }}
                     </button>
                 </div>
+            }
+
+            <!-- Full screen (FullscreenService): the page without the browser's
+                 bars. iPhone Safari cannot do it for a page, so there the row
+                 says to add the game to the Home Screen instead. -->
+            @if (fullscreen.supported) {
+                <label libGameChoice class="toggle-row">
+                    <input
+                        id="full-screen-toggle"
+                        type="checkbox"
+                        libGameCheckbox
+                        aria-describedby="full-screen-hint"
+                        [checked]="fullscreen.active()"
+                        (change)="onFullScreenToggle($event)" />
+                    <span class="toggle-label">{{ t('story.settings.interface.fullScreenLabel') }}</span>
+                    <span class="pct" aria-hidden="true">
+                        {{
+                            fullscreen.active()
+                                ? t('story.settings.interface.fullScreenOn')
+                                : t('story.settings.interface.fullScreenOff')
+                        }}
+                    </span>
+                </label>
+                <p id="full-screen-hint" class="chat-hint">
+                    {{ t('story.settings.interface.fullScreenHint') }}
+                </p>
+                <!-- Always in the DOM, so the sentence is announced when the
+                     browser refuses (a controller's press is not a gesture
+                     it accepts: FullscreenService.toggle). -->
+                <p class="full-screen-refused" role="status" aria-live="polite">{{ fullScreenRefused() ? t('story.settings.interface.fullScreenRefused') : '' }}</p>
+            } @else {
+                <p id="full-screen-hint" class="chat-hint">
+                    {{ t('story.settings.interface.fullScreenUnsupported') }}
+                </p>
+            }
+
+            <!-- The on-screen buttons (the touch deck). Only a touch screen has
+                 them, so only a touch screen is offered the row. -->
+            @if (touchDevice.isTouchDevice()) {
+                <label libGameChoice class="toggle-row">
+                    <input
+                        id="on-screen-controls-toggle"
+                        type="checkbox"
+                        libGameCheckbox
+                        aria-describedby="on-screen-controls-hint"
+                        [checked]="uiSettings.onScreenControls()"
+                        (change)="onOnScreenControlsToggle($event)" />
+                    <span class="toggle-label">{{ t('story.settings.interface.onScreenControlsLabel') }}</span>
+                    <span class="pct" aria-hidden="true">
+                        {{
+                            uiSettings.onScreenControls()
+                                ? t('story.settings.interface.onScreenControlsOn')
+                                : t('story.settings.interface.onScreenControlsOff')
+                        }}
+                    </span>
+                </label>
+                <p id="on-screen-controls-hint" class="chat-hint">
+                    {{ t('story.settings.interface.onScreenControlsHint') }}
+                </p>
             }
 
             <!-- Read battle log aloud (doc 69 §6.1): native radios like the
@@ -657,6 +718,17 @@ import type { Provider } from '@angular/core';
                 margin: 0;
             }
 
+            /* The same status line, in the warning color: the request did not happen. */
+            .full-screen-refused {
+                margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                color: var(--pmd-warn);
+            }
+
+            .full-screen-refused:empty {
+                margin: 0;
+            }
+
             .scale-actions {
                 display: flex;
                 justify-content: flex-start;
@@ -689,6 +761,11 @@ export class AudioSettingsDialogComponent {
     protected readonly rhythmTimingMax = BALANCE.stadiumClock.calibrationMaxMs;
     protected readonly rhythmTimingStep = BALANCE.stadiumClock.calibrationStepMs;
     protected readonly uiSettings = inject(UiSettingsService);
+    protected readonly fullscreen = inject(FullscreenService);
+    /** The browser turned down the last full-screen request; the row says why. */
+    protected readonly fullScreenRefused = signal(false);
+    /** The on-screen controls are a touch deck: the row is only offered on a touch screen. */
+    protected readonly touchDevice = inject(TouchDeviceService);
     protected readonly chat = inject(ChatService);
     protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
@@ -718,6 +795,7 @@ export class AudioSettingsDialogComponent {
 
     constructor() {
         if (this.online) void this.auth.loadAuthProviders();
+        this.fullscreen.start();
     }
 
     protected providerName(provider: AuthProviderName): string {
@@ -966,6 +1044,24 @@ export class AudioSettingsDialogComponent {
 
     protected onAlwaysDaytimeToggle(event: Event): void {
         this.uiSettings.setAlwaysDaytime((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    protected onOnScreenControlsToggle(event: Event): void {
+        this.uiSettings.setOnScreenControls((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    /**
+     * The browser may refuse (a controller's press, a policy), so the box is
+     * put back to what the browser says rather than to what the player
+     * pressed, and a refusal says why under the row.
+     */
+    protected async onFullScreenToggle(event: Event): Promise<void> {
+        const box = event.target as HTMLInputElement;
+        const done = await this.fullscreen.toggle();
+        box.checked = this.fullscreen.active();
+        this.fullScreenRefused.set(!done);
         this.blip();
     }
 

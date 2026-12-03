@@ -18,6 +18,8 @@ import { BuildVersionService } from '../../../../../core/services/build-version/
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
+import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { DEV_TOOLS_WITHOUT_FLAG, DebugToolsService } from '../../../../dev-tools/services/debug-tools.service';
 import { scopePhaserKeyboardCapture } from '../../../../../shared/lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
@@ -196,6 +198,104 @@ describe('Settings Always daytime', () => {
         const css = readFileSync('src/styles.scss', 'utf8');
         expect(css).toMatch(/@include theme\.game-focus-ring\(\$within: \('\.pmd-dialog-pane'/);
         expect(readFileSync('src/generated-colors.scss', 'utf8')).toMatch(/'--lib-game-ring-color': #ffd76a,/);
+    });
+});
+
+/**
+ * Settings → Interface's screen options. The browser halves (the Fullscreen
+ * API, the deck unmounting) are `e2e/tests/screen-options.spec.ts`; here the
+ * dialog's side, over stubbed services: which rows a device gets, and what a
+ * refused full-screen request tells the player.
+ */
+describe('Settings screen options', () => {
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let fullscreen: {
+        supported: boolean;
+        active: ReturnType<typeof signal<boolean>>;
+        start: ReturnType<typeof vi.fn>;
+        toggle: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
+    };
+
+    async function open(device: { touch: boolean; fullscreen?: boolean }): Promise<void> {
+        configureSettings(vi.fn(), new Subject());
+        fullscreen = {
+            supported: device.fullscreen ?? true,
+            active: signal(false),
+            start: vi.fn(),
+            toggle: vi.fn(async () => true),
+        };
+        TestBed.overrideProvider(TouchDeviceService, { useValue: { isTouchDevice: signal(device.touch) } });
+        TestBed.overrideProvider(FullscreenService, { useValue: fullscreen });
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    }
+
+    const controlsBox = () => document.querySelector<HTMLInputElement>('#on-screen-controls-toggle');
+    const fullScreenBox = () => document.querySelector<HTMLInputElement>('#full-screen-toggle');
+    const refusal = () => document.querySelector('.full-screen-refused')?.textContent?.trim();
+
+    afterEach(() => {
+        dialogs.closeAll();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('offers on-screen controls only on a touch screen', async () => {
+        await open({ touch: false });
+        expect(controlsBox()).toBeNull();
+    });
+
+    it('turns the touch deck off and on from a named, described row', async () => {
+        await open({ touch: true });
+        const box = controlsBox()!;
+        expect(nameFromLabel(box)).toBe('On-screen controls');
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(strings['onScreenControlsHint']);
+        expect(box.checked).toBe(true);
+        box.click();
+        expect(settings.onScreenControls()).toBe(false);
+        box.click();
+        expect(settings.onScreenControls()).toBe(true);
+    });
+
+    it("starts following the browser's full screen when it opens", async () => {
+        await open({ touch: false });
+        expect(fullscreen.start).toHaveBeenCalledOnce();
+    });
+
+    it('says why when the browser refuses full screen, and clears it once granted', async () => {
+        await open({ touch: false });
+        const box = fullScreenBox()!;
+        expect(nameFromLabel(box)).toBe('Full screen');
+        expect(document.querySelector('.full-screen-refused')?.getAttribute('role')).toBe('status');
+        expect(refusal()).toBe('');
+
+        // A controller's press: the browser says no, and nothing changes.
+        fullscreen.toggle.mockResolvedValueOnce(false);
+        box.click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(box.checked).toBe(false);
+        expect(refusal()).toBe(strings['fullScreenRefused']);
+
+        // A tap: granted.
+        fullscreen.toggle.mockImplementationOnce(async () => {
+            fullscreen.active.set(true);
+            return true;
+        });
+        box.click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(box.checked).toBe(true);
+        expect(refusal()).toBe('');
+    });
+
+    it('points to the Home Screen where a page cannot go full screen', async () => {
+        await open({ touch: true, fullscreen: false });
+        expect(fullScreenBox()).toBeNull();
+        expect(document.getElementById('full-screen-hint')?.textContent?.trim()).toBe(strings['fullScreenUnsupported']);
     });
 });
 

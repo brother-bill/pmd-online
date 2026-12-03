@@ -170,7 +170,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
-    private readonly uiSettings = inject(UiSettingsService);
+    protected readonly uiSettings = inject(UiSettingsService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
     private readonly inputBindings = inject(InputBindingsService);
