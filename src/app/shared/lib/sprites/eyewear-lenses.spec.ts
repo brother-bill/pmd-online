@@ -26,13 +26,14 @@ const TWO_LENS = ACCESSORIES.filter(d => d.slot === 'face' && d.directions?.righ
 
 describe('eyewear lens cuts (owner 2026-12-02: one eye shows in profile)', () => {
     describe('which cut each facing draws', () => {
-        // The sunglasses' facings, as `GLASSES_DIRECTIONS` sets them.
-        const expected: Readonly<Record<Direction8, LensCut | undefined>> = {
+        // The sunglasses' facings, as `GLASSES_DIRECTIONS` sets them; null is not drawn
+        // (straight away, the head hides the whole pair).
+        const expected: Readonly<Record<Direction8, LensCut | undefined | null>> = {
             down: undefined,
             'down-right': { view: 'quarter', near: 'left' },
             right: { view: 'profile', near: 'left' },
             'up-right': { view: 'quarter', near: 'right', away: true },
-            up: undefined,
+            up: null,
             'up-left': { view: 'quarter', near: 'left', away: true },
             left: { view: 'profile', near: 'right' },
             'down-left': { view: 'quarter', near: 'right' },
@@ -40,6 +41,10 @@ describe('eyewear lens cuts (owner 2026-12-02: one eye shows in profile)', () =>
 
         it.each(PMD_DIRECTIONS)('%s', facing => {
             const pose = poseIn(sunglasses, facing);
+            if (expected[facing] === null) {
+                expect(pose).toBeNull();
+                return;
+            }
             expect(pose).not.toBeNull();
             expect(pose!.lenses).toEqual(expected[facing]);
         });
@@ -181,7 +186,7 @@ describe('eyewear lens cuts (owner 2026-12-02: one eye shows in profile)', () =>
                     if (!pose) continue;
                     const art = accessoryArt(piece, pose.lenses);
                     if (facing === 'left' || facing === 'right') expect(art.far).toBeNull();
-                    else if (facing === 'down' || facing === 'up') expect(art.far!.width).toBe(art.near!.width);
+                    else if (facing === 'down') expect(art.far!.width).toBe(art.near!.width);
                     else expect(art.far!.width).toBeLessThan(art.near!.width);
                 }
             });

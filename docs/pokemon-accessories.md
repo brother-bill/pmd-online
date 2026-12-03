@@ -189,7 +189,11 @@ cuts for nothing. The rig bakes every cut into the shared atlas
 - **Three-quarter, away** (up-left, up-right): the same cut behind the head,
   with the near lens where the authored drawing has it, so its tip still
   peeks past the face's side while the far one no longer pokes out behind.
-- **Straight on and away** (down, up): as authored.
+- **Straight on** (down): as authored.
+- **Straight away** (up): not drawn. Both eyes face the far side and the head
+  hides the whole pair; a wide pair's ends poking out either side of a
+  narrow skull read as ears (review of #2180: a Pokémon seen from behind in
+  glasses and a hat shows one piece).
 
 Which lens is near is read in the drawing's own columns: facing right the
 camera sees the right side of the head, which is the drawing's left lens
@@ -210,9 +214,10 @@ An accessory sorts one representable depth in front of or behind its body
 (`accessoryDepth`), so whatever covers the body covers what it wears. Draw order
 by facing: a hat draws over the head in all eight facings (from behind, the
 brim's back edge is in front of the skull; it drew behind there until the
-placement audit). Glasses draw behind the head facing away, on a measured body
-only (`seatedOnly`: the default seat would hold them over the skull), and are
-cut to what each facing shows of them (Lenses, above); a piece on one eye
+placement audit). Glasses draw behind the head turned away on a diagonal, on a
+measured body only (`seatedOnly`: the default seat would hold them over the
+skull), are not drawn straight away, and are cut to what each facing shows of
+them (Lenses, above); a piece on one eye
 hides when that eye faces away. The pendant and the bow tie are
 hidden on back facings; a cape draws over the back there and behind the body
 elsewhere.

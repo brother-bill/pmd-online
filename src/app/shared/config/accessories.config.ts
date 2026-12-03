@@ -84,17 +84,20 @@ const CAFE_HAT_DIRECTIONS = hatDirections(CAFE_HAT_Y);
  * when looking sideways"; `eyewear-lenses.ts`): in profile the near lens on
  * the one eye that shows, with its temple arm back toward the ear; on a
  * diagonal the near lens in full and the far one foreshortened round the
- * side of the head. Facing away, BEHIND the head (owner, 2026-12-02:
- * "glasses behind the head when facing away"): the skull covers the lenses
- * and only what a wide pair holds past the head's sides shows, as the arms
- * would. Only on a measured body (`seatedOnly`); elsewhere, and everywhere
- * before the placement audit, hidden.
+ * side of the head. Turned away on a diagonal, BEHIND the head (owner,
+ * 2026-12-02: "glasses behind the head when facing away"): the skull covers
+ * the lenses and only the near lens's tip past the face's side shows. Only
+ * on a measured body (`seatedOnly`); elsewhere hidden. Straight away (up)
+ * both eyes face the far side and the whole pair is behind the head, so it
+ * is not drawn at all: a wide pair's ends poking out either side of a
+ * narrow skull read as ears, not glasses, and a piece the head hides counts
+ * as hidden (the cosmetics preview's `data-visible-pieces`, review of #2180).
  */
 const BEHIND_THE_HEAD = { layer: 'behind', seatedOnly: true } as const;
 const GLASSES_DIRECTIONS: AccessoryDefinition['directions'] = {
     'down-right': { ...faceSeat('down-right'), lenses: 'quarter' }, right: { ...faceSeat('right'), lenses: 'profile' },
     'down-left': { ...faceSeat('down-left'), lenses: 'quarter' }, left: { ...faceSeat('left'), lenses: 'profile' },
-    'up-right': { ...BEHIND_THE_HEAD, lenses: 'quarter' }, up: BEHIND_THE_HEAD, 'up-left': { ...BEHIND_THE_HEAD, lenses: 'quarter' },
+    'up-right': { ...BEHIND_THE_HEAD, lenses: 'quarter' }, up: { hidden: true }, 'up-left': { ...BEHIND_THE_HEAD, lenses: 'quarter' },
 };
 
 /** On the right eye: gone whenever that eye faces away (a single lens behind the head reads as nothing). */

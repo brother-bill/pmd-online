@@ -139,8 +139,8 @@ describe('cosmetic seats: draw order by facing', () => {
         }
     });
 
-    it('puts glasses behind the head facing away on a measured body, and hides them there on any other', () => {
-        for (const facing of ['up-right', 'up', 'up-left'] as const) {
+    it('puts glasses behind the head turned away on a diagonal on a measured body, and hides them there on any other', () => {
+        for (const facing of ['up-right', 'up-left'] as const) {
             const index = PMD_DIRECTIONS.indexOf(facing);
             expect(resolveAccessoryPose(sunglasses, frameFacing(index), OFFSETS, FIT)?.layer).toBe('behind');
             expect(resolveAccessoryPose(sunglasses, frameFacing(index), OFFSETS)).toBeNull();
@@ -149,6 +149,13 @@ describe('cosmetic seats: draw order by facing', () => {
         }
         for (const facing of ['down', 'down-right', 'right', 'left', 'down-left'] as const) {
             expect(resolveAccessoryPose(sunglasses, frameFacing(PMD_DIRECTIONS.indexOf(facing)), OFFSETS, FIT)?.layer).toBe('front');
+        }
+    });
+
+    it('draws no eyewear straight away (up): both eyes face the far side, so the head hides the whole pair', () => {
+        const up = PMD_DIRECTIONS.indexOf('up');
+        for (const def of ACCESSORIES.filter(d => d.slot === 'face')) {
+            for (const fit of [undefined, FIT]) expect(resolveAccessoryPose(def, frameFacing(up), OFFSETS, fit), def.id).toBeNull();
         }
     });
 
