@@ -94,12 +94,13 @@ import type { Locator, Page, Route } from '@playwright/test';
  * 2026-12-02): all nineteen starters in a grid that fits 1280x720 and the
  * 360x780 phone with its focus in view, every one reached with the arrow key
  * alone, and Back to the two cards. It reloads on that grid, and Play comes
- * back to the same two Pokémon; takes one from the grid as Female, reloads on
+ * back to the same two Pokémon; takes one from the grid, its tile marked
+ * Female by the table, reloads on
  * the partner pick, and Play comes back to the reveal and the pick (player
  * report, 2026-12-02); every other step between the result and the beach is
  * `onboarding-resume.spec.ts`'s and `main-menu-onboarding-resume.spec.ts`'s.
- * That each of the nineteen becomes the starter, and that a gender chosen is
- * the one saved, are that spec's and `starter-choice-dialog.component.spec.ts`'s.
+ * That each of the nineteen becomes the starter, and that the gender a tile
+ * shows is the one saved, are that spec's and `starter-choice-dialog.component.spec.ts`'s.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -702,7 +703,7 @@ test.describe('personality quiz through the real scenes', () => {
                 }
                 expect(suggested.sort()).toEqual([...pair].sort());
                 // The phone, browsing and confirming: nothing clipped, the
-                // focus in view, the gender and Yes on screen.
+                // focus in view, Yes on screen.
                 await settleAt(page, PHONE);
                 await expectStarterGridFits(page, `${PHONE.label} grid`);
                 await page.keyboard.press('Enter');
@@ -731,7 +732,10 @@ test.describe('personality quiz through the real scenes', () => {
                 expect(pair).toHaveLength(2);
                 const verdict = (await page.evaluate(() => (window as any).__pmdTestApi.getProfile())).quizNature;
                 expect(verdict).toBeTruthy();
-                // One from the grid, outside the pair, as Female.
+                // One from the grid, outside the pair. Eevee, Vulpix and Skitty
+                // sit in the table's female column, so the tile says Female
+                // (owner 2026-12-02: the gender comes from the nature, shown
+                // as an icon, never asked).
                 const chosen = ['Eevee', 'Vulpix', 'Skitty'].find(species => !pair.includes(species))!;
                 await neither.click();
                 await expect(starterTiles(page).first()).toBeFocused();
@@ -740,11 +744,12 @@ test.describe('personality quiz through the real scenes', () => {
                     await page.keyboard.press('ArrowRight');
                 }
                 await expect.poll(() => focusedSpecies(page)).toBe(chosen);
+                const tile = starterChoice(page).locator(`[data-species="${chosen}"]`);
+                await expect(tile).toHaveAttribute('data-gender', 'F');
+                await expect(tile.locator('.gender-icon')).toHaveText('♀');
                 await page.keyboard.press('Enter');
                 await expect(starterChoice(page)).toContainText(`Start as ${chosen}?`);
-                const female = starterChoice(page).getByRole('button', { name: 'Female', exact: true });
-                await female.click();
-                await expect(female).toHaveAttribute('aria-pressed', 'true');
+                await expect(starterChoice(page).getByRole('button', { name: 'Female', exact: true })).toHaveCount(0);
                 await starterChoice(page).getByRole('button', { name: /yes/i }).click();
                 await expect(starterChoice(page)).toHaveCount(0);
 

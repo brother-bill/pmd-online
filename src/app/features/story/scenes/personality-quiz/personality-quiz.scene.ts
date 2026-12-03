@@ -41,6 +41,7 @@ import {
     resumedQuizLength,
 } from './quiz-sitting';
 import type { QuizLength } from './quiz-sitting';
+import { starterGender } from './starter-gender';
 import type { OnboardingOwed } from '../../../../shared/lib/save-repair/onboarding-owed';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
@@ -309,10 +310,13 @@ export class PersonalityQuizScene extends BaseScene {
 
     /**
      * Who the player is (owner 2026-12-02): the nature's two side by side, or
-     * after "Neither, let me choose" any of the nineteen, then "Start as …?"
-     * with the gender where the species has both. Always a starter; anything
-     * else (a dialog closed by something other than its own Yes) is the
-     * pair's first, its gender rolled.
+     * after "Neither, let me choose" any of the nineteen, then "Start as …?".
+     * The gender is never asked: it is the one the dialog showed, by the
+     * nature's rule (`starterGender`), so a result that disagrees with the
+     * rule where the rule is fixed (a pair's column, a table leaning, a
+     * single-gender species) is put right here, and only a tie takes the
+     * dialog's roll. Always a starter; anything else (a dialog closed by
+     * something other than its own Yes) is the pair's first, male.
      */
     private async chooseStarter(nature: string): Promise<StarterChoiceResult> {
         const pair = quizStarterPair(nature);
@@ -322,7 +326,9 @@ export class PersonalityQuizScene extends BaseScene {
             { data: { natureLabel: this.natureLabel(nature), pair }, disableClose: true },
         );
         const chosen = await firstValueFrom(ref.closed);
-        return chosen && isQuizStarter(chosen.species) ? chosen : { species: pair[0] };
+        const species = chosen && isQuizStarter(chosen.species) ? chosen.species : pair[0];
+        const gender = starterGender(species, pair, () => (species === chosen?.species ? chosen.gender : undefined));
+        return gender ? { species, gender } : { species };
     }
 
     /**

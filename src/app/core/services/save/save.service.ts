@@ -981,9 +981,9 @@ export class SaveService {
      * hero's nature, `profile.quizNature`. Retakes add starters but never
      * re-anchor the story, and never touch the hero's nature.
      *
-     * `gender` is the one the player chose on the quiz's confirm step (owner
-     * 2026-12-02). Omitted, or one the species cannot have, it is rolled from
-     * the species' ratio as every other recruit's is.
+     * `gender` is the one the starter choice showed, which the nature decides
+     * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
+     * have, it is rolled from the species' ratio as every other recruit's is.
      */
     async completeQuiz(nature: string, starterSpecies: string, gender?: 'M' | 'F'): Promise<PmdRosterEntry> {
         // A save from before the per-Pokémon record is settled BEFORE this
