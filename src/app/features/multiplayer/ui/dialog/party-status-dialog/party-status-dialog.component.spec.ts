@@ -760,6 +760,56 @@ describe('party status dialog — connection diagnostics', () => {
         expect(ui.root.textContent).toContain('You are not in a co-op party');
     });
 
+    it('is called Reports & Connection in en, es and ja, and every control stays in the tab order (owner 2026-12-02)', async () => {
+        // The Escape menu's row, the row that opens the screen, its title and
+        // its accessible name: one name, chosen over "Bug Reports" because
+        // the connection view stays here.
+        const NAMES = { en: 'Reports & Connection', es: 'Informes y conexión', ja: 'ほうこくと つうしん' };
+        const ARIA = { en: 'Reports and connection', es: 'Informes y conexión', ja: 'ほうこくと つうしん' };
+        for (const lang of ['en', 'es', 'ja'] as const) {
+            for (const key of ['story.hub_menu.online', 'story.party.status.open', 'story.party.status.title']) {
+                expect(lookup(PACKS[lang], key), `${lang}: ${key}`).toBe(NAMES[lang]);
+            }
+            expect(lookup(PACKS[lang], 'story.party.status.aria'), `${lang}: aria`).toBe(ARIA[lang]);
+        }
+
+        /** Every control a keyboard needs: enabled, in the tab order, not hidden from it. */
+        const unreachable = (root: HTMLElement) =>
+            [...root.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href]')].filter(
+                control =>
+                    (control as HTMLButtonElement).disabled ||
+                    control.tabIndex < 0 ||
+                    control.closest('[inert], [hidden], [aria-hidden="true"]') !== null,
+            );
+        const footer = (root: HTMLElement) =>
+            [...root.querySelectorAll<HTMLButtonElement>('.actions button')].map(button =>
+                ['diagnostics-toggle', 'copy-report', 'issue-report'].find(name => button.classList.contains(name)),
+            );
+
+        for (const active of [true, false]) {
+            const session = new FakeSession();
+            session.isActive.set(active);
+            session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
+            const ui = render(session);
+            expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Reports & Connection');
+            expect(ui.root.textContent).not.toMatch(/Co-op Party|Co-op Status|Multiplayer/);
+            expect(footer(ui.root)).toEqual(
+                active ? ['diagnostics-toggle', 'copy-report', 'issue-report'] : ['diagnostics-toggle', 'issue-report'],
+            );
+            expect(unreachable(ui.root)).toEqual([]);
+
+            // The diagnostics view: its own controls, and the way back.
+            ui.root.querySelector<HTMLButtonElement>('.actions .diagnostics-toggle')!.click();
+            ui.fixture.detectChanges();
+            await flushCopyTasks();
+            ui.fixture.detectChanges();
+            expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Reports & Connection');
+            expect(ui.root.querySelectorAll('app-party-diagnostics-panel button').length).toBeGreaterThan(0);
+            expect(footer(ui.root)).toEqual(['diagnostics-toggle', 'issue-report']);
+            expect(unreachable(ui.root)).toEqual([]);
+        }
+    });
+
     it('shows the exact room identifier locally, in a labelled read-only field', async () => {
         const session = new FakeSession();
         session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));

@@ -7038,9 +7038,9 @@
                 "where": "B{{floor}}F ({{x}},{{y}}) · {{tiles}} tiles"
             },
             "status": {
-                "open": "Co-op Status",
-                "aria": "Co-op party status",
-                "title": "Co-op Party",
+                "open": "Reports & Connection",
+                "aria": "Reports and connection",
+                "title": "Reports & Connection",
                 "code": "Party code {{code}}",
                 "solo": "You are not in a co-op party. Create or join one from Play Together to see your teammates here.",
                 "count": "Players connected: {{count}}",
@@ -10606,7 +10606,7 @@
             "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
-            "online": "Multiplayer",
+            "online": "Reports & Connection",
             "wiki": "Wiki",
             "back": "Back",
             "close": "Close",

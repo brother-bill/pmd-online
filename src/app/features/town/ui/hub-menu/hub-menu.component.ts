@@ -101,8 +101,9 @@ type MainRow = (typeof MAIN_ROWS)[number];
 const TEAM_ROWS = ['card', 'teamLog', 'lastLog', 'rename'] as const;
 
 /**
- * The Online page's rows, in order. Zosma is there only while a world is
- * configured and the beta gate has not shut it (`zosmaShown`).
+ * The Reports & Connection page's rows, in order (keyed `online` inside:
+ * the row's old name). Zosma is there only while a world is configured and
+ * the beta gate has not shut it (`zosmaShown`).
  */
 const ONLINE_ROWS = ['coop', 'zosma'] as const;
 type OnlineRow = (typeof ONLINE_ROWS)[number];
@@ -123,9 +124,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  *
  * ## Seven rows, and the Register is not one of them
  *
- * Bag, Moves, Team, Online, Friends, Wiki, Settings (doc 59 §3.2, regrouped
- * 2026-10-28; Friends added 2026-12-02), and every action is at most two
- * steps from the main page.
+ * Bag, Moves, Team, Reports & Connection, Friends, Wiki, Settings (doc 59
+ * §3.2, regrouped 2026-10-28; Friends added 2026-12-02), and every action
+ * is at most two steps from the main page.
  * Team is a page of its own, like the dungeon ground menu's party page: the
  * leader and the party, each opening the same Status panel the dungeon
  * shows, then Your card (the player card other players see of you, with
@@ -134,9 +135,13 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * READ page. Editing the party happens only at the team desk (doc 08 §5),
  * and the Register is Chansey's (doc 28 §1), so this menu never opens
  * `TeamManagementDialogComponent` — Chansey's station is its one door.
- * Online is Co-op Status and, while the world is shown, Zosma; with Zosma
- * hidden it is one action, so the row opens Co-op Status itself rather than
- * a page of one row.
+ * Reports & Connection (keyed `online`, and called Multiplayer until the
+ * owner's rename on 2026-12-02: with Friends a row of its own, what it opens
+ * is the party status screen, whose Connection diagnostics and Send a report
+ * work in a party or not) is that screen and, while the world is shown,
+ * Zosma; with Zosma hidden it is one action, so the row opens the screen
+ * itself rather than a page of one row. The screen's title, its accessible
+ * name and every row that opens it carry the same name, in en, es and ja.
  *
  * ## Friends, and the red count
  *
@@ -335,8 +340,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openTeamPage()">
                 {{ t('story.hub_menu.team') }}
             </button>
-            <!-- Co-op Status and, with a world, Zosma. One action without
-                 one, so then the row opens Co-op Status itself. -->
+            <!-- Reports & Connection and, with a world, Zosma. One action
+                 without one, so then the row opens that screen itself. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('online')"
@@ -452,9 +457,10 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
             } @case ('online') {
             <div class="menu-title">{{ t('story.hub_menu.online') }}</div>
-            <!-- Co-op party status: teammates' HP, conditions and measured
-                 ping. Always offered — outside a party it says how to form
-                 one, rather than being a row that silently does nothing. -->
+            <!-- The party status screen: teammates' HP, conditions and
+                 measured ping, Connection diagnostics and Send a report.
+                 Always offered: diagnostics and reports work outside a
+                 party, where it also says how to form one. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === onlineRow('coop')"
@@ -1143,8 +1149,9 @@ export class HubMenuComponent {
     }
 
     /**
-     * The Online page: Co-op Status, then Zosma. Without Zosma it would be a
-     * page of one row, so the row opens Co-op Status itself instead.
+     * The Reports & Connection page: the party status screen, then Zosma.
+     * Without Zosma it would be a page of one row, so the row opens the
+     * screen itself instead.
      */
     protected openOnline(): void {
         if (this.onlineRows().length === 1) return this.openPartyStatus();

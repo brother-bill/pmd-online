@@ -77,6 +77,11 @@ let nextDialogId = 0;
  * wire (presence has no field for it), so the screen does not pretend to
  * know one; adding it is a protocol change.
  *
+ * Players see it as **Reports & Connection** (owner 2026-12-02; "Co-op
+ * Party" before): its title, its accessible name and the town menu's row
+ * and the Play Together button that open it, because outside a party it is
+ * the Connection diagnostics and Send a report.
+ *
  * Reachable from the town Tab menu, the dungeon ground menu, the dungeon
  * party rail and the Play Together dialog — one opener (`openPartyStatus`)
  * for all four, like the Status panel's.
