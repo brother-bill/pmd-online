@@ -95,6 +95,11 @@ test.describe('dungeon run through the real scenes', () => {
 
         // Arrange: skip the quiz so Play routes straight to the hub
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
+        // …and the beach's cold open is behind this save. A quiz result with
+        // no Partner and no story begun owes the partner pick since #2155, so
+        // Play would resume the quiz scene there (`onboardingOwed`); this run
+        // is about the gate and the floor, on a save that has played on.
+        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
         // A floor with room to walk. Pinned BEFORE the click: the gate's own
         // launch consumes it, so the dialog path below is still the real one.
         await page.evaluate(
