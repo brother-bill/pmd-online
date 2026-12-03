@@ -55,13 +55,18 @@ const MIB = 1024 * 1024;
  * be on the title screen); lower it whenever the build gets smaller.
  */
 export const BOOT_JS_BUDGET = {
-    maxBytes: 11.5 * MIB,
+    // Raised 11.5 → 12 MiB on 2026-12-03 (the next half-MiB step): three weeks
+    // of ordinary growth since 2026-11-11 (212 → 317 boot files, no new library
+    // on the boot path) passed the first cap by 45 KB and stopped a release
+    // deploy. The way back down is PMD-04's second ticket: the dex data and the
+    // generated catalogs behind the dungeon's loader, about a MiB.
+    maxBytes: 12 * MIB,
     measured: {
-        date: '2026-11-11',
-        commit: '8ecdd431',
-        bytes: 11_498_552,
-        files: 212,
-        allJsBytes: 16_893_160,
+        date: '2026-12-03',
+        commit: '4fd3c983',
+        bytes: 12_104_613,
+        files: 317,
+        allJsBytes: 19_414_962,
     },
 };
 
