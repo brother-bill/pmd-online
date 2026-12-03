@@ -1,5 +1,6 @@
-import type { EntityStats } from './entity-types';
-import type { GridPosition } from '../../../../shared/types/grid';
+import type { EntityStats, EntityStatus } from './entity-types';
+import type { Direction8, GridPosition } from '../../../../shared/types/grid';
+import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 
 /**
  * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows
@@ -34,6 +35,62 @@ export interface PartyCarry {
     moves: string[];
     /** Remaining PP in slot order (the tracker is rebuilt per floor). */
     pp?: number[];
+    /**
+     * Where the member stood and what it was carrying into the next turn,
+     * captured ONLY by a leader switch (player report 2026-12-03: a switch
+     * wiped every stat stage, both raised and lowered, and put the partner
+     * back beside the leader like a floor entry). A switch is the same floor
+     * and the same moment, so nobody moves and nothing about the party
+     * changes; a floor advance captures no `board`, and its carry still
+     * resets the floor-scoped state (`statsAfterRebuild`).
+     */
+    board?: BoardCarry;
+}
+
+/** One member's place and volatile battle state on the floor it is still on. */
+export interface BoardCarry {
+    position: GridPosition;
+    direction: Direction8;
+    /** Sleep, poison, confusion… with their turn counters and data. */
+    statuses: EntityStatus[];
+}
+
+/** What a switch captures a member from: the live entity on the board. */
+export interface BoardMember {
+    position: GridPosition;
+    direction: Direction8;
+    statuses?: EntityStatus[];
+}
+
+/** Snapshot a member's place and statuses (deep copies: the body is destroyed). */
+export function captureBoard(member: BoardMember): BoardCarry {
+    return {
+        position: { x: member.position.x, y: member.position.y },
+        direction: member.direction,
+        statuses: structuredClone(member.statuses ?? []),
+    };
+}
+
+/**
+ * The stats a carried member is rebuilt with. With a `board` (a leader
+ * switch: same floor) they are the live stats verbatim, stat stages, speed
+ * changes, a charge and Counter's memory included. Without one (the stairs,
+ * an evolution, a debug swap) the floor-scoped state resets, as it always
+ * has: stages back to 0, speed back to normal, no charge in flight.
+ */
+export function statsAfterRebuild(carry: PartyCarry): EntityStats {
+    if (carry.board) return structuredClone(carry.stats);
+    return {
+        ...carry.stats,
+        statStages: { ...DEFAULT_PMD_STAT_STAGES },
+        // Speed effects (Agility, String Shot, All-Mach Orb) and
+        // mid-charge state are floor-scoped — never carry them up
+        travelSpeed: 1,
+        travelSpeedChanges: undefined,
+        travelSpeedBase: undefined,
+        charging: undefined,
+        lastDamageTaken: undefined,
+    };
 }
 
 /** Why a requested switch was declined. Every one of these is player-visible. */

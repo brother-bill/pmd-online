@@ -1,6 +1,8 @@
 import {
+    captureBoard,
     leaderSwitchRefusal,
     repointPartyCarry,
+    statsAfterRebuild,
     switchDungeonLeader,
 } from './leader-switch';
 import type {
@@ -235,5 +237,59 @@ describe('switchDungeonLeader — the script', () => {
         expect(await switchDungeonLeader(fake.host, ALLY.id)).toBe('ally-down');
         expect(fake.calls).toEqual(['request', 'captureParty', 'repointCarry']);
         expect(fake.rosterLeader()).toBe('roster-hero');
+    });
+});
+
+describe('statsAfterRebuild: the stairs reset, a switch keeps (player report 2026-12-03)', () => {
+    function charged(): PartyCarry {
+        const c = carry(20, ['Solar Beam']);
+        c.stats.statStages = { ...c.stats.statStages, atk: 12, def: 9 };
+        c.stats.travelSpeed = 2;
+        c.stats.charging = { moveName: 'Solar Beam', direction: 'left' };
+        return c;
+    }
+
+    it('a floor advance (no board) resets stages, speed and a charge in flight', () => {
+        const after = statsAfterRebuild(charged());
+        expect(after.statStages.atk).toBe(10);
+        expect(after.statStages.def).toBe(10);
+        expect(after.travelSpeed).toBe(1);
+        expect(after.charging).toBeUndefined();
+        expect(after.hp).toBe(20);
+    });
+
+    it('a leader switch (board) keeps them all, as a copy the rebuilt body owns', () => {
+        const c = charged();
+        c.board = captureBoard({ position: { x: 3, y: 4 }, direction: 'left', statuses: [] });
+        const after = statsAfterRebuild(c);
+        expect(after.statStages).toEqual(c.stats.statStages);
+        expect(after.statStages).not.toBe(c.stats.statStages);
+        expect(after.travelSpeed).toBe(2);
+        expect(after.charging).toEqual({ moveName: 'Solar Beam', direction: 'left' });
+    });
+
+    it('captureBoard copies the statuses, so the destroyed body cannot change them', () => {
+        const statuses = [{ type: 'sleep' as const, turnsLeft: 3, data: { tickCounter: 1 } }];
+        const board = captureBoard({ position: { x: 1, y: 2 }, direction: 'down', statuses });
+        statuses[0].turnsLeft = 0;
+        statuses[0].data.tickCounter = 9;
+        expect(board).toEqual({
+            position: { x: 1, y: 2 },
+            direction: 'down',
+            statuses: [{ type: 'sleep', turnsLeft: 3, data: { tickCounter: 1 } }],
+        });
+    });
+
+    it('repointPartyCarry hands each member its own board', () => {
+        const leader = carry(9, ['Tackle']);
+        leader.board = captureBoard({ position: { x: 5, y: 5 }, direction: 'right' });
+        const partner = carry(21, ['Scratch']);
+        partner.board = captureBoard({ position: { x: 9, y: 3 }, direction: 'up' });
+        const allyCarry = new Map<string, PartyCarry>([[ALLY.id, partner]]);
+
+        const promoted = repointPartyCarry(leader, allyCarry, ALLY.id, 'roster-hero');
+
+        expect(promoted?.board?.position).toEqual({ x: 9, y: 3 });
+        expect(allyCarry.get('roster-hero')?.board?.position).toEqual({ x: 5, y: 5 });
     });
 });

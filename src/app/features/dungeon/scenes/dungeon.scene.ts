@@ -125,14 +125,17 @@ import type {
     WeatherType,
 } from '../lib/turn-system';
 import {
+    captureBoard,
     isReplicatedEnemyId,
     logLine,
     leaderSwitchRefusalKey,
     repointPartyCarry,
+    statsAfterRebuild,
     switchDungeonLeader,
 } from '../lib/turn-system';
 import type {
     LeaderSwitchHost,
+    PartyCarry,
     SwitchCandidate,
 } from '../lib/turn-system';
 import type {
@@ -840,7 +843,7 @@ export class DungeonScene extends BaseScene {
      */
     private waitingAtStairs = false;
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
-    private allyCarry = new Map<string, { stats: EntityStats; moves: string[]; pp?: number[] }>();
+    private allyCarry = new Map<string, PartyCarry>();
 
     /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
     private hudBarOpenCover = 0;
@@ -1210,11 +1213,11 @@ export class DungeonScene extends BaseScene {
      * Torn down with the floor (`clearFloorMissionStaging`).
      */
     private floorObjectiveIds = new Set<string>();
-    /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
-    private carryOver?: {
-        stats: EntityStats;
-        moves: string[];
-        pp?: number[];
+    /**
+     * Player stats/moves carried across floor rebuilds (stages reset per
+     * floor; a leader switch's `board` keeps them, `statsAfterRebuild`).
+     */
+    private carryOver?: PartyCarry & {
         /** Move links (doc 30 §1.6) — a floor rebuild must not un-chain them. */
         moveLinks?: boolean[];
     };
@@ -3188,19 +3191,20 @@ export class DungeonScene extends BaseScene {
         this.applyHeldBonuses(adapter);
         let carriedPlayerPp: number[] | undefined;
         let carriedMoveLinks: boolean[] | undefined;
+        /** A leader switch: the same floor goes on, so the party is kept as it stood. */
+        let continuesFloor = false;
         if (this.carryOver) {
-            // Carry stats/XP/moves across the floor rebuild; stages reset per floor
-            adapter.stats = {
-                ...this.carryOver.stats,
-                statStages: { ...DEFAULT_PMD_STAT_STAGES },
-                // Speed effects (Agility, String Shot, All-Mach Orb) and
-                // mid-charge state are floor-scoped — never carry them up
-                travelSpeed: 1,
-                travelSpeedChanges: undefined,
-                travelSpeedBase: undefined,
-                charging: undefined,
-                lastDamageTaken: undefined,
-            };
+            // Carry stats/XP/moves across the floor rebuild; stages reset
+            // per floor, and a leader switch keeps them (`statsAfterRebuild`)
+            adapter.stats = statsAfterRebuild(this.carryOver);
+            const board = this.carryOver.board;
+            if (board) {
+                continuesFloor = true;
+                adapter.statuses = structuredClone(board.statuses);
+                adapter.direction = board.direction;
+                // Badges and stage arrows on the rebuilt sprite
+                adapter.updateStatusIndicator(adapter.statuses);
+            }
             adapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = adapter.moves[0] ?? 'Tackle';
             carriedPlayerPp = this.carryOver.pp;
@@ -3290,6 +3294,7 @@ export class DungeonScene extends BaseScene {
             adapter,
             this.dungeonState,
         );
+        if (continuesFloor) this.turnEngine.continueFloor();
 
         // Floor-carried PP into the fresh engine's tracker (run() applies
         // these over its full-PP init — the same hook resumes use)
@@ -8018,10 +8023,18 @@ export class DungeonScene extends BaseScene {
         return arr && arr.length ? arr[arr.length - 1] : undefined;
     }
 
-    /** Snapshot the party's stats/moves so floor rebuilds don't wipe progress. */
-    private captureCarryOver(): void {
+    /**
+     * Snapshot the party's stats/moves so floor rebuilds don't wipe progress.
+     *
+     * `board` is the leader switch's (player report 2026-12-03): it adds each
+     * member's tile, facing and statuses, and keeps its stat stages through
+     * the rebuild, because the floor and the moment both go on. A floor
+     * advance passes nothing, and its stages and statuses reset as before.
+     */
+    private captureCarryOver(opts: { board?: boolean } = {}): void {
         if (!this.playerAdapter) return;
         this.carryOver = {
+            ...(opts.board ? { board: captureBoard(this.playerAdapter) } : {}),
             stats: { ...this.playerAdapter.stats },
             moves: [...this.playerAdapter.moves],
             // PP carries across floors — each floor builds a FRESH engine +
@@ -8038,6 +8051,7 @@ export class DungeonScene extends BaseScene {
             // Fainted allies sit out the rest of the run (PMD rule)
             if (ally.stats.hp > 0) {
                 this.allyCarry.set(ally.id, {
+                    ...(opts.board ? { board: captureBoard(ally) } : {}),
                     stats: { ...ally.stats },
                     moves: [...ally.moves],
                     pp: this.turnEngine?.getPpSnapshot(ally.id),
@@ -8092,7 +8106,12 @@ export class DungeonScene extends BaseScene {
             if (!freshEntry && !this.allyCarry.has(member.id)) {
                 continue;
             }
-            const pos = this.allySpawnTile(this.playerAdapter.position);
+            // A leader switch puts everyone back on their own tile: the old
+            // leader where it stood, a third member where it stood.
+            const stood = this.allyCarry.get(member.id)?.board?.position;
+            const pos = stood && !this.entityGrid.getAt(stood)
+                ? { ...stood }
+                : this.allySpawnTile(this.playerAdapter.position);
             if (!pos) continue;
             await this.spawnAllyEntity(member, pos);
         }
@@ -8362,15 +8381,7 @@ export class DungeonScene extends BaseScene {
         if (!manager) return false;
 
         const stats = carry
-            ? {
-                  ...carry.stats,
-                  statStages: { ...DEFAULT_PMD_STAT_STAGES },
-                  travelSpeed: 1,
-                  travelSpeedChanges: undefined,
-                  travelSpeedBase: undefined,
-                  charging: undefined,
-                  lastDamageTaken: undefined,
-              }
+            ? statsAfterRebuild(carry)
             : createRosterStats(entry, mega?.megaSpecies);
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
@@ -8403,6 +8414,13 @@ export class DungeonScene extends BaseScene {
         ally.isAlly = true;
         ally.isShiny = entry.shiny === true;
         ally.megaForme = mega?.forme;
+        if (carry?.board) {
+            // A leader switch: facing the way it faced, with its statuses,
+            // their badges and its stage arrows (the rig reads live stats)
+            ally.statuses = structuredClone(carry.board.statuses);
+            ally.warpTo(spot, carry.board.direction);
+            ally.updateStatusIndicator(ally.statuses);
+        }
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
         this.applyHeldBonuses(ally);
@@ -8464,7 +8482,7 @@ export class DungeonScene extends BaseScene {
                     locked: this.dungeonTurnStore.leaderSwitchLocked(),
                 };
             },
-            captureParty: () => this.captureCarryOver(),
+            captureParty: () => this.captureCarryOver({ board: true }),
             repointCarry: (allyId: string) => {
                 const promoted = repointPartyCarry(
                     this.carryOver,
