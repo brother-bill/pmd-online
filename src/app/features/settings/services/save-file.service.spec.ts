@@ -1,0 +1,127 @@
+import { TestBed } from '@angular/core/testing';
+import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { DatabaseService } from '../../../core/services/database/database.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
+import { SAVE_FILE_MAX_BYTES, parseSaveFile } from '../lib/save-file';
+import { SaveFileService } from './save-file.service';
+import { SaveSlotsService, type SaveSlotSwitchBlock } from './save-slots.service';
+import { saveSlotsStub } from './save-slots.testing';
+
+const STAMP = '2026-12-01T10:00:00.000Z';
+
+/** A Blob's text through `FileReader`: jsdom's Blob has no `text()`. */
+function blobText(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+    });
+}
+
+/** A picked file as the browser hands it over, `text()` included. */
+function picked(text: string): Blob {
+    return { size: text.length, text: () => Promise.resolve(text) } as unknown as Blob;
+}
+
+const BLOB = {
+    profile: { id: 'profile', teamName: 'Team Ember', money: 0, rankPoints: 0, storyFlags: {}, updatedAt: STAMP },
+    roster: [],
+    bag: [],
+    storage: [],
+    progress: { id: 'main', highestUnlockedIndex: 1, clearedIds: [], updatedAt: STAMP },
+    missions: [],
+    savedAt: STAMP,
+    schemaVersion: SAVE_SCHEMA_VERSION,
+} as unknown as PmdSaveBlob;
+
+describe('SaveFileService', () => {
+    let order: string[];
+    let block: SaveSlotSwitchBlock | null;
+
+    function make(): SaveFileService {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: DatabaseService,
+                    useValue: {
+                        saveSettled: () => {
+                            order.push('settled');
+                            return Promise.resolve();
+                        },
+                    },
+                },
+                {
+                    provide: SyncService,
+                    useValue: {
+                        buildSaveBlob: () => {
+                            order.push('build');
+                            return Promise.resolve(BLOB);
+                        },
+                    },
+                },
+                { provide: SaveSlotsService, useFactory: () => saveSlotsStub({ block }) },
+            ],
+        });
+        return TestBed.inject(SaveFileService);
+    }
+
+    beforeEach(() => {
+        order = [];
+        block = null;
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('downloads the sync bundle once queued writes land, named for the team and the day', async () => {
+        const texts: Promise<string>[] = [];
+        const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+        URL.createObjectURL = vi.fn((made: Blob) => {
+            texts.push(blobText(made));
+            return 'blob:pmd/1';
+        });
+        URL.revokeObjectURL = vi.fn();
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => order.push('click'));
+        const timeout = vi.spyOn(window, 'setTimeout');
+        try {
+            const name = await make().download(new Date(2026, 11, 3, 9));
+            expect(name).toBe('pmd-online-team-ember-2026-12-03.json');
+            expect(order).toEqual(['settled', 'build', 'click']);
+            const read = parseSaveFile(await texts[0]!);
+            expect(read).toMatchObject({ ok: true, teamName: 'Team Ember', blob: BLOB });
+            expect(timeout).toHaveBeenCalledWith(expect.any(Function), BALANCE.saveFileUrlRevokeMs);
+        } finally {
+            click.mockRestore();
+            timeout.mockRestore();
+            URL.createObjectURL = original.create;
+            URL.revokeObjectURL = original.revoke;
+        }
+    });
+
+    it('allows a download during a dungeon run, not while a stand-in save or a slot change holds the save', () => {
+        block = 'inRun';
+        expect(make().downloadBlock()).toBeNull();
+        TestBed.resetTestingModule();
+        for (const held of ['storyDev', 'mapPreview', 'switching', 'resetting', 'loading'] as const) {
+            block = held;
+            expect(make().downloadBlock()).toBe(held);
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('refuses a file too large to be a save without reading it', async () => {
+        const huge = { size: SAVE_FILE_MAX_BYTES + 1, text: vi.fn() } as unknown as Blob;
+        expect(await make().read(huge)).toEqual({ ok: false, reason: 'tooLarge' });
+        expect(huge.text).not.toHaveBeenCalled();
+    });
+
+    it('refuses a file the browser cannot read, and reads a real one', async () => {
+        const service = make();
+        const broken = { size: 10, text: () => Promise.reject(new Error('gone')) } as unknown as Blob;
+        expect(await service.read(broken)).toEqual({ ok: false, reason: 'unreadable' });
+        expect(await service.read(picked('hello'))).toEqual({ ok: false, reason: 'unreadable' });
+        expect(await service.read(picked('{"format":"other"}'))).toEqual({ ok: false, reason: 'notSave' });
+    });
+});

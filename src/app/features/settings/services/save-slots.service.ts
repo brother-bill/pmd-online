@@ -1,8 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { DEFAULT_SAVE_SLOT } from '@singularity/pmd-contracts';
-import type { SaveSlotId } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, SaveSlotId } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
@@ -23,7 +24,7 @@ import {
 } from '../../../core/services/save-slots/save-slot-pointer';
 
 /** Why a switch cannot happen right now; null when it can. */
-export type SaveSlotSwitchBlock = 'storyDev' | 'mapPreview' | 'inRun' | 'switching' | 'resetting';
+export type SaveSlotSwitchBlock = 'storyDev' | 'mapPreview' | 'inRun' | 'switching' | 'resetting' | 'loading';
 
 /**
  * Why Reset this save cannot happen right now; null when it can. Every
@@ -57,6 +58,23 @@ export type SaveResetOutcome = 'reset' | 'refused' | 'unavailable' | 'superseded
 
 /** The line the notice banner says after the reset's reload (`SyncService` raises it). */
 export const SAVE_RESET_NOTICE = 'saveSlots.reset.done';
+
+/**
+ * How Load save file ended (`SaveSlotsService.loadFile`).
+ *
+ * - `loaded`: the file is the slot's save now, and the page is reloading.
+ * - `refused`: a `SaveSlotSwitchBlock` holds (or came to hold while queued
+ *   writes landed). Nothing changed.
+ * - `failed`: the import threw part way. The page is reloading anyway, onto
+ *   whatever the database holds, and the notice after it says so.
+ */
+export type SaveFileLoadOutcome = 'loaded' | 'refused' | 'failed';
+
+/** The line the notice banner says after a loaded file's reload. */
+export const SAVE_FILE_LOADED_NOTICE = 'saveSlots.file.loaded';
+
+/** The line it says after a load that threw part way. */
+export const SAVE_FILE_FAILED_NOTICE = 'saveSlots.file.loadFailed';
 
 /**
  * Save slots (owner 2026-11-03), the service half: the switch, and Reset
@@ -93,9 +111,16 @@ export const SAVE_RESET_NOTICE = 'saveSlots.reset.done';
  * reset never reaches an account backup from before, and the confirm says
  * so.
  *
- * Both are refused while the story browser's dev slot or a map preview holds
- * the save (each parks the real one, and the parked copy belongs to this
- * slot), during a dungeon run, and while either is already under way.
+ * Load save file (ticket 5418) replaces the slot in use with a save the
+ * player downloaded earlier (`../lib/save-file.ts`): back the slot up when
+ * signed in (as a switch does, so the account's history holds the save being
+ * replaced), let queued writes land, import the file
+ * (`SyncService.importSaveFile`), forget the notes that described the old
+ * save (the last run's log, the party and world rejoin notes), and reload.
+ *
+ * All three are refused while the story browser's dev slot or a map preview
+ * holds the save (each parks the real one, and the parked copy belongs to
+ * this slot), during a dungeon run, and while any of them is under way.
  */
 @Injectable({ providedIn: 'root' })
 export class SaveSlotsService {
@@ -106,10 +131,12 @@ export class SaveSlotsService {
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly dungeonRun = inject(DungeonRunService);
     private readonly reloadPage = inject(PAGE_RELOAD);
+    private readonly crashReports = inject(CrashReportService);
 
     private readonly _pointer = signal<SaveSlotPointer>(readSaveSlotPointer());
     private readonly _switching = signal(false);
     private readonly _resetting = signal(false);
+    private readonly _loading = signal(false);
     /** This page's api-time answered a reset with 404 or 405: it has no reset route. */
     private readonly _resetRouteMissing = signal(false);
 
@@ -118,6 +145,7 @@ export class SaveSlotsService {
     readonly pointer = this._pointer.asReadonly();
     readonly switching = this._switching.asReadonly();
     readonly resetting = this._resetting.asReadonly();
+    readonly loading = this._loading.asReadonly();
 
     /** Has this device ever played `slot`? (Slot 1 always has.) */
     started(slot: SaveSlotId): boolean {
@@ -126,7 +154,8 @@ export class SaveSlotsService {
 
     /** Why a switch would be refused right now, or null. */
     switchBlock(): SaveSlotSwitchBlock | null {
-        return this._resetting() ? 'resetting' : this.heldBlock();
+        if (this._resetting()) return 'resetting';
+        return this._loading() ? 'loading' : this.heldBlock();
     }
 
     /** Why Reset this save would be refused right now, or null. */
@@ -211,6 +240,38 @@ export class SaveSlotsService {
         }
     }
 
+    /**
+     * Replace the slot in use with `blob`, a save read from a file the player
+     * picked and confirmed (`parseSaveFile` has validated it), and reload into
+     * it. Resolves how it ended (`SaveFileLoadOutcome`); asking first is the
+     * caller's.
+     */
+    async loadFile(blob: PmdSaveBlob): Promise<SaveFileLoadOutcome> {
+        if (this.switchBlock() !== null) return 'refused';
+        this._loading.set(true);
+        try {
+            await this.backUp();
+            await this.db.saveSettled();
+            // Asked again after the waits: a run that began meanwhile holds.
+            if (this.heldBlock() !== null) return 'refused';
+            let outcome: SaveFileLoadOutcome = 'loaded';
+            try {
+                await this.sync.importSaveFile(blob);
+            } catch (error) {
+                this.crashReports.reportRejection('save-slots/load-file')(error);
+                outcome = 'failed';
+            }
+            this.dungeonRun.clearLastRunLog();
+            forgetParty();
+            forgetWorld();
+            parkRevisionNotice(outcome === 'loaded' ? SAVE_FILE_LOADED_NOTICE : SAVE_FILE_FAILED_NOTICE);
+            this.reloadPage();
+            return outcome;
+        } finally {
+            this._loading.set(false);
+        }
+    }
+
     /** The account's copy of the slot first; the device's only once that is gone. */
     private async resetWithAccount(): Promise<SaveResetOutcome> {
         let reopened = false;
@@ -248,8 +309,8 @@ export class SaveSlotsService {
         this.reloadPage();
     }
 
-    /** What holds the save in place, whatever is asked of it: everything but a reset under way. */
-    private heldBlock(): Exclude<SaveSlotSwitchBlock, 'resetting'> | null {
+    /** What holds the save in place, whatever is asked of it: everything but a reset or a load under way. */
+    private heldBlock(): Exclude<SaveSlotSwitchBlock, 'resetting' | 'loading'> | null {
         if (this._switching()) return 'switching';
         if (this.storyDev.active()) return 'storyDev';
         if (this.mapPreview.active()) return 'mapPreview';

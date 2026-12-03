@@ -6904,6 +6904,15 @@ export const BALANCE = {
     saveSlotSwitchPushMs: 8_000,
 
     /**
+     * Settings → Save slots → Download save (`downloadTextFile`). How long the
+     * downloaded file's object URL is kept before it is revoked. Safari on a
+     * phone reads the file after the click has returned, while its download
+     * sheet is up, so revoking at once can save an empty file; a minute
+     * covers the sheet, and the file is held in memory no longer than that.
+     */
+    saveFileUrlRevokeMs: 60_000,
+
+    /**
      * The Dungeon Gate (doc 69 §4). `wildlifeTierCuts` sorts a dungeon's
      * wild species into rarity tiers by `r = share / max share` (doc 69
      * §4.1, `wildlifeTiers()`): common above `common`, uncommon at or above

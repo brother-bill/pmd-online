@@ -11,6 +11,11 @@ import type { SaveSlotPointer } from '../../../../../core/services/save-slots/sa
 import type { SaveResetOutcome, SaveSlotResetBlock, SaveSlotSwitchBlock } from '../../../services/save-slots.service';
 import { ResetSaveDialogComponent } from '../reset-save-dialog/reset-save-dialog.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
+import { SaveFileService } from '../../../services/save-file.service';
+import type { SaveFileRead } from '../../../lib/save-file';
+import type { SaveFileLoadOutcome } from '../../../services/save-slots.service';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as { saveSlots: Record<string, unknown> };
 
@@ -29,6 +34,12 @@ describe('Settings → Save slots', () => {
     let stub: ReturnType<typeof saveSlotsStub>;
     let switchTo: ReturnType<typeof vi.fn<(slot: 1 | 2) => Promise<boolean>>>;
     let resetActive: ReturnType<typeof vi.fn<() => Promise<SaveResetOutcome>>>;
+    let loadFile: ReturnType<typeof vi.fn<(blob: PmdSaveBlob) => Promise<SaveFileLoadOutcome>>>;
+    let files: {
+        downloadBlock: ReturnType<typeof vi.fn>;
+        download: ReturnType<typeof vi.fn<() => Promise<string>>>;
+        read: ReturnType<typeof vi.fn<(file: Blob) => Promise<SaveFileRead>>>;
+    };
 
     async function render(
         pointer?: SaveSlotPointer,
@@ -40,6 +51,13 @@ describe('Settings → Save slots', () => {
         resetActive = vi.fn((): Promise<SaveResetOutcome> => Promise.resolve('failed'));
         stub.switchTo = switchTo;
         stub.resetActive = resetActive;
+        loadFile = vi.fn((_blob: PmdSaveBlob): Promise<SaveFileLoadOutcome> => Promise.resolve('loaded'));
+        stub.loadFile = loadFile;
+        files = {
+            downloadBlock: vi.fn(() => (block === 'inRun' ? null : block)),
+            download: vi.fn(() => Promise.resolve('pmd-online-team-ember-2026-12-03.json')),
+            read: vi.fn((_file: Blob): Promise<SaveFileRead> => Promise.resolve({ ok: false, reason: 'unreadable' })),
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: SaveSlotsService, useValue: stub },
@@ -52,6 +70,8 @@ describe('Settings → Save slots', () => {
                     },
                 },
                 { provide: TranslationService, useValue: { instant: english } },
+                { provide: SaveFileService, useValue: files },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             ],
         });
         const fixture = TestBed.createComponent(SaveSlotsSectionComponent);
@@ -235,6 +255,149 @@ describe('Settings → Save slots', () => {
             await TestBed.inject(ApplicationRef).whenStable();
             expect(open).not.toHaveBeenCalled();
             expect(host.querySelector('[role="status"]')?.textContent).toContain('Finish or leave the dungeon');
+        });
+    });
+
+    describe('the save as a file', () => {
+        const BLOB = { profile: { teamName: 'Team Tide' } } as unknown as PmdSaveBlob;
+        const downloadButton = (host: HTMLElement) =>
+            host.querySelector<HTMLButtonElement>('[data-testid="save-file-download"] button')!;
+        const loadButton = (host: HTMLElement) =>
+            host.querySelector<HTMLButtonElement>('[data-testid="save-file-load"] button')!;
+        const status = (host: HTMLElement) => host.querySelector('[role="status"]')?.textContent ?? '';
+
+        /** Pick `name` in the browser's picker: the input's change, as the browser fires it. */
+        async function pick(host: HTMLElement, name = 'save.json'): Promise<void> {
+            const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+            Object.defineProperty(input, 'files', { value: [new File(['{}'], name)], configurable: true });
+            input.dispatchEvent(new Event('change'));
+            await TestBed.inject(ApplicationRef).whenStable();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            await TestBed.inject(ApplicationRef).whenStable();
+        }
+
+        it('offers both as real buttons naming the slot in use, the picker a hidden input out of the tab order', async () => {
+            const host = await render({ active: 2, started: [1, 2] });
+            expect(downloadButton(host).textContent).toContain('Download save');
+            expect(downloadButton(host).hasAttribute('libgamebtn')).toBe(true);
+            expect(downloadButton(host).getAttribute('aria-describedby')).toBe('save-download-status');
+            expect(host.querySelector('#save-download-status')?.textContent).toContain('Slot 2');
+            expect(loadButton(host).textContent).toContain('Load save file');
+            expect(loadButton(host).getAttribute('aria-describedby')).toBe('save-load-status');
+            expect(host.querySelector('#save-load-status')?.textContent).toContain('Replaces Slot 2');
+            const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+            expect(input.tabIndex).toBe(-1);
+            expect(input.getAttribute('aria-hidden')).toBe('true');
+        });
+
+        it('downloads the slot in use and says the file\'s name', async () => {
+            const host = await render();
+            downloadButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(files.download).toHaveBeenCalledTimes(1);
+            expect(status(host)).toContain('Your save was downloaded as pmd-online-team-ember-2026-12-03.json.');
+        });
+
+        it('says so when the download fails', async () => {
+            const host = await render();
+            files.download.mockRejectedValue(new Error('no'));
+            downloadButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(status(host)).toContain('could not be downloaded');
+        });
+
+        it('downloads during a dungeon run, but not from the story browser\'s stand-in save', async () => {
+            let host = await render(undefined, 'inRun');
+            expect(downloadButton(host).getAttribute('aria-disabled')).toBeNull();
+            expect(loadButton(host).getAttribute('aria-disabled')).toBe('true');
+            expect(loadButton(host).getAttribute('aria-describedby')).toBe('save-load-status save-slots-block');
+            TestBed.resetTestingModule();
+
+            host = await render(undefined, 'storyDev');
+            expect(downloadButton(host).getAttribute('aria-disabled')).toBe('true');
+            downloadButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(files.download).not.toHaveBeenCalled();
+            expect(status(host)).toContain("Leave the story browser's dev save");
+        });
+
+        it('opens the browser\'s picker from the button, and not while a load is refused', async () => {
+            const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+            try {
+                let host = await render();
+                loadButton(host).click();
+                expect(click).toHaveBeenCalledTimes(1);
+                TestBed.resetTestingModule();
+
+                host = await render(undefined, 'inRun');
+                loadButton(host).click();
+                await TestBed.inject(ApplicationRef).whenStable();
+                expect(click).toHaveBeenCalledTimes(1);
+                expect(status(host)).toContain('Finish or leave the dungeon');
+            } finally {
+                click.mockRestore();
+            }
+        });
+
+        it.each([
+            ['newer', 'from a newer version of the game'],
+            ['invalid', 'damaged or incomplete'],
+            ['notSave', 'not a PMD Online save file'],
+            ['unreadable', 'could not be read as a save'],
+            ['tooLarge', 'too large to be a save'],
+        ] as const)('refuses a %s file in words, asks nothing and changes nothing', async (reason, words) => {
+            const host = await render();
+            files.read.mockResolvedValue({ ok: false, reason });
+            await pick(host);
+            expect(status(host)).toContain(words);
+            expect(status(host)).toContain('Nothing changed.');
+            expect(confirm).not.toHaveBeenCalled();
+            expect(loadFile).not.toHaveBeenCalled();
+        });
+
+        it('asks before replacing the slot, naming it, both teams and the file\'s day, focus on Cancel; then loads', async () => {
+            const host = await render();
+            files.read.mockResolvedValue({ ok: true, blob: BLOB, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
+            await pick(host);
+            expect(files.read).toHaveBeenCalledWith(expect.objectContaining({ name: 'save.json' }));
+            expect(confirm).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    title: 'Load this save into Slot 1?',
+                    body: 'Team Tide from the file (downloaded 2026-11-30) replaces Team Ember, the save in Slot 1 on this device. The game then restarts.',
+                    note: expect.stringContaining('Slot 2 and your settings are not changed'),
+                    confirmLabel: 'Load into Slot 1',
+                    cancelLabel: 'Cancel',
+                    defaultTo: 'cancel',
+                }),
+            );
+            expect(loadFile).toHaveBeenCalledWith(BLOB);
+            expect(status(host)).toContain('Loading the save file, then restarting.');
+        });
+
+        it('tells a signed-in player the account\'s copy of the slot is replaced too', async () => {
+            const host = await render(undefined, null, { account: true });
+            files.read.mockResolvedValue({ ok: true, blob: BLOB, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
+            await pick(host);
+            expect(confirm).toHaveBeenCalledWith(
+                expect.objectContaining({ note: expect.stringContaining('Slot 1 on your account becomes this save too') }),
+            );
+        });
+
+        it('changes nothing when the player says no', async () => {
+            confirm.mockResolvedValue(false);
+            const host = await render();
+            files.read.mockResolvedValue({ ok: true, blob: BLOB, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
+            await pick(host);
+            expect(confirm).toHaveBeenCalled();
+            expect(loadFile).not.toHaveBeenCalled();
+        });
+
+        it('says nothing changed when the load is refused after the question', async () => {
+            const host = await render();
+            files.read.mockResolvedValue({ ok: true, blob: BLOB, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
+            loadFile.mockResolvedValue('refused');
+            await pick(host);
+            expect(status(host)).toContain('The save file could not be loaded right now. Nothing changed.');
         });
     });
 });

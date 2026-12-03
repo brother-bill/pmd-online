@@ -16,7 +16,15 @@ import {
     readSaveSlotPointer,
     unfreezeSaveSlotForTests,
 } from '../../../core/services/save-slots/save-slot-pointer';
-import { SAVE_RESET_NOTICE, SaveSlotsService } from './save-slots.service';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { rememberWorld, recallWorld } from '../../../shared/lib/net/remembered-world';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import {
+    SAVE_FILE_FAILED_NOTICE,
+    SAVE_FILE_LOADED_NOTICE,
+    SAVE_RESET_NOTICE,
+    SaveSlotsService,
+} from './save-slots.service';
 
 describe('SaveSlotsService', () => {
     let inRun: ReturnType<typeof signal<boolean>>;
@@ -28,12 +36,16 @@ describe('SaveSlotsService', () => {
     let reload: ReturnType<typeof vi.fn>;
     /** `SyncService.resetSlot`: by default api-time resets the slot and the clear runs. */
     let resetSlot: ReturnType<typeof vi.fn<(clear: () => Promise<boolean>) => Promise<SlotResetOutcome>>>;
+    /** `SyncService.importSaveFile`: by default the file imports. */
+    let importSaveFile: ReturnType<typeof vi.fn<(blob: PmdSaveBlob) => Promise<void>>>;
+    let reportRejection: ReturnType<typeof vi.fn>;
 
     function make(): SaveSlotsService {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PAGE_RELOAD, useValue: reload },
-                { provide: SyncService, useValue: { pushSnapshot: push, resetSlot } },
+                { provide: SyncService, useValue: { pushSnapshot: push, resetSlot, importSaveFile } },
+                { provide: CrashReportService, useValue: { reportRejection } },
                 { provide: DatabaseService, useValue: { saveSettled: settled, recreate } },
                 { provide: DungeonRunService, useValue: { isActive: inRun, clearLastRunLog } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
@@ -50,6 +62,8 @@ describe('SaveSlotsService', () => {
         recreate = vi.fn(() => Promise.resolve(true));
         clearLastRunLog = vi.fn();
         reload = vi.fn();
+        importSaveFile = vi.fn((_blob: PmdSaveBlob) => Promise.resolve());
+        reportRejection = vi.fn(() => () => undefined);
         resetSlot = vi.fn(async (clear: () => Promise<boolean>): Promise<SlotResetOutcome> => {
             await clear();
             return 'reset';
@@ -291,6 +305,95 @@ describe('SaveSlotsService', () => {
             void slots.resetActive();
             expect(await slots.switchTo(2)).toBe(false);
             expect(await slots.resetActive()).toBe('refused');
+        });
+    });
+
+    describe('Load save file', () => {
+        const file = { profile: { teamName: 'Team Ember' } } as unknown as PmdSaveBlob;
+
+        it('backs up, lets writes land, imports the file, forgets the old save\'s notes and reloads', async () => {
+            rememberParty('ABCD');
+            const order: string[] = [];
+            push.mockImplementation(() => {
+                order.push('push');
+                return Promise.resolve(true);
+            });
+            settled.mockImplementation(() => {
+                order.push('settled');
+                return Promise.resolve();
+            });
+            importSaveFile.mockImplementation(() => {
+                order.push('import');
+                return Promise.resolve();
+            });
+            reload.mockImplementation(() => order.push('reload'));
+            const slots = make();
+            const loading = slots.loadFile(file);
+            expect(slots.switchBlock()).toBe('loading');
+            expect(slots.resetBlock()).toBe('loading');
+            expect(await loading).toBe('loaded');
+
+            expect(order).toEqual(['push', 'settled', 'import', 'reload']);
+            expect(importSaveFile).toHaveBeenCalledWith(file);
+            expect(clearLastRunLog).toHaveBeenCalledTimes(1);
+            expect(recallParty()).toBeNull();
+            expect(localStorage.getItem(SAVE_REVISION_NOTICE_KEY)).toBe(SAVE_FILE_LOADED_NOTICE);
+            // The slot is the same slot: nothing about the pointer moves.
+            expect(readSaveSlotPointer().active).toBe(1);
+            expect(slots.switchBlock()).toBeNull();
+        });
+
+        it('forgets the world rejoin note too', async () => {
+            rememberWorld('zosma');
+            await make().loadFile(file);
+            expect(recallWorld()).toBeNull();
+        });
+
+        it('refuses during a dungeon run, in the story browser and while a switch or reset is under way, and changes nothing', async () => {
+            const slots = make();
+            inRun.set(true);
+            expect(await slots.loadFile(file)).toBe('refused');
+            inRun.set(false);
+            TestBed.inject(StoryDevStateService).writeBackup({ parked: true });
+            expect(await slots.loadFile(file)).toBe('refused');
+            expect(importSaveFile).not.toHaveBeenCalled();
+            expect(push).not.toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
+        });
+
+        it('refuses when a run begins while the queued writes settle', async () => {
+            let release!: () => void;
+            settled.mockReturnValue(new Promise<void>(resolve => (release = resolve)));
+            const slots = make();
+            const loading = slots.loadFile(file);
+            await Promise.resolve();
+            inRun.set(true);
+            release();
+            expect(await loading).toBe('refused');
+            expect(importSaveFile).not.toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
+        });
+
+        it('refuses a switch and a second load while one is under way', async () => {
+            settled.mockReturnValue(new Promise<void>(() => undefined));
+            const slots = make();
+            void slots.loadFile(file);
+            expect(await slots.switchTo(2)).toBe(false);
+            expect(await slots.loadFile(file)).toBe('refused');
+            expect(await slots.resetActive()).toBe('refused');
+        });
+
+        it('reports an import that threw part way, and still reloads onto what the save holds, saying so', async () => {
+            const failure = new Error('quota');
+            importSaveFile.mockRejectedValue(failure);
+            const report = vi.fn();
+            reportRejection.mockReturnValue(report);
+            const slots = make();
+            expect(await slots.loadFile(file)).toBe('failed');
+            expect(reportRejection).toHaveBeenCalledWith('save-slots/load-file');
+            expect(report).toHaveBeenCalledWith(failure);
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(localStorage.getItem(SAVE_REVISION_NOTICE_KEY)).toBe(SAVE_FILE_FAILED_NOTICE);
         });
     });
 });
