@@ -179,9 +179,10 @@ describe('PokemonAccessoryRig', () => {
         expect(image.setOrigin).toHaveBeenLastCalledWith(5.5 / 11, 1 / 3);
         const cases = [
             [2, 'sunglasses#profile-left', 5.5 / 8],
-            [1, 'sunglasses#quarter-left', 4.5 / 8],
+            // A diagonal draws the pair as authored (owner review 2026-12-03, `fitted-facings.ts`).
+            [1, 'sunglasses', 5.5 / 11],
             [6, 'sunglasses#profile-right', 2.5 / 8],
-            [7, 'sunglasses#quarter-right', 3.5 / 8],
+            [7, 'sunglasses', 5.5 / 11],
             [0, 'sunglasses', 5.5 / 11],
         ] as const;
         for (const [direction, frame, originX] of cases) {

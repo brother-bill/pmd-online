@@ -57,44 +57,58 @@ const hatSeat = (facing: Direction8, y = CAFE_HAT_Y) => ({ offset: { x: DEFAULT_
 const faceSeat = (facing: Direction8, dx = 0) => ({ offset: { x: DEFAULT_SLOT_SEATS.face[facing].x + dx, y: CAFE_FACE_Y } });
 
 /**
- * A slight roll on the sides. A hat sits ON the head, so it draws over it in
- * every facing, the three back ones included: from behind, the brim's back edge
- * is in front of the skull (owner, 2026-12-02: "hats above"). It drew behind
- * there until the placement audit, which hid the brim inside the head.
+ * The diagonals as they were before the placement audit (owner review,
+ * 2026-12-03: "diagonal for all cosmetics seems worse"; `fitted-facings.ts`):
+ * every diagonal entry in this file is the pre-audit one, and the placement
+ * code applies no measured seat and no lens cut there. A hat turned away on a
+ * diagonal draws behind the head, as it did.
+ */
+const PRE_AUDIT_BEHIND = { layer: 'behind' } as const;
+
+/**
+ * A slight roll on the sides. A hat sits ON the head, so straight away it
+ * draws over it: from behind, the brim's back edge is in front of the skull
+ * (owner, 2026-12-02: "hats above"). It drew behind there until the
+ * placement audit, which hid the brim inside the head. The two diagonals
+ * turned away keep their pre-audit place behind it (`PRE_AUDIT_BEHIND`).
  */
 const TOQUE_DIRECTIONS: AccessoryDefinition['directions'] = {
     'down-right': { rotation: 4, ...hatSeat('down-right') }, right: { rotation: 6, ...hatSeat('right') },
-    'up-right': { rotation: 4 },
-    'up-left': { rotation: -4 }, left: { rotation: -6, ...hatSeat('left') },
+    'up-right': { rotation: 4, ...PRE_AUDIT_BEHIND },
+    'up-left': { rotation: -4, ...PRE_AUDIT_BEHIND }, left: { rotation: -6, ...hatSeat('left') },
     'down-left': { rotation: -4, ...hatSeat('down-left') },
 };
 
-/** No roll: back off the snout in profile, at brim height `y`; over the head in every facing. */
+/** No roll: back off the snout in profile, at brim height `y`; over the head straight away, behind it on the diagonals away. */
 function hatDirections(y: number): AccessoryDefinition['directions'] {
     return {
         'down-right': hatSeat('down-right', y), right: hatSeat('right', y),
         left: hatSeat('left', y), 'down-left': hatSeat('down-left', y),
+        'up-right': PRE_AUDIT_BEHIND, 'up-left': PRE_AUDIT_BEHIND,
     };
 }
 const CAFE_HAT_DIRECTIONS = hatDirections(CAFE_HAT_Y);
 
 /**
- * Across both eyes from the front. Turned, the pair is cut to what that
+ * Across both eyes from the front. In profile the pair is cut to what that
  * facing shows of it (owner, 2026-12-02: "one set of eyes is always hidden
- * when looking sideways"; `eyewear-lenses.ts`): in profile the near lens on
- * the one eye that shows, with its temple arm back toward the ear; on a
- * diagonal the near lens in full and the far one foreshortened round the
- * side of the head. Facing away, BEHIND the head (owner, 2026-12-02:
- * "glasses behind the head when facing away"): the skull covers the lenses
- * and only what a wide pair holds past the head's sides shows, as the arms
- * would. Only on a measured body (`seatedOnly`); elsewhere, and everywhere
- * before the placement audit, hidden.
+ * when looking sideways"; `eyewear-lenses.ts`): the near lens on the one eye
+ * that shows, with its temple arm back toward the ear. Straight away, BEHIND
+ * the head (owner, 2026-12-02: "glasses behind the head when facing away"):
+ * the skull covers the lenses and only what a wide pair holds past the
+ * head's sides shows, as the arms would. Only on a measured body
+ * (`seatedOnly`); elsewhere, and everywhere before the placement audit,
+ * hidden.
+ *
+ * The diagonals are the pre-audit ones (owner review, 2026-12-03,
+ * `fitted-facings.ts`): both lenses as authored toward the camera, hidden
+ * turned away. The quarter cut #2180 drew there is off.
  */
 const BEHIND_THE_HEAD = { layer: 'behind', seatedOnly: true } as const;
 const GLASSES_DIRECTIONS: AccessoryDefinition['directions'] = {
-    'down-right': { ...faceSeat('down-right'), lenses: 'quarter' }, right: { ...faceSeat('right'), lenses: 'profile' },
-    'down-left': { ...faceSeat('down-left'), lenses: 'quarter' }, left: { ...faceSeat('left'), lenses: 'profile' },
-    'up-right': { ...BEHIND_THE_HEAD, lenses: 'quarter' }, up: BEHIND_THE_HEAD, 'up-left': { ...BEHIND_THE_HEAD, lenses: 'quarter' },
+    'down-right': faceSeat('down-right'), right: { ...faceSeat('right'), lenses: 'profile' },
+    'down-left': faceSeat('down-left'), left: { ...faceSeat('left'), lenses: 'profile' },
+    'up-right': { hidden: true }, up: BEHIND_THE_HEAD, 'up-left': { hidden: true },
 };
 
 /** On the right eye: gone whenever that eye faces away (a single lens behind the head reads as nothing). */
@@ -864,12 +878,14 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
         placement: { offset: { x: 0, y: -5 }, rotation: 0, layer: 'front', hidden: false },
         // The three originals predate the café's seats: their brim is lower
         // (y -5), and since the placement audit they step back off the snout
-        // in profile and draw over the head from behind like every hat.
+        // in profile and draw over the head straight away like every hat.
+        // Their diagonals are the pre-audit ones (owner review, 2026-12-03):
+        // no step back, and behind the head turned away.
         directions: {
-            'down-right': { rotation: 8, ...hatSeat('down-right', -5) }, right: { rotation: 12, ...hatSeat('right', -5) },
-            'up-right': { rotation: 8 },
-            'up-left': { rotation: -8 }, left: { rotation: -12, ...hatSeat('left', -5) },
-            'down-left': { rotation: -8, ...hatSeat('down-left', -5) },
+            'down-right': { rotation: 8 }, right: { rotation: 12, ...hatSeat('right', -5) },
+            'up-right': { rotation: 8, ...PRE_AUDIT_BEHIND },
+            'up-left': { rotation: -8, ...PRE_AUDIT_BEHIND }, left: { rotation: -12, ...hatSeat('left', -5) },
+            'down-left': { rotation: -8 },
         },
         frameRules: HIDE_PRONE,
         pixels: [
@@ -886,8 +902,8 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
         id: 'ribbon-hat', slot: 'hat', anchor: 'head', pivot: { x: 6.5, y: 8 },
         placement: { offset: { x: 0, y: -5 }, rotation: 0, layer: 'front', hidden: false },
         directions: {
-            'down-right': hatSeat('down-right', -5), right: { rotation: 8, ...hatSeat('right', -5) },
-            left: { rotation: -8, ...hatSeat('left', -5) }, 'down-left': hatSeat('down-left', -5),
+            right: { rotation: 8, ...hatSeat('right', -5) }, left: { rotation: -8, ...hatSeat('left', -5) },
+            'up-right': PRE_AUDIT_BEHIND, 'up-left': PRE_AUDIT_BEHIND,
         },
         frameRules: HIDE_PRONE,
         pixels: [
