@@ -36,6 +36,8 @@ const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
     reply: null,
     createdAt: '2026-10-17T09:00:00.000Z',
     declinedAt: null,
+    money: null,
+    items: null,
     ...overrides,
 });
 

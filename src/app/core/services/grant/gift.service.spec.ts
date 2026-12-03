@@ -58,6 +58,8 @@ const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
     reply: null,
     createdAt: '2026-10-17T09:00:00.000Z',
     declinedAt: null,
+    money: null,
+    items: null,
     ...overrides,
 });
 
@@ -85,6 +87,7 @@ const accepted = (overrides: Partial<AcceptGiftResponse> = {}): AcceptGiftRespon
     gift: gift({ status: 'accepted' }),
     pokemon: registered(),
     alreadyAccepted: false,
+    acceptedHere: true,
     ...overrides,
 });
 
