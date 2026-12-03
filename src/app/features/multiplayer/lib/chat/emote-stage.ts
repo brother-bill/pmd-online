@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PORTRAIT_FALLBACK_EMOTION, resolveEmoteAnimation } from '../../../../shared/config/emotes/emote-registry';
+import { isLoopingAnimation } from '../../../../shared/lib/pokemon-sprite/looping-animation';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 
 /**
@@ -16,10 +17,14 @@ import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
  *
  * ## The three kinds, and what each one degrades to
  *
- * - `anim` — resolve the row's chain against the speaker's own manifest and
- *   play the first name it holds, then return to idle after
- *   `BALANCE.emoteAnimHoldMs`. A speaker with no driver (a peer whose ghost
- *   is not on this floor) gets the bubble instead.
+ * - `anim` — resolve the row's chain against the speaker's own manifest,
+ *   fetch that animation if the body's narrowed load does not hold it yet,
+ *   then play it HELD (`playEmote`, so a walker idling every frame cannot
+ *   cut it off) and return to idle after `BALANCE.emoteAnimHoldMs`
+ *   (`emoteAnimRestHoldMs` for a looping rest such as the nap's Sleep). A
+ *   chain that only reaches Idle, a sheet that never landed, or a speaker
+ *   with no driver (a peer whose ghost is not on this floor) gets a bubble
+ *   instead: a body standing at rest shows nothing.
  * - `portrait` — ask the scene to load the 40×40 portrait, then bubble it.
  *   A species with no portrait manifest, a load that fails, or one that has
  *   not landed within `BALANCE.emotePortraitGraceMs` falls back to the glyph
@@ -71,6 +76,20 @@ export interface EmoteDriverLike {
     setIdle(direction: string): void;
     /** Which way the speaker is facing right now. */
     direction?: string;
+    /** The way the body faces now (`PMDAnimationDriver.facing`), read when `direction` is absent. */
+    readonly facing?: string;
+    /**
+     * `playNamed`, held against the body's own `setIdle` until `endEmote`
+     * (`PMDAnimationDriver.playEmote`). Without it the stage plays
+     * `playNamed`, which a body that re-idles every frame cuts off at once.
+     */
+    playEmote?(animName: string, direction: string, holdMs: number): void;
+    /** End the held emote and rest (`PMDAnimationDriver.endEmote`). */
+    endEmote?(direction: string): void;
+    /** Can the body play this animation NOW: its sheet loaded (`PMDAnimationDriver.hasAnimation`)? */
+    hasAnimation?(animName: string, direction: string): boolean;
+    /** Fetch animations the body's narrowed load lacks (`PMDAnimationDriver.preloadAnimations`). */
+    preloadAnimations?(names: readonly string[]): Promise<void>;
 }
 
 export class EmoteStage {
@@ -80,6 +99,11 @@ export class EmoteStage {
      * older one's late answer cannot bubble over it.
      */
     private readonly waiting = new Map<string, object>();
+    /**
+     * Each speaker's animation emote on the body now, by a token of its own:
+     * an older emote's hold timer must not end a newer one early.
+     */
+    private readonly holding = new Map<string, object>();
 
     constructor(private readonly hooks: EmoteStageHooks) {}
 
@@ -114,33 +138,80 @@ export class EmoteStage {
      * against what has loaded: a narrowed sprite load is repaired on demand
      * by `PMDAnimationDriver`, so degrading on "not loaded yet" would
      * downgrade an emote the species really does have.
+     *
+     * The repair is waited for here rather than left to the driver. A town
+     * walker loads `HUB_PLAYER_ANIMATIONS` (Idle, Walk and three swings), so
+     * the first Nap of a session asked for a Sleep sheet that was not there,
+     * and the driver played its stand-in, Idle, while the sheet loaded: the
+     * body never moved (owner 2026-12-03). Waiting a CDN round trip is the
+     * price of the first use of each animation; a cached sheet plays at once.
      */
     private performAnim(speakerId: string, def: EmoteDef, name: string): void {
         const driver = this.hooks.driver(speakerId);
         if (!driver) {
-            // Not mirrored in this scene — the log already has the line, and
-            // the bubble is what a reader of THIS map can still see.
+            // Not mirrored in this scene: the bubble is what a reader of THIS
+            // map can still see.
             this.hooks.bubble(speakerId, name);
             return;
         }
         const animName = resolveEmoteAnimation(def, n => this.hooks.hasAnimation(speakerId, n));
-        if (!animName) {
-            // Unreachable for a real sprite (every chain ends universal) —
-            // but a fake/placeholder sprite is a real thing in this codebase.
+        if (!animName || animName === 'Idle') {
+            // Nothing in the chain but the body's own rest (or, for a fake or
+            // placeholder sprite, nothing at all): a body standing still is
+            // not an emote anyone can see, so the glyph says it instead.
             this.hooks.bubble(speakerId, def.glyph);
             return;
         }
-        const direction = driver.direction ?? 'down';
-        driver.playNamed(animName, direction);
+        const direction = driver.direction ?? driver.facing ?? 'down';
+        if (driver.preloadAnimations && driver.hasAnimation && !driver.hasAnimation(animName, direction)) {
+            const token = {};
+            this.waiting.set(speakerId, token);
+            void driver
+                .preloadAnimations([animName])
+                .catch(() => undefined)
+                .then(() => {
+                    // A newer emote from this speaker took the slot meanwhile.
+                    if (this.waiting.get(speakerId) !== token) return;
+                    this.waiting.delete(speakerId);
+                    this.playAnim(speakerId, def, animName, direction);
+                })
+                .catch(() => this.hooks.bubble(speakerId, def.glyph));
+            return;
+        }
+        this.playAnim(speakerId, def, animName, direction);
+    }
+
+    /** Play the resolved animation, held, and end it after the hold. */
+    private playAnim(speakerId: string, def: EmoteDef, animName: string, direction: string): void {
+        // Re-read: the speaker may have left while the sheet loaded.
+        const driver = this.hooks.driver(speakerId);
+        if (!driver) return;
+        if (driver.hasAnimation && !driver.hasAnimation(animName, direction)) {
+            // The sheet never landed (a 404, a timeout): the driver's
+            // stand-in is the body at rest, which shows nothing.
+            this.hooks.bubble(speakerId, def.glyph);
+            return;
+        }
         const hold = this.hooks.reducedMotion
             ? BALANCE.emoteAnimReducedMs
-            : BALANCE.emoteAnimHoldMs;
+            : isLoopingAnimation(animName)
+              ? BALANCE.emoteAnimRestHoldMs
+              : BALANCE.emoteAnimHoldMs;
+        if (driver.playEmote) driver.playEmote(animName, direction, hold);
+        else driver.playNamed(animName, direction);
+        const token = {};
+        this.holding.set(speakerId, token);
         this.hooks.delay(hold, () => {
+            if (this.holding.get(speakerId) !== token) return;
+            this.holding.delete(speakerId);
             // Re-read the driver: the speaker may have walked off, left the
             // party or had their ghost destroyed while the emote played, and
             // idling a destroyed sprite is the classic scene-teardown crash.
             const still = this.hooks.driver(speakerId);
-            if (still) still.setIdle(still.direction ?? direction);
+            if (!still) return;
+            const facing = still.direction ?? direction;
+            if (still.endEmote) still.endEmote(facing);
+            else still.setIdle(facing);
         });
     }
 

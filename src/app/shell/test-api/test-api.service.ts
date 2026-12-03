@@ -2073,6 +2073,18 @@ export class TestApiService implements TestApiHookSink {
                 this.emotes.setSlot(index, emoteId),
             /** Re-derive ownership after a belt / prize / ledger row moved. */
             refreshEmotes: () => this.emotes.refresh(),
+            /**
+             * The manifest animation the local walker's body shows now
+             * (`PMDAnimationDriver.shownAnimation`: 'Idle', 'Walk', an anim
+             * emote's 'Pose'); null with no walker. What proves an emote
+             * reached the body, which the canvas keeps from a DOM query.
+             */
+            walkerAnimation: (): string | null => {
+                const scene = this.scenes.getCurrentScene() as unknown as
+                    | { player?: { driver?: { shownAnimation: string | null } } }
+                    | undefined;
+                return scene?.player?.driver?.shownAnimation ?? null;
+            },
 
             /**
              * Ambient town chatter (doc 20 §5): what the square has said in

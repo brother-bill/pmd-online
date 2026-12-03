@@ -328,7 +328,13 @@ export interface EventMap {
      *  name. The field is optional precisely so every existing listener
      *  keeps working unchanged: an emote degrades to a chat bubble, never
      *  to nothing. */
-    [AppEvents.CHAT_BUBBLE]: { speakerId: string; text: string; emoteId?: string };
+    /**
+     * A line or an emote to float over `speakerId` ('self' or a peer id).
+     * `emoteId` asks the scene to PERFORM it (doc 23 §11.3); `announce` is
+     * what the scene that performs it says to a screen reader, since an
+     * emote is no longer a chat line (owner 2026-12-03).
+     */
+    [AppEvents.CHAT_BUBBLE]: { speakerId: string; text: string; emoteId?: string; announce?: string };
 }
 
 export interface TypedEventEmitter<T> {

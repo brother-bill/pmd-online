@@ -2150,6 +2150,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                         ? {
                               playNamed: (anim, dir) => driver.playNamed(anim, dir as Direction8),
                               setIdle: dir => driver.setIdle(dir as Direction8),
+                              playEmote: (anim, dir, holdMs) => driver.playEmote(anim, dir as Direction8, holdMs),
+                              endEmote: dir => driver.endEmote(dir as Direction8),
+                              hasAnimation: (anim, dir) => driver.hasAnimation(anim, dir as Direction8),
+                              preloadAnimations: names => driver.preloadAnimations(names),
                               direction: body.facing,
                           }
                         : null,
@@ -3314,6 +3318,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             portraits: this.portraits,
             particles: this.chatParticles,
             onParticle: (speakerId, sheetKey, at) => this.onEmoteParticle(speakerId, sheetKey, at),
+            announce: text => void this.exitAnnouncer?.announce(text, 'polite'),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
             isActive: () => this.scene.isActive(),
         });
