@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { plotFrame } from '../../../home/scenes/plot-frame';
-import { PeerGhostLayer, drawnGhostBox, easeGhostToward, ghostAtPoint } from './peer-ghosts';
+import { PeerGhostLayer, drawnGhostBox, ghostAtPoint } from './peer-ghosts';
 import type { GhostSprite, PeerGhostOptions } from './peer-ghosts';
 
 const peer: PeerPresence = {
@@ -165,52 +166,13 @@ describe('what a click on a ghost hits (the player card, parent #4541)', () => {
     });
 });
 
-describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp)', () => {
-    const frameMs = BALANCE.townGhostEaseFrameMs;
-
-    it('is drawn at in-between points over successive frames, closing on the report', () => {
-        let at = { x: 100, y: 100 };
-        const xs: number[] = [];
-        for (let frame = 0; frame < 8; frame++) {
-            at = easeGhostToward(at, { x: 140, y: 100 }, frameMs);
-            xs.push(at.x);
-        }
-        // 0.25 of the gap a 60 fps frame: the 2D rooms' lerp, unchanged.
-        expect(xs[0]).toBeCloseTo(110, 6);
-        for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
-        expect(xs.at(-1)).toBeLessThan(140);
-        expect(xs.at(-1)).toBeGreaterThan(135);
-    });
-
-    it('traces the same curve at 30, 60 and 144 fps', () => {
-        const after = (fps: number, ms: number) => {
-            let at = { x: 0, y: 0 };
-            for (let t = 0; t < Math.round((ms * fps) / 1000); t++) at = easeGhostToward(at, { x: 60, y: 30 }, 1000 / fps);
-            return at;
-        };
-        // A sixth of a second: 5, 10 and 24 whole frames, still mid-glide.
-        const at60 = after(60, 1000 / 6);
-        expect(at60.x).toBeLessThan(57);
-        for (const fps of [30, 144]) {
-            const at = after(fps, 1000 / 6);
-            expect(at.x).toBeCloseTo(at60.x, 6);
-            expect(at.y).toBeCloseTo(at60.y, 6);
-        }
-        // No time, no move; a junk delta is no time.
-        expect(easeGhostToward({ x: 5, y: 5 }, { x: 50, y: 5 }, 0)).toEqual({ x: 5, y: 5, warped: false });
-        expect(easeGhostToward({ x: 5, y: 5 }, { x: 50, y: 5 }, Number.NaN)).toEqual({ x: 5, y: 5, warped: false });
-    });
-
-    it('snaps on a warp rather than skating across the map', () => {
-        const far = BALANCE.townGhostWarpPx + 1;
-        expect(easeGhostToward({ x: 0, y: 0 }, { x: far, y: 0 }, frameMs)).toEqual({ x: far, y: 0, warped: true });
-        expect(easeGhostToward({ x: 0, y: 0 }, { x: BALANCE.townGhostWarpPx, y: 0 }, frameMs).warped).toBe(false);
-    });
+describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp; 2026-12-03, 30+ players)', () => {
+    const frameMs = BALANCE.townGhostFrameMs;
 
     it('the 2D body glides and the 3D camp frame draws that same body, mid-glide and snapped', async () => {
         const f = await setup();
         const onPlot = { ...peer, location: 'plot', homeOwner: 'owner', homeRoom: '', x: 100, y: 100, dir: 'right', mv: 1 } satisfies PeerPresence;
-        f.layer.render([onPlot]);
+        f.layer.render([onPlot], frameMs);
         f.complete(f.manager);
         await f.pending;
         const camp = (peers: PeerPresence[]) => plotFrame({
@@ -223,29 +185,70 @@ describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp
             },
         }).ghosts[0];
 
-        // Two reports 50 ms apart (the plot's presence send), a 60 fps frame each step.
+        // A walker reporting every 200 ms (the party's P2P pacer), 12 px a
+        // report, twelve 60 fps frames a report: two seconds of walking.
         const drawnXs: number[] = [];
-        for (const report of [124, 148]) {
-            for (let frame = 0; frame < 3; frame++) {
-                const next = { ...onPlot, x: report };
-                f.layer.render([next], BALANCE.townGhostEaseFrameMs);
-                const ghost = camp([next]);
+        let report = onPlot;
+        for (let n = 1; n <= 10; n++) {
+            report = { ...onPlot, x: 100 + 12 * n, lastSeen: n };
+            for (let frame = 0; frame < 12; frame++) {
+                f.layer.render([report], frameMs);
+                const ghost = camp([report]);
                 expect(ghost.x).toBe(f.layer.drawn('peer')!.x);
-                expect(ghost).toMatchObject({ dir: 'right', moving: true });
                 drawnXs.push(ghost.x);
             }
         }
-        expect(drawnXs[0]).toBeGreaterThan(100);
-        for (let i = 1; i < drawnXs.length; i++) expect(drawnXs[i]).toBeGreaterThan(drawnXs[i - 1]);
-        // Never on a report: always between where it was and the newest one.
-        expect(drawnXs.every(x => x !== 124 && x < 148)).toBe(true);
-        // A step no larger than a frame's share of the widest gap it chased.
-        for (let i = 1; i < drawnXs.length; i++) expect(drawnXs[i] - drawnXs[i - 1]).toBeLessThan(48 * BALANCE.townGhostEaseShare);
+        // Never past the newest report, and never backwards.
+        for (let i = 1; i < drawnXs.length; i++) expect(drawnXs[i]).toBeGreaterThanOrEqual(drawnXs[i - 1]);
+        expect(Math.max(...drawnXs)).toBeLessThan(report.x);
+        // Once the delay has learned the 200 ms rhythm (the second half), the
+        // body moves on EVERY frame — no standing between reports — and no
+        // frame moves it more than 1.5× the walker's own pace.
+        const pace = 12 / 12;
+        const settled = drawnXs.slice(60);
+        for (let i = 1; i < settled.length; i++) {
+            const step = settled[i] - settled[i - 1];
+            expect(step).toBeGreaterThan(0);
+            expect(step).toBeLessThanOrEqual(pace * 1.5);
+        }
+        expect(camp([report])).toMatchObject({ dir: 'right', moving: true });
 
         // A warp (a room change, a visit swap) snaps both views at once.
-        const warped = { ...onPlot, x: 148 + BALANCE.townGhostWarpPx + 40, y: 300 };
-        f.layer.render([warped], BALANCE.townGhostEaseFrameMs);
+        const warped = { ...report, x: report.x + BALANCE.townGhostWarpPx + 40, y: 300, lastSeen: 99 };
+        f.layer.render([warped], frameMs);
         expect(camp([warped])).toMatchObject({ x: warped.x, y: 300 });
+        f.layer.reset();
+    });
+
+    it('re-dresses and re-labels only when the record changes', async () => {
+        const labelFor = vi.fn((p: PeerPresence) => ({ text: p.name, colour: '#fff' }));
+        const setAccessories = vi
+            .spyOn(PMDAnimationDriver.prototype, 'setAccessories')
+            .mockImplementation((ids: readonly string[]) => [...ids]);
+        onTestFinished(() => setAccessories.mockRestore());
+        const f = await setup();
+        f.opts.labelFor = labelFor;
+        const dressed = { ...peer, accessories: 'straw-hat' };
+        f.layer.render([dressed], frameMs);
+        f.complete(f.manager);
+        await f.pending;
+        expect(f.layer.size).toBe(1);
+        setAccessories.mockClear();
+        labelFor.mockClear();
+        // Ten frames of the same record: nothing to redo.
+        for (let frame = 0; frame < 10; frame++) f.layer.render([dressed], frameMs);
+        expect(setAccessories).not.toHaveBeenCalled();
+        expect(labelFor).not.toHaveBeenCalled();
+        // A new hat and a new report: both, once.
+        const changed = { ...dressed, accessories: 'gold-pendant', lastSeen: 1 };
+        f.layer.render([changed], frameMs);
+        f.layer.render([changed], frameMs);
+        expect(setAccessories).toHaveBeenCalledOnce();
+        expect(labelFor).toHaveBeenCalledOnce();
+        // What the record does not carry (joining their party) still lands, within the refresh.
+        const frames = Math.ceil(BALANCE.townGhostLabelRefreshMs / frameMs) + 1;
+        for (let frame = 0; frame < frames; frame++) f.layer.render([changed], frameMs);
+        expect(labelFor).toHaveBeenCalledTimes(2);
         f.layer.reset();
     });
 });

@@ -129,6 +129,40 @@ describe('WorldRoom (doc 50 §7)', () => {
             expect(h.received[1].data).toEqual({ ...ALICE, y: 21 });
         });
 
+        it('with onPresenceBatch, hands over one frame of records in ONE call, stamped on the tick grid', async () => {
+            const h = harness();
+            const batches: { ids: string[]; at: number }[] = [];
+            h.room.onPresenceBatch = (batch, at) => batches.push({ ids: batch.map(entry => entry.peerId), at });
+            const start = Date.now();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }, { id: 'bob', d: BOB }]);
+            expect(batches).toEqual([{ ids: ['alice', 'bob'], at: Date.now() }]);
+
+            // Ticks every 100 ms, landing 0, 30, 10 ms late: stamped a tick apart.
+            const ats: number[] = [];
+            for (const [k, late] of [[1, 0], [2, 30], [3, 10]] as const) {
+                vi.setSystemTime(start + 1_000 + k * 100 + late);
+                h.socket().frame({ t: 'tick', s: { alice: { x: 10 + k, mv: 1 }, bob: { y: 2 + k }, me: { x: 0 } } });
+                ats.push(batches.at(-1)!.at);
+            }
+            expect(batches.slice(1).map(b => b.ids)).toEqual([['alice', 'bob'], ['alice', 'bob'], ['alice', 'bob']]);
+            for (let i = 1; i < ats.length; i++) expect(ats[i] - ats[i - 1]).toBeGreaterThan(95);
+            for (let i = 1; i < ats.length; i++) expect(ats[i] - ats[i - 1]).toBeLessThan(105);
+            // The per-peer receiver heard none of it: one path or the other.
+            expect(h.received).toEqual([]);
+        });
+
+        it('a batch carries full, private records', async () => {
+            const h = harness();
+            const seen: Record<string, unknown>[] = [];
+            h.room.onPresenceBatch = batch => {
+                for (const { record } of batch) seen.push({ ...record });
+                (batch[0].record as Record<string, unknown>)['x'] = 999;
+            };
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            h.socket().frame({ t: 'tick', s: { alice: { y: 21 } } });
+            expect(seen.at(-1)).toEqual({ ...ALICE, y: 21 });
+        });
+
         it('ignores a tick for a peer it holds no full record for', async () => {
             const h = harness();
             await h.openIn('hub');
