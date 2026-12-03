@@ -42,6 +42,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import type { PeerItemFlight, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -1209,9 +1210,14 @@ export class ItemUseHandler {
                     stat: effect.stat,
                     amount: effect.amount,
                 });
+                // Which stat and by how much: "drank the Calcium! Its Sp. Atk
+                // rose by 1!". The stat name is a nested line so it
+                // translates with the sentence (doc 30 §1.7).
                 context.addMessage('dungeon.log.item.vitamin', {
                     name: who(target),
                     item: name,
+                    stat: statLabel(effect.stat),
+                    amount: effect.amount,
                 });
                 return true;
             }

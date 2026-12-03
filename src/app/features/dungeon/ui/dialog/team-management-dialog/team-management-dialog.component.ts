@@ -62,8 +62,8 @@ import {
 } from '../../../../../shared/lib/roster/roster-query';
 import type { RosterSort } from '../../../../../shared/lib/roster/roster-query';
 import { filterableTypes } from '../../../../../shared/lib/roster/species-filter';
-// Direct file import: the turn-system barrel pulls Phaser into jsdom suites
-import { createEntityStats } from '../../../lib/turn-system/entity-stats-factory';
+import { describeStatus, rosterStatusSubject } from '../../../lib/status/describe-status';
+import { StatusSheetComponent } from '../../status-sheet/status-sheet.component';
 import {
     getPMDSpecies,
     getPMDMove,
@@ -234,6 +234,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
         GridCellWidget,
         AutoScrollOverflowDirective,
         SpeciesArtNoteComponent,
+        StatusSheetComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -336,6 +337,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
                 @if (d.held) {
                 <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
+                }
+                <!-- The whole Status panel body, the same component the
+                     town menu's Status panel shows, under this title. -->
+                @if (panelReport(); as report) {
+                <app-status-sheet class="detail-sheet" [report]="report" [headingLevel]="4" />
                 }
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="openWardrobe()">
                     {{ t('story.wardrobe.title') }}
@@ -650,7 +656,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         <span class="detail-key">{{ t('story.register.detail.art') }}</span>
                         <app-species-art-note [status]="art.status(m.species, m.shiny === true, m.arrivedAs)" />
                     </p>
-                    <p class="detail-row stats" appAutoScrollLine>{{ statLine(m) }}</p>
+                    <!-- The Status panel's own stats (the shared sheet over
+                         describeStatus), for anyone the cursor is on, party
+                         or storage: vitamins and IQ included, each vitamin
+                         said in words. Six lines whoever it is, so the box
+                         measured above never changes height under it. -->
+                    @if (cursorReport(); as report) {
+                    <app-status-sheet class="detail-stats" part="stats" [report]="report" />
+                    }
                     @if (homeNeeded(m); as camp) {
                     <p class="detail-row needs-home" appAutoScrollLine data-testid="needs-home">
                         🏕 {{ needsHomeLine(camp) }}
@@ -1091,7 +1104,8 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .box-area.portrait .detail-row,
-            .box-area.portrait .detail-title {
+            .box-area.portrait .detail-title,
+            .box-area.portrait .detail-stats {
                 white-space: nowrap;
             }
 
@@ -1153,9 +1167,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 vertical-align: middle;
             }
 
-            .detail .stats {
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                color: #9fe8a8;
+            .detail-stats {
+                margin-top: calc(3px * var(--ui-chrome, 1));
+            }
+
+            .detail-sheet {
+                align-self: stretch;
+                margin: var(--ui-space-3) 0;
+                font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
             .sticky-mark {
@@ -1484,6 +1503,12 @@ export class TeamManagementDialogComponent {
         () => this.onScreen().find(m => m.id === this.panelMemberId()) ?? null,
     );
 
+    /** The Info panel's member, described as the Status panel does. */
+    protected readonly panelReport = computed(() => {
+        const member = this.panelMember();
+        return member ? describeStatus(rosterStatusSubject(member)) : null;
+    });
+
     // ─── the cursor (doc 29 §6c: the name is not hover) ───
 
     /** Which cell the cursor last landed on (its key) — by focus, or a mouse hover. */
@@ -1501,6 +1526,16 @@ export class TeamManagementDialogComponent {
 
     /** The cursor's Pokémon; null on an open party slot. */
     protected readonly cursorMember = computed(() => this.cursorCell()?.member ?? null);
+
+    /**
+     * The cursor's Pokémon as the Status panel describes it: the stats it
+     * would walk into a dungeon with (species + level, vitamins, IQ skills),
+     * from the one roster source, never a sum of our own.
+     */
+    protected readonly cursorReport = computed(() => {
+        const member = this.cursorMember();
+        return member ? describeStatus(rosterStatusSubject(member)) : null;
+    });
 
     /**
      * The hover card (doc 29 §6d), off the SAME cursor as the pane, so the
@@ -1986,21 +2021,6 @@ export class TeamManagementDialogComponent {
      */
     private async loadPortraits(roster: readonly PmdRosterEntry[]): Promise<void> {
         await this.art.load(roster);
-    }
-
-    /**
-     * Battle stats for the roster card (doc 08 §5): derived from species +
-     * level exactly like dungeon entry does, plus held-item bonuses — the
-     * numbers this member actually fights with.
-     */
-    protected statLine(member: PmdRosterEntry): string {
-        const s = createEntityStats(member.species, member.level);
-        const held = getItemDef(member.heldItem ?? '')?.held;
-        const atk = s.atk + (held?.atk ?? 0);
-        const def = s.def + (held?.def ?? 0);
-        const spAtk = s.spAtk + (held?.spAtk ?? 0);
-        const spDef = s.spDef + (held?.spDef ?? 0);
-        return `HP ${s.maxHp} · ATK ${atk} · DEF ${def} · SP.A ${spAtk} · SP.D ${spDef} · SPE ${s.speed}`;
     }
 
     /** The register's own line: where it came from, and when it was sealed. */
