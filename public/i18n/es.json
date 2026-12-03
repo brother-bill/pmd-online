@@ -11766,7 +11766,7 @@
             },
             "confirm": {
                 "title": "¿Cargar esta partida en la Ranura {{slot}}?",
-                "body": "{{team}}, del archivo (descargado el {{date}}), sustituye la partida de la Ranura {{slot}} en este dispositivo, {{current}}. Después el juego se reinicia.",
+                "body": "{{team}}, del archivo (descargado el {{date}}), sustituye a {{current}}, la partida de la Ranura {{slot}} en este dispositivo. Después el juego se reinicia.",
                 "note": "La Ranura {{other}} y tus ajustes no cambian. Descarga antes la partida actual si quizá quieras recuperarla.",
                 "noteAccount": "Has iniciado sesión, así que la Ranura {{slot}} de tu cuenta también pasa a ser esta partida. La Ranura {{other}} y tus ajustes no cambian.",
                 "load": "Cargar en la Ranura {{slot}}"

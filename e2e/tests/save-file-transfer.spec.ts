@@ -80,7 +80,7 @@ test('a guest downloads their save, loses all storage, loads the file, and the t
         expect(file).toMatchObject({ format: 'pmd-online-save', formatVersion: 1, teamName: TEAM });
         expect(file['schemaVersion']).toBe(file['save'].schemaVersion);
         expect(file['save'].roster.map((entry: { species: string }) => entry.species)).toEqual(['Charmander']);
-        await expect(settings.locator('[role="status"]')).toContainText(`Your save was downloaded as ${download.suggestedFilename()}.`);
+        await expect(settings.locator('app-save-slots-section [role="status"]')).toContainText(`Your save was downloaded as ${download.suggestedFilename()}.`);
         await page.keyboard.press('Escape');
         await expect(settings).toHaveCount(0);
 
@@ -99,7 +99,7 @@ test('a guest downloads their save, loses all storage, loads the file, and the t
         let choosing = page.waitForEvent('filechooser');
         await load.click();
         await (await choosing).setFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
-        await expect(settings.locator('[role="status"]')).toContainText('That file is not a PMD Online save file. Nothing changed.');
+        await expect(settings.locator('app-save-slots-section [role="status"]')).toContainText('That file is not a PMD Online save file. Nothing changed.');
         await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
         // Load save file by keyboard: Enter on the button opens the picker.

@@ -18163,7 +18163,7 @@
             },
             "confirm": {
                 "title": "Load this save into Slot {{slot}}?",
-                "body": "{{team}} from the file (downloaded {{date}}) replaces the save in Slot {{slot}} on this device, {{current}}. The game then restarts.",
+                "body": "{{team}} from the file (downloaded {{date}}) replaces {{current}}, the save in Slot {{slot}} on this device. The game then restarts.",
                 "note": "Slot {{other}} and your settings are not changed. Download the current save first if you may want it back.",
                 "noteAccount": "You are signed in, so Slot {{slot}} on your account becomes this save too. Slot {{other}} and your settings are not changed.",
                 "load": "Load into Slot {{slot}}"

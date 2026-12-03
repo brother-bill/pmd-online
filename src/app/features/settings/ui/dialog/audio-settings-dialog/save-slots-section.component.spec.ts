@@ -363,7 +363,7 @@ describe('Settings → Save slots', () => {
             expect(confirm).toHaveBeenCalledWith(
                 expect.objectContaining({
                     title: 'Load this save into Slot 1?',
-                    body: 'Team Tide from the file (downloaded 2026-11-30) replaces the save in Slot 1 on this device, Team Ember. The game then restarts.',
+                    body: 'Team Tide from the file (downloaded 2026-11-30) replaces Team Ember, the save in Slot 1 on this device. The game then restarts.',
                     note: expect.stringContaining('Slot 2 and your settings are not changed'),
                     confirmLabel: 'Load into Slot 1',
                     cancelLabel: 'Cancel',
