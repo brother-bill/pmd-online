@@ -307,6 +307,17 @@ test.describe('the save deleted', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
         const reports = reportLog(page);
         await clear();
+        // The clear is a browser `close` on an open save, so the tab first
+        // tries to reopen it (`DatabaseService.reopenWhenVisible`: a settle,
+        // then a reopen bounded by BALANCE.saveReopen.timeoutMs, 15s), and
+        // the prompt goes up only once that gives up and the save is closed
+        // for good. Wait for that state, not a clock: on a loaded runner the
+        // reopen of the cleared save outlasted the dialog's 10s (nightly
+        // 47172300321), though it always ends at its own bound. The slow
+        // test's timeout bounds the wait.
+        await page.waitForFunction(() => (window as any).__pmdTestApi.saveConnectionState() === 'closed', undefined, {
+            timeout: 0,
+        });
         const closed = page.getByRole('alertdialog', { name: SAVE_CLOSED });
         await expect(closed).toBeVisible();
         // The profile is cached, so the write goes straight to the
