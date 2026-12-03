@@ -104,6 +104,7 @@ import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -135,6 +136,22 @@ export interface ImportBlobResult {
     readonly recipesKept: number;
     /** True when the local play time raised the restored record (never without `keepPlaytime`). */
     readonly playtimeRaised: boolean;
+}
+
+/**
+ * The live profile a CONFLICT on its insert names, or null when the error is
+ * anything else. RxDB's `RxError (CONFLICT)` carries the storage write error,
+ * whose `documentInDb` is the revision storage holds; RxDB itself already
+ * re-inserts over a DELETED one, so a deleted `documentInDb` here is a real
+ * failure and stays one. Storage fields (`_rev`, `_meta`, `_deleted`,
+ * `_attachments`) are dropped, which is what `toJSON()` returns.
+ */
+function storedProfileOnConflict(error: unknown): PmdProfile | null {
+    if (!isRecord(error) || error['code'] !== 'CONFLICT' || !isRecord(error['parameters'])) return null;
+    const writeError = error['parameters']['writeError'];
+    const stored = isRecord(writeError) ? writeError['documentInDb'] : undefined;
+    if (!isRecord(stored) || stored['_deleted'] === true || stored['id'] !== PROFILE_ID) return null;
+    return Object.fromEntries(Object.entries(stored).filter(([key]) => !key.startsWith('_'))) as unknown as PmdProfile;
 }
 
 /** Older docs predate a queue: read every list as present-and-empty. */
@@ -352,6 +369,17 @@ export class SaveService {
      * The find-or-insert itself, WITHOUT queueing — callers must already hold
      * the lock. Re-reads first, because by the time the queue reaches it the
      * writer ahead may have created (or imported) the document.
+     *
+     * The queue serializes this tab's writers only. A miss followed by a
+     * CONFLICT on the insert means `main` is live in storage all the same:
+     * another tab's first-use insert landed between the find and the insert,
+     * or this collection's cache still holds the revision a wipe deleted
+     * while storage has a newer live one. That conflict names the stored
+     * document (`documentInDb`), and the profile that is already there is the
+     * answer, never an error (PMD-ONLINE-4A: every Play's skip grant failed on
+     * it, and a cache that stays stale fails it the same way each time). The
+     * write after it still lands: `upsert` resolves its own conflict against
+     * the same stored revision.
      */
     private async readOrCreateProfile(): Promise<PmdProfile> {
         const collections = await this.db.collections();
@@ -367,7 +395,13 @@ export class SaveService {
             storyFlags: {},
             updatedAt: new Date().toISOString(),
         };
-        await collections.pmdProfile.insert(fresh);
+        try {
+            await collections.pmdProfile.insert(fresh);
+        } catch (error) {
+            const stored = storedProfileOnConflict(error);
+            if (!stored) throw error;
+            return stored;
+        }
         return fresh;
     }
 
