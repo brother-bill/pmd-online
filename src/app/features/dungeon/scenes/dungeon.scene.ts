@@ -116,6 +116,7 @@ import {
 } from '../lib/turn-system';
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine } from '../lib/turn-system/turn-engine';
+import { applyResumedVitals } from '../lib/run-resume/resumed-vitals';
 import type {
     EntityStats,
     GridPosition,
@@ -820,8 +821,11 @@ export class DungeonScene extends BaseScene {
     private firstClearCap: number | null = null;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
-    /** Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume). */
-    private pendingVitalsRestore: PmdRunPartyMember[] | null = null;
+    /**
+     * Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume);
+     * `rescued` when another team rescued the run (`RunResume.rescued`).
+     */
+    private pendingVitalsRestore: { party: PmdRunPartyMember[]; rescued: boolean } | null = null;
     /** Active wait-for-party stair vote (doc 10 §3), null outside a window. */
     private stairsVote: {
         floor: number;
@@ -1227,6 +1231,11 @@ export class DungeonScene extends BaseScene {
      * that floor's engine, then spent.
      */
     private fillRestedBelly = false;
+    /**
+     * A run another team rescued resumes with the belly full at its max
+     * (`RunResume.rescued`). Handed to the resumed floor's engine, then spent.
+     */
+    private fillRescuedBelly = false;
 
     currentMapName = 'DeepDuskForest1';
     /**
@@ -3048,7 +3057,9 @@ export class DungeonScene extends BaseScene {
                 // at turn 990 and coming back to a fresh 1000 would make the
                 // expedition board the way out of the wind.
                 this.turnsOnFloorCarry = resume.turnsOnFloor;
-                this.pendingVitalsRestore = resume.party ?? null;
+                const rescued = resume.rescued === true;
+                this.pendingVitalsRestore = resume.party ? { party: resume.party, rescued } : null;
+                this.fillRescuedBelly = rescued;
                 // The rebuilt floor rolled its items from the seed again —
                 // re-mark what this run already looted so nothing respawns
                 if (resume.lootedTiles?.length) {
@@ -3301,6 +3312,8 @@ export class DungeonScene extends BaseScene {
         // rested bonus is this player's own (doc 58 §4.2)
         this.turnEngine.setRestedBellyBonus(this.run.restedBellyBonus(), this.fillRestedBelly);
         this.fillRestedBelly = false;
+        if (this.fillRescuedBelly) this.turnEngine.fillBellyOnFloorEntry();
+        this.fillRescuedBelly = false;
         // …and so is a café meal: its belly bonus all run, its buff while
         // its floors last (doc 75 §4.3)
         this.turnEngine.setCafeMeal(cafeMealEffect(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())));
@@ -4422,14 +4435,14 @@ export class DungeonScene extends BaseScene {
         const saved = this.pendingVitalsRestore;
         if (!saved || !this.turnEngine) return;
         this.pendingVitalsRestore = null;
-        for (const vitals of saved) {
+        for (const vitals of saved.party) {
             const entity =
                 this.leaderEntry && vitals.rosterId === this.leaderEntry.id
                     ? this.playerAdapter
                     : this.entityGrid?.getAllAllies().find(a => a.id === vitals.rosterId);
             if (!entity) continue;
-            entity.stats.hp = Math.max(1, Math.min(entity.stats.maxHp, vitals.hp));
-            this.turnEngine.setPpRestore(entity.id, vitals.pp);
+            const pp = applyResumedVitals(entity.stats, vitals, saved.rescued);
+            if (pp) this.turnEngine.setPpRestore(entity.id, pp);
         }
     }
 

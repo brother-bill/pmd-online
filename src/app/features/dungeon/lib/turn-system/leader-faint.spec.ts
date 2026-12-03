@@ -195,6 +195,14 @@ describe('a downed body leaves the grid, and a revive puts it back', () => {
         expect(playerAdapter.stats.hp).toBe(7);
     });
 
+    it("a co-op teammate's revive stands up at HALF HP (`handleCoopRevive`), not the rescued resume's full", () => {
+        const { engine, playerAdapter } = makeEngine({ mpSpectator: true, openFloor: true });
+        const maxHp = playerAdapter.stats.maxHp;
+        engine.reviveDownedPlayer(Math.floor(maxHp / 2));
+        expect(playerAdapter.stats.hp).toBe(Math.floor(maxHp / 2));
+        expect(playerAdapter.stats.hp).toBeLessThan(maxHp);
+    });
+
     it('stands up on the NEAREST free tile when somebody took the one it fell on', () => {
         const { engine, grid, playerAdapter } = makeEngine({
             mpSpectator: true,

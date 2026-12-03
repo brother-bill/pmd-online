@@ -108,6 +108,13 @@ export interface RunResume {
     restedBellyBonus?: number;
     /** The Zosma café meal the run took (doc 75 §4.3), with its buff's floors left on the saved floor; absent = none. */
     cafeMeal?: CafeMealRun;
+    /**
+     * Another team rescued this run (an answered SOS or a code rescue): it
+     * resumes with the whole team at full HP, PP and belly rather than as
+     * the collapse snapshot left it (`applyResumedVitals`). Absent = a plain
+     * parked run.
+     */
+    rescued?: boolean;
 }
 
 /**
