@@ -2,6 +2,7 @@ import type { Route } from '@angular/router';
 import { PhaserGameComponent } from './shell/phaser-game/phaser-game.component';
 import { OWNS_BOOT_SPLASH } from './core/boot/boot-splash';
 import { matchStaticPage } from './shell/static-page-handoff/static-page-paths';
+import { loadPmdDex } from './shared/lib/pokemon-data/pmd-generations';
 
 export const appRoutes: Route[] = [
     {
@@ -14,7 +15,11 @@ export const appRoutes: Route[] = [
     {
         path: 'wiki',
         title: 'Player Wiki | PMD Online',
-        loadComponent: () => import('./features/wiki/wiki.component').then(m => m.WikiComponent),
+        // The wiki's tables read the Pokémon dex as their module loads, so
+        // the dex chunk is in first (PMD-04: it is not on the boot path).
+        loadComponent: () => loadPmdDex()
+            .then(() => import('./features/wiki/wiki.component'))
+            .then(m => m.WikiComponent),
     },
     {
         path: '',

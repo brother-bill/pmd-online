@@ -34,6 +34,8 @@ export {
     inferVfxAnchor,
     pmdGenerations,
 } from './pmd-move-adapter';
+// The dex behind `pmdGenerations` is a chunk the front door awaits (PMD-04).
+export { isPmdDexLoaded, loadPmdDex, warmPmdDex } from './pmd-generations';
 export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 
@@ -47,7 +49,7 @@ export { arrivedFormVariant, formeFormVariant, portraitShinyOf, portraitVariants
 // Mega evolution (held-stone mode switch)
 export type { MegaForme } from './pmd-mega';
 export {
-    MEGA_FORMES,
+    megaFormes,
     megaStoneId,
     resolveMega,
     megaEligibility,

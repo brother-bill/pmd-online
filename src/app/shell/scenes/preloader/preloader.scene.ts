@@ -51,6 +51,7 @@ import { BootWatchService } from '../../../core/services/boot-watch/boot-watch.s
 import { addFrontDoorPrompt, frontDoorPromptText, gateLayout, pulseFrontDoorPrompt } from '../title/front-door-prompt';
 import { capQueuedFileTimeouts, isMissingFile, retryBootFiles } from '../../../core/boot/boot-file-retry';
 import type { BootFileLoader } from '../../../core/boot/boot-file-retry';
+import { warmPmdDex } from '../../../shared/lib/pokemon-data/pmd-generations';
 
 /**
  * Design-space layout — the game renders 1920×1080 and FITs it to the page.
@@ -497,6 +498,10 @@ export class PreloaderScene extends Scene {
      * player for the gesture that makes it say yes.
      */
     private async openTheDoor(): Promise<void> {
+        // The Pokémon dex is a chunk of its own, off the boot path (PMD-04):
+        // fetched from here, while the title is up, and awaited by the main
+        // menu before anything it opens can read it.
+        warmPmdDex();
         if (!this.showTitle) {
             this.scene.start(Scenes.MainMenu);
             return;

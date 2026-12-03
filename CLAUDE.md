@@ -824,11 +824,24 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     `main.ts` `import()`s the app. `pnpm run build` therefore runs
     `scripts/boot-js.mjs` after `ng build`, reading the production build's
     `stats.json`. It sums main, its static imports, the chunks main.ts
-    awaits and their static imports (212 files, 11.0 MiB raw, 2.8 MiB
-    gzip on 2026-11-11), fails above `BOOT_JS_BUDGET.maxBytes` with the
-    largest chunks and what is in them, and then writes that closure into
-    `ngsw.json`'s prefetched shell. Something new that the title screen
-    does not need goes behind a dynamic import, not into a raised cap.
+    awaits and their static imports (316 files, 9.8 MiB raw, 2.7 MiB
+    gzip on 2026-12-03, cap 10 MiB), fails above `BOOT_JS_BUDGET.maxBytes`
+    with the largest chunks and what is in them, and then writes that
+    closure into `ngsw.json`'s prefetched shell. Something new that the
+    title screen does not need goes behind a dynamic import, not into a
+    raised cap.
+  - **The Pokémon dex is not on the boot path** (PMD-04 part 2,
+    2026-12-03): `@pkmn/dex` (1.8 MB) is a chunk that
+    `pmd-generations.ts`'s `loadPmdDex()` fetches. The preloader starts it
+    once loading is done (`warmPmdDex`). The main menu's Play, Settings and
+    gift prompt await it, as do the test API's loader, the wiki route and
+    the Dev tools hub (`openHub`). After that, `pmdGenerations.get` and
+    everything built on it stay synchronous. In the browser, a read before
+    the load throws ("read before it loaded"), so a new way out of the
+    title or the main menu awaits `loadPmdDex()` first, and a table built
+    from the dex is built on first use, never at module load
+    (`megaFormes()`). Node (specs, scripts) loads it synchronously on the
+    first read and needs nothing.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are

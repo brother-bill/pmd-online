@@ -1,5 +1,5 @@
 import {
-    MEGA_FORMES,
+    megaFormes,
     megaStoneId,
     resolveMega,
     megaEligibility,
@@ -8,8 +8,8 @@ import { createEntityStats } from '../../../features/dungeon/lib/turn-system/ent
 
 describe('pmd-mega', () => {
     it('enumerates the mega formes with stones and pretty names', () => {
-        expect(MEGA_FORMES.length).toBeGreaterThanOrEqual(40);
-        const charX = MEGA_FORMES.find(m => m.megaSpecies === 'Charizard-Mega-X');
+        expect(megaFormes().length).toBeGreaterThanOrEqual(40);
+        const charX = megaFormes().find(m => m.megaSpecies === 'Charizard-Mega-X');
         expect(charX).toBeDefined();
         expect(charX!.baseSpecies).toBe('Charizard');
         expect(charX!.stoneName).toBe('Charizardite X');
@@ -18,7 +18,7 @@ describe('pmd-mega', () => {
         expect(charX!.types).toEqual(['Fire', 'Dragon']); // X changes type
         // Plain "Mega" formes drop the suffix
         expect(
-            MEGA_FORMES.find(m => m.megaSpecies === 'Blastoise-Mega')!.displayName,
+            megaFormes().find(m => m.megaSpecies === 'Blastoise-Mega')!.displayName,
         ).toBe('Mega Blastoise');
     });
 
@@ -40,7 +40,7 @@ describe('pmd-mega', () => {
     });
 
     it('Rayquaza is a special case: mega via Dragon Ascent, no stone', () => {
-        const ray = MEGA_FORMES.find(m => m.megaSpecies === 'Rayquaza-Mega');
+        const ray = megaFormes().find(m => m.megaSpecies === 'Rayquaza-Mega');
         expect(ray).toBeDefined();
         expect(ray!.stoneId).toBe(''); // no stone
         expect(ray!.viaMove).toBe('Dragon Ascent');

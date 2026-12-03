@@ -30,6 +30,7 @@ import {
 import { frontDoorSource } from '../../../core/boot/front-door-textures';
 import { UiSfxService } from '../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
+import { isPmdDexLoaded, loadPmdDex } from '../../../shared/lib/pokemon-data/pmd-generations';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -97,7 +98,8 @@ export class MainMenuScene extends BaseScene {
                 description: this.trans.instant('title.menu.settings_hint'),
                 action: () => {
                     this.playSfx('menuClick');
-                    this.dialogService.open(AudioSettingsDialogComponent);
+                    // The account tab's player card shows the leader's portrait.
+                    this.afterDex('main-menu/settings', () => this.dialogService.open(AudioSettingsDialogComponent));
                 },
             },
         ];
@@ -145,7 +147,30 @@ export class MainMenuScene extends BaseScene {
 
         // A pending gift or message, signed in: one mailbox read a session,
         // and a prompt over the menu when something waits (app-gift-prompt).
-        this.gifts.promptOnMenu();
+        // A gift can be a Pokémon, which the prompt builds from the dex.
+        this.afterDex('main-menu/gifts', () => this.gifts.promptOnMenu());
+    }
+
+    /**
+     * Run `action` once the Pokémon dex is in: at once when it is, which is
+     * the usual case (PMD-04: a chunk off the boot path that the preloader
+     * started fetching while the title was up, `warmPmdDex`). Every row that
+     * leaves the front door for code that reads the dex goes through here.
+     * A late one is skipped when the menu has gone meanwhile; a failed fetch
+     * is reported, and the next press fetches again.
+     */
+    private afterDex(where: string, action: () => void): void {
+        if (isPmdDexLoaded()) {
+            action();
+            return;
+        }
+        const visit = this.debugLifecycleVisit;
+        loadPmdDex().then(
+            () => {
+                if (this.debugLifecycleVisit === visit && this.scene.isActive()) action();
+            },
+            (error: unknown) => this.crashReports.reportRejection(where)(error),
+        );
     }
 
     // shutdown is not guaranteed. onDestroy isnt either
@@ -176,6 +201,15 @@ export class MainMenuScene extends BaseScene {
             generation === this.recoveryDb.saveGeneration && account === this.recoveryAuth.accountVersion &&
             signedIn === this.recoveryAuth.isSignedIn();
         try {
+            // Every scene Play leads to reads the Pokémon dex (PMD-04: a chunk
+            // the preloader started fetching while the title was up).
+            if (!isPmdDexLoaded()) {
+                try { await loadPmdDex(); } catch (error) {
+                    this.crashReports.reportRejection('main-menu/play-dex')(error);
+                    return;
+                }
+                if (!owned()) return;
+            }
             let recovered = false;
             try { recovered = await this.skipRecovery.recoverPending(); } catch { /* Retry through Play. */ }
             if (!owned()) return;
