@@ -11989,15 +11989,14 @@ export class DungeonScene extends BaseScene {
         // leave; one shut down (or restarted) during the fade is another
         // visit's from then on, so the advance stops there too.
         const visit = this.sceneVisit;
-        if (!this.cameras.main) return;
         this.openingFloor = false;
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
-        await this.fadeToBlack(prefersReducedMotion()
+        const faded = await this.fadeToBlack(prefersReducedMotion()
             ? BALANCE.floorEntryReducedFadeMs
             : BALANCE.floorEntryFadeOutMs);
-        if (this.sceneVisit !== visit) return;
+        if (!faded || this.sceneVisit !== visit) return;
 
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
@@ -12166,14 +12165,16 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Awaitable fade-out; the black overlay persists until the next fadeIn. */
-    private fadeToBlack(ms: number): Promise<void> {
+    /**
+     * Awaitable fade-out; the black overlay persists until the next fadeIn.
+     * False when there was no camera to fade: the scene is shut down
+     * (PMD-ONLINE 7878969271), and a caller has no floor to leave.
+     */
+    private fadeToBlack(ms: number): Promise<boolean> {
         return new Promise(resolve => {
             const cam = this.cameras.main;
-            // Gone with a shutdown: nothing to fade, and the caller checks
-            // the visit after it (PMD-ONLINE 7878969271)
             if (!cam) {
-                resolve();
+                resolve(false);
                 return;
             }
             // fadeOut() does NOT force-restart: if the previous floor's
@@ -12182,10 +12183,10 @@ export class DungeonScene extends BaseScene {
             // first, and back the event with a timer so a missed event can
             // never wedge the floor advance.
             cam.fadeEffect.reset();
-            const fallback = setTimeout(() => resolve(), ms + 250);
+            const fallback = setTimeout(() => resolve(true), ms + 250);
             cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
                 clearTimeout(fallback);
-                resolve();
+                resolve(true);
             });
             cam.fadeOut(ms, 0, 0, 0);
         });
