@@ -60,12 +60,21 @@ describe('padButtonName — a button aloud, in the printing of the pad in hand',
 
 describe('GROUP_INTRO_KEYS — the lines above a Controls section', () => {
     it('the dungeon says how the pointer walks and turns, and what stops a walk (#4540)', () => {
-        expect(GROUP_INTRO_KEYS.dungeon).toEqual(['story.controls.intro.dungeon']);
+        expect(GROUP_INTRO_KEYS.dungeon?.[0]).toBe('story.controls.intro.dungeon');
         const line = t('story.controls.intro.dungeon');
         expect(line).not.toBe('story.controls.intro.dungeon');
         expect(line).toMatch(/click or tap/i);
         expect(line).toMatch(/right mouse button/i);
         expect(line).toMatch(/stops/i);
+    });
+
+    it('the dungeon names the Wait chord: Sprint held with the attack press (owner 2026-12-02)', () => {
+        expect(GROUP_INTRO_KEYS.dungeon).toContain('story.controls.intro.dungeonWait');
+        const line = t('story.controls.intro.dungeonWait');
+        expect(line).toMatch(/Sprint/);
+        expect(line).toMatch(/Space/);
+        expect(line).toMatch(/Ⓐ/);
+        expect(line).toMatch(/HP is full/);
     });
 
     it('every intro key has an English line', () => {

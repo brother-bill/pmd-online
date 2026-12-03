@@ -32,6 +32,7 @@ import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-moti
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 import type { DevToolSwitches } from '../dungeon-debugger';
+import { RestHold, type RestStopReason, type RestWatch } from './rest-hold';
 
 interface MovementInput {
     dx: number;
@@ -155,6 +156,25 @@ export class DungeonPlayer {
      * Unset, the walker never runs.
      */
     public sprintHeld?: (pad: Gamepad | null) => boolean;
+    /**
+     * Wait (owner 2026-12-02): the attack press (Space, pad Ⓐ) made while
+     * Sprint is held passes the turn instead of swinging, and holding both
+     * keeps passing turns (`rest-hold.ts`). This is what a held rest
+     * watches, wired by the scene. Unset, each press is still one wait, and
+     * a hold adds none.
+     */
+    public restWatch?: () => RestWatch;
+    /** A held rest ended for a reason of the game's, not a release: the scene says why. */
+    public onRestStopped?: (reason: Exclude<RestStopReason, 'released'>) => void;
+    /**
+     * The press of the Wait chord being honored, and the hold after it.
+     * Made on first use: the walker specs build this class over its
+     * prototype, where no field initializer runs.
+     */
+    private get rest(): RestHold {
+        return (this.restHold ??= new RestHold());
+    }
+    private restHold?: RestHold;
     /**
      * Confusion (doc 07 §1), wired by the turn engine. The leader's step and
      * swing animate straight off the keypress, so the roll has to happen HERE,
@@ -462,6 +482,8 @@ export class DungeonPlayer {
                     const uiCaptured = this.isUiCaptured?.() ?? false;
                     const gamepad = activeGamepad();
                     let gamepadAttack = false;
+                    /** Ⓐ is down this frame, for the Wait chord's hold. */
+                    let padAHeld = false;
                     if (gamepad && uiCaptured) {
                         // Menu owns the pad: keep edge-detection state current so
                         // the button that closes the menu can't fire an attack or
@@ -482,6 +504,7 @@ export class DungeonPlayer {
                         this.prevGamepadY = yPressed;
 
                         const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
+                        padAHeld = aPressed;
                         gamepadAttack = aPressed && !this.prevGamepadA;
                         this.prevGamepadA = aPressed;
                     }
@@ -576,11 +599,27 @@ export class DungeonPlayer {
                     const spaceJustDown =
                         !!this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey);
 
+                    const attackPressed = spaceTapped || spaceJustDown || gamepadAttack;
+
+                    // Wait: the attack press with Sprint held passes the turn
+                    // and never swings (no animation, no PP, no confusion
+                    // roll, no talk). Held, it keeps passing turns.
+                    if (attackPressed && this.runHeld) this.rest.press(time);
+                    const rest = this.rest.frame(
+                        time,
+                        this.runHeld && (this.keyTaps.isDown(this.spaceKey) || padAHeld),
+                        this.canCommitWait(uiCaptured),
+                        this.restWatch,
+                    );
+                    if (rest === 'wait') this.commitWait();
+                    else if (rest && rest !== 'released') this.onRestStopped?.(rest);
+
                     // Attack input check — skip while rotation locked or the
                     // turn engine hasn't granted input (else the animation
                     // plays without an action ever being committed)
                     if (
-                        (spaceTapped || spaceJustDown || gamepadAttack) &&
+                        attackPressed &&
+                        !this.runHeld &&
                         !uiCaptured &&
                         !this.isAttacking &&
                         !this.rotationLocked &&
@@ -1596,6 +1635,40 @@ export class DungeonPlayer {
     }
 
     /**
+     * Could a wait be the leader's action right now? The attack's own gates,
+     * plus an open prompt to take it, no step in flight (a wait pressed
+     * mid-step is spent when it lands) and a floor that would not drop it.
+     */
+    private canCommitWait(uiCaptured: boolean): boolean {
+        return (
+            !uiCaptured &&
+            !this.isAttacking &&
+            !this.isMoving &&
+            !this.isBumping &&
+            !this.rotationLocked &&
+            !this.turnLocked &&
+            !this.isWarping &&
+            !this.isDisplacing &&
+            !!this.onTurnActionDecided &&
+            !(this.actionsHeld?.() ?? false)
+        );
+    }
+
+    /**
+     * Wait: pass the turn standing still. The same `{ type: 'wait' }` as a
+     * status-skipped turn, so the engine runs the round and the leader's
+     * upkeep (belly, regen, damage over time) exactly as it does for those.
+     * Both callbacks fire together, as in `spendTurnHolding`: nothing plays.
+     */
+    private commitWait(): void {
+        const decided = this.onTurnActionDecided;
+        if (!decided) return;
+        const action: EntityAction = { type: 'wait' };
+        decided(action);
+        this.onTurnActionComplete?.(action);
+    }
+
+    /**
      * A swing whose direction is the floor host's roll (`SwingGate` 'defer'):
      * commit the attack, play nothing, and let the engine go on — it swings
      * the leader when the outcome arrives. Both callbacks fire together, as
@@ -2033,7 +2106,17 @@ export class DungeonPlayer {
         });
     }
 
+    /**
+     * Hits taken (one per damage flash), for a held rest (`RestWatch.hits`):
+     * a hit the same turn's regen healed back leaves the HP where it was.
+     */
+    public get hitsTaken(): number {
+        return this.hitCount;
+    }
+    private hitCount = 0;
+
     public async playDamageFlash(blinkCount = HIT_BLINK_COUNT, intervalMs = HIT_BLINK_INTERVAL_MS): Promise<void> {
+        this.hitCount = (this.hitCount ?? 0) + 1;
         // Play Hurt animation if available — but never over a swing. Playing
         // another animation REPLACES the swing without its `animationcomplete`
         // (Phaser fires none for a replaced animation), and that event is the

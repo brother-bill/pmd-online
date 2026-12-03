@@ -7662,7 +7662,8 @@
                 "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",
                 "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar (con la colocación libre activada, mantén pulsada la pieza, arrástrala y quedará donde la sueltes), arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
                 "home3dCampTurn": "Cuando el patio se dibuja sobre el campamento en 3D, la cámara gira allí igual que en el campamento: con los giros de la cámara del campamento, configurados abajo, o con los botones de cámara de arriba a la izquierda.",
-                "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara."
+                "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
+                "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado."
             }
         },
         "partner_select": {
@@ -11046,6 +11047,12 @@
                 "dropped-halt": "Se canceló {{action}}."
             },
             "rested": "¡Has descansado bien! Tu barriga aguanta {{bonus}} más en esta expedición.",
+            "rest": {
+                "full": "{{name}} ha recuperado fuerzas.",
+                "foe": "¡Apareció un enemigo! {{name}} deja de descansar.",
+                "hurt": "{{name}} recibió daño y deja de descansar.",
+                "status": "{{name}} deja de descansar."
+            },
             "unstuck": {
                 "released": "Desatascar: tus controles vuelven a responder.",
                 "nothing": "Desatascar: no había nada atascado; te toca.",

@@ -50,6 +50,9 @@ import {
 import { DungeonDebugger } from '../lib/dungeon-debugger';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
+import { REST_STOP_LINES, type RestWatch } from '../lib/dungeon-player/rest-hold';
+import { who } from '../lib/turn-system/log-ref';
+import { isCalmShopkeeper } from '../lib/turn-system/entity-queries';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
@@ -3424,6 +3427,14 @@ export class DungeonScene extends BaseScene {
         // scene's job here is only to say what a wall is and where the rooms
         // are; that split is what made the rule assertable in a spec.
         this.player.getVisibleEnemies = () => this.visibleEnemies().map(e => ({ x: e.position.x, y: e.position.y }));
+        // Wait held (Sprint + attack, `rest-hold.ts`): what the rest watches,
+        // and the line when the game ends it rather than the player.
+        this.player.restWatch = () => this.restWatch();
+        this.player.onRestStopped = reason => {
+            if (this.playerAdapter) {
+                this.dungeonTurnStore.addMessage(REST_STOP_LINES[reason], { name: who(this.playerAdapter) });
+            }
+        };
 
         // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
         // it never takes it. Declining costs nothing and leaves the (now
@@ -6265,6 +6276,24 @@ export class DungeonScene extends BaseScene {
 
         // Re-initialize turn system with new player
         await this.initTurnSystem(startX, startY, !midRun);
+    }
+
+    /**
+     * What a held Wait watches (`RestWatch`): the leader's HP, hits and
+     * statuses, and the foes in view. A calm shopkeeper coming into view is
+     * not an enemy appearing.
+     */
+    private restWatch(): RestWatch {
+        const leader = this.playerAdapter;
+        return {
+            hp: leader?.stats.hp ?? 0,
+            maxHp: leader?.stats.maxHp ?? 0,
+            hits: this.player?.hitsTaken ?? 0,
+            statuses: (leader?.statuses ?? []).map(status => status.type),
+            visibleFoes: this.visibleEnemies()
+                .filter(foe => !isCalmShopkeeper(foe))
+                .map(foe => foe.id),
+        };
     }
 
     /** The enemies the leader can see: Z-targeting's rule, and what stops a click walk. */

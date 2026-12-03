@@ -2225,6 +2225,13 @@ export const BALANCE = {
      */
     naturalRegenEveryTurns: 6,
     /**
+     * Wait (Sprint + attack held, `rest-hold.ts`): how long the chord must
+     * be held after its press before a second wait follows the first. It
+     * tells a tap (one wait, even when the next prompt opens a frame later)
+     * from a hold. Past it the rest waits at the engine's own cadence.
+     */
+    restHoldRepeatDelayMs: 300,
+    /**
      * Shiny odds (DX-style rare encounters). Wild spawns roll per enemy;
      * story-dungeon bosses roll per floor from the run seed (identical on
      * every party member's screen). Pit prize bosses stay guaranteed shiny.
