@@ -211,11 +211,14 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         // localStorage while its dev save slot is up, to put the real save
         // back on Restore; a Team Log scene ledger replay parks it there the
         // same way while its scene plays on a throwaway save, and imports it
-        // back when the scene ends.
+        // back when the scene ends; Settings' save file download (#2202)
+        // writes it to a file on the player's own device and sends it nowhere
+        // (the market never reads a save, whatever a player edits into one).
         expect(blobSenders).toEqual([
             'core/services/sync/sync.service.ts',
             'features/dev-tools/services/map-preview.service.ts',
             'features/dev-tools/services/story-dev/story-dev.service.ts',
+            'features/settings/services/save-file.service.ts',
             'features/town/services/story-stage/scene-ledger-stage.service.ts',
             'shell/test-api/test-api.service.ts',
         ]);
