@@ -1,4 +1,5 @@
 import { GIFT_ERRORS, GIFT_ERROR_CODES, type GiftErrorCode } from '@singularity/pmd-contracts';
+import { mintId } from '../../../shared/lib/util/mint-id';
 import { slotScopedKey } from '../save-slots/save-slot-pointer';
 
 /**
@@ -21,6 +22,11 @@ export type GiftRefusal =
     | 'withdrawn'
     | 'unknown'
     | 'already-accepted'
+    /**
+     * A money gift whose accept was another save slot's or another device's
+     * (`acceptedHere: false`, doc 81 §4): its Poké went to that save.
+     */
+    | 'accepted-elsewhere'
     /** A reply to a gift that did not ask for one. */
     | 'reply-not-requested'
     /** A second reply: the player writes back once. */
@@ -29,6 +35,12 @@ export type GiftRefusal =
     | 'reply-rate-limited'
     /** Empty, too long or not plain text (`GiftReplyBodySchema`). */
     | 'reply-invalid'
+    /**
+     * A gift this build cannot credit (`GIFT_ERRORS.updateRequired`, doc 81
+     * §4): a money or item gift accepted with no accept key. A build that
+     * sends a key only meets it for a newer kind of gift.
+     */
+    | 'update-required'
     | 'failed';
 
 /**
@@ -64,6 +76,8 @@ export function giftRefusalFromBody(body: unknown): GiftRefusal {
             return 'already-replied';
         case GIFT_ERRORS.replyRateLimited:
             return 'reply-rate-limited';
+        case GIFT_ERRORS.updateRequired:
+            return 'update-required';
         default:
             return 'failed';
     }
@@ -75,7 +89,7 @@ export function giftRefusalFromBody(body: unknown): GiftRefusal {
  * through the save, not through here.
  */
 export function refusalEndsGift(reason: GiftRefusal): boolean {
-    return reason === 'withdrawn' || reason === 'unknown' || reason === 'already-accepted';
+    return reason === 'withdrawn' || reason === 'unknown' || reason === 'already-accepted' || reason === 'accepted-elsewhere';
 }
 
 /**
@@ -101,6 +115,8 @@ export function giftRefusalKey(reason: GiftRefusal): string {
             return 'story.gift.refusal.unknown';
         case 'already-accepted':
             return 'story.gift.refusal.alreadyAccepted';
+        case 'accepted-elsewhere':
+            return 'story.gift.refusal.acceptedElsewhere';
         case 'reply-not-requested':
             return 'story.gift.refusal.replyNotRequested';
         case 'already-replied':
@@ -109,6 +125,8 @@ export function giftRefusalKey(reason: GiftRefusal): string {
             return 'story.gift.refusal.replyRateLimited';
         case 'reply-invalid':
             return 'story.gift.refusal.replyInvalid';
+        case 'update-required':
+            return 'story.gift.refusal.updateRequired';
         default:
             return 'story.gift.refusal.failed';
     }
@@ -139,21 +157,42 @@ export interface AcceptLedgerEntry {
     readonly giftId: string;
     /** The account it was sent under, when known; null is "any". */
     readonly userId: number | null;
+    /**
+     * Whose accept this is (doc 81 §4): minted (`mintId()`) when the entry is
+     * first written and sent with every replay, so the server can answer
+     * `acceptedHere` true for this slot's accept and false for another
+     * slot's or device's. A money gift is credited only on true.
+     */
+    readonly acceptKey: string;
 }
 
+/**
+ * The ledger, each entry with its accept key. An entry from a build before
+ * keys has none; it reads as one minted now, written back so every later
+ * read (and the replay that sends it) carries the same one. Such an entry is
+ * a Pokémon or message gift — the server refused an old build's money accept
+ * — and those are answered `acceptedHere: true` whatever the key.
+ */
 export function readAcceptLedger(): AcceptLedgerEntry[] {
+    let minted = false;
+    let entries: AcceptLedgerEntry[];
     try {
         const raw: unknown = JSON.parse(localStorage.getItem(slotScopedKey(GIFT_ACCEPT_LEDGER_KEY)) ?? '[]');
         if (!Array.isArray(raw)) return [];
-        return raw.flatMap((row: unknown): AcceptLedgerEntry[] => {
+        entries = raw.flatMap((row: unknown): AcceptLedgerEntry[] => {
             const fields = (row ?? {}) as Record<string, unknown>;
             if (typeof fields['giftId'] !== 'string' || !fields['giftId']) return [];
             const userId = typeof fields['userId'] === 'number' ? fields['userId'] : null;
-            return [{ giftId: fields['giftId'], userId }];
+            const stored = fields['acceptKey'];
+            if (typeof stored === 'string' && stored) return [{ giftId: fields['giftId'], userId, acceptKey: stored }];
+            minted = true;
+            return [{ giftId: fields['giftId'], userId, acceptKey: mintId() }];
         });
     } catch {
         return [];
     }
+    if (minted) writeAcceptLedger(entries);
+    return entries;
 }
 
 function writeAcceptLedger(entries: readonly AcceptLedgerEntry[]): void {
@@ -165,9 +204,17 @@ function writeAcceptLedger(entries: readonly AcceptLedgerEntry[]): void {
     }
 }
 
-export function recordAccept(giftId: string, userId: number | null): void {
-    const entries = readAcceptLedger().filter(entry => entry.giftId !== giftId);
-    writeAcceptLedger([...entries, { giftId, userId }]);
+/**
+ * Record an accept before it is sent, and return its accept key. A gift
+ * already in the ledger (a press again after no answer) keeps the key it
+ * was first recorded with, so the server still knows the accept as this
+ * slot's; only the account is brought up to date.
+ */
+export function recordAccept(giftId: string, userId: number | null): string {
+    const entries = readAcceptLedger();
+    const acceptKey = entries.find(entry => entry.giftId === giftId)?.acceptKey ?? mintId();
+    writeAcceptLedger([...entries.filter(entry => entry.giftId !== giftId), { giftId, userId, acceptKey }]);
+    return acceptKey;
 }
 
 export function clearAccept(giftId: string): void {
@@ -177,8 +224,18 @@ export function clearAccept(giftId: string): void {
 }
 
 /** The entries `userId` may replay: its own, and any written before it was known. */
-export function acceptsFor(userId: number | null): string[] {
-    return readAcceptLedger()
-        .filter(entry => entry.userId === null || userId === null || entry.userId === userId)
-        .map(entry => entry.giftId);
+export function acceptsFor(userId: number | null): AcceptLedgerEntry[] {
+    return readAcceptLedger().filter(entry => entry.userId === null || userId === null || entry.userId === userId);
+}
+
+// ── a money gift's receipt ──────────────────────────────────────────────────
+
+/**
+ * The story flag a credited money gift leaves in the save (doc 81 §4): set
+ * in the same profile commit as the money, so a second credit of that gift
+ * on that save finds it and adds nothing. 47 characters for a uuid, under
+ * `SAVE_LIMITS.recordKeyMax`.
+ */
+export function giftMoneyFlag(giftId: string): string {
+    return `gift.money.${giftId}`;
 }

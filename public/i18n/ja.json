@@ -5153,6 +5153,10 @@
             "femaleAria": "メス",
             "moves": "わざ: {{moves}}",
             "holding": "もちもの: {{item}}",
+            "money": {
+                "amount": "{{amount}}ポケ",
+                "added": "{{amount}}ポケが おかねに くわわった!"
+            },
             "note": "メモが ついていた:「{{message}}」",
             "declinedChip": "ことわった",
             "accept": "うけとる",
@@ -5201,7 +5205,9 @@
                 "replyNotRequested": "この プレゼントには へんじは いらないみたい。",
                 "alreadyReplied": "この プレゼントには もう へんじを おくったよ。ありがとう!",
                 "replyRateLimited": "みじかい あいだに へんじが おおすぎるよ。すこし まってから もういちど ためしてね。",
-                "replyInvalid": "{{max}}もじまでの ふつうの もじで へんじを かいてね。HTMLタグは つかえないよ。"
+                "replyInvalid": "{{max}}もじまでの ふつうの もじで へんじを かいてね。HTMLタグは つかえないよ。",
+                "updateRequired": "この プレゼントを うけとるには ゲームを アップデートしてね。ゆうびんうけに のこっているよ。",
+                "acceptedElsewhere": "この プレゼントは べつの セーブか べつの きかいで もう うけとってある。ポケは そっちに とどいたよ。"
             }
         },
         "storage": {

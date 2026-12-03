@@ -7897,6 +7897,10 @@
             "femaleAria": "female",
             "moves": "Moves: {{moves}}",
             "holding": "Holding: {{item}}",
+            "money": {
+                "amount": "{{amount}} Poké",
+                "added": "{{amount}} Poké added to your money."
+            },
             "note": "A note came with it: “{{message}}”",
             "declinedChip": "Declined",
             "accept": "Accept",
@@ -7945,7 +7949,9 @@
                 "replyNotRequested": "This gift didn't ask for a reply.",
                 "alreadyReplied": "You've already replied to this gift. Thank you!",
                 "replyRateLimited": "That's a lot of replies in a short time. Wait a little while, then try again.",
-                "replyInvalid": "Write a reply of up to {{max}} characters, in plain text with no HTML tags."
+                "replyInvalid": "Write a reply of up to {{max}} characters, in plain text with no HTML tags.",
+                "updateRequired": "Update the game to accept this gift. It will keep in the mailbox.",
+                "acceptedElsewhere": "This gift was already accepted in another save or on another device, and its Poké went there."
             }
         },
         "storage": {
