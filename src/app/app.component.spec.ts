@@ -49,7 +49,7 @@ describe('AppComponent', () => {
                 // asserted here (the setup file would wait it out after each
                 // test). Left in flight, that load once outlived this file and
                 // emptied two test-api spec files (run 43561426986,
-                // `test-api-chunk-loads.ts`). This one never lands.
+                // `background-chunk-loads.ts`). This one never lands.
                 { provide: TEST_API_LOADER, useValue: testApiLoader },
             ],
         }).compileComponents();

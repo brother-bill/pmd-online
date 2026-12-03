@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, vi } from 'vitest';
-import { settleTestApiChunkLoads } from '../app/features/dev-tools/services/test-api-chunk-loads';
+import { settleBackgroundChunkLoads } from '../app/shared/lib/util/background-chunk-loads';
 import { EventBus } from '../app/shared/events/event-bus';
 import { resetGameplayRng } from '../app/shared/lib/util/rng';
 import { spriteLoadMeter } from '../app/shared/lib/sprites/sprite-load-meter';
@@ -125,12 +125,13 @@ beforeEach(() => {
  * `EnvironmentTeardownError` and stayed cached on the module mid-evaluation,
  * so every later file in that worker importing `test-api.service` collected
  * 0 tests (pointer-bump gate, run 43561426986, 2026-11-14;
- * `test-api-chunk-loads.ts` has the mechanism). Waiting here, last of every
+ * `background-chunk-loads.ts` has the mechanism). RxDB's dev-mode plugin,
+ * which a real `DatabaseService` loads the same way, is waited for here too. Waiting here, last of every
  * test's `afterEach` hooks, makes the fetch impossible to strand. A spec that
  * does not mean to load the test API provides `TEST_API_LOADER` instead
  * (`app.component.spec.ts`), and pays nothing. `afterAll` covers a load a
  * `beforeAll` or a describe body started.
  * `worker-state-is-per-test.spec.ts` fails if this file stops being loaded.
  */
-afterEach(() => settleTestApiChunkLoads().then(() => undefined));
-afterAll(() => settleTestApiChunkLoads().then(() => undefined));
+afterEach(() => settleBackgroundChunkLoads().then(() => undefined));
+afterAll(() => settleBackgroundChunkLoads().then(() => undefined));
