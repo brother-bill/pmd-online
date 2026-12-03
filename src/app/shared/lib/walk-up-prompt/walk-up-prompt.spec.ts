@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { WalkUpPrompt, walkUpFrame, withinPx } from './walk-up-prompt';
+import { WalkUpPrompt, makeWalkUpPromptClickable, pressedOnGameCanvas, walkUpFrame, withinPx } from './walk-up-prompt';
 import type { WalkUpLabel, WalkUpReach, WalkUpSpot } from './walk-up-prompt';
 
 /** A world label that records what was done to it. */
@@ -26,9 +26,9 @@ class FakeLabel {
     destroy() { this.destroyed = true; }
 
     /** A pointer press as Phaser hands it to a game object's listener. */
-    press(): { stopped: boolean } {
+    press(pointer: object = {}): { stopped: boolean } {
         const event = { stopped: false, stopPropagation() { this.stopped = true; } };
-        this.handlers.get('pointerdown')?.({}, 0, 0, event);
+        this.handlers.get('pointerdown')?.(pointer, 0, 0, event);
         return event;
     }
 }
@@ -102,6 +102,43 @@ describe('WalkUpPrompt', () => {
         const event = promptLabel()!.press();
         expect(onUse).toHaveBeenCalledWith(pelipper);
         expect(event.stopped).toBe(true);
+    });
+
+    it('a press that landed on something over the canvas (a 3D view, the HUD) is not a press on the prompt', () => {
+        // Phaser hears window presses too and hit-tests them by position, so
+        // the hidden 2D room's door prompt sat under a click on the 3D floor.
+        const canvas = { id: 'game-canvas' };
+        const overlay = { id: '3d-canvas' };
+        const manager = { game: { canvas } };
+        const { prompt, promptLabel, onUse } = harness();
+        prompt.update({ x: 120, y: 100 }, [pelipper], REACH, false);
+        const missed = promptLabel()!.press({ downElement: overlay, manager });
+        expect(onUse).not.toHaveBeenCalled();
+        expect(missed.stopped).toBe(false);
+        const hit = promptLabel()!.press({ downElement: canvas, manager });
+        expect(onUse).toHaveBeenCalledWith(pelipper);
+        expect(hit.stopped).toBe(true);
+    });
+
+    it("a map's own prompt made clickable takes only presses on the canvas", () => {
+        const canvas = {};
+        const manager = { game: { canvas } };
+        const label = new FakeLabel('[E] Leave');
+        const onUse = vi.fn();
+        makeWalkUpPromptClickable(label as unknown as WalkUpLabel, onUse);
+        label.press({ downElement: {}, manager });
+        expect(onUse).not.toHaveBeenCalled();
+        label.press({ downElement: canvas, manager });
+        expect(onUse).toHaveBeenCalledTimes(1);
+    });
+
+    it('pressedOnGameCanvas: the canvas, or a pointer that names no element or canvas', () => {
+        const canvas = {};
+        expect(pressedOnGameCanvas({ downElement: canvas, manager: { game: { canvas } } })).toBe(true);
+        expect(pressedOnGameCanvas({ downElement: {}, manager: { game: { canvas } } })).toBe(false);
+        expect(pressedOnGameCanvas({ downElement: null, manager: { game: { canvas } } })).toBe(true);
+        expect(pressedOnGameCanvas({ downElement: {} })).toBe(true);
+        expect(pressedOnGameCanvas(undefined)).toBe(true);
     });
 
     it('the key uses the prompted spot, and does nothing with none prompted', () => {
