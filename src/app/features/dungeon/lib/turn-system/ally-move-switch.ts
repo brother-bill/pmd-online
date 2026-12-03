@@ -1,5 +1,3 @@
-import type { DungeonEntity } from './entity-types';
-
 /**
  * Switched-off ally moves (owner 2026-12-03): the EoS "switch" on a
  * partner's move. The player turns a move OFF in the ground menu (Party →
@@ -21,9 +19,19 @@ import type { DungeonEntity } from './entity-types';
  * only bodies `takesMoveSwitches` accepts, and the leader is not one.
  */
 
-/** The fields `takesMoveSwitches` reads, so a store snapshot can be asked too. */
-export type MoveSwitchSubject = Pick<DungeonEntity, 'id' | 'isAlly' | 'isPlayer'> &
-    Partial<Pick<DungeonEntity, 'isRemotePeer' | 'isDecoy'>>;
+/**
+ * The fields `takesMoveSwitches` reads (a `DungeonEntity`'s), so a store
+ * snapshot can be asked too. Written out rather than picked from
+ * `entity-types.ts`, which this leaf must not import (the engine imports
+ * both, and `check-import-cycles` counts type imports).
+ */
+export interface MoveSwitchSubject {
+    readonly id: string;
+    readonly isAlly: boolean;
+    readonly isPlayer: boolean;
+    readonly isRemotePeer?: boolean;
+    readonly isDecoy?: boolean;
+}
 
 /**
  * Is this one of the player's own AI-driven party allies, the only bodies
