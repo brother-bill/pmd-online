@@ -57,6 +57,7 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     boss: 'danger',
     buffer: 'info',
     rested: 'info',
+    rest: 'info',
     cafeMeal: 'info',
     unstuck: 'info',
 };
@@ -64,6 +65,8 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
 /** Single keys whose tone differs from their family's (key without the prefix). */
 export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'combat.recovered': 'heal',
+    'rest.foe': 'danger',
+    'rest.hurt': 'hurt',
     'combat.drained': 'heal',
     'combat.grit': 'status',
     'combat.protected': 'status',
