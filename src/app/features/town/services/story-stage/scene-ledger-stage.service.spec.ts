@@ -87,7 +87,7 @@ function setup(opts: { company?: boolean; sceneKey?: string; runActive?: boolean
             {
                 provide: SaveService,
                 useValue: {
-                    getProfile: async () => ({ heroRosterId: 'h', partnerRosterId: 'p', quizNature: 'Brave', teamName: 'Embers', rankPoints: 0 }),
+                    getProfile: async () => ({ heroRosterId: 'h', partnerRosterId: 'p', quizNature: 'Calm', teamName: 'Embers', rankPoints: 0 }),
                     getRoster: async () => [
                         { id: 'h', species: 'Cyndaquil' },
                         { id: 'p', species: 'Totodile' },
@@ -145,7 +145,7 @@ describe('SceneLedgerStageService', () => {
         ]);
         expect(t.stage.writeState).toHaveBeenCalledWith(
             { beats: ['act1.awakening'], clears: [], flags: [], grants: [] },
-            { nature: 'Brave', leader: 'Cyndaquil', partner: 'Totodile', teamName: 'Embers' },
+            { nature: 'Calm', leader: 'Cyndaquil', partner: 'Totodile', teamName: 'Embers' },
             expect.anything(),
             1,
         );

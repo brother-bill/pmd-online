@@ -34,6 +34,13 @@ import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import type { YardPlotId } from '../../../shared/config/home/yard-plots.config';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/save-repair/blob-capabilities';
 import { onboardingOwed, type OnboardingOwed } from '../../../shared/lib/save-repair/onboarding-owed';
+import {
+    HERO_NATURE_SETTLED_FLAG,
+    heroNature,
+    legacyHeroNature,
+    natureOf,
+    quizNatureFor,
+} from '../../../shared/lib/save-repair/hero-nature';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
     buildRosterSelector,
@@ -939,17 +946,22 @@ export class SaveService {
     }
 
     /**
-     * The quiz's verdict on its own: stamps quizCompletedAt once and records
-     * the nature, with no starter yet. The first run writes it BEFORE the
-     * player chooses which of the nature's two Pokémon they are, so a reload
-     * on that choice is a save that owes its starter (`onboarding-owed.ts`)
-     * and Play brings it back to the choice. `completeQuiz` writes it too.
+     * The quiz's verdict on its own: stamps quizCompletedAt once and, while
+     * there is no hero yet, records the nature with no starter. The first run
+     * writes it BEFORE the player chooses which of the nature's two Pokémon
+     * they are, so a reload on that choice is a save that owes its starter
+     * (`onboarding-owed.ts`) and Play brings it back to the choice.
+     * `completeQuiz` writes it too.
+     *
+     * Once a hero exists `profile.quizNature` is the HERO's nature and a
+     * retake leaves it alone: the retake's nature goes on the starter it
+     * brings (`hero-nature.ts`, player report 2026-12-02).
      */
     async recordQuizVerdict(nature: string): Promise<void> {
         await this.mutateProfile(current => ({
             patch: {
                 quizCompletedAt: current.quizCompletedAt ?? new Date().toISOString(),
-                quizNature: nature,
+                ...(current.heroRosterId ? {} : { quizNature: nature }),
             },
             result: null,
         }));
@@ -960,20 +972,31 @@ export class SaveService {
      * reset it) and adds the starter the player chose to the roster — the first-ever
      * starter becomes the team leader.
      *
+     * The starter carries the sitting's nature as its own (`quizNature`), but
+     * only when it is one of the two that nature suits: a free pick outside
+     * the pair (#2171) has none (`quizNatureFor`).
+     *
      * The FIRST quiz also stamps the story cast's hero (doc 13 §13): the
-     * roster id survives evolution, so the record does too. Retakes add
-     * starters but never re-anchor the story.
+     * roster id survives evolution, so the record does too. With it goes the
+     * hero's nature, `profile.quizNature`. Retakes add starters but never
+     * re-anchor the story, and never touch the hero's nature.
      *
      * `gender` is the one the starter choice showed, which the nature decides
      * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
      * have, it is rolled from the species' ratio as every other recruit's is.
      */
     async completeQuiz(nature: string, starterSpecies: string, gender?: 'M' | 'F'): Promise<PmdRosterEntry> {
+        // A save from before the per-Pokémon record is settled BEFORE this
+        // sitting adds its starter: afterwards the new quiz starter would read
+        // as evidence of an earlier retake and cost the hero its nature.
+        await this.settleHeroNature();
         await this.recordQuizVerdict(nature);
+        const own = quizNatureFor(nature, starterSpecies);
         const chosen = gender && speciesGenders(starterSpecies).includes(gender) ? gender : undefined;
         const entry = await this.addToRoster(starterSpecies, BALANCE.starterLevel, {
             origin: 'quiz',
             ...(chosen ? { gender: chosen } : {}),
+            ...(own ? { quizNature: own } : {}),
         });
         // Re-checked inside the lock rather than against the snapshot above:
         // the roster insert sits between the two, and the anchor is exactly
@@ -981,9 +1004,59 @@ export class SaveService {
         await this.mutateProfile(current =>
             current.heroRosterId
                 ? { patch: {}, result: null }
-                : { patch: { heroRosterId: entry.id }, result: null },
+                : {
+                      patch: {
+                          heroRosterId: entry.id,
+                          quizNature: own,
+                          storyFlags: { ...current.storyFlags, [HERO_NATURE_SETTLED_FLAG]: true },
+                      },
+                      result: null,
+                  },
         );
         return entry;
+    }
+
+    /**
+     * The hero's nature, or null when it is not known (`hero-nature.ts`).
+     * Settles a save from before the per-Pokémon record on the way.
+     */
+    async heroNature(): Promise<string | null> {
+        await this.settleHeroNature();
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        return heroNature(profile, roster);
+    }
+
+    /** One Pokémon's quiz nature, or null (`natureOf` in `hero-nature.ts`). */
+    async natureOf(entry: PmdRosterEntry): Promise<string | null> {
+        await this.settleHeroNature();
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        return natureOf(entry, profile, roster);
+    }
+
+    /**
+     * Once per save written before 2026-12-03: `profile.quizNature` held the
+     * LATEST sitting's nature, so the hero keeps it only when nothing says a
+     * retake overwrote it (`legacyHeroNature`), and is otherwise left with
+     * none. Marked with `HERO_NATURE_SETTLED_FLAG`, a story flag, so a cloud
+     * restore of a settled save is not settled again. A save with no hero
+     * yet is left alone: its nature is the pending verdict.
+     */
+    private async settleHeroNature(): Promise<void> {
+        const profile = await this.getProfile();
+        if (!profile.heroRosterId || profile.storyFlags[HERO_NATURE_SETTLED_FLAG] === true) return;
+        const roster = await this.getRoster();
+        await this.mutateProfile(current => {
+            if (current.storyFlags[HERO_NATURE_SETTLED_FLAG] === true) return { patch: {}, result: null };
+            const nature = legacyHeroNature(current, roster);
+            if (nature === undefined) return { patch: {}, result: null };
+            return {
+                patch: {
+                    quizNature: nature,
+                    storyFlags: { ...current.storyFlags, [HERO_NATURE_SETTLED_FLAG]: true },
+                },
+                result: null,
+            };
+        });
     }
 
     /**
@@ -1142,6 +1215,12 @@ export class SaveService {
              * arena (owner 2026-09-21).
              */
             run?: UnlockRunRef;
+            /**
+             * The quiz sitting's nature, for a quiz starter that is one of the
+             * two it suits (`completeQuiz`, `quizNatureFor`). Nothing else
+             * passes it.
+             */
+            quizNature?: string;
         } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
@@ -1181,6 +1260,7 @@ export class SaveService {
             ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
             ...(opts.acquisitionKey ? { acquisitionKey: opts.acquisitionKey } : {}),
             ...(opts.arrivedAs ? { arrivedAs: { id: opts.arrivedAs.id, name: opts.arrivedAs.name } } : {}),
+            ...(opts.quizNature ? { quizNature: opts.quizNature } : {}),
             ...(opts.registeredAt ? { registered: true, registeredAt: opts.registeredAt } : {}),
             // Strictly after the newest recruit, so newest-first is the order
             // they joined in even within one millisecond (`recruit-order.ts`).
