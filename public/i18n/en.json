@@ -18119,7 +18119,8 @@
             "mapPreview": "Return from the map preview before switching slots.",
             "inRun": "Finish or leave the dungeon before switching slots.",
             "switching": "Switching slots.",
-            "resetting": "Resetting this save."
+            "resetting": "Resetting this save.",
+            "loading": "Loading a save file."
         },
         "reset": {
             "title": "Reset this save",
@@ -18148,6 +18149,40 @@
                 "unavailable": "Nothing was erased: the server cannot reset a save yet."
             },
             "done": "This save slot was reset. Press Play to start a new adventure."
+        },
+        "file": {
+            "download": {
+                "title": "Download save",
+                "detail": "Keeps a copy of Slot {{slot}} as a file on this device, to load in another browser, on another phone or after this browser's data is cleared.",
+                "button": "Download save"
+            },
+            "load": {
+                "title": "Load save file",
+                "detail": "Replaces Slot {{slot}} with a save you downloaded before. You are asked first.",
+                "button": "Load save file"
+            },
+            "confirm": {
+                "title": "Load this save into Slot {{slot}}?",
+                "body": "{{team}} from the file (downloaded {{date}}) replaces the save in Slot {{slot}} on this device, {{current}}. The game then restarts.",
+                "note": "Slot {{other}} and your settings are not changed. Download the current save first if you may want it back.",
+                "noteAccount": "You are signed in, so Slot {{slot}} on your account becomes this save too. Slot {{other}} and your settings are not changed.",
+                "load": "Load into Slot {{slot}}"
+            },
+            "refused": {
+                "tooLarge": "That file is too large to be a save. Nothing changed.",
+                "unreadable": "That file could not be read as a save. Nothing changed.",
+                "notSave": "That file is not a PMD Online save file. Nothing changed.",
+                "newer": "That save is from a newer version of the game. Reload the page to update, then try again. Nothing changed.",
+                "invalid": "That save file is damaged or incomplete, so it cannot be loaded. Nothing changed."
+            },
+            "notice": {
+                "downloaded": "Your save was downloaded as {{name}}.",
+                "downloadFailed": "The save could not be downloaded right now. Try again in a moment.",
+                "loading": "Loading the save file, then restarting.",
+                "refused": "The save file could not be loaded right now. Nothing changed."
+            },
+            "loaded": "The save file was loaded into this slot.",
+            "loadFailed": "The save file could not be loaded completely, so this slot may not hold what you expect. Try loading the file again from Settings."
         }
     },
     "minecraftTravel": {

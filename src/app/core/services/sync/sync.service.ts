@@ -1744,6 +1744,28 @@ export class SyncService {
         if (kept.recipesKept > 0 || kept.playtimeRaised) this.markDirty();
     }
 
+    /**
+     * Replace the local save with one the player loaded from a file
+     * (Settings → Save slots → Load save file, ticket 5418). The caller
+     * reloads the page after it.
+     *
+     * Signed in, it is marked pending before the import and made the
+     * account's after, as a cloud restore is (`restoreFromServer`): a load cut
+     * short is nobody's, never pushed, and the next reconcile restores the
+     * account's own save rather than send half a file. A guest's is simply
+     * imported. Nothing is merged: the file IS the save from now on.
+     *
+     * The sync stamp is left as it is, so the reconcile after the reload sees
+     * a local save played since the cloud's and pushes it; if the cloud moved
+     * on meanwhile (another device), the player is asked, as for any fork.
+     */
+    async importSaveFile(blob: PmdSaveBlob): Promise<void> {
+        const userId = this.userId();
+        if (userId !== null) this.beginRestore(userId);
+        await this.save.importBlob(blob);
+        if (userId !== null) writeSaveOwner(userId);
+    }
+
     /** The local save as a blob, or `fallback` if it cannot be assembled. */
     private async localBlobOr(fallback: PmdSaveBlob): Promise<PmdSaveBlob> {
         try {
