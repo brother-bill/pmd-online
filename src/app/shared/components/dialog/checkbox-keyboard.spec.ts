@@ -24,7 +24,8 @@ import { applyRosterQuery } from '../../lib/roster/roster-query';
 import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboard';
 import { AudioSettingsDialogComponent } from '../../../features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { SaveSlotsService } from '../../../features/settings/services/save-slots.service';
-import { saveSlotsStub } from '../../../features/settings/services/save-slots.testing';
+import { saveFileStub, saveSlotsStub } from '../../../features/settings/services/save-slots.testing';
+import { SaveFileService } from '../../../features/settings/services/save-file.service';
 import { TeamManagementDialogComponent } from '../../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 
 /**
@@ -234,6 +235,7 @@ describe('checkbox keyboard operability', () => {
                         },
                     },
                     { provide: SaveSlotsService, useValue: saveSlotsStub() },
+                    { provide: SaveFileService, useValue: saveFileStub() },
                 ],
             });
         });

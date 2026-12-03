@@ -27,7 +27,8 @@ import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsService } from '../../../services/save-slots.service';
-import { saveSlotsStub } from '../../../services/save-slots.testing';
+import { saveFileStub, saveSlotsStub } from '../../../services/save-slots.testing';
+import { SaveFileService } from '../../../services/save-file.service';
 import { provideCommunityLinksStub } from '../../../services/community-links/community-links.testing';
 import { enText } from '../../../../../../testing/en-pack';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
@@ -80,6 +81,7 @@ function configureSettings(
             { provide: PlayerAliasService, useValue: { alias: signal(null), load: vi.fn(async () => null), reset: vi.fn() } },
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
+            { provide: SaveFileService, useValue: saveFileStub() },
             // Controls reads the home 3D overlay, whose `campYard` reads the editor's open room.
             { provide: HomeEditorStore, useValue: { open: signal(false), room: signal(undefined) } },
         ],
