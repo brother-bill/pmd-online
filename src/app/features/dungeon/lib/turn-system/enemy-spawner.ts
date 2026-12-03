@@ -130,7 +130,7 @@ function rollLevel(options?: SpawnOptions): number {
  * the EoS import carries the original games' absolute levels, which put a
  * level-43 Starmie on a DL-12 floor (see clampSpawnLevel).
  */
-function spawnLevelFor(species: PokemonConfig, options?: SpawnOptions): number {
+export function spawnLevelFor(species: PokemonConfig, options?: SpawnOptions): number {
     const explicit = (species as { level?: number }).level;
     if (explicit === undefined) return rollLevel(options);
     if (options?.dungeonLevel === undefined || options.floorNumber === undefined) {
