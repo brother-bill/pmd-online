@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pickPointerTarget, pickWalkUpTarget } from './walk-up-priority';
+import { pickPointerTarget, pickWalkUpTarget, type WalkUpCandidate } from './walk-up-priority';
 
 /**
  * The one target rule every town input reads (owner 2026-12-03): the map's
@@ -9,8 +9,8 @@ import { pickPointerTarget, pickWalkUpTarget } from './walk-up-priority';
  */
 describe('pickWalkUpTarget', () => {
     const RADIUS = 56;
-    const board = { key: 'board', x: 0, y: 0, reachPx: 24 };
-    const peerOnBoard = { key: 'peer:a', x: 0, y: 4 };
+    const board: WalkUpCandidate = { key: 'board', x: 0, y: 0, reachPx: 24 };
+    const peerOnBoard: WalkUpCandidate = { key: 'peer:a', x: 0, y: 4 };
 
     it('a world walk-up in its own reach wins over a nearer player', () => {
         expect(pickWalkUpTarget(0, 20, RADIUS, [board], [{ key: 'peer:a', x: 0, y: 18 }])?.key).toBe('board');
@@ -29,7 +29,7 @@ describe('pickWalkUpTarget', () => {
     });
 
     it('the nearest world walk-up in its own reach wins over one merely inside the radius', () => {
-        const gate = { key: 'gate', x: 40, y: 30, reachPx: 16 };
+        const gate: WalkUpCandidate = { key: 'gate', x: 40, y: 30, reachPx: 16 };
         expect(pickWalkUpTarget(36, 30, RADIUS, [board, gate], [peerOnBoard])?.key).toBe('gate');
     });
 
