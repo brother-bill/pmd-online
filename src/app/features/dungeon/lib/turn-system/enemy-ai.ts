@@ -780,7 +780,7 @@ export class EnemyAI {
                     return {
                         type: 'attack',
                         direction: directionFromOffset(dx, dy),
-                        moveName: bestMove,
+                        moveName: this.allyMoveChoice(entity, bestMove, context),
                     };
                 }
             }
@@ -1459,6 +1459,30 @@ export class EnemyAI {
             if (!hits) return true; // a real move that closing the gap would unlock
         }
         return false;
+    }
+
+    /**
+     * The melee pick, or undefined (the REGULAR attack) for an ally the
+     * player has left nothing to cast (`ally-move-switch.ts`). `pickBestMove`
+     * already skips a switched-off move through `canEntityUseMove`; what it
+     * cannot know is that its "nothing left" fallback, the Tackle name, is
+     * a MOVE: cast as one it is typed, announced by name, and spends a
+     * switched-off Tackle's PP. So when every move is off, or the fallback
+     * landed on a move that is off, the swing carries no move name, the
+     * typeless no-PP attack the leader's A button makes. Struggle is not
+     * this: it is the no-PP penalty, and these slots still have PP.
+     *
+     * Reads nothing for an enemy (no switches) and draws no RNG, so every
+     * replay steps through the identical stream.
+     */
+    private static allyMoveChoice(
+        entity: DungeonEntity,
+        bestMove: string,
+        context: TurnEngineContext,
+    ): string | undefined {
+        if (!entity.isAlly || !context.isMoveSwitchedOff || entity.moves.length === 0) return bestMove;
+        const off = (name: string) => context.isMoveSwitchedOff?.(entity.id, name) === true;
+        return off(bestMove) || entity.moves.every(off) ? undefined : bestMove;
     }
 
     /**

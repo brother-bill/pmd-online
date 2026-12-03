@@ -133,6 +133,7 @@ import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
+import { takesMoveSwitches } from './ally-move-switch';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
@@ -4740,7 +4741,9 @@ export class TurnEngine implements TurnEngineContext {
      * a heal move (dungeon moves 2/2) — the same ONE gate
      * Taunt already folds into, for the same reason: the AI's move scoring,
      * the ranged and setup pickers, the menu's greying and the player's own
-     * cast all ask it, so neither state needs a branch anywhere else.
+     * cast all ask it, so neither state needs a branch anywhere else. A
+     * move the player switched off for an AI ally (`isMoveSwitchedOff`)
+     * folds in here too, for the same reason.
      *
      * Deliberately NOT `stats.sealedMoves`: that array is the Seal Trap's,
      * the move menu's one "sealed" marker means the trap, and the array has
@@ -4751,8 +4754,27 @@ export class TurnEngine implements TurnEngineContext {
     private isMoveLockedOut(entityId: string, moveName: string): boolean {
         const entity = this.getEntitiesById(entityId);
         if (!entity) return false;
+        if (this.switchedOffFor(entity, moveName)) return true;
         const reason = this.moveLockReason(entity, moveName);
         return reason !== null && reason !== 'encore';
+    }
+
+    /**
+     * Switched off by the player for this ally's AI (`ally-move-switch.ts`,
+     * ground menu → Party → Moves): one more reason in the gate above, read
+     * from the run-scoped store by roster id. Only for the player's own AI
+     * allies (`takesMoveSwitches`), so a Pokemon the player controls, a
+     * foe, a peer's mirror and an escort all read false. Deliberately not a
+     * `MoveLockReason`: that union is what the LEADER's menus say about a
+     * slot, and the leader is never bound by this.
+     */
+    isMoveSwitchedOff(entityId: string, moveName: string): boolean {
+        const entity = this.getEntitiesById(entityId);
+        return !!entity && this.switchedOffFor(entity, moveName);
+    }
+
+    private switchedOffFor(entity: DungeonEntity, moveName: string): boolean {
+        return takesMoveSwitches(entity) && this.store.isAllyMoveOff(entity.id, moveName);
     }
 
     /**
@@ -7263,6 +7285,8 @@ export class TurnEngine implements TurnEngineContext {
             getDungeonLevel: () => this.getDungeonLevel(),
             getDungeonId: () => this.getDungeonId(),
             getAllyTactic: (entityId: string) => this.getAllyTactic(entityId),
+            isMoveSwitchedOff: (entityId: string, moveName: string) =>
+                this.isMoveSwitchedOff(entityId, moveName),
             addDamageTrace: trace => this.addDamageTrace(trace),
             recordFatalDamage: (target, hit) => this.recordFatalDamage(target, hit),
             applyStatusToEntity: (target, status, source, data) =>

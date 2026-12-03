@@ -175,6 +175,7 @@ describe('ground menu — Party → member → Take', () => {
         expect(view.rowLabels()).toEqual([
             'Status',
             'Tactics',
+            'Moves',
             'Switch to Charmander',
             'Take the Power Band',
         ]);
@@ -235,7 +236,7 @@ describe('ground menu — Party → member → Take', () => {
 
         const take = view.row('Take a held item')!;
         expect(take.getAttribute('aria-disabled')).toBe('true');
-        expect(view.rowLabels()[3]).toBe('Take a held item');
+        expect(view.rowLabels()[4]).toBe('Take a held item');
 
         const before = view.store.messages().length;
         take.click();
@@ -246,10 +247,11 @@ describe('ground menu — Party → member → Take', () => {
         ]);
     });
 
-    it('Enter reaches an ally\'s Take at its new index (three steps down)', () => {
+    it('Enter reaches an ally\'s Take at its new index (four steps down)', () => {
         const view = render({ ally: { heldItem: 'power_band' } });
         openMember(view, 'Charmander');
 
+        view.key('ArrowDown');
         view.key('ArrowDown');
         view.key('ArrowDown');
         view.key('ArrowDown');

@@ -227,6 +227,14 @@ export interface DungeonTurnState {
      */
     allyTactics: Record<string, AllyTactic>;
     /**
+     * Per-ally moves the player has switched OFF from the ground-menu Party
+     * page (`ally-move-switch.ts`), by move name, keyed by roster id like
+     * `allyTactics` and run-scoped like them for the same reason. The AI
+     * leaves a switched-off move alone; the leader's own casts never read it.
+     * Missing entry = every move on.
+     */
+    allyMovesOff: Record<string, readonly string[]>;
+    /**
      * The leader switch is off the table: a boss cutscene owns the floor, or
      * the run's party members aren't real roster entries (pit/dojo copies),
      * or an MP session with peers is live (party runs are leader-only, and a
@@ -323,6 +331,7 @@ const initialState: DungeonTurnState = {
     moveWheelRequests: 0,
     hudBarCover: 0,
     allyTactics: {} as Record<string, AllyTactic>,
+    allyMovesOff: {} as Record<string, readonly string[]>,
     leaderSwitchLocked: false,
     moveWheelOpen: false,
     cutsceneActive: false,
@@ -339,6 +348,9 @@ const initialState: DungeonTurnState = {
 
 /** Keep only the most recent traces on screen. */
 const MAX_DAMAGE_TRACES = 12;
+
+/** One shared empty answer, so an ally with every move on reads a stable array. */
+const NO_MOVES_OFF: readonly string[] = [];
 
 export const DungeonTurnStore = signalStore(
     { providedIn: 'root' },
@@ -429,6 +441,9 @@ export const DungeonTurnStore = signalStore(
                 // Orders are RUN-scoped (doc 30 §1.5) — a new expedition
                 // starts everyone back on "Let's go together".
                 allyTactics: {} as Record<string, AllyTactic>,
+                // Switched-off moves are orders too: a new expedition starts
+                // every partner with all of its moves on.
+                allyMovesOff: {} as Record<string, readonly string[]>,
                 leaderSwitchLocked: false,
                 floorBanner: null,
                 downedTeammates: [] as DownedTeammate[],
@@ -437,6 +452,14 @@ export const DungeonTurnStore = signalStore(
         /** This ally's standing order, or the default when none was given. */
         allyTacticFor(allyId: string): AllyTactic {
             return store.allyTactics()[allyId] ?? DEFAULT_ALLY_TACTIC;
+        },
+        /** The moves the player switched off for this ally (empty: all on). */
+        allyMovesOffFor(allyId: string): readonly string[] {
+            return store.allyMovesOff()[allyId] ?? NO_MOVES_OFF;
+        },
+        /** Did the player switch this ally's move off (ground menu → Party → Moves)? */
+        isAllyMoveOff(allyId: string, moveName: string): boolean {
+            return store.allyMovesOff()[allyId]?.includes(moveName) === true;
         },
         setMissionObjectives(missionObjectives: { label: string; done: boolean }[]) {
             patchState(store, { missionObjectives });
@@ -560,6 +583,13 @@ export const DungeonTurnStore = signalStore(
         /** Give one ally its standing order (ground menu → Party → Tactics). */
         setAllyTactic(allyId: string, tactic: AllyTactic) {
             patchState(store, s => ({ allyTactics: { ...s.allyTactics, [allyId]: tactic } }));
+        },
+        /** Switch one of an ally's moves off (or back on) for its AI. */
+        setAllyMoveOff(allyId: string, moveName: string, off: boolean) {
+            const current = store.allyMovesOff()[allyId] ?? NO_MOVES_OFF;
+            if (current.includes(moveName) === off) return;
+            const next = off ? [...current, moveName] : current.filter(name => name !== moveName);
+            patchState(store, s => ({ allyMovesOff: { ...s.allyMovesOff, [allyId]: next } }));
         },
         /** The dungeon scene's verdict on whether a swap is possible at all. */
         setLeaderSwitchLocked(locked: boolean) {

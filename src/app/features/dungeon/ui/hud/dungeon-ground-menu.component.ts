@@ -26,6 +26,7 @@ import {
 import type { LibGameMenuOption, LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 import {
     ALLY_TACTICS,
+    allyMoveSwitchKey,
     allyTacticHintKey,
     allyTacticLabelKey,
     DungeonTurnStore,
@@ -34,6 +35,7 @@ import {
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     logLine,
+    takesMoveSwitches,
     translateLine,
 } from '../../lib/turn-system';
 import type {
@@ -122,10 +124,15 @@ type MenuState =
     | 'restore-move'
     /** Party roster: the leader (what they hold), then one row per ally (its standing order). */
     | 'party'
-    /** One member: Tactics / Switch to them (doc 30 §1.5) / Take the held item (#3111); the leader gets Take alone. */
+    /** One member: Tactics / Moves / Switch to them (doc 30 §1.5) / Take the held item (#3111); the leader gets Take alone. */
     | 'party-member'
     /** The seven orders, as a single-select listbox. */
     | 'tactics'
+    /**
+     * One row per move the ally knows, each switched on or off for its AI
+     * (`ally-move-switch.ts`, owner 2026-12-03). Choosing a row flips it.
+     */
+    | 'ally-moves'
     /** One row per GAP between move slots: chain it, or break it (doc 30 §1.6). */
     | 'link-moves';
 
@@ -156,7 +163,7 @@ const PAD_ACTIONS = {
 const PEER_MEMBER_PREFIX = 'peer:';
 
 /** A row of the party-member submenu (`memberActions`). */
-type MemberAction = 'status' | 'tactics' | 'switch' | 'take';
+type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take';
 
 /** One step of the cursor, from whichever of the four inputs sent it. */
 type MenuDirection = 'up' | 'down' | 'left' | 'right';
@@ -587,6 +594,9 @@ export class DungeonGroundMenuComponent {
         if (state === 'tactics') {
             return this.t(allyTacticHintKey(this.tacticValues()[0]));
         }
+        if (state === 'ally-moves') {
+            return this.t('story.party.moves.hint', { name: this.selectedMemberName() });
+        }
         if (state === 'party-member') {
             const action = this.memberActions()[idx]?.id;
             const refusal = this.switchRefusal();
@@ -817,6 +827,8 @@ export class DungeonGroundMenuComponent {
                     }),
                 );
             }
+            case 'ally-moves':
+                return this.allyMoveRows();
             case 'moves':
                 return this.moveRows();
             case 'link-moves':
@@ -946,6 +958,7 @@ export class DungeonGroundMenuComponent {
             case 'party': return this.t('story.party.menu.title');
             case 'party-member': return this.selectedMemberName();
             case 'tactics': return this.t('story.party.tactics.title');
+            case 'ally-moves': return this.t('story.party.moves.title');
             case 'moves': return this.t('dungeon.hud.menu.moves');
             case 'link-moves': return this.t('story.moves.link.title');
             case 'item-action': return this.getItemName(this.pendingItemKey());
@@ -957,11 +970,16 @@ export class DungeonGroundMenuComponent {
     });
 
     /** The list's accessible name: its title, or who the orders are for. */
-    protected readonly listLabel = computed(() =>
-        this.menuState() === 'tactics'
-            ? this.t('story.party.tactics.aria', { name: this.selectedMemberName() })
-            : this.listTitle(),
-    );
+    protected readonly listLabel = computed(() => {
+        switch (this.menuState()) {
+            case 'tactics':
+                return this.t('story.party.tactics.aria', { name: this.selectedMemberName() });
+            case 'ally-moves':
+                return this.t('story.party.moves.aria', { name: this.selectedMemberName() });
+            default:
+                return this.listTitle();
+        }
+    });
 
     /** The standing order's row on the Tactics page; null on every other. */
     protected readonly chosenTactic = computed(() =>
@@ -1683,6 +1701,18 @@ export class DungeonGroundMenuComponent {
                     refused: false,
                     aria: null,
                 },
+            );
+            // Moves: only for the player's own AI allies, the bodies the
+            // engine's gate reads switches for (an escort is not one).
+            if (takesMoveSwitches(member) && member.moves.length > 0) {
+                rows.push({
+                    id: 'moves',
+                    label: this.t('story.party.menu.moves'),
+                    refused: false,
+                    aria: null,
+                });
+            }
+            rows.push(
                 {
                     id: 'switch',
                     label: switchLabel,
@@ -1786,6 +1816,50 @@ export class DungeonGroundMenuComponent {
         this.selectedIndex.set(Math.max(0, this.tactics.indexOf(this.tacticValues()[0])));
     }
 
+    protected openAllyMoves(): void {
+        this.pushMenu('ally-moves');
+    }
+
+    /**
+     * The open ally's moves, one row each, in slot order, with On / Off in
+     * the right column (in words, and the Off in the out-of-PP red, never
+     * color alone: WCAG 1.4.1). Choosing a row flips that move. A row is
+     * never refused: switching a move off is always allowed, every move
+     * included (then the ally makes the plain regular attack).
+     */
+    private readonly allyMoveRows = computed((): GroundOption[] => {
+        const member = this.selectedMember();
+        if (!member || member.isPlayer) return [];
+        const off = this.store.allyMovesOffFor(member.id);
+        return member.moves.map(move => {
+            const isOff = off.includes(move);
+            const state = this.t(allyMoveSwitchKey(isOff));
+            return groundRow(move, () => this.toggleAllyMove(move), {
+                fact: state,
+                factClass: 'move-pp',
+                factEmpty: isOff,
+                ariaLabel: this.t('story.party.moves.row_aria', { move, state }),
+            });
+        });
+    });
+
+    /**
+     * Flip one of the open ally's moves for its AI. Committed straight to
+     * the store and logged, like a tactic; the page stays open so a player
+     * can switch several, and Back/B is how they leave. No turn is spent.
+     */
+    protected toggleAllyMove(move: string): void {
+        const allyId = this.pendingMemberId();
+        if (!allyId) return;
+        const off = !this.store.isAllyMoveOff(allyId, move);
+        this.store.setAllyMoveOff(allyId, move, off);
+        this.store.addMessage(off ? 'story.party.moves.set_off' : 'story.party.moves.set_on', {
+            name: this.selectedMemberName(),
+            move,
+        });
+        this.playSound('menuConfirm');
+    }
+
     /**
      * `followCursor`: a keyboard or pad step IS choosing the order, the
      * radio-list read (a hover only moves the cursor; a click chooses).
@@ -1827,6 +1901,7 @@ export class DungeonGroundMenuComponent {
         switch (action) {
             case 'status': this.openMemberStatus(); break;
             case 'tactics': this.openTactics(); break;
+            case 'moves': this.openAllyMoves(); break;
             case 'switch': this.doSwitchLeader(); break;
             case 'take': this.doTakeHeld(); break;
         }

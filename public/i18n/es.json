@@ -5342,6 +5342,7 @@
                 "you": "{{name}} (tú)",
                 "holds_nothing": "no lleva nada",
                 "tactics": "Tácticas",
+                "moves": "Movimientos",
                 "take": "Quitar el {{item}}",
                 "take_none": "Quitar un objeto",
                 "take_hint": "De vuelta a la mochila.",
@@ -5379,6 +5380,16 @@
                     "label": "¡Seguridad en grupo!",
                     "hint": "Se queda a tu lado antes que nada."
                 }
+            },
+            "moves": {
+                "title": "Movimientos",
+                "aria": "Movimientos que puede usar {{name}}",
+                "on": "Activado",
+                "off": "Desactivado",
+                "row_aria": "{{move}}, {{state}}",
+                "hint": "{{name}} nunca usa un movimiento desactivado. Con todos desactivados, usa un ataque normal.",
+                "set_off": "{{name}} ya no usará {{move}}.",
+                "set_on": "{{name}} vuelve a poder usar {{move}}."
             },
             "switch": {
                 "action": "Cambiar a {{name}}",
