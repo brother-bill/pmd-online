@@ -22,7 +22,13 @@ import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
 
 
 export interface SpawnOptions {
-    /** Inclusive enemy level range (doc 02 §3: DL−2..DL+2 across floors). */
+    /**
+     * Inclusive enemy level range. A run passes one level, the floor's
+     * (`DungeonRunService.enemyLevelFor`: a dungeon's ramp, DL to
+     * DL + `dungeonFloorLevelSpan` across its floors, less the opening ease;
+     * the Pit and the raid have ramps of their own), so `levelMin ===
+     * levelMax` there.
+     */
     levelMin: number;
     levelMax: number;
     /**
