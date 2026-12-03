@@ -427,6 +427,15 @@ needed ([`docs/asset-pipeline.md`](docs/asset-pipeline.md)). The dev web
 server's `/local-assets` location and bind mount are vestigial and can be
 removed from the hosting configuration at leisure.
 
+**Superseded 2026-12-03 (owner): dev loads assets from a local folder.** Once
+the repository was public, every contributor's `pnpm dev` loaded from the
+project's CDN, which serves anyone. `environment.ts` now says
+`/assets-local`, served by `pnpm dev` (`scripts/dev.mjs`) from
+`assets-local/` or `PMD_ASSETS_DIR`, a copy of the bucket the maintainers
+share (README.md, "Assets"). `?assets=https://assets.tahatime.com` still
+borrows the CDN until it answers pmd-online.com alone, which is the plan.
+The production and e2e builds are unchanged ([`docs/asset-cdn.md`](docs/asset-cdn.md)).
+
 ## ⚠ Needs the user
 
 - **CDN CORS (final two steps)** — the shadowing zone-level Transform

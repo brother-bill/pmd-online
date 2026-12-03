@@ -91,8 +91,17 @@ describe('environments', () => {
         for (const env of [dev, e2e, prod]) {
             expect(env.apiBaseUrl).toBe('/api');
             expect(env.googleClientId).not.toBe('');
+        }
+        for (const env of [e2e, prod]) {
             expect(env.assetBaseUrl).toBe('https://assets.tahatime.com');
         }
+    });
+
+    it('the dev build reads assets from this machine, on the community build\'s path (owner, 2026-12-03)', () => {
+        // Served by `pnpm dev` (scripts/dev.mjs) from assets-local/ or
+        // PMD_ASSETS_DIR; never the project's CDN by default.
+        expect(dev.assetBaseUrl).toBe('/assets-local');
+        expect(dev.assetBaseUrl).toBe(community.assetBaseUrl);
     });
 
     it('the community build talks to nobody: no API, sign-in, tracker or world, assets from its own origin', () => {

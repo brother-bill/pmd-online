@@ -1078,7 +1078,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   error. A directory-scoped `--include` is fine, but slow; `pnpm run test:dir`
   takes a directory or a single file.
 - Deeper visual/behavioral verification: Playwright probe scripts against
-  `ng serve --port 4201` using the `window.__pmdTestApi` hooks
+  `pnpm dev` (port 4201, assets from the local folder) using the `window.__pmdTestApi` hooks
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,
   `dungeonState`, `currentScene`, …).
 
@@ -1687,7 +1687,13 @@ bug, because it hand-rolled its buttons and focus CSS. So:
     hits names the files and the fix: `pnpm run lint:spelling:fix -- <file>`
     rewrites them in place (no path: the whole app). A word that is
     American too comes out of `scripts/american-spelling/british-words.mjs`.
-- Dev server: `ng serve --port 4201`. Every developer tool is the Dev
+- Dev server: `pnpm dev` (`scripts/dev.mjs`: `ng serve --port 4201`, with
+  the game's assets served at `/assets-local` from `assets-local/` or
+  `PMD_ASSETS_DIR`, a local copy of the CDN; README.md, "Assets"). The dev
+  build never loads from the CDN by default (owner, 2026-12-03);
+  `?assets=https://assets.tahatime.com` borrows it while it still answers
+  other origins. Without a folder the art is missing, not the game: say so
+  rather than "fix" it. Every developer tool is the Dev
   tools hub (F3, or the Dev tools row of the main, town and dungeon menus),
   one gate `DebugToolsService.canUseDevTools()`: the dev server opens it with
   no flag; the e2e build wants `?dev` (`?debug` is an alias); production wants

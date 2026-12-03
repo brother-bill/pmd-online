@@ -23,9 +23,13 @@ pnpm run e2e:serve     # scripts/e2e-serve.mjs: http-server on 4201 with the SPA
   only").
 - `e2e:serve` serves whatever build is on disk and prints its age. Rebuild
   after changing `src/`.
-- While iterating, `pnpm run dev` (`ng serve`, port 4201) works too.
-- The app loads game assets from the R2 CDN (assets.tahatime.com). Google
-  Sign-In logs an origin error on localhost; expected, ignore.
+- While iterating, `pnpm run dev` (`scripts/dev.mjs`: `ng serve` on 4201)
+  works too. It serves the game's assets from a local folder
+  (`assets-local/` or `PMD_ASSETS_DIR`); with none, it says so at start and
+  the art is missing (README.md, "Assets").
+- The e2e build loads game assets from the R2 CDN (assets.tahatime.com),
+  through the suite's disk mirror. Google Sign-In logs an origin error on
+  localhost; expected, ignore.
 
 ## Drive headlessly
 
