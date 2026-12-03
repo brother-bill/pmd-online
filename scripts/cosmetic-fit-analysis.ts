@@ -72,6 +72,8 @@ export interface FrameParts {
     hx: number;
     /** The eyes' middle (both of them from the front), or null where none read. */
     eye: Point | null;
+    /** From the front, each eye of the pair, left one first (the eyewear report reads them), or absent. */
+    eyes?: readonly [Point, Point];
     /** Head width at the eyes' row (or the dot's), in pixels. */
     headWidth: number;
 }
@@ -197,9 +199,9 @@ function darkClusters(frame: FitFrame, x0: number, x1: number, y0: number, y1: n
     return clusters;
 }
 
-/** The pair of clusters level with each other (both eyes) above the mouth and straddling it. */
-function frontEyes(clusters: readonly Cluster[], head: Point): Point | null {
-    let best: { score: number; at: Point } | null = null;
+/** The pair of clusters level with each other (both eyes) above the mouth and straddling it, left one first. */
+function frontEyes(clusters: readonly Cluster[], head: Point): readonly [Point, Point] | null {
+    let best: { score: number; pair: readonly [Point, Point] } | null = null;
     for (let i = 0; i < clusters.length; i++) {
         for (let j = i + 1; j < clusters.length; j++) {
             const [a, b] = clusters[i].x < clusters[j].x ? [clusters[i], clusters[j]] : [clusters[j], clusters[i]];
@@ -209,11 +211,13 @@ function frontEyes(clusters: readonly Cluster[], head: Point): Point | null {
             // The dot is the mouth: the eyes are above it, either side of it.
             if (mid.y > head.y - 1 || a.x > head.x + 0.5 || b.x < head.x - 0.5 || Math.abs(mid.x - head.x) > 1.5) continue;
             const score = dy + Math.abs(mid.x - head.x) + Math.hypot(mid.x - head.x, mid.y - head.y) / 4;
-            if (!best || score < best.score) best = { score, at: mid };
+            if (!best || score < best.score) best = { score, pair: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }] };
         }
     }
-    return best?.at ?? null;
+    return best?.pair ?? null;
 }
+
+const middleOf = ([a, b]: readonly [Point, Point]): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 /** The head's middle across in profile: behind the eye by three quarters of the snout, else halfway to the run's middle. */
 function profileMiddle(frame: FitFrame, head: Point, eye: Point | null): number {
@@ -256,6 +260,12 @@ export interface ReadingHints {
  * head (`innerCrown`): the scan starts above that eye, never on it.
  */
 export function quarterEyes(frame: FitFrame, facing: number): Point | null {
+    const pair = quarterEyePair(frame, facing);
+    return pair ? middleOf(pair) : null;
+}
+
+/** A three-quarter view's level eye pair, left one first (`quarterEyes` is its middle), or null. */
+export function quarterEyePair(frame: FitFrame, facing: number): readonly [Point, Point] | null {
     // Measuring only (the audit's target in a three-quarter view): a level pair above the dot.
     const head = centroid(frame.dots?.black);
     if (!head || (facing !== 1 && facing !== 7)) return null;
@@ -263,7 +273,7 @@ export function quarterEyes(frame: FitFrame, facing: number): Point | null {
     if (!Number.isFinite(crown0) || crown0 > head.y) return null;
     const reach = Math.max(4, Math.round(Math.max(3, head.y - crown0) * 1.4));
     const clusters = darkClusters(frame, Math.round(head.x) - reach, Math.round(head.x) + reach, Math.floor(crown0) + 1, Math.round(head.y));
-    let best: { score: number; at: Point } | null = null;
+    let best: { score: number; pair: readonly [Point, Point] } | null = null;
     for (let i = 0; i < clusters.length; i++) {
         for (let j = i + 1; j < clusters.length; j++) {
             const a = clusters[i];
@@ -272,10 +282,11 @@ export function quarterEyes(frame: FitFrame, facing: number): Point | null {
             const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
             if (mid.y > head.y - 1) continue;
             const score = Math.hypot(mid.x - head.x, mid.y - head.y);
-            if (!best || score < best.score) best = { score, at: mid };
+            const [l, r] = a.x < b.x ? [a, b] : [b, a];
+            if (!best || score < best.score) best = { score, pair: [{ x: l.x, y: l.y }, { x: r.x, y: r.y }] };
         }
     }
-    return best?.at ?? null;
+    return best?.pair ?? null;
 }
 
 export function frameParts(frame: FitFrame, facing: number, hints: ReadingHints = {}): FrameParts | null {
@@ -291,6 +302,7 @@ export function frameParts(frame: FitFrame, facing: number, hints: ReadingHints 
     let crown = crownOver(frame, hx, head, null);
     if (!Number.isFinite(crown)) return null;
     let eye: Point | null = null;
+    let eyes: readonly [Point, Point] | undefined;
     if (facing === 0 || profile) {
         const reach = Math.max(4, Math.round(span * 1.4));
         const clusters = darkClusters(frame,
@@ -299,7 +311,8 @@ export function frameParts(frame: FitFrame, facing: number, hints: ReadingHints 
             // In profile an eye never sits in front of the snout's tip.
             .filter(c => side === 0 || (c.x - head.x) * side <= 0.5);
         if (facing === 0) {
-            eye = frontEyes(clusters, head);
+            eyes = frontEyes(clusters, head) ?? undefined;
+            eye = eyes ? middleOf(eyes) : null;
         } else if (hints.eyeDepth !== undefined && Number.isFinite(hints.eyeDepth)) {
             // The line from the head's own top: under a part behind it when there is one.
             let best: { score: number; c: Cluster } | null = null;
@@ -319,7 +332,7 @@ export function frameParts(frame: FitFrame, facing: number, hints: ReadingHints 
         }
     }
     const run = runAt(frame, eye ? eye.y : head.y - 1, eye ? eye.x : head.x);
-    return { head, crown, hx, eye, headWidth: run ? run.b - run.a + 1 : 0 };
+    return { head, crown, hx, eye, ...(eyes ? { eyes } : {}), headWidth: run ? run.b - run.a + 1 : 0 };
 }
 
 /** A part behind the head is at least this tall above the head's outline before it counts as one. */
@@ -420,15 +433,29 @@ export function readBody(framesByFacing: readonly (readonly FitFrame[])[]): Body
  * since a profile's single eye is the hardest mark to tell from a nostril or
  * a mouth corner. Across, they sit between the eyes from the front, on the
  * eye in profile when it reads on half the frames (never further forward than
- * the default seat, whose front lens ends at the snout), on the head's middle
+ * `frontmostFaceX`, the default seat unless the generator says otherwise), on the head's middle
  * from behind, and on the default seat's x (`defaultFaceX`) in a
  * three-quarter view. With no front reading at all the face keeps its default.
  */
-export function bodyFit(framesByFacing: readonly (readonly FitFrame[])[], defaultFaceX: (facing: number) => number = () => 0): FacingSeats[] {
-    return seatsOf(readBody(framesByFacing), defaultFaceX);
+export function bodyFit(
+    framesByFacing: readonly (readonly FitFrame[])[],
+    defaultFaceX: (facing: number) => number = () => 0,
+    frontmostFaceX: (facing: number) => number = defaultFaceX,
+): FacingSeats[] {
+    return seatsOf(readBody(framesByFacing), defaultFaceX, frontmostFaceX);
 }
 
-export function seatsOf(reading: BodyReading, defaultFaceX: (facing: number) => number = () => 0): FacingSeats[] {
+/**
+ * `frontmostFaceX` is how far forward of the dot a turned face seat may go
+ * (the default seat unless given): the generator gives a profile the seat
+ * that puts its one lens's front rim on the snout's tip (`eyewear-lenses.ts`),
+ * so the lens covers an eye close behind the snout without poking past it.
+ */
+export function seatsOf(
+    reading: BodyReading,
+    defaultFaceX: (facing: number) => number = () => 0,
+    frontmostFaceX: (facing: number) => number = defaultFaceX,
+): FacingSeats[] {
     const { eyeDepth } = reading;
     return reading.parts.map((all, facing): FacingSeats => {
         const list = all.filter((p): p is FrameParts => !!p);
@@ -462,7 +489,7 @@ export function seatsOf(reading: BodyReading, defaultFaceX: (facing: number) => 
         if (isBackFacing(facing)) x = hat.x;
         else if (reads) x = Math.round(median(seen.map(p => p.eye!.x - p.head.x)));
         else x = defaultFaceX(facing);
-        if (side !== 0 && !isBackFacing(facing)) x = side > 0 ? Math.min(x, defaultFaceX(facing)) : Math.max(x, defaultFaceX(facing));
+        if (side !== 0 && !isBackFacing(facing)) x = side > 0 ? Math.min(x, frontmostFaceX(facing)) : Math.max(x, frontmostFaceX(facing));
         return { hat, face: { x, y } };
     });
 }

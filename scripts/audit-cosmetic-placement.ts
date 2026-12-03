@@ -26,9 +26,14 @@
  *   pnpm run audit:cosmetics -- --sheets [dir]     # before/after contact sheets (PNG)
  *   pnpm run audit:cosmetics -- --json <file>      # every case's numbers
  *   pnpm run audit:cosmetics -- --sheets --before <checkout>
- *       # the sheets' before column drawn by an older checkout's catalogue and
- *       # placement (`git archive <rev> src/app/shared | tar -x -C <checkout>`,
- *       # inside the app so its imports resolve; tmp/ is ignored)
+ *       # the sheets' before column drawn by an older checkout's catalogue,
+ *       # placement and (when it has one) seat table (`git archive <rev>
+ *       # src/app/shared | tar -x -C <checkout>`, inside the app so its imports
+ *       # resolve; tmp/ is ignored)
+ *   pnpm run audit:cosmetics -- --only 0025,0007 --eyewear [--look <id>]
+ *       # each lens's box against the eye it covers, per body and facing
+ *       # (default piece: the sunglasses); `--only` fetches only those species
+ *   pnpm run audit:cosmetics -- --gallery <keys> [--before-row] [--look <ids>] [--look-rows] [--out <png>]
  *
  * Reads the CDN through a disk cache (`PMD_COSMETIC_AUDIT_CACHE`, default
  * `~/.cache/pmd-online-cosmetic-audit`), so a second run reads no network.
@@ -41,13 +46,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pngjs from 'pngjs';
 import { assetBase } from './assets/asset-base.ts';
-import { HAT_SINK_PX, isBackFacing, quarterEyes, readBody, seatsOf } from './cosmetic-fit-analysis.ts';
+import { HAT_SINK_PX, isBackFacing, quarterEyePair, quarterEyes, readBody, seatsOf } from './cosmetic-fit-analysis.ts';
 import type { FacingSeats, FitFrame, FrameParts, Point } from './cosmetic-fit-analysis.ts';
 import { ACCESSORIES, ACCESSORY_PALETTE } from '../src/app/shared/config/accessories.config.ts';
 import { MISSING_SPRITE_DEX_NOS } from '../src/app/shared/config/sprite-coverage.ts';
 import { PARTNER_CANDIDATES } from '../src/app/features/story/config/partner-registry.ts';
 import { accessoryFrame, DEFAULT_SLOT_SEATS, resolveAccessoryPose } from '../src/app/shared/lib/sprites/accessory-pose.ts';
-import type { AccessoryDefinition, AccessorySlot, CosmeticBodyFit, OffsetData } from '../src/app/shared/lib/sprites/accessory-pose.ts';
+import type { AccessoryDefinition, AccessoryPose, AccessorySlot, CosmeticBodyFit, OffsetData } from '../src/app/shared/lib/sprites/accessory-pose.ts';
+import { accessoryArt, lensCut } from '../src/app/shared/lib/sprites/eyewear-lenses.ts';
+import type { AccessoryArt, LensColumns } from '../src/app/shared/lib/sprites/eyewear-lenses.ts';
 import { encodeBodyFit, FIT_SLOTS } from '../src/app/shared/lib/sprites/cosmetic-fit.ts';
 import { NECK_SHARE } from '../src/app/shared/lib/sprites/body-joints.ts';
 import { PMD_DIRECTIONS } from '../src/app/shared/lib/grid/grid-util.ts';
@@ -197,6 +204,12 @@ export interface Placer {
     resolve: typeof resolveAccessoryPose;
     /** Whether this placer reads a body's measured seats. */
     fitted: boolean;
+    /**
+     * Its own seats, read from its own table (an older checkout that has
+     * one): a body's seats as that checkout placed them. Absent: the seats
+     * measured now.
+     */
+    fitOf?: (key: string) => CosmeticBodyFit | undefined;
 }
 export const CURRENT: Placer = { defs: DEFS, resolve: resolveAccessoryPose, fitted: true };
 /** Today's catalogue on a body with no seats: what an unlisted body gets. */
@@ -206,7 +219,20 @@ async function placerFrom(dir: string): Promise<Placer> {
     const at = (rel: string) => pathToFileURL(resolve(dir, rel)).href;
     const config = await import(at('src/app/shared/config/accessories.config.ts')) as { ACCESSORIES: readonly AccessoryDefinition[] };
     const pose = await import(at('src/app/shared/lib/sprites/accessory-pose.ts')) as { resolveAccessoryPose: typeof resolveAccessoryPose };
-    return { defs: new Map(config.ACCESSORIES.map(def => [def.id, def])), resolve: pose.resolveAccessoryPose, fitted: false };
+    const defs = new Map(config.ACCESSORIES.map(def => [def.id, def]));
+    // A checkout from after the placement audit carries its own seats; one from before has none.
+    const table = existsSync(resolve(dir, 'src/app/shared/config/cosmetic-fit.generated.ts'))
+        ? await Promise.all([
+            import(at('src/app/shared/config/cosmetic-fit.generated.ts')) as Promise<{ COSMETIC_FIT: Readonly<Record<string, string>> }>,
+            import(at('src/app/shared/lib/sprites/cosmetic-fit.ts')) as Promise<{ decodeBodyFit: (code: string) => CosmeticBodyFit | null }>,
+        ])
+        : null;
+    if (!table) return { defs, resolve: pose.resolveAccessoryPose, fitted: false };
+    const [{ COSMETIC_FIT }, { decodeBodyFit }] = table;
+    return {
+        defs, resolve: pose.resolveAccessoryPose, fitted: true,
+        fitOf: key => (COSMETIC_FIT[key] === undefined ? undefined : decodeBodyFit(COSMETIC_FIT[key]) ?? undefined),
+    };
 }
 let BEFORE: Placer = UNFITTED;
 
@@ -225,15 +251,15 @@ export function targets(frame: AuditFrame, parts: FrameParts | null): Record<Acc
 
 /**
  * How far a piece's pivot misses its part. A face piece is off by its height
- * against the eye line, and across only by how far the eye falls outside its
- * lenses: front-view glasses on a profile are seated with the front lens
- * at the snout, not with the bridge on the one eye that shows.
+ * against the eye line, and across only by how far the eye falls outside the
+ * drawing this facing shows (`accessoryArt`: in profile the one lens on the
+ * one eye that shows).
  */
-export function missOf(slot: AccessorySlot, at: Point, target: Point): Point {
+export function missOf(slot: AccessorySlot, at: Point & Pick<AccessoryPose, 'lenses'>, target: Point): Point {
     if (slot !== 'face') return { x: at.x - target.x, y: at.y - target.y };
-    const def = probe('face');
-    const left = at.x - def.pivot.x;
-    const right = left + def.pixels[0].length;
+    const art = accessoryArt(probe('face'), at.lenses);
+    const left = at.x - art.pivot.x;
+    const right = left + art.pixels[0].length;
     const x = target.x < left ? left - target.x : target.x > right ? right - target.x : 0;
     return { x, y: at.y - target.y };
 }
@@ -299,10 +325,27 @@ function poseAt(placer: Placer, id: string, frame: AuditFrame, offsets: Map<stri
     return def ? placer.resolve(def, accessoryFrame(frameName(frame))!, offsets.get(frame.animation), placer.fitted ? fit : undefined) : null;
 }
 
+/**
+ * How far forward of the head dot a face seat may go in a turned facing. In
+ * profile a pair of glasses draws one lens, centered on its seat
+ * (`eyewear-lenses.ts`): the seat goes on the eye, but no further forward
+ * than puts the lens's front rim on the snout's tip (the dot's own pixel,
+ * `[0, 1)` from the dot), measured on the probe's cut. Elsewhere the default
+ * seat, as before.
+ */
+export function frontmostFaceX(facing: number): number {
+    const direction = PMD_DIRECTIONS[facing];
+    const art = accessoryArt(probe('face'), lensCut('profile', direction));
+    if ((facing !== 2 && facing !== 6) || !art.near) return DEFAULT_SLOT_SEATS.face[direction].x;
+    return facing === 2
+        ? Math.floor(1 - (art.near.x + art.near.width - art.pivot.x))
+        : Math.ceil(art.pivot.x - art.near.x);
+}
+
 export function measureBody(body: BodyRef, frames: AuditFrame[], offsets: Map<string, OffsetData>): BodyResult {
     const byFacing = Array.from({ length: 8 }, (_, facing) => frames.filter(f => f.facing === facing));
     const reading = readBody(byFacing);
-    const seats = seatsOf(reading, facing => DEFAULT_SLOT_SEATS.face[PMD_DIRECTIONS[facing]].x);
+    const seats = seatsOf(reading, facing => DEFAULT_SLOT_SEATS.face[PMD_DIRECTIONS[facing]].x, frontmostFaceX);
     const fit = fitOf(seats);
     const cases: Case[] = [];
     for (let facing = 0; facing < 8; facing++) {
@@ -384,10 +427,12 @@ export function contactSheet(rows: readonly (readonly (SheetCell | null)[])[], o
             .map(def => ({ def, pose: poseAt(cell.placer, def.id, frame, cell.offsets, cell.fit) }));
         const drawPiece = ({ def, pose }: (typeof pieces)[number]) => {
             if (!pose) return;
-            def.pixels.forEach((line, py) => {
+            // The drawing this facing shows: as authored, or its lens cut.
+            const art = accessoryArt(def, pose.lenses);
+            art.pixels.forEach((line, py) => {
                 for (let px = 0; px < line.length; px++) {
                     const color = PALETTE[line[px]];
-                    if (color) dot(Math.round(pose.x - def.pivot.x + px), Math.round(pose.y - def.pivot.y + py), rgb(color));
+                    if (color) dot(Math.round(pose.x - art.pivot.x + px), Math.round(pose.y - art.pivot.y + py), rgb(color));
                 }
             });
         };
@@ -507,6 +552,117 @@ export function tableSource(results: readonly BodyResult[]): string {
 
 // ── Run ─────────────────────────────────────────────────────────────────────
 
+// ── Eyewear: each lens against the eye it covers ────────────────────────────
+
+/** A lens's box in frame pixels, `[x0, x1) × [y0, y1)`: its columns, and the rows it draws in them. */
+export interface LensRect { x0: number; x1: number; y0: number; y1: number }
+
+export function lensRect(pose: Point, art: AccessoryArt, lens: LensColumns): LensRect {
+    let top = Infinity;
+    let bottom = -Infinity;
+    art.pixels.forEach((line, row) => {
+        for (let c = lens.x; c < lens.x + lens.width; c++) {
+            if (line[c] !== '.') {
+                top = Math.min(top, row);
+                bottom = Math.max(bottom, row);
+            }
+        }
+    });
+    const x0 = pose.x - art.pivot.x + lens.x;
+    const y0 = pose.y - art.pivot.y;
+    return { x0, x1: x0 + lens.width, y0: y0 + top, y1: y0 + bottom + 1 };
+}
+
+/** How far an eye (a pixel's index; its middle is +0.5) falls outside a lens box, across and down. 0 inside. */
+export function eyeMiss(eye: Point, rect: LensRect): Point {
+    const outside = (v: number, a: number, b: number) => (v < a ? v - a : v > b ? v - b : 0);
+    return { x: outside(eye.x + 0.5, rect.x0, rect.x1), y: outside(eye.y + 0.5, rect.y0, rect.y1) };
+}
+
+/**
+ * Per body and facing, a worn eyewear piece's lenses against the eyes they
+ * cover (`--eyewear`, owner 2026-12-02): which drawing the facing shows, the
+ * near and far lens boxes and the eyes relative to the head dot, and how far
+ * each eye falls outside its lens. Medians over every Idle and Walk frame
+ * whose eyes read; "in" counts the frames with the eye inside its lens. From
+ * the front the near lens is the left one. A three-quarter view's near eye is
+ * the one on the near lens's side; a profile's one eye is the near one, and
+ * it has no far lens.
+ */
+export function eyewearReport(results: readonly BodyResult[], id: string): string {
+    const def = CURRENT.defs.get(id);
+    if (!def) return `no piece ${id}`;
+    const lines = [`## Eyewear: ${id}, lenses against the eyes (frame px from the head dot; medians)`, ''];
+    const box = (r: LensRect | null) => (r ? `x ${r.x0.toFixed(1)}..${r.x1.toFixed(1)}, y ${r.y0.toFixed(1)}..${r.y1.toFixed(1)}` : '–');
+    const pt = (p: Point | null) => (p ? `(${p.x.toFixed(1)}, ${p.y.toFixed(1)})` : '–');
+    for (const r of results) {
+        lines.push(`### ${r.body.name} (${r.body.key})`, '', '| facing | drawn | near lens | near eye | miss | in | far lens | far eye | miss | in |', '|---|---|---|---|---|---|---|---|---|---|');
+        // The same frames in the same order as `measureBody` read them, so parts[facing][i] is frame i.
+        const reading = readBody(Array.from({ length: 8 }, (_, f) => r.frames.filter(x => x.facing === f)));
+        for (let facing = 0; facing < 8; facing++) {
+            const rows: { drawn: string; near: LensRect; far: LensRect | null; nearEye: Point | null; farEye: Point | null }[] = [];
+            const byFacing = r.frames.filter(f => f.facing === facing);
+            byFacing.forEach((frame, i) => {
+                const pose = poseAt(CURRENT, id, frame, r.offsets, r.fit);
+                const dot = frame.dots?.black?.length ? {
+                    x: frame.dots.black.reduce((a, p) => a + p.x, 0) / frame.dots.black.length,
+                    y: frame.dots.black.reduce((a, p) => a + p.y, 0) / frame.dots.black.length,
+                } : null;
+                if (!pose || !dot) return;
+                const art = accessoryArt(def, pose.lenses);
+                if (!art.near) return;
+                const rel = (rect: LensRect): LensRect => ({ x0: rect.x0 - dot.x, x1: rect.x1 - dot.x, y0: rect.y0 - dot.y, y1: rect.y1 - dot.y });
+                const relEye = (p: Point | null | undefined) => (p ? { x: p.x - dot.x, y: p.y - dot.y } : null);
+                const parts = reading.parts[facing][i];
+                let nearEye: Point | null = null;
+                let farEye: Point | null = null;
+                if (facing === 0 && parts?.eyes) [nearEye, farEye] = parts.eyes;
+                else if (facing === 2 || facing === 6) nearEye = parts?.eye ?? null;
+                else if (facing === 1 || facing === 7) {
+                    const pair = quarterEyePair(frame, facing);
+                    if (pair) [nearEye, farEye] = pose.lenses?.near === 'right' ? [pair[1], pair[0]] : pair;
+                }
+                rows.push({
+                    drawn: pose.lenses ? `${pose.lenses.view}, near ${pose.lenses.near}` : 'as authored',
+                    near: rel(lensRect(pose, art, art.near)),
+                    far: art.far ? rel(lensRect(pose, art, art.far)) : null,
+                    nearEye: relEye(nearEye),
+                    farEye: relEye(farEye),
+                });
+            });
+            if (!rows.length) {
+                lines.push(`| ${FACING(facing)} | not drawn | | | | | | | | |`);
+                continue;
+            }
+            const med = (values: number[]) => median(values);
+            const medRect = (list: LensRect[]): LensRect | null => (list.length ? {
+                x0: med(list.map(x => x.x0)), x1: med(list.map(x => x.x1)), y0: med(list.map(x => x.y0)), y1: med(list.map(x => x.y1)),
+            } : null);
+            const medPt = (list: Point[]): Point | null => (list.length ? { x: med(list.map(p => p.x)), y: med(list.map(p => p.y)) } : null);
+            const near = medRect(rows.map(x => x.near));
+            const far = medRect(rows.flatMap(x => (x.far ? [x.far] : [])));
+            const side = (pick: 'near' | 'far') => {
+                const pairs = rows.flatMap(x => {
+                    const eye = pick === 'near' ? x.nearEye : x.farEye;
+                    const lens = pick === 'near' ? x.near : x.far;
+                    return eye && lens ? [{ eye, miss: eyeMiss(eye, lens) }] : [];
+                });
+                const inside = pairs.filter(p => p.miss.x === 0 && p.miss.y === 0).length;
+                return {
+                    eye: medPt(pairs.map(p => p.eye)),
+                    miss: pairs.length ? fmt(medPt(pairs.map(p => p.miss))) : '–',
+                    in: pairs.length ? `${inside}/${pairs.length}` : '–',
+                };
+            };
+            const n = side('near');
+            const f = side('far');
+            lines.push(`| ${FACING(facing)} | ${rows[0].drawn} | ${box(near)} | ${pt(n.eye)} | ${n.miss} | ${n.in} | ${box(far)} | ${pt(f.eye)} | ${f.miss} | ${f.in} |`);
+        }
+        lines.push('');
+    }
+    return lines.join('\n');
+}
+
 function argValue(flag: string): string | undefined {
     const at = process.argv.indexOf(flag);
     if (at < 0) return undefined;
@@ -518,14 +674,17 @@ async function main(): Promise<void> {
     const base = assetBase({ script: 'audit-cosmetic-placement' });
     const cacheDir = process.env['PMD_COSMETIC_AUDIT_CACHE'] || join(homedir(), '.cache/pmd-online-cosmetic-audit');
     const cache = new AssetCache(base, cacheDir);
-    const dexNos = [0, ...Array.from({ length: MAX_DEX }, (_, i) => i + 1).filter(n => !MISSING_SPRITE_DEX_NOS.has(n))];
     const only = argValue('--only');
+    // `--only` reads only those species' manifests: a handful of bodies need not fetch a thousand.
+    const onlyDex = only ? new Set(only.split(',').map(key => Number(key.split(':')[0]))) : null;
+    const dexNos = [0, ...Array.from({ length: MAX_DEX }, (_, i) => i + 1).filter(n => !MISSING_SPRITE_DEX_NOS.has(n))]
+        .filter(n => !onlyDex || onlyDex.has(n));
     const bodies: BodyRef[] = [];
     for (let i = 0; i < dexNos.length; i += CONCURRENCY) {
         const batch = await Promise.all(dexNos.slice(i, i + CONCURRENCY).map(n => bodiesOf(cache, n)));
         bodies.push(...batch.flat());
     }
-    const wanted = only ? bodies.filter(b => only.split(',').includes(b.id)) : bodies;
+    const wanted = only ? bodies.filter(b => only.split(',').includes(b.id) || only.split(',').includes(b.key)) : bodies;
     const results: BodyResult[] = [];
     for (let i = 0; i < wanted.length; i += CONCURRENCY) {
         const batch = await Promise.all(wanted.slice(i, i + CONCURRENCY).map(async body => {
@@ -535,7 +694,7 @@ async function main(): Promise<void> {
         results.push(...batch);
         if ((i / CONCURRENCY) % 10 === 0) console.error(`[audit-cosmetic-placement] ${results.length}/${wanted.length} bodies`);
     }
-    console.log(report(results));
+    console.log(process.argv.includes('--eyewear') ? eyewearReport(results, argValue('--look') || 'sunglasses') : report(results));
     const json = argValue('--json');
     if (json) writeFileSync(json, JSON.stringify(results.flatMap(r => r.cases), null, 1));
     if (process.argv.includes('--write')) {
@@ -548,12 +707,17 @@ async function main(): Promise<void> {
     if (sheets !== undefined) writeSheets(results, sheets || recordsDir('captures', 'cosmetic-placement'));
     const gallery = argValue('--gallery');
     if (gallery) {
-        // Bodies one row each, all eight facings, as fitted (`--before-row` adds the before row).
+        // Bodies one row each, all eight facings, as fitted (`--before-row` puts the before row
+        // over it), wearing `--look` (default: the top hat and the sunglasses); `--look-rows`
+        // gives each piece of the look its own row instead.
+        const look = argValue('--look')?.split(',') ?? LOOK;
+        const looks = process.argv.includes('--look-rows') ? look.map(id => [id]) : [look];
         const rows = gallery.split(',').map(key => results.find(x => x.body.key === key)).filter((r): r is BodyResult => !!r)
-            .flatMap(r => [true, ...(process.argv.includes('--before-row') ? [false] : [])].map(after => Array.from({ length: 8 }, (_, facing) => {
+            .flatMap(r => looks.flatMap(ids => [...(process.argv.includes('--before-row') ? [false] : []), true].map(after => Array.from({ length: 8 }, (_, facing) => {
                 const frame = r.frames.find(f => f.animation === 'Idle' && f.facing === facing && f.index === 0) ?? r.frames.find(f => f.facing === facing);
-                return frame ? { frame, offsets: r.offsets, fit: r.fit, placer: after ? CURRENT : BEFORE, ids: LOOK } : null;
-            })));
+                const placer = after ? CURRENT : BEFORE;
+                return frame ? { frame, offsets: r.offsets, fit: placer.fitOf?.(r.body.key) ?? r.fit, placer, ids } : null;
+            }))));
         writeFileSync(argValue('--out') || '/tmp/gallery.png', contactSheet(rows, { scale: 3, cell: 44 }));
     }
     const inspect = argValue('--inspect');
@@ -564,7 +728,8 @@ async function main(): Promise<void> {
             const ids = (argValue('--look') || LOOK.join(',')).split(',');
             const row = (after: boolean, from: number) => [0, 1, 2, 3].map(i => {
                 const frame = r.frames.find(f => f.animation === 'Idle' && f.facing === from + i && f.index === 0);
-                return frame ? { frame, offsets: r.offsets, fit: r.fit, placer: after ? CURRENT : BEFORE, ids } : null;
+                const placer = after ? CURRENT : BEFORE;
+                return frame ? { frame, offsets: r.offsets, fit: placer.fitOf?.(r.body.key) ?? r.fit, placer, ids } : null;
             });
             writeFileSync(argValue('--out') || `/tmp/inspect-${inspect.replace(/[:/]/g, '_')}.png`,
                 contactSheet([row(false, 0), row(true, 0), row(false, 4), row(true, 4)], { scale: 5, cell: 44 }));
@@ -580,7 +745,8 @@ function writeSheets(results: readonly BodyResult[], dir: string): void {
     const cell = (r: BodyResult, facing: number, after: boolean, ids: readonly string[] = LOOK): SheetCell | null => {
         const frame = r.frames.find(f => f.animation === 'Idle' && f.facing === facing && f.index === 0)
             ?? r.frames.find(f => f.facing === facing);
-        return frame ? { frame, offsets: r.offsets, fit: r.fit, placer: after ? CURRENT : BEFORE, ids } : null;
+        const placer = after ? CURRENT : BEFORE;
+        return frame ? { frame, offsets: r.offsets, fit: placer.fitOf?.(r.body.key) ?? r.fit, placer, ids } : null;
     };
     // The twenty worst: each case's body in its facing, before | after, with the piece of that slot.
     const seen = new Set<string>();
