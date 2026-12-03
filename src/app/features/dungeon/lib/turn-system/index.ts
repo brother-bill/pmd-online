@@ -99,12 +99,15 @@ export {
 } from './ally-tactics';
 export type { AllyTactic, AllyTacticRules } from './ally-tactics';
 export {
+    captureBoard,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     repointPartyCarry,
+    statsAfterRebuild,
     switchDungeonLeader,
 } from './leader-switch';
 export type {
+    BoardCarry,
     LeaderSwitchHost,
     LeaderSwitchRefusal,
     LeaderSwitchRequest,
