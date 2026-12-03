@@ -181,8 +181,8 @@ async function setup(
     await chat.busReady;
     const { EventBus, AppEvents } = await import('../../../shared/events');
 
-    const bubbles: { speakerId: string; text: string }[] = [];
-    const onBubble = (payload: { speakerId: string; text: string }) => void bubbles.push(payload);
+    const bubbles: { speakerId: string; text: string; emoteId?: string; announce?: string }[] = [];
+    const onBubble = (payload: (typeof bubbles)[number]) => void bubbles.push(payload);
     EventBus.on(AppEvents.CHAT_BUBBLE, onBubble);
 
     // Unlocks are loaded asynchronously from the profile; Quick Chat needs
@@ -213,6 +213,88 @@ async function setup(
 }
 
 afterEach(() => TestBed.resetTestingModule());
+
+/**
+ * An emote is not a chat line (owner 2026-12-03: "emotes from the emote
+ * wheel don't need to show up in chat"). Every kind shows on the speaker's
+ * body (an animation, a portrait, a glyph with its particle), so none of
+ * them is logged: the service only asks the scene to perform it, with the
+ * words the old log line said for the scene to announce.
+ */
+describe('ChatService — emotes are performed, not logged', () => {
+    it('our own emote: no log line, no unread, one bubble to perform and announce', async () => {
+        const ui = await setup();
+        try {
+            // Our name, as a line of ours carries it.
+            expect(ui.chat.sendTeamTalk('hi')).toBe(true);
+            const selfName = ui.chat.entries()[0].name;
+            ui.chat.resetSession(); // the throttle, not the rule under test
+            ui.bubbles.length = 0;
+
+            expect(ui.chat.sendEmote('anim.pose')).toBe(true);
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.chat.unread()).toBe(0);
+            expect(ui.bubbles).toHaveLength(1);
+            const [bubble] = ui.bubbles;
+            expect(bubble).toMatchObject({ speakerId: 'self', emoteId: 'anim.pose' });
+            expect(bubble.text, "the emote's name").not.toBe('');
+            expect(bubble.announce, 'the old log line, word for word').toBe(`${selfName}: ${bubble.text}`);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it("a party-mate's emote: performed once through both rooms, never logged", async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Rascal', badge: '⚪', wid: 'w-mate' }]);
+            TestBed.tick();
+
+            const nap = { k: 'e', p: 'anim.nap', t: '', ts: 1000, seq: 4 };
+            ui.session.onChat?.(nap, 'p-mate');
+            ui.session.onChat?.(nap, 'w-mate', 'world');
+
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.chat.unread()).toBe(0);
+            expect(ui.bubbles).toHaveLength(1);
+            expect(ui.bubbles[0]).toMatchObject({ speakerId: 'p-mate', emoteId: 'anim.nap' });
+            expect(ui.bubbles[0].announce).toBe(`Team Rascal: ${ui.bubbles[0].text}`);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a muted sender\'s emote is not performed or announced at all', async () => {
+        const ui = await setup();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Rascal', badge: '⚪' }]);
+            TestBed.tick();
+            ui.chat.toggleMute('Team Rascal');
+
+            ui.session.onChat?.({ k: 'e', p: 'portrait.happy', t: '', ts: 1000, seq: 0 }, 'p-mate');
+            expect(ui.bubbles).toEqual([]);
+            expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('Quick Chat is not an emote: still a line, still unread', async () => {
+        const ui = await setup();
+        try {
+            expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(true);
+            expect(ui.chat.entries().map(e => e.kind)).toEqual(['q']);
+            expect(ui.chat.unread()).toBe(1);
+            expect(ui.bubbles[0].emoteId).toBeUndefined();
+            expect(ui.bubbles[0].announce).toBeUndefined();
+        } finally {
+            ui.release();
+        }
+    });
+});
 
 describe('ChatService — Team Talk with nobody else there (doc 23 §7)', () => {
     it('sends: log line in, bubble over self, nothing on the wire', async () => {
@@ -486,13 +568,15 @@ describe('ChatService — two rooms', () => {
             ui.session.onChat?.(quick(0), 'w-a', 'world');
             ui.session.onChat?.({ k: 'e', p: 'emoji.happy', t: '', ts: 1001, seq: 0 }, 'w-b', 'world');
 
+            // The emote is no log line (owner 2026-12-03); its announcement
+            // carries the pseudonym instead.
             expect(ui.chat.entries().map(e => [e.peerId, e.name, e.kind])).toEqual([
                 ['w-a', 'Brave Lotad', 'q'],
-                ['w-b', 'Calm Wooper', 'e'],
             ]);
             // The bubble is keyed on the world id — which is what the
             // stranger's ghost is drawn under.
             expect(ui.bubbles.map(b => b.speakerId)).toEqual(['w-a', 'w-b']);
+            expect(ui.bubbles[1].announce).toBe(`Calm Wooper: ${ui.bubbles[1].text}`);
         } finally {
             ui.release();
         }
@@ -859,7 +943,8 @@ describe('ChatService — reporting a world line', () => {
             ui.session.onChat?.(quick(1), 'w-stranger', 'world');
             ui.session.onChat?.({ k: 'e', p: 'emoji.happy', t: '', ts: 1002, seq: 2 }, 'w-stranger', 'world');
             ui.session.onChat?.(talk('party only', 3), 'p-mate', 'party');
-            expect(ui.chat.entries()).toHaveLength(4);
+            // Three lines: the emote is performed, not logged.
+            expect(ui.chat.entries()).toHaveLength(3);
             for (const entry of ui.chat.entries()) {
                 expect(ui.chat.canReport(entry), entry.text).toBe(false);
                 expect(ui.chat.reportLine(entry), entry.text).toBe(false);
@@ -1050,7 +1135,7 @@ describe('ChatService — the Charter gate', () => {
             ui.gates.set('chat', true);
             expect(emotes.enabled()).toBe(true);
             expect(emotes.play('emoji.happy')).toBe(true);
-            expect(ui.chat.entries()).toHaveLength(1);
+            expect(ui.bubbles.map(b => b.emoteId)).toEqual(['emoji.happy']);
         } finally {
             ui.release();
         }

@@ -1055,6 +1055,14 @@ export class PartySessionService {
      * `onPartyInvite`: `ZosmaCafeService`, which reads the transitions.
      */
     onWorldCafe?: (cafe: WorldCafeServerFrame | null) => void;
+    /**
+     * The relay restarts in `ms` (its restart notice, `WorldRoom.onNotice`),
+     * heard only while we stand in town: in a public room, not away in a
+     * dungeon or at home, where the world draws nothing and nothing is said.
+     * `world` is the world's name ("Zosma"). One listener:
+     * `WorldRestartNoticeService`, which says it on screen.
+     */
+    onWorldRestartNotice?: (notice: { ms: number; world: string | null }) => void;
 
     /**
      * A world peer sent us their party's code (§7a.2). The payload is parsed;
@@ -2359,6 +2367,13 @@ export class PartySessionService {
         room.onCafe = cafe => {
             if (isCurrentWorld()) this.setWorldCafe(cafe);
         };
+        room.onNotice = notice => {
+            if (!isCurrentWorld()) return;
+            this.eventLog.system('world', 'notice', { detail: `${notice.kind} ${notice.ms}` });
+            if (notice.kind === 'restart' && this.inTownRoom()) {
+                this.onWorldRestartNotice?.({ ms: notice.ms, world: room.world?.name ?? null });
+            }
+        };
         room.onStatus = status => {
             if (isCurrentWorld()) this.worldStatusChanged(room, status);
         };
@@ -2585,7 +2600,7 @@ export class PartySessionService {
         this.worldEpoch += 1;
         this.eventLog.system('world', 'leave');
         room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
-        room.onCafe = null;
+        room.onCafe = room.onNotice = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();
@@ -2628,6 +2643,11 @@ export class PartySessionService {
         this.localStatus = { ...this.localStatus, wid };
         this.localPresenceRevision.update(value => value + 1);
         this.sendPresenceAction?.(this.localStatus);
+    }
+
+    /** Standing in one of the world's public rooms (town), not away in a dungeon nor at home. */
+    private inTownRoom(): boolean {
+        return this.worldAwayPin === null && worldRoomKeyFor(this.localStatus.location) !== null;
     }
 
     /**

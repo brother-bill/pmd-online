@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { inject, isDevMode } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -458,6 +459,8 @@ export class ClubScene extends BaseScene {
     /** Mute & hide (doc 50 §10.3): a muted stranger is not drawn on the floor. */
     private readonly chat = inject(ChatService);
     private readonly hubMenu = inject(HubMenuService);
+    /** Says an emote performed on this floor to a screen reader (`mountSceneChat`'s `announce`). */
+    private readonly announcer = inject(LiveAnnouncer);
     private readonly run = inject(DungeonRunService);
     private readonly raidSchedule = inject(RaidScheduleService);
 
@@ -628,6 +631,7 @@ export class ClubScene extends BaseScene {
             textSizeWorldPx: 8 * CLUB_WALK.scale,
             maxWidthPx: 110 * CLUB_WALK.scale,
             reducedMotion: prefersReducedMotion(),
+            announce: text => void this.announcer.announce(text, 'polite'),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
             isActive: () => this.scene.isActive(),
         });

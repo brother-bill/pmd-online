@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import type { ElementRef } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import type { TypeName } from '@pkmn/data';
@@ -9,10 +10,12 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { TYPE_LABEL_KEYS } from '../../../../../shared/config/type-labels.config';
-import { getPMDSpecies, rollGender, speciesGenders } from '../../../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
 import { QUIZ_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
+import { starterGender } from '../../../scenes/personality-quiz/starter-gender';
+import type { StarterGender } from '../../../scenes/personality-quiz/starter-gender';
 
 export interface StarterChoiceData {
     /** The nature as the player reads it (`natures.<Nature>`). */
@@ -21,14 +24,12 @@ export interface StarterChoiceData {
     readonly pair: readonly [string, string];
 }
 
-/** A gender the confirm step can offer: the save's own spelling. */
-export type StarterGender = 'M' | 'F';
+export type { StarterGender };
 
 /**
  * What the player chose. The dialog has no cancel, so it always closes with
  * a species: one of the pair, or any of the full list. `gender` is the one
- * shown on the confirm step (the player's pick where the species has both,
- * the species' own where it has one) and is absent for a genderless species.
+ * its card or tile showed (`starterGender`), absent for a genderless species.
  */
 export interface StarterChoiceResult {
     readonly species: string;
@@ -39,6 +40,8 @@ interface StarterCard {
     readonly species: string;
     readonly types: string;
     readonly portraitUrl: string | null;
+    /** What the card's icon shows, and what Yes saves; absent for a genderless species. */
+    readonly gender?: StarterGender;
     /** One of the nature's pair: the full list marks it "Suggested for you". */
     readonly suggested: boolean;
 }
@@ -69,13 +72,16 @@ interface StarterCard {
  * story and the dialog has no cancel, so one mis-tap is never the decision;
  * Choose again hands the focus back to the card.
  *
- * ## Gender, on the confirm step only
+ * ## Gender comes from the nature, never a choice
  *
- * The quiz asks no gender question. A species that can be either shows Male
- * and Female on the confirm step, the gender rolled from the species' ratio
- * (`rollGender`) already pressed, so a player who does not care changes
- * nothing; one with a single gender (or none) shows no choice at all. What
- * the step shows is what `completeQuiz` registers.
+ * The quiz asks no gender question and the confirm step offers none (owner
+ * 2026-12-02: "the gender assigned to the pokemon is based on their nature
+ * too … could have the gender icon by the starter"). Every card and tile
+ * shows its gender as an icon with the word beside it for a screen reader
+ * (`starterGender`: the pair's first is male, its second female, any other
+ * starter its leaning in the table or one roll). Each species' gender is
+ * decided once per dialog, so Choose again and Back show the same one, and
+ * what the card showed is what `completeQuiz` registers.
  */
 @Component({
     selector: 'app-starter-choice-dialog',
@@ -90,6 +96,7 @@ interface StarterCard {
         GridRow,
         GridCell,
         GridCellWidget,
+        NgTemplateOutlet,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -115,6 +122,7 @@ interface StarterCard {
                             variant="card"
                             class="card"
                             [attr.data-species]="card.species"
+                            [attr.data-gender]="card.gender ?? null"
                             [attr.aria-pressed]="selected() === card.species"
                             [attr.cdkFocusInitial]="i === 0 ? '' : null"
                             (click)="choose(card.species)">
@@ -124,7 +132,7 @@ interface StarterCard {
                                 <span class="portrait placeholder" aria-hidden="true">?</span>
                             }
                             <span class="words">
-                                <span class="name">{{ card.species }}</span>
+                                <span class="name">{{ card.species }}@if (card.gender; as g) {<ng-container *ngTemplateOutlet="genderMark; context: { $implicit: g }" />}</span>
                                 <span class="types">{{ t('personality_quiz.choice.types', { types: card.types }) }}</span>
                             </span>
                         </button>
@@ -154,6 +162,7 @@ interface StarterCard {
                             class="tile"
                             ngGridCellWidget
                             [attr.data-species]="slot.item.species"
+                            [attr.data-gender]="slot.item.gender ?? null"
                             [attr.aria-pressed]="selected() === slot.item.species"
                             (pointerenter)="grid.hover($event, slot.index)"
                             (focus)="grid.pointTo(slot.index)"
@@ -164,7 +173,7 @@ interface StarterCard {
                             <span class="tile-portrait placeholder" aria-hidden="true">?</span>
                             }
                             <span class="words">
-                                <span class="tile-name">{{ slot.item.species }}</span>
+                                <span class="tile-name"><span class="tile-name-text">{{ slot.item.species }}</span>@if (slot.item.gender; as g) {<ng-container *ngTemplateOutlet="genderMark; context: { $implicit: g }" />}</span>
                                 <span class="tile-types">{{ slot.item.types }}</span>
                                 @if (slot.item.suggested) {
                                 <span class="suggested">{{ t('personality_quiz.choice.suggested') }}</span>
@@ -184,28 +193,10 @@ interface StarterCard {
                  it holds the hint and the way to the other view. -->
             <div pmdDialogFooter class="confirm" aria-live="polite">
                 @if (selected(); as name) {
-                    <p class="question">{{ t('personality_quiz.choice.confirm', { name }) }}</p>
-                    <!-- One row: the frame caps its footer at 30dvh, and a
-                         gender row of its own pushed Choose again out of the
-                         pane at 1280x720 (e2e, 2026-12-02). The toggle comes
-                         first in the walk, so Up or Shift+Tab from Yes reaches it. -->
+                    <!-- The gender again beside the question, so the live
+                         region says it with the name: what Yes saves. -->
+                    <p class="question">{{ t('personality_quiz.choice.confirm', { name }) }}@if (genderOf(name); as g) {<ng-container *ngTemplateOutlet="genderMark; context: { $implicit: g }" />}</p>
                     <div class="answers">
-                    @if (genderOptions().length > 1) {
-                    <div class="genders" role="group" [attr.aria-label]="t('personality_quiz.choice.gender')">
-                        @for (option of genderOptions(); track option) {
-                        <button
-                            type="button"
-                            libGameBtn
-                            variant="secondary"
-                            class="gender"
-                            [attr.data-gender]="option"
-                            [attr.aria-pressed]="gender() === option"
-                            (click)="gender.set(option)">
-                            {{ t(option === 'M' ? 'personality_quiz.choice.male' : 'personality_quiz.choice.female') }}
-                        </button>
-                        }
-                    </div>
-                    }
                         <button #yes type="button" libGameBtn class="yes" (click)="confirm()">
                             {{ t('personality_quiz.choice.yes') }}
                         </button>
@@ -227,6 +218,13 @@ interface StarterCard {
                 }
             </div>
         </app-pmd-dialog-frame>
+        <!-- The gender as an icon, never color alone, and as a word a
+             screen reader reads in the button's name. -->
+        <ng-template #genderMark let-g>
+            <span class="gender-icon" aria-hidden="true">{{ g === 'M' ? '♂' : '♀' }}</span><span class="sr-only">{{
+                t(g === 'M' ? 'personality_quiz.choice.male' : 'personality_quiz.choice.female')
+            }}</span>
+        </ng-template>
     `,
     styles: [
         `
@@ -346,7 +344,7 @@ interface StarterCard {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                padding: 4px 6px;
+                padding: 5px 6px;
                 text-align: start;
             }
 
@@ -362,7 +360,7 @@ interface StarterCard {
                 gap: 2px;
             }
 
-            .tile-name,
+            .tile-name-text,
             .tile-types,
             .suggested {
                 max-width: 100%;
@@ -371,9 +369,19 @@ interface StarterCard {
                 white-space: nowrap;
             }
 
+            /* The name gives way to the glyph: a long name ellipsizes, the
+               gender never does. */
             .tile-name {
+                display: flex;
+                align-items: baseline;
+                min-width: 0;
+                max-width: 100%;
                 font-size: 0.875rem;
                 line-height: 1.2;
+            }
+
+            .tile-name .gender-icon {
+                flex: 0 0 auto;
             }
 
             .tile-types {
@@ -421,10 +429,11 @@ interface StarterCard {
                 justify-content: center;
             }
 
-            .genders {
-                display: flex;
-                gap: 4px;
-                margin-inline-end: 8px;
+            /* The gender glyph after the name: the same face and line box
+               as the name, a thin space before it. */
+            .gender-icon {
+                margin-inline-start: 0.25em;
+                line-height: 1.2;
             }
 
             .answers button {
@@ -451,35 +460,27 @@ export class StarterChoiceDialogComponent {
     /** The nature's two cards, or every starter (after "Neither, let me choose"). */
     protected readonly view = signal<'pair' | 'grid'>('pair');
     protected readonly selected = signal<string | null>(null);
-    protected readonly gender = signal<StarterGender | null>(null);
     private readonly portraitUrls = signal<ReadonlyMap<string, string>>(new Map());
-    /** One roll per species per sitting, so Choose again shows the same preselection. */
-    private readonly rolled = new Map<string, StarterGender | null>();
+    /** Each species' gender, decided once per dialog: a roll is never shown twice differently. */
+    private readonly genders = new Map<string, StarterGender | undefined>();
 
     protected readonly pairCards = computed((): StarterCard[] => this.cardsFor(this.data.pair, this.portraitUrls()));
     protected readonly allCards = computed((): StarterCard[] => this.cardsFor(QUIZ_STARTER_SPECIES, this.portraitUrls()));
-
-    /** Male and Female where the chosen species can be either; nothing otherwise. */
-    protected readonly genderOptions = computed((): readonly StarterGender[] => {
-        const species = this.selected();
-        return species ? speciesGenders(species) : [];
-    });
 
     constructor() {
         void this.loadPortraits(this.data.pair).then(() => this.loadPortraits(QUIZ_STARTER_SPECIES));
     }
 
-    /** Choose a card and ask "Start as …?", its gender preselected, focus on Yes once it has rendered. */
+    /** Choose a card and ask "Start as …?", focus on Yes once it has rendered. */
     protected choose(species: string): void {
         this.selected.set(species);
-        this.gender.set(this.rolledGender(species));
         afterNextRender(() => this.yesButton()?.nativeElement.focus(), { injector: this.injector });
     }
 
     protected confirm(): void {
         const species = this.selected();
         if (!species) return;
-        const gender = this.gender();
+        const gender = this.genderOf(species);
         this.dialogRef.close(gender ? { species, gender } : { species });
     }
 
@@ -487,7 +488,6 @@ export class StarterChoiceDialogComponent {
     protected chooseAgain(): void {
         const was = this.selected();
         this.selected.set(null);
-        this.gender.set(null);
         if (this.view() === 'grid') {
             // The grid's cursor is still on the card that was chosen.
             this.grid()?.focusCursor();
@@ -519,9 +519,10 @@ export class StarterChoiceDialogComponent {
         return typeof value === 'string' ? value : key;
     }
 
-    private rolledGender(species: string): StarterGender | null {
-        if (!this.rolled.has(species)) this.rolled.set(species, rollGender(species) ?? null);
-        return this.rolled.get(species) ?? null;
+    /** The gender the quiz gives `species` (`starterGender`), decided on first ask and kept. */
+    protected genderOf(species: string): StarterGender | undefined {
+        if (!this.genders.has(species)) this.genders.set(species, starterGender(species, this.data.pair));
+        return this.genders.get(species);
     }
 
     private cardsFor(species: readonly string[], urls: ReadonlyMap<string, string>): StarterCard[] {
@@ -529,6 +530,7 @@ export class StarterChoiceDialogComponent {
             species: name,
             types: this.typesOf(name),
             portraitUrl: urls.get(name) ?? null,
+            gender: this.genderOf(name),
             suggested: this.data.pair.includes(name),
         }));
     }

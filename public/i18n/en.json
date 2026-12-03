@@ -76,6 +76,28 @@
             "ok": "OK"
         }
     },
+    "server_notice": {
+        "soon": {
+            "restart": {
+                "one": "Server restart in about 1 minute. Your save syncs again right after.",
+                "other": "Server restart in about {{minutes}} minutes. Your save syncs again right after."
+            },
+            "update": {
+                "one": "Server update in about 1 minute. Your save syncs again right after.",
+                "other": "Server update in about {{minutes}} minutes. Your save syncs again right after."
+            },
+            "maintenance": {
+                "one": "Server maintenance in about 1 minute. Your save syncs again right after.",
+                "other": "Server maintenance in about {{minutes}} minutes. Your save syncs again right after."
+            }
+        },
+        "now": {
+            "restart": "Server restarting now. Your save syncs again right after.",
+            "update": "Server updating now. Your save syncs again right after.",
+            "maintenance": "Server maintenance under way. Your save syncs again right after."
+        },
+        "dismiss": "Hide this notice"
+    },
     "boot_notice": {
         "slow": "Still loading: your connection to our servers is slow",
         "progress": "{{step}} {{percent}}%",
@@ -1503,7 +1525,6 @@
             "grid_candidates": "Every Pokémon you can start as",
             "suggested": "Suggested for you",
             "grid_back": "Back",
-            "gender": "Male or female?",
             "male": "Male",
             "female": "Female"
         }
@@ -7038,9 +7059,9 @@
                 "where": "B{{floor}}F ({{x}},{{y}}) · {{tiles}} tiles"
             },
             "status": {
-                "open": "Co-op Status",
-                "aria": "Co-op party status",
-                "title": "Co-op Party",
+                "open": "Reports & Connection",
+                "aria": "Reports and connection",
+                "title": "Reports & Connection",
                 "code": "Party code {{code}}",
                 "solo": "You are not in a co-op party. Create or join one from Play Together to see your teammates here.",
                 "count": "Players connected: {{count}}",
@@ -7908,6 +7929,10 @@
             "femaleAria": "female",
             "moves": "Moves: {{moves}}",
             "holding": "Holding: {{item}}",
+            "money": {
+                "amount": "{{amount}} Poké",
+                "added": "{{amount}} Poké added to your money."
+            },
             "note": "A note came with it: “{{message}}”",
             "declinedChip": "Declined",
             "accept": "Accept",
@@ -7956,7 +7981,9 @@
                 "replyNotRequested": "This gift didn't ask for a reply.",
                 "alreadyReplied": "You've already replied to this gift. Thank you!",
                 "replyRateLimited": "That's a lot of replies in a short time. Wait a little while, then try again.",
-                "replyInvalid": "Write a reply of up to {{max}} characters, in plain text with no HTML tags."
+                "replyInvalid": "Write a reply of up to {{max}} characters, in plain text with no HTML tags.",
+                "updateRequired": "Update the game to accept this gift. It will keep in the mailbox.",
+                "acceptedElsewhere": "This gift was already accepted in another save or on another device, and its Poké went there."
             }
         },
         "storage": {
@@ -10574,7 +10601,8 @@
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
                 "home3dCampTurn": "When the yard is drawn on the 3D camp, the camera turns there as it does on the camp: with the camp camera's turns, set below, or the camera buttons at the top left.",
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
-                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, or you press any key or button."
+                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, or you press any key or button.",
+                "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands."
             }
         },
         "partner_select": {
@@ -10616,7 +10644,7 @@
             "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
-            "online": "Multiplayer",
+            "online": "Reports & Connection",
             "wiki": "Wiki",
             "back": "Back",
             "close": "Close",
@@ -10631,6 +10659,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "restart_notice": {
+                "line": {
+                    "one": "{{world}} restarts in 1 second; you will be reconnected.",
+                    "other": "{{world}} restarts in {{count}} seconds; you will be reconnected."
+                },
+                "dismiss": "OK"
+            },
             "row": {
                 "aria": "Zosma, the public world",
                 "gloss": "(the shared town where players meet)",
@@ -17520,6 +17555,12 @@
                 "dropped-halt": "{{action}} was canceled."
             },
             "rested": "Well rested! Your Belly can hold {{bonus}} more this expedition.",
+            "rest": {
+                "full": "{{name}} feels rested.",
+                "foe": "An enemy appeared! {{name}} stops resting.",
+                "hurt": "{{name}} was hurt and stops resting.",
+                "status": "{{name}} stops resting."
+            },
             "unstuck": {
                 "released": "Unstuck: your controls are free again.",
                 "nothing": "Unstuck: nothing was stuck. It’s your move.",

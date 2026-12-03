@@ -11,10 +11,24 @@ wearing the top hat and the sunglasses, at 2× (one art pixel is two).
   facings (down first, clockwise), before on the left of the bar and after on
   the right. `starters.txt` names the rows.
 
+- `eyewear-six.png` (2026-12-03, the lens cuts): Pikachu, Squirtle, Riolu,
+  Phanpy, Eevee and Charmander, two rows each, all eight facings (down
+  first, clockwise), wearing only the sunglasses at 3×: the row before the
+  lens cuts (the #2148 checkout, its own seats), then after.
+- `eyewear-others.png`: every other eyewear piece on Pikachu, one row each,
+  after: round, star, heart, goggles, 3D, nerd, masquerade, ski goggles,
+  snorkel, X-Ray Specs, Insomniscope, then the monocle and the eyepatch.
+
 Regenerate (the before column drawn by an older checkout):
 
     git archive <rev> src/app/shared | tar -x -C tmp/legacy
     pnpm run audit:cosmetics -- --sheets docs/art/cosmetic-placement --before tmp/legacy
+    pnpm run audit:cosmetics -- --only 0025,0007,0447,0231,0133,0004 --before tmp/legacy \
+        --gallery 0025,0007,0447,0231,0133,0004 --before-row --look sunglasses \
+        --out docs/art/cosmetic-placement/eyewear-six.png
+    pnpm run audit:cosmetics -- --only 0025 --gallery 0025 --look-rows \
+        --look round-glasses,star-glasses,heart-glasses,goggles,3d-glasses,nerd-glasses,masquerade,ski-goggles,snorkel,xray-specs-look,insomniscope-look,monocle,eyepatch \
+        --out docs/art/cosmetic-placement/eyewear-others.png
 
 These are stills for one review, kept here so the pull request can show them.
 They belong in the records with the other captures once it is merged.

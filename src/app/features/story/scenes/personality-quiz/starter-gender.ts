@@ -1,0 +1,68 @@
+import { rollGender, speciesGenders } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { QUIZ_STARTERS } from './quiz-sitting';
+
+/**
+ * A starter's gender comes from the nature (owner 2026-12-02: "can we make it
+ * so that the gender assigned to the pokemon is based on their nature too? I
+ * got bold for example, which should be male for turtwig, and female for
+ * squirtle"). `nature_to_pokemon` is Explorers of Sky's table, male column
+ * first, so the player never chooses a gender:
+ *
+ * - The nature's own pair: the first is male, the second female.
+ * - Any other starter (after "Neither, let me choose") takes the column it
+ *   sits in most often across the table. On a tie, which is most of the
+ *   nineteen, it is rolled once from the species' ratio (`rollGender`), the
+ *   way every other recruit's is, and that roll is what the dialog shows.
+ * - A species with one gender, or none, always has exactly that, whatever
+ *   the column says (none of today's nineteen, but the rule never offers a
+ *   gender the species cannot have).
+ *
+ * The dialog shows the result as an icon on every card and tile before the
+ * player confirms, and the saved roster entry carries exactly that.
+ */
+
+/** A starter's gender: the save's own spelling. */
+export type StarterGender = 'M' | 'F';
+
+/** The table's columns, in order: male first, female second. */
+export const QUIZ_COLUMN_GENDERS: readonly [StarterGender, StarterGender] = ['M', 'F'];
+
+/** How many rows put `species` in each column. */
+export function columnCounts(species: string): Readonly<Record<StarterGender, number>> {
+    const counts: Record<StarterGender, number> = { M: 0, F: 0 };
+    for (const pair of Object.values(QUIZ_STARTERS)) {
+        pair.forEach((name, column) => {
+            if (name === species) counts[QUIZ_COLUMN_GENDERS[column]]++;
+        });
+    }
+    return counts;
+}
+
+/** The column `species` sits in most often, or null on a tie (a species the table never names included). */
+export function tableLeaning(species: string): StarterGender | null {
+    const { M, F } = columnCounts(species);
+    if (M === F) return null;
+    return M > F ? 'M' : 'F';
+}
+
+/**
+ * The gender the quiz gives `species` when the verdict's pair is `pair`.
+ * `roll` is asked only when the rule leaves it open (a tie for a species
+ * that can be either): the dialog's one roll, or the gender a result already
+ * carries; a roll that answers nothing is `rollGender`'s. The result is
+ * undefined only for a genderless species.
+ */
+export function starterGender(
+    species: string,
+    pair: readonly [string, string] | null,
+    roll: () => StarterGender | undefined = () => rollGender(species),
+): StarterGender | undefined {
+    const options = speciesGenders(species);
+    if (options.length === 0) return undefined;
+    if (options.length === 1) return options[0];
+    const column = pair ? pair.indexOf(species) : -1;
+    if (column >= 0) return QUIZ_COLUMN_GENDERS[column];
+    const wanted = tableLeaning(species) ?? roll() ?? rollGender(species);
+    return wanted && options.includes(wanted) ? wanted : options[0];
+}
+

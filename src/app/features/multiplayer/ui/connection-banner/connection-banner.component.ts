@@ -16,6 +16,7 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
 import { CONNECTION_STATUS_PAD_BUTTON } from '../../../../shared/config/connection.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ConnectionStatusDialogComponent } from '../../../../shared/components/dialog/connection-status-dialog/connection-status-dialog.component';
+import { ServerNoticeService } from '../../services/server-notice.service';
 
 const PAD_ACTION = 'pmdConnectionStatus';
 
@@ -59,6 +60,13 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
  *   and the diamond; upright, the bottom of the band under the canvas, above
  *   the stick and the face buttons. With no deck on screen (the title) the
  *   insets are unset and it falls back to the top center.
+ * - Beside the planned restart notice (`ServerNoticeBannerComponent`), which
+ *   takes the same place: this one moves clear of it by the height it
+ *   publishes (`--pmd-server-notice-offset`), and once the restart has
+ *   begun the red "can't reach our servers" is not shown at all. The
+ *   servers are down because the notice said they would be, and its line
+ *   already says so. Offline and slow still show: those are not the
+ *   restart's to explain.
  * - Stacking: `--pmd-z-connection`, over every scene and full view, under
  *   the dev tools and CDK's dialogs. The lib's own default is over
  *   everything, which put the notice over a modal's buttons (the parked
@@ -72,16 +80,17 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
     host: {
         '[class.touch]': 'touch.isTouchDevice()',
         '[class.portrait]': 'touch.isPortraitTouch()',
+        '[style.--pmd-server-notice-offset]': 'serverNoticeOffset()',
     },
     // data-nosnippet: a render that catches the banner ("can't reach our
     // servers") never quotes it as the site's search snippet. Google honors
     // the attribute on a div, not on a custom element, hence the wrapper,
     // which display: contents keeps out of the layout.
-    template: `<div class="nosnippet" data-nosnippet><lib-connection-health-banner
+    template: `@if (!yieldsToServerNotice()) {<div class="nosnippet" data-nosnippet><lib-connection-health-banner
         look="game"
         dismissible
         dismissLabel="connection_health.dismiss"
-        [statusHint]="hint()" /></div>`,
+        [statusHint]="hint()" /></div>}`,
     styles: [
         `
             .nosnippet {
@@ -100,21 +109,25 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
                 --lib-game-notice-accent-warn: var(--pmd-warn);
 
                 --lib-connection-health-banner-z: var(--pmd-z-connection);
-                --lib-connection-health-banner-top: max(env(safe-area-inset-top, 0px), 3.3em);
+                --lib-connection-health-banner-top: calc(max(env(safe-area-inset-top, 0px), 3.3em) + var(--pmd-server-notice-offset, 0px));
                 --lib-connection-health-banner-left: 0.5em;
                 --lib-connection-health-banner-right: 0.5em;
                 --lib-connection-health-banner-max-width: 30em;
             }
 
             :host(.touch) {
-                --lib-connection-health-banner-top: max(env(safe-area-inset-top, 0px), var(--pmd-story-inset-top, 3.3em));
+                --lib-connection-health-banner-top: calc(
+                    max(env(safe-area-inset-top, 0px), var(--pmd-story-inset-top, 3.3em)) + var(--pmd-server-notice-offset, 0px)
+                );
                 --lib-connection-health-banner-left: max(0.5em, var(--pmd-story-inset-left, 0px));
                 --lib-connection-health-banner-right: max(0.5em, var(--pmd-story-inset-right, 0px));
             }
 
             :host(.touch.portrait) {
                 --lib-connection-health-banner-top: auto;
-                --lib-connection-health-banner-bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--pmd-story-inset-bottom, 0px)));
+                --lib-connection-health-banner-bottom: calc(
+                    8px + max(env(safe-area-inset-bottom, 0px), var(--pmd-story-inset-bottom, 0px)) + var(--pmd-server-notice-offset, 0px)
+                );
             }
         `,
     ],
@@ -128,9 +141,19 @@ export class ConnectionBannerComponent {
     private readonly availability = inject(ApiAvailabilityService);
     private readonly health = inject(ConnectionHealthService);
     protected readonly touch = inject(TouchDeviceService);
+    private readonly serverNotice = inject(ServerNoticeService);
 
     private readonly state = computed(() => connectionBannerState(this.availability.state(), this.health.state()));
     private readonly banner = viewChild(LibConnectionHealthBannerComponent);
+
+    /** The restart has begun and the servers cannot be reached: the restart notice says why, so this says nothing. */
+    protected readonly yieldsToServerNotice = computed(() => this.state() === 'unreachable' && this.serverNotice.started());
+
+    /** How far to stand clear of the restart notice on screen (its height and a small gap), 0px with none. */
+    protected readonly serverNoticeOffset = computed(() => {
+        const height = this.serverNotice.visible() ? this.serverNotice.bannerHeightPx() : 0;
+        return height > 0 ? `calc(${height}px + 0.4em)` : '0px';
+    });
 
     /** True where Y opens the explanation: a notice on screen (not dismissed), and Y free. */
     readonly padReaches = computed(() => {

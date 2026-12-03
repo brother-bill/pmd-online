@@ -76,6 +76,28 @@
             "ok": "Aceptar"
         }
     },
+    "server_notice": {
+        "soon": {
+            "restart": {
+                "one": "El servidor se reiniciará en aproximadamente 1 minuto. Tu partida se vuelve a sincronizar justo después.",
+                "other": "El servidor se reiniciará en unos {{minutes}} minutos. Tu partida se vuelve a sincronizar justo después."
+            },
+            "update": {
+                "one": "El servidor se actualizará en aproximadamente 1 minuto. Tu partida se vuelve a sincronizar justo después.",
+                "other": "El servidor se actualizará en unos {{minutes}} minutos. Tu partida se vuelve a sincronizar justo después."
+            },
+            "maintenance": {
+                "one": "Mantenimiento del servidor en aproximadamente 1 minuto. Tu partida se vuelve a sincronizar justo después.",
+                "other": "Mantenimiento del servidor en unos {{minutes}} minutos. Tu partida se vuelve a sincronizar justo después."
+            }
+        },
+        "now": {
+            "restart": "El servidor se está reiniciando. Tu partida se vuelve a sincronizar justo después.",
+            "update": "El servidor se está actualizando. Tu partida se vuelve a sincronizar justo después.",
+            "maintenance": "El servidor está en mantenimiento. Tu partida se vuelve a sincronizar justo después."
+        },
+        "dismiss": "Ocultar este aviso"
+    },
     "boot_notice": {
         "slow": "Sigue cargando: tu conexión con nuestros servidores va lenta",
         "progress": "{{step}} {{percent}} %",
@@ -4496,9 +4518,9 @@
                 "where": "B{{floor}} ({{x}},{{y}}) · {{tiles}} casillas"
             },
             "status": {
-                "open": "Estado cooperativo",
-                "aria": "Estado del equipo cooperativo",
-                "title": "Equipo cooperativo",
+                "open": "Informes y conexión",
+                "aria": "Informes y conexión",
+                "title": "Informes y conexión",
                 "code": "Código de equipo {{code}}",
                 "solo": "No estás en un equipo cooperativo. Crea uno o únete desde Jugar juntos para ver aquí a tus compañeros.",
                 "count": "Jugadores conectados: {{count}}",
@@ -5163,6 +5185,10 @@
             "femaleAria": "hembra",
             "moves": "Movimientos: {{moves}}",
             "holding": "Lleva: {{item}}",
+            "money": {
+                "amount": "{{amount}} Poké",
+                "added": "Se han añadido {{amount}} Poké a tu dinero."
+            },
             "note": "Venía con una nota: «{{message}}»",
             "declinedChip": "Rechazado",
             "accept": "Aceptar",
@@ -5211,7 +5237,9 @@
                 "replyNotRequested": "Este regalo no pedía respuesta.",
                 "alreadyReplied": "Ya respondiste a este regalo. ¡Gracias!",
                 "replyRateLimited": "Son muchas respuestas en poco tiempo. Espera un poco y vuelve a intentarlo.",
-                "replyInvalid": "Escribe una respuesta de hasta {{max}} caracteres, solo texto y sin etiquetas HTML."
+                "replyInvalid": "Escribe una respuesta de hasta {{max}} caracteres, solo texto y sin etiquetas HTML.",
+                "updateRequired": "Actualiza el juego para aceptar este regalo. Seguirá en el buzón.",
+                "acceptedElsewhere": "Este regalo ya se aceptó en otra partida o en otro dispositivo, y sus Poké fueron allí."
             }
         },
         "storage": {
@@ -7672,7 +7700,8 @@
                 "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",
                 "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar (con la colocación libre activada, mantén pulsada la pieza, arrástrala y quedará donde la sueltes), arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
                 "home3dCampTurn": "Cuando el patio se dibuja sobre el campamento en 3D, la cámara gira allí igual que en el campamento: con los giros de la cámara del campamento, configurados abajo, o con los botones de cámara de arriba a la izquierda.",
-                "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara."
+                "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
+                "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado."
             }
         },
         "partner_select": {
@@ -7713,7 +7742,7 @@
             "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
-            "online": "Multijugador",
+            "online": "Informes y conexión",
             "wiki": "Wiki",
             "back": "Atrás",
             "close": "Cerrar",
@@ -7727,6 +7756,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "restart_notice": {
+                "line": {
+                    "one": "{{world}} se reinicia en 1 segundo; te volverás a conectar.",
+                    "other": "{{world}} se reinicia en {{count}} segundos; te volverás a conectar."
+                },
+                "dismiss": "Vale"
+            },
             "row": {
                 "aria": "Zosma, el mundo público",
                 "gloss": "(el pueblo compartido donde se juntan los jugadores)",
@@ -10426,7 +10462,6 @@
             "grid_candidates": "Todos los Pokémon con los que puedes empezar",
             "suggested": "Recomendado para ti",
             "grid_back": "Volver",
-            "gender": "¿Macho o hembra?",
             "male": "Macho",
             "female": "Hembra"
         }
@@ -11057,6 +11092,12 @@
                 "dropped-halt": "Se canceló {{action}}."
             },
             "rested": "¡Has descansado bien! Tu barriga aguanta {{bonus}} más en esta expedición.",
+            "rest": {
+                "full": "{{name}} ha recuperado fuerzas.",
+                "foe": "¡Apareció un enemigo! {{name}} deja de descansar.",
+                "hurt": "{{name}} recibió daño y deja de descansar.",
+                "status": "{{name}} deja de descansar."
+            },
             "unstuck": {
                 "released": "Desatascar: tus controles vuelven a responder.",
                 "nothing": "Desatascar: no había nada atascado; te toca.",

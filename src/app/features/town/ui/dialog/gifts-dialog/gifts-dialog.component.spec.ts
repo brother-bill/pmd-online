@@ -36,8 +36,14 @@ const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
     reply: null,
     createdAt: '2026-10-17T09:00:00.000Z',
     declinedAt: null,
+    money: null,
+    items: null,
     ...overrides,
 });
+
+/** A money gift (doc 81 §8). */
+const poke = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
+    gift({ pokemon: null, money: 5000, message: 'For the café opening.', ...overrides });
 
 const note = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
     gift({ pokemon: null, message: 'Thanks for playtesting!\nWhat should we build next?', replyMode: 'freeText', ...overrides });
@@ -153,7 +159,7 @@ describe('GiftsDialogComponent', () => {
 
     it('says the arrival under its card once accepted, and offers nothing more', async () => {
         const { fixture, root, service, button } = await setup({ mode: 'arrival', gifts: [gift()] });
-        service.accept.mockResolvedValue({ ok: true, entry: {} as never, gift: gift({ status: 'accepted' }) });
+        service.accept.mockResolvedValue({ ok: true, entry: {} as never, money: null, gift: gift({ status: 'accepted' }) });
         button('button.accept')!.click();
         await settle();
         fixture.detectChanges();
@@ -209,6 +215,48 @@ describe('GiftsDialogComponent', () => {
         expect(down.button('button.retry')).not.toBeNull();
     });
 
+    describe('a money gift (doc 81 §8)', () => {
+        it('is a card with the amount and the note, Accept and Decline, and the final note', async () => {
+            const { root, button } = await setup({ mode: 'arrival', gifts: [poke()] });
+            const card = root.querySelector('.gift')!;
+            expect(card.classList).toContain('money');
+            expect(card.classList).not.toContain('letter');
+            expect(root.querySelector('.name')?.textContent).toContain('story.gift.money.amount {"amount":"5,000"}');
+            expect(root.textContent).toContain('story.gift.note {"message":"For the café opening."}');
+            expect(root.querySelector('.level')).toBeNull();
+            expect(root.textContent).toContain('story.gift.finalNote');
+            expect(button('button.accept')!.textContent!.trim()).toBe('story.gift.accept');
+            expect(button('button.accept')!.getAttribute('aria-label')).toBe(
+                'story.gift.acceptAria {"name":"story.gift.money.amount {\\"amount\\":\\"5,000\\"}"}',
+            );
+            expect(button('button.decline')).not.toBeNull();
+        });
+
+        it('says the Poké was added once accepted, and offers nothing more', async () => {
+            const { root, service, button, press } = await setup({ mode: 'arrival', gifts: [poke()] });
+            service.accept.mockResolvedValue({ ok: true, entry: null, money: 5000, gift: poke({ status: 'accepted' }) });
+            await press('button.accept');
+            expect(root.querySelector('.result')?.textContent).toContain('story.gift.money.added {"amount":"5,000"}');
+            expect(button('button.accept')).toBeNull();
+        });
+
+        it('says an accept made on another save or device, and settles the card', async () => {
+            const { root, service, button, press } = await setup({ mode: 'arrival', gifts: [poke()] });
+            service.accept.mockResolvedValue({ ok: false, reason: 'accepted-elsewhere' });
+            await press('button.accept');
+            expect(root.querySelector('.result')?.textContent).toContain('story.gift.refusal.acceptedElsewhere');
+            expect(button('button.accept')).toBeNull();
+        });
+
+        it('says to update the game, and keeps the buttons', async () => {
+            const { root, service, button, press } = await setup({ mode: 'arrival', gifts: [poke()] });
+            service.accept.mockResolvedValue({ ok: false, reason: 'update-required' });
+            await press('button.accept');
+            expect(root.querySelector('.result')?.textContent).toContain('story.gift.refusal.updateRequired');
+            expect(button('button.accept')).not.toBeNull();
+        });
+    });
+
     describe('a message-only gift (#3380)', () => {
         const typeReply = (root: HTMLElement, text: string) => {
             const box = root.querySelector('textarea')!;
@@ -234,7 +282,7 @@ describe('GiftsDialogComponent', () => {
 
         it('says thanks once accepted, then offers a labelled reply box', async () => {
             const { fixture, root, service, press } = await setup({ mode: 'arrival', gifts: [note()] });
-            service.accept.mockResolvedValue({ ok: true, entry: null, gift: note({ status: 'accepted' }) });
+            service.accept.mockResolvedValue({ ok: true, entry: null, money: null, gift: note({ status: 'accepted' }) });
             await press('button.accept');
 
             expect(root.querySelector('.result')?.textContent).toContain('story.gift.letter.read');
@@ -257,7 +305,7 @@ describe('GiftsDialogComponent', () => {
         it('sends the reply, disabled while it goes, then reads it back with focus on the confirmation', async () => {
             const accepted = note({ status: 'accepted' });
             const { fixture, root, service, button, press } = await setup({ mode: 'arrival', gifts: [note()] });
-            service.accept.mockResolvedValue({ ok: true, entry: null, gift: accepted });
+            service.accept.mockResolvedValue({ ok: true, entry: null, money: null, gift: accepted });
             await press('button.accept');
 
             let answer!: (outcome: GiftReplyOutcome) => void;
@@ -284,7 +332,7 @@ describe('GiftsDialogComponent', () => {
 
         it('announces a refusal in a live region and keeps the box', async () => {
             const { fixture, root, service, button, press } = await setup({ mode: 'arrival', gifts: [note()] });
-            service.accept.mockResolvedValue({ ok: true, entry: null, gift: note({ status: 'accepted' }) });
+            service.accept.mockResolvedValue({ ok: true, entry: null, money: null, gift: note({ status: 'accepted' }) });
             await press('button.accept');
             service.reply.mockResolvedValue({ ok: false, reason: 'reply-rate-limited' });
             typeReply(root, 'Hi!');
@@ -306,7 +354,7 @@ describe('GiftsDialogComponent', () => {
             const replied = note({ reply: { text: 'Loved the café!', submittedAt: '2026-10-17T13:00:00.000Z' } });
             const { fixture, root, service, press } = await setup({ mode: 'arrival', gifts: [replied] });
             expect(root.querySelector('.reply-read .reply-text')?.textContent).toBe('Loved the café!');
-            service.accept.mockResolvedValue({ ok: true, entry: null, gift: { ...replied, status: 'accepted' } });
+            service.accept.mockResolvedValue({ ok: true, entry: null, money: null, gift: { ...replied, status: 'accepted' } });
             await press('button.accept');
             fixture.detectChanges();
             expect(root.querySelector('textarea')).toBeNull();
@@ -318,7 +366,7 @@ describe('GiftsDialogComponent', () => {
             const asks = gift({ replyMode: 'freeText' });
             const { root, service, press } = await setup({ mode: 'arrival', gifts: [asks] });
             expect(root.textContent).toContain('story.gift.finalNote');
-            service.accept.mockResolvedValue({ ok: true, entry: {} as never, gift: { ...asks, status: 'accepted' } });
+            service.accept.mockResolvedValue({ ok: true, entry: {} as never, money: null, gift: { ...asks, status: 'accepted' } });
             await press('button.accept');
             expect(root.querySelector('.result')?.textContent).toContain('story.gift.accepted {"name":"Eevee"}');
             expect(root.querySelector('textarea')).not.toBeNull();

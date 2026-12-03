@@ -19,6 +19,7 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
 import { CONNECTION_STATUS_PAD_BUTTON } from '../../../../shared/config/connection.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ConnectionStatusDialogComponent } from '../../../../shared/components/dialog/connection-status-dialog/connection-status-dialog.component';
+import { ServerNoticeService } from '../../services/server-notice.service';
 import { ConnectionBannerComponent } from './connection-banner.component';
 
 /**
@@ -51,6 +52,9 @@ async function setup() {
     const family = signal<PadFamily>('xbox');
     const touch = signal(false);
     const portrait = signal(false);
+    const restartBegun = signal(false);
+    const serverNoticeVisible = signal(false);
+    const serverNoticeHeight = signal(0);
     const pad = new Subject<LibGamepadButtonEvent>();
     const registerAction = vi.fn();
     const open = vi.fn();
@@ -63,6 +67,10 @@ async function setup() {
             { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, open } },
             { provide: PartyRejoinService, useValue: { notifying: rejoinNotifying } },
             { provide: TouchDeviceService, useValue: { isTouchDevice: touch, isPortraitTouch: portrait } },
+            {
+                provide: ServerNoticeService,
+                useValue: { started: restartBegun, visible: serverNoticeVisible, bannerHeightPx: serverNoticeHeight },
+            },
             { provide: InputDeviceService, useValue: { device, padGlyph: (button: number) => padGlyph(button, family()) } },
             {
                 provide: LibGamepadService,
@@ -78,7 +86,25 @@ async function setup() {
         pad.next({ type, action, button: CONNECTION_STATUS_PAD_BUTTON, device: from, timestamp: 0 });
         fixture.detectChanges();
     };
-    return { fixture, root, availability, health, scene, dialogsOpen, rejoinNotifying, device, family, pressY, open, registerAction, touch, portrait };
+    return {
+        fixture,
+        root,
+        availability,
+        health,
+        scene,
+        dialogsOpen,
+        rejoinNotifying,
+        device,
+        family,
+        pressY,
+        open,
+        registerAction,
+        touch,
+        portrait,
+        restartBegun,
+        serverNoticeVisible,
+        serverNoticeHeight,
+    };
 }
 
 describe('ConnectionBannerComponent', () => {
@@ -227,7 +253,9 @@ describe('ConnectionBannerComponent', () => {
             // magnified size), the dungeon's floor pill 2.2em. 30em keeps the
             // notice between the dungeon's status panel and its map.
             const host = rule(ownCss(), '[_nghost-%COMP%]');
-            expect(host).toMatch(/--lib-connection-health-banner-top:\s*max\(env\(safe-area-inset-top, 0px\), 3\.3em\);/);
+            expect(host).toMatch(
+                /--lib-connection-health-banner-top:\s*calc\(max\(env\(safe-area-inset-top, 0px\), 3\.3em\) \+ var\(--pmd-server-notice-offset, 0px\)\);/,
+            );
             expect(host).toMatch(/--lib-connection-health-banner-max-width:\s*30em;/);
         });
 
@@ -251,6 +279,54 @@ describe('ConnectionBannerComponent', () => {
             portrait.set(true);
             fixture.detectChanges();
             expect(host.classList.contains('portrait')).toBe(true);
+        });
+    });
+
+    describe('beside the planned restart notice (2026-12-03)', () => {
+        it('yields the red can\'t-reach notice once the restart has begun, and only that one', async () => {
+            const { health, availability, restartBegun, fixture, root, pressY, open } = await setup();
+            health.set('unreachable');
+            fixture.detectChanges();
+            expect(root.querySelector('lib-game-notice')?.getAttribute('data-tone')).toBe('error');
+
+            restartBegun.set(true);
+            fixture.detectChanges();
+            expect(root.querySelector('lib-game-notice')).toBeNull();
+            // Nothing on screen, so Y has nothing to explain.
+            pressY();
+            expect(open).not.toHaveBeenCalled();
+
+            // Slow and offline are not the restart's to explain.
+            health.set('slow');
+            fixture.detectChanges();
+            expect(root.querySelector('lib-game-notice')?.getAttribute('data-tone')).toBe('warn');
+            availability.set('offline');
+            fixture.detectChanges();
+            expect(root.querySelector('lib-game-notice')?.textContent).toContain('service_availability.offline_title');
+
+            // Before the restart begins, the red one still shows.
+            availability.set('available');
+            health.set('unreachable');
+            restartBegun.set(false);
+            fixture.detectChanges();
+            expect(root.querySelector('lib-game-notice')?.getAttribute('data-tone')).toBe('error');
+        });
+
+        it('stands clear of the restart notice by its height while it is on screen', async () => {
+            const { fixture, serverNoticeVisible, serverNoticeHeight } = await setup();
+            const host = fixture.nativeElement as HTMLElement;
+            const offset = () => host.style.getPropertyValue('--pmd-server-notice-offset');
+            expect(offset()).toBe('0px');
+            serverNoticeHeight.set(48);
+            fixture.detectChanges();
+            expect(offset(), 'dismissed: no room kept').toBe('0px');
+            serverNoticeVisible.set(true);
+            fixture.detectChanges();
+            expect(offset()).toBe('calc(48px + 0.4em)');
+
+            const css = ownCss();
+            expect(rule(css, '.touch[_nghost-%COMP%]')).toContain('var(--pmd-server-notice-offset, 0px)');
+            expect(rule(css, '.touch.portrait[_nghost-%COMP%]')).toContain('var(--pmd-server-notice-offset, 0px)');
         });
     });
 });

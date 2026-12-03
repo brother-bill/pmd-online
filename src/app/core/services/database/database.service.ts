@@ -72,6 +72,13 @@ export interface PmdProfile {
     id: string;
     teamName: string;
     quizCompletedAt?: string | null;
+    /**
+     * The HERO's nature once a hero exists; before that, the first sitting's
+     * verdict waiting on the starter choice. A retake never writes it, and a
+     * starter chosen outside the nature's pair leaves it null. Read through
+     * `heroNature` (`shared/lib/save-repair/hero-nature.ts`): a save from
+     * before 2026-12-03 may hold a retake's nature here.
+     */
     quizNature?: string | null;
     money: number;
     /** Persian Bank balance (absent = 0) — safe from the collapse penalty. */
@@ -189,6 +196,17 @@ export interface PmdRosterEntry {
      * when it evolves, since the form named belongs to the species it was.
      */
     arrivedAs?: ArrivedAs;
+    /**
+     * The nature of the quiz sitting that brought this starter (schema v11),
+     * only when the species is one of the two that nature suits
+     * (`quizNatureFor`). Absent = none known. Read through `natureOf`
+     * (`shared/lib/save-repair/hero-nature.ts`), never raw: the hero's nature
+     * is the profile's `quizNature`, and a save from before v11 has only that.
+     *
+     * Local for now: `PmdRosterEntrySchema` does not declare it, so a cloud
+     * push strips it and a restored retake starter shows no nature.
+     */
+    quizNature?: string;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
@@ -938,14 +956,6 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
     };
 }
 
-/** A save read or write made while no save database is open (`DatabaseService.collections`). */
-export class SaveNotOpenError extends Error {
-    constructor() {
-        super('No save database is open: it is being recreated or cleared');
-        this.name = 'SaveNotOpenError';
-    }
-}
-
 @Injectable({
     providedIn: 'root',
 })
@@ -966,6 +976,12 @@ export class DatabaseService {
      * reaches the crash reporter as a new fault (PMD-ONLINE-1J).
      */
     private openCollections: DatabaseCollections | null = null;
+    /**
+     * Settles when the next database opens. Made by the first read that
+     * finds none open after `ready` (a recreate or a clear between its close
+     * and its reopen), settled by `initDatabase`; see `collections()`.
+     */
+    private reopenWaiters: { promise: Promise<void>; resolve: () => void } | null = null;
     private saveOperations: Promise<unknown> = Promise.resolve();
     private readonly saveEpoch = signal(0);
     get saveGeneration(): number { return this.saveEpoch(); }
@@ -1115,6 +1131,8 @@ export class DatabaseService {
             this.database = database;
             this.deletedSave.endOpen('open');
             this.openCollections = { ...database.collections };
+            this.reopenWaiters?.resolve();
+            this.reopenWaiters = null;
             // Another tab migrating or removing a collection closes it here
             // too (COL21 on every call after); say so at once, not on the
             // next read.
@@ -1307,19 +1325,39 @@ export class DatabaseService {
     }
 
     /**
-     * Direct collection access for the SaveService (await `ready` first).
+     * Direct collection access for the SaveService, once a save is open.
      *
-     * The one guard for no database open: between a recreate's close and its
-     * reopen (`recreateSave`, `clearDatabase`) there is none, and a read there
-     * was a TypeError on `null`. It is a named error instead, and deliberately
-     * not a closed-save one: marking the save closed would stop the cloud
-     * restore that follows the recreate from writing.
+     * The one guard for no database open. `ready` covers the first open; after
+     * it there is none between a recreate's close and its reopen
+     * (`recreateSave`, `clearDatabase`), and a read there was a TypeError on
+     * `null`: PMD-ONLINE-1J, 150 events on 2026.12.02, the live build's most
+     * frequent error, from whatever happened to read the save (the town
+     * records, the playtime) while a slot reset, a "start a new save" or a
+     * cloud restore recreated it. A read there now waits for the reopen, as a
+     * read before the first open waits for `ready`. It never throws for want
+     * of a database: it is not the closed-save error either, which would stop
+     * the cloud restore that follows the recreate from writing. A reopen that
+     * fails leaves it waiting, as a failed first open leaves `ready`, and
+     * `openFailure` puts the one real error on screen. Every recreate ends in
+     * a reload, so nothing waits past the page.
      */
     async collections(): Promise<DatabaseCollections> {
         await this.ready;
-        const collections = this.openCollections ?? this.database?.collections;
-        if (!collections) throw new SaveNotOpenError();
-        return collections;
+        for (;;) {
+            const collections = this.openCollections ?? this.database?.collections;
+            if (collections) return collections;
+            await this.whenReopened();
+        }
+    }
+
+    /** Settles when the next database opens (`reopenWaiters`). */
+    private whenReopened(): Promise<void> {
+        if (!this.reopenWaiters) {
+            let resolve!: () => void;
+            const promise = new Promise<void>(settle => (resolve = settle));
+            this.reopenWaiters = { promise, resolve };
+        }
+        return this.reopenWaiters.promise;
     }
 
     /**
@@ -1632,12 +1670,12 @@ export class DatabaseService {
     }
 
     async saveQuizAnswer(questionId: string, selectedOption: number): Promise<void> {
-        if (!this.database) {
-            throw new Error('Database not initialized');
-        }
-
+        // Waits for the open save, like every other read and write: before
+        // the first open or during a recreate this was a thrown "Database not
+        // initialized".
+        const { quizAnswers } = await this.collections();
         try {
-            await this.database.quizAnswers.insert({
+            await quizAnswers.insert({
                 id: `${questionId}_${Date.now()}`,
                 questionId,
                 selectedOption,

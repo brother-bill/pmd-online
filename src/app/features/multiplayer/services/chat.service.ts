@@ -21,6 +21,7 @@ import type { ChatSenderInfo } from '../lib/chat/chat-log';
 import {
     CHAT_SELF,
     ChatSendThrottle,
+    chatLineSpeech,
     hashTeamName,
     worldCarriesChatKind,
 } from '../lib/chat/chat-protocol';
@@ -108,6 +109,8 @@ function senderInfo(peer: PeerPresence): ChatSenderInfo {
  * Party chat state (doc 23): one service owns the session log, the Team
  * Talk opt-in, mutes, the send throttle, and phrase unlocks. The widget
  * renders its signals; scenes float bubbles off the CHAT_BUBBLE bus event.
+ * An emote rides the same throttle and the same wire but is not a log line:
+ * the scene performs it and announces it (`onEmote`).
  *
  * Hard rules: session log only (never persisted, cleared with the party),
  * filter on send AND receive, P2P never writes saves (MP-1 — mutes/the Team
@@ -445,6 +448,8 @@ export class ChatService {
         if (this.session.hasCompany()) {
             this.session.sendChat({ k: 'e', p: emoteId, t: '', ts: now, seq });
         }
+        // Not a log line (owner 2026-12-03): the emote on the body is the
+        // message, so it is only performed (and announced) where it shows.
         const entry = this.log.addLocal(
             'e',
             { phraseId: emoteId },
@@ -452,7 +457,7 @@ export class ChatService {
             now,
             seq,
         );
-        if (entry) this.onLocalEntry(entry);
+        if (entry) this.onEmote(entry, CHAT_SELF);
         return entry !== null;
     }
 
@@ -559,6 +564,12 @@ export class ChatService {
 
     private deliver(payload: ChatPayload, sender: ResolvedSender, via: ArrivedVia, fromPeerId: string): void {
         const entry = this.log.addRemote(payload, sender.id, sender.info);
+        // An emote is performed, never logged (`ChatLog`): nothing for the
+        // world-line bookkeeping below to keep.
+        if (entry?.kind === 'e') {
+            this.onEmote(entry, sender.id);
+            return;
+        }
         if (via === 'world') {
             // The world heard it — even when the party's copy got here first
             // and this one is the duplicate the log just refused.
@@ -658,11 +669,25 @@ export class ChatService {
             speakerId,
             // Muted Quick Chat is glyph-only ('' text) — bubble the glyph
             text: entry.text || entry.glyph,
-            // A scene with a sprite for the speaker PERFORMS this (doc 23
-            // §11.3); one without falls back to the text above, which for
-            // an emote is its name. An emote degrades to a bubble, never
-            // to nothing.
-            ...(entry.kind === 'e' ? { emoteId: entry.phraseId } : {}),
+        });
+    }
+
+    /**
+     * An emote, ours or a peer's (doc 23 §11.3): no log line, no unread
+     * count, only the CHAT_BUBBLE a scene PERFORMS over the speaker's body
+     * (an animation, a portrait, a glyph and its particle). The scene that
+     * performs it also announces `announce`, the words the log line used
+     * to say, so a screen reader hears the emotes of the player and of
+     * whoever is standing in the same room, and nothing from a peer it
+     * cannot see (owner 2026-12-03). A speaker with no body in the scene
+     * gets the emote's name as a bubble where one can hang, never nothing.
+     */
+    private onEmote(entry: ChatEntry, speakerId: string): void {
+        this.bus?.EventBus.emit(this.bus.AppEvents.CHAT_BUBBLE, {
+            speakerId,
+            text: entry.text || entry.glyph,
+            emoteId: entry.phraseId,
+            announce: chatLineSpeech(entry),
         });
     }
 

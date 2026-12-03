@@ -185,3 +185,42 @@ describe('SceneChatLayer — an emote particle reported for a second renderer (g
         expect(key).toBe(withSheet.sheet);
     });
 });
+
+/**
+ * An emote is no chat line (owner 2026-12-03), so the room that performs it
+ * is what tells a screen reader: the local player's own, and whoever else
+ * is standing here. Nobody here, nothing said; a plain line is the chat
+ * panel's to announce, never the room's.
+ */
+describe('SceneChatLayer — an emote performed here is announced', () => {
+    function announcing(bodies: Record<string, SceneChatBody>) {
+        const stub = stubScene();
+        const announce = vi.fn();
+        const layer = new SceneChatLayer({
+            scene: stub.scene,
+            body: key => bodies[key] ?? null,
+            createBubble: () => ({ setPosition: () => undefined, destroy: vi.fn() }),
+            announce,
+        });
+        return { layer, announce };
+    }
+
+    it('announces our own emote and a peer standing here, in the old line\'s words', () => {
+        const { layer, announce } = announcing({ self: { sprite: sprite(1, 1) }, 'peer-a': { sprite: sprite(9, 9) } });
+        layer.receive({ speakerId: 'self', text: 'Nap', emoteId: 'anim.nap', announce: 'Team Me: Nap' });
+        layer.receive({ speakerId: 'peer-a', text: 'Happy', emoteId: 'portrait.happy', announce: 'Team Rascal: Happy' });
+        expect(announce.mock.calls).toEqual([['Team Me: Nap'], ['Team Rascal: Happy']]);
+    });
+
+    it('says nothing for a peer who is not in this room', () => {
+        const { layer, announce } = announcing({ self: { sprite: sprite(1, 1) } });
+        expect(layer.receive({ speakerId: 'peer-far', text: 'Nap', emoteId: 'anim.nap', announce: 'Team Far: Nap' })).toBe(false);
+        expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('leaves a chat line to the chat panel', () => {
+        const { layer, announce } = announcing({ self: { sprite: sprite(1, 1) } });
+        layer.receive({ speakerId: 'self', text: 'hello' });
+        expect(announce).not.toHaveBeenCalled();
+    });
+});

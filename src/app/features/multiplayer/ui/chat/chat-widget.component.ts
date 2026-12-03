@@ -40,7 +40,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
-import { CHAT_SELF, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
+import { CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
 /**
@@ -2082,7 +2082,7 @@ export class ChatWidgetComponent {
             const latest = entries[entries.length - 1];
             untracked(() => {
                 if (!latest || latest.peerId === CHAT_SELF) return;
-                this.announcement.set(`${latest.name}: ${latest.text || latest.glyph}`);
+                this.announcement.set(chatLineSpeech(latest));
             });
         });
 

@@ -131,3 +131,42 @@ describe('chat session log (doc 23) — two-peer in-memory sim', () => {
         expect(log.list()).toHaveLength(0);
     });
 });
+
+/**
+ * An emote is not a log line (owner 2026-12-03). The log still does the
+ * checks it does for every line (a known id, the mute, the duplicate), and
+ * hands the entry back for the scene to perform and announce.
+ */
+describe('chat session log — emotes are checked, never logged', () => {
+    const emote = (id: string, ts: number, seq: number): ChatPayload => ({ k: 'e', p: id, t: '', ts, seq });
+    const SELF = { name: 'Team Me', badge: '⚪', rankTier: 1 };
+
+    it('hands back our own emote, named, without logging it', () => {
+        const log = makeLog();
+        const entry = log.addLocal('e', { phraseId: 'anim.nap' }, SELF, 1, 0);
+        expect(entry).toMatchObject({ kind: 'e', phraseId: 'anim.nap', text: 'story.emote.anim.nap', glyph: '😴' });
+        expect(log.list()).toEqual([]);
+    });
+
+    it("hands back a peer's emote once, however many rooms carried it", () => {
+        const log = makeLog();
+        expect(log.addRemote(emote('portrait.happy', 1, 3), PEER_A, SENDER_A)).toMatchObject({ name: 'Team Aurora' });
+        expect(log.addRemote(emote('portrait.happy', 1, 3), PEER_A, SENDER_A), 'the second copy').toBeNull();
+        expect(log.list()).toEqual([]);
+    });
+
+    it('drops an unknown emote and a muted sender\'s emote outright', () => {
+        const log = makeLog();
+        expect(log.addRemote(emote('anim.moonwalk', 1, 0), PEER_A, SENDER_A)).toBeNull();
+        log.setMutes([hashTeamName(SENDER_B.name)]);
+        expect(log.addRemote(emote('emoji.heart', 1, 0), PEER_B, SENDER_B)).toBeNull();
+    });
+
+    it('leaves the lines around it in their places', () => {
+        const log = makeLog();
+        log.addRemote(quick('social.hello', 1, 0), PEER_A, SENDER_A);
+        log.addRemote(emote('emoji.heart', 2, 1), PEER_A, SENDER_A);
+        log.addRemote(talk('hi', 3, 2), PEER_A, SENDER_A);
+        expect(log.list().map(line => line.kind)).toEqual(['q', 't']);
+    });
+});

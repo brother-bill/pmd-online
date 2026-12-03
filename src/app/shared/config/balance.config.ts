@@ -1707,6 +1707,22 @@ export const BALANCE = {
     },
 
     /**
+     * The planned restart notice (`ServerNoticeService`): what the presence
+     * heartbeat's `X-PMD-Notice` announces, on screen as "Server restart in
+     * about 5 minutes" and then "Server restarting now".
+     */
+    serverNotice: {
+        /**
+         * How long past its expected end (`startsAt + seconds`) a notice the
+         * tab still holds stays up, for a restart that overruns: api-time
+         * keeps the stored notice two minutes past the end as well.
+         */
+        graceMs: 120_000,
+        /** How often the minutes are re-read, and the end checked, while a notice is held. */
+        tickMs: 15_000,
+    },
+
+    /**
      * The device report (`X-PMD-Device`, `DeviceReportService`): what a
      * signed-in player plays on, riding on a signed-in `/pmd` request the
      * game already makes. api-time's README asks for one at session start
@@ -2224,6 +2240,13 @@ export const BALANCE = {
      * damaging weather the entity isn't immune to, and attack turns.
      */
     naturalRegenEveryTurns: 6,
+    /**
+     * Wait (Sprint + attack held, `rest-hold.ts`): how long the chord must
+     * be held after its press before a second wait follows the first. It
+     * tells a tap (one wait, even when the next prompt opens a frame later)
+     * from a hold. Past it the rest waits at the engine's own cadence.
+     */
+    restHoldRepeatDelayMs: 300,
     /**
      * Shiny odds (DX-style rare encounters). Wild spawns roll per enemy;
      * story-dungeon bosses roll per floor from the run seed (identical on
@@ -5545,6 +5568,19 @@ export const BALANCE = {
      * be SEEN, where a flourish only has to land before the next turn.
      */
     emoteAnimHoldMs: 1200,
+    /**
+     * ...and for an emote that RESTS rather than gestures, an animation that
+     * loops (`isLoopingAnimation`: the nap's Sleep): one loop of a sleeping
+     * Pokemon is about a second, and a nap that stood back up after 1.2 s
+     * read as a twitch, not a nap (owner 2026-12-03). Walking ends it early.
+     */
+    emoteAnimRestHoldMs: 3000,
+    /**
+     * How long past its hold a held emote pose outlives an `endEmote` that
+     * never came (`PMDAnimationDriver.playEmote`): a backstop for a lost
+     * timer, not the hold itself, which the emote stage ends on time.
+     */
+    emoteHoldBackstopMs: 1000,
     /** Remote hub move body animation wins over delayed walking presence. */
     hubMoveFlourishHoldMs: 900,
     /** ...and under reduced motion, where the hold is one loop and no more. */

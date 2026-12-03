@@ -13,6 +13,7 @@ import { SaveDatabaseFailureHostService } from './core/services/database/save-da
 import { VaultWithdrawalService } from './features/town/services/vault-withdrawal.service';
 import { GiftService } from './core/services/grant/gift.service';
 import { ConnectionBannerComponent } from './features/multiplayer/ui/connection-banner/connection-banner.component';
+import { ServerNoticeBannerComponent } from './features/multiplayer/ui/server-notice-banner/server-notice-banner.component';
 import { BootNoticeComponent } from './shared/components/overlays/boot-notice/boot-notice.component';
 import { BootWatchService } from './core/services/boot-watch/boot-watch.service';
 import { AppUpdatePromptComponent } from './shared/components/overlays/app-update/app-update-prompt.component';
@@ -26,7 +27,7 @@ import { PresenceHeartbeatService } from './features/multiplayer/services/presen
 import { StoragePersistenceService } from './core/services/storage-persistence/storage-persistence.service';
 
 @Component({
-    imports: [RouterModule, ConnectionBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],
+    imports: [RouterModule, ConnectionBannerComponent, ServerNoticeBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],
     selector: 'app-root',
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',

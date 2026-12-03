@@ -10,7 +10,8 @@ import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
-import { GIFT_ACCEPT_LEDGER_KEY, readAcceptLedger, recordAccept } from './gift-rules';
+import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
+import { GIFT_ACCEPT_LEDGER_KEY, giftMoneyFlag, readAcceptLedger, recordAccept } from './gift-rules';
 import { GiftService } from './gift.service';
 import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-moves.provider';
 
@@ -26,7 +27,9 @@ import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-
  *  - a decline keeps the gift in the mailbox, as `declined`;
  *  - a message-only gift (#3380) accepts with nothing placed and no cap,
  *    and a reply goes out once, as plain text held to the contract's rule;
- *  - each pending gift is offered once a session.
+ *  - each pending gift is offered once a session;
+ *  - a money gift (doc 81 §4) is credited once per save, only for this
+ *    slot's own accept key, never past a sign-out or a restore.
  *
  * Real SaveService over the in-memory collections, so "the roster entry"
  * means the row a save would actually hold; Angular's testing backend
@@ -58,8 +61,16 @@ const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
     reply: null,
     createdAt: '2026-10-17T09:00:00.000Z',
     declinedAt: null,
+    money: null,
+    items: null,
     ...overrides,
 });
+
+/** A money gift (doc 81): 5,000 Poké and a note. */
+const poke = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
+    gift({ pokemon: null, money: 5000, message: 'For the café opening.', ...overrides });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A message-only gift that asks for a reply (#3380). */
 const note = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
@@ -85,6 +96,7 @@ const accepted = (overrides: Partial<AcceptGiftResponse> = {}): AcceptGiftRespon
     gift: gift({ status: 'accepted' }),
     pokemon: registered(),
     alreadyAccepted: false,
+    acceptedHere: true,
     ...overrides,
 });
 
@@ -194,8 +206,9 @@ describe('GiftService (#2662)', () => {
             const outcome = await pending;
 
             expect(outcome.ok).toBe(true);
-            // No body: the gift id is the whole request.
-            expect(request.request.body).toBeNull();
+            // The gift id and this slot's accept key (doc 81 §4).
+            expect(request.request.body).toEqual({ acceptKey: expect.stringMatching(UUID) });
+            expect(request.request.headers.get('Content-Type')).toBe('application/json');
             const [entry] = await save.getRoster();
             expect(entry).toMatchObject({
                 id: REGISTER_ID,
@@ -246,7 +259,7 @@ describe('GiftService (#2662)', () => {
             const pending = service.accept(GIFT_ID);
             await offline('POST', ACCEPT);
             expect(await pending).toEqual({ ok: false, reason: 'offline' });
-            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7 }]);
+            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7, acceptKey: expect.stringMatching(UUID) }]);
 
             // The replay asks for the same gift's accept a second time.
             const replay = service.recoverAccepts();
@@ -282,7 +295,7 @@ describe('GiftService (#2662)', () => {
             expect(await pending).toEqual({ ok: false, reason: 'signed-out' });
             expect(await save.getRoster()).toEqual([]);
             // Still owed to the account it was accepted under.
-            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7 }]);
+            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7, acceptKey: expect.stringMatching(UUID) }]);
         });
 
         it('joins a second press onto the first', async () => {
@@ -304,7 +317,7 @@ describe('GiftService (#2662)', () => {
             const pending = service.accept(GIFT_ID);
             await answer('POST', ACCEPT, 200, { gift: acceptedNote, pokemon: null, alreadyAccepted: false });
 
-            expect(await pending).toEqual({ ok: true, entry: null, gift: acceptedNote });
+            expect(await pending).toEqual({ ok: true, entry: null, money: null, gift: acceptedNote });
             expect(cap).not.toHaveBeenCalled();
             expect(await save.getRoster()).toEqual([]);
             expect(service.gifts()).toEqual([]);
@@ -318,6 +331,229 @@ describe('GiftService (#2662)', () => {
             await answer('POST', ACCEPT, 200, { gift: note({ status: 'accepted' }), pokemon: null, alreadyAccepted: true });
             expect(await replay).toEqual([]);
             expect(readAcceptLedger()).toEqual([]);
+        });
+    });
+
+    describe('a money gift (doc 81 §4)', () => {
+        const profile = () => save.getProfile();
+        const acceptedPoke = (overrides: Partial<AcceptGiftResponse> = {}): AcceptGiftResponse =>
+            accepted({ gift: poke({ status: 'accepted' }), pokemon: null, ...overrides });
+        /** The mailbox lists the money gift, so the service knows what it is. */
+        const listPoke = async () => {
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [poke()] });
+            await read;
+        };
+
+        it('adds the Poké and its receipt in one save, after the 200, and asks no roster cap', async () => {
+            await listPoke();
+            const before = (await profile()).money;
+            const cap = vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
+            const pending = service.accept(GIFT_ID);
+            const request = await answer('POST', ACCEPT, 200, acceptedPoke());
+
+            expect(await pending).toEqual({ ok: true, entry: null, money: 5000, gift: poke({ status: 'accepted' }) });
+            expect(request.request.body).toEqual({ acceptKey: expect.stringMatching(UUID) });
+            expect(cap).not.toHaveBeenCalled();
+            const after = await profile();
+            expect(after.money).toBe(before + 5000);
+            expect(after.storyFlags[giftMoneyFlag(GIFT_ID)]).toBe(true);
+            expect(await save.getRoster()).toEqual([]);
+            expect(service.gifts()).toEqual([]);
+            expect(readAcceptLedger()).toEqual([]);
+            expect(sync.markDirty).toHaveBeenCalledTimes(1);
+        });
+
+        it('a double press sends one accept and credits once', async () => {
+            await listPoke();
+            const before = (await profile()).money;
+            const both = Promise.all([service.accept(GIFT_ID), service.accept(GIFT_ID)]);
+            // `answer` fails on a second accept in flight.
+            await answer('POST', ACCEPT, 200, acceptedPoke());
+            const [a, b] = await both;
+            expect(a).toBe(b);
+            expect((await profile()).money).toBe(before + 5000);
+        });
+
+        it('replays a lost answer under the same key and credits once', async () => {
+            await listPoke();
+            const before = (await profile()).money;
+            const pending = service.accept(GIFT_ID);
+            const lost = await offline('POST', ACCEPT);
+            const key = (lost.request.body as { acceptKey: string }).acceptKey;
+            expect(await pending).toEqual({ ok: false, reason: 'offline' });
+            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7, acceptKey: key }]);
+            expect((await profile()).money).toBe(before);
+
+            // A press again after no answer is the same accept: same key.
+            const again = service.accept(GIFT_ID);
+            await offline('POST', ACCEPT);
+            await again;
+            expect(readAcceptLedger()[0].acceptKey).toBe(key);
+
+            // The next load replays it; the server knows the key.
+            const replay = service.recoverAccepts();
+            const request = await answer('POST', ACCEPT, 200, acceptedPoke({ alreadyAccepted: true }));
+            await replay;
+            expect(request.request.body).toEqual({ acceptKey: key });
+            expect((await profile()).money).toBe(before + 5000);
+            expect(readAcceptLedger()).toEqual([]);
+        });
+
+        it('a replay after the credit landed but the ledger was not cleared adds nothing', async () => {
+            await listPoke();
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, acceptedPoke());
+            await pending;
+            const credited = (await profile()).money;
+
+            // The tab died between the save commit and clearing the ledger.
+            recordAccept(GIFT_ID, 7);
+            const replay = service.recoverAccepts();
+            await answer('POST', ACCEPT, 200, acceptedPoke({ alreadyAccepted: true }));
+            await replay;
+            expect((await profile()).money).toBe(credited);
+            expect(readAcceptLedger()).toEqual([]);
+        });
+
+        it("the other save slot's replay is told acceptedHere false and credits nothing there", async () => {
+            // Slot 1 accepted it; slot 2 holds its own ledger and key.
+            const slotOneKey = recordAccept(GIFT_ID, 7);
+            localStorage.setItem(SAVE_SLOT_POINTER_KEY, JSON.stringify({ active: 2, started: [1, 2] }));
+            const slotTwoKey = recordAccept(GIFT_ID, 7);
+            expect(slotTwoKey).not.toBe(slotOneKey);
+            const before = (await profile()).money;
+
+            const replay = service.recoverAccepts();
+            const request = await answer('POST', ACCEPT, 200, acceptedPoke({ alreadyAccepted: true, acceptedHere: false }));
+            await replay;
+            expect(request.request.body).toEqual({ acceptKey: slotTwoKey });
+            expect((await profile()).money).toBe(before);
+            expect((await profile()).storyFlags[giftMoneyFlag(GIFT_ID)]).toBeUndefined();
+            expect(readAcceptLedger()).toEqual([]);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+
+            // Slot 1's entry is untouched: its own replay still credits it.
+            localStorage.setItem(SAVE_SLOT_POINTER_KEY, JSON.stringify({ active: 1, started: [1, 2] }));
+            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7, acceptKey: slotOneKey }]);
+        });
+
+        it("another device's accept: this press is told acceptedHere false, credits nothing and says where it went", async () => {
+            await listPoke();
+            const before = (await profile()).money;
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, acceptedPoke({ alreadyAccepted: true, acceptedHere: false }));
+
+            expect(await pending).toEqual({ ok: false, reason: 'accepted-elsewhere' });
+            expect((await profile()).money).toBe(before);
+            expect(service.gifts()).toEqual([]);
+            expect(readAcceptLedger()).toEqual([]);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
+        it('a sign-out mid-accept credits nothing and keeps the entry for that account', async () => {
+            await listPoke();
+            const before = (await profile()).money;
+            const pending = service.accept(GIFT_ID);
+            await vi.waitFor(() => {
+                const [request] = http.match({ method: 'POST', url: ACCEPT });
+                if (!request) throw new Error('no accept sent yet');
+                accountVersion = 2;
+                request.flush(acceptedPoke(), { status: 200, statusText: 'OK' });
+            }, { interval: 1 });
+
+            expect(await pending).toEqual({ ok: false, reason: 'signed-out' });
+            expect((await profile()).money).toBe(before);
+            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7, acceptKey: expect.stringMatching(UUID) }]);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
+        it('a sign-out while the credit waits on the save barrier writes nothing', async () => {
+            await listPoke();
+            const before = (await profile()).money;
+            const credit = vi.spyOn(save, 'creditGiftMoney');
+            // Another save write holds the barrier, so the credit queues behind it.
+            let release!: () => void;
+            (db.service as unknown as { saveOperations: Promise<void> }).saveOperations = new Promise<void>(resolve => (release = resolve));
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, acceptedPoke());
+            await vi.waitFor(() => expect(credit).toHaveBeenCalled(), { interval: 1 });
+            // The sign-out lands while it waits; the write then finds it is not the owner.
+            accountVersion = 2;
+            release();
+
+            expect(await pending).toEqual({ ok: false, reason: 'signed-out' });
+            expect((await profile()).money).toBe(before);
+            expect(readAcceptLedger()).toHaveLength(1);
+        });
+
+        it('a restore while the accept was out credits nothing into the replacement save', async () => {
+            await listPoke();
+            const before = (await profile()).money;
+            const pending = service.accept(GIFT_ID);
+            await vi.waitFor(() => {
+                const [request] = http.match({ method: 'POST', url: ACCEPT });
+                if (!request) throw new Error('no accept sent yet');
+                // A restore swaps the save in under it (the cloud save's restore offer).
+                void TestBed.inject(DatabaseService).replaceSave(async () => undefined);
+                request.flush(acceptedPoke(), { status: 200, statusText: 'OK' });
+            }, { interval: 1 });
+
+            expect(await pending).toEqual({ ok: false, reason: 'signed-out' });
+            expect((await profile()).money).toBe(before);
+            expect(readAcceptLedger()).toHaveLength(1);
+        });
+
+        it('reads an update-required refusal, clears the entry and keeps the gift', async () => {
+            await listPoke();
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 409, { statusCode: 409, message: GIFT_ERRORS.updateRequired });
+            expect(await pending).toEqual({ ok: false, reason: 'update-required' });
+            expect(service.gifts().map(g => g.id)).toEqual([GIFT_ID]);
+            expect(readAcceptLedger()).toEqual([]);
+        });
+
+        it('replays an entry written before accept keys under a key minted once', async () => {
+            localStorage.setItem(GIFT_ACCEPT_LEDGER_KEY, JSON.stringify([{ giftId: GIFT_ID, userId: 7 }]));
+            const minted = readAcceptLedger()[0].acceptKey;
+            const replay = service.recoverAccepts();
+            const request = await answer('POST', ACCEPT, 200, acceptedPoke({ alreadyAccepted: true }));
+            await replay;
+            expect(request.request.body).toEqual({ acceptKey: minted });
+        });
+
+        it('asks the main menu to say a gift, not a message', async () => {
+            service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [poke()] });
+            await vi.waitFor(() => expect(service.menuPromptKind()).toBe('gift'));
+        });
+    });
+
+    describe('an item gift (doc 81 §5, a later build)', () => {
+        const items = () => gift({ pokemon: null, items: [{ itemId: 'oran-berry', qty: 3 }], message: 'Snacks.' });
+
+        it('is not accepted by this build: asked first, it stays in the mailbox', async () => {
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [items()] });
+            await read;
+            expect(await service.accept(GIFT_ID)).toEqual({ ok: false, reason: 'update-required' });
+            expect(service.gifts()).toHaveLength(1);
+            expect(readAcceptLedger()).toEqual([]);
+            nothingSent();
+        });
+
+        it('a replay that turns out to be one keeps its entry for a build that can credit it', async () => {
+            recordAccept(GIFT_ID, 7);
+            const replay = service.recoverAccepts();
+            await answer('POST', ACCEPT, 200, accepted({ gift: items(), pokemon: null, alreadyAccepted: true }));
+            await replay;
+            expect(readAcceptLedger()).toHaveLength(1);
+        });
+
+        it('is a gift to the main menu', async () => {
+            service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [items()] });
+            await vi.waitFor(() => expect(service.menuPromptKind()).toBe('gift'));
         });
     });
 

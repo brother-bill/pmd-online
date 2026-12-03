@@ -1,6 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, Injector, effect, inject } from '@angular/core';
-import type { PresenceHeartbeatRequest } from '@singularity/pmd-contracts';
+import {
+    SERVER_NOTICE_HEADER,
+    SERVER_RELEASE_HEADER,
+    ServerReleaseSchema,
+    parseServerNoticeHeader,
+    type PresenceHeartbeatRequest,
+} from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
@@ -8,12 +14,27 @@ import { HeartbeatScheduler } from '../lib/presence/heartbeat-scheduler';
 import { UUID_V4, uuidV4 } from '../lib/presence/uuid-v4';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
+import { ServerNoticeService, type ServerNoticeReport } from './server-notice.service';
 
 /** The tab's session id: one per tab, kept across a reload of it. */
 export const PRESENCE_SESSION_KEY = 'pmd:presence-session';
 
 /** The scenes in front of the title's "Press START": no one has played yet. */
 const BEFORE_PLAY: ReadonlySet<string> = new Set([Scenes.Boot, Scenes.Preloader, Scenes.Intro, Scenes.Title]);
+
+/**
+ * The server notice and release a heartbeat's answer carries, or null for
+ * an answer that is not the 204 (a failure says nothing about either).
+ * A malformed header is no notice and no release.
+ */
+export function heartbeatServerReport(response: Pick<Response, 'status' | 'headers'>): ServerNoticeReport | null {
+    if (response.status !== 204) return null;
+    const release = ServerReleaseSchema.safeParse(response.headers.get(SERVER_RELEASE_HEADER));
+    return {
+        notice: parseServerNoticeHeader(response.headers.get(SERVER_NOTICE_HEADER)),
+        release: release.success ? release.data : null,
+    };
+}
 
 /** True once the live scene is past the title screen (the menu, or anything after it). */
 export function isPastTitle(sceneKey: string | undefined): boolean {
@@ -57,6 +78,10 @@ export function presenceSessionId(storage: Pick<Storage, 'getItem' | 'setItem'> 
  *   no install id, just the sid. The server never ties a heartbeat to
  *   anyone, and neither does this.
  *
+ * - **The planned restart notice** rides on the answer: its 204 carries
+ *   `X-PMD-Notice` and `X-PMD-Release`, handed to `ServerNoticeService`.
+ *   A failed beat hands over nothing.
+ *
  * Nothing waits on it and nothing reports it: a beat that fails is the next
  * beat's to make.
  */
@@ -67,6 +92,7 @@ export class PresenceHeartbeatService {
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
     private readonly online = inject(ONLINE_FEATURES);
+    private readonly serverNotice = inject(ServerNoticeService);
 
     private started = false;
     private sessionId: string | null = null;
@@ -107,8 +133,9 @@ export class PresenceHeartbeatService {
     private async beat(): Promise<void> {
         this.sessionId ??= presenceSessionId(this.sessionStorage());
         const body: PresenceHeartbeatRequest = { sid: this.sessionId };
+        let response: Response;
         try {
-            await pmdApiFetch('/pmd/presence/heartbeat', {
+            response = await pmdApiFetch('/pmd/presence/heartbeat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
@@ -117,7 +144,10 @@ export class PresenceHeartbeatService {
             });
         } catch {
             /* offline: the next beat tries again */
+            return;
         }
+        const report = heartbeatServerReport(response);
+        if (report) this.serverNotice.heard(report);
     }
 
     private sessionStorage(): Storage | null {

@@ -16,7 +16,15 @@ import { waitForChatLayer } from '../helpers/boot';
  * What only a real browser can show is that the three layers meet — the
  * overlay takes the keypress, `EmoteService` lets it through the ownership
  * check, `ChatService` puts it on the chat path, and the SCENE performs it
- * over the right sprite. Every assertion below is on that seam.
+ * over the right sprite, on the right body, and says it to a screen reader.
+ * Every assertion below is on that seam.
+ *
+ * Since 2026-12-03 (owner: "emotes from the emote wheel don't need to show up
+ * in chat") an emote writes no chat line; the scene that performs it
+ * announces it through the CDK live region in the line's old words, and an
+ * animation emote really plays on the walker (it used to be cut off by the
+ * walker's next frame of standing still). `anim-emotes-on-body.spec.ts` walks
+ * every animation row over three species without a browser.
  *
  * Canvas + CDN test (the square has to actually load), so it skips itself
  * when the asset host is unreachable, like the rest of the canvas suite.
@@ -46,6 +54,9 @@ interface WheelReadout {
 
 const wheel = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.emoteWheel() as WheelReadout);
+
+/** The CDK live region every `LiveAnnouncer.announce` writes into. */
+const liveRegion = (page: Page) => page.locator('.cdk-live-announcer-element');
 
 /**
  * Read the live bubbles FIRST and on a tight interval: an emote bubble is
@@ -122,6 +133,8 @@ test.describe('emote wheel — solo in the square', () => {
         const ring = page.getByRole('listbox', { name: /emote/i });
         const logLength = () =>
             page.evaluate(() => (window as any).__pmdTestApi.chatLog().length as number);
+        const bubbleCount = () =>
+            page.evaluate(() => (window as any).__pmdTestApi.chatBubbles().length as number);
 
         // Cancel first: Esc must send nothing and hand the walker its keys
         // back — a wheel that stays "open" to the scene strands the player.
@@ -131,7 +144,7 @@ test.describe('emote wheel — solo in the square', () => {
         await page.keyboard.press('Escape');
         await expect(ring).toBeHidden();
         await page.keyboard.up('v');
-        expect(await logLength(), 'cancelling sends nothing').toBe(before);
+        expect(await bubbleCount(), 'cancelling sends nothing').toBe(0);
         expect((await wheel(page)).open, 'Esc gives the walker its input back').toBe(false);
 
         // The real gesture: hold V, and the ring is a listbox from that
@@ -150,28 +163,37 @@ test.describe('emote wheel — solo in the square', () => {
         await page.keyboard.up('v');
         await expect(ring, 'releasing V closes the wheel').toBeHidden();
 
-        // The log is the accessible channel (§11.5): an emote a player
-        // cannot see as a sprite is still a readable line.
-        const log = await page.evaluate(() => (window as any).__pmdTestApi.chatLog());
-        expect(log.at(-1)).toMatchObject({ kind: 'e', phraseId: 'emoji.happy' });
-        expect(log.at(-1).text, 'the log line names the emote').not.toBe('');
+        // The emote is the message: no chat line. A screen reader hears it
+        // through the live region instead, in the words the line used to say.
+        expect(await logLength(), 'an emote writes no chat line').toBe(before);
+        await expect(liveRegion(page)).toHaveText(/^.+: Happy$/);
     });
 
-    test('an owned animation emote plays on the body; an unowned one is refused', async ({ game }) => {
+    test('an owned animation emote plays on the body, with no chat line; an unowned one is refused', async ({ game }) => {
         const page = await square(game);
 
         // anim.pose is a starter, and Charmander has Pose in its manifest —
-        // so this is the un-degraded path (doc 23 §11.1).
+        // so this is the un-degraded path (doc 23 §11.1). Pose is not in the
+        // walker's narrowed load, so this also fetches the sheet first.
+        const logBefore = await page.evaluate(() => (window as any).__pmdTestApi.chatLog().length as number);
         const played = await page.evaluate(() =>
             (window as any).__pmdTestApi.playEmote('anim.pose'),
         );
         expect(played).toBe(true);
 
-        // No bubble for an anim emote on a scene that CAN animate it: the
-        // body is the channel. The log line still carries the name.
-        const log = await page.evaluate(() => (window as any).__pmdTestApi.chatLog());
-        expect(log.at(-1)).toMatchObject({ kind: 'e', phraseId: 'anim.pose' });
-        expect(log.at(-1).text).not.toBe('');
+        // The body is the channel: the walker strikes its Pose and holds it
+        // through frames of standing still, which used to put Idle straight
+        // back. Read on a tight interval: a one-shot ends on the scene clock.
+        await expect
+            .poll(() => page.evaluate(() => (window as any).__pmdTestApi.walkerAnimation() as string | null), {
+                message: 'the Pose plays on your own Pokemon',
+                intervals: [50, 50, 100, 100, 250],
+                timeout: 10_000,
+            })
+            .toBe('Pose');
+        // No chat line; the live region names it.
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.chatLog().length as number)).toBe(logBefore);
+        await expect(liveRegion(page)).toHaveText(/^.+: Show Off$/);
 
         // anim.dance is the brown belt's, and this save has no belts.
         const refused = await page.evaluate(() =>

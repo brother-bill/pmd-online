@@ -168,13 +168,52 @@ a **seat** per facing:
   or `frameRules`; there are none yet. Dev tools' cosmetics preview nudges and
   exports them.
 
+### Lenses: what a turned head shows of a pair of glasses (2026-12-03)
+
+The owner, after the seats: "the sun glasses appears as if its covering two
+eyes, but one set of eyes is always hidden when looking sideways". Every
+eyewear piece is drawn straight on, so a placement's `lenses` cuts that drawing
+per facing (`eyewear-lenses.ts`), by rule and out of the piece's own pixels:
+no art per facing and no numbers per species, and a new eyewear piece gets its
+cuts for nothing. The rig bakes every cut into the shared atlas
+(`accessoryArts`) and swaps the frame with the facing.
+
+- **Profile** (left, right): the near lens only, on the face seat, which in
+  profile is the one eye that shows, and the temple arm back from its outer
+  rim toward the ear, two pixels shorter than the lens is wide, in the rim's
+  color. The far lens and the bridge are behind the snout.
+- **Three-quarter, toward the camera** (down-left, down-right): the near lens
+  in full, the bridge, and the far lens foreshortened (every other column out
+  from its inner rim), its outer rim gone round the side of the head. Pivot
+  halfway between the lenses, on the seat (the middle of the eye pair).
+- **Three-quarter, away** (up-left, up-right): the same cut behind the head,
+  with the near lens where the authored drawing has it, so its tip still
+  peeks past the face's side while the far one no longer pokes out behind.
+- **Straight on and away** (down, up): as authored.
+
+Which lens is near is read in the drawing's own columns: facing right the
+camera sees the right side of the head, which is the drawing's left lens
+(the 3D glasses show blue facing right and red facing left). Every
+two-lens face piece uses it through `GLASSES_DIRECTIONS`; the monocle and the
+eyepatch are already one lens and keep `RIGHT_EYE_DIRECTIONS`.
+
+A profile's face seat now goes on the eye itself, no further forward than
+puts the lens's front rim on the snout's tip (`frontmostFaceX` in the audit;
+it used to stop at the default seat, 4px back, where the whole pair's front
+lens ended at the snout). `pnpm run audit:cosmetics -- --only <ids> --eyewear`
+prints each lens's box against the eye it covers, facing by facing.
+`docs/art/cosmetic-placement/eyewear-six.png` is Pikachu, Squirtle, Riolu,
+Phanpy, Eevee and Charmander in all eight facings, before then after;
+`eyewear-others.png` is every other eyewear piece on Pikachu.
+
 An accessory sorts one representable depth in front of or behind its body
 (`accessoryDepth`), so whatever covers the body covers what it wears. Draw order
 by facing: a hat draws over the head in all eight facings (from behind, the
 brim's back edge is in front of the skull; it drew behind there until the
 placement audit). Glasses draw behind the head facing away, on a measured body
-only (`seatedOnly`: the default seat would hold them over the skull); a piece
-on one eye hides when that eye faces away. The pendant and the bow tie are
+only (`seatedOnly`: the default seat would hold them over the skull), and are
+cut to what each facing shows of them (Lenses, above); a piece on one eye
+hides when that eye faces away. The pendant and the bow tie are
 hidden on back facings; a cape draws over the back there and behind the body
 elsewhere.
 

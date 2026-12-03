@@ -55,11 +55,12 @@ test.describe('the developer cosmetics preview', () => {
             for (const facing of PMD_DIRECTIONS) {
                 await expect(dialog.getByTestId(`cosmetics-facing-${facing}`)).toHaveAttribute('data-rendered', 'true', { timeout: 30_000 });
             }
-            // Facing the camera both pieces show; from behind the glasses are
-            // hidden by their facing rule and the hat stays.
+            // Both pieces are drawn in every facing: from behind, the glasses sit
+            // BEHIND the head on a measured body (`BEHIND_THE_HEAD` since the
+            // placement audit, #2148), so their arms show past it, and the hat stays.
             await expect(dialog.getByTestId('cosmetics-facing-down')).toHaveAttribute('data-visible-pieces', '2');
             await expect(dialog.getByTestId('cosmetics-facing-right')).toHaveAttribute('data-visible-pieces', '2');
-            await expect(dialog.getByTestId('cosmetics-facing-up')).toHaveAttribute('data-visible-pieces', '1');
+            await expect(dialog.getByTestId('cosmetics-facing-up')).toHaveAttribute('data-visible-pieces', '2');
             await expect(dialog.getByTestId('cosmetics-status')).toContainText('Piplup');
 
             // The two pictures the owner asked for: the canvas whole (every

@@ -79,17 +79,22 @@ function hatDirections(y: number): AccessoryDefinition['directions'] {
 const CAFE_HAT_DIRECTIONS = hatDirections(CAFE_HAT_Y);
 
 /**
- * Across both eyes, slid off the snout in profile. Facing away, BEHIND the
- * head (owner, 2026-12-02: "glasses behind the head when facing away"): the
- * skull covers the lenses and only what a wide pair holds past the head's
- * sides shows, as the arms would. Only on a measured body (`seatedOnly`);
- * elsewhere, and everywhere before the placement audit, hidden.
+ * Across both eyes from the front. Turned, the pair is cut to what that
+ * facing shows of it (owner, 2026-12-02: "one set of eyes is always hidden
+ * when looking sideways"; `eyewear-lenses.ts`): in profile the near lens on
+ * the one eye that shows, with its temple arm back toward the ear; on a
+ * diagonal the near lens in full and the far one foreshortened round the
+ * side of the head. Facing away, BEHIND the head (owner, 2026-12-02:
+ * "glasses behind the head when facing away"): the skull covers the lenses
+ * and only what a wide pair holds past the head's sides shows, as the arms
+ * would. Only on a measured body (`seatedOnly`); elsewhere, and everywhere
+ * before the placement audit, hidden.
  */
 const BEHIND_THE_HEAD = { layer: 'behind', seatedOnly: true } as const;
 const GLASSES_DIRECTIONS: AccessoryDefinition['directions'] = {
-    'down-right': faceSeat('down-right'), right: faceSeat('right'),
-    'down-left': faceSeat('down-left'), left: faceSeat('left'),
-    'up-right': BEHIND_THE_HEAD, up: BEHIND_THE_HEAD, 'up-left': BEHIND_THE_HEAD,
+    'down-right': { ...faceSeat('down-right'), lenses: 'quarter' }, right: { ...faceSeat('right'), lenses: 'profile' },
+    'down-left': { ...faceSeat('down-left'), lenses: 'quarter' }, left: { ...faceSeat('left'), lenses: 'profile' },
+    'up-right': { ...BEHIND_THE_HEAD, lenses: 'quarter' }, up: BEHIND_THE_HEAD, 'up-left': { ...BEHIND_THE_HEAD, lenses: 'quarter' },
 };
 
 /** On the right eye: gone whenever that eye faces away (a single lens behind the head reads as nothing). */

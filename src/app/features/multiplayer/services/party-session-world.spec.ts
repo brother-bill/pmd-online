@@ -420,6 +420,32 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(replies.mock.calls).toEqual([[{ r: 'accept' }, 'w-eve']]);
         });
 
+        it('hands on the relay’s restart notice, with the world’s name, only while in town', async () => {
+            const h = harness();
+            const heard = vi.fn();
+            h.session.onWorldRestartNotice = heard;
+            await h.enterWorld([], 'north');
+            h.socket().frame({ t: 'notice', kind: 'restart', ms: 30_000 });
+            expect(heard.mock.calls).toEqual([[{ ms: 30_000, world: 'Zosma' }]]);
+
+            // Away in a dungeon or at home: the socket is parked, nothing is said.
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 1 });
+            h.socket().frame({ t: 'notice', kind: 'restart', ms: 20_000 });
+            h.session.updateLocalStatus({ location: 'plot', homeOwner: 'me' });
+            h.socket().frame({ t: 'notice', kind: 'restart', ms: 10_000 });
+            expect(heard).toHaveBeenCalledTimes(1);
+
+            h.session.updateLocalStatus({ location: 'hub' });
+            h.socket().frame({ t: 'notice', kind: 'restart', ms: 5_000 });
+            expect(heard.mock.calls.at(-1)).toEqual([{ ms: 5_000, world: 'Zosma' }]);
+
+            // Gone with the world.
+            const room = h.socket();
+            h.session.leaveWorld();
+            room.frame({ t: 'notice', kind: 'restart', ms: 1_000 });
+            expect(heard).toHaveBeenCalledTimes(2);
+        });
+
         it('keeps the world roster', async () => {
             const h = harness();
             await h.enterWorld();

@@ -103,8 +103,10 @@ export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, reado
     home3d: ['story.controls.intro.home3d', 'story.controls.intro.home3dCampTurn'],
     camp3d: ['story.controls.intro.camp3d'],
     // The pointer's routes in a dungeon (#4540): click or tap to walk, the
-    // right button held to turn, and what stops a walk.
-    dungeon: ['story.controls.intro.dungeon'],
+    // right button held to turn, and what stops a walk. Then Wait: Sprint
+    // held with the attack press (owner 2026-12-02), a chord of two bindings
+    // rather than an action of its own, so it has no row to remap.
+    dungeon: ['story.controls.intro.dungeon', 'story.controls.intro.dungeonWait'],
 };
 
 /** Keys whose `keyToken` is not already readable as written. */

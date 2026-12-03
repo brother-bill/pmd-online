@@ -50,6 +50,9 @@ import {
 import { DungeonDebugger } from '../lib/dungeon-debugger';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
+import { REST_STOP_LINES, type RestWatch } from '../lib/dungeon-player/rest-hold';
+import { who } from '../lib/turn-system/log-ref';
+import { isCalmShopkeeper } from '../lib/turn-system/entity-queries';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
@@ -1637,16 +1640,19 @@ export class DungeonScene extends BaseScene {
                 };
             },
         });
-        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId, announce }) => {
             // A3-5c: any emote of ours is the wave the dreaming star waits for
             if (speakerId === CHAT_SELF && emoteId) this.floorEncounterController?.noteLocalEmote();
             if (!text || !this.chatBubbles || !this.scene.isActive()) return;
             // Speaker not on this floor (hub, other floor) — log line only
             if (!bubbleAnchor(speakerId)) return;
             const def = emoteId ? getEmoteDef(emoteId) : undefined;
-            // An emote is PERFORMED (doc 23 §11.3); everything else bubbles.
-            if (def) this.emoteStage?.perform(speakerId, def, text);
-            else this.chatBubbles.show(speakerId, text);
+            // An emote is PERFORMED (doc 23 §11.3), and announced, since it
+            // is no chat line (owner 2026-12-03); everything else bubbles.
+            if (def) {
+                this.emoteStage?.perform(speakerId, def, text);
+                if (announce) void this.talkAnnouncer.announce(announce, 'polite');
+            } else this.chatBubbles.show(speakerId, text);
             this.chatBubbles.updatePositions(bubbleAnchor);
         });
         this.onFrame('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
@@ -3133,7 +3139,14 @@ export class DungeonScene extends BaseScene {
         this.entityGrid = new EntityGrid();
         const pokemonCfg = availablePokemon.find(p => p.id === this.currentPokemonId);
         const leaderMegaForme = this.resolveLeaderMega();
-        this.playerAdapter = new PlayerEntityAdapter(
+        // This build's own leader. Any await below can hand the scene to a
+        // teardown (`cleanupTurnSystem` clears `playerAdapter`: a run ending,
+        // a leader switch, the stairs) or to a newer build with its own
+        // leader. Read after an await, `this.playerAdapter` is then nothing
+        // or somebody else's (PMD-ONLINE-2Z, "reading 'stats'" of undefined),
+        // so this build reads `adapter`, and stops once `superseded()`: the
+        // floor belongs to the teardown or the newer build from there.
+        const adapter = new PlayerEntityAdapter(
             this.player,
             this.leaderEntry?.species ?? pokemonCfg?.name ?? 'Unknown',
             this.currentPokemonId,
@@ -3143,28 +3156,30 @@ export class DungeonScene extends BaseScene {
             // the display name stays the base species
             leaderMegaForme?.megaSpecies,
         );
-        this.playerAdapter.megaForme = leaderMegaForme?.forme;
+        this.playerAdapter = adapter;
+        const superseded = (): boolean => this.playerAdapter !== adapter;
+        adapter.megaForme = leaderMegaForme?.forme;
         if (this.leaderEntry && freshEntry) {
-            this.playerAdapter.stats = createRosterStats(
+            adapter.stats = createRosterStats(
                 this.leaderEntry,
                 leaderMegaForme?.megaSpecies,
             );
         } else if (this.leaderEntry && this.leaderEntry.xp > 0) {
-            this.playerAdapter.stats.xp = this.leaderEntry.xp;
+            adapter.stats.xp = this.leaderEntry.xp;
             const levelCap = (this.leaderEntry as CappedRosterEntry).levelCap;
-            if (levelCap !== undefined) this.playerAdapter.stats.levelCap = levelCap;
+            if (levelCap !== undefined) adapter.stats.levelCap = levelCap;
         }
-        this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
+        adapter.heldItem = this.leaderEntry?.heldItem ?? null;
         // Stickiness rides in from the roster entry (doc 30 §1.4), so a
         // stuck scarf is still stuck after a floor rebuild and after a
         // parked run is resumed.
-        this.playerAdapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
-        this.applyHeldBonuses(this.playerAdapter);
+        adapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
+        this.applyHeldBonuses(adapter);
         let carriedPlayerPp: number[] | undefined;
         let carriedMoveLinks: boolean[] | undefined;
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset per floor
-            this.playerAdapter.stats = {
+            adapter.stats = {
                 ...this.carryOver.stats,
                 statStages: { ...DEFAULT_PMD_STAT_STAGES },
                 // Speed effects (Agility, String Shot, All-Mach Orb) and
@@ -3175,36 +3190,38 @@ export class DungeonScene extends BaseScene {
                 charging: undefined,
                 lastDamageTaken: undefined,
             };
-            this.playerAdapter.moves = [...this.carryOver.moves];
-            this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
+            adapter.moves = [...this.carryOver.moves];
+            this.player.defaultMoveName = adapter.moves[0] ?? 'Tackle';
             carriedPlayerPp = this.carryOver.pp;
             carriedMoveLinks = this.carryOver.moveLinks;
             this.carryOver = undefined;
         } else if (this.leaderEntry && this.leaderEntry.moves.length > 0) {
-            this.playerAdapter.moves = [...this.leaderEntry.moves];
-            this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
+            adapter.moves = [...this.leaderEntry.moves];
+            this.player.defaultMoveName = adapter.moves[0] ?? 'Tackle';
         } else {
-            await this.playerAdapter.initMoves();
+            await adapter.initMoves();
+            // The moveset is a data load: the floor can be torn down under it
+            if (superseded()) return;
         }
         // IQ (doc 16): plumb the roster's IQ + resolved group onto the entity
         // so IQ-skill effects can fire. Brick Tough's +10 max HP applies once on
         // a fresh dungeon entry; a floor-advance carry-over already includes it.
-        this.playerAdapter.stats.iq = this.leaderEntry?.iq ?? 0;
+        adapter.stats.iq = this.leaderEntry?.iq ?? 0;
         // Gender (doc 16) rides along for the one mechanic that reads it:
         // Infatuation (doc 30 §1.1). A roster member's gender was rolled
         // once at recruitment and persisted; absent (genderless, or a
         // pre-gender save) falls through to the deterministic per-id
         // derivation in `gender.ts`, same as a wild spawn.
-        this.playerAdapter.stats.gender = this.leaderEntry?.gender;
-        this.playerAdapter.stats.iqGroup = iqGroupFor(
+        adapter.stats.gender = this.leaderEntry?.gender;
+        adapter.stats.iqGroup = iqGroupFor(
             this.leaderEntry?.dexNo ?? 0,
-            getPMDSpecies(this.playerAdapter.speciesName)?.eggGroups ?? [],
+            getPMDSpecies(adapter.speciesName)?.eggGroups ?? [],
         );
-        this.playerAdapter.wireEntityGrid(
+        adapter.wireEntityGrid(
             this.entityGrid,
             (x, y) => !!this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
         );
-        this.entityGrid.add(this.playerAdapter);
+        this.entityGrid.add(adapter);
 
         // Party of leader + up to 2 (doc 03 §4)
         await this.spawnPartyAllies(freshEntry);
@@ -3240,19 +3257,33 @@ export class DungeonScene extends BaseScene {
               }
             : undefined;
 
+        // The allies and the enemy pool are loads too
+        if (superseded()) return;
+
+        /**
+         * A spawn's bodies, or null when the floor went while their sprites
+         * loaded. Those bodies are on no board then, and no teardown knows
+         * them, so they go here; and `this.enemies` is the newer build's.
+         */
+        const keepSpawns = (spawned: EnemyEntity[]): EnemyEntity[] | null => {
+            if (!superseded()) return spawned;
+            for (const enemy of spawned) enemy.destroy();
+            return null;
+        };
+
         // Create the turn engine before spawning so boss spawns can use it
         this.turnEngine = new TurnEngine(
             this.dungeonTurnStore,
             this.entityGrid,
             this.dungeonRenderer.getDataManager(),
-            this.playerAdapter,
+            adapter,
             this.dungeonState,
         );
 
         // Floor-carried PP into the fresh engine's tracker (run() applies
         // these over its full-PP init — the same hook resumes use)
-        if (carriedPlayerPp && this.playerAdapter) {
-            this.turnEngine.setPpRestore(this.playerAdapter.id, carriedPlayerPp);
+        if (carriedPlayerPp) {
+            this.turnEngine.setPpRestore(adapter.id, carriedPlayerPp);
         }
         // Move links (doc 30 §1.6) travel the same two roads PP does: across
         // a floor rebuild from the carry-over, and into a fresh run from the
@@ -3260,7 +3291,7 @@ export class DungeonScene extends BaseScene {
         // since shrunk (or a `maxLinkedMoves` the owner has turned down)
         // arrives as a legal chain rather than an index into nothing.
         this.turnEngine.playerMoveLinks = normalizeMoveLinks(
-            this.playerAdapter.moves,
+            adapter.moves,
             carriedMoveLinks ?? this.leaderEntry?.moveLinks,
         );
         for (const [allyId, carry] of this.allyCarry) {
@@ -3275,7 +3306,7 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.setCafeMeal(cafeMealEffect(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())));
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
-        this.lastCueLevel = this.playerAdapter?.stats.level;
+        this.lastCueLevel = adapter.stats.level;
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
@@ -3294,7 +3325,10 @@ export class DungeonScene extends BaseScene {
         );
         this.turnEngine.setSecondaryTerrain(secondaryKind);
         this.player.setTerrainPolicy(tileType =>
-            canEnterTile(tileType, traversalOf(this.playerAdapter!.stats), secondaryKind),
+            // `adapter`, never `this.playerAdapter`: the body outlives a
+            // teardown (a leader switch, the results), and a step tried in
+            // that gap read the stats of no leader at all
+            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind),
         );
 
         if (bossFloor) {
@@ -3319,7 +3353,9 @@ export class DungeonScene extends BaseScene {
             } else {
                 // Fresh spawn, or a mid-fight rebuild (leader-faint cascade)
                 // restoring the surviving bosses' HP and positions
-                this.enemies = await this.bossFloor.spawnBosses(this.bossCarry ?? undefined);
+                const bosses = keepSpawns(await this.bossFloor.spawnBosses(this.bossCarry ?? undefined));
+                if (!bosses) return;
+                this.enemies = bosses;
                 // No reinforcements on a boss floor — spawner context not set
                 this.bossFloor.armBossScript(enemyPool, spawnOptions);
             }
@@ -3331,7 +3367,9 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.setAnnihilationVictory(!!dojoBout);
             this.turnEngine.setXpDisabled(true);
             this.turnEngine.setBellyDisabled(true);
-            this.enemies = dojoBout ? await this.spawnDojoOpponents(dojoBout) : [];
+            const opponents = keepSpawns(dojoBout ? await this.spawnDojoOpponents(dojoBout) : []);
+            if (!opponents) return;
+            this.enemies = opponents;
         } else if (this.secretRoom) {
             // The secret room is the one safe room in the game (doc 30
             // §1.3): nothing is spawned and no spawner context is set, so
@@ -3344,17 +3382,21 @@ export class DungeonScene extends BaseScene {
                     : 'dungeon.log.floor.quiet-room',
             );
         } else if (this.run.isTutorial?.()) {
-            this.enemies = await this.spawnTutorialEnemies(tiles);
+            const tutorialEnemies = keepSpawns(await this.spawnTutorialEnemies(tiles));
+            if (!tutorialEnemies) return;
+            this.enemies = tutorialEnemies;
         } else if (this.enemyCarry) {
             // Same floor, rebuilt mid-run: restore, never re-roll (a fresh
             // spawnEnemies would put every enemy back at full HP on its
             // original tile — the floor visibly resetting mid-fight)
-            this.enemies = await EnemySpawner.respawnCarried(
+            const carried = keepSpawns(await EnemySpawner.respawnCarried(
                 this,
                 this.entityGrid,
                 this.pokemonLoader,
                 this.enemyCarry,
-            );
+            ));
+            if (!carried) return;
+            this.enemies = carried;
             this.enemyCarry = null;
             this.turnEngine.setSpawnerContext(
                 this,
@@ -3364,7 +3406,7 @@ export class DungeonScene extends BaseScene {
                 spawnOptions,
             );
         } else {
-            this.enemies = await EnemySpawner.spawnEnemies(
+            const spawned = keepSpawns(await EnemySpawner.spawnEnemies(
                 this,
                 tiles,
                 this.entityGrid,
@@ -3372,7 +3414,9 @@ export class DungeonScene extends BaseScene {
                 enemyPool,
                 spawnOptions,
                 this.partySpawnReservation(),
-            );
+            ));
+            if (!spawned) return;
+            this.enemies = spawned;
             if (this.enemies.some(e => e.isShiny)) {
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-nearby');
             }
@@ -3414,6 +3458,7 @@ export class DungeonScene extends BaseScene {
 
         // A1-5 first-graypatch (doc 15): d3 f3, once per profile
         await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
+        if (superseded()) return;
 
         // Z-targeting: enemies the player can currently see. The rule itself
         // is `canTarget` (visibility/target-sight.ts) — the darkness mask
@@ -3421,6 +3466,14 @@ export class DungeonScene extends BaseScene {
         // scene's job here is only to say what a wall is and where the rooms
         // are; that split is what made the rule assertable in a spec.
         this.player.getVisibleEnemies = () => this.visibleEnemies().map(e => ({ x: e.position.x, y: e.position.y }));
+        // Wait held (Sprint + attack, `rest-hold.ts`): what the rest watches,
+        // and the line when the game ends it rather than the player.
+        this.player.restWatch = () => this.restWatch();
+        this.player.onRestStopped = reason => {
+            if (this.playerAdapter) {
+                this.dungeonTurnStore.addMessage(REST_STOP_LINES[reason], { name: who(this.playerAdapter) });
+            }
+        };
 
         // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
         // it never takes it. Declining costs nothing and leaves the (now
@@ -3532,7 +3585,7 @@ export class DungeonScene extends BaseScene {
             const profile = await this.saveService.getProfile();
             const tier = rankForRp(profile.rankPoints);
             const friendBow =
-                getItemDef(this.playerAdapter.heldItem ?? '')?.held?.recruitBonus ?? 0;
+                getItemDef(adapter.heldItem ?? '')?.held?.recruitBonus ?? 0;
             this.turnEngine.recruitMods = {
                 rankBonus: tier.recruitBonus,
                 friendBowBonus: friendBow,
@@ -3578,6 +3631,8 @@ export class DungeonScene extends BaseScene {
             await this.spawnBazaarKeepers();
             this.rollFloorWeather();
         }
+        // The profile, the guest, the missions and the keepers are loads
+        if (superseded()) return;
 
         // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue
         // lifecycle. No pit quicksave: level-5 copies can't resume from
@@ -3756,9 +3811,7 @@ export class DungeonScene extends BaseScene {
                 this.displacePlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
                 if (mutual) this.playerAdapter?.tickIdleWait();
             };
-            if (this.playerAdapter) {
-                this.playerAdapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
-            }
+            adapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
             this.turnEngine.externalTurnGate = () =>
                 this.floorSync.myTurn() && !this.bossFloor.bossReadersActive();
             this.turnEngine.externalTurnGateOpened = async () => {
@@ -3809,7 +3862,7 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onItemUsed = (item, hosting) => this.renderUsedItem(item, hosting);
             this.floorSync.onOwnStrikeResolved = strike => this.landOwnStrike(strike);
             this.floorSync.onStrikeRefused = (seq, reason) => this.loseOwnStrike(seq, reason);
-            this.playerAdapter.setSwingGate(() => this.swingGate());
+            adapter.setSwingGate(() => this.swingGate());
             // Moves, waits and items meet the swing's gate (doc 55 §4.6): an
             // action the floor would drop is refused at input, not spent.
             if (this.player) {
@@ -4094,7 +4147,7 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.mpRoundMode = () => this.session.isActive();
             this.turnEngine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
             const roundEngine = this.turnEngine;
-            const roundPlayer = this.playerAdapter;
+            const roundPlayer = adapter;
             this.floorSync.onReplayPending = () => { roundPlayer.tickIdleWait(); };
             this.floorSync.onRoundAdvanced = (round, engaged) =>
                 roundEngine.requestExternalTick(round, engaged).catch(error => {
@@ -4187,6 +4240,7 @@ export class DungeonScene extends BaseScene {
         // Reveal only after all local floor assets/entities are staged, before
         // either gameplay or a boss cinematic can run behind the curtain.
         if (!await this.revealFloor()) return; // scene shutdown cancelled the entry
+        if (superseded()) return;
 
         // Boss floors open with the scripted interaction (doc 03 §1) —
         // exactly once per visit: mid-fight rebuilds skip straight to combat
@@ -4209,6 +4263,9 @@ export class DungeonScene extends BaseScene {
             this.bossIntroDone = true;
         }
 
+        // The intro is the longest wait of all, and only the cinematic's
+        // branch checked what it came back to (the plain intro did not)
+        if (superseded()) return;
         if (this.bossFloor.bossPassedWithoutFight) return;
 
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
@@ -4216,7 +4273,7 @@ export class DungeonScene extends BaseScene {
 
         // MP spectator revive (doc 10 §5): the team reaching a new floor
         // brings its fallen back at 1 HP
-        if (this.session.isActive() && this.playerAdapter.stats.hp <= 0) {
+        if (this.session.isActive() && adapter.stats.hp <= 0) {
             this.turnEngine.reviveDownedPlayer(1);
             this.dungeonTurnStore.addMessage('dungeon.log.party.woke-on-new-floor');
         }
@@ -6262,6 +6319,24 @@ export class DungeonScene extends BaseScene {
 
         // Re-initialize turn system with new player
         await this.initTurnSystem(startX, startY, !midRun);
+    }
+
+    /**
+     * What a held Wait watches (`RestWatch`): the leader's HP, hits and
+     * statuses, and the foes in view. A calm shopkeeper coming into view is
+     * not an enemy appearing.
+     */
+    private restWatch(): RestWatch {
+        const leader = this.playerAdapter;
+        return {
+            hp: leader?.stats.hp ?? 0,
+            maxHp: leader?.stats.maxHp ?? 0,
+            hits: this.player?.hitsTaken ?? 0,
+            statuses: (leader?.statuses ?? []).map(status => status.type),
+            visibleFoes: this.visibleEnemies()
+                .filter(foe => !isCalmShopkeeper(foe))
+                .map(foe => foe.id),
+        };
     }
 
     /** The enemies the leader can see: Z-targeting's rule, and what stops a click walk. */
