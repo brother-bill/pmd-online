@@ -2625,7 +2625,7 @@ export class BossFloor {
         const leader = await this.host.saveService.getLeader();
         const mods = {
             rankBonus: rankForRp(profile.rankPoints).recruitBonus,
-            friendBowBonus: getItemDef(leader?.heldItem ?? '')?.held?.recruitBonus ?? 0,
+            itemBonus: getItemDef(leader?.heldItem ?? '')?.held?.recruitBonus ?? 0,
         };
         // The shared run seed, not Math.random: every party member draws the
         // same roll, so the boss cannot join on one screen and not another.

@@ -127,8 +127,6 @@ describe('taking a held item back in a dungeon (ticket #3111)', () => {
         player.heldItem = 'power_band';
         player.stats.atk += 10; // what Give put on (Power Band held bonus)
         const atkBefore = player.stats.atk;
-        // A held recruit bonus would have been set by a Give; an empty paw has none
-        (engine as unknown as { recruitMods: { itemBonus: number } }).recruitMods.itemBonus = 5;
 
         const taken = await runCollecting(engine);
 
@@ -137,10 +135,38 @@ describe('taking a held item back in a dungeon (ticket #3111)', () => {
         expect(player.stats.atk).toBe(atkBefore - 10);
         expect(count(store, 'power_band')).toBe(1);
         expect(store.playerEntity()?.heldItem).toBeFalsy();
-        expect((engine as unknown as { recruitMods: { itemBonus: number } }).recruitMods.itemBonus).toBe(0);
+        // An empty paw carries no recruit bonus
+        expect(engine.leaderRecruitMods().itemBonus).toBe(0);
         expect(store.messages().some(m => m.key === 'dungeon.log.item.took-held')).toBe(true);
         // The scene persists the emptied slot to the roster off this event
         expect(taken).toEqual([{ targetId: 'player', itemKey: 'power_band' }]);
+    });
+
+    it('counts the leader’s Friend Bow once after taking it off and giving it back', async () => {
+        // The recruit bonus used to be cached twice: once at floor start, once
+        // on every Give. Start holding the bow, take it, give it back: the
+        // roll must still see +10%, not +20%.
+        const { engine, store, player } = fixture([
+            { type: 'takeItem', targetId: 'player' },
+            { type: 'giveItem', itemKey: 'friend_bow', targetId: 'player' },
+        ]);
+        player.heldItem = 'friend_bow';
+        expect(engine.leaderRecruitMods().itemBonus).toBeCloseTo(0.1);
+
+        await runCollecting(engine);
+
+        expect(player.heldItem).toBe('friend_bow');
+        expect(count(store, 'friend_bow')).toBe(0);
+        expect(engine.leaderRecruitMods().itemBonus).toBeCloseTo(0.1);
+    });
+
+    it('drops the Friend Bow’s bonus the moment it is taken off', async () => {
+        const { engine, player } = fixture([{ type: 'takeItem', targetId: 'player' }]);
+        player.heldItem = 'friend_bow';
+
+        await runCollecting(engine);
+
+        expect(engine.leaderRecruitMods().itemBonus).toBe(0);
     });
 
     it('takes an ally’s item the same way', async () => {
