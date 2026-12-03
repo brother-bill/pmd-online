@@ -13,11 +13,20 @@ import {
  * The community links Settings shows: what counts as a value to show, and
  * the shipped values held equal to the copies the rest of the superproject
  * publishes (tahatime.com's Minecraft pages, the Discord server as code).
- * In a checkout of this app alone those files are not there, and only the
- * shapes are checked.
+ *
+ * Those copies live in the superproject, so the comparisons are an optional
+ * superproject probe, like content-security-policy.spec.ts: the one path
+ * asked about outside this app is `deploy/registry.yaml`, which says whether
+ * the superproject is there. Alone (the public pmd-online repository, the
+ * nightly's standalone clone) it is not, nothing beside the app is touched,
+ * and only the shapes are checked. Inside the superproject the files are
+ * read unconditionally, so a moved or missing one fails here instead of
+ * skipping in silence.
  */
 
 const ROOT = resolve(process.cwd(), '../..');
+/** The superproject root when this app is checked out inside it, else null. */
+const SUPERPROJECT = existsSync(resolve(ROOT, 'deploy/registry.yaml')) ? ROOT : null;
 const CLIENT_TIME_ENV = resolve(ROOT, 'apps/client-time/src/environments/environment.prod.ts');
 const CLIENT_TIME_PATHS = resolve(ROOT, 'apps/client-time/src/app/app.paths.ts');
 const DISCORD_HOME = resolve(ROOT, 'apps/discord-bot/servers/home.yaml');
@@ -67,27 +76,27 @@ describe('community links', () => {
         expect(webPageToShow('https://user:pass@example.com/')).toBeNull();
     });
 
-    it.runIf(existsSync(CLIENT_TIME_PATHS))("are tahatime.com's own Play and Wiki routes", () => {
+    it.runIf(SUPERPROJECT)("are tahatime.com's own Play and Wiki routes", () => {
         const source = readFileSync(CLIENT_TIME_PATHS, 'utf8');
         const path = (key: string) => new RegExp(`\\b${key}:\\s*'([^']+)'`).exec(source)?.[1];
         expect(new URL(COMMUNITY_LINKS_CONFIG.minecraftModpackUrl).pathname).toBe(`/${path('minecraftPlay')}`);
         expect(new URL(COMMUNITY_LINKS_CONFIG.minecraftWikiUrl).pathname).toBe(`/${path('minecraftWiki')}`);
     });
 
-    it.runIf(existsSync(CLIENT_TIME_ENV))("is tahatime.com's published join address", () => {
+    it.runIf(SUPERPROJECT)("is tahatime.com's published join address", () => {
         const source = readFileSync(CLIENT_TIME_ENV, 'utf8');
         expect(source).toMatch(/minecraftServerAddress:\s*'([^']+)'/);
         expect(/minecraftServerAddress:\s*'([^']+)'/.exec(source)?.[1]).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost);
     });
 
-    it.runIf(existsSync(CLIENT_TIME_ENV))("is tahatime.com's Discord invite", () => {
+    it.runIf(SUPERPROJECT)("is tahatime.com's Discord invite", () => {
         // client-time keeps its community links in one `communityLinks` block
         // of its environment files (singularity #1864).
         const source = readFileSync(CLIENT_TIME_ENV, 'utf8');
         expect(/discordInvite:\s*'([^']+)'/.exec(source)?.[1]).toBe(COMMUNITY_LINKS_CONFIG.discordInvite);
     });
 
-    it.runIf(existsSync(DISCORD_HOME))("is labeled with the server's name from its server as code", () => {
+    it.runIf(SUPERPROJECT)("is labeled with the server's name from its server as code", () => {
         const source = readFileSync(DISCORD_HOME, 'utf8');
         const name = /^server:\n\s+name:\s*(.+?)\s*(?:#.*)?$/m.exec(source)?.[1];
         expect(name).toBe(COMMUNITY_LINKS_CONFIG.discordServerName);

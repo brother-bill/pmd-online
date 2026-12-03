@@ -1193,6 +1193,17 @@ export const BALANCE = {
     crashReportForeignSummarySampleRate: 0.2,
 
     /**
+     * The share of devices' days that send expected-network degradations
+     * (`expected-network.ts`: a party link that dropped or failed to pair, a
+     * slow link, a sprite whose art did not arrive) as Sentry events, at most
+     * one per kind per session (owner 2026-12-03: ~860 of 3,000 events in 21
+     * days were these). The rest are breadcrumbs, and every one is counted
+     * in the daily summary. The event carries the rate as `sample_rate`, so
+     * its count scales back up. Not balance.
+     */
+    crashReportExpectedNetworkSampleRate: 0.1,
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog

@@ -91,7 +91,7 @@ import { setCanvasTextScale } from '../../shared/lib/canvas-text/screen-text-siz
 import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
-import { provideSpriteFallback } from '../../shared/lib/pokemon-sprite/sprite-fallback';
+import { SPRITE_FALLBACK_WHERE, provideSpriteFallback, spriteFallbackMessage } from '../../shared/lib/pokemon-sprite/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
@@ -686,11 +686,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         provideSpriteFallback(this.game, {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
             report: fault =>
-                this.crashReports.captureDegradation(
-                    'sprite-fallback',
-                    `sprite fallback: ${fault.reason} (${fault.species} ${fault.variant})`,
-                    { ...fault },
-                ),
+                this.crashReports.captureDegradation(SPRITE_FALLBACK_WHERE, spriteFallbackMessage(fault), { ...fault }),
         });
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here

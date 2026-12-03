@@ -554,11 +554,15 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(dropped('ice-failed')).toHaveLength(2);
             reports.mockRestore();
             const capture = vi.spyOn(TestBed.inject(CrashReportService), 'captureMessage').mockImplementation(() => undefined);
+            // An expected-network kind: only a sampled device's day sends it
+            // (`expected-network.ts`), and this one is.
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0);
             for (const peer of [CAROL, ALICE]) {
                 (await connect(peer)).ice('failed');
                 log.system('party', 'peerLeave', { peer });
             }
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
+            random.mockRestore();
             expect(capture.mock.calls.filter(([text]) => text === 'Party link dropped: ice-failed')).toHaveLength(1);
         });
 
