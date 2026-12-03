@@ -5728,6 +5728,12 @@
                 "daytimeHint": "Mantiene los mapas exteriores iluminados por la luz del día. Se aplica al momento y se recuerda.",
                 "daytimeOn": "Sí",
                 "daytimeOff": "No",
+                "fullScreenLabel": "Pantalla completa",
+                "fullScreenHint": "Oculta la barra de direcciones y las pestañas del navegador. Desactívalo aquí, o usa Atrás en tu teléfono, para salir.",
+                "fullScreenOn": "Sí",
+                "fullScreenOff": "No",
+                "fullScreenUnsupported": "Este navegador no puede mostrar la página en pantalla completa. En el iPhone, añade el juego a tu pantalla de inicio: se abre sin las barras del navegador.",
+                "fullScreenRefused": "El navegador solo activa la pantalla completa con un toque, un clic o una tecla, no con un botón del mando. Toca esta fila, o instala el juego para que se abra siempre en pantalla completa.",
                 "motionLabel": "Reducir el movimiento",
                 "motionHint": "Desactiva los destellos de impacto de pantalla completa. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
                 "motionOn": "Sí",
@@ -5796,6 +5802,12 @@
                     }
                 },
                 "change": "Cambiar controles…",
+                "onScreen": {
+                    "label": "Controles en pantalla",
+                    "hint": "Automático oculta los botones táctiles mientras juegas con un mando o un teclado, y los vuelve a mostrar en cuanto tocas la pantalla. Siempre los mantiene visibles.",
+                    "auto": "Automático",
+                    "always": "Siempre"
+                },
                 "referenceAria": "Referencia de controles",
                 "title": "Controles"
             },

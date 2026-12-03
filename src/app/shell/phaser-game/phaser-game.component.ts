@@ -42,7 +42,8 @@ import { InjectableService } from '../../core/services/injectable/injectable.ser
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../core/services/asset.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
-import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { touchDeckShown, UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { InputDeviceService } from '../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
 import {
     GAME_HEIGHT,
@@ -155,6 +156,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.portrait-fill]': 'portraitFill()',
+        '[class.touch-deck-hidden]': 'touchDevice.isTouchDevice() && !touchDeck()',
     },
 })
 export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -173,6 +175,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
+    private readonly inputDevice = inject(InputDeviceService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
     private readonly inputBindings = inject(InputBindingsService);
@@ -229,6 +232,15 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      * window's (`NARROW_PORTRAIT_QUERY`), so a desktop window wider than a
      * phone and a phone on its side never notice it.
      */
+    /**
+     * The touch deck is up: a touch screen, and Settings → Controls says so
+     * (`touchDeckShown`: Always, or Auto while the last input was a touch).
+     */
+    protected readonly touchDeck = computed(() =>
+        this.touchDevice.isTouchDevice()
+        && touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch()),
+    );
+
     protected readonly portraitFill = computed(() =>
         PORTRAIT_FILL_SCENES.has(this.sceneService.currentScene()?.scene.key ?? ''),
     );

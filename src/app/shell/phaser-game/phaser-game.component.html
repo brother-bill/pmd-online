@@ -41,9 +41,11 @@
         <app-intro-skip />
     </div>
 </div>
-<!-- Virtual gamepad, touch devices only. Portrait: sibling below the canvas
-     (flex column, see SCSS). Landscape: fixed translucent overlays. -->
-@if (uiOverlayReady() && touchDevice.isTouchDevice()) {
+<!-- Virtual gamepad, touch devices only, while Settings → Controls shows it
+     (touchDeck: Always, or Auto while the last input was a touch). Hidden, it
+     is not mounted, so its pad is never connected. Portrait: sibling below
+     the canvas (flex column, see SCSS). Landscape: fixed translucent overlays. -->
+@if (uiOverlayReady() && touchDeck()) {
     <app-touch-controls></app-touch-controls>
 }
 <!-- The quick-cast wheel is SCREEN space, not design space. Inside the HUD

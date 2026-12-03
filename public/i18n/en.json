@@ -7458,6 +7458,12 @@
                 "daytimeHint": "Keeps outdoor maps in daylight. Applies straight away and is remembered.",
                 "daytimeOn": "On",
                 "daytimeOff": "Off",
+                "fullScreenLabel": "Full screen",
+                "fullScreenHint": "Hides the browser's address bar and tabs. Turn it off here, or use your phone's Back, to leave.",
+                "fullScreenOn": "On",
+                "fullScreenOff": "Off",
+                "fullScreenUnsupported": "This browser cannot show the page full screen. On iPhone, add the game to your Home Screen: it opens without the browser's bars.",
+                "fullScreenRefused": "The browser only switches to full screen from a tap, a click or a key, not from a controller button. Tap this row, or install the game to open it full screen every time.",
                 "motionLabel": "Reduce motion",
                 "motionHint": "Turns off full-screen impact flashes. Starts from your system setting; changing it here is remembered.",
                 "motionOn": "On",
@@ -7611,7 +7617,13 @@
                         "touch": "Tap the prompt"
                     }
                 },
-                "change": "Change controls…"
+                "change": "Change controls…",
+                "onScreen": {
+                    "label": "On-screen controls",
+                    "hint": "Auto hides the touch buttons while you play with a controller or a keyboard, and brings them back as soon as you touch the screen. Always keeps them up.",
+                    "auto": "Auto",
+                    "always": "Always"
+                }
             },
             "version": {
                 "label": "Version",

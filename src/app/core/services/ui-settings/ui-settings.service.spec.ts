@@ -6,7 +6,7 @@ import {
     UI_SCALE_PREF_STEPS,
 } from '../../../shared/config/ui-scale.config';
 import { MOTION_OVERRIDE_ATTRIBUTE, prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { UiSettingsService } from './ui-settings.service';
+import { touchDeckShown, UiSettingsService, type OnScreenControls } from './ui-settings.service';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 
@@ -216,6 +216,61 @@ describe('Shared reduced-motion preference', () => {
         vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
         freshService().setReduceMotion(true);
         expect(prefersReducedMotion()).toBe(true);
+    });
+});
+
+describe('On-screen controls persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is Auto until the player picks Always, and writes nothing while it is Auto', () => {
+        expect(freshService().onScreenControls()).toBe('auto');
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('onScreenControls');
+    });
+
+    it('survives a reload on Always and back on Auto, beside the other settings', () => {
+        const service = freshService();
+        service.setScale(1.5);
+        service.setOnScreenControls('always');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ scale: 1.5, onScreenControls: 'always' });
+        expect(freshService().onScreenControls()).toBe('always');
+        expect(freshService().scale()).toBe(1.5);
+        freshService().setOnScreenControls('auto');
+        expect(freshService().onScreenControls()).toBe('auto');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('onScreenControls');
+    });
+
+    it('reads only a known choice, so a hand-edited blob keeps Auto', () => {
+        for (const onScreenControls of [false, true, 'off', 0, null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, onScreenControls }));
+            expect(freshService().onScreenControls(), JSON.stringify(onScreenControls)).toBe('auto');
+        }
+    });
+
+    it('ignores an unknown value passed to the setter', () => {
+        const service = freshService();
+        service.setOnScreenControls('always');
+        service.setOnScreenControls('never' as OnScreenControls);
+        expect(service.onScreenControls()).toBe('always');
+    });
+
+    it('keeps the session choice when storage cannot persist it', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const service = freshService();
+        service.setOnScreenControls('always');
+        expect(service.onScreenControls()).toBe('always');
+    });
+});
+
+describe('touchDeckShown', () => {
+    it('shows the deck on Auto only while touch was the last input', () => {
+        expect(touchDeckShown('auto', true)).toBe(true);
+        expect(touchDeckShown('auto', false)).toBe(false);
+    });
+
+    it('always shows it on Always', () => {
+        expect(touchDeckShown('always', true)).toBe(true);
+        expect(touchDeckShown('always', false)).toBe(true);
     });
 });
 

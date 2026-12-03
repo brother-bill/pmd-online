@@ -11,6 +11,7 @@ interface WebManifest {
     readonly start_url?: string;
     readonly scope?: string;
     readonly display?: string;
+    readonly display_override?: readonly string[];
     readonly icons?: readonly { src: string; sizes: string }[];
 }
 
@@ -38,6 +39,14 @@ describe('the Home Screen app', () => {
         // in a browser view instead of the app window.
         expect(manifest.scope).toBe('/');
         expect(manifest.id).toBe('/');
+    });
+
+    it('asks for full screen first, and falls back to standalone where that is not supported', () => {
+        // display_override is read in order by browsers that know it (Android
+        // Chrome opens the app full screen); display stays the fallback every
+        // other browser reads, iOS included.
+        expect(manifest.display_override).toEqual(['fullscreen', 'standalone']);
+        expect(manifest.display).toBe('standalone');
     });
 
     it('is named for the Home Screen, and every icon it lists is in public/', () => {

@@ -134,6 +134,20 @@
     :host(.portrait-fill) app-touch-controls {
         flex: none;
     }
+
+    /* The deck hidden (Settings → Controls, Auto while a controller or a
+       keyboard is in use). There is no L / START / R row for the HUD dock
+       and the docked chat to stay clear of, so the band they skip is 0.
+       A fill scene's canvas takes the deck's place, but the dock still
+       hangs below the canvas box, so the band it rests in is kept under
+       the canvas instead of inside the deck. */
+    :host(.touch-deck-hidden) {
+        --pmd-touch-shoulder-h: 0px;
+    }
+
+    :host(.portrait-fill.touch-deck-hidden) #game-container {
+        margin-bottom: calc(var(--pmd-touch-dock-reserve) + env(safe-area-inset-bottom, 0px));
+    }
 }
 
 /* Touch devices, landscape: the game aspect matches the device aspect, so
