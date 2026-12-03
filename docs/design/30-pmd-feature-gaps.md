@@ -309,7 +309,9 @@ that. A deposit box is a new item category (`box`), eight rows in
 
 **The split is the feature.** The find is in the dungeon, the payoff is a
 walk home: a box cannot be opened where you stand, and a run that ends in a
-faint loses it with everything else. Xatu opens it at his new counter in the
+faint puts it through the same collapse cut as the rest of the bag (half of
+each item, rounded down), so a lone box is lost and two of one kind keep
+one. Xatu opens it at his new counter in the
 square (`appraisal-dialog/`, station key `appraisal`) for nothing and keeps
 nothing, which is what his EoS counter does.
 
@@ -339,7 +341,7 @@ a transaction, and the consumed box IS its record.
 
 | Category | Status | Evidence |
 |---|---|---|
-| Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behavior | `item-registry.ts`; `item-use-handler.ts` |
+| Food, gummis (+IQ), berries, seeds, drinks, orbs (12), held items, TMs (38), throwables with arc | done, with behavior | `item-registry.ts`; `item-use-handler.ts` |
 | Wands / Wonder Orbs family | missing — **parked** (owner decision, 2026-09-28) | no category. Still true after G4d added an *orb* (below): orbs have always existed (8 at launch), and this row is about the **wand** family, of which there is not one — `grep -i wand src/app/shared/config/item-registry.ts` returns nothing |
 | Blinker Seed, Eyedrop Seed, Invisify Orb | done (**#241**, G4d, 2026-09-21) | The producers G4d's statuses needed (§1.1). All three carry `floorLoot: true`, which grew `FLOOR_LOOT_POOL` and therefore remapped every seeded loot draw — **that is why `GENERATOR_VERSION` is now 4** (`generator-version.ts`; `floor-purity.spec.ts` pins it, and `fingerprintDigest` confirmed only item names moved: tiles, stairs, spawn tiles, traps and the rng stream were untouched) |
 | Boxes, keys | done | G9, 2026-09-21: two new item categories (`key`, `box`) — §1.3.3 and §1.3.4. Doc 06 §2's deferral is spent |
