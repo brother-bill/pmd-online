@@ -28,8 +28,12 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
 /** `no-webgl`: no context, or a lost one. `blocked`: a context, but the browser refuses to upload pictures to it. */
 export type RenderFailureReason = 'no-webgl' | 'blocked';
 
-/** Where it was found: the probe, `new Phaser.Game`, or a texture upload once the game existed. */
-export type RenderFailureStage = 'probe' | 'create' | 'texture';
+/**
+ * Where it was found: the probe, `new Phaser.Game`, a texture upload once the
+ * game existed, or a framebuffer Phaser could not build while it was still
+ * booting (`webgl-framebuffer-guard.ts`).
+ */
+export type RenderFailureStage = 'probe' | 'create' | 'texture' | 'framebuffer';
 
 export interface RenderFailure {
     readonly reason: RenderFailureReason;
@@ -153,10 +157,70 @@ function uploadProbe(doc: Document, gl: WebGlContext): void {
 }
 
 /**
+ * The names Phaser 4.2.1 gives `checkFramebufferStatus`'s answers in its
+ * throw (`WebGLFramebufferWrapper`'s `errors` table), so the probe's error
+ * reads the same as the one PMD-ONLINE-2W caught on a live game.
+ */
+const FRAMEBUFFER_STATUS_NAMES: Readonly<Record<number, string>> = {
+    36054: 'Incomplete Attachment',
+    36055: 'Missing Attachment',
+    36057: 'Incomplete Dimensions',
+    36061: 'Framebuffer Unsupported',
+};
+
+/** `Framebuffer status: <name>`, Phaser's own message for a status that is not complete. */
+export function framebufferStatusMessage(status: number): string {
+    return `Framebuffer status: ${FRAMEBUFFER_STATUS_NAMES[status] ?? String(status)}`;
+}
+
+/** The size of the probe's render target: small, and not a power of two, as most of Phaser's are not. */
+const RENDER_TARGET_PROBE_PX = 15;
+
+/**
+ * Can this GPU draw into a texture? Phaser draws every filter, render texture
+ * and dynamic texture into an RGBA texture through a framebuffer, and checks
+ * that framebuffer with the color texture attached and nothing else
+ * (`WebGLFramebufferWrapper.createResource`), throwing when it is not
+ * complete. This is that check in miniature, with Phaser's texture
+ * parameters. Null when the framebuffer is complete; otherwise Phaser's
+ * message for it. Everything it made is unbound and deleted.
+ */
+function renderTargetProbe(gl: WebGlContext): string | null {
+    const texture = gl.createTexture();
+    const framebuffer = gl.createFramebuffer();
+    try {
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const size = RENDER_TARGET_PROBE_PX;
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        return status === gl.FRAMEBUFFER_COMPLETE ? null : framebufferStatusMessage(status);
+    } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.deleteFramebuffer(framebuffer);
+        gl.deleteTexture(texture);
+    }
+}
+
+/**
  * Null when the game can be built on WebGL; otherwise why not. A context
  * that comes back lost counts as none, as it does for Phaser. A throw from
  * the upload that is not a SecurityError is left to the game, which will
  * meet it (or not) for real.
+ *
+ * A GPU that will not draw into a texture (PMD-ONLINE-2W, `Framebuffer
+ * status: Framebuffer Unsupported`) counts as no WebGL too: Phaser would
+ * throw on its first filter or render texture, so the player gets the page
+ * and its "Play with simple graphics" instead. Only on a live context: a
+ * framebuffer on a LOST one is always "unsupported" (the WebGL spec's answer
+ * for a lost context), and a context lost during the probe says nothing
+ * about the one the game will get.
  */
 export function probeWebGl(doc: Document): RenderFailure | null {
     const { gl, error } = context(doc, 'webgl', PHASER_CONTEXT_ATTRIBUTES);
@@ -166,7 +230,8 @@ export function probeWebGl(doc: Document): RenderFailure | null {
     }
     try {
         uploadProbe(doc, gl);
-        return null;
+        const framebuffer = renderTargetProbe(gl);
+        return framebuffer && !gl.isContextLost() ? { reason: 'no-webgl', stage: 'probe', error: framebuffer } : null;
     } catch (thrown) {
         return isSecurityError(thrown) ? { reason: 'blocked', stage: 'probe', error: describeError(thrown) } : null;
     } finally {
