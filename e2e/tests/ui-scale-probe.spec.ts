@@ -33,6 +33,7 @@ import { BOX_TOLERANCE_PX, SCALE_TOLERANCE, settledLayout, type Layout } from '.
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
 import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
+import { keepTouchDeckUp } from '../helpers/touch-deck';
 
 /**
  * The UI magnification model, in a real layout engine: one desktop, one
@@ -955,6 +956,8 @@ const STORY_DECK_VIEWPORTS = [
 test.describe('portrait phone, 390x844', () => {
     const VIEWPORT = { width: 390, height: 844 };
     test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
+    // These phones are driven by keys; the deck is what they measure.
+    test.beforeEach(({ page }) => keepTouchDeckUp(page));
 
     test('the floor holds, the main menu panels do not overlap, a dialog stays on screen, and the move wheel works by touch', async ({
         page,
@@ -1214,6 +1217,8 @@ test.describe('small phone, 360x640, every station', () => {
     /** The same phone on its side: where the Trade Post's shelf is shortest. */
     const SIDEWAYS = { width: 844, height: 390 } as const;
     test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
+    // These phones are driven by keys; the deck is what they measure.
+    test.beforeEach(({ page }) => keepTouchDeckUp(page));
 
     test('every hub station and Settings give a finger 44px targets and draw no text under 12px; held sideways the Trade Post and a closed Wares stall keep every control reachable', async ({ page }) => {
         await openApp(page);

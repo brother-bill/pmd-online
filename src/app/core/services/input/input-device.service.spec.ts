@@ -206,6 +206,29 @@ describe('InputDeviceService', () => {
             expect(input.device()).toBe('keyboard');
         });
 
+        it('switches to touch when the device becomes touch-primary after boot (a 2-in-1 folded flat)', () => {
+            let changed: ((event: MediaQueryListEvent) => void) | undefined;
+            let touchNow = false;
+            vi.stubGlobal('matchMedia', (query: string) => ({
+                get matches() { return query === TOUCH ? touchNow : false; },
+                media: query,
+                addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => {
+                    if (query === TOUCH) changed = listener;
+                },
+                removeEventListener: () => undefined,
+            }) as unknown as MediaQueryList);
+            vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+            input.start();
+            expect(input.device()).toBe('keyboard');
+            touchNow = true;
+            changed!({ matches: true } as MediaQueryListEvent);
+            expect(input.device()).toBe('touch');
+            // Turning back is not input: the device stays until something is pressed.
+            touchNow = false;
+            changed!({ matches: false } as MediaQueryListEvent);
+            expect(input.device()).toBe('touch');
+        });
+
         it("ignores a mouse event on a device with no fine pointer (an emulator's or a script's click), not a paired mouse", () => {
             const listener = startOn([TOUCH]);
             listener('pointerdown')({ pointerType: 'mouse' } as PointerEvent);

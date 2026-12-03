@@ -72,6 +72,12 @@ export function boundPromptLabel(text: string): string {
  *   keyboard or IME sends as `Unidentified` / 229 / mid-composition: the
  *   on-screen keyboard writing a chat line. A key pressed anywhere else is
  *   a hardware keyboard and switches, as on a desktop.
+ *
+ * A device can also BECOME touch-primary after boot (a 2-in-1 folded into
+ * a tablet, DevTools' device emulation): the query turning true switches to
+ * touch then, and the two rules above follow the query as it is now. The
+ * touch deck's Auto setting reads this (`touchDeckShown`), so a screen that
+ * became a touch screen shows its deck without waiting for a tap.
  */
 @Injectable({ providedIn: 'root' })
 export class InputDeviceService {
@@ -127,19 +133,23 @@ export class InputDeviceService {
         if (this.started || !win) return;
         this.started = true;
         const matches = (query: string) => win.matchMedia?.(query)?.matches === true;
-        const touchFirst = matches(TOUCH_DEVICE_QUERY);
-        if (touchFirst) this.use('touch');
+        const touchQuery = win.matchMedia?.(TOUCH_DEVICE_QUERY);
+        const touchFirst = () => touchQuery?.matches === true;
+        if (touchFirst()) this.use('touch');
+        const becameTouch = (event: MediaQueryListEvent) => {
+            if (event.matches) this.use('touch');
+        };
         const key = (event: KeyboardEvent) => {
             if (!event.isTrusted) return;
             this.stampInput();
             if (softKeyboardKey(event)) return;
-            if (touchFirst && this.device() === 'touch' && acceptsTypedText(event.target)) return;
+            if (touchFirst() && this.device() === 'touch' && acceptsTypedText(event.target)) return;
             this.use('keyboard');
         };
         const pointer = (event: PointerEvent) => {
             if (event.isTrusted) this.stampInput();
             if (event.pointerType === 'touch' || event.pointerType === 'pen') this.use('touch');
-            else if (event.pointerType === 'mouse' && !(touchFirst && !matches(FINE_POINTER_QUERY))) this.use('keyboard');
+            else if (event.pointerType === 'mouse' && !(touchFirst() && !matches(FINE_POINTER_QUERY))) this.use('keyboard');
         };
         const wheel = (event: WheelEvent) => {
             if (!event.isTrusted) return;
@@ -151,6 +161,7 @@ export class InputDeviceService {
         win.addEventListener('pointerdown', pointer, true);
         win.addEventListener('pointermove', pointer, true);
         win.addEventListener('wheel', wheel, { capture: true, passive: true });
+        touchQuery?.addEventListener?.('change', becameTouch);
         let frame = 0;
         const poll = () => {
             this.observeGamepads(win.navigator.getGamepads?.() ?? []);
@@ -163,6 +174,7 @@ export class InputDeviceService {
             win.removeEventListener('pointerdown', pointer, true);
             win.removeEventListener('pointermove', pointer, true);
             win.removeEventListener('wheel', wheel, true);
+            touchQuery?.removeEventListener?.('change', becameTouch);
         });
     }
 

@@ -483,15 +483,19 @@ export type StoryTextResult = Record<string, string>;
                    (dvw × zoom-inv: zoom multiplies viewport units). */
                 width: 640px;
                 /* 32px breathing room per side — full-bleed boxes read as
-                   touching the screen edges on phones — or, while the touch
-                   deck is showing in landscape, its corners' insets
-                   (--pmd-story-inset-*, styles.scss), the same each side,
-                   less the dialog container's 6px ring clearance a side
-                   (zoomed with the pane), which the box sits inside. */
+                   touching the screen edges on phones — or the wrapper's
+                   padding each side (styles.scss: the safe area, or while
+                   the touch deck is showing in landscape its corners'
+                   insets, --pmd-story-inset-*), less the dialog container's
+                   6px ring clearance a side (zoomed with the pane), which
+                   the box sits inside. The safe area counts on its own: with
+                   the deck hidden (Settings → Controls, Auto) a notched
+                   phone on its side still has its notch. */
                 max-width: calc(
                     (100dvw - max(
                         64px,
-                        var(--pmd-story-inset-left, 0px) + var(--pmd-story-inset-right, 0px) +
+                        max(env(safe-area-inset-left, 0px), var(--pmd-story-inset-left, 0px)) +
+                            max(env(safe-area-inset-right, 0px), var(--pmd-story-inset-right, 0px)) +
                             12px * var(--ui-magnification, 1)
                     )) * var(--ui-dialog-zoom-inv, 0.3333)
                 );

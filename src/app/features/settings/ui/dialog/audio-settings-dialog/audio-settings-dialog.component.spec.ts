@@ -37,11 +37,19 @@ import { HomeEditorStore } from '../../../../home/services/home-editor.store';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
-    story: { settings: { interface: Record<string, string>; language: Record<string, string>; dev: Record<string, string> } };
+    story: {
+        settings: {
+            interface: Record<string, string>;
+            language: Record<string, string>;
+            dev: Record<string, string>;
+            controls: { onScreen: Record<string, string> & { label: string; hint: string; auto: string; always: string } };
+        };
+    };
 };
 const strings = en.story.settings.interface;
 const languageStrings = en.story.settings.language;
 const devStrings = en.story.settings.dev;
+const onScreenStrings = en.story.settings.controls.onScreen;
 
 
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
@@ -65,6 +73,7 @@ function configureSettings(
                 if (key.startsWith('accountMethods.')) return en.accountMethods[key.split('.').at(-1)!]?.replace('{{provider}}', params?.provider ?? '');
                 if (key.startsWith('story.settings.language.')) return languageStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.dev.')) return devStrings[key.split('.').at(-1)!];
+                if (key.startsWith('story.settings.controls.onScreen.')) return onScreenStrings[key.split('.').at(-1)!];
                 return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
             }, getCurrentLang: () => activeLanguage } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -202,25 +211,36 @@ describe('Settings Always daytime', () => {
 });
 
 /**
- * Settings → Interface's screen options. The browser halves (the Fullscreen
- * API, the deck unmounting) are `e2e/tests/screen-options.spec.ts`; here the
- * dialog's side, over stubbed services: which rows a device gets, and what a
- * refused full-screen request tells the player.
+ * Settings' screen options: Controls → On-screen controls, and Interface →
+ * Full screen. The browser halves (the Fullscreen API, the deck unmounting
+ * and coming back) are `e2e/tests/screen-options.spec.ts`; here the dialog's
+ * side, over stubbed services: which rows a device gets, and what a refused
+ * full-screen request tells the player.
  */
 describe('Settings screen options', () => {
+    const controls = onScreenStrings;
     let dialogs: DialogService;
     let settings: UiSettingsService;
     let fullscreen: {
         supported: boolean;
+        installedFullScreen: boolean;
+        installedStandalone: boolean;
         active: ReturnType<typeof signal<boolean>>;
         start: ReturnType<typeof vi.fn>;
         toggle: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
     };
 
-    async function open(device: { touch: boolean; fullscreen?: boolean }): Promise<void> {
+    async function open(device: {
+        touch: boolean;
+        fullscreen?: boolean;
+        installedFullScreen?: boolean;
+        installedStandalone?: boolean;
+    }): Promise<void> {
         configureSettings(vi.fn(), new Subject());
         fullscreen = {
             supported: device.fullscreen ?? true,
+            installedFullScreen: device.installedFullScreen ?? false,
+            installedStandalone: device.installedStandalone ?? false,
             active: signal(false),
             start: vi.fn(),
             toggle: vi.fn(async () => true),
@@ -233,8 +253,10 @@ describe('Settings screen options', () => {
         await TestBed.inject(ApplicationRef).whenStable();
     }
 
-    const controlsBox = () => document.querySelector<HTMLInputElement>('#on-screen-controls-toggle');
+    const controlsRadios = () =>
+        Array.from(document.querySelectorAll<HTMLInputElement>('input[name="pmd-on-screen-controls"]'));
     const fullScreenBox = () => document.querySelector<HTMLInputElement>('#full-screen-toggle');
+    const fullScreenHint = () => document.getElementById('full-screen-hint')?.textContent?.trim();
     const refusal = () => document.querySelector('.full-screen-refused')?.textContent?.trim();
 
     afterEach(() => {
@@ -244,22 +266,26 @@ describe('Settings screen options', () => {
         vi.restoreAllMocks();
     });
 
-    it('offers on-screen controls only on a touch screen', async () => {
+    it('offers neither screen row on a desktop', async () => {
         await open({ touch: false });
-        expect(controlsBox()).toBeNull();
+        expect(controlsRadios()).toEqual([]);
+        expect(fullScreenBox()).toBeNull();
+        expect(fullScreenHint()).toBeUndefined();
     });
 
-    it('turns the touch deck off and on from a named, described row', async () => {
+    it('picks Auto or Always for the touch deck from a named, described group', async () => {
         await open({ touch: true });
-        const box = controlsBox()!;
-        expect(nameFromLabel(box)).toBe('On-screen controls');
-        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
-            .toBe(strings['onScreenControlsHint']);
-        expect(box.checked).toBe(true);
-        box.click();
-        expect(settings.onScreenControls()).toBe(false);
-        box.click();
-        expect(settings.onScreenControls()).toBe(true);
+        const group = document.querySelector('.on-screen-controls-row [role="radiogroup"]')!;
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(controls.label);
+        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(controls.hint);
+        const [auto, always] = controlsRadios();
+        expect(nameFromLabel(auto)).toBe(controls.auto);
+        expect(nameFromLabel(always)).toBe(controls.always);
+        expect(auto.checked).toBe(true);
+        always.click();
+        expect(settings.onScreenControls()).toBe('always');
+        auto.click();
+        expect(settings.onScreenControls()).toBe('auto');
     });
 
     it("starts following the browser's full screen when it opens", async () => {
@@ -268,7 +294,7 @@ describe('Settings screen options', () => {
     });
 
     it('says why when the browser refuses full screen, and clears it once granted', async () => {
-        await open({ touch: false });
+        await open({ touch: true });
         const box = fullScreenBox()!;
         expect(nameFromLabel(box)).toBe('Full screen');
         expect(document.querySelector('.full-screen-refused')?.getAttribute('role')).toBe('status');
@@ -292,10 +318,21 @@ describe('Settings screen options', () => {
         expect(refusal()).toBe('');
     });
 
+    it('has no full-screen row in an install Android opened full screen', async () => {
+        await open({ touch: true, installedFullScreen: true });
+        expect(fullScreenBox()).toBeNull();
+        expect(fullScreenHint()).toBeUndefined();
+    });
+
     it('points to the Home Screen where a page cannot go full screen', async () => {
         await open({ touch: true, fullscreen: false });
         expect(fullScreenBox()).toBeNull();
-        expect(document.getElementById('full-screen-hint')?.textContent?.trim()).toBe(strings['fullScreenUnsupported']);
+        expect(fullScreenHint()).toBe(strings['fullScreenUnsupported']);
+    });
+
+    it('says nothing about the Home Screen once the game is on it', async () => {
+        await open({ touch: true, fullscreen: false, installedStandalone: true });
+        expect(fullScreenHint()).toBeUndefined();
     });
 });
 

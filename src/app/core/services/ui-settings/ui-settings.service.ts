@@ -30,8 +30,8 @@ interface StoredSettings {
     dungeonHud?: Partial<DungeonHudPrefs>;
     /** Absent until the player picks one — see `readLogAloud`. */
     readLogAloud?: ReadLogAloud;
-    /** Absent until the player turns it off — see `onScreenControls`. */
-    onScreenControls?: boolean;
+    /** Absent until the player picks Always — see `onScreenControls`. */
+    onScreenControls?: OnScreenControls;
 }
 
 /**
@@ -45,6 +45,29 @@ export const READ_LOG_ALOUD_DEFAULT: ReadLogAloud = 'important';
 
 export function isReadLogAloud(value: unknown): value is ReadLogAloud {
     return (READ_LOG_ALOUD_CHOICES as readonly unknown[]).includes(value);
+}
+
+/**
+ * Settings → Controls, "On-screen controls": when a touch screen shows the
+ * touch deck. Auto (the default) shows it while touch is the device the
+ * player last used and hides it while a controller or a keyboard is, so a
+ * tap anywhere brings it back and nobody can lock themselves out of a phone.
+ * Always keeps it up whatever was pressed last.
+ */
+export type OnScreenControls = 'auto' | 'always';
+export const ON_SCREEN_CONTROLS_CHOICES: readonly OnScreenControls[] = ['auto', 'always'];
+export const ON_SCREEN_CONTROLS_DEFAULT: OnScreenControls = 'auto';
+
+export function isOnScreenControls(value: unknown): value is OnScreenControls {
+    return (ON_SCREEN_CONTROLS_CHOICES as readonly unknown[]).includes(value);
+}
+
+/**
+ * Whether a touch screen shows its deck: always on Always, and on Auto while
+ * the last input was a touch (`InputDeviceService.isTouch`).
+ */
+export function touchDeckShown(mode: OnScreenControls, lastInputWasTouch: boolean): boolean {
+    return mode === 'always' || lastInputWasTouch;
 }
 
 /**
@@ -74,7 +97,7 @@ export class UiSettingsService {
     private readonly _language = signal<GameLanguage | undefined>(undefined);
     private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
-    private readonly _onScreenControls = signal(true);
+    private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -125,9 +148,8 @@ export class UiSettingsService {
     readonly readLogAloud = this._readLogAloud.asReadonly();
 
     /**
-     * Whether the touch deck (the on-screen buttons under a touch screen's
-     * canvas) is shown. On by default. Off, a phone plays with a paired
-     * controller or the keyboard, and the deck is not mounted at all
+     * When a touch screen shows its deck (`OnScreenControls`): Auto or
+     * Always. Hidden, the deck is not mounted at all
      * (`phaser-game.component.html`), so its virtual pad is never connected.
      */
     readonly onScreenControls = this._onScreenControls.asReadonly();
@@ -155,7 +177,7 @@ export class UiSettingsService {
                     this._readLogAloud.set(stored.readLogAloud);
                     this.readLogAloudChosen = true;
                 }
-                if (typeof stored.onScreenControls === 'boolean') {
+                if (isOnScreenControls(stored.onScreenControls)) {
                     this._onScreenControls.set(stored.onScreenControls);
                 }
             }
@@ -195,7 +217,8 @@ export class UiSettingsService {
         this.persist();
     }
 
-    setOnScreenControls(value: boolean): void {
+    setOnScreenControls(value: OnScreenControls): void {
+        if (!isOnScreenControls(value)) return;
         this._onScreenControls.set(value);
         this.persist();
     }
@@ -245,9 +268,11 @@ export class UiSettingsService {
                     ...(this._language() ? { language: this._language() } : {}),
                     ...(Object.keys(this._dungeonHud()).length > 0 ? { dungeonHud: this._dungeonHud() } : {}),
                     ...(this.readLogAloudChosen ? { readLogAloud: this._readLogAloud() } : {}),
-                    // Written only when turned off: on is the default, and an
-                    // untouched install should not carry a copy of it.
-                    ...(this._onScreenControls() ? {} : { onScreenControls: false }),
+                    // Written only off the default: an untouched install should
+                    // not carry a copy of Auto.
+                    ...(this._onScreenControls() === ON_SCREEN_CONTROLS_DEFAULT
+                        ? {}
+                        : { onScreenControls: this._onScreenControls() }),
                 } satisfies StoredSettings),
             );
         } catch {

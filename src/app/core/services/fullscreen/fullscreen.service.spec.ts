@@ -51,6 +51,50 @@ describe('FullscreenService', () => {
         vi.restoreAllMocks();
     });
 
+    describe('how an install opened the game', () => {
+        /** jsdom has no matchMedia: the stand-in answers only the display-mode query given. */
+        function stubMatchMedia(matchMedia: (query: string) => { matches: boolean }): void {
+            Object.defineProperty(window, 'matchMedia', { configurable: true, value: matchMedia });
+        }
+
+        function displayMode(mode: 'browser' | 'standalone' | 'fullscreen', iosStandalone = false): void {
+            stubMatchMedia(query => ({ matches: query === `(display-mode: ${mode})` }));
+            Object.defineProperty(window.navigator, 'standalone', { configurable: true, get: () => iosStandalone });
+        }
+
+        afterEach(() => {
+            delete (window as { matchMedia?: unknown }).matchMedia;
+            delete (window.navigator as { standalone?: boolean }).standalone;
+        });
+
+        it('reads a browser tab as neither', () => {
+            displayMode('browser');
+            expect(service().installedFullScreen).toBe(false);
+            expect(service().installedStandalone).toBe(false);
+        });
+
+        it("reads Android's full-screen install (the manifest's display_override)", () => {
+            displayMode('fullscreen');
+            expect(service().installedFullScreen).toBe(true);
+            expect(service().installedStandalone).toBe(false);
+        });
+
+        it('reads a standalone install, and the iPhone Home Screen flag', () => {
+            displayMode('standalone');
+            expect(service().installedStandalone).toBe(true);
+            displayMode('browser', true);
+            expect(service().installedStandalone).toBe(true);
+        });
+
+        it('reads neither where matchMedia throws', () => {
+            stubMatchMedia(() => {
+                throw new Error('no media queries');
+            });
+            expect(service().installedFullScreen).toBe(false);
+            expect(service().installedStandalone).toBe(false);
+        });
+    });
+
     it('is not supported where the page cannot go full screen (iPhone Safari), and a toggle does nothing', async () => {
         stubBrowser({ api: false });
         expect(service().supported).toBe(false);
