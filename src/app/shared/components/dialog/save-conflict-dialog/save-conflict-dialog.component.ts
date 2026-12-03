@@ -4,6 +4,7 @@ import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SaveConflict } from '../../../../core/services/sync/sync.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankForRp } from '../../../lib/rank/rank-engine';
 
 /** Which of the two saves the player chose to carry on with. */
@@ -20,30 +21,37 @@ export interface SaveSummary {
 }
 
 /** The comparison's rows, in reading order: who, when, how far along. */
-export const FACT_ROWS: readonly { label: string; key: keyof SaveSummary }[] = [
-    { label: 'Team', key: 'teamName' },
-    { label: 'Last played', key: 'lastPlayed' },
-    { label: 'Rank', key: 'rank' },
-    { label: 'Progress', key: 'progress' },
-    { label: 'Members', key: 'team' },
-    { label: 'Poké', key: 'money' },
+export const FACT_ROWS: readonly { labelKey: string; key: keyof SaveSummary }[] = [
+    { labelKey: 'save_recovery.facts.team_name', key: 'teamName' },
+    { labelKey: 'save_recovery.facts.last_played', key: 'lastPlayed' },
+    { labelKey: 'save_recovery.facts.rank', key: 'rank' },
+    { labelKey: 'save_recovery.facts.progress', key: 'progress' },
+    { labelKey: 'save_recovery.facts.members', key: 'team' },
+    { labelKey: 'save_recovery.facts.money', key: 'money' },
 ];
+
+/** A translated string by key (TranslateService.instant), so the facts read in the player's language. */
+export type FactText = (key: string, params?: Record<string, unknown>) => string;
 
 /** Date and minute, no seconds: a phone column has room for one short line. */
 export function formatLastPlayed(iso: string): string {
     return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
+export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): SaveSummary {
     const party = blob.roster.filter(entry => entry.partySlot >= 0).length;
     const bank = blob.profile.bankMoney ?? 0;
     return {
         teamName: blob.profile.teamName,
         lastPlayed: formatLastPlayed(savedAt),
-        team: `${party} in the party, ${blob.roster.length} recruited`,
-        money: bank > 0 ? `${blob.profile.money} on hand, ${bank} banked` : `${blob.profile.money}`,
-        rank: `${rankForRp(blob.profile.rankPoints).name}, ${blob.profile.rankPoints} points`,
-        progress: `${blob.progress.clearedIds.length} dungeons cleared`,
+        team: t('save_recovery.facts.team_value', { party, recruited: blob.roster.length }),
+        money:
+            bank > 0
+                ? t('save_recovery.facts.money_banked', { onHand: blob.profile.money, banked: bank })
+                : `${blob.profile.money}`,
+        // Rank names are registry data, English in every pack like species names.
+        rank: t('save_recovery.facts.rank_value', { rank: rankForRp(blob.profile.rankPoints).name, points: blob.profile.rankPoints }),
+        progress: t('save_recovery.facts.progress_value', { count: blob.progress.clearedIds.length }),
     };
 }
 
@@ -76,14 +84,12 @@ export function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
     selector: 'app-save-conflict-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
-        <app-pmd-dialog-frame label="Two saves to choose between">
-            <h2 class="title">Which save do you want?</h2>
+        <app-pmd-dialog-frame [label]="'save_recovery.conflict.label' | translate">
+            <h2 class="title">{{ 'save_recovery.conflict.title' | translate }}</h2>
             <p class="body">
-                Your cloud save and this device's save have gone their separate ways. Pick the
-                one to carry on with: it becomes your cloud save, and the other is kept as a
-                backup you can ask about.
+                {{ 'save_recovery.conflict.body' | translate }}
             </p>
 
             <table class="compare">
@@ -95,14 +101,14 @@ export function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
                 <thead>
                     <tr>
                         <td></td>
-                        <th scope="col" class="heading">Cloud save</th>
-                        <th scope="col" class="heading">This device</th>
+                        <th scope="col" class="heading">{{ 'save_recovery.conflict.cloud' | translate }}</th>
+                        <th scope="col" class="heading">{{ 'save_recovery.conflict.device' | translate }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     @for (row of rows; track row.key) {
                         <tr>
-                            <th scope="row">{{ row.label }}</th>
+                            <th scope="row">{{ row.labelKey | translate }}</th>
                             <td>{{ server()[row.key] }}</td>
                             <td>{{ local()[row.key] }}</td>
                         </tr>
@@ -115,13 +121,13 @@ export function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
                     type="button"
                     libGameBtn variant="secondary" class="action"
                     (click)="dialogRef.close('server')">
-                    Use the cloud save
+                    {{ 'save_recovery.conflict.use_cloud' | translate }}
                 </button>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
                     (click)="dialogRef.close('local')">
-                    Keep this device's save
+                    {{ 'save_recovery.conflict.keep_device' | translate }}
                 </button>
             </div>
         </app-pmd-dialog-frame>
@@ -248,8 +254,10 @@ export class SaveConflictDialogComponent {
     protected readonly dialogRef = inject<DialogRef<SaveConflictChoice>>(DialogRef);
     protected readonly rows = FACT_ROWS;
     private readonly data = inject<SaveConflict>(DIALOG_DATA);
+    private readonly translate = inject(TranslateService);
+    private readonly t: FactText = (key, params) => String(this.translate.instant(key, params));
 
-    protected readonly server = computed(() => summarise(this.data.server, this.data.server.savedAt));
+    protected readonly server = computed(() => summarise(this.data.server, this.data.server.savedAt, this.t));
     /**
      * The local column is dated by the profile's `updatedAt`, not the
      * blob's `savedAt`: `savedAt` is stamped by `buildSaveBlob()` as it
@@ -258,6 +266,6 @@ export class SaveConflictDialogComponent {
      * this dialog exists to stop.
      */
     protected readonly local = computed(() =>
-        summarise(this.data.local, this.data.local.profile.updatedAt),
+        summarise(this.data.local, this.data.local.profile.updatedAt, this.t),
     );
 }

@@ -579,7 +579,11 @@ export class DungeonMoveWheelComponent {
         // when someone is genuinely standing in the blast, and otherwise
         // submits through the same entry the ground menu uses, which fires
         // in the current facing and respects PP / turn gate / MP lockstep.
-        castMoveSlot(slot, { dialog: this.dialogService, actions: this.actionService });
+        castMoveSlot(slot, {
+            dialog: this.dialogService,
+            actions: this.actionService,
+            t: (key, params) => this.t(key, params),
+        });
         // The cast ends this hold's business: hide the wheel NOW (a lit
         // wheel that ignores presses read as broken, 2026-07-22). Input
         // capture (store.moveWheelOpen) deliberately stays on until the

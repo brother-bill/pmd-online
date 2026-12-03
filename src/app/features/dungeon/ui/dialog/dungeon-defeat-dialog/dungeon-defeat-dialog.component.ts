@@ -7,6 +7,9 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent } from './dungeon-log-pages.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { paramText } from '../../../../../shared/lib/log-line/log-line';
+import { statusName } from '../../../lib/status/status-name';
+import type { DamageSourceName } from '../../../lib/turn-system/defeat-report';
 
 /** Frozen final-turn evidence, using the shared dialog keyboard/gamepad bridge. */
 @Component({
@@ -68,13 +71,23 @@ export class DungeonDefeatDialogComponent {
     protected headline(): string {
         const hit = this.cause;
         if (!hit) return this.t('story.dungeon.defeat.title');
+        const source = this.name(hit.source);
         return hit.move
-            ? this.t('story.dungeon.defeat.attack', { source: hit.source, move: hit.move, damage: hit.damage })
-            : this.t('story.dungeon.defeat.damage', { source: hit.source, damage: hit.damage });
+            ? this.t('story.dungeon.defeat.attack', { source, move: this.name(hit.move), damage: hit.damage })
+            : this.t('story.dungeon.defeat.damage', { source, damage: hit.damage });
     }
 
     protected statusText(): string {
-        return this.cause?.statuses.join(', ') || this.t('story.dungeon.defeat.no-status');
+        const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
+        const names = (this.cause?.statuses ?? []).map(type => statusName(translate, type));
+        return names.length > 0
+            ? names.join(this.t('story.dungeon.defeat.status-separator'))
+            : this.t('story.dungeon.defeat.no-status');
+    }
+
+    /** A registry name prints as itself; a keyed word in the player's language. */
+    private name(value: DamageSourceName): string | number {
+        return paramText(value, (key, params) => this.t(key, params));
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {

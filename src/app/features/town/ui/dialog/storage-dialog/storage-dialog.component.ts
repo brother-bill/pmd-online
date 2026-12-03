@@ -977,9 +977,10 @@ export class StorageDialogComponent {
     /** Which door this is; no data is Kangaskhan's counter (doc 58 §3.2). */
     protected readonly scope: StorageScope = this.data?.scope ?? 'kangaskhan';
     protected readonly voice = VOICE[this.scope];
-    /** Kangaskhan's title stays the literal it always was; the chest's is keyed. */
-    protected readonly title =
-        this.scope === 'home' ? this.t('story.storage.home.title') : 'Kangaskhan Storage';
+    /** The counter's title: Kangaskhan's, or the home chest's. */
+    protected readonly title = this.t(
+        this.scope === 'home' ? 'story.storage.home.title' : 'story.storage.kangaskhan.title',
+    );
 
     /**
      * The limit a deposit from this door may go to. Kangaskhan's counter

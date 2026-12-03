@@ -1,5 +1,5 @@
 import { BALANCE } from './balance.config';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonNameKey } from './dungeon-registry';
 import { THEME_BGM } from './music-registry';
 import type { RoomEffects } from './room-effects.config';
 
@@ -84,8 +84,18 @@ export interface SwatchDef {
     art: SwatchArt;
     /** Dungeon whose clear unlocks this theme for purchase. */
     dungeonId: string;
-    /** Display name — a static theme's name is the place's name. */
+    /**
+     * The name in English — a static theme's name is the place's name. The
+     * fallback and the bag item's name; a player-facing reader shows
+     * `themeKey`.
+     */
     themeName: string;
+    /**
+     * The pack key of the name: the dungeon's `dungeon.name.<id>` for a
+     * static theme, the row's own `story.home.swatch.<slug>` for an
+     * animated one.
+     */
+    themeKey: string;
     /** Room-scoped effects this surface carries (doc 31 §2.2). */
     effects?: RoomEffects;
 }
@@ -141,6 +151,8 @@ interface SheetSwatchRow {
     dungeonId: string;
     /** Display name — an animated theme says what it does, not just where. */
     themeName: string;
+    /** Its pack key, spelled out (never built from `slug`). */
+    themeKey: string;
     effects?: RoomEffects;
 }
 
@@ -180,6 +192,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 6,
         dungeonId: 'stormy-sea',
         themeName: 'Stormy Sea Tidepool',
+        themeKey: 'story.home.swatch.tidepool',
         effects: { mood: 'restful', light: 'moonlit', bgm: THEME_BGM.water },
     },
     {
@@ -189,6 +202,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 15,
         dungeonId: 'sky-tower',
         themeName: 'Sky Tower Updraft',
+        themeKey: 'story.home.swatch.updraft',
         effects: { mood: 'lively', light: 'dawn' },
     },
     {
@@ -198,6 +212,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 8,
         dungeonId: 'electric-maze',
         themeName: 'Electric Maze Signal',
+        themeKey: 'story.home.swatch.signal',
         effects: { ambience: 'sparkles', mood: 'lively' },
     },
     // ── batch 2: the D5 fill-strip exports ──
@@ -208,6 +223,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 8,
         dungeonId: 'magma-cavern',
         themeName: 'Magma Cavern Lavaflow',
+        themeKey: 'story.home.swatch.lavaflow',
         effects: { light: 'candle', mood: 'solemn' },
     },
     {
@@ -217,6 +233,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 6,
         dungeonId: 'miracle-sea',
         themeName: 'Miracle Sea Tide',
+        themeKey: 'story.home.swatch.tide',
         effects: { mood: 'restful' },
     },
     {
@@ -226,6 +243,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 6,
         dungeonId: 'waterfall-pond',
         themeName: 'Waterfall Pond Shallows',
+        themeKey: 'story.home.swatch.shallows',
     },
     {
         slug: 'crystalglow',
@@ -234,6 +252,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 6,
         dungeonId: 'crystal-cave',
         themeName: 'Crystal Cave Glow',
+        themeKey: 'story.home.swatch.crystalglow',
         effects: { ambience: 'sparkles', light: 'moonlit' },
     },
     {
@@ -243,6 +262,7 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         fps: 8,
         dungeonId: 'steam-cave',
         themeName: 'Steam Cave Vents',
+        themeKey: 'story.home.swatch.steam',
         effects: { light: 'gloom', mood: 'solemn' },
     },
 ];
@@ -262,6 +282,7 @@ function buildAtlasSwatches(): SwatchDef[] {
                 art: { kind: 'atlas', tileset: dungeon.tileset, variant: DEFAULT_VARIANT },
                 dungeonId: dungeon.id,
                 themeName: dungeon.displayName,
+                themeKey: dungeonNameKey(dungeon.id),
             });
         }
     }
@@ -284,6 +305,7 @@ function buildSheetSwatches(): SwatchDef[] {
             },
             dungeonId: row.dungeonId,
             themeName: row.themeName,
+            themeKey: row.themeKey,
             ...(row.effects ? { effects: row.effects } : {}),
         };
     });

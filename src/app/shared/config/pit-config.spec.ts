@@ -4,13 +4,23 @@ import {
     pitSegmentDef,
     PIT_BOSS_INTERVAL,
     PIT_NAME,
+    PIT_NAME_KEY,
     PIT_SEGMENT_FLOORS,
+    pitName,
 } from './pit-config';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { enInstant } from '../../../testing/en-pack';
 
 describe('pit config (endless mode)', () => {
     it('names the pit after the registry size', () => {
         expect(PIT_NAME).toBe(`Pit of ${DUNGEON_REGISTRY.length} Trials`);
+    });
+
+    it('keys the name, and its English row says the registry size too', () => {
+        expect(enInstant(PIT_NAME_KEY)).toBe(PIT_NAME);
+        expect(pitName(key => enInstant(key))).toBe(PIT_NAME);
+        // No pack (a raw key back): the English, never the key.
+        expect(pitName(key => key)).toBe(PIT_NAME);
     });
 
     it('cycles a new registry dungeon every segment, wrapping at the end', () => {

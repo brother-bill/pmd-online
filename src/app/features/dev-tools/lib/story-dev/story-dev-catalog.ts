@@ -798,7 +798,6 @@ export function countStoryLines(storyTree: unknown): number {
 /** The slice of `StoryQuestDef` the chain needs. */
 export interface QuestLike {
     id: string;
-    title: string;
     requires: { dungeonCleared?: string; rankTier?: number; quest?: string };
     mission: { dungeonId: string };
     setsFlags: readonly string[];

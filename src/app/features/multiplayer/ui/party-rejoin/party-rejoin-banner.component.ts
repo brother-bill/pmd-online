@@ -58,18 +58,18 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
             @if (rejoin.status() === 'rejoining') {
             <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.cancel()">
                 @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
-                Cancel
+                {{ t('story.party.rejoin.cancel') }}
             </button>
             } @else {
             @if (rejoin.canTryAgain()) {
             <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.tryAgain()">
                 @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph() }}</span>}
-                Try again
+                {{ t('story.party.rejoin.try-again') }}
             </button>
             }
             <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.dismiss()">
                 @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
-                Dismiss
+                {{ t('story.party.rejoin.dismiss') }}
             </button>
             }
         </div>
@@ -171,17 +171,15 @@ export class PartyRejoinBannerComponent {
         switch (this.rejoin.status()) {
             case 'rejoining':
                 // A link lost in play holds the room it is in (`PartyRejoinService.linkLost`).
-                return this.rejoin.lostLink()
-                    ? `Lost the connection to party ${code}. Reconnecting… waiting up to ${seconds} seconds for a teammate.`
-                    : `Rejoining party ${code}… waiting up to ${seconds} seconds for a teammate.`;
+                return this.t(this.rejoin.lostLink() ? 'story.party.rejoin.lost-link' : 'story.party.rejoin.rejoining', { code, seconds });
             case 'rejoined':
-                return `Rejoined party ${code}.`;
+                return this.t('story.party.rejoin.rejoined', { code });
             case 'empty':
                 // Discovery cannot prove the host vanished; it can only say
                 // that nobody answered inside the window.
-                return `No teammate in party ${code} answered within ${seconds} seconds — you are playing solo.`;
+                return this.t('story.party.rejoin.empty', { code, seconds });
             case 'offline':
-                return 'Could not reach the signaling network — your party is still saved.';
+                return this.t('story.party.rejoin.offline');
             case 'full':
                 return this.trans.instant('story.party.full', {
                     code,
@@ -190,6 +188,10 @@ export class PartyRejoinBannerComponent {
             default:
                 return '';
         }
+    }
+
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return String(this.trans.instant(key, params));
     }
 
     private padRetry(): void {

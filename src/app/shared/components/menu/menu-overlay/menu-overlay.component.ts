@@ -10,6 +10,7 @@ import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overla
 import type { MenuOption } from '../menu-option.model';
 import { PmdBandSheetDirective } from '../../../directives/band-sheet.directive';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 
 @Component({
     selector: 'app-menu-overlay',
@@ -36,7 +37,7 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
                         [options]="menuItems()"
                         [activeIndex]="activeIndex()"
                         (activeIndexChange)="onActiveIndexChange($event)"
-                        ariaLabel="Main menu"
+                        [ariaLabel]="menuLabel()"
                         [keyboardEnabled]="!dialogService.hasOpenDialogs()"
                         [gamepadEnabled]="!dialogService.hasOpenDialogs()"
                         [autoFocus]="!dialogService.hasOpenDialogs()"
@@ -65,6 +66,13 @@ export class MenuOverlayComponent {
     readonly dock = input<'top-left' | 'above-description'>('top-left');
 
     private readonly touchDevice = inject(TouchDeviceService);
+
+    private readonly text = inject(UI_TEXT);
+
+    /** The menu's accessible name (`UI_TEXT`: the key itself where no pack is provided). */
+    protected menuLabel(): string {
+        return this.text('menu_overlay.label');
+    }
 
     /**
      * The default dock on a portrait phone: a sheet in the band under the

@@ -109,7 +109,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                                 (click)="pick(f.id)">
                                 <span class="row"><span class="num">{{ f.n ?? i + 1 }}</span><span class="name">{{ f.label }}</span></span>
                                 <span class="hpbar" aria-hidden="true"><span class="fill" [style.width.%]="share(f)"></span></span>
-                                <span class="sub">{{ f.hp }}/{{ f.maxHp }} HP</span>
+                                <span class="sub">{{ t('common_units.hp', { hp: f.hp, max: f.maxHp }) }}</span>
                             </button>
                         }
                     </div>

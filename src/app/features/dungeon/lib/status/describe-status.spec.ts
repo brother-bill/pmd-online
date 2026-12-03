@@ -170,7 +170,7 @@ describe('describeStatus — held item', () => {
         );
         expect(rows).toHaveLength(blocked.length);
         expect(rows.map(row => row.effect.params?.['status'])).toEqual(
-            blocked.map(type => STATUS_META[type].label),
+            blocked.map(type => ({ key: `dungeon.status.name.${type}` })),
         );
     });
 
@@ -195,7 +195,7 @@ describe('describeStatus — statuses', () => {
     it('carries burn damage, its cadence and its physical penalty from BALANCE', () => {
         const report = describeStatus(subject({ statuses: [status('burn', 6)] }));
         const row = only(report, 'status');
-        expect(row.name).toBe(STATUS_META.burn.label);
+        expect(row.name).toEqual({ key: 'dungeon.status.name.burn' });
         expect(row.turns).toBe(6);
         expect(row.effect).toEqual({
             key: 'story.status.state.burn',

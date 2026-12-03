@@ -1,6 +1,6 @@
 import type { RaidWeek } from '@singularity/pmd-contracts';
 import { dungeonName, dungeonNameById, type DungeonNameTranslate } from '../../../shared/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
+import { PIT_ID, pitName } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { TUTORIAL_DUNGEON_ID, tutorialDungeonDef } from './tutorial.config';
 import { storyRun } from './story-runs.config';
@@ -26,7 +26,7 @@ export function storyRunDisplayName(dungeonId: string, translate: DungeonNameTra
  */
 export function runDisplayName(dungeonId: string, week: RaidWeek, translate: DungeonNameTranslate = key => key): string {
     if (dungeonId === TUTORIAL_DUNGEON_ID) return dungeonName(translate, tutorialDungeonDef());
-    if (dungeonId === PIT_ID) return PIT_NAME;
+    if (dungeonId === PIT_ID) return pitName(translate);
     if (dungeonId === RAID_ID) return `${week.boss} Raid`;
     return storyRunDisplayName(dungeonId, translate) ?? dungeonNameById(translate, dungeonId) ?? dungeonId;
 }

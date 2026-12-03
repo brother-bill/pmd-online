@@ -1,0 +1,722 @@
+{
+    "$comment": [
+        "Files allowed to hold English string literals, with the count and why (scripts/english-literals.mjs, run by `pnpm run lint`).",
+        "Categories: internal (never rendered: ids, diagnostics, logs, validators), dev-only (developer tools),",
+        "data-known (registry data kept in English for now: moves by owner decision 2026-12-03; items, species, abilities, IQ skills under #5348; the wiki; credits),",
+        "stays-english (shown but deliberately English: brands, key names, codes). Built from the 2026-12-03 line-by-line audit."
+    ],
+    "files": {
+        "src/app/app.routes.ts": {
+            "count": 1,
+            "reason": "data-known 1: wiki page title: the wiki is English by design"
+        },
+        "src/app/core/scenes/base/scene-load-cancelled.ts": {
+            "count": 1,
+            "reason": "internal 1: Error message for a cancelled scene load; thrown/caught, never rendered"
+        },
+        "src/app/core/scenes/district-kit/ambience/biome/biome-renderer.ts": {
+            "count": 9,
+            "reason": "internal 9: ambience diagnostics issues list; read only by test-api/zone diagnostics snapshots"
+        },
+        "src/app/core/scenes/district-kit/ambience/biome/biome-selection.ts": {
+            "count": 14,
+            "reason": "internal 14: BIOME_GROUPS lookup key: zone-contract group names matched against data, never displayed"
+        },
+        "src/app/core/scenes/district-kit/ambience/district-ambience.ts": {
+            "count": 4,
+            "reason": "internal 4: ambience diagnostics issues list; read only by test-api/zone diagnostics snapshots"
+        },
+        "src/app/core/scenes/district-kit/ambience/lava/lava-renderer.ts": {
+            "count": 9,
+            "reason": "internal 9: ambience diagnostics issues list; read only by test-api/zone diagnostics snapshots"
+        },
+        "src/app/core/scenes/district-kit/ambience/water/water-renderer.ts": {
+            "count": 8,
+            "reason": "internal 8: ambience diagnostics issues list; read only by test-api/zone diagnostics snapshots"
+        },
+        "src/app/core/scenes/district-kit/district-descriptor.ts": {
+            "count": 1,
+            "reason": "internal 1: Tiled layer name used as a lookup id"
+        },
+        "src/app/core/scenes/district-kit/district-map.ts": {
+            "count": 7,
+            "reason": "internal 7: Tiled layer name used as a lookup id"
+        },
+        "src/app/core/services/app-update/app-update.service.ts": {
+            "count": 1,
+            "reason": "internal 1: browser label for the app-update diagnostics report (Sentry), never rendered"
+        },
+        "src/app/core/services/battle-sfx/battle-sfx.service.ts": {
+            "count": 1,
+            "reason": "internal 1: move name -> SFX file key map (lookup key)"
+        },
+        "src/app/core/services/crash-report/foreign-reports.ts": {
+            "count": 1,
+            "reason": "internal 1: crash-report summary message (Sentry)"
+        },
+        "src/app/core/services/database/open-save-database.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message of SaveDatabaseOpenError: thrown/reported; the failure dialog shows code + RxDB detail under …"
+        },
+        "src/app/core/services/database/save-database-closed.ts": {
+            "count": 5,
+            "reason": "internal 5: degradation report message (CrashReportService), never rendered"
+        },
+        "src/app/core/services/database/save-database-deleted.ts": {
+            "count": 3,
+            "reason": "internal 3: browser error text matched to detect a deleted database"
+        },
+        "src/app/core/services/save-slots/save-slot-pointer.ts": {
+            "count": 1,
+            "reason": "internal 1: IndexedDB database name"
+        },
+        "src/app/core/services/sync/cloud-save-unreadable.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message for crash reports (reportRejection); the player sees keyed notices"
+        },
+        "src/app/core/services/sync/save-too-large.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message for crash reports (reportRejection); the player sees keyed notices"
+        },
+        "src/app/features/colosseum/config/colosseum.config.ts": {
+            "count": 2,
+            "reason": "internal 2: move ids in COLOSSEUM_IDLE_MOVES (AI filter set), never rendered"
+        },
+        "src/app/features/colosseum/lib/colosseum-fingerprint.ts": {
+            "count": 39,
+            "reason": "internal 39: move ids in the simVersion probe data (hash input), never rendered"
+        },
+        "src/app/features/colosseum/ui/army-picker/colosseum-army-picker.model.ts": {
+            "count": 1,
+            "reason": "internal 1: CSS grid template"
+        },
+        "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
+            "count": 53,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/lib/story-dev/story-dev-arrival.ts": {
+            "count": 22,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts": {
+            "count": 189,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/lib/story-dev/story-dev-diff.ts": {
+            "count": 12,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/services/gallery/asset-gallery.service.ts": {
+            "count": 1,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/services/story-dev/game-overview.ts": {
+            "count": 63,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/services/story-dev/story-dev.service.ts": {
+            "count": 40,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/ui/debug-menu/debug-asset-gallery.component.ts": {
+            "count": 5,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/ui/debug-menu/debug-garden-panel.component.ts": {
+            "count": 20,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/ui/debug-menu/debug-menu.component.ts": {
+            "count": 24,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/ui/debug-menu/debug-zone-browser.component.ts": {
+            "count": 6,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/ui/dialog/cosmetics-preview-dialog/cosmetics-preview-dialog.component.ts": {
+            "count": 10,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/ui/dialog/music-page-dialog/music-page-dialog.component.ts": {
+            "count": 21,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/ui/dialog/story-dev-dialog/story-dev-dialog.component.ts": {
+            "count": 33,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts": {
+            "count": 6,
+            "reason": "data-known: generated registry data"
+        },
+        "src/app/features/dungeon/config/secret-bazaar.config.ts": {
+            "count": 1,
+            "reason": "data-known 1: species name (registry)"
+        },
+        "src/app/features/dungeon/lib/cutscene/scene-covers.ts": {
+            "count": 1,
+            "reason": "internal 1: CSS selector"
+        },
+        "src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts": {
+            "count": 4,
+            "reason": "internal 4: atlas fault diagnostics (logs)"
+        },
+        "src/app/features/dungeon/lib/dungeon-renderer/dungeon-loader.service.ts": {
+            "count": 1,
+            "reason": "internal 1: load-state error field, never rendered"
+        },
+        "src/app/features/dungeon/lib/particle/particle-loader.service.ts": {
+            "count": 2,
+            "reason": "internal 2: promise rejection reason, logged only"
+        },
+        "src/app/features/dungeon/lib/progression/pmd-evolution.generated.ts": {
+            "count": 4,
+            "reason": "data-known: generated registry data"
+        },
+        "src/app/features/dungeon/lib/rescue-code/rescue-code-client.ts": {
+            "count": 1,
+            "reason": "internal 1: the stored form of a rescue-code client (kept in saves); every display goes through localizeMissionClient"
+        },
+        "src/app/features/dungeon/lib/rescue-code/rescue-code.ts": {
+            "count": 8,
+            "reason": "internal 8: RescueCodeResult.message: never rendered; the rescue-code dialog words every error by code (story.rescue_co…"
+        },
+        "src/app/features/dungeon/lib/status/describe-status.ts": {
+            "count": 4,
+            "reason": "data-known 4: IQ skill name (registry id; also the Status panel row name; no pack family yet, ticket #5348 class)"
+        },
+        "src/app/features/dungeon/lib/turn-system/combat-resolver.ts": {
+            "count": 4,
+            "reason": "internal 3: move-name comparison; data-known 1: move name in the defeat headline"
+        },
+        "src/app/features/dungeon/lib/turn-system/enemy-ai.ts": {
+            "count": 6,
+            "reason": "internal 6: move-name key of a lookup table"
+        },
+        "src/app/features/dungeon/lib/turn-system/enemy-spawner.ts": {
+            "count": 1,
+            "reason": "internal 1: entity id"
+        },
+        "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
+            "count": 40,
+            "reason": "internal 40: IQ skill id passed to the skill lookup"
+        },
+        "src/app/features/dungeon/lib/turn-system/move-support.ts": {
+            "count": 149,
+            "reason": "internal 149: move-name key of a lookup table"
+        },
+        "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
+            "count": 14,
+            "reason": "data-known 14: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
+        },
+        "src/app/features/dungeon/lib/turn-system/turn-engine.ts": {
+            "count": 6,
+            "reason": "data-known 5: item name; internal 1: move-name lookup key"
+        },
+        "src/app/features/dungeon/scenes/ally-revive-prompt.ts": {
+            "count": 1,
+            "reason": "data-known 1: the item name Reviver Seed, passed as a param (#5348)"
+        },
+        "src/app/features/dungeon/scenes/dungeon.scene.ts": {
+            "count": 3,
+            "reason": "internal 9: mplog"
+        },
+        "src/app/features/dungeon/scenes/host-strike.ts": {
+            "count": 2,
+            "reason": "internal 2: world.note -> mplog"
+        },
+        "src/app/features/dungeon/scenes/keeper-scene-presence.ts": {
+            "count": 8,
+            "reason": "internal 8: validator/report text for the scene checker"
+        },
+        "src/app/features/dungeon/scenes/keeper-scenes.act3.ts": {
+            "count": 1,
+            "reason": "dev-only 1: cast name of a member that never speaks; only the dev story-script catalog prints it"
+        },
+        "src/app/features/dungeon/services/rescue-code.service.ts": {
+            "count": 1,
+            "reason": "internal 1: unknown-dungeon message: dialog renders story.rescue_code.error.unknown_dungeon; stays-english 1: NOT FIXED, follow-up: persisted into the saved Mission.client of a code rescue (\"A team far from home\" / \"{…"
+        },
+        "src/app/features/dungeon/ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component.ts": {
+            "count": 16,
+            "reason": "dev-only: dungeon generator dialog"
+        },
+        "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
+            "count": 1,
+            "reason": "data-known 1: Link Box item name fallback (registry)"
+        },
+        "src/app/features/fishing/config/fishing-pools.generated.ts": {
+            "count": 1,
+            "reason": "data-known: generated registry data"
+        },
+        "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
+            "count": 1,
+            "reason": "internal 1: canvas font spec"
+        },
+        "src/app/features/home/config/furniture-3d-fit.config.ts": {
+            "count": 11,
+            "reason": "internal 11: doc text of fit rules (read by docs/implementation/3d-look/furniture-fit.md), never rendered"
+        },
+        "src/app/features/home/config/model-homes.ts": {
+            "count": 2,
+            "reason": "data-known 1: boarded model home leaderSpecies 'Unknown' shows in the directory card detail line (\"Unknown · <tier>\") lik…"
+        },
+        "src/app/features/home/config/model-scale.config.ts": {
+            "count": 23,
+            "reason": "internal 23: doc what/reason fields of scale classes, never rendered"
+        },
+        "src/app/features/home/lib/flower-pose-fit.ts": {
+            "count": 8,
+            "reason": "internal 8: fault strings for the art-fit checks (specs/audits), never rendered"
+        },
+        "src/app/features/home/lib/flower-sway.ts": {
+            "count": 5,
+            "reason": "internal 5: fault strings for the art-fit checks (specs/audits), never rendered"
+        },
+        "src/app/features/home/lib/garden-debug.ts": {
+            "count": 5,
+            "reason": "dev-only 5: F3 Garden panel readout (debug-garden-panel)"
+        },
+        "src/app/features/home/lib/projection-audit.ts": {
+            "count": 36,
+            "reason": "dev-only: home projection audit"
+        },
+        "src/app/features/home/lib/redraw-candidate.ts": {
+            "count": 9,
+            "reason": "internal 9: art-candidate audit failure reasons (tooling), never rendered"
+        },
+        "src/app/features/home/services/home-deeds.service.ts": {
+            "count": 2,
+            "reason": "internal 2: i18n key built from tier (a key, not prose)"
+        },
+        "src/app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts": {
+            "count": 2,
+            "reason": "internal 2: fallback when no TranslationService exists; real path uses scroll_strip.back/on keys"
+        },
+        "src/app/features/home/view-3d/camp/camp-3d-blade-grass.ts": {
+            "count": 1,
+            "reason": "internal 1: GLSL shader source"
+        },
+        "src/app/features/home/view-3d/camp/camp-3d-ground-cover.ts": {
+            "count": 1,
+            "reason": "internal 1: GLSL shader source"
+        },
+        "src/app/features/home/view-3d/camp/camp-3d-materials.ts": {
+            "count": 2,
+            "reason": "internal 2: GLSL shader source"
+        },
+        "src/app/features/home/view-3d/camp/camp-3d-piece-flames.ts": {
+            "count": 1,
+            "reason": "internal 1: GLSL shader source"
+        },
+        "src/app/features/multiplayer/lib/peer-link-upkeep.ts": {
+            "count": 3,
+            "reason": "stays-english 3: multiplayer event-log line; only surfaces verbatim in the party connection report, whose event lines are \"t…"
+        },
+        "src/app/features/multiplayer/lib/signaling-clock.ts": {
+            "count": 3,
+            "reason": "stays-english 3: multiplayer event-log line; only surfaces verbatim in the party connection report, whose event lines are \"t…"
+        },
+        "src/app/features/multiplayer/lib/world-availability.ts": {
+            "count": 1,
+            "reason": "internal 1: Sentry report message (WORLD_UNAVAILABLE_MESSAGE)"
+        },
+        "src/app/features/multiplayer/lib/world-room.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message carrying a refusal code; UI reads the code"
+        },
+        "src/app/features/multiplayer/services/floor-sync.service.ts": {
+            "count": 14,
+            "reason": "internal 26: mplog debug log; stays-english 14: desync reason: logged + reported, and shown as the {{reason}} param of dungeon.log.mp.desync / story.party.…"
+        },
+        "src/app/features/multiplayer/services/party-link-health.service.ts": {
+            "count": 1,
+            "reason": "internal 1: Sentry report message"
+        },
+        "src/app/features/multiplayer/services/party-rejoin.service.ts": {
+            "count": 6,
+            "reason": "internal 7: mplog debug log; stays-english 6: event-log detail; only surfaces verbatim in the connection report event lines (untranslated by design)"
+        },
+        "src/app/features/multiplayer/services/party-session.service.ts": {
+            "count": 3,
+            "reason": "internal 3: Error context label (trystero call); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); data-known 1: placeholder presence species 'Unknown' before the profile loads (species field)"
+        },
+        "src/app/features/multiplayer/services/party-vote.service.ts": {
+            "count": 2,
+            "reason": "internal 2: Error.message, caught by instanceof in boss-floor.ts, never rendered"
+        },
+        "src/app/features/multiplayer/services/turn-credentials.service.ts": {
+            "count": 1,
+            "reason": "internal 1: event-log line"
+        },
+        "src/app/features/multiplayer/services/world-ticket.service.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message carrying a refusal code; UI reads the code"
+        },
+        "src/app/features/multiplayer/ui/dialog/party-status-dialog/party-connection-report.ts": {
+            "count": 7,
+            "reason": "stays-english 7: connection report \"link health\" section: numbers in the log's own words by design (healthLines doc, owner 2…"
+        },
+        "src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts": {
+            "count": 1,
+            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
+        },
+        "src/app/features/restaurant/scenes/kitchen-click.ts": {
+            "count": 8,
+            "reason": "dev-only 8: click trace for the test API / debugging (restaurant clickTrace)"
+        },
+        "src/app/features/restaurant/scenes/room/decor-clearance.ts": {
+            "count": 4,
+            "reason": "internal 4: room-art spec clash reasons"
+        },
+        "src/app/features/restaurant/services/zosma-cafe-prompts.service.ts": {
+            "count": 1,
+            "reason": "internal 1: element ids for aria-describedby"
+        },
+        "src/app/features/restaurant/ui/day-card/restaurant-day-card.model.ts": {
+            "count": 1,
+            "reason": "internal 1: i18n key built from count (a key, not prose)"
+        },
+        "src/app/features/rhythm/lib/rhythm-chart.ts": {
+            "count": 17,
+            "reason": "internal 17: chart validator messages (rhythm:validate)"
+        },
+        "src/app/features/rhythm/scenes/club.scene.ts": {
+            "count": 1,
+            "reason": "data-known 1: item-name fallback (registry item name)"
+        },
+        "src/app/features/story/config/story-runs.config.ts": {
+            "count": 2,
+            "reason": "internal 2: English displayName fallback; the UI shows story.runs.*.name"
+        },
+        "src/app/features/story/config/story-score.config.ts": {
+            "count": 66,
+            "reason": "internal 60: why doc field for the score choice; dev-only 6: owner-flagged notes shown on the Dev tools Music page"
+        },
+        "src/app/features/story/lib/campaigns/act2.campaign.ts": {
+            "count": 4,
+            "reason": "internal 4: StoryMovementDef.title: developer-facing, \"declaration only\"; no player surface reads movements[].title (ca…"
+        },
+        "src/app/features/story/lib/campaigns/act3.campaign.ts": {
+            "count": 8,
+            "reason": "internal 8: StoryMovementDef.title: developer-facing, \"declaration only\"; no player surface reads movements[].title (ca…"
+        },
+        "src/app/features/story/lib/campaigns/act4.campaign.ts": {
+            "count": 6,
+            "reason": "internal 6: StoryMovementDef.title: developer-facing, \"declaration only\"; no player surface reads movements[].title (ca…"
+        },
+        "src/app/features/story/ui/personality-quiz-overlay/dream-layers.ts": {
+            "count": 5,
+            "reason": "internal 5: SVG markup"
+        },
+        "src/app/features/town/lib/ambient/ambient-anims.ts": {
+            "count": 8,
+            "reason": "internal 8: sidecar validator problems; logged/tested only"
+        },
+        "src/app/features/town/lib/story-script/story-script-catalog.ts": {
+            "count": 626,
+            "reason": "dev-only: the dev Script reader catalog"
+        },
+        "src/app/features/town/lib/story-script/story-script-repeats.ts": {
+            "count": 15,
+            "reason": "dev-only: the dev Script reader catalog"
+        },
+        "src/app/features/town/lib/story-stage/story-stage-catalog.ts": {
+            "count": 12,
+            "reason": "dev-only 12: does renders only in dev-tools story-dev-arrival.ts (\"Waiting for: ...\" dev story jump notice)"
+        },
+        "src/app/features/town/lib/story-stage/story-timeline.ts": {
+            "count": 3,
+            "reason": "internal 3: unreached-beat reason in StoryTimeline (dev staging simulator); no renderer reads unreached"
+        },
+        "src/app/features/town/scenes/district/ambience/authoring/lava-proposal.ts": {
+            "count": 6,
+            "reason": "dev-only 6: ambience authoring proposals (dev/test-api tooling); never in a player flow"
+        },
+        "src/app/features/town/scenes/district/ambience/authoring/painting-proposal.ts": {
+            "count": 5,
+            "reason": "dev-only 5: ambience authoring proposals (dev/test-api tooling); never in a player flow"
+        },
+        "src/app/features/town/scenes/district/ambience/authoring/water-proposal.ts": {
+            "count": 3,
+            "reason": "dev-only 3: ambience authoring proposals (dev/test-api tooling); never in a player flow"
+        },
+        "src/app/features/town/scenes/district/guild-grounds.scene.ts": {
+            "count": 1,
+            "reason": "internal 1: SceneLoadCancelled reason (error text, not rendered)"
+        },
+        "src/app/features/town/scenes/hub-world/square-lighting.ts": {
+            "count": 1,
+            "reason": "internal 1: noOpenings doc field explaining a data choice; read by spec only"
+        },
+        "src/app/features/town/scenes/hub-world/square-v4-contract.ts": {
+            "count": 14,
+            "reason": "internal 14: contract validator problems; logged/tested only"
+        },
+        "src/app/features/town/scenes/hub-world/square-v4-layout.ts": {
+            "count": 1,
+            "reason": "internal 1: Tiled layer name lookup id"
+        },
+        "src/app/features/town/scenes/hub-world/square-v5-atlas.ts": {
+            "count": 2,
+            "reason": "internal 2: contract validator problems; logged/tested only"
+        },
+        "src/app/features/town/scenes/hub-world/square-v5-contract.ts": {
+            "count": 10,
+            "reason": "internal 10: contract validator problems; logged/tested only"
+        },
+        "src/app/features/town/scenes/zone/zone-lamps.ts": {
+            "count": 2,
+            "reason": "internal 2: lamp issues() diagnostics (test-api / ambience snapshot)"
+        },
+        "src/app/features/town/services/story-stage/story-stage.service.ts": {
+            "count": 1,
+            "reason": "dev-only 1: DEFAULT_STAGE_TEAM team name for dev story staging (story browser) when the save has none"
+        },
+        "src/app/features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component.ts": {
+            "count": 1,
+            "reason": "internal 1: an i18n KEY template (story.home.deed.benefit*, registered in i18n-keys.spec FAMILIES), not prose"
+        },
+        "src/app/features/town/ui/dialog/trade-post-dialog/imports-counter/imports-counter.component.ts": {
+            "count": 1,
+            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
+        },
+        "src/app/features/town/ui/dialog/trade-post-dialog/parcels-counter/parcels-counter.component.ts": {
+            "count": 1,
+            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
+        },
+        "src/app/features/town/ui/dialog/trade-post-dialog/stall-counter/stall-counter.component.ts": {
+            "count": 1,
+            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
+        },
+        "src/app/features/town/ui/dialog/trade-post-dialog/vault-counter/vault-counter.component.ts": {
+            "count": 1,
+            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
+        },
+        "src/app/features/wiki/damage-calculator/damage-calculator.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/evolution-line.ts": {
+            "count": 6,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/spawn-index.ts": {
+            "count": 27,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/spawn-words.ts": {
+            "count": 2,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/species-names.generated.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/services/journal/journal.service.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/spawn-finder/spawn-finder.component.ts": {
+            "count": 10,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/wiki.content.ts": {
+            "count": 974,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/shared/config/balance.config.ts": {
+            "count": 13,
+            "reason": "data-known 13: move name: moves stay English"
+        },
+        "src/app/shared/config/cafe/recipes.config.ts": {
+            "count": 1,
+            "reason": "data-known 1: kitchen-only ingredient name; ingredientName() treats it exactly as a registry item name (HUD ticket steps,…"
+        },
+        "src/app/shared/config/deposit-box.config.ts": {
+            "count": 8,
+            "reason": "data-known 8: item name (deposit boxes are items): #5348"
+        },
+        "src/app/shared/config/dojo/dojo.config.ts": {
+            "count": 17,
+            "reason": "data-known 16: move name: moves stay English"
+        },
+        "src/app/shared/config/dungeon-registry.ts": {
+            "count": 102,
+            "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
+        },
+        "src/app/shared/config/flat-furniture-3d.config.ts": {
+            "count": 1,
+            "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"
+        },
+        "src/app/shared/config/furniture-palette.config.ts": {
+            "count": 11,
+            "reason": "dev-only 11: palette entry name, read only by the dev-tools material audit (audit-plan.ts)"
+        },
+        "src/app/shared/config/furniture-registry.ts": {
+            "count": 344,
+            "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
+        },
+        "src/app/shared/config/item-registry.ts": {
+            "count": 195,
+            "reason": "data-known 123: item name/description text (registry rows, describeItem): #5348"
+        },
+        "src/app/shared/config/maps/map-preview-registry.ts": {
+            "count": 72,
+            "reason": "dev-only: map preview registry"
+        },
+        "src/app/shared/config/music-catalog-rows.ts": {
+            "count": 8,
+            "reason": "internal 8: catalog validator fail() message, thrown at load/spec only"
+        },
+        "src/app/shared/config/music-registry.ts": {
+            "count": 214,
+            "reason": "internal 212: doc field why (Dev tools Music page / docs only); dev-only 2: BOSS_*_BGM boss label, shown only on the Dev tools Music page (music-usage.ts)"
+        },
+        "src/app/shared/config/pit-config.ts": {
+            "count": 1,
+            "reason": "internal 1: PIT_NAME, the English identity and fallback; the UI shows dungeon.pit.name"
+        },
+        "src/app/shared/config/pokemon.config.ts": {
+            "count": 1,
+            "reason": "data-known 1: species name"
+        },
+        "src/app/shared/config/shops/shop.config.ts": {
+            "count": 3,
+            "reason": "internal 3: groundShelf() entry name is never shown: kecleon rowName() renders story.home.terrain.ware.name"
+        },
+        "src/app/shared/config/swatch-registry.ts": {
+            "count": 8,
+            "reason": "data-known 8: themeName, the source of the bag item name (#5348); the UI shows story.home.swatch.*"
+        },
+        "src/app/shared/config/town/townsfolk.config.ts": {
+            "count": 3,
+            "reason": "internal 3: doc field why (why the NPC has no talk), never rendered"
+        },
+        "src/app/shared/config/town/world-map.config.ts": {
+            "count": 2,
+            "reason": "internal 2: terrain is the painter's brief (interface says not UI text), never rendered"
+        },
+        "src/app/shared/config/trap-table.ts": {
+            "count": 2,
+            "reason": "internal 1: enum value used as an id; data-known 1: trap name: CLAUDE.md content rules keep trap names English as registry params"
+        },
+        "src/app/shared/config/zones/zone-contract.ts": {
+            "count": 14,
+            "reason": "internal 14: REGION_TAGS lookup key (catalogue group name -> tag), never rendered"
+        },
+        "src/app/shared/config/zones/zone-registry.generated.ts": {
+            "count": 192,
+            "reason": "data-known: generated registry data"
+        },
+        "src/app/shared/lib/credits/credits.generated.ts": {
+            "count": 307,
+            "reason": "data-known: credits and licence notices"
+        },
+        "src/app/shared/lib/credits/notice-packages.ts": {
+            "count": 3,
+            "reason": "internal 2: notices audit message (build check); data-known 1: credits/licences heading"
+        },
+        "src/app/shared/lib/cutscene-stage/cutscene-run.ts": {
+            "count": 1,
+            "reason": "internal 1: CutsceneCancelledError message, never rendered"
+        },
+        "src/app/shared/lib/gallery/placeholder-art.ts": {
+            "count": 14,
+            "reason": "dev-only 14: placeholder gallery / audit:placeholders ledger generator"
+        },
+        "src/app/shared/lib/http/online-features.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
+            "count": 217,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
+            "count": 233,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
+            "count": 5,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-iq-data.generated.ts": {
+            "count": 43,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-iq-effects.ts": {
+            "count": 105,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-learnset.generated.ts": {
+            "count": 3359,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-mega.ts": {
+            "count": 1,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-move-descriptions.ts": {
+            "count": 464,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-move-overrides.ts": {
+            "count": 1,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
+            "count": 11,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/portrait-forms.generated.ts": {
+            "count": 2,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/rendering/render-graph.ts": {
+            "count": 4,
+            "reason": "dev-only 4: F3 debug status line (render graph capture refusal)"
+        },
+        "src/app/shared/lib/sprites/sprite-load-meter.ts": {
+            "count": 1,
+            "reason": "dev-only 1: F3 / test-API sprite load readout"
+        },
+        "src/app/shared/lib/team/team-name.ts": {
+            "count": 1,
+            "reason": "stays-english 1: DEFAULT_TEAM_NAME is stamped into the save and broadcast to other players as the team's name (player data, …"
+        },
+        "src/app/shared/lib/three/look-switches.ts": {
+            "count": 3,
+            "reason": "dev-only 3: 3D look-switch probe results (debug probes)"
+        },
+        "src/app/shared/types/dungeon-object-types.ts": {
+            "count": 3,
+            "reason": "internal 3: ObjectConfig.name: internal name, used only to build the animation key"
+        },
+        "src/app/shell/phaser-game/webgl-framebuffer-guard.ts": {
+            "count": 3,
+            "reason": "internal 3: captureDegradation report message (Sentry), never rendered"
+        },
+        "src/app/shell/phaser-game/webgl-support.ts": {
+            "count": 10,
+            "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
+        },
+        "src/app/shell/test-api/audit-dialogs.ts": {
+            "count": 2,
+            "reason": "internal: e2e test API"
+        },
+        "src/app/shell/test-api/dungeon-stage-diagnostics.ts": {
+            "count": 2,
+            "reason": "internal: e2e test API"
+        },
+        "src/app/shell/test-api/stadium-sprite-diagnostics.ts": {
+            "count": 1,
+            "reason": "internal: e2e test API"
+        }
+    }
+}

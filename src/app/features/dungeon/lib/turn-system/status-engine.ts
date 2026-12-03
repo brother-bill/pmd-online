@@ -35,6 +35,16 @@ const msg = (key: string) => (name: LogName): LogLine => logLine(key, { name });
 /** A status line's subject: a side-tagged ref (doc 69 §5.1), or a bare name. */
 type LogName = string | LogEntityRef;
 
+/**
+ * A status's NAME as a nested log param (`dungeon.status.name.*`, the HUD
+ * chip's family), so a sentence or a report that names a status translates it
+ * at render time. `STATUS_META[type].label` stays the English word for the
+ * wiki (data-known).
+ */
+export function statusNameLine(type: StatusType): LogLine {
+    return { key: `dungeon.status.name.${type}` };
+}
+
 /** Shared refusal for status gates, including move-only gates in the resolver. */
 export function statusUnaffectedMessage(entity: DungeonEntity): LogLine {
     return logLine('story.dungeon.status.unaffected', { name: who(entity) });
@@ -1691,7 +1701,7 @@ export class StatusEngine {
 
         let damage = 0;
         const expired: StatusType[] = [];
-        let lethalSource: string | undefined;
+        let lethalSource: LogLine | undefined;
         // Asked once per tick, not per status: one body, one multiplier.
         const scale = env?.tickDamageScale?.(entity) ?? 1;
 
@@ -1728,7 +1738,7 @@ export class StatusEngine {
             const sourced = this.tickSourcedState(entity, status, addMessage, env, scale);
             damage += sourced.damage;
             if (!lethalSource && damage >= entity.stats.hp && entity.stats.hp > 0) {
-                lethalSource = STATUS_META[status.type].label;
+                lethalSource = statusNameLine(status.type);
             }
             if (sourced.ended) {
                 expired.push(status.type);
@@ -1759,7 +1769,7 @@ export class StatusEngine {
         const perished = expired.includes('perishSong') && entity.stats.hp > 0;
         if (perished) {
             damage = Math.max(damage, entity.stats.hp);
-            lethalSource ??= STATUS_META.perishSong.label;
+            lethalSource ??= statusNameLine('perishSong');
         }
 
         // BEFORE the removals below: the defeat report reads the entity's

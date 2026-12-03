@@ -391,7 +391,7 @@ export function describeKeeperCondition(condition: KeeperCondition): string {
     }
     if ('flag' in condition) {
         const quest = STORY_QUESTS.find(q => q.setsFlags.includes(condition.flag));
-        return quest ? `if you finished the quest "${quest.title}" (${condition.flag})` : `if the save has the flag ${condition.flag}`;
+        return quest ? `if you finished the quest "${quest.titleKey}" (${condition.flag})` : `if the save has the flag ${condition.flag}`;
     }
     if ('beat' in condition) return `if the beat ${condition.beat} has played`;
     if ('guest' in condition) {

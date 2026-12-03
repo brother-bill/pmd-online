@@ -31,6 +31,7 @@ import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-l
 import { HomeService } from '../../../services/home.service';
 import type { HomeDirectoryEntry } from '../../../services/home.service';
 import { HomeVisitStore } from '../../../services/home-visit.store';
+import { getModelHome } from '../../../config/model-homes';
 import type { VisitTarget } from '../../../services/home-visit.store';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -794,8 +795,8 @@ export class HomeVisitDialogComponent {
                 kind: 'visit' as const,
                 card: null,
                 badge: rankBadgeView(entry.rankTier, entry.badge),
-                teamName: entry.teamName,
-                detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
+                teamName: this.entryTeamName(entry),
+                detail: `${this.speciesLabel(entry.leaderSpecies)} · ${this.tierName(entry.tier)}`,
                 // Never undefined on this tab: a model entry with no blurb
                 // still renders the line, or it would be one short row among
                 // tall ones and the measured stride would stop matching.
@@ -811,7 +812,7 @@ export class HomeVisitDialogComponent {
                 card: null,
                 badge: peer.badge,
                 teamName: peer.teamName,
-                detail: `${peer.leaderSpecies} · ${this.t('story.home.visit.live')}`,
+                detail: `${this.speciesLabel(peer.leaderSpecies)} · ${this.t('story.home.visit.live')}`,
                 blurb: null,
                 target: peer.target as VisitTarget,
             })),
@@ -821,7 +822,7 @@ export class HomeVisitDialogComponent {
                 card: entry.owner ?? null,
                 badge: rankBadgeView(entry.rankTier, entry.badge),
                 teamName: entry.teamName,
-                detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
+                detail: `${this.speciesLabel(entry.leaderSpecies)} · ${this.tierName(entry.tier)}`,
                 blurb: null,
                 target: this.targetFor(entry),
             })),
@@ -1029,8 +1030,15 @@ export class HomeVisitDialogComponent {
         const [prefix, ...rest] = entry.key.split(':');
         const id = rest.join(':');
         return prefix === 'model'
-            ? { kind: 'model', id, teamName: entry.teamName }
+            ? { kind: 'model', id, teamName: this.entryTeamName(entry) }
             : { kind: 'async', userId: id, teamName: entry.teamName };
+    }
+
+    /** A model home's team in the reader's language (`teamNameKey`); any other entry's name is the player's own. */
+    private entryTeamName(entry: HomeDirectoryEntry): string {
+        const [prefix, ...rest] = entry.key.split(':');
+        const model = prefix === 'model' ? getModelHome(rest.join(':')) : undefined;
+        return model ? this.t(model.teamNameKey) : entry.teamName;
     }
 
     /** A friend's card is a visit to their home, by account id — never by name. */
@@ -1065,6 +1073,11 @@ export class HomeVisitDialogComponent {
     }
 
     /** A save with no party leader still names something — never "null". */
+    /** A leader's species; the placeholder 'Unknown' (no leader known) is words. */
+    private speciesLabel(species: string): string {
+        return species === 'Unknown' ? this.t('story.home.visit.unknown-leader') : species;
+    }
+
     private leaderName(card: Pick<PlayerCard, 'leaderSpecies'>): string {
         return card.leaderSpecies ?? this.t('story.home.visit.friends.no-leader');
     }

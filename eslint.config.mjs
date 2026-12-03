@@ -9,6 +9,7 @@ import noRawFrameListener from './eslint-rules/no-raw-frame-listener.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
+import noHardcodedText from './eslint-rules/no-hardcoded-text.mjs';
 import { allowance } from './eslint-rules/lib-allowlist.mjs';
 import releaseNodeChildrenParser from './eslint-rules/release-node-children-parser.mjs';
 import { libraryBoundaryPatterns } from './scripts/eslint/library-boundary.mjs';
@@ -25,6 +26,7 @@ const pmd = {
         'no-component-interaction-styles': interactionStyles,
         'focusable-has-ring': focusableHasRing,
         'no-raw-interactive': noRawInteractive,
+        'no-hardcoded-text': noHardcodedText,
     },
 };
 
@@ -104,6 +106,22 @@ config.push({
         'pmd/focusable-has-ring': 'error',
         'pmd/no-raw-interactive': ['error', { allow: allowance('pmd/no-raw-interactive') }],
     },
+});
+// Words a player reads come from the translation packs (en/es/ja), never a
+// template literal (eslint-rules/no-hardcoded-text.mjs, 2026-12-03). Out of
+// scope: developer-only screens, the English-only wiki, and index.html (the
+// pre-Angular landing page; its boot messages carry their own language table).
+config.push({
+    files: ['src/**/*.html'],
+    ignores: [
+        'src/index.html',
+        'src/app/features/dev-tools/**',
+        'src/app/features/wiki/**',
+        'src/app/features/dungeon/ui/dialog/dialog-dungeon-generator/**',
+        'src/app/features/dungeon/ui/hud/dungeon-damage-trace.component.ts/**',
+    ],
+    plugins: { pmd },
+    rules: { 'pmd/no-hardcoded-text': ['error', { allow: allowance('pmd/no-hardcoded-text') }] },
 });
 const interactionStylesRule = [
     'error',

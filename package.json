@@ -15,7 +15,7 @@
         "check:boot-js": "node scripts/boot-js.mjs",
         "check:no-eval": "node scripts/no-eval.mjs",
         "check:notice-packages": "node --experimental-strip-types scripts/check-notice-packages.ts",
-        "lint": "node scripts/lint-eslint.mjs && node scripts/american-spelling/check.mjs && node scripts/check-import-cycles.mjs && node --test eslint-rules/*.test.mjs scripts/american-spelling/*.test.mjs scripts/lint-eslint.test.mjs",
+        "lint": "node scripts/lint-eslint.mjs && node scripts/american-spelling/check.mjs && node scripts/english-literals.mjs && node scripts/check-import-cycles.mjs && node --test eslint-rules/*.test.mjs scripts/english-literals.test.mjs scripts/american-spelling/*.test.mjs scripts/lint-eslint.test.mjs",
         "lint:spelling": "node scripts/american-spelling/check.mjs",
         "lint:spelling:fix": "node scripts/american-spelling/check.mjs --fix",
         "fix:spelling": "node scripts/american-spelling/check.mjs --fix",
@@ -131,7 +131,8 @@
         "test:records-dir": "node --test scripts/lib/records-dir.test.mjs",
         "test:package-manager": "node --test scripts/lib/package-manager.test.mjs",
         "secrets:scan": "bash scripts/gitleaks/scan.sh",
-        "postinstall": "if [ -z \"$GITHUB_ACTIONS\" ]; then git config core.hooksPath .githooks || true; fi"
+        "postinstall": "if [ -z \"$GITHUB_ACTIONS\" ]; then git config core.hooksPath .githooks || true; fi",
+        "i18n:literals": "node scripts/english-literals.mjs"
     },
     "dependencies": {
         "@angular/aria": "catalog:",

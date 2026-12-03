@@ -273,7 +273,7 @@ describe('a co-op desync is never a silent freeze (owner playtest 2026-10-06)', 
     it('a resync the host never answers times out into the Rejoin offer', async () => {
         const { host, guest } = await pairAtRound3();
         host.session.onSnapshotRequest = undefined;
-        guest.sync['failDesync']('forged for the spec');
+        guest.sync['failDesync']('scene-replay', 'forged for the spec');
         await vi.advanceTimersByTimeAsync(0);
 
         expect(guest.sync.desync()).toBeNull();
