@@ -6237,6 +6237,7 @@
             },
             "turns": "のこり {{turns}}ターン",
             "turns-one": "のこり 1ターン",
+            "vitamin": "ドーピングで +{{amount}}",
             "source": {
                 "item": "もちもの",
                 "status": "じょうたい",
@@ -10701,7 +10702,7 @@
                 "ate-nothing": "{{name}}は {{item}}を たべた。 なにも おこらなかった。",
                 "used-nothing": "{{name}}は {{item}}を つかった！ なにも おこらなかった。",
                 "warped": "{{name}}は どこかへ ワープした！",
-                "vitamin": "{{name}}は {{item}}を のんだ！ ちからが みなぎった！",
+                "vitamin": "{{name}}は {{item}}を のんだ！ {{stat}}が {{amount}} あがった！",
                 "level-up": "{{name}}は {{item}}を たべた！ レベル{{level}}に あがった！",
                 "level-down": "{{name}}は {{item}}を たべた… レベル{{level}}に さがった！",
                 "level-up-banked": "{{name}}は{{item}}を食べた！本来のレベルが{{level}}に上がった。",

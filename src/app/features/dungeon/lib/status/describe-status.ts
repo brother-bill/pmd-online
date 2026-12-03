@@ -88,7 +88,16 @@ export interface BaseStatRow {
     stat: BaseStat;
     label: LogLine;
     value: number;
+    /**
+     * How much of `value` the subject's saved vitamins put there (Protein,
+     * Iron, Calcium, Zinc, the speed one), 0 for none. Already IN `value`:
+     * this is the mark beside it, never a second number to add.
+     */
+    vitaminBoost: number;
 }
+
+/** The stats a vitamin (or a Life Seed) can raise for good, doc 06 §4. */
+export type VitaminStat = BaseStat | 'maxHp';
 
 export interface StatStageRow {
     stat: StageStat;
@@ -147,6 +156,8 @@ export interface StatusReport {
     level: number;
     hp: number;
     maxHp: number;
+    /** What Life Seeds added to `maxHp` (already in it), 0 for none. */
+    maxHpVitaminBoost: number;
     /** Always present — the stats this Pokémon fights with right now. */
     baseStats: BaseStatRow[];
     /** Empty when the subject carries no stage table (a town leader). */
@@ -187,6 +198,13 @@ export interface StatusSubject {
     statuses?: readonly EntityStatus[] | null;
     heldItem?: string | null;
     heldItemSticky?: boolean;
+    /**
+     * The saved vitamin boosts, when the caller knows them (a roster member:
+     * `PmdRosterEntry.statBoosts`). The stats above already include them;
+     * this only says which part of each number came from a vitamin, so the
+     * panel can mark it. Absent = no marks, never "no vitamins".
+     */
+    statBoosts?: Readonly<Partial<Record<VitaminStat, number>>> | null;
 }
 
 /** Weather tokens as the store spells them (`WeatherType`), or null for Clear. */
@@ -546,6 +564,16 @@ function iqRows(subject: StatusSubject): StatusModifierRow[] {
     return rows;
 }
 
+// ─── vitamins ───
+
+/** A saved boost as a whole, positive number; anything else is no mark. */
+function vitaminBoost(subject: StatusSubject, stat: VitaminStat): number {
+    const amount = subject.statBoosts?.[stat];
+    return typeof amount === 'number' && Number.isFinite(amount) && amount > 0
+        ? Math.floor(amount)
+        : 0;
+}
+
 // ─── the report ───
 
 /**
@@ -565,10 +593,12 @@ export function describeStatus(
         level: stats.level,
         hp: stats.hp,
         maxHp: stats.maxHp,
+        maxHpVitaminBoost: vitaminBoost(subject, 'maxHp'),
         baseStats: BASE_STATS.map(stat => ({
             stat,
             label: statLabel(stat),
             value: stats[stat],
+            vitaminBoost: vitaminBoost(subject, stat),
         })),
         stages,
         stagesChanged: stages.some(row => !row.neutral),
@@ -596,7 +626,7 @@ export interface RosterStatusEntry {
     iq?: number;
     heldItem?: string | null;
     heldItemSticky?: boolean;
-    statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    statBoosts?: Partial<Record<VitaminStat, number>>;
 }
 
 /**
@@ -620,5 +650,6 @@ export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
         stats: roster,
         heldItem: entry.heldItem,
         heldItemSticky: entry.heldItemSticky,
+        statBoosts: entry.statBoosts ?? null,
     };
 }

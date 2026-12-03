@@ -375,7 +375,7 @@ export function iqSurvivalist(entity: DungeonEntity): boolean {
     return active(entity, 'Survivalist');
 }
 
-/** Fast Friend [Leader] — +5% wild/boss recruit chance (folded into iqBonus). */
+/** Fast Friend [Leader] — +5% wild recruit chance (folded into iqBonus; the boss roll passes none). */
 export function iqFastFriendBonus(leader: DungeonEntity): number {
     return active(leader, 'Fast Friend') ? 0.05 : 0;
 }

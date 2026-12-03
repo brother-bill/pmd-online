@@ -9036,6 +9036,7 @@
             },
             "turns": "{{turns}} turns left",
             "turns-one": "1 turn left",
+            "vitamin": "+{{amount}} from vitamins",
             "source": {
                 "item": "Held item",
                 "status": "Statuses",
@@ -17094,7 +17095,7 @@
                 "ate-nothing": "{{name}} ate the {{item}}. Nothing happened.",
                 "used-nothing": "{{name}} used the {{item}}! Nothing happened.",
                 "warped": "{{name}} was warped away!",
-                "vitamin": "{{name}} drank the {{item}}! Its power grew!",
+                "vitamin": "{{name}} drank the {{item}}! Its {{stat}} rose by {{amount}}!",
                 "level-up": "{{name}} ate the {{item}}! Grew to level {{level}}!",
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
                 "level-up-banked": "{{name}} ate the {{item}}! Its real level grew to {{level}}.",

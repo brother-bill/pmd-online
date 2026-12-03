@@ -6237,6 +6237,7 @@
             },
             "turns": "Quedan {{turns}} turnos",
             "turns-one": "Queda 1 turno",
+            "vitamin": "+{{amount}} por vitaminas",
             "source": {
                 "item": "Objeto equipado",
                 "status": "Estados",
@@ -10701,7 +10702,7 @@
                 "ate-nothing": "{{name}} se comió {{item}}. No pasó nada.",
                 "used-nothing": "¡{{name}} usó {{item}}! No pasó nada.",
                 "warped": "¡{{name}} fue transportado lejos!",
-                "vitamin": "¡{{name}} se bebió {{item}}! ¡Su poder aumentó!",
+                "vitamin": "¡{{name}} se bebió {{item}}! ¡{{stat}} aumentó en {{amount}}!",
                 "level-up": "¡{{name}} se comió {{item}}! ¡Subió al nivel {{level}}!",
                 "level-down": "{{name}} se comió {{item}}... ¡Bajó al nivel {{level}}!",
                 "level-up-banked": "¡{{name}} se comió {{item}}! Su nivel real subió a {{level}}.",

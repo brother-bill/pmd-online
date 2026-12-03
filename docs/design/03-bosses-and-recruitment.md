@@ -93,9 +93,12 @@ combat starts on the same turn engine.
 ```
 bossRecruitChance = 20%                        // base, per user spec
                   + rankRecruitBonus            // 0..+5% by team rank (doc 04)
-                  + friendBowBonus              // +10% if leader holds Friend Bow
+                  + heldItemBonus               // +10% if leader holds Friend Bow
                   (cap 40%)
 ```
+
+  No level bonus and no Fast Friend on the boss roll, so the best today is
+  20 + 5 + 10 = **35%**; the 40% cap leaves room for a future item.
 
 - One boss of each species can ever be recruited (they're unique). A
   recruited boss joins at `bossLevel`, usable like any roster member.
@@ -111,11 +114,23 @@ Faithful-ish to the originals, simplified to visible math:
 - Chance:
 
 ```
-recruitChance = speciesBase                     // from BST band: ≤300 BST: 12%, ≤420: 8%, ≤540: 4%
-              + levelBonus                      // +0.1% per player-leader level over enemy level (cap +5%)
+recruitChance = speciesBase                     // EoS table (gen 1-4); BST/evolution band otherwise
+                                                //   (≈8.2% basic, negative for evolved forms)
+              + leaderLevelBand                 // Lv 30 +5%, 40 +7.5%, 50 +12.5%, 99 +24.5%
               + rankRecruitBonus                // doc 04, 0..+5%
-              + friendBowBonus                  // +10% (leader held item)
+              + heldItemBonus                   // +10% if leader holds Friend Bow
+              + fastFriendBonus                 // +5% leader IQ skill (doc 16)
+              (clamped to 0..100%)
 ```
+
+- Everything adds. The best build today is +44.5% on top of the base rate
+  (Lv 99, Master rank, Friend Bow, Fast Friend): 52.7% on an 8.2% basic.
+- "Can't be boosted" legendaries keep their base rate; no bonus applies.
+- A shiny rolls exactly like its species.
+- The held-item bonus is read off the leader **when the roll happens**, so
+  giving, taking or swapping the item mid-floor takes effect at once and is
+  never counted twice. The roll is the local player's own (doc 10): their
+  rank, their leader's item, their leader's IQ.
 
 - On success: PMD-style "Woah! <species> wants to join your team!" message in
   the log; the recruit either **joins the active party** (if a slot is free —

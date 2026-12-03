@@ -3579,17 +3579,13 @@ export class DungeonScene extends BaseScene {
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
 
-        // Rank recruit bonus (doc 04) + leader's Friend Bow (doc 06) on wild rolls;
-        // bag cap follows the rank tier (doc 04)
+        // Rank recruit bonus (doc 04) on wild rolls — the leader's held item
+        // is read by the engine at roll time, not here; bag cap follows the
+        // rank tier (doc 04)
         try {
             const profile = await this.saveService.getProfile();
             const tier = rankForRp(profile.rankPoints);
-            const friendBow =
-                getItemDef(adapter.heldItem ?? '')?.held?.recruitBonus ?? 0;
-            this.turnEngine.recruitMods = {
-                rankBonus: tier.recruitBonus,
-                friendBowBonus: friendBow,
-            };
+            this.turnEngine.recruitRankBonus = tier.recruitBonus;
             this.dungeonTurnStore.setBagCap(tier.bagSlots);
         } catch {
             /* fresh profile */

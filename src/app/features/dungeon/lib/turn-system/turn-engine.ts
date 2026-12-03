@@ -446,8 +446,14 @@ export class TurnEngine implements TurnEngineContext {
         shiny?: boolean;
     }) => Promise<'party' | 'storage' | null>;
 
-    /** Rank/held-item recruit modifiers (docs 03/04) — set by the scene. */
-    recruitMods: RecruitModifiers = {};
+    /**
+     * The team-rank recruit bonus (doc 04), set by the scene when the floor
+     * starts. Rank cannot change mid-floor, so a stored value is safe. The
+     * leader's held item is NOT stored here: `tryWildRecruit` reads it off the
+     * leader at roll time, so giving, taking, swapping or losing the item
+     * can never leave a stale or doubled bonus behind.
+     */
+    recruitRankBonus = 0;
 
     /**
      * Multiplayer combat-lock gate (doc 10 §3): when set and false, the
@@ -1960,14 +1966,6 @@ export class TurnEngine implements TurnEngineContext {
         }
         target.heldItem = itemKey;
         this.applyHeldStatBonuses(target, itemKey, 1);
-        if (target.isPlayer) {
-            // The leader's held recruit item feeds the wild-recruit rolls
-            // (doc 03) — Friend Bow, Amber Tear, Golden Mask, type Treasures.
-            this.recruitMods = {
-                ...this.recruitMods,
-                itemBonus: def.held?.recruitBonus ?? 0,
-            };
-        }
         this.addMessage(
             returned
                 ? logLine('dungeon.log.item.traded-held', {
@@ -2027,10 +2025,6 @@ export class TurnEngine implements TurnEngineContext {
         this.store.addToInventory(held, 1);
         target.heldItem = null;
         target.heldItemSticky = false;
-        if (target.isPlayer) {
-            // An empty-handed leader carries no recruit bonus (doc 03).
-            this.recruitMods = { ...this.recruitMods, itemBonus: 0 };
-        }
         this.addMessage('dungeon.log.item.took-held', {
             item: getItemDef(held)?.name ?? held,
             name: who(target),
@@ -2905,7 +2899,7 @@ export class TurnEngine implements TurnEngineContext {
      * roster entry on floor entry, edited from the ground menu, and read
      * back out through `getMoveLinks()` when the run persists.
      *
-     * Public and plain, like `recruitMods` above it: the engine owns the
+     * Public and plain, like `recruitRankBonus` above it: the engine owns the
      * live copy for the length of a floor and nothing else does. Allies and
      * enemies have none — linking is something a player arranges in a menu,
      * and neither of them has one.
@@ -7439,6 +7433,15 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /** The local leader's recruit bonuses as they stand right now. */
+    leaderRecruitMods(): RecruitModifiers {
+        return {
+            rankBonus: this.recruitRankBonus,
+            itemBonus: getItemDef(this.playerAdapter.heldItem ?? '')?.held?.recruitBonus ?? 0,
+            iqBonus: iqFastFriendBonus(this.playerAdapter),
+        };
+    }
+
     private async tryWildRecruit(candidate: {
         species: string;
         level: number;
@@ -7462,8 +7465,10 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.stats.level,
             PMD_RECRUIT_DATA,
             { hasPrevo: species?.hasPrevo ?? false },
-            // Fast Friend IQ folds a +5% leader bonus onto the held-item mods.
-            { ...this.recruitMods, iqBonus: iqFastFriendBonus(this.playerAdapter) },
+            // All read now, off the local leader: this roll is the local
+            // player's own (recruitment.ts NETCODE), so it uses their rank,
+            // their leader's held item and their leader's IQ — nobody else's.
+            this.leaderRecruitMods(),
         );
         if (gameplayRng() >= chance) return;
 
