@@ -6,12 +6,14 @@ import {
     afterNextRender,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SAVE_SLOT_IDS } from '@singularity/pmd-contracts';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DEFAULT_TEAM_NAME } from '../../../../../shared/lib/team/team-name';
@@ -20,6 +22,8 @@ import {
     type SaveResetOutcome,
     type SaveSlotSwitchBlock,
 } from '../../../services/save-slots.service';
+import { SaveFileService } from '../../../services/save-file.service';
+import { localDay, type SaveFileRefusal } from '../../../lib/save-file';
 import { openResetSaveDialog } from '../reset-save-dialog/reset-save-dialog.component';
 
 /** Why a switch is refused right now, as a sentence the player can act on. */
@@ -29,6 +33,16 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
     inRun: 'saveSlots.block.inRun',
     switching: 'saveSlots.block.switching',
     resetting: 'saveSlots.block.resetting',
+    loading: 'saveSlots.block.loading',
+};
+
+/** Why a picked file was refused, as a sentence that says nothing changed. */
+const REFUSAL_KEYS: Record<SaveFileRefusal, string> = {
+    tooLarge: 'saveSlots.file.refused.tooLarge',
+    unreadable: 'saveSlots.file.refused.unreadable',
+    notSave: 'saveSlots.file.refused.notSave',
+    newer: 'saveSlots.file.refused.newer',
+    invalid: 'saveSlots.file.refused.invalid',
 };
 
 /**
@@ -66,6 +80,16 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
  * already (a dungeon run, the story browser) is said under the list and
  * linked to each button with `aria-describedby`, the button left focusable
  * (`aria-disabled`) so a keyboard or screen-reader user can still find it.
+ *
+ * Between the list and the reset, the save as a file (ticket 5418: a guest
+ * save left behind on www.pmd-online.com, a new phone, cleared storage):
+ * Download save writes the slot in use (`SaveFileService.download`), and
+ * Load save file opens the browser's file picker (a hidden file input, the
+ * one control a page cannot draw itself; the visible control is the
+ * `libGameBtn` that opens it), reads the file (`SaveFileService.read`),
+ * refuses a newer or broken one in words with nothing changed, and asks
+ * before it replaces the slot (the slot, both teams and the file's day
+ * named, focus on Cancel), then `SaveSlotsService.loadFile` reloads into it.
  */
 @Component({
     imports: [LibGameButtonDirective],
@@ -100,6 +124,43 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
             <p id="save-slots-block" class="chat-hint account-hint">{{ reason }}</p>
         }
         <p class="chat-hint account-hint">{{ t('saveSlots.hint') }}</p>
+        <div class="account-row" data-testid="save-file-download">
+            <span class="account-status" id="save-download-status">
+                <strong>{{ t('saveSlots.file.download.title') }}</strong>
+                <span class="slot-detail">{{ t('saveSlots.file.download.detail', { slot: slots.active }) }}</span>
+            </span>
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="save-file-download"
+                [attr.aria-describedby]="downloadBlock() ? 'save-download-status save-slots-block' : 'save-download-status'"
+                [attr.aria-disabled]="downloadBlock() ? 'true' : null"
+                (click)="download()">
+                {{ t('saveSlots.file.download.button') }}
+            </button>
+        </div>
+        <div class="account-row" data-testid="save-file-load">
+            <span class="account-status" id="save-load-status">
+                <strong>{{ t('saveSlots.file.load.title') }}</strong>
+                <span class="slot-detail">{{ t('saveSlots.file.load.detail', { slot: slots.active }) }}</span>
+            </span>
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="save-file-load"
+                [attr.aria-describedby]="describedByBlock('save-load-status')"
+                [attr.aria-disabled]="slots.switchBlock() ? 'true' : null"
+                (click)="pickFile()">
+                {{ t('saveSlots.file.load.button') }}
+            </button>
+            <!-- The browser's own picker, opened by the button above. No accept
+                 filter: phones offer a downloaded save as JSON, plain text or
+                 nothing at all, and a filter would grey it out; a file that is
+                 not a save is refused in words instead. -->
+            <input #fileInput type="file" class="file-input" tabindex="-1" aria-hidden="true" (change)="fileChosen($event)" />
+        </div>
         <div class="account-row reset-row" data-testid="save-slot-reset">
             <span class="account-status" id="save-reset-status">
                 <strong>{{ t('saveSlots.reset.title') }}</strong>
@@ -171,6 +232,16 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
                 opacity: 1;
             }
 
+            .file-input {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                opacity: 0;
+                pointer-events: none;
+            }
+
             .chat-hint {
                 margin: -6px 0 12px;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -187,6 +258,9 @@ export class SaveSlotsSectionComponent {
     private readonly injector = inject(Injector);
 
     private readonly save = inject(SaveService);
+    private readonly files = inject(SaveFileService);
+    private readonly crashReports = inject(CrashReportService);
+    private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
 
     protected readonly slotIds = SAVE_SLOT_IDS;
     protected readonly signedInKey = SIGNED_IN_KEY;
@@ -216,8 +290,101 @@ export class SaveSlotsSectionComponent {
     }
 
     protected describedBy(slot: SaveSlotId): string {
-        const status = `save-slot-${slot}-status`;
+        return this.describedByBlock(`save-slot-${slot}-status`);
+    }
+
+    /** `status`, and the reason under the list while a switch is refused. */
+    protected describedByBlock(status: string): string {
         return this.slots.switchBlock() ? `${status} save-slots-block` : status;
+    }
+
+    protected downloadBlock(): SaveSlotSwitchBlock | null {
+        return this.files.downloadBlock();
+    }
+
+    /** Download save: the slot in use as a file, or why not. */
+    protected async download(): Promise<void> {
+        const block = this.files.downloadBlock();
+        if (block) {
+            this.notice.set(this.t(BLOCK_KEYS[block]));
+            return;
+        }
+        try {
+            const name = await this.files.download();
+            this.notice.set(this.t('saveSlots.file.notice.downloaded', { name }));
+        } catch (error) {
+            this.crashReports.reportRejection('save-slots/download')(error);
+            this.notice.set(this.t('saveSlots.file.notice.downloadFailed'));
+        }
+    }
+
+    /** Load save file: say why not, or open the browser's file picker. */
+    protected pickFile(): void {
+        const block = this.slots.switchBlock();
+        if (block) {
+            this.notice.set(this.t(BLOCK_KEYS[block]));
+            return;
+        }
+        this.fileInput().nativeElement.click();
+    }
+
+    /**
+     * A file was picked: read it, refuse it in words, or ask before it
+     * replaces the slot in use, then load it (the page reloads). Every way
+     * out that changed nothing says so here, with focus back on the button.
+     */
+    protected async fileChosen(event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement;
+        const file = input.files?.[0];
+        // Cleared at once, so picking the same file again is a change too.
+        input.value = '';
+        if (!file) return;
+        const read = await this.files.read(file);
+        if (!read.ok) {
+            this.notice.set(this.t(REFUSAL_KEYS[read.reason]));
+            this.focusLoad();
+            return;
+        }
+        let current = DEFAULT_TEAM_NAME;
+        try {
+            current = (await this.save.getProfile()).teamName.trim() || DEFAULT_TEAM_NAME;
+        } catch {
+            // Unreadable now: named as every new team is, and still replaceable.
+        }
+        const slot = this.slots.active;
+        const exported = new Date(read.exportedAt);
+        const params = {
+            slot,
+            other: SAVE_SLOT_IDS.find(id => id !== slot) ?? slot,
+            team: read.teamName.trim() || DEFAULT_TEAM_NAME,
+            current,
+            date: Number.isNaN(exported.getTime()) ? read.exportedAt : localDay(exported),
+        };
+        const confirmed = await this.dialogs.confirm({
+            title: this.t('saveSlots.file.confirm.title', params),
+            body: this.t('saveSlots.file.confirm.body', params),
+            note: this.t(this.slots.resetsAccountCopy() ? 'saveSlots.file.confirm.noteAccount' : 'saveSlots.file.confirm.note', params),
+            confirmLabel: this.t('saveSlots.file.confirm.load', params),
+            cancelLabel: this.t('saveSlots.confirm.cancel'),
+            defaultTo: 'cancel',
+        });
+        if (!confirmed) {
+            this.focusLoad();
+            return;
+        }
+        this.notice.set(this.t('saveSlots.file.notice.loading'));
+        const outcome = await this.slots.loadFile(read.blob);
+        if (outcome !== 'refused') return;
+        const block = this.slots.switchBlock();
+        this.notice.set(block ? this.t(BLOCK_KEYS[block]) : this.t('saveSlots.file.notice.refused'));
+        this.focusLoad();
+    }
+
+    /** Back on Load save file once the picker or the question is gone. */
+    private focusLoad(): void {
+        afterNextRender(() => {
+            this.element.nativeElement.querySelector<HTMLElement>('.save-file-load')?.focus();
+        }, { injector: this.injector });
     }
 
     protected resetDescribedBy(): string {

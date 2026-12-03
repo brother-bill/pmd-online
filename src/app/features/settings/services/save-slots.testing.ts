@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
 import type { SaveSlotPointer } from '../../../core/services/save-slots/save-slot-pointer';
 import type { SaveSlotResetBlock, SaveSlotSwitchBlock, SaveSlotsService } from './save-slots.service';
+import type { SaveFileService } from './save-file.service';
 
 /**
  * A `SaveSlotsService` for specs that render Settings without caring about
@@ -32,5 +33,19 @@ export function saveSlotsStub(
         refresh: () => undefined,
         switchTo: () => Promise.resolve(false),
         resetActive: () => Promise.resolve('refused'),
+    };
+}
+
+/**
+ * A `SaveFileService` for specs that render Settings without caring about
+ * save files: nothing blocked, a download that names a file and writes none,
+ * and every picked file refused as unreadable. The real one builds the save
+ * through `SyncService`, which such a spec has no reason to stand up.
+ */
+export function saveFileStub(): Partial<SaveFileService> {
+    return {
+        downloadBlock: () => null,
+        download: () => Promise.resolve('pmd-online-2026-12-03.json'),
+        read: () => Promise.resolve({ ok: false, reason: 'unreadable' }),
     };
 }

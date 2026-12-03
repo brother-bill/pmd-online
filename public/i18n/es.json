@@ -19115,7 +19115,8 @@
             "mapPreview": "Vuelve de la vista previa del mapa antes de cambiar de ranura.",
             "resetting": "Reiniciando esta partida.",
             "storyDev": "Sal de la partida de desarrollo del explorador de historia antes de cambiar de ranura.",
-            "switching": "Cambiando de ranura."
+            "switching": "Cambiando de ranura.",
+            "loading": "Cargando un archivo de partida."
         },
         "confirm": {
             "body": "La ranura {{from}} se guarda y se queda tal cual. El juego se reinicia en la ranura {{to}}.",
@@ -19164,7 +19165,41 @@
             "saved": "Guardada"
         },
         "switch": "Cambiar",
-        "title": "Ranuras de guardado"
+        "title": "Ranuras de guardado",
+        "file": {
+            "download": {
+                "title": "Descargar partida",
+                "detail": "Guarda una copia de la Ranura {{slot}} como archivo en este dispositivo, para cargarla en otro navegador, en otro teléfono o después de que se borren los datos de este navegador.",
+                "button": "Descargar partida"
+            },
+            "load": {
+                "title": "Cargar archivo de partida",
+                "detail": "Sustituye la Ranura {{slot}} por una partida que descargaste antes. Se te preguntará primero.",
+                "button": "Cargar archivo de partida"
+            },
+            "confirm": {
+                "title": "¿Cargar esta partida en la Ranura {{slot}}?",
+                "body": "{{team}}, del archivo (descargado el {{date}}), sustituye a {{current}}, la partida de la Ranura {{slot}} en este dispositivo. Después el juego se reinicia.",
+                "note": "La Ranura {{other}} y tus ajustes no cambian. Descarga antes la partida actual si quizá quieras recuperarla.",
+                "noteAccount": "Has iniciado sesión, así que la Ranura {{slot}} de tu cuenta también pasa a ser esta partida. La Ranura {{other}} y tus ajustes no cambian.",
+                "load": "Cargar en la Ranura {{slot}}"
+            },
+            "refused": {
+                "tooLarge": "Ese archivo es demasiado grande para ser una partida. No ha cambiado nada.",
+                "unreadable": "Ese archivo no se ha podido leer como partida. No ha cambiado nada.",
+                "notSave": "Ese archivo no es un archivo de partida de PMD Online. No ha cambiado nada.",
+                "newer": "Esa partida es de una versión más nueva del juego. Recarga la página para actualizar e inténtalo de nuevo. No ha cambiado nada.",
+                "invalid": "Ese archivo de partida está dañado o incompleto, así que no se puede cargar. No ha cambiado nada."
+            },
+            "notice": {
+                "downloaded": "Tu partida se ha descargado como {{name}}.",
+                "downloadFailed": "Ahora mismo no se ha podido descargar la partida. Inténtalo de nuevo en un momento.",
+                "loading": "Cargando el archivo de partida y reiniciando.",
+                "refused": "Ahora mismo no se ha podido cargar el archivo de partida. No ha cambiado nada."
+            },
+            "loaded": "El archivo de partida se ha cargado en esta ranura.",
+            "loadFailed": "El archivo de partida no se ha podido cargar del todo, así que puede que esta ranura no tenga lo que esperas. Intenta cargar el archivo de nuevo desde Ajustes."
+        }
     },
     "spriteViewer": {
         "animations": {
