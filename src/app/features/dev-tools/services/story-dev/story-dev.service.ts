@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { heroNature, type NatureProfile, type NatureRosterEntry } from '../../../../shared/lib/save-repair/hero-nature';
 import { buildGameOverview } from './game-overview';
 import type { OverviewSection } from './game-overview';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -759,7 +760,8 @@ export class StoryDevService {
         if (!blob?.profile || !Array.isArray(blob.roster)) return DEFAULT_STAGE_TEAM;
         const species = (id: unknown) => blob.roster!.find(entry => entry.id === id)?.species;
         return {
-            nature: blob.profile.quizNature || DEFAULT_STAGE_TEAM.nature,
+            // The HERO's nature, never the latest retake's (`hero-nature.ts`).
+            nature: heroNature(blob.profile, blob.roster) ?? DEFAULT_STAGE_TEAM.nature,
             leader: species(blob.profile.heroRosterId) ?? DEFAULT_STAGE_TEAM.leader,
             partner: species(blob.profile.partnerRosterId) ?? DEFAULT_STAGE_TEAM.partner,
             teamName: blob.profile.teamName || DEFAULT_STAGE_TEAM.teamName,
@@ -951,8 +953,8 @@ export class StoryDevService {
 }
 
 interface SaveBlobSlice {
-    profile?: { quizNature?: string; heroRosterId?: string; partnerRosterId?: string; teamName?: string };
-    roster?: { id: string; species: string }[];
+    profile?: NatureProfile & { heroRosterId?: string; partnerRosterId?: string; teamName?: string };
+    roster?: NatureRosterEntry[];
 }
 
 function bossSpecies(dungeonId: string): string {
