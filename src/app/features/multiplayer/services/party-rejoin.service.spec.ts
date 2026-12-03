@@ -1091,7 +1091,7 @@ describe('PartyRejoinService — the TURN set is fetched before the rejoin', () 
                 { provide: RELAY_SOCKETS, useValue: () => ({}) },
                 {
                     provide: MpEventLogService,
-                    useValue: { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn() },
+                    useValue: { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn(), pairingInProgress: vi.fn(() => false) },
                 },
                 { provide: TurnCredentialsService, useValue: { prefetch } },
             ],
