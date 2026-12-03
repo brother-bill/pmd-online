@@ -10620,6 +10620,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "restart_notice": {
+                "line": {
+                    "one": "{{world}} restarts in 1 second; you will be reconnected.",
+                    "other": "{{world}} restarts in {{count}} seconds; you will be reconnected."
+                },
+                "dismiss": "OK"
+            },
             "row": {
                 "aria": "Zosma, the public world",
                 "gloss": "(the shared town where players meet)",

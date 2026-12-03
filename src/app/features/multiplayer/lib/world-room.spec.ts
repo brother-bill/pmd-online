@@ -749,6 +749,71 @@ describe('WorldRoom (doc 50 §7)', () => {
             });
         });
 
+        describe('the restart notice ({ t: notice, kind: restart, ms })', () => {
+            const { restartRetryMs, restartJitterMs } = BALANCE.worldAvailability;
+            const wait = restartRetryMs + restartJitterMs / 2;
+            const NOTICE = { t: 'notice', kind: 'restart', ms: 30_000 } as const;
+
+            it('hands each notice to onNotice and keeps the session open meanwhile', async () => {
+                const h = harness();
+                const notices: unknown[] = [];
+                h.room.onNotice = notice => notices.push(notice);
+                await h.openIn('hub');
+                h.socket().frame(NOTICE);
+                h.socket().frame({ ...NOTICE, ms: 12_000 });
+                expect(notices).toEqual([NOTICE, { ...NOTICE, ms: 12_000 }]);
+                expect(h.room.status()).toEqual({ state: 'open' });
+            });
+
+            it('drops a notice before welcome and one the contract refuses', async () => {
+                const h = harness();
+                const notices: unknown[] = [];
+                h.room.onNotice = notice => notices.push(notice);
+                await vi.advanceTimersByTimeAsync(0);
+                h.socket().open();
+                h.socket().frame(NOTICE);
+                h.socket().frame(WELCOME);
+                h.socket().frame({ ...NOTICE, kind: 'maintenance' });
+                h.socket().frame({ ...NOTICE, ms: -1 });
+                expect(notices).toEqual([]);
+            });
+
+            it('reads any close after it as the restart: a pod gone without a 1012 gets the window, not five tries', async () => {
+                const h = harness();
+                await h.openIn('hub');
+                h.socket().frame(NOTICE);
+                // A 1006: no bye, no 1012 (the pod was killed).
+                h.socket().drop();
+                expect(h.room.status()).toEqual({ state: 'restarting' });
+                // The relay's ~10 s recreate gap and then some: still trying.
+                for (let attempt = 1; attempt <= BALANCE.worldReconnectMaxTries + 3; attempt++) {
+                    await vi.advanceTimersByTimeAsync(wait);
+                    h.socket().drop();
+                    expect(h.room.status()).toEqual({ state: 'restarting' });
+                }
+                await vi.advanceTimersByTimeAsync(wait);
+                h.socket().open();
+                h.socket().frame(WELCOME);
+                expect(h.room.status()).toEqual({ state: 'open' });
+                // The notice belonged to the session it ended: the next drop is a plain one.
+                h.socket().drop();
+                expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            });
+
+            it('is forgotten when the socket parks away, so the return is a plain reconnect', async () => {
+                const h = harness();
+                await h.openIn('hub');
+                h.socket().frame(NOTICE);
+                h.room.setRoom(null, 'tiny-woods');
+                h.socket().drop();
+                expect(h.room.status()).toEqual({ state: 'parked' });
+                h.room.setRoom('hub');
+                await vi.advanceTimersByTimeAsync(0);
+                h.socket().drop();
+                expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            });
+        });
+
         it('counts its connection attempts and keeps the last close code for a report', async () => {
             const h = harness();
             expect(h.room.linkFacts).toEqual({ attempts: 1, lastCloseCode: null });

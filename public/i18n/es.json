@@ -7717,6 +7717,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "restart_notice": {
+                "line": {
+                    "one": "{{world}} se reinicia en 1 segundo; te volverás a conectar.",
+                    "other": "{{world}} se reinicia en {{count}} segundos; te volverás a conectar."
+                },
+                "dismiss": "Vale"
+            },
             "row": {
                 "aria": "Zosma, el mundo público",
                 "gloss": "(el pueblo compartido donde se juntan los jugadores)",
