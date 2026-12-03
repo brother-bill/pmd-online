@@ -11,11 +11,14 @@ import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
  * player's starter." So the tier-0 campsite is not one tent but sixteen, one
  * per species in the first column of the quiz's `nature_to_pokemon`
  * (`game-config.ts`), which was every starter the quiz gave until the player
- * chose between both of a nature's pair (owner 2026-12-02). The second column
- * adds three species no line here holds (Eevee, Skitty and Vulpix): their
- * heroes get the plain tent and house until they have art of their own
- * (`STARTER_HOMES_AWAITING_ART`). The one standing on the plot is picked by
- * the hero's line.
+ * chose between both of a nature's pair, and then from any partner of the
+ * Mystery Dungeon games (owner 2026-12-02, `QUIZ_STARTER_SPECIES`). The second
+ * column adds three species no line here holds (Eevee, Skitty and Vulpix) and
+ * the free pick eleven more (Meowth, Psyduck, Machop, Cubone, Munchlax, Snivy,
+ * Tepig, Oshawott, Axew, Fennekin and Froakie): their heroes get the plain tent
+ * and house until they have art of their own
+ * (`STARTER_HOME_FAMILIES_AWAITING_ART`). The one standing on the plot is
+ * picked by the hero's line.
  *
  * Keyed by evolution LINE, not by species, because the hero is the quiz
  * starter's roster entry and that entry evolves: a Charizard hero still
@@ -48,19 +51,43 @@ export const STARTER_HOME_FAMILIES = {
 } as const satisfies Record<string, readonly string[]>;
 
 /**
- * The quiz heroes with no themed tent or house yet (checked against the live
- * `objects/manifest.json` on 2026-12-02: no `Tent_*` and no `House_Hero_*`
- * sheet for any of the three). Their heroes stand the plain tent and, from
- * the deed, the plain house. No placeholder is shipped for them: a line joins
- * `STARTER_HOME_FAMILIES` (and `HERO_HOUSE_CODES`, `house-registry.ts`) only
- * once its sheets are on the CDN, the art `awaitedStarterHomeSheets` names.
- * `starter-home.config.spec.ts` fails a quiz hero that is in neither list.
+ * The quiz heroes' lines with no themed tent or house yet, keyed like
+ * `STARTER_HOME_FAMILIES` by the starter each is named for, every stage
+ * listed from its base (checked against the live `objects/manifest.json` on
+ * 2026-12-02: no `Tent_*` and no `House_Hero_*` sheet for any of them). Every
+ * species on these lines stands the plain tent and, from the deed, the plain
+ * house, so a Golduck hero is as housed as the Psyduck it was. No placeholder
+ * is shipped for them: a line moves from here into `STARTER_HOME_FAMILIES`
+ * (and `HERO_HOUSE_CODES`, `house-registry.ts`) only once its sheets are on
+ * the CDN, the art `awaitedStarterHomeSheets` names.
+ * `starter-home.config.spec.ts` fails a quiz hero that is in neither table,
+ * and holds these lists to `evolutionTargets()` as it does the themed ones.
  *
- * When the art lands, each line lists every stage from its base, as the
- * others do: Eevee and its eight evolutions, Skitty and Delcatty, Vulpix and
- * Ninetales.
+ * In the partner list's order (`PARTNER_CANDIDATES`): Vulpix, Eevee and
+ * Skitty from the nature table's second column, the rest only from
+ * "Neither, let me choose".
  */
-export const STARTER_HOMES_AWAITING_ART = ['Eevee', 'Skitty', 'Vulpix'] as const;
+export const STARTER_HOME_FAMILIES_AWAITING_ART = {
+    vulpix: ['Vulpix', 'Ninetales'],
+    meowth: ['Meowth', 'Persian'],
+    psyduck: ['Psyduck', 'Golduck'],
+    machop: ['Machop', 'Machoke', 'Machamp'],
+    cubone: ['Cubone', 'Marowak'],
+    eevee: ['Eevee', 'Vaporeon', 'Jolteon', 'Flareon', 'Espeon', 'Umbreon', 'Leafeon', 'Glaceon', 'Sylveon'],
+    skitty: ['Skitty', 'Delcatty'],
+    munchlax: ['Munchlax', 'Snorlax'],
+    snivy: ['Snivy', 'Servine', 'Serperior'],
+    tepig: ['Tepig', 'Pignite', 'Emboar'],
+    oshawott: ['Oshawott', 'Dewott', 'Samurott'],
+    axew: ['Axew', 'Fraxure', 'Haxorus'],
+    fennekin: ['Fennekin', 'Braixen', 'Delphox'],
+    froakie: ['Froakie', 'Frogadier', 'Greninja'],
+} as const satisfies Record<string, readonly string[]>;
+
+/** The starter each waiting line is named for (its list's first), in the table's order. */
+export const STARTER_HOMES_AWAITING_ART: readonly string[] = Object.values(STARTER_HOME_FAMILIES_AWAITING_ART).map(
+    family => family[0],
+);
 
 /**
  * The `objects/` sheets a starter line's tent and tier-1 house are drawn

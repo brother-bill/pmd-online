@@ -237,7 +237,9 @@ export class PersonalityQuizScene extends BaseScene {
         // into the reveal: the register is a networked door, and the quiz must
         // finish at exactly the same pace offline as online. Offline the call
         // queues and the seal lands on a later hub entry. The nature is the
-        // quiz's even when the player chose a species outside its pair.
+        // quiz's even when the player chose a species outside its pair, and
+        // such a hero is not sent at all (the register mints only the pair,
+        // `RegistryService.register`): it plays unsealed.
         void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
 
         // Who the player now is — BEFORE the partner pick, so they know who
@@ -292,7 +294,7 @@ export class PersonalityQuizScene extends BaseScene {
 
     /**
      * Who the player is (owner 2026-12-02): the nature's two side by side, or
-     * after "Neither, let me choose" any of the nineteen, then "Start as …?"
+     * after "Neither, let me choose" any of the thirty, then "Start as …?"
      * with the gender where the species has both. Always a starter; anything
      * else (a dialog closed by something other than its own Yes) is the
      * pair's first, its gender rolled.

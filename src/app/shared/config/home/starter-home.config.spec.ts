@@ -5,6 +5,7 @@ import {
     HOUSES,
     heroHouseFor,
     drawableHouse,
+    homeStructureFor,
     getHouse,
     houseForTier,
     isHeroHouse,
@@ -16,12 +17,14 @@ import {
 import {
     STARTER_HOMES_AWAITING_ART,
     STARTER_HOME_FAMILIES,
+    STARTER_HOME_FAMILIES_AWAITING_ART,
     STARTER_HOME_THEMES,
     awaitedStarterHomeSheets,
     starterHomeTheme,
     starterTerrainFor,
 } from './starter-home.config';
 import { PARTNER_CANDIDATES } from '../../../features/story/config/partner-registry';
+import { QUIZ_STARTER_SPECIES } from '../../../features/story/scenes/personality-quiz/quiz-sitting';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../zones/friend-areas.config';
 import { CAMP_IDS, nearestCamp } from '../terrain-registry';
 import { FRIEND_AREA_SLUGS } from '../../lib/camp-housing/camps.config';
@@ -33,6 +36,11 @@ function line(species: string): string[] {
     const out = [species];
     for (const { toSpecies } of evolutionTargets(species)) out.push(...line(toSpecies));
     return out;
+}
+
+/** The nature table's first column: the starters the themed tents were drawn for. */
+function firstColumn(): Set<string> {
+    return new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).map(pair => pair[0]));
 }
 
 describe('starter-home.config — one tent per starter line (#1583, part 4)', () => {
@@ -55,19 +63,49 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
             .filter(species => !firstColumn.has(species))
             .sort();
         expect(secondOnly).toEqual(['Eevee', 'Skitty', 'Vulpix']);
-        expect(secondOnly).toEqual([...STARTER_HOMES_AWAITING_ART]);
-        for (const species of secondOnly) expect(starterHomeTheme(species), species).toBeUndefined();
+        for (const species of secondOnly) {
+            expect(STARTER_HOMES_AWAITING_ART, species).toContain(species);
+            expect(starterHomeTheme(species), species).toBeUndefined();
+        }
     });
 
-    it('gives every quiz hero a themed line or names the art it waits for, never both', () => {
-        const heroes = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
-        expect(heroes).toHaveLength(19);
+    it('waits for art for every free-pick hero: the eleven partners no pair suggests (owner 2026-12-02)', () => {
+        const pairs = new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat());
+        const freePick = QUIZ_STARTER_SPECIES.filter(species => !pairs.has(species));
+        expect(freePick).toEqual([
+            'Axew', 'Cubone', 'Fennekin', 'Froakie', 'Machop', 'Meowth', 'Munchlax', 'Oshawott', 'Psyduck', 'Snivy', 'Tepig',
+        ]);
+        for (const species of freePick) {
+            expect(STARTER_HOMES_AWAITING_ART, species).toContain(species);
+            expect(starterHomeTheme(species), species).toBeUndefined();
+        }
+        // Fourteen lines in all wait for art, named for their starters, in the partner list's order.
+        expect(STARTER_HOMES_AWAITING_ART).toEqual(PARTNER_CANDIDATES.filter(species => !firstColumn().has(species)));
+        expect(STARTER_HOMES_AWAITING_ART).toHaveLength(14);
+        expect(Object.keys(STARTER_HOME_FAMILIES_AWAITING_ART)).toEqual(STARTER_HOMES_AWAITING_ART.map(s => s.toLowerCase()));
+    });
+
+    it('gives every hero the choice can make a themed line or names the art it waits for, never both', () => {
+        expect(QUIZ_STARTER_SPECIES).toHaveLength(30);
         const waiting = new Set<string>(STARTER_HOMES_AWAITING_ART);
-        for (const species of heroes) {
+        for (const species of QUIZ_STARTER_SPECIES) {
             expect(!!starterHomeTheme(species) !== waiting.has(species), species).toBe(true);
         }
         // A waiting species must be a hero: the list only shrinks as art lands.
-        for (const species of waiting) expect(heroes, species).toContain(species);
+        for (const species of waiting) expect(QUIZ_STARTER_SPECIES, species).toContain(species);
+    });
+
+    it('stands every stage of a waiting line in the plain tent, and the plain house from the deed', () => {
+        // A Golduck hero is the Psyduck it was: no themed tent, never a blank plot.
+        for (const [key, family] of Object.entries(STARTER_HOME_FAMILIES_AWAITING_ART)) {
+            for (const species of family as readonly string[]) {
+                const theme = starterHomeTheme(species);
+                expect(theme, `${key}: ${species}`).toBeUndefined();
+                expect(starterTentFor(species), species).toBeUndefined();
+                expect(homeStructureFor('house', 0, theme).id, species).toBe('tent');
+                expect(homeStructureFor('house', 1, theme).id, species).toBe('house');
+            }
+        }
     });
 
     it('names exactly the sheets a waiting line needs, the keys a themed line already draws from', () => {
@@ -79,27 +117,31 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
                 [starterTentSheets()[STARTER_HOME_THEMES.indexOf(theme)], house.sheet, house.visual?.night],
             );
         }
-        expect(STARTER_HOMES_AWAITING_ART.flatMap(awaitedStarterHomeSheets)).toEqual([
-            'Tent_Eevee.None', 'House_Hero_Eevee_V1.None', 'House_Hero_Eevee_V1.Night',
-            'Tent_Skitty.None', 'House_Hero_Skitty_V1.None', 'House_Hero_Skitty_V1.Night',
-            'Tent_Vulpix.None', 'House_Hero_Vulpix_V1.None', 'House_Hero_Vulpix_V1.Night',
+        expect(awaitedStarterHomeSheets('Psyduck')).toEqual([
+            'Tent_Psyduck.None', 'House_Hero_Psyduck_V1.None', 'House_Hero_Psyduck_V1.Night',
         ]);
+        expect(STARTER_HOMES_AWAITING_ART.flatMap(awaitedStarterHomeSheets)).toHaveLength(42);
     });
 
-    it('lists every stage of each line, from its base, as evolutionTargets() walks it', () => {
-        for (const theme of STARTER_HOME_THEMES) {
-            const family = STARTER_HOME_FAMILIES[theme] as readonly string[];
+    it('lists every stage of each line, themed or waiting, from its base, as evolutionTargets() walks it', () => {
+        const families = { ...STARTER_HOME_FAMILIES, ...STARTER_HOME_FAMILIES_AWAITING_ART } as Record<string, readonly string[]>;
+        expect(Object.keys(families)).toHaveLength(STARTER_HOME_THEMES.length + STARTER_HOMES_AWAITING_ART.length);
+        for (const [theme, family] of Object.entries(families)) {
             // A wrong name would walk to nothing and pass the next check
-            // vacuously, so every member must be a species the dex knows.
-            for (const species of family.slice(0, -1)) {
-                expect(evolutionTargets(species).length, species).toBeGreaterThan(0);
-            }
+            // vacuously, so every member must be a species the dex knows, and
+            // the base must evolve (a branching line, Eevee's, ends on each of
+            // its last eight).
+            for (const species of family) expect(getPMDSpecies(species)?.name, species).toBe(species);
+            expect(evolutionTargets(family[0]).length, family[0]).toBeGreaterThan(0);
             expect([...new Set(line(family[0]))].sort(), theme).toEqual([...family].sort());
         }
     });
 
-    it('puts no species on two lines', () => {
-        const all = STARTER_HOME_THEMES.flatMap(theme => STARTER_HOME_FAMILIES[theme]);
+    it('puts no species on two lines, themed or waiting', () => {
+        const all = [
+            ...STARTER_HOME_THEMES.flatMap(theme => STARTER_HOME_FAMILIES[theme]),
+            ...Object.values(STARTER_HOME_FAMILIES_AWAITING_ART).flat(),
+        ];
         expect(new Set(all).size).toBe(all.length);
     });
 
@@ -108,6 +150,8 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
         expect(starterTentFor('Pichu')).toBe('tent_pikachu');
         expect(starterTentFor('Lucario')).toBe('tent_riolu');
         expect(starterTentFor('Eevee')).toBeUndefined();
+        expect(starterTentFor('Psyduck')).toBeUndefined();
+        expect(starterTentFor('Greninja')).toBeUndefined();
         expect(starterTentFor(undefined)).toBeUndefined();
     });
 });

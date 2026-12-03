@@ -15,16 +15,20 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import { animationsForMoves } from '../../../../shared/config/sprite-animation-sets';
 import { createEntityStats, createRosterStats, getDefaultMoveset } from '../../../dungeon/lib/turn-system/entity-stats-factory';
+import { REGULAR_ATTACK_MOVE } from '../../../dungeon/lib/turn-system/combat-resolver';
 import { TUTORIAL_FLOOR, tutorialCast } from '../../config/tutorial.config';
 import { PARTNER_CANDIDATES } from '../../config/partner-registry';
 import { STARTER_HOMES_AWAITING_ART, starterHomeTheme } from '../../../../shared/config/home/starter-home.config';
 import { homeStructureFor, isTentFamily } from '../../../../shared/config/home/house-registry';
-import { QUIZ_HERO_SPECIES, naturesOffering } from './quiz-simulation';
+import { naturesOffering } from './quiz-simulation';
+import { QUIZ_NATURES, QUIZ_STARTER_SPECIES } from './quiz-sitting';
 
 /**
  * Every species the quiz can make a hero of works as one (owner 2026-12-02:
- * "all starter pokemon are correctly and fairly available"): the nineteen of
- * the pairs table, each walked through the first run's own calls. The quiz's
+ * "all starter pokemon are correctly and fairly available"; and "why can't the
+ * other partners be starters too?"): all thirty the choice offers, the
+ * nineteen of the pairs table and the eleven partners only "Neither, let me
+ * choose" reaches, each walked through the first run's own calls. The quiz's
  * `completeQuiz` over the real `SaveService`, then what the tutorial floor
  * builds from that roster entry: the leader's sprite id and portrait, its
  * stats (`createRosterStats`, as `DungeonScene` makes them on a fresh entry),
@@ -33,8 +37,9 @@ import { QUIZ_HERO_SPECIES, naturesOffering } from './quiz-simulation';
  * that follows, and the home it stands at the camp. The floor's layout,
  * loot and encounters do not read the hero (`tutorial-floor-wiring.spec.ts`).
  *
- * `quiz-sitting.spec.ts` pins the list of nineteen, so a species dropped from
- * the table fails there and leaves this sweep.
+ * `quiz-sitting.spec.ts` pins the list of thirty, so a species dropped from
+ * it fails there and leaves this sweep. A free pick takes the first nature, as
+ * any verdict would do: the nature never changes what the hero is.
  */
 type Row = Record<string, unknown>;
 
@@ -64,14 +69,24 @@ function realSave() {
 
 afterEach(() => TestBed.resetTestingModule());
 
+/** Explorers of Sky's dex ends at Arceus: its learnset table covers gens 1-4 (`pmd-learnset.ts`). */
+const LAST_EXPLORERS_DEX = 493;
+
+/**
+ * Heroes whose starting-level kit has no damaging move. Cubone learns Growl at
+ * 1, Tail Whip at 3 and Bone Club at 7 in Explorers' table, so at Lv 5 it
+ * fights with the regular attack until its first level-ups, exactly as a
+ * Cubone partner always has.
+ */
+const REGULAR_ATTACK_ONLY: ReadonlySet<string> = new Set(['Cubone']);
+
 describe('every quiz hero works as the hero (owner 2026-12-02)', () => {
-    it('sweeps all nineteen', () => {
-        expect(QUIZ_HERO_SPECIES).toHaveLength(19);
+    it('sweeps all thirty', () => {
+        expect(QUIZ_STARTER_SPECIES).toHaveLength(30);
     });
 
-    it.each(QUIZ_HERO_SPECIES.map(species => [species]))('%s', async species => {
-        const nature = naturesOffering(species)[0];
-        expect(nature, `${species} is offered by no nature`).toBeDefined();
+    it.each(QUIZ_STARTER_SPECIES.map(species => [species]))('%s', async species => {
+        const nature = naturesOffering(species)[0] ?? QUIZ_NATURES[0];
 
         // The quiz's own call: the starter joins as the hero, at the starting level.
         const save = realSave();
@@ -94,14 +109,24 @@ describe('every quiz hero works as the hero (owner 2026-12-02)', () => {
         expect(stats.level).toBe(BALANCE.starterLevel);
         expect(stats.maxHp).toBeGreaterThan(0);
         expect(stats.hp).toBe(stats.maxHp);
-        // Its Explorers starting kit, every move one the game implements.
-        expect(pmdDefaultMoveset(species, BALANCE.starterLevel), `${species} has no Explorers kit`).not.toBeNull();
+        // Its Explorers starting kit where Explorers has one (gen 1-4); a
+        // gen 5-6 hero's comes from @pkmn's learnset, as a partner's does.
+        // Every move is one the game implements.
+        if (hero.dexNo <= LAST_EXPLORERS_DEX) {
+            expect(pmdDefaultMoveset(species, BALANCE.starterLevel), `${species} has no Explorers kit`).not.toBeNull();
+        } else {
+            expect(pmdDefaultMoveset(species, BALANCE.starterLevel), species).toBeNull();
+        }
         const moves = await getDefaultMoveset(species, BALANCE.starterLevel);
         expect(moves.length).toBeGreaterThan(0);
         for (const move of moves) expect(getPMDMove(move), `${species}: ${move}`).toBeTruthy();
         expect(animationsForMoves(moves).length).toBeGreaterThan(0);
-        const damaging = moves.filter(move => getPMDMove(move)?.category !== 'Status');
-        expect(damaging.length, `${species} cannot attack`).toBeGreaterThan(0);
+        const kitDamaging = moves.filter(move => getPMDMove(move)?.category !== 'Status');
+        // A kit with no damaging move is named, never found by accident: the
+        // hero still fights with the regular attack (spacebar / A), which
+        // every Pokémon has.
+        expect(kitDamaging.length === 0, `${species} cannot attack with a move`).toBe(REGULAR_ATTACK_ONLY.has(species));
+        const damaging = kitDamaging.length > 0 ? kitDamaging : [REGULAR_ATTACK_MOVE];
 
         // The two authored fights: the hero can hurt each enemy, and lives
         // through even a critical opening hit from either.

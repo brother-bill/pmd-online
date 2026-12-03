@@ -53,10 +53,12 @@ interface StarterCard {
  * ## Neither, let me choose
  *
  * Under the two cards sits a quieter third action that opens every starter
- * (`QUIZ_STARTER_SPECIES`, nineteen) in one grid, the nature's two marked
+ * (`QUIZ_STARTER_SPECIES`: the nineteen of the pairs and every partner of the
+ * Mystery Dungeon games, thirty) in one grid, the nature's two marked
  * "Suggested for you" (owner 2026-12-02: "lets people pick their starters if
  * they don't like what they got from the quiz … should be available to
- * everyone right away"). The grid is `appPmdIconGrid`, the partner pick's
+ * everyone right away", and "why can't the other partners be starters
+ * too?"). The grid is `appPmdIconGrid`, the partner pick's
  * primitive: `@angular/aria`'s grid owns the arrows and the single tab stop,
  * the d-pad arrives as those arrows (`DialogService` forwards it to any
  * `role="grid"`), and a page that does not fit turns with the rail, so
@@ -346,7 +348,7 @@ interface StarterCard {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                padding: 4px 6px;
+                padding: var(--lib-game-ring-clearance);
                 text-align: start;
             }
 

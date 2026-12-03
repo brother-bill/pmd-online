@@ -268,9 +268,10 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
     });
 });
 
-describe('"Neither, let me choose": any of the nineteen, the nature kept (owner 2026-12-02)', () => {
-    it('lists nineteen starters', () => {
-        expect(QUIZ_STARTER_SPECIES).toHaveLength(19);
+describe('"Neither, let me choose": any of the thirty, the nature kept (owner 2026-12-02)', () => {
+    it('lists thirty starters: the pairs\' nineteen and every partner', () => {
+        expect(QUIZ_STARTER_SPECIES).toHaveLength(30);
+        expect(QUIZ_STARTER_SPECIES).toContain('Psyduck');
     });
 
     it.each(QUIZ_STARTER_SPECIES.map(species => [species]))('first run: %s from the grid on a Hardy verdict', async species => {
@@ -292,7 +293,7 @@ describe('"Neither, let me choose": any of the nineteen, the nature kept (owner 
         expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
     });
 
-    it('tent retakes: every one of the nineteen joins from the grid, with no partner pick', async () => {
+    it('tent retakes: every one of the thirty joins from the grid, with no partner pick', async () => {
         let now = Date.UTC(2026, 11, 2);
         vi.spyOn(Date, 'now').mockImplementation(() => now++);
         try {
@@ -310,7 +311,7 @@ describe('"Neither, let me choose": any of the nineteen, the nature kept (owner 
             }
             const roster = await f.save.getRoster();
             const joined = roster.filter(r => r.origin === 'quiz').map(r => r.species);
-            // The first quiz's starter, then each of the nineteen once.
+            // The first quiz's starter, then each of the thirty once.
             expect(joined.slice().sort()).toEqual([STARTER, ...QUIZ_STARTER_SPECIES].sort());
             const profile = await f.save.getProfile();
             expect(roster.find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);

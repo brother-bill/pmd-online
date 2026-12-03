@@ -15,7 +15,7 @@ import { enText } from '../../../../../../testing/en-pack';
 /**
  * The quiz's starter choice (owner 2026-12-02): both Pokémon of the nature
  * side by side, then "Start as …?" with Male / Female where the species has
- * both; "Neither, let me choose" opens all nineteen starters. Opened through the REAL `DialogService`
+ * both; "Neither, let me choose" opens all thirty starters. Opened through the REAL `DialogService`
  * and a real `LibGamepadService`, as the partner pick's spec does, so the
  * keyboard, the pad and a pointer each reach it through the dialog layer.
  * Rendered against the real en.json.
@@ -212,7 +212,7 @@ describe('StarterChoiceDialogComponent', () => {
     });
 
     describe('Neither, let me choose', () => {
-        it('opens all nineteen starters, the nature\'s two marked, and Back returns to the two cards', () => {
+        it('opens all thirty starters, the nature\'s two marked, and Back returns to the two cards', () => {
             open();
             expect(neither()?.textContent?.trim()).toBe(lookup('personality_quiz.choice.neither'));
             neither()!.focus();
@@ -222,7 +222,7 @@ describe('StarterChoiceDialogComponent', () => {
             expect(grid()?.getAttribute('aria-label')).toBe(lookup('personality_quiz.choice.grid_candidates'));
             expect(pane().textContent).toContain('None of these feel like you? Choose for yourself.');
             // The cursor is on the first tile, and Right alone reaches every one.
-            expect(QUIZ_STARTER_SPECIES).toHaveLength(19);
+            expect(QUIZ_STARTER_SPECIES).toHaveLength(30);
             const walked = walkGrid();
             expect([...walked.keys()]).toEqual([...QUIZ_STARTER_SPECIES]);
             // The nature's two say so, in words that are the tile's own text,
@@ -233,6 +233,9 @@ describe('StarterChoiceDialogComponent', () => {
             // Each tile names its type too.
             expect(walked.get('Skitty')).toContain('Normal');
             expect(walked.get('Chimchar')).toContain('Fire');
+            // A partner no pair suggests is a tile like any other.
+            expect(walked.get('Psyduck')).toContain('Water');
+            expect(walked.get('Axew')).toContain('Dragon');
 
             gridBack()!.click();
             tick();
@@ -350,11 +353,15 @@ describe('StarterChoiceDialogComponent', () => {
             expect(closed).toEqual({ species: 'Magnemite' });
         });
 
-        it('every starter can be either gender', () => {
+        it('every starter can be either gender', async () => {
             open();
             neither()!.click();
             tick();
             for (const species of QUIZ_STARTER_SPECIES) {
+                // One macrotask per species: thirty walks in one synchronous
+                // run are more change notifications than Angular's debug
+                // guard (NG0103) allows without the event loop turning.
+                await new Promise(resolve => setTimeout(resolve));
                 walkTo(species);
                 pressEnter();
                 expect(genders().map(button => button.dataset['gender']), species).toEqual(['M', 'F']);

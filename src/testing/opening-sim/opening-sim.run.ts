@@ -18,7 +18,7 @@ import { join, resolve } from 'node:path';
 import { describe, it } from 'vitest';
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { dungeonEnemyLevel, enemyLevelForFloor, dungeonLevel, getDungeonById, type DungeonDef } from '../../app/shared/config/dungeon-registry';
-import { QUIZ_CONFIG } from '../../app/features/story/scenes/personality-quiz/game-config';
+import { QUIZ_STARTER_SPECIES } from '../../app/features/story/scenes/personality-quiz/quiz-sitting';
 import { PARTNER_CANDIDATES } from '../../app/features/story/config/partner-registry';
 import { getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import { tutorialHaul } from '../../app/features/story/config/tutorial-haul';
@@ -36,7 +36,8 @@ const PAIR = env['OPENING_SIM_PAIR'] ? Number(env['OPENING_SIM_PAIR']) : undefin
 const PARTNER_STEP = Number(env['OPENING_SIM_PARTNER_STEP'] ?? 1);
 const OUT = resolve(env['OPENING_SIM_OUT'] ?? 'node_modules/.cache/opening-sim');
 
-const STARTERS = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
+/** Every hero the quiz's choice can make, the pairs' nineteen and every partner (`QUIZ_STARTER_SPECIES`). */
+const STARTERS = QUIZ_STARTER_SPECIES;
 
 interface Cell {
     runs: number;

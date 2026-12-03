@@ -10,6 +10,7 @@ import {
     QUIZ_LENGTHS,
     QUIZ_LENGTH_RESUME_KEY,
     QUIZ_NATURES,
+    QUIZ_PAIR_SPECIES,
     QUIZ_SCORING,
     QUIZ_STARTERS,
     QUIZ_STARTER_SPECIES,
@@ -26,8 +27,8 @@ import {
     scoreQuizAnswers,
 } from './quiz-sitting';
 import type { QuizAnswer, QuizResumeStorage } from './quiz-sitting';
+import { PARTNER_CANDIDATES } from '../../config/partner-registry';
 import {
-    QUIZ_HERO_SPECIES,
     answerAs,
     natureSpread,
     naturesOffering,
@@ -255,8 +256,8 @@ describe('every nature and starter is fairly reachable (owner 2026-12-02)', () =
 
         it(`${length}: every starter is offered to between half and double its even share`, () => {
             const available = speciesAvailability(spreads[length]);
-            expect(Object.keys(available)).toEqual([...QUIZ_HERO_SPECIES]);
-            for (const species of QUIZ_HERO_SPECIES) {
+            expect(Object.keys(available)).toEqual([...QUIZ_PAIR_SPECIES]);
+            for (const species of QUIZ_PAIR_SPECIES) {
                 const even = naturesOffering(species).length * EVEN;
                 expect(available[species] / even, species).toBeGreaterThanOrEqual(0.5);
                 expect(available[species] / even, species).toBeLessThanOrEqual(2);
@@ -355,28 +356,48 @@ describe('each nature offers two starters, and the player chooses (owner 2026-12
     });
 });
 
-describe('the nineteen heroes (owner 2026-12-02: every starter fairly available)', () => {
+describe('the nineteen suggested heroes and the thirty a player can choose (owner 2026-12-02)', () => {
     /**
-     * Every species the quiz can make a hero of. A species dropped from (or
-     * added to) the pairs table fails here first, and the hero spec
-     * (`quiz-heroes.spec.ts`) walks each one through the first run.
+     * Every species a verdict can suggest. A species dropped from (or added
+     * to) the pairs table fails here first.
      */
     const NINETEEN = [
         'Bulbasaur', 'Charmander', 'Chikorita', 'Chimchar', 'Cyndaquil', 'Eevee', 'Mudkip', 'Phanpy', 'Pikachu',
         'Piplup', 'Riolu', 'Shinx', 'Skitty', 'Squirtle', 'Torchic', 'Totodile', 'Treecko', 'Turtwig', 'Vulpix',
     ];
+    /**
+     * The partners no pair suggests, every one a hero of its own through
+     * "Neither, let me choose" (owner 2026-12-02: "why can't the other
+     * partners be starters too? … I could be a Psyduck as the hero"). The
+     * hero spec (`quiz-heroes.spec.ts`) walks all thirty through the first run.
+     */
+    const ELEVEN = [
+        'Axew', 'Cubone', 'Fennekin', 'Froakie', 'Machop', 'Meowth', 'Munchlax', 'Oshawott', 'Psyduck', 'Snivy', 'Tepig',
+    ];
 
     it('the 32 slots hold exactly these nineteen species', () => {
-        expect(QUIZ_HERO_SPECIES).toEqual(NINETEEN);
+        expect(QUIZ_PAIR_SPECIES).toEqual(NINETEEN);
         expect(Object.values(QUIZ_STARTERS).flat()).toHaveLength(32);
     });
 
-    it('are the full list "Neither, let me choose" opens, and the only species the choice accepts', () => {
-        expect(QUIZ_STARTER_SPECIES).toEqual(NINETEEN);
-        for (const species of NINETEEN) expect(isQuizStarter(species), species).toBe(true);
-        expect(isQuizStarter('Meowth')).toBe(false);
-        expect(isQuizStarter('Munchlax')).toBe(false);
+    it('the full list "Neither, let me choose" opens is the nineteen and every partner, A to Z', () => {
+        expect(QUIZ_STARTER_SPECIES).toEqual([...NINETEEN, ...ELEVEN].sort());
+        expect(QUIZ_STARTER_SPECIES).toHaveLength(30);
+        expect([...QUIZ_STARTER_SPECIES]).toEqual([...PARTNER_CANDIDATES].sort());
+        expect(PARTNER_CANDIDATES.filter(species => !NINETEEN.includes(species)).sort()).toEqual(ELEVEN);
+    });
+
+    it('accepts every one of the thirty and nothing else', () => {
+        for (const species of QUIZ_STARTER_SPECIES) expect(isQuizStarter(species), species).toBe(true);
+        expect(isQuizStarter('Psyduck')).toBe(true);
+        expect(isQuizStarter('Articuno')).toBe(false);
+        expect(isQuizStarter('Golduck')).toBe(false);
+        expect(isQuizStarter('psyduck')).toBe(false);
         expect(isQuizStarter('')).toBe(false);
+    });
+
+    it('no nature suggests the eleven: the table stays Sky\'s', () => {
+        for (const species of ELEVEN) expect(naturesOffering(species), species).toEqual([]);
     });
 
     it('thirteen are offered by two natures and six by one', () => {

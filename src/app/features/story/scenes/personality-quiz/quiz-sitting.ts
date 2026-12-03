@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { PARTNER_CANDIDATES } from '../../config/partner-registry';
 import { QUIZ_CONFIG } from './game-config';
 
 /**
@@ -68,13 +69,25 @@ export function isQuizStarterFor(nature: string, species: string): boolean {
 }
 
 /**
- * Every species a player can start as, A to Z: the pairs' two columns, once
- * each (nineteen). "Neither, let me choose" opens all of them (owner
- * 2026-12-02: "lets people pick their starters if they don't like what they
- * got from the quiz … should be available to everyone right away"), so the
- * nature's pair is a suggestion and this list is what the choice accepts.
+ * Every species the nature table suggests, A to Z: the pairs' two columns,
+ * once each (nineteen, Explorers of Sky's heroes). These are the ones a quiz
+ * verdict can name; `QUIZ_STARTER_SPECIES` below is the wider list the choice
+ * accepts.
  */
-export const QUIZ_STARTER_SPECIES: readonly string[] = [...new Set(Object.values(QUIZ_STARTERS).flat())].sort();
+export const QUIZ_PAIR_SPECIES: readonly string[] = [...new Set(Object.values(QUIZ_STARTERS).flat())].sort();
+
+/**
+ * Every species a player can start as, A to Z: the nineteen the pairs
+ * suggest and every partner of the Mystery Dungeon games
+ * (`PARTNER_CANDIDATES`), thirty in all. "Neither, let me choose" opens all of
+ * them (owner 2026-12-02: "lets people pick their starters if they don't like
+ * what they got from the quiz … should be available to everyone right away",
+ * and later the same day: "why can't the other partners be starters too? I
+ * remember in the original games, I could be a Psyduck as the hero."). The
+ * nature's pair is a suggestion, the nature itself stays the quiz's, and this
+ * list is what the choice accepts.
+ */
+export const QUIZ_STARTER_SPECIES: readonly string[] = [...new Set([...QUIZ_PAIR_SPECIES, ...PARTNER_CANDIDATES])].sort();
 
 /** True for any species the starter choice offers, the nature's pair or the full list. */
 export function isQuizStarter(species: string): boolean {

@@ -17,9 +17,8 @@
  *   node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/quiz-length-table.ts [sittings]
  */
 
-import { QUIZ_LENGTHS, QUIZ_NATURES, quizQuestionCount } from '../src/app/features/story/scenes/personality-quiz/quiz-sitting.ts';
+import { QUIZ_LENGTHS, QUIZ_NATURES, QUIZ_PAIR_SPECIES, quizQuestionCount } from '../src/app/features/story/scenes/personality-quiz/quiz-sitting.ts';
 import {
-    QUIZ_HERO_SPECIES,
     natureSpread,
     naturesOffering,
     speciesAvailability,
@@ -84,7 +83,7 @@ function main(): void {
     console.log(`| Species | Natures | Even | ${names.join(' | ')} |`);
     console.log(`|---|---|---:|${QUIZ_LENGTHS.map(() => '---:|').join('')}`);
     const available = Object.fromEntries(QUIZ_LENGTHS.map(length => [length, speciesAvailability(balanced[length])]));
-    for (const species of QUIZ_HERO_SPECIES) {
+    for (const species of QUIZ_PAIR_SPECIES) {
         const natures = naturesOffering(species);
         const even = natures.length * EVEN;
         const cells = QUIZ_LENGTHS.map(length => `${percent(available[length][species])} (${ratio(available[length][species], even)})`);

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { QUIZ_CONFIG } from '../../../features/story/scenes/personality-quiz/game-config';
+import { QUIZ_STARTER_SPECIES } from '../../../features/story/scenes/personality-quiz/quiz-sitting';
 import { PARTNER_CANDIDATES } from '../../../features/story/config/partner-registry';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from './friend-areas.config';
 import { ZONE_REGISTRY } from './zone-registry.generated';
@@ -41,13 +42,15 @@ describe('friendAreaFor', () => {
         Froakie: 'turtleshell-pond',
     };
 
-    it('pins a home for every current partner and all 19 quiz starters, both columns', () => {
+    it('pins a home for every current partner and all 30 starters the quiz choice offers', () => {
         expect(Object.keys(partners)).toEqual(PARTNER_CANDIDATES);
         for (const [species, zone] of Object.entries(partners)) {
             expect(friendAreaFor(species), species).toBe(zone);
         }
-        const starters = new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat());
-        expect(starters.size).toBe(19);
+        // Both columns of the pairs, and every partner through "Neither, let me choose".
+        const starters = new Set(QUIZ_STARTER_SPECIES);
+        for (const species of Object.values(QUIZ_CONFIG.nature_to_pokemon).flat()) expect(starters, species).toContain(species);
+        expect(starters.size).toBe(30);
         for (const species of starters) {
             expect(friendAreaFor(species), species).toBe(partners[species as keyof typeof partners]);
         }

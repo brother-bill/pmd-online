@@ -1,6 +1,6 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import type { QuizAnswer, QuizLength } from './quiz-sitting';
-import { QUIZ_NATURES, QUIZ_SCORING, QUIZ_STARTERS, QUIZ_STARTER_SPECIES, pickQuizQuestions, scoreQuizAnswers } from './quiz-sitting';
+import { QUIZ_NATURES, QUIZ_PAIR_SPECIES, QUIZ_SCORING, QUIZ_STARTERS, pickQuizQuestions, scoreQuizAnswers } from './quiz-sitting';
 
 /**
  * Whole quiz sittings played by a pretend player, for the spec and for
@@ -73,24 +73,23 @@ export function natureSpread(
     return counts;
 }
 
-/** Every species the quiz can make a hero of, A to Z: the pairs' two columns, once each. */
-export const QUIZ_HERO_SPECIES: readonly string[] = QUIZ_STARTER_SPECIES;
-
 /** The natures that offer `species`, in the table's order. */
 export function naturesOffering(species: string): string[] {
     return QUIZ_NATURES.filter(nature => QUIZ_STARTERS[nature].includes(species));
 }
 
 /**
- * Each species' availability: the share of sittings whose verdict OFFERS it
- * (the player then chooses it or its pair-mate), from a nature spread. A
+ * Each suggested species' availability: the share of sittings whose verdict
+ * OFFERS it (the player then chooses it, its pair-mate, or any starter of the
+ * full list), from a nature spread. Only the nineteen of the pairs
+ * (`QUIZ_PAIR_SPECIES`): a verdict never suggests the other eleven. A
  * species in two natures sums both; even shares give it 2/16, a species in one
  * nature 1/16.
  */
 export function speciesAvailability(spread: Readonly<Record<string, number>>): Record<string, number> {
     const total = Object.values(spread).reduce((a, b) => a + b, 0);
     return Object.fromEntries(
-        QUIZ_HERO_SPECIES.map(species => [
+        QUIZ_PAIR_SPECIES.map(species => [
             species,
             total === 0 ? 0 : naturesOffering(species).reduce((sum, nature) => sum + (spread[nature] ?? 0), 0) / total,
         ]),

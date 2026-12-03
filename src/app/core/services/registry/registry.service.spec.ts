@@ -916,6 +916,28 @@ describe('RegistryService — shipped route contracts', () => {
         expect(registry.failure()).toBeNull();
     });
 
+    it('never sends a free-pick starter outside its nature\'s two, and leaves it on the team unsealed', async () => {
+        // "Neither, let me choose" (owner 2026-12-02) makes a hero of any of
+        // thirty; api-time mints only the nature's own pair (Brave: Pikachu or
+        // Charmander), so a Psyduck or a Bulbasaur would only be a 400 and a
+        // "refused" notice. Nothing is sent, queued or reported.
+        const server = fakeRegister();
+        server.install();
+        const rows = ['Psyduck', 'Bulbasaur', 'Charmander'].map(species => entry({ id: `local-${species}`, species }));
+        const { registry, save } = setup(rows);
+        for (const row of rows.slice(0, 2)) {
+            const kept = await registry.register(row, 'quiz', { nature: 'Brave' });
+            expect(kept).toMatchObject({ id: row.id, species: row.species });
+            expect(kept.registered).toBeFalsy();
+        }
+        expect((await save.getTownRecords()).pendingRegistrations ?? []).toEqual([]);
+        expect(registry.failure()).toBeNull();
+        expect(server.registrationCalls()).toEqual([]);
+        // The pair itself still mints, the second of the two included.
+        await registry.register(rows[2], 'quiz', { nature: 'Brave' });
+        expect(server.registrationCalls().map(call => call.body)).toEqual([{ nature: 'Brave', species: 'Charmander' }]);
+    });
+
     it('mints a second save slot its own starter and partner, and slot 1 exactly as before', async () => {
         const server = fakeRegister();
         server.install();

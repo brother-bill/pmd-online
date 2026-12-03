@@ -12,6 +12,7 @@ import {
     RedeemAcquisitionResponseSchema,
     acquisitionDungeon,
     acquisitionEligibility,
+    isStarterForNature,
     type AcquisitionErrorCode,
     type AcquisitionRunGrant,
     type AcquisitionSlotGrant,
@@ -531,6 +532,14 @@ export class RegistryService {
         // The backend only mints these origins. Local recruits remain playable
         // without a seal; do not invent a generic mint or queue a known 404.
         if (!this.isMintable(origin)) return entry;
+        // A starter the register would refuse is not sent either: the quiz's
+        // "Neither, let me choose" (owner 2026-12-02) makes a hero of any of
+        // thirty species, while api-time mints only one of the nature's own
+        // two (`NATURE_STARTERS`, a 400 for anything else, which the player
+        // used to read as "refused a pending registration"). The hero stays on
+        // the team unsealed, as any local recruit is. The contract is the one
+        // judge: when it accepts a free pick, this follows with no client change.
+        if (origin === 'quiz' && context.nature && !isStarterForNature(context.nature, entry.species)) return entry;
         const queued: QueuedRegistration = {
             idempotencyKey: newIdempotencyKey(),
             queuedAt: new Date().toISOString(),

@@ -94,11 +94,11 @@ import type { Locator, Page, Route } from '@playwright/test';
  * 2026-12-02): all nineteen starters in a grid that fits 1280x720 and the
  * 360x780 phone with its focus in view, every one reached with the arrow key
  * alone, and Back to the two cards. It reloads on that grid, and Play comes
- * back to the same two Pokémon; takes one from the grid as Female, reloads on
+ * back to the same two Pokémon; takes Psyduck from the grid as Female, reloads on
  * the partner pick, and Play comes back to the reveal and the pick (player
  * report, 2026-12-02); every other step between the result and the beach is
  * `onboarding-resume.spec.ts`'s and `main-menu-onboarding-resume.spec.ts`'s.
- * That each of the nineteen becomes the starter, and that a gender chosen is
+ * That each of the thirty becomes the starter, and that a gender chosen is
  * the one saved, are that spec's and `starter-choice-dialog.component.spec.ts`'s.
  */
 
@@ -184,10 +184,15 @@ function partnerPick(page: Page) {
     return page.locator('app-partner-select-dialog');
 }
 
-/** Every starter "Neither, let me choose" offers, A to Z (`QUIZ_STARTER_SPECIES`). */
+/**
+ * Every starter "Neither, let me choose" offers, A to Z (`QUIZ_STARTER_SPECIES`):
+ * the pairs' nineteen and every partner (owner 2026-12-02: "I could be a
+ * Psyduck as the hero").
+ */
 const STARTERS = [
-    'Bulbasaur', 'Charmander', 'Chikorita', 'Chimchar', 'Cyndaquil', 'Eevee', 'Mudkip', 'Phanpy', 'Pikachu',
-    'Piplup', 'Riolu', 'Shinx', 'Skitty', 'Squirtle', 'Torchic', 'Totodile', 'Treecko', 'Turtwig', 'Vulpix',
+    'Axew', 'Bulbasaur', 'Charmander', 'Chikorita', 'Chimchar', 'Cubone', 'Cyndaquil', 'Eevee', 'Fennekin', 'Froakie',
+    'Machop', 'Meowth', 'Mudkip', 'Munchlax', 'Oshawott', 'Phanpy', 'Pikachu', 'Piplup', 'Psyduck', 'Riolu', 'Shinx',
+    'Skitty', 'Snivy', 'Squirtle', 'Tepig', 'Torchic', 'Totodile', 'Treecko', 'Turtwig', 'Vulpix',
 ] as const;
 
 /** The full list's tiles (only the measured page is rendered). */
@@ -731,8 +736,10 @@ test.describe('personality quiz through the real scenes', () => {
                 expect(pair).toHaveLength(2);
                 const verdict = (await page.evaluate(() => (window as any).__pmdTestApi.getProfile())).quizNature;
                 expect(verdict).toBeTruthy();
-                // One from the grid, outside the pair, as Female.
-                const chosen = ['Eevee', 'Vulpix', 'Skitty'].find(species => !pair.includes(species))!;
+                // One from the grid, outside the pair, as Female: a partner no
+                // nature suggests, the owner's own Psyduck.
+                const chosen = 'Psyduck';
+                expect(pair).not.toContain(chosen);
                 await neither.click();
                 await expect(starterTiles(page).first()).toBeFocused();
                 for (let i = 0; STARTERS[i] !== chosen; i++) {
