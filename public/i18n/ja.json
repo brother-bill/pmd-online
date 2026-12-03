@@ -7717,6 +7717,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "restart_notice": {
+                "line": {
+                    "one": "{{world}}は1秒後に再起動します。自動で再接続されます。",
+                    "other": "{{world}}は{{count}}秒後に再起動します。自動で再接続されます。"
+                },
+                "dismiss": "OK"
+            },
             "row": {
                 "aria": "こうかい ワールド Zosma",
                 "gloss": "（みんなが あつまる まち）",

@@ -18,6 +18,7 @@ import {
     type WorldCafeServerFrame,
     type WorldCardServerFrame,
     type WorldClientFrame,
+    type WorldNoticeFrame,
     type WorldPayload,
     type WorldPhase,
     type WorldRefuseReason,
@@ -65,6 +66,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
  *    frames ride only `CAFE_ROOM`, and only behind `BALANCE.worldCafe`.
  *  - `requestCard(peer)`: the relay's card token for a peer's player card
  *    (#4541, doc 50 §8), the one client frame the relay answers to us alone.
+ *  - `onNotice`: the relay's restart notice (`t: 'notice'`, `kind: 'restart'`),
+ *    "Zosma restarts in `ms`", before its `bye{restart}`. From the notice on,
+ *    ANY close reads as the restart, a 1012 or not (`restartNoticed`).
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -212,6 +216,8 @@ export class WorldRoom implements Room {
     onRoster: ((roster: readonly WorldRosterEntry[]) => void) | null = null;
     /** Called with every café frame kept, and with `null` when the café is forgotten. */
     onCafe: ((cafe: WorldCafeServerFrame | null) => void) | null = null;
+    /** Called with every restart notice the relay sends this session (after `welcome`). */
+    onNotice: ((notice: WorldNoticeFrame) => void) | null = null;
 
     private readonly _status = signal<WorldRoomStatus>({ state: 'connecting' });
     readonly status: Signal<WorldRoomStatus> = this._status.asReadonly();
@@ -247,6 +253,14 @@ export class WorldRoom implements Room {
     private lastCloseCode: number | null = null;
     /** When the relay said it was restarting, until the next `welcome`; null otherwise. */
     private restartSince: number | null = null;
+    /**
+     * The relay sent a restart notice on this session, so the close that ends
+     * it is the restart whatever its code: a pod killed before its `bye` (a
+     * 1006) still gets the restart window, not `worldReconnectMaxTries`
+     * attempts (~13 s) that run out inside the relay's ~10 s recreate gap.
+     * Cleared by the next `welcome` and by parking.
+     */
+    private restartNoticed = false;
     private closed = false;
     private welcomed = false;
     /** The first `peers` after a reconnect is a full snapshot: members it omits left while we were away. */
@@ -544,7 +558,7 @@ export class WorldRoom implements Room {
             if (!current()) return;
             const code: unknown = (event as Partial<CloseEvent> | undefined)?.code;
             this.lastCloseCode = typeof code === 'number' && Number.isSafeInteger(code) ? code : null;
-            if (this.lastCloseCode === SERVICE_RESTART) this.relayRestarting();
+            if (this.lastCloseCode === SERVICE_RESTART || this.restartNoticed) this.relayRestarting();
             else this.connectionLost();
         };
     }
@@ -617,6 +631,7 @@ export class WorldRoom implements Room {
         this.parked = true;
         // The return to town is long after any restart: a plain reconnect then.
         this.restartSince = null;
+        this.restartNoticed = false;
         this.setStatus({ state: 'parked' });
     }
 
@@ -700,7 +715,16 @@ export class WorldRoom implements Room {
             case 'card':
                 this.cardFrame(frame);
                 return;
+            case 'notice':
+                this.noticeFrame(frame);
+                return;
         }
+    }
+
+    /** "Zosma restarts in `ms`": remembered for the close that follows, and handed on. */
+    private noticeFrame(frame: WorldNoticeFrame): void {
+        if (frame.kind === 'restart') this.restartNoticed = true;
+        this.onNotice?.(frame);
     }
 
     /** The relay's answer to our `card`: settles that peer's request. One nobody asked for is dropped. */
@@ -713,6 +737,7 @@ export class WorldRoom implements Room {
         this.welcomed = true;
         this.failures = 0;
         this.restartSince = null;
+        this.restartNoticed = false;
         this.self = frame.self;
         this.worldInfo = frame.world;
         this.worldChoice = frame.world.id;

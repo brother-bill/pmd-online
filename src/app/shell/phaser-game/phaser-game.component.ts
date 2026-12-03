@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { SparArenaEntryService } from '../../features/multiplayer/services/spar-arena-entry.service';
 import { PartyInviteService } from '../../features/multiplayer/services/party-invite.service';
+import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
 import { PartyLinkHealthService } from '../../features/multiplayer/services/party-link-health.service';
@@ -299,6 +300,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // The same for Zosma's party invites (doc 50 §7a.2): one can land
         // before this client has opened the world roster that sends them.
         inject(PartyInviteService).start();
+        // And Zosma's restart notice: the relay can say it at any moment in town.
+        inject(WorldRestartNoticeService).start();
         // And for a party member's trade request (doc 54 §6.2). Starting it
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
