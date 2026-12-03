@@ -1,5 +1,6 @@
 import type { Direction8 } from '../../types/grid';
 import type { AccessoryDefinition, SnapPoint } from './accessory-pose';
+import { usesBodyFit } from './fitted-facings';
 
 /**
  * How a pair of glasses is seen in one facing (doc 45 §16.7; owner
@@ -17,7 +18,10 @@ import type { AccessoryDefinition, SnapPoint } from './accessory-pose';
  *   back from its outer rim toward the ear. The bridge and the far lens are
  *   behind the snout. The pivot is the lens's middle, because a profile's
  *   seat is the one eye that shows.
- * - `quarter` (the four diagonals): the near lens in full, the bridge, and
+ * - `quarter` (the four diagonals, and OFF there since the owner's review of
+ *   2026-12-03: `lensCut` returns no cut on a diagonal, `fitted-facings.ts`;
+ *   kept, with its atlas frames, so turning it back on is one switch): the
+ *   near lens in full, the bridge, and
  *   the far lens foreshortened (every other column, inner rim first) with
  *   its outer rim gone round the side of the head. Toward the camera the
  *   pivot is halfway between the two lenses, because a three-quarter seat
@@ -81,11 +85,13 @@ const SIDE: Readonly<Record<Direction8, -1 | 0 | 1>> = {
 
 /**
  * The cut a facing draws for a placement's `lenses`, or undefined for the
- * drawing as authored (no `lenses`, or a facing straight on or away).
+ * drawing as authored (no `lenses`, a facing straight on or away, or a
+ * diagonal: `usesBodyFit`, off by the owner's review of 2026-12-03, so a
+ * pair on a diagonal shows both lenses as it did before the audit).
  */
 export function lensCut(view: LensView | undefined, direction: Direction8): LensCut | undefined {
     const side = SIDE[direction];
-    if (!view || side === 0) return undefined;
+    if (!view || side === 0 || !usesBodyFit(direction)) return undefined;
     const away = view === 'quarter' && direction.startsWith('up');
     // Toward the camera and in profile the near lens is on the side the snout turns from; turned away, toward.
     const nearOnRight = away ? side > 0 : side < 0;

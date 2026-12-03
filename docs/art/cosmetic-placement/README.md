@@ -19,6 +19,13 @@ wearing the top hat and the sunglasses, at 2× (one art pixel is two).
   after: round, star, heart, goggles, 3D, nerd, masquerade, ski goggles,
   snorkel, X-Ray Specs, Insomniscope, then the monocle and the eyepatch.
 
+The diagonal facings in these sheets' "after" cells are superseded: after
+the owner's review of 2026-12-03 every cosmetic on a diagonal draws as before
+the placement audit again, which is the "before" cells of `starters-a.png`
+and `starters-b.png` (not `eyewear-six.png`, whose before row is #2148's own
+seats) (`docs/pokemon-accessories.md`, "Diagonals"). The sides, front and
+back are as shown.
+
 Regenerate (the before column drawn by an older checkout):
 
     git archive <rev> src/app/shared | tar -x -C tmp/legacy

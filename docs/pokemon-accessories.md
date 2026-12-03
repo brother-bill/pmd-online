@@ -168,6 +168,33 @@ a **seat** per facing:
   or `frameRules`; there are none yet. Dev tools' cosmetics preview nudges and
   exports them.
 
+### Diagonals: back to before the audit (owner review, 2026-12-03)
+
+The owner, reviewing the seats and the lens cuts in Dev tools > Cosmetics
+preview before either shipped: "the side profiles look better for the
+sunglasses, but diagonal for all cosmetics seems worse". Decision: keep the
+side improvements, undo the diagonals. So on the four diagonal facings
+(down-left, down-right, up-left, up-right) every cosmetic, in every slot,
+draws exactly as it did at 2cb82c624 (the commit before the audit):
+
+- **No measured seat.** `usesBodyFit` (`fitted-facings.ts`) is the one
+  switch: `measuredSeat` returns nothing on a diagonal, so a piece sits on its
+  catalog offset over `DEFAULT_SLOT_SEATS`, and `lensCut` returns no cut there.
+- **No lens cut.** A pair of glasses shows both lenses as authored.
+- **The pre-audit catalog values.** The catalog's diagonal entries are the
+  ones from before the audit: a hat turned away on a diagonal draws behind the
+  head (`PRE_AUDIT_BEHIND`), glasses turned away on a diagonal are hidden, and
+  the straw hat and ribbon hat do not step back off the snout on the front
+  diagonals.
+
+Straight down, straight up, left and right keep everything: measured seats,
+the one-lens profile cut with its temple arm, glasses behind the head facing
+straight away, and hats over the head from behind. The audit still measures
+the diagonals and the generated table still carries them, so nothing was
+regenerated, and turning them back on later is that one switch plus the
+catalog's diagonal entries. `fitted-facings.spec.ts` pins the pre-audit
+diagonal poses of ten pieces literally, on a measured body.
+
 ### Lenses: what a turned head shows of a pair of glasses (2026-12-03)
 
 The owner, after the seats: "the sun glasses appears as if its covering two
@@ -182,6 +209,10 @@ cuts for nothing. The rig bakes every cut into the shared atlas
   profile is the one eye that shows, and the temple arm back from its outer
   rim toward the ear, two pixels shorter than the lens is wide, in the rim's
   color. The far lens and the bridge are behind the snout.
+- **Three-quarter** cuts are OFF since the owner's review of 2026-12-03
+  (Diagonals, above): `lensCut` returns no cut on a diagonal, and the pair
+  shows both lenses as authored there. The cut is kept, and still baked into
+  the atlas, so that turning it back on is one switch. What it drew:
 - **Three-quarter, toward the camera** (down-left, down-right): the near lens
   in full, the bridge, and the far lens foreshortened (every other column out
   from its inner rim), its outer rim gone round the side of the head. Pivot
@@ -189,7 +220,7 @@ cuts for nothing. The rig bakes every cut into the shared atlas
 - **Three-quarter, away** (up-left, up-right): the same cut behind the head,
   with the near lens where the authored drawing has it, so its tip still
   peeks past the face's side while the far one no longer pokes out behind.
-- **Straight on and away** (down, up): as authored.
+- **Straight on and away** (down, up), and **every diagonal** today: as authored.
 
 Which lens is near is read in the drawing's own columns: facing right the
 camera sees the right side of the head, which is the drawing's left lens
@@ -208,12 +239,14 @@ Phanpy, Eevee and Charmander in all eight facings, before then after;
 
 An accessory sorts one representable depth in front of or behind its body
 (`accessoryDepth`), so whatever covers the body covers what it wears. Draw order
-by facing: a hat draws over the head in all eight facings (from behind, the
-brim's back edge is in front of the skull; it drew behind there until the
-placement audit). Glasses draw behind the head facing away, on a measured body
-only (`seatedOnly`: the default seat would hold them over the skull), and are
-cut to what each facing shows of them (Lenses, above); a piece on one eye
-hides when that eye faces away. The pendant and the bow tie are
+by facing: a hat draws over the head in every facing but the two diagonals
+turned away (from straight behind, the brim's back edge is in front of the
+skull; it drew behind there until the placement audit), and behind it on those
+two diagonals, as before the audit (Diagonals, above). Glasses draw behind the
+head facing straight away, on a measured body only (`seatedOnly`: the default
+seat would hold them over the skull), are hidden on the diagonals turned away,
+and are cut to what each side facing shows of them (Lenses, above); a piece on
+one eye hides when that eye faces away. The pendant and the bow tie are
 hidden on back facings; a cape draws over the back there and behind the body
 elsewhere.
 
