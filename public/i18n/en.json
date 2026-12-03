@@ -76,6 +76,28 @@
             "ok": "OK"
         }
     },
+    "server_notice": {
+        "soon": {
+            "restart": {
+                "one": "Server restart in about 1 minute. Your save syncs again right after.",
+                "other": "Server restart in about {{minutes}} minutes. Your save syncs again right after."
+            },
+            "update": {
+                "one": "Server update in about 1 minute. Your save syncs again right after.",
+                "other": "Server update in about {{minutes}} minutes. Your save syncs again right after."
+            },
+            "maintenance": {
+                "one": "Server maintenance in about 1 minute. Your save syncs again right after.",
+                "other": "Server maintenance in about {{minutes}} minutes. Your save syncs again right after."
+            }
+        },
+        "now": {
+            "restart": "Server restarting now. Your save syncs again right after.",
+            "update": "Server updating now. Your save syncs again right after.",
+            "maintenance": "Server maintenance under way. Your save syncs again right after."
+        },
+        "dismiss": "Hide this notice"
+    },
     "boot_notice": {
         "slow": "Still loading: your connection to our servers is slow",
         "progress": "{{step}} {{percent}}%",
