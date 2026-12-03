@@ -1,0 +1,81 @@
+import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT } from '../database/save-database-closed';
+
+/**
+ * The degradations that are what a network does, not bugs (owner,
+ * 2026-12-03). Sentry's free tier is 5,000 events a period, and over 21 days
+ * ~860 of pmd-online's ~3,000 accepted events were these: party links that
+ * dropped or failed to pair, a link that went slow, a sprite whose CDN file
+ * did not arrive. Each one is real, and none says anything new after the
+ * first few hundred, so they are sent on a budget (`CrashReportService
+ * .admitDegradation`):
+ *
+ *  - an `info`-level degradation is never an event, only a breadcrumb on the
+ *    next real report (the save's own reports excepted, `ALWAYS_SENT_WHERES`);
+ *  - a kind below sends at most ONE event per kind per session, and only on a
+ *    sampled share of devices' days (`BALANCE.crashReportExpectedNetworkSampleRate`,
+ *    the event's `sample_rate` tag, so a count scales back up);
+ *  - every occurrence of a kind is still counted, per device and UTC day, and
+ *    that day's counts ride on the existing daily summary
+ *    (`ForeignReportTally`, "filtered N foreign reports").
+ *
+ * Real errors (exceptions, `level: 'error'`) and every degradation NOT listed
+ * here send as they always did.
+ *
+ * THE LIST. One row per kind: the `where` its call site reports under and the
+ * start of its message (the whole message when it carries no variable part).
+ * The strings are the call sites' own, repeated here because `core/` may not
+ * import a feature; `expected-network-kinds.spec.ts` in the multiplayer
+ * feature holds its rows to the messages the party code builds, and
+ * `expected-network.spec.ts` the sprite rows to `spriteFallbackMessage`.
+ * Adding a kind is adding a row; a kind that turns out to hide a bug comes
+ * off the list.
+ */
+export const EXPECTED_NETWORK_KINDS = [
+    // A join no teammate answered, or a teammate answered and no route
+    // connected (`MpEventLogService.pairingFailure`, PMD-ONLINE-Y and -1S).
+    // `password`, `join-error` and `unavailable` are not the network's: they
+    // stay ordinary degradations.
+    { kind: 'party-failed:no-peer', where: 'party/connectivity', prefix: 'Party connection failed: no-peer' },
+    { kind: 'party-failed:pairing', where: 'party/connectivity', prefix: 'Party connection failed: pairing' },
+    // A live link lost its transport (`MpEventLogService.reportLinkDrop`,
+    // PMD-ONLINE-23). A graceful drop is already a breadcrumb only.
+    { kind: 'party-drop:ice-disconnected', where: 'party/connectivity', prefix: 'Party link dropped: ice-disconnected' },
+    { kind: 'party-drop:ice-failed', where: 'party/connectivity', prefix: 'Party link dropped: ice-failed' },
+    { kind: 'party-drop:unbound', where: 'party/connectivity', prefix: 'Party link dropped: unbound' },
+    { kind: 'party-drop:stalled', where: 'party/connectivity', prefix: 'Party link dropped: stalled' },
+    // A link that stayed bad (`PartyLinkHealthService`, PMD-ONLINE-46, -48,
+    // -4G, -4C): slow pings, a full send buffer, repeated rejoins, a state
+    // hash mismatch.
+    { kind: 'link-degraded:ping', where: 'party/link-health', prefix: 'Party link degraded: ping' },
+    { kind: 'link-degraded:buffer', where: 'party/link-health', prefix: 'Party link degraded: buffer' },
+    { kind: 'link-degraded:rejoins', where: 'party/link-health', prefix: 'Party link degraded: rejoins' },
+    { kind: 'link-degraded:hash', where: 'party/link-health', prefix: 'Party link degraded: hash' },
+    // A sprite drawn from its fallback because its art did not arrive
+    // (`provideSpriteFallback` in the game host, PMD-ONLINE-3 and -A). The
+    // message goes on to name the species and coat, so the prefix ends at
+    // the reason. `destroyed-manager` is never reported at all.
+    { kind: 'sprite-fallback:no-manager', where: 'sprite-fallback', prefix: 'sprite fallback: no-manager ' },
+    { kind: 'sprite-fallback:manifest-missing', where: 'sprite-fallback', prefix: 'sprite fallback: manifest-missing ' },
+    { kind: 'sprite-fallback:missing-variant', where: 'sprite-fallback', prefix: 'sprite fallback: missing-variant ' },
+    { kind: 'sprite-fallback:no-playable-animation', where: 'sprite-fallback', prefix: 'sprite fallback: no-playable-animation ' },
+] as const satisfies readonly { kind: string; where: string; prefix: string }[];
+
+export type ExpectedNetworkKind = (typeof EXPECTED_NETWORK_KINDS)[number]['kind'];
+
+/** Every kind, for a reader that validates stored counts. */
+export const EXPECTED_NETWORK_KIND_IDS: readonly ExpectedNetworkKind[] = EXPECTED_NETWORK_KINDS.map(row => row.kind);
+
+/** The kind a degradation is, or null when it is not on the list (and so sends as before). */
+export function expectedNetworkKind(where: string, message: string): ExpectedNetworkKind | null {
+    for (const row of EXPECTED_NETWORK_KINDS) {
+        if (row.where === where && message.startsWith(row.prefix)) return row.kind;
+    }
+    return null;
+}
+
+/**
+ * Degradations sent whatever their level: the save database closing under
+ * the tab and reopening (#3123, PMD-ONLINE-G). The reopen is `info`, an
+ * outcome, and how often it works is the one thing worth counting there.
+ */
+export const ALWAYS_SENT_WHERES: readonly string[] = [SAVE_CLOSED_REPORT.where, SAVE_REOPENED_REPORT.where];

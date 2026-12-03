@@ -16,8 +16,10 @@ import {
     ForeignReportTally,
     foreignErrorReason,
     foreignSummaryMessage,
+    type ForeignSummary,
     type TallyStorage,
 } from './foreign-reports';
+import { ALWAYS_SENT_WHERES, expectedNetworkKind, type ExpectedNetworkKind } from './expected-network';
 
 /**
  * The `where` ngx-utils' `captureUnhandled` files under: what reached the
@@ -207,6 +209,12 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The offline shell's worker taken away (`AppUpdateService`, 2026-12-02)
  *    is one warning per build per device, with the worker's own error text
  *    (`reportWorkerFailure`).
+ *  - Degradations are sent on a budget (`admitDegradation`, owner
+ *    2026-12-03): an `info` one is a breadcrumb, never an event, and an
+ *    expected-network kind (`expected-network.ts`) is one event per kind per
+ *    session on a sampled share of devices' days, and counted in the daily
+ *    summary either way. The save's own reports and real errors are not
+ *    budgeted.
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -241,7 +249,12 @@ export class CrashReportService extends SharedCrashReportService {
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
     private readonly appUpdate = inject(AppUpdateService);
     private readonly build = inject(BuildVersionService);
-    private readonly foreignTally = new ForeignReportTally(tallyStorage, BALANCE.crashReportForeignSummarySampleRate);
+    private readonly foreignTally = new ForeignReportTally(tallyStorage, {
+        summary: BALANCE.crashReportForeignSummarySampleRate,
+        network: BALANCE.crashReportExpectedNetworkSampleRate,
+    });
+    /** The expected-network kinds this session has already sent its one event for. */
+    private readonly networkKindsSent = new Set<ExpectedNetworkKind>();
 
     constructor() {
         super();
@@ -316,6 +329,64 @@ export class CrashReportService extends SharedCrashReportService {
         this.captureDegradation(SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message, this.saveClosedTags('close', detail), 'info');
     }
 
+    /**
+     * A degradation through the budget (`expected-network.ts`) first: sent
+     * as before when `admitDegradation` lets it through, with the budget's
+     * tags added, and only a breadcrumb otherwise.
+     */
+    override captureDegradation(
+        where: string,
+        message: string,
+        tags: Record<string, string> = {},
+        level: 'warning' | 'info' = 'warning',
+    ): void {
+        const admitted = this.admitDegradation(where, message, level);
+        if (admitted) super.captureDegradation(where, message, { ...tags, ...admitted }, level);
+    }
+
+    /**
+     * Whether a degradation may become a Sentry event (owner, 2026-12-03),
+     * and the tags to add when it may: null means withheld, and it is left
+     * as a breadcrumb on the next real report instead.
+     *
+     *  - The save's own reports (`ALWAYS_SENT_WHERES`) always pass.
+     *  - `info` never does: an outcome, not a fault.
+     *  - An expected-network kind is counted in today's tally, always, and
+     *    passes only on a sampled day and only the first time this session,
+     *    tagged with its kind and `sample_rate` so a count scales back up.
+     *  - Anything else passes untouched.
+     *
+     * A caller that sends its own `captureMessage` (link health, which builds
+     * a summary first) asks here before it builds anything.
+     */
+    admitDegradation(where: string, message: string, level: 'warning' | 'info' = 'warning'): Record<string, string> | null {
+        if (ALWAYS_SENT_WHERES.includes(where)) return {};
+        const kind = expectedNetworkKind(where, message);
+        let sampled = false;
+        if (kind) {
+            const recorded = this.foreignTally.recordExpected(kind, Date.now());
+            sampled = recorded.sampled;
+            if (recorded.summary) this.sendDailySummary(recorded.summary);
+        }
+        if (level === 'info') return this.withhold(where, message, level, kind, 'info');
+        if (!kind) return {};
+        if (!sampled) return this.withhold(where, message, level, kind, 'unsampled day');
+        if (this.networkKindsSent.has(kind)) return this.withhold(where, message, level, kind, 'already sent this session');
+        this.networkKindsSent.add(kind);
+        return { budget_kind: kind, sample_rate: String(BALANCE.crashReportExpectedNetworkSampleRate) };
+    }
+
+    private withhold(where: string, message: string, level: 'warning' | 'info', kind: ExpectedNetworkKind | null, why: string): null {
+        console.info(`[crash-report] (degradation not sent: ${why})`, { where }, message);
+        this.addBreadcrumb({
+            category: 'degradation',
+            message,
+            timestamp: Date.now() / 1000,
+            data: kind ? { where, level, kind } : { where, level },
+        });
+        return null;
+    }
+
     private saveClosedTags(via: SaveClosedVia, detail: SaveClosedDetail): Record<string, string> {
         return saveClosedTags(via, detail, {
             build: this.build.version(),
@@ -378,14 +449,21 @@ export class CrashReportService extends SharedCrashReportService {
         console.info('[crash-report] not the game\'s (an extension or injected script), not reported', { reason }, error);
         const message = error instanceof Error ? `${error.name}: ${error.message}` : typeof error === 'string' ? error : typeof error;
         const summary = this.foreignTally.record(reason, message, Date.now());
-        if (summary) {
-            this.captureMessage(foreignSummaryMessage(summary), {
-                level: 'info',
-                tags: { where: FOREIGN_SUMMARY_WHERE, day: summary.day, sample_rate: String(summary.sampleRate) },
-                extra: { count: summary.count, reasons: summary.reasons, sample: summary.sample },
-                fingerprint: [FOREIGN_SUMMARY_WHERE],
-            });
-        }
+        if (summary) this.sendDailySummary(summary);
         return true;
+    }
+
+    /**
+     * An earlier day's tally, as one sampled info event grouped as one issue:
+     * the foreign errors dropped and the expected-network degradations
+     * counted. Outside the session bound.
+     */
+    private sendDailySummary(summary: ForeignSummary): void {
+        this.captureMessage(foreignSummaryMessage(summary), {
+            level: 'info',
+            tags: { where: FOREIGN_SUMMARY_WHERE, day: summary.day, sample_rate: String(summary.sampleRate) },
+            extra: { count: summary.count, reasons: summary.reasons, sample: summary.sample, network: summary.network },
+            fingerprint: [FOREIGN_SUMMARY_WHERE],
+        });
     }
 }
