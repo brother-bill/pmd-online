@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { ClickWalk } from '../../../../core/scenes/district-kit/click-walk';
@@ -9,9 +10,11 @@ import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { PlayerCardService } from '../../services/player-card/player-card.service';
 import { HubWorldScene } from '../hub-world/hub-world.scene';
+import { SQUARE_STATIONS } from '../hub-world/square-stations';
 import { LandingScene } from './landing.scene';
 import { GuildGroundsScene } from './guild-grounds.scene';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
+import { setVirtualButton, setVirtualPadEnabled } from '../../../../shared/lib/input/virtual-pad';
 import { ghostAtPoint, drawnGhostBox } from './peer-ghosts';
 import type { GhostSprite } from './peer-ghosts';
 
@@ -291,12 +294,94 @@ describe('a player standing on a walk-up never blocks it (owner 2026-12-02)', ()
         expect(h.scene.nearestTarget).toBe('exit:west');
     });
 
-    it('the peer has the prompt again once the board is out of reach', () => {
+    it('a peer on the board never has the key while the board is inside the map\'s radius (owner 2026-12-03)', () => {
+        // 30 px off: past the board's own 24, inside the map's 56, and FRIEND
+        // in reach too. Before, the peer had the prompt here (the live report).
         const h = standIn({ stations: [BOARD] });
-        // 30 px off: past the board's 24, inside the map's 56.
         h.sprite.y = BOARD.y - 30;
         h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('board');
+        expect(h.scene.interactPrompt.visible).toBe(true);
+        expect(h.scene.interactPrompt.text).not.toContain('Team Ember');
+        h.call('interactWithNearestStation');
+        expect(h.scene.openStation).toHaveBeenCalledWith('board');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('a peer between the walker and a keeper sized to their counter does not take the keeper', () => {
+        // A keeper offered 38 px out (the square's guild and visitor): the
+        // walker 50 px off, the peer between them, 15 px from the walker.
+        const keeper = { key: 'npc:keeper', x: 450, y: 500, reachPx: 38 };
+        const h = standIn({ stations: [keeper], peers: [{ ...FRIEND, y: 465 }] });
+        h.sprite.y = 450;
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('npc:keeper');
+    });
+
+    it('with nobody near, the board still offers itself only inside its own reach', () => {
+        // The owner's sizing (playtest 2026-11-22) holds on an empty square.
+        const h = standIn({ stations: [BOARD], peers: [] });
+        h.sprite.y = BOARD.y - 30;
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBeNull();
+    });
+
+    it('the peer has the prompt again once no world walk-up is inside the map\'s radius', () => {
+        // The board 60 px off, past the map's 56; FRIEND 10 px off.
+        const h = standIn({ stations: [{ ...BOARD, y: FRIEND.y + 50 }] });
+        h.sprite.y = FRIEND.y - 10;
+        h.call('updatePrompt');
         expect(h.scene.nearestTarget).toBe('peer:friend');
+        h.call('interactWithNearestStation');
+        expect(h.card.target()?.peerId).toBe('friend');
+        expect(h.scene.openStation).not.toHaveBeenCalled();
+    });
+
+    describe('every press reads the same choice: E, Space, the pad\'s X and the touch deck\'s X', () => {
+        afterEach(() => {
+            setVirtualButton(LibGamepadButton.X, false);
+            setVirtualPadEnabled(false);
+        });
+
+        /** The board 30 px off with FRIEND on it, and the scene's real interact input installed. */
+        function installed() {
+            const h = standIn({ stations: [BOARD] });
+            h.sprite.y = BOARD.y - 30;
+            const listeners = new Map<string, ((event: { repeat: boolean }) => void)[]>();
+            const keyboard = {
+                on: (event: string, fn: (event: { repeat: boolean }) => void) => listeners.set(event, [...(listeners.get(event) ?? []), fn]),
+                emit: (event: string, payload: { repeat: boolean }) => listeners.get(event)?.forEach(fn => fn(payload)),
+            };
+            const frames: (() => void)[] = [];
+            Object.assign(h.scene, {
+                input: { keyboard },
+                onFrame: (_event: string, fn: () => void) => frames.push(fn),
+            });
+            h.call('installStationInput');
+            h.call('updatePrompt');
+            const frame = () => frames.forEach(fn => fn());
+            return { h, keyboard, frame };
+        }
+
+        it('E and Space use the board', () => {
+            const { h, keyboard } = installed();
+            keyboard.emit('keydown-E', { repeat: false });
+            keyboard.emit('keydown-SPACE', { repeat: false });
+            expect(h.scene.openStation).toHaveBeenCalledTimes(2);
+            expect(h.scene.openStation).toHaveBeenCalledWith('board');
+            expect(h.card.isOpen()).toBe(false);
+        });
+
+        it('the touch deck\'s X (the virtual pad, as a pad\'s X) uses the board', () => {
+            const { h, frame } = installed();
+            setVirtualPadEnabled(true);
+            // Released first: a press held from the scene before is no press here.
+            frame();
+            setVirtualButton(LibGamepadButton.X, true);
+            frame();
+            expect(h.scene.openStation).toHaveBeenCalledWith('board');
+            expect(h.card.isOpen()).toBe(false);
+        });
     });
 
     it('a click on the board walks up to it, never the card of whoever stands there', () => {
@@ -327,12 +412,34 @@ describe('a player standing on a walk-up never blocks it (owner 2026-12-02)', ()
         expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('board');
     });
 
-    it('a click on the peer clear of the board still opens their card', () => {
+    it('a click on the board\'s art, under the body of whoever stands there, is the board', () => {
+        // Their body, 21 px off the board's point: past the default 16 px hit,
+        // inside the 24 px the board's painted art is sized to.
         const h = standIn({ stations: [BOARD] });
-        // Their body, 21 px off the board's point: past its 16 px hit.
         h.call('clickWalkTo', { x: BOARD.x + 8, y: BOARD.y - 20 });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('board');
+    });
+
+    it('a click on the peer clear of the board still opens their card', () => {
+        // FRIEND 30 px south of the board's point, clicked on their middle:
+        // past the board's 24, so nothing of the board is under the click.
+        const h = standIn({ stations: [BOARD], peers: [{ ...FRIEND, y: BOARD.y + 30 }] });
+        h.call('clickWalkTo', { x: BOARD.x, y: BOARD.y + 30 });
         expect(h.card.target()?.peerId).toBe('friend');
         expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+    });
+
+    it('a click on a keeper\'s body under a ghost drawn in front of it is the keeper', () => {
+        // A keeper drawn 32x40 round their feet at (450, 455), FRIEND's ghost
+        // over them at a higher depth: the keeper's body still has the click.
+        const keeper = { key: 'npc:keeper', x: 450, y: 455 };
+        const body = { sprite: ghostSprite(keeper, 0) };
+        const h = standIn({ stations: [keeper] });
+        Object.assign(h.scene.interactables, { bodyOf: (key: string) => (key === keeper.key ? body : undefined) });
+        h.call('clickWalkTo', { x: 452, y: 432 });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('npc:keeper');
     });
 
     it('your own walker on the board does not block it either', () => {
@@ -353,6 +460,76 @@ describe('a player standing on a walk-up never blocks it (owner 2026-12-02)', ()
         h.call('clickWalkTo', { x: 436, y: 440 });
         expect(h.card.isOpen()).toBe(false);
         expect((h.scene.clickWalk as ClickWalk).active).toBe(true);
+    });
+});
+
+describe('the square (HubWorldScene): its keepers and its board beat a peer on them (owner 2026-12-03)', () => {
+    /** The square's real rows: the board (24 px) and Ampharos at the guild (38 px). */
+    const board = SQUARE_STATIONS.find(station => station.key === 'board')!;
+    const guild = SQUARE_STATIONS.find(station => station.key === 'guild')!;
+
+    /** The square stand-in: its own stations and its own interpolated ghosts, one peer standing at `peerAt`. */
+    function square(peerAt: { x: number; y: number }) {
+        const peer = { ...FRIEND, ...peerAt };
+        const h = standIn({ proto: HubWorldScene.prototype, peers: [peer] });
+        // The square's own `districtStations` (its `stations` list), not the stand-in's empty one.
+        Reflect.deleteProperty(h.scene, 'districtStations');
+        const sprite = ghostSprite(peer, 5);
+        Object.assign(h.scene, {
+            stations: [board, guild],
+            stationPoints: new Map(),
+            hubGhosts: new Map([[peer.peerId, { sprite, label: { y: peer.y - 26, displayHeight: 10 } }]]),
+            layout: { gateTrigger: null },
+            storyText: (key: string) => key,
+        });
+        return h;
+    }
+
+    it('[E] beside a peer standing on the board opens the board', () => {
+        const h = square({ x: board.x, y: board.y + 4 });
+        // 30 px south of the board's point: past its own 24, the peer 26 px off.
+        Object.assign(h.sprite, { x: board.x, y: board.y + 30 });
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('board');
+        expect(h.scene.interactPrompt.text).toBe('[E] story.square.station.board');
+        h.call('interactWithNearestStation');
+        expect(h.scene.openStation).toHaveBeenCalledWith('board');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('[E] behind a peer at Ampharos\'s counter talks to Ampharos', () => {
+        const h = square({ x: guild.x, y: guild.y + 20 });
+        // 45 px off the counter's point (past its 38), the peer 25 px off.
+        Object.assign(h.sprite, { x: guild.x, y: guild.y + 45 });
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('guild');
+        h.call('interactWithNearestStation');
+        expect(h.scene.openStation).toHaveBeenCalledWith('guild');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('a click on the board\'s art across the peer\'s body is the board', () => {
+        const h = square({ x: board.x, y: board.y + 4 });
+        expect(h.call('peerGhostAt', { x: board.x, y: board.y - 10 })).toBe('friend');
+        h.call('clickWalkTo', { x: board.x, y: board.y - 10 });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('board');
+    });
+
+    it('a peer clear of every walk-up still has [E] and the click: their card opens', () => {
+        // The middle of the stand-in's lawn, far from both rows.
+        const at = { x: board.x - 300, y: board.y + 200 };
+        const h = square(at);
+        Object.assign(h.sprite, { x: at.x, y: at.y - 20 });
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('peer:friend');
+        h.call('interactWithNearestStation');
+        expect(h.card.target()?.peerId).toBe('friend');
+        expect(h.card.openedBy()).toBe('key');
+        h.card.close();
+        h.call('clickWalkTo', { x: at.x, y: at.y - 10 });
+        expect(h.card.target()?.peerId).toBe('friend');
+        expect(h.card.openedBy()).toBe('pointer');
     });
 });
 
