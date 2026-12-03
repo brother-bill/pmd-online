@@ -2863,6 +2863,16 @@ export const BALANCE = {
      */
     stenchTerrifyChance: 0.12,
     /**
+     * The most a flinch move Explorers of Sky never had (Upper Hand, Zing
+     * Zap, Mountain Gale …) may cringe for, 0 to 1: the highest chance EoS
+     * gives any ordinary flinch move (Rock Slide and six more share
+     * `ROCK_SLIDE_CRINGE_CHANCE`, 30%; Fake Out's 35% is its own rule, not
+     * an ordinary one). A dex chance under it stands. Provisional until
+     * doc 83's owner question settles the rule for non-EoS moves. The EoS
+     * moves' own chances are `EOS_CRINGE_PERCENT` (`pmd-move-overrides.ts`).
+     */
+    nonEosCringeChanceCap: 0.3,
+    /**
      * Run Away: a non-leader that falls under this share of its max HP is
      * Terrified. The leader is exempt (Run Away's line in
      * `pmd-ability-effects.ts` says so), which is the only thing that keeps
