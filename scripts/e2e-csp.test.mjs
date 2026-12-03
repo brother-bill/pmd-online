@@ -6,7 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
     CSP_REPORT_PATH,
     E2E_ONLY_CONNECT_SOURCES,
@@ -16,6 +18,17 @@ import {
     sitePolicyDirectives,
 } from './e2e-csp.mjs';
 import { SITE_HEADERS } from './e2e-serve.mjs';
+
+/**
+ * The shipped `_headers` lives in the superproject, so the test that reads it
+ * is an optional superproject probe, like
+ * src/environments/content-security-policy.spec.ts: the one path asked about
+ * outside this app is `deploy/registry.yaml`, which says whether the
+ * superproject is there. Alone (the public repository, the nightly's
+ * standalone clone) it is not and the test skips without touching anything
+ * else; inside the superproject `_headers` is read, so a missing one fails.
+ */
+const IN_SUPERPROJECT = existsSync(join(dirname(fileURLToPath(import.meta.url)), '../../../deploy/registry.yaml'));
 
 const REPORT = 'https://o1.ingest.us.sentry.io/api/2/security/?sentry_key=k&sentry_environment=production';
 
@@ -78,7 +91,7 @@ test('describes a report as Chromium posts it', () => {
     assert.equal(describeCspReport({ 'csp-report': { 'effective-directive': 'script-src-elem', 'blocked-uri': '' } }), 'script-src-elem blocked (inline) on ?');
 });
 
-test('the shipped _headers yields an enforced policy that sends nothing to Sentry', { skip: !existsSync(SITE_HEADERS) && 'no superproject beside this checkout' }, () => {
+test('the shipped _headers yields an enforced policy that sends nothing to Sentry', { skip: !IN_SUPERPROJECT && 'no superproject beside this checkout' }, () => {
     const shipped = sitePolicyDirectives(readFileSync(SITE_HEADERS, 'utf8'));
     const { policy } = loadEnforcedE2ePolicy(SITE_HEADERS);
     const directives = policy.split('; ');

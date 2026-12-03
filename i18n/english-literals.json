@@ -50,9 +50,13 @@
             "count": 1,
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
         },
+        "src/app/core/services/crash-report/expected-network.ts": {
+            "count": 14,
+            "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
+        },
         "src/app/core/services/crash-report/foreign-reports.ts": {
-            "count": 1,
-            "reason": "internal 1: crash-report summary message (Sentry)"
+            "count": 2,
+            "reason": "internal 2: crash-report daily summary message parts (Sentry)"
         },
         "src/app/core/services/database/open-save-database.ts": {
             "count": 1,
@@ -329,6 +333,10 @@
         "src/app/features/multiplayer/services/floor-sync.service.ts": {
             "count": 14,
             "reason": "internal 26: mplog debug log; stays-english 14: desync reason: logged + reported, and shown as the {{reason}} param of dungeon.log.mp.desync / story.party.…"
+        },
+        "src/app/features/multiplayer/services/mp-event-log.service.ts": {
+            "count": 2,
+            "reason": "internal 2: Sentry connectivity report messages"
         },
         "src/app/features/multiplayer/services/party-link-health.service.ts": {
             "count": 1,
@@ -677,6 +685,10 @@
         "src/app/shared/lib/pokemon-data/portrait-forms.generated.ts": {
             "count": 2,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-sprite/sprite-fallback.ts": {
+            "count": 1,
+            "reason": "internal 1: Sentry sprite-fallback report message"
         },
         "src/app/shared/lib/rendering/render-graph.ts": {
             "count": 4,

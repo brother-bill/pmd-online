@@ -10,12 +10,15 @@
  * on positive evidence: an error it cannot place (no stack, a stack with no
  * web URL in it) is the game's and is sent. `ForeignReportTally` counts what
  * it drops, so the drop is never silent: one sampled summary a day per
- * device ("filtered N foreign reports", grouped as one issue).
+ * device ("filtered N foreign reports", grouped as one issue), which also
+ * carries the day's expected-network counts (`expected-network.ts`).
  *
  * CSP violation reports never pass through here: the browser posts them
  * straight to Sentry from the policy's `report-uri`, so their filter belongs
  * where those reports can be intercepted, not in the client.
  */
+
+import { EXPECTED_NETWORK_KIND_IDS, type ExpectedNetworkKind } from './expected-network';
 
 /** Why an error was judged not the game's. */
 export type ForeignErrorReason = 'injected-global' | 'extension-frame' | 'no-own-frame';
@@ -152,14 +155,31 @@ export const FOREIGN_SAMPLE_MAX_CHARS = 120;
 export interface ForeignTallyDay {
     /** `YYYY-MM-DD`, UTC. */
     day: string;
+    /** Errors dropped as not the game's. */
     count: number;
     reasons: Partial<Record<ForeignErrorReason, number>>;
     /** The first message dropped that day, cut to `FOREIGN_SAMPLE_MAX_CHARS`. */
     sample: string;
+    /**
+     * Expected-network degradations reported that day, per kind
+     * (`expected-network.ts`), whether or not one was sent.
+     */
+    network: Partial<Record<ExpectedNetworkKind, number>>;
+    /**
+     * Whether this device's day is one that sends expected-network events,
+     * drawn once per day at `TallyRates.network`. Absent on a record written
+     * before the budget existed; drawn on first use.
+     */
+    networkSampled?: boolean;
 }
 
 /** The summary to send: an earlier day's tally, and the rate it was sampled at. */
-export interface ForeignSummary extends ForeignTallyDay {
+export interface ForeignSummary {
+    day: string;
+    count: number;
+    reasons: Partial<Record<ForeignErrorReason, number>>;
+    sample: string;
+    network: Partial<Record<ExpectedNetworkKind, number>>;
     sampleRate: number;
 }
 
@@ -169,83 +189,146 @@ export interface TallyStorage {
     setItem(key: string, value: string): void;
 }
 
+/**
+ * The two samples a tally draws, each a share of devices' days (0..1):
+ * `summary`, whether an earlier day's tally is sent as the daily summary,
+ * and `network`, whether today sends expected-network events at all.
+ */
+export interface TallyRates {
+    summary: number;
+    network: number;
+}
+
 const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 const REASONS: readonly ForeignErrorReason[] = ['injected-global', 'extension-frame', 'no-own-frame'];
+
+function parseCounts<K extends string>(value: unknown, keys: readonly K[]): Partial<Record<K, number>> {
+    const counts: Partial<Record<K, number>> = {};
+    if (typeof value !== 'object' || value === null) return counts;
+    for (const key of keys) {
+        const n = (value as Record<string, unknown>)[key];
+        if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) counts[key] = n;
+    }
+    return counts;
+}
 
 function parseTally(raw: string | null): ForeignTallyDay | null {
     if (!raw) return null;
     try {
         const value: unknown = JSON.parse(raw);
         if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-        const { day, count, reasons, sample } = value as Record<string, unknown>;
+        const { day, count, reasons, sample, network, networkSampled } = value as Record<string, unknown>;
         if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
         if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null;
-        const counts: ForeignTallyDay['reasons'] = {};
-        if (typeof reasons === 'object' && reasons !== null) {
-            for (const reason of REASONS) {
-                const n = (reasons as Record<string, unknown>)[reason];
-                if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) counts[reason] = n;
-            }
-        }
-        return { day, count, reasons: counts, sample: typeof sample === 'string' ? sample.slice(0, FOREIGN_SAMPLE_MAX_CHARS) : '' };
+        return {
+            day,
+            count,
+            reasons: parseCounts(reasons, REASONS),
+            sample: typeof sample === 'string' ? sample.slice(0, FOREIGN_SAMPLE_MAX_CHARS) : '',
+            network: parseCounts(network, EXPECTED_NETWORK_KIND_IDS),
+            ...(typeof networkSampled === 'boolean' ? { networkSampled } : {}),
+        };
     } catch {
         return null;
     }
 }
 
+const networkTotal = (day: Pick<ForeignTallyDay, 'network'>) =>
+    Object.values(day.network).reduce((sum: number, n) => sum + (n ?? 0), 0);
+
 /**
- * Counts the errors dropped as foreign, per UTC day, in localStorage, and
- * hands back an EARLIER day's count once, the first time something is
- * dropped on a later day: that is the summary to send. It is sampled
- * (`sampleRate`, the share of devices' days that send theirs; the event says
- * the rate, so a count can be scaled back up), so a whole player base with
- * one noisy extension costs a few events a day, not one each.
+ * Counts, per UTC day in localStorage, the errors dropped as foreign and the
+ * expected-network degradations (`expected-network.ts`), and hands back an
+ * EARLIER day's counts once, the first time anything is recorded on a later
+ * day: that is the summary to send. It is sampled (`TallyRates.summary`, the
+ * share of devices' days that send theirs; the event says the rate, so a
+ * count can be scaled back up), so a whole player base with one noisy
+ * extension costs a few events a day, not one each.
  *
- * A day with nothing dropped sends nothing, and a device that drops on one
- * day and never again keeps its last day's count. Storage that throws
- * (private modes) or holds garbage starts a fresh day; counting must never
- * be what breaks error reporting.
+ * It also draws, once per device and day, whether that day sends
+ * expected-network events at all (`TallyRates.network`), so a device's
+ * sessions in one day agree.
+ *
+ * A day with nothing recorded sends nothing, and a device that records on
+ * one day and never again keeps its last day's count. Storage that throws
+ * (private modes) or holds garbage starts a fresh day, kept in memory for
+ * the page; counting must never be what breaks error reporting.
  */
 export class ForeignReportTally {
+    /** Today's tally as this page last wrote it: the fallback when storage fails. */
+    private memo: ForeignTallyDay | null = null;
+
     constructor(
         private readonly storage: () => TallyStorage | null,
-        private readonly sampleRate: number,
-        private readonly random: () => number = Math.random,
+        private readonly rates: TallyRates,
+        private readonly random: () => number = () => Math.random(),
     ) {}
 
     record(reason: ForeignErrorReason, message: string, now: number): ForeignSummary | null {
+        return this.update(now, current => {
+            current.count += 1;
+            current.reasons[reason] = (current.reasons[reason] ?? 0) + 1;
+            if (!current.sample) current.sample = message.slice(0, FOREIGN_SAMPLE_MAX_CHARS);
+        }).summary;
+    }
+
+    /**
+     * Counts one expected-network degradation of `kind`, and says whether
+     * today is one of this device's sampled days (`sampled`), and the
+     * earlier day's summary when this is the first record of a later day.
+     */
+    recordExpected(kind: ExpectedNetworkKind, now: number): { sampled: boolean; summary: ForeignSummary | null } {
+        let sampled = false;
+        const { summary } = this.update(now, current => {
+            current.network[kind] = (current.network[kind] ?? 0) + 1;
+            sampled = current.networkSampled === true;
+        });
+        return { sampled, summary };
+    }
+
+    private update(now: number, change: (current: ForeignTallyDay) => void): { summary: ForeignSummary | null } {
         const today = utcDay(now);
         let store: TallyStorage | null = null;
         let stored: ForeignTallyDay | null = null;
         try {
             store = this.storage();
-            stored = parseTally(store?.getItem(FOREIGN_TALLY_KEY) ?? null);
+            stored = store ? parseTally(store.getItem(FOREIGN_TALLY_KEY)) : null;
         } catch {
             store = null;
         }
+        if (!store) stored = this.memo;
         let summary: ForeignSummary | null = null;
         let current: ForeignTallyDay;
         if (stored && stored.day === today) {
             current = stored;
         } else {
-            if (stored && stored.day < today && stored.count > 0 && this.random() < this.sampleRate) {
-                summary = { ...stored, sampleRate: this.sampleRate };
+            if (stored && stored.day < today && (stored.count > 0 || networkTotal(stored) > 0) && this.random() < this.rates.summary) {
+                const { day, count, reasons, sample, network } = stored;
+                summary = { day, count, reasons, sample, network, sampleRate: this.rates.summary };
             }
-            current = { day: today, count: 0, reasons: {}, sample: '' };
+            current = { day: today, count: 0, reasons: {}, sample: '', network: {} };
         }
-        current.count += 1;
-        current.reasons[reason] = (current.reasons[reason] ?? 0) + 1;
-        if (!current.sample) current.sample = message.slice(0, FOREIGN_SAMPLE_MAX_CHARS);
+        current.networkSampled ??= this.random() < this.rates.network;
+        change(current);
+        this.memo = current;
         try {
             store?.setItem(FOREIGN_TALLY_KEY, JSON.stringify(current));
         } catch {
-            // Full or refused: today's count is lost, the drop still happens.
+            // Full or refused: today's count lives on in memory only.
         }
-        return summary;
+        return { summary };
     }
 }
 
-/** The summary's message: one issue (the fingerprint), its count in the title. */
-export const foreignSummaryMessage = (summary: ForeignSummary) =>
-    `filtered ${summary.count} foreign report${summary.count === 1 ? '' : 's'}`;
+/**
+ * The summary's message: one issue (the fingerprint), its counts in the
+ * title, so the issue's events read at a glance.
+ */
+export function foreignSummaryMessage(summary: Pick<ForeignSummary, 'count' | 'network'>): string {
+    const network = networkTotal(summary);
+    const parts: string[] = [];
+    if (summary.count > 0 || network === 0) parts.push(`filtered ${summary.count} foreign report${summary.count === 1 ? '' : 's'}`);
+    if (network > 0) parts.push(`counted ${network} expected-network degradation${network === 1 ? '' : 's'}`);
+    return parts.join(', ');
+}
