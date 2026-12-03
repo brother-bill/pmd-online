@@ -5145,7 +5145,8 @@
                 "held": "Tu compañero lleva un",
                 "fishing": "Has pescado un",
                 "restaurant": "Spinda te da un",
-                "yard": "Munchlax te entrega un"
+                "yard": "Munchlax te entrega un",
+                "gift": "El regalo del Gremio incluye un"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -5178,6 +5179,16 @@
             "money": {
                 "amount": "{{amount}} Poké",
                 "added": "Se han añadido {{amount}} Poké a tu dinero."
+            },
+            "items": {
+                "name": "Un paquete de objetos",
+                "row": "{{item}} ×{{qty}}",
+                "acceptAria": "Aceptar el paquete: {{items}}",
+                "declineAria": "Rechazar el paquete: {{items}}",
+                "toBag": "En tu bolsa: {{items}}.",
+                "toStorage": "Enviado al Almacén de Kangaskhan: {{items}}.",
+                "owed": "Aún no hay sitio para {{items}}. Te esperará en el pueblo hasta que hagas sitio.",
+                "leftBehind": "Dejado atrás: {{items}}."
             },
             "note": "Venía con una nota: «{{message}}»",
             "declinedChip": "Rechazado",
@@ -5229,7 +5240,8 @@
                 "replyRateLimited": "Son muchas respuestas en poco tiempo. Espera un poco y vuelve a intentarlo.",
                 "replyInvalid": "Escribe una respuesta de hasta {{max}} caracteres, solo texto y sin etiquetas HTML.",
                 "updateRequired": "Actualiza el juego para aceptar este regalo. Seguirá en el buzón.",
-                "acceptedElsewhere": "Este regalo ya se aceptó en otra partida o en otro dispositivo, y sus Poké fueron allí."
+                "acceptedElsewhere": "Este regalo ya se aceptó en otra partida o en otro dispositivo, y sus Poké fueron allí.",
+                "acceptedElsewhereItems": "Este regalo ya se aceptó en otra partida o en otro dispositivo, y sus objetos fueron allí."
             }
         },
         "storage": {

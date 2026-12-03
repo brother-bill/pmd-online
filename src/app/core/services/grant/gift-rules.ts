@@ -23,8 +23,9 @@ export type GiftRefusal =
     | 'unknown'
     | 'already-accepted'
     /**
-     * A money gift whose accept was another save slot's or another device's
-     * (`acceptedHere: false`, doc 81 §4): its Poké went to that save.
+     * A money or item gift whose accept was another save slot's or another
+     * device's (`acceptedHere: false`, doc 81 §4): its Poké or items went to
+     * that save.
      */
     | 'accepted-elsewhere'
     /** A reply to a gift that did not ask for one. */
@@ -238,4 +239,17 @@ export function acceptsFor(userId: number | null): AcceptLedgerEntry[] {
  */
 export function giftMoneyFlag(giftId: string): string {
     return `gift.money.${giftId}`;
+}
+
+// ── an item gift's grant ids ────────────────────────────────────────────────
+
+/**
+ * The `ItemGrantService` id one row of an item gift lands under (doc 81 §5):
+ * deterministic, so a replay of the accept finds the row the first pass
+ * queued or settled and lands nothing twice. One row per item id in a gift
+ * (`giftItemsProblems` refuses a duplicate), so the pair is unique; 106
+ * characters at most, under the grant ledger's 128.
+ */
+export function giftItemGrantId(giftId: string, itemId: string): string {
+    return `gift:${giftId}:${itemId}`;
 }
