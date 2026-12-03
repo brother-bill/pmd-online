@@ -92,7 +92,7 @@ function render(
         fixture.detectChanges();
     }
     key('Escape');
-    click('Items');
+    click('dungeon.hud.menu.items');
     key('Enter');
     return { fixture, key, click, pad, submitAction, addMessage,
         labels: () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.menu-item, .lib-game-menu-item')]
@@ -140,7 +140,7 @@ describe('ground item actions', () => {
         // Confirming the lower-list entry still opens the ordinary action
         // submenu and Use submits that exact row's item key.
         view.key('Enter');
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'oran_berry' });
     });
@@ -148,7 +148,7 @@ describe('ground item actions', () => {
     for (const itemKey of ['gravelerock', 'iron_thorn', 'silver_spike']) {
         it(`${itemKey} omits Use and keyboard selection reaches Throw`, () => {
             const view = render(itemKey);
-            expect(view.labels()).toEqual(['Give', 'Throw']);
+            expect(view.labels()).toEqual(['dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
             view.key('ArrowDown');
             view.key('Enter');
             expect(view.submitAction).toHaveBeenCalledWith({ type: 'throwItem', itemKey });
@@ -157,7 +157,7 @@ describe('ground item actions', () => {
 
     it('gamepad wraps over the visible actions and can sell on the shop carpet', () => {
         const view = render('gravelerock', true);
-        expect(view.labels()).toEqual(['Give', 'Throw', 'Sell']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.sell']);
         view.pad.next({ type: 'down', action: 'dungeonGroundMenuUp' });
         view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'sellItem', itemKey: 'gravelerock' });
@@ -165,13 +165,13 @@ describe('ground item actions', () => {
 
     it('pointer activation throws the selected ammunition', () => {
         const view = render('iron_thorn');
-        view.click('Throw');
+        view.click('dungeon.hud.menu.throw');
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'throwItem', itemKey: 'iron_thorn' });
     });
 
     it('edible items retain Use as the first action', () => {
         const view = render('blast_seed');
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'blast_seed' });
     });
@@ -269,14 +269,14 @@ describe('ground menu — Use on… (the item target picker)', () => {
         expect(view.rows()).toHaveLength(2);
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
     });
 
     it('Backspace steps back to the item actions, cursor on Use', () => {
         const view = render('elixir', false, { leader: LEADER, allies: [ALLY()] });
         view.key('Enter');
         view.key('Backspace');
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
         expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
     });
@@ -420,14 +420,14 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         expect(view.rows()).toHaveLength(2);
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
     });
 
     it('Backspace steps back to the item actions, cursor on Use', () => {
         const view = render('elixir', false, { leader: LEADER() });
         view.key('Enter');
         view.key('Backspace');
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
         expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
     });
@@ -571,7 +571,7 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
         view.key('Enter');
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw']);
     });
 
     it('the gamepad walks the body list and A confirms', () => {

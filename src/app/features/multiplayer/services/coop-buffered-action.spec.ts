@@ -438,7 +438,7 @@ describe('a buffered action in co-op either runs or is dropped, and never locks 
         const { host, guest } = await pair();
         await guestBuffers(guest, { type: 'attack', moveName: 'Tackle' });
 
-        guest.sync['failDesync']('forged for the spec');
+        guest.sync['failDesync']('scene-replay', 'forged for the spec');
         await settle();
         expect(guest.resyncs).toEqual([true]);
         expect(guest.actions.buffered()).not.toBeNull();
@@ -599,7 +599,7 @@ describe('Unstuck on a live co-op floor (ticket 2026-10-06)', () => {
         const { host, guest } = await pair();
         const answer = host.session.onSnapshotRequest;
         host.session.onSnapshotRequest = undefined;
-        guest.sync['failDesync']('forged for the spec');
+        guest.sync['failDesync']('scene-replay', 'forged for the spec');
         await vi.advanceTimersByTimeAsync(BALANCE.floorResyncTimeoutMs + 100);
         net.flush();
         expect(guest.resyncs).toEqual([false]);

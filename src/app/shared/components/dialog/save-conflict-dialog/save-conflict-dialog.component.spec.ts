@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { EN_PACK } from '../../../../../testing/en-pack';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
@@ -66,13 +68,17 @@ function blob(overrides: {
 async function render(conflict: SaveConflict) {
     const close = vi.fn();
     await TestBed.configureTestingModule({
-        imports: [SaveConflictDialogComponent],
+        imports: [SaveConflictDialogComponent, TranslateModule.forRoot()],
         providers: [
             // As SaveConflictHostService opens it: disableClose, so no X.
             { provide: DialogRef, useValue: { close, config: { disableClose: true } } },
             { provide: DIALOG_DATA, useValue: conflict },
         ],
     }).compileComponents();
+    // The real English pack: the dialog's words are the ones that ship.
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', EN_PACK as Record<string, string>);
+    translate.use('en');
     const fixture = TestBed.createComponent(SaveConflictDialogComponent);
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement, close };

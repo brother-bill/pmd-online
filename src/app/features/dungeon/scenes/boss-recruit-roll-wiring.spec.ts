@@ -19,6 +19,7 @@ const DEF = { id: 'tiny-woods', boss: { species: 'skarmory' } } as unknown as Du
 function client(selfId: string, runSeed: number, heldItem = '') {
     const offers: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+            trans: { instant: (key: string) => key },
         session: { selfId, isActive: () => true },
         run: { runSeed: () => runSeed, bossLevel: () => 20 },
         saveService: {

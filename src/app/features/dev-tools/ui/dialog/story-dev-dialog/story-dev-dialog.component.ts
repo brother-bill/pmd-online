@@ -352,7 +352,7 @@ export class StoryDevDialogComponent {
 
     protected readonly coverageItems: CoverageItem[] = [
         ...this.points.filter(p => p.cutscene).map(p => ({ id: p.id, section: 'Cutscenes', title: `${p.chapter} ${p.title}` })),
-        ...this.quests.map(q => ({ id: `quest:${q.id}`, section: 'Story quests', title: q.title })),
+        ...this.quests.map(q => ({ id: `quest:${q.id}`, section: 'Story quests', title: this.dev.questTitle(q.id) })),
         ...this.dialogGroups.flatMap(group =>
             group.dialogs.map(d => ({ id: `dialog:${d.key}`, section: `Dialogs: ${group.namespace.label}`, title: d.title })),
         ),

@@ -38,7 +38,7 @@ import {
     uiFontAdvances,
     uiFontCodepoints,
 } from '../../../testing/ui-font-metrics';
-import { enNode } from '../../../testing/en-pack';
+import { enInstant, enNode } from '../../../testing/en-pack';
 import { dialogDirs } from '../../../testing/dialog-dirs';
 
 /**
@@ -1506,7 +1506,10 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         // into Settings on 2026-11-28) and the caption each one puts in the
         // description panel, from the scene that opens the menu.
         const scene = read('src/app/shell/scenes/main-menu/main-menu.scene.ts');
-        const descriptions = [...scene.matchAll(/description:\s*'([^']+)'/g)].map(match => match[1]);
+        // Each caption is a pack key (title.menu.*_hint); measure its English row.
+        const descriptions = [...scene.matchAll(/description:\s*this\.trans\.instant\('(title\.menu\.[^']+)'\)/g)].map(match =>
+            enInstant(match[1]),
+        );
         expect(descriptions.length, 'main menu option descriptions').toBe(3);
 
         const row = Math.max(

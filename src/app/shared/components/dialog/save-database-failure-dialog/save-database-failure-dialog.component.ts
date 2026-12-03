@@ -23,6 +23,7 @@ import {
     type SaveDatabaseOpenError,
 } from '../../../../core/services/database/open-save-database';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslatePipe } from '@ngx-translate/core';
 
 /**
  * Where the "Restore from your cloud save" branch is.
@@ -78,49 +79,39 @@ export type RecoveryStep =
     selector: 'app-save-database-failure-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
-        <app-pmd-dialog-frame label="Your save couldn't be opened">
-            <h2 class="title">Your save couldn't be opened</h2>
+        <app-pmd-dialog-frame [label]="'save_recovery.db_failure.title' | translate">
+            <h2 class="title">{{ 'save_recovery.db_failure.title' | translate }}</h2>
             <p class="body" id="save-db-failure-body">
-                The game couldn't open the save stored on this device, so it can't start.
-                Reloading often fixes this. If it doesn't, you can restore your cloud save
-                instead.
+                {{ 'save_recovery.db_failure.body' | translate }}
             </p>
             <p class="code">
-                Error code: <strong>{{ failure.code }}</strong>
+                {{ 'save_recovery.db_failure.error_code' | translate }} <strong>{{ failure.code }}</strong>
                 @if (failure.collection) {
                     <span> ({{ failure.collection }})</span>
                 }
             </p>
             @if (failure.storageDeleted) {
                 <p class="body">
-                    Your browser deleted this site's data while the game was opening your save.
-                    Clearing site data, a privacy setting or a cleaner app can do this. Reload
-                    to start with a fresh save on this device, or restore your cloud save.
+                    {{ 'save_recovery.db_failure.storage_deleted' | translate }}
                 </p>
             }
             @if (otherTab) {
                 <p class="body">
-                    The game may be open in another tab or window. Close the others, then
-                    reload.
+                    {{ 'save_recovery.db_failure.other_tab' | translate }}
                 </p>
             }
             @if (storageFailed()) {
                 <p class="body">
-                    Your browser couldn't open this site's storage at all, so the game can't
-                    fix this from here. Close every browser window, open the browser again
-                    and check that this device has free space. In a private window, try a
-                    normal one.
+                    {{ 'save_recovery.db_failure.storage_failed' | translate }}
                 </p>
                 <p class="body">
-                    If it still fails, clear this site's data in your browser's settings,
-                    then sign in to get your cloud save back. Anything not yet saved to the
-                    cloud will be lost.
+                    {{ 'save_recovery.db_failure.storage_failed_last_resort' | translate }}
                 </p>
             }
             <details class="details">
-                <summary>Technical details</summary>
+                <summary>{{ 'save_recovery.db_failure.technical_details' | translate }}</summary>
                 <p class="detail-text">{{ failure.detail }}</p>
             </details>
 
@@ -128,41 +119,41 @@ export type RecoveryStep =
                 @switch (step()) {
                     @case ('sign-in') {
                         <p class="message">
-                            Your cloud save belongs to your account. Sign in to restore it.
+                            {{ 'save_recovery.db_failure.sign_in_needed' | translate }}
                         </p>
                         @if (!auth.signInAvailable) {
-                            <p class="message">Sign-in isn't available right now.</p>
+                            <p class="message">{{ 'save_recovery.db_failure.sign_in_unavailable' | translate }}</p>
                         }
                     }
                     @case ('fetching') {
-                        <p class="message">Looking for your cloud save…</p>
+                        <p class="message">{{ 'save_recovery.db_failure.fetching' | translate }}</p>
                     }
                     @case ('confirm') {
                         <p class="message">
-                            Found a cloud save for <strong>{{ cloudTeam() }}</strong>, last saved
-                            {{ cloudSavedAt() }}.
+                            {{ 'save_recovery.db_failure.found' | translate: { team: cloudTeam(), time: cloudSavedAt() } }}
                         </p>
                         <p class="message">
-                            Restoring replaces the save on this device. Anything played on this
-                            device since then is lost.
+                            {{ 'save_recovery.db_failure.replace_warning' | translate }}
                         </p>
                     }
                     @case ('none') {
                         <p class="message">
-                            No cloud save could be fetched for this account. Check your
-                            connection and try again, or reload to try this device's save.
+                            {{ 'save_recovery.db_failure.none' | translate }}
                         </p>
                     }
                     @case ('restoring') {
-                        <p class="message">Restoring your cloud save…</p>
+                        <p class="message">{{ 'save_recovery.db_failure.restoring' | translate }}</p>
                     }
                     @case ('restored') {
-                        <p class="message">Restored. Reloading…</p>
+                        <p class="message">{{ 'save_recovery.db_failure.restored' | translate }}</p>
                     }
                     @case ('failed') {
                         <p class="message">
-                            The restore didn't finish{{ restoreCode() ? ' (error code ' + restoreCode() + ')' : '' }}.
-                            Your cloud save is unchanged — reload to try again.
+                            @if (restoreCode(); as code) {
+                                {{ 'save_recovery.db_failure.failed_with_code' | translate: { code } }}
+                            } @else {
+                                {{ 'save_recovery.db_failure.failed' | translate }}
+                            }
                         </p>
                     }
                 }
@@ -179,25 +170,25 @@ export type RecoveryStep =
                 @switch (step()) {
                     @case ('confirm') {
                         <button type="button" libGameBtn variant="secondary" class="action" (click)="restore()">
-                            Replace this device's save
+                            {{ 'save_recovery.db_failure.replace' | translate }}
                         </button>
                         <button type="button" libGameBtn variant="secondary" class="action" (click)="back()">
-                            Back
+                            {{ 'save_recovery.db_failure.back' | translate }}
                         </button>
                     }
                     @case ('restoring') {
                         <button type="button" libGameBtn variant="secondary" class="action" disabled>
-                            Restoring…
+                            {{ 'save_recovery.db_failure.restoring_button' | translate }}
                         </button>
                     }
                     @case ('restored') {
                         <button type="button" libGameBtn variant="secondary" class="action" disabled>
-                            Reloading…
+                            {{ 'save_recovery.db_failure.reloading' | translate }}
                         </button>
                     }
                     @default {
                         <button type="button" libGameBtn variant="secondary" class="action" (click)="reload()">
-                            Reload
+                            {{ 'save_recovery.db_failure.reload' | translate }}
                         </button>
                         <button
                             type="button"
@@ -205,9 +196,9 @@ export type RecoveryStep =
                             [disabled]="step() === 'fetching' || (step() === 'sign-in' && !auth.isSignedIn())"
                             (click)="fetchCloudSave()">
                             @if (step() === 'none' || step() === 'failed') {
-                                Try the cloud save again
+                                {{ 'save_recovery.db_failure.retry_cloud' | translate }}
                             } @else {
-                                Restore from your cloud save
+                                {{ 'save_recovery.db_failure.restore_cloud' | translate }}
                             }
                         </button>
                     }

@@ -1601,7 +1601,7 @@ export class HomeEditorStore {
                 return false;
             }
             if (!this._swatches().some(s => s.swatchId === swatchId)) {
-                this.refuse('story.home.editor.swatch-locked', undefined, { item: def.themeName });
+                this.refuse('story.home.editor.swatch-locked', def.themeKey);
                 return false;
             }
             const previous = def.section === 'wall' ? room.wallpaper : room.floor;
@@ -1616,11 +1616,7 @@ export class HomeEditorStore {
                 def.section === 'wall'
                     ? 'story.home.editor.wallpaper-set'
                     : 'story.home.editor.floor-set',
-                // A swatch's display name is not keyed anywhere yet (the palette
-                // renders `def.themeName` raw too), so this one still passes the
-                // string. It is the same gap, recorded rather than widened.
-                undefined,
-                { item: def.themeName },
+                def.themeKey,
             );
             return true;
         } finally {

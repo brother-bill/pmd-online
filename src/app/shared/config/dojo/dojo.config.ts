@@ -262,6 +262,9 @@ export function dojoDungeonDef(bout?: DojoBout): DungeonDef {
         id: DOJO_ID,
         index: 0,
         displayName: 'Marowak Dojo',
+        // The dojo's own title row, so a reader through `dungeonName` says
+        // it in the player's language (not `dungeon.name.*`: no registry id).
+        nameKey: 'story.dojo.title',
         tileset: DOJO_TILESET,
         floors: 1,
         boss: { species: headline.species, dexNo: headline.dexNo },

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import { RegisteredSealComponent } from '../registered-seal/registered-seal.component';
 
 /** What a held item looks like on a cell: none, a held one, or one stuck on. */
@@ -78,7 +79,7 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
         </span>
         }
         @if (level() !== null) {
-        <span class="level">Lv{{ level() }}</span>
+        <span class="level">{{ levelText() }}</span>
         }
         @if (selected()) {
         <span class="check">✓</span>
@@ -205,6 +206,12 @@ export class PokemonIconComponent {
     readonly portraitUrl = input<string | undefined>(undefined);
     /** The badge's level; null draws no badge (the adopter states it in words). */
     readonly level = input<number | null>(null);
+    private readonly trans = inject(TranslationService);
+
+    /** The level badge in the player's language ("Lv12", "Nv12"). */
+    protected levelText(): string {
+        return String(this.trans.instant('common_units.level_compact', { level: this.level() }));
+    }
     readonly shiny = input(false);
     readonly held = input<PokemonIconHeld>('none');
     readonly registered = input(false);

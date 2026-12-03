@@ -261,6 +261,43 @@ export type KecleonShopDialogData = ShopDialogData;
  */
 type ShopTab = 'buy' | 'sell' | 'closed' | WaresCategory;
 
+/** Each tab's label, as an i18n key (literal keys: `i18n-keys.spec.ts` reads them). */
+const TAB_LABEL_KEYS: Readonly<Record<ShopTab, string>> = {
+    buy: 'story.shop.tab.buy',
+    sell: 'story.shop.tab.sell',
+    closed: 'story.shop.wares.closed_state.tab',
+    seating: 'story.shop.tab.seating',
+    tables: 'story.shop.tab.tables',
+    storage: 'story.shop.tab.storage',
+    'wall-art': 'story.shop.tab.wall-art',
+    statues: 'story.shop.tab.statues',
+    plants: 'story.shop.tab.plants',
+    outdoor: 'story.shop.tab.outdoor',
+    rugs: 'story.shop.tab.rugs',
+    wallpaper: 'story.shop.tab.wallpaper',
+    floor: 'story.shop.tab.floor',
+    workshop: 'story.shop.tab.workshop',
+    ground: 'story.shop.tab.ground',
+    wardrobe: 'story.shop.tab.wardrobe',
+    emotes: 'story.shop.tab.emotes',
+};
+
+/** Each counter's title, as an i18n key. */
+const TITLE_KEYS: Readonly<Record<ShopKind, string>> = {
+    items: 'story.shop.title.items',
+    tms: 'story.shop.title.tms',
+    megas: 'story.shop.title.megas',
+    wares: 'story.shop.title.wares',
+};
+
+/** What an empty Sell list says, per counter. */
+const SELL_EMPTY_KEYS: Readonly<Record<ShopKind, string>> = {
+    items: 'story.storage.bagEmpty',
+    tms: 'story.shop.sell_empty.tms',
+    megas: 'story.shop.sell_empty.megas',
+    wares: 'story.shop.sell_empty.wares',
+};
+
 /** Sudowoodo, by species id: the closed stall's portrait. */
 const WARES_KEEPER_SPECIES = 'sudowoodo';
 
@@ -451,7 +488,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 }
             </div>
             <p class="money" role="status" pmdDialogHeader>
-                💰 {{ money() }} Poké
+                {{ t('common_units.money_poke', { amount: money() }) }}
                 <!-- The WHOLE bag in slots, not this counter's sell list:
                      whatever shelf you buy from, the bag is what fills -->
                 @if (bagCapacity(); as capacity) {
@@ -1058,14 +1095,7 @@ export class KecleonShopDialogComponent {
      */
     private readonly keeperKey =
         this.kind === 'wares' ? 'story.shop.keeper.sudowoodo' : 'story.shop.keeper.kecleon';
-    protected readonly title =
-        this.kind === 'tms'
-            ? 'Kecleon TM Shop'
-            : this.kind === 'megas'
-              ? 'Mega Stones'
-              : this.kind === 'wares'
-                ? 'Sudowoodo Wares'
-                : 'Kecleon Shop';
+    protected readonly title = this.t(TITLE_KEYS[this.kind]);
 
     /**
      * Which tabs this counter has. Three of them are Buy / Sell; the Wares
@@ -1079,10 +1109,10 @@ export class KecleonShopDialogComponent {
      */
     private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
-            ? [...WARES_CATEGORIES, { key: 'sell' as const, label: 'Sell' }]
+            ? [...WARES_CATEGORIES, { key: 'sell' as const }].map(({ key }) => ({ key, label: this.t(TAB_LABEL_KEYS[key]) }))
             : [
-                  { key: 'buy' as const, label: 'Buy' },
-                  { key: 'sell' as const, label: 'Sell' },
+                  { key: 'buy' as const, label: this.t(TAB_LABEL_KEYS.buy) },
+                  { key: 'sell' as const, label: this.t(TAB_LABEL_KEYS.sell) },
               ];
 
     /**
@@ -1093,8 +1123,8 @@ export class KecleonShopDialogComponent {
     protected readonly tabs = computed<readonly { key: ShopTab; label: string }[]>(() =>
         this.counter() === 'closed'
             ? [
-                  { key: 'closed', label: this.t('story.shop.wares.closed_state.tab') },
-                  { key: 'sell', label: 'Sell' },
+                  { key: 'closed', label: this.t(TAB_LABEL_KEYS.closed) },
+                  { key: 'sell', label: this.t(TAB_LABEL_KEYS.sell) },
               ]
             : this.openTabs,
     );
@@ -1363,9 +1393,9 @@ export class KecleonShopDialogComponent {
                 showQty: true,
                 price: row.sellPrice,
                 stickyQty: row.stickyQty,
-                action: 'Sell',
+                action: this.t('story.market.action.sell'),
                 disabled: row.qty - row.stickyQty <= 0,
-                actionAria: `Sell ${row.name} for ${row.sellPrice}`,
+                actionAria: this.t('story.shop.action.sell_aria', { item: row.name, price: row.sellPrice }),
             }));
         }
         const tab = this.tab();
@@ -1400,21 +1430,24 @@ export class KecleonShopDialogComponent {
             // own: its button opens the list rather than buying anything.
             ...(entry.itemKey === CAMP_WARE_ID
                 ? { action: this.t('story.camp.ware.browse'), actionAria: this.t('story.camp.ware.browse_aria', { price: entry.buyPrice }) }
-                : { action: 'Buy', actionAria: `Buy ${name} for ${entry.buyPrice}` }),
+                : {
+                      action: this.t('story.market.action.buy'),
+                      actionAria: this.t('story.shop.action.buy_aria', { item: name, price: entry.buyPrice }),
+                  }),
         };
     }
 
     /** The tab's own label, for the two places that name the list out loud. */
     private readonly tabLabel = computed(
-        () => this.tabs().find(t => t.key === this.tab())?.label ?? 'Stock',
+        () => this.tabs().find(t => t.key === this.tab())?.label ?? this.t('story.shop.tab.stock'),
     );
 
     protected readonly listLabel = computed(() =>
         this.tab() === 'sell'
-            ? 'Items you can sell'
+            ? this.t('story.shop.list.sell')
             : this.kind === 'wares'
-              ? `${this.tabLabel()} shelf`
-              : `${this.title} stock`,
+              ? this.t('story.shop.list.shelf', { shelf: this.tabLabel() })
+              : this.t('story.shop.list.stock', { shop: this.title }),
     );
 
     protected readonly emptyMessage = computed(() => {
@@ -1445,15 +1478,15 @@ export class KecleonShopDialogComponent {
         // The emote shelf is never a daily roll, so "come back tomorrow" would
         // be a lie: empty means you own every one of them.
         if (tab === 'emotes') {
-            return `${this.keeper()}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”`;
+            return this.say('story.shop.emotes.empty');
         }
         // A roll, but a roll you can own your way through: empty means every
         // piece on today's shelf is already yours.
         if (tab === 'wardrobe') return this.t('story.shop.wardrobe.empty');
         if (this.kind === 'wares') {
-            return `${this.keeper()}: “No ${this.tabLabel().toLowerCase()} on that shelf today — come back tomorrow!”`;
+            return this.say('story.shop.wares.shelf_empty', { shelf: this.tabLabel().toLocaleLowerCase() });
         }
-        return 'Sold out for today — come back tomorrow!';
+        return this.t('story.shop.sold_out_today');
     });
 
     /**
@@ -1547,7 +1580,7 @@ export class KecleonShopDialogComponent {
                 this.hagglerDiscount.set(HAGGLER_DISCOUNT);
                 // A closed stall's line stays the one the notice says.
                 if (this.counter() !== 'closed') {
-                    this.notice.set(`${this.keeper()}: “A sharp-eyed haggler! Special prices, friend!”`);
+                    this.notice.set(this.say('story.shop.haggler'));
                 }
             }
         });
@@ -1686,7 +1719,7 @@ export class KecleonShopDialogComponent {
         if (!stock || !row) return true;
         // Short of Poké is the keeper's own refusal, and asks nothing of api-time.
         if (entry.buyPrice > this.money()) {
-            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
+            this.notice.set(this.say('story.shop.refresh.short'));
             return false;
         }
         const verdict = await this.waresStock.check({
@@ -2083,7 +2116,7 @@ export class KecleonShopDialogComponent {
         if (!(await this.serverAllows(entry))) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
+            this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
         await this.save.addToBag(entry.itemKey, bundle);
@@ -2098,7 +2131,11 @@ export class KecleonShopDialogComponent {
         this.stock.update(rows =>
             rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
         );
-        this.notice.set(bundle > 1 ? `Bought ${entry.name} ×${bundle}!` : `Bought ${entry.name}!`);
+        this.notice.set(
+            bundle > 1
+                ? this.t('story.shop.notice.bought_bundle', { item: entry.name, count: bundle })
+                : this.t('story.shop.notice.bought', { item: entry.name }),
+        );
         await this.refresh();
     }
 
@@ -2134,11 +2171,11 @@ export class KecleonShopDialogComponent {
         if (this.emotes.isOwned(entry.itemKey)) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
+            this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
         await this.emotes.grantPurchase(entry.itemKey);
-        this.notice.set(`Bought ${this.rowName(entry.itemKey)}!`);
+        this.notice.set(this.t('story.shop.notice.bought', { item: this.rowName(entry.itemKey) }));
         await this.refresh();
     }
 
@@ -2153,7 +2190,7 @@ export class KecleonShopDialogComponent {
         if (!(await this.serverAllows(entry))) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
+            this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
         await this.wardrobe.grant([def.id]);
@@ -2172,7 +2209,7 @@ export class KecleonShopDialogComponent {
         if (!(await this.serverAllows(entry))) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
-            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
+            this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
         await this.crafting.learn([recipe.id]);
@@ -2329,14 +2366,7 @@ export class KecleonShopDialogComponent {
         return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
     }
 
-    protected readonly emptyBagMessage =
-        this.kind === 'tms'
-            ? 'You have no TMs to sell.'
-            : this.kind === 'megas'
-              ? 'You have no Mega Stones to sell.'
-              : this.kind === 'wares'
-                ? 'You have no furniture to sell.'
-                : 'Your bag is empty.';
+    protected readonly emptyBagMessage = this.t(SELL_EMPTY_KEYS[this.kind]);
 
     /** Which counter buys a given item back. */
     private sellableHere(itemId: string): boolean {
@@ -2373,7 +2403,7 @@ export class KecleonShopDialogComponent {
         const removed = await this.save.removeFromBag(row.itemId, 1);
         if (!removed) return;
         await this.save.earnMoney(row.sellPrice);
-        this.notice.set(`Sold ${row.name} for ${row.sellPrice} Poké.`);
+        this.notice.set(this.t('story.shop.notice.sold', { item: row.name, price: row.sellPrice }));
         await this.refresh();
     }
 

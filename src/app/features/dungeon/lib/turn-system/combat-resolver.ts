@@ -40,8 +40,10 @@ import {
     screenScalarFor,
     STATUS_META,
     statusAccuracyStages,
+    statusNameLine,
     statusUnaffectedMessage,
 } from './status-engine';
+import { DEFEAT_SOURCE } from './defeat-report';
 import {
     resolveDefenderOnHit,
     abilityAbsorbs,
@@ -2399,7 +2401,7 @@ export class CombatResolver {
             messages.push(
                 logLine('dungeon.log.combat.screen-softened', {
                     name: who(target),
-                    screen: move?.category === 'Physical' ? 'Reflect' : 'Light Screen',
+                    screen: statusNameLine(move?.category === 'Physical' ? 'reflect' : 'lightScreen'),
                 }),
             );
         }
@@ -2599,7 +2601,7 @@ export class CombatResolver {
                 1,
                 Math.floor((finalDamage * dexMove.recoil[0]) / dexMove.recoil[1]),
             );
-            context.recordFatalDamage?.(attacker, { source: 'Recoil', move: moveName, damage: recoil });
+            context.recordFatalDamage?.(attacker, { source: DEFEAT_SOURCE.recoil, move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
             context.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
             // Destiny Bond counts recoil too (Bulbapedia, EoS).
@@ -2687,7 +2689,7 @@ export class CombatResolver {
                 applyStatus: (e: DungeonEntity, s: StatusType, from?: DungeonEntity) =>
                     context.applyStatusToEntity?.(e, s, from) ?? false,
                 dealRecoil: (e: DungeonEntity, amount: number) => {
-                    context.recordFatalDamage?.(e, { source: target.speciesName, move: 'Contact retaliation', damage: amount });
+                    context.recordFatalDamage?.(e, { source: target.speciesName, move: DEFEAT_SOURCE.contact, damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);
                     emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                         entityId: e.id,
@@ -3976,7 +3978,7 @@ export class CombatResolver {
         const amount = Math.max(1, Math.floor(damage * scalar));
         context.recordFatalDamage?.(attacker, {
             source: holder.speciesName,
-            move: STATUS_META[state].label,
+            move: statusNameLine(state),
             damage: amount,
         });
         attacker.stats.hp = Math.max(0, attacker.stats.hp - amount);

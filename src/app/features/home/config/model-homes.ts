@@ -30,6 +30,12 @@ export interface ModelHome {
     id: string;
     /** Flavour line shown on the directory card (`story.home.visit.model.*`). */
     blurbKey: string;
+    /**
+     * The team's name as a player reads it (`story.home.visit.model_team.*`).
+     * `snapshot.teamName` stays the English, the words a reader with no
+     * pack shows (`modelHomeEntries`).
+     */
+    teamNameKey: string;
     snapshot: HomeSnapshot;
 }
 
@@ -74,6 +80,7 @@ function room(id: string, w: number, h: number, placed: PlacedItem[], skin?: {
 const BIDOOF: ModelHome = {
     id: 'bidoof',
     blurbKey: 'story.home.visit.model.bidoof',
+    teamNameKey: 'story.home.visit.model_team.bidoof',
     snapshot: {
         tier: 1,
         // A camp each, picked to read as the neighbour it belongs to (doc 33
@@ -116,6 +123,7 @@ const BIDOOF: ModelHome = {
 const CHANSEY: ModelHome = {
     id: 'chansey',
     blurbKey: 'story.home.visit.model.chansey',
+    teamNameKey: 'story.home.visit.model_team.chansey',
     snapshot: {
         tier: 2,
         terrain: 'garden',
@@ -178,6 +186,7 @@ const CHANSEY: ModelHome = {
 const BOARDED: ModelHome = {
     id: 'boarded',
     blurbKey: 'story.home.visit.model.boarded',
+    teamNameKey: 'story.home.visit.model_team.boarded',
     snapshot: {
         tier: 1,
         terrain: 'forest',

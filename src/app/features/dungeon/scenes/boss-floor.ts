@@ -1222,18 +1222,20 @@ export class BossFloor {
 
         const count = def.boss.count ?? 1;
         const name = dungeonName(key => String(this.host.trans.instant(key)), def);
-        const lines =
+        const params = { dungeon: name, species: def.boss.species, count: String(count) };
+        const keys =
             count > 1
                 ? [
-                      `You've reached the heart of ${name}...`,
-                      `${def.boss.species}: "This is OUR territory!"`,
-                      `${count} ${def.boss.species} block your way!`,
+                      'story.dungeon.boss.intro.swarm-1',
+                      'story.dungeon.boss.intro.swarm-2',
+                      'story.dungeon.boss.intro.swarm-3',
                   ]
                 : [
-                      `A mighty presence fills ${name}...`,
-                      `${def.boss.species} looms before you!`,
-                      `${def.boss.species}'s eyes lock onto your team. Battle!`,
+                      'story.dungeon.boss.intro.solo-1',
+                      'story.dungeon.boss.intro.solo-2',
+                      'story.dungeon.boss.intro.solo-3',
                   ];
+        const lines = keys.map(key => this.registerText(key, params));
 
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
@@ -2607,8 +2609,8 @@ export class BossFloor {
             {
                 data: {
                     lines: [
-                        `The shiny ${def.boss.species} steps forward and offers itself to you!`,
-                        `✨ ${def.boss.species} was sent to Kangaskhan Storage.`,
+                        this.registerText('story.dungeon.boss.raid-shiny', { species: def.boss.species }),
+                        this.registerText('story.register.prize.claimed', { species: def.boss.species }),
                     ],
                 },
                 ...STORY_DIALOG_BACKDROP,
@@ -2647,10 +2649,10 @@ export class BossFloor {
         // so the offer can come round again on a later revisit.
         const accepted = await this.host.dialogService.confirm(
             {
-                title: `${def.boss.species} wants to join your team!`,
-                body: `${def.boss.species} was moved by your strength and is asking to join. Welcome them into the guild?`,
-                confirmLabel: 'Welcome aboard',
-                cancelLabel: 'Not this time',
+                title: this.registerText('story.dungeon.boss.recruit.title', { species: def.boss.species }),
+                body: this.registerText('story.dungeon.boss.recruit.body', { species: def.boss.species }),
+                confirmLabel: this.registerText('story.dungeon.recruit.accept'),
+                cancelLabel: this.registerText('story.colosseum.finalBet.cancel'),
             },
             STORY_DIALOG_BACKDROP,
         );
@@ -2673,7 +2675,9 @@ export class BossFloor {
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
-                data: { lines: [`${def.boss.species} was added to the roster!`] },
+                data: {
+                    lines: [this.registerText('story.dungeon.boss.recruit.added', { species: def.boss.species })],
+                },
                 ...STORY_DIALOG_BACKDROP,
             },
         );

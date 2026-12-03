@@ -25,50 +25,10 @@ import { logLine, translateLine, type LogLine } from '../../../../shared/lib/log
  * polish pass: es and ja are the translation pass's to fill, and fall back to
  * English through ngx-translate's default language until then. Named one by
  * one so the guard still bites on every other key; a key leaves this list
- * the day its es and ja rows land (dungeon moves 1/2's and 2/2's lines).
+ * the day its es and ja rows land (dungeon moves 1/2's and 2/2's lines). The
+ * 2026-12-03 translation pass filled every one, so it is empty.
  */
-const AWAITING_TRANSLATION: ReadonlySet<string> = new Set([
-    ...['enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'luckyChant', 'followMe'].flatMap(
-        type => [`dungeon.log.status.${type}.applied`, `dungeon.log.status.${type}.expired`],
-    ),
-    'dungeon.log.status.enduring.endured',
-    'dungeon.log.status.aquaRing.healed',
-    'dungeon.log.combat.hp-cost',
-    'dungeon.log.combat.healing-wish-cost',
-    'dungeon.log.combat.teleported',
-    'dungeon.log.combat.power-trick',
-    'dungeon.log.combat.belly-drum',
-    'dungeon.log.combat.attack-maxed',
-    'dungeon.log.combat.grudge',
-    'dungeon.log.combat.nothing-to-cure',
-    // Dungeon moves 2/2's lines, English only by the same rule.
-    ...['paused', 'healBlock', 'gastroAcid', 'destinyBond'].flatMap(
-        type => [`dungeon.log.status.${type}.applied`, `dungeon.log.status.${type}.expired`],
-    ),
-    'dungeon.log.status.paused.blocked',
-    'dungeon.log.status.healBlock.blocked',
-    'dungeon.log.status.destinyBond.shared',
-    'dungeon.log.combat.called-move',
-    'dungeon.log.combat.stats-reset',
-    'dungeon.log.combat.blown-away',
-    'dungeon.log.combat.stages-swapped',
-    'dungeon.log.combat.psyched-up',
-    'dungeon.log.combat.stages-inverted',
-    'dungeon.log.combat.defogged',
-    'dungeon.log.combat.pain-split',
-    'dungeon.log.combat.spite',
-    'dungeon.log.weather.fog-cleared',
-    'dungeon.log.weather.condition.began',
-    'dungeon.log.weather.condition.ended',
-    'dungeon.log.weather.condition.magic-room-blocked',
-    ...[
-        'mudSport', 'waterSport', 'gravity', 'magicRoom', 'wonderRoom',
-        'electricTerrain', 'grassyTerrain', 'mistyTerrain', 'psychicTerrain', 'ionDeluge',
-    ].map(type => `dungeon.log.weather.condition.name.${type}`),
-    'dungeon.log.move.tormented',
-    'dungeon.log.move.disabled',
-    'dungeon.log.move.heal-blocked',
-]);
+const AWAITING_TRANSLATION: ReadonlySet<string> = new Set<string>([]);
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.

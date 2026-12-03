@@ -2,7 +2,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
-import { STATUS_META } from '../turn-system/status-engine';
+import { STATUS_META, statusNameLine } from '../turn-system/status-engine';
 import { createRosterStats } from '../turn-system/entity-stats-factory';
 import {
     BRICK_TOUGH_MAX_HP,
@@ -143,8 +143,13 @@ export interface StatusModifierRow {
     source: ModifierSource;
     /** Stable within a report: `track` key, and what the specs assert on. */
     id: string;
-    /** What it is called (an item, a status, a weather, an ability, a skill). */
-    name: string;
+    /**
+     * What it is called (an item, a status, a weather, an ability, a skill).
+     * A registry name (item, ability, IQ skill) is a plain string, English by
+     * design for now; a status or a weather is its pack key, resolved by the
+     * panel in the player's language.
+     */
+    name: string | LogLine;
     /** What it contributes, with the number wherever there is one. */
     effect: LogLine;
     /** Turns left, when the modifier is on a clock. `-1` never appears here. */
@@ -314,7 +319,7 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
         rows.push(
             row(
                 `immune.${type}`,
-                logLine('story.status.item.immune', { status: STATUS_META[type]?.label ?? type }),
+                logLine('story.status.item.immune', { status: statusNameLine(type) }),
             ),
         );
     }
@@ -422,7 +427,7 @@ function statusRows(subject: StatusSubject): StatusModifierRow[] {
     return (subject.statuses ?? []).map(status => ({
         source: 'status' as const,
         id: `status.${status.type}`,
-        name: STATUS_META[status.type]?.label ?? status.type,
+        name: statusNameLine(status.type),
         effect: logLine(`story.status.state.${status.type}`, statusParams(status)),
         // -1 is "until cured / floor end" (EntityStatus.turnsLeft) — a clock
         // with no number on it, so the row shows no clock at all.
@@ -464,7 +469,7 @@ function weatherRows(
         {
             source: 'weather',
             id: `weather.${weather}`,
-            name: weather,
+            name: { key: `dungeon.hud.weather.${weather}` },
             effect: logLine(`story.status.weather.${weather}`, weatherParams(weather)),
         },
     ];
@@ -478,7 +483,7 @@ function weatherRows(
         rows.push({
             source: 'weather',
             id: `weather.${weather}.immune`,
-            name: weather,
+            name: { key: `dungeon.hud.weather.${weather}` },
             effect: logLine('story.status.weather.immune'),
         });
     }

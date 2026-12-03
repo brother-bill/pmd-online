@@ -42,12 +42,12 @@ describe('expedition settlement', () => {
         });
 
         it('falls back to prose when the run has no def', () => {
-            expect(initialExpeditionResults(undefined, false).dungeonName).toBe('the dungeon');
+            expect(initialExpeditionResults(undefined, false).dungeonName).toBe('story.results.unknown-dungeon');
         });
 
         it('hands out a fresh object every time — the branches mutate it', () => {
             const a = initialExpeditionResults(undefined, false);
-            a.missionsCompleted.push('x');
+            a.missionsCompleted.push({ key: 'story.results.mission.other', params: {} });
             a.lootBanked.push({ itemId: 'apple', qty: 1 });
             const b = initialExpeditionResults(undefined, false);
             expect(b.missionsCompleted).toEqual([]);

@@ -1,3 +1,4 @@
+import { rescueCodeClient } from '../lib/rescue-code/rescue-code-client';
 import { Injectable, inject } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -323,7 +324,7 @@ export class RescueCodeService {
             // has to stand on a floor that exists — same clamp the board's
             // own rescue jobs take.
             targetFloor: Math.min(Math.max(1, code.floor), 5),
-            client: speciesName ? `${speciesName}'s team` : 'A team far from home',
+            client: rescueCodeClient(speciesName),
             target: speciesName ?? 'Substitute',
             difficulty,
             reward: {

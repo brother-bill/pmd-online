@@ -79,6 +79,7 @@ export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
             // Pitfall Valley's band: the chase is the night after it.
             index: 16,
             displayName: 'The Back Lanes',
+            nameKey: 'story.runs.rascal-chase.name',
             tileset: 'BackLanes',
             floors: 3,
             boss: { species: RASCAL_CREW[0].species, dexNo: RASCAL_CREW[0].dexNo, count: RASCAL_CREW.length },
@@ -104,6 +105,7 @@ export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
             // Temporal Tower's band: the climb comes after the Hour Before.
             index: 26,
             displayName: 'Skyreach Steps, at Night',
+            nameKey: 'story.runs.skyreach-bell.name',
             tileset: 'SkyTower',
             floors: 1,
             boss: { species: CHIME_CREW[0].species, dexNo: CHIME_CREW[0].dexNo },

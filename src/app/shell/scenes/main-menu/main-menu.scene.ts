@@ -76,15 +76,15 @@ export class MainMenuScene extends BaseScene {
         const mainMenuOptions: MenuOption[] = [
             {
                 label: this.trans.instant('common_play'),
-                description: 'Start your adventure.',
+                description: this.trans.instant('title.menu.play_hint'),
                 action: () => {
                     this.playSfx('menuClick');
                     this.changeScene();
                 },
             },
             {
-                label: 'Player Wiki',
-                description: 'Read the game guide, battle rules, and credits (English).',
+                label: this.trans.instant('title.menu.wiki'),
+                description: this.trans.instant('title.menu.wiki_hint'),
                 action: () => {
                     window.location.assign('/wiki');
                 },
@@ -94,8 +94,7 @@ export class MainMenuScene extends BaseScene {
                 // Settings opens on the account (owner, 2026-11-28): the player
                 // card, signing in and out, and the linked accounts. The menu's
                 // own Account row went then, so three rows remain.
-                description:
-                    'Your account and sign-in, volume, interface size, motion, daylight, chat, your Twitch and Minecraft links, and the controls to view or remap.',
+                description: this.trans.instant('title.menu.settings_hint'),
                 action: () => {
                     this.playSfx('menuClick');
                     this.dialogService.open(AudioSettingsDialogComponent);

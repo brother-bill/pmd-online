@@ -144,7 +144,13 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         const view = render();
         view.key('Escape');
         const rows = labels(view);
-        expect(rows.slice(0, 5)).toEqual(['Moves', 'Items', 'Party', 'dungeon.hud.menu.coop', 'Options']);
+        expect(rows.slice(0, 5)).toEqual([
+            'dungeon.hud.menu.moves',
+            'dungeon.hud.menu.items',
+            'story.party.menu.title',
+            'dungeon.hud.menu.coop',
+            'dungeon.hud.menu.options',
+        ]);
         for (const gone of ['Wait', 'Throw', 'story.status.open', 'story.party.status.open', 'dungeon.hud.menu.unstuck']) {
             expect(rows.some(row => row.includes(gone))).toBe(false);
         }
@@ -154,14 +160,14 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
     it('still ends on Rest when a run can be parked', () => {
         const view = render({ canRest: true });
         view.key('Escape');
-        expect(labels(view)[5]).toContain('Rest');
+        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
     });
 
     it('greys Items out while the bag is empty (Throw lives in the item submenu now)', () => {
         const view = render();
         view.key('Escape');
         const items = view.rows()[1];
-        expect(items.textContent).toContain('Items');
+        expect(items.textContent).toContain('dungeon.hud.menu.items');
         expect(items.matches('[aria-disabled="true"], :disabled, .disabled')).toBe(true);
     });
 });

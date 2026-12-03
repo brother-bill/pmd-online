@@ -72,7 +72,7 @@ describe('DialogService.confirm — safe default and input grace', () => {
 
     /** Open the dungeon's revive prompt and let the focus trap run. */
     async function openRevivePrompt(): Promise<{ answer: Promise<boolean> }> {
-        const answer = service.confirm(allyRevivePrompt('Bulbasaur'));
+        const answer = service.confirm(allyRevivePrompt('Bulbasaur', enInstant));
         await settle();
         return { answer };
     }

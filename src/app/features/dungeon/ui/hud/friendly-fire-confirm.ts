@@ -12,13 +12,18 @@ export function confirmFriendlyFire(
     dialog: DialogService,
     moveName: string,
     alliesInBlast: number,
+    t: (key: string, params?: Record<string, unknown>) => string,
 ): Promise<boolean> {
-    const who = alliesInBlast === 1 ? 'a teammate' : `${alliesInBlast} teammates`;
+    // The move name is a registry name, a param (moves stay English).
+    const params = { move: moveName, count: alliesInBlast };
     return dialog.confirm({
-        title: 'Mind the blast!',
-        body: `${moveName} hits everything in range — ${who} would be caught in it. Use it anyway?`,
-        confirmLabel: 'Use it',
-        cancelLabel: 'Cancel',
+        title: t('dungeon.hud.friendlyFire.title'),
+        body: t(
+            alliesInBlast === 1 ? 'dungeon.hud.friendlyFire.body_one' : 'dungeon.hud.friendlyFire.body_many',
+            params,
+        ),
+        confirmLabel: t('dungeon.hud.friendlyFire.confirm'),
+        cancelLabel: t('story.controls.cancel'),
         defaultTo: 'cancel',
     });
 }

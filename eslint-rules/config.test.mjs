@@ -54,6 +54,20 @@ describe('eslint.config.mjs', () => {
         });
     }
 
+    // Player-facing templates take their words from the packs; developer-only
+    // screens, the English-only wiki and the pre-Angular index.html do not.
+    for (const [file, level] of [
+        ['src/app/features/town/ui/x.component.html', 'error'],
+        ['src/app/shared/components/dialog/x.component.ts/1_inline-template.component.html', 'error'],
+        ['src/app/features/dev-tools/ui/x.component.html', undefined],
+        ['src/app/features/wiki/x.component.html', undefined],
+        ['src/index.html', undefined],
+    ]) {
+        it(`no-hardcoded-text is ${level ?? 'off'} in ${file}`, async () => {
+            assert.equal(await severity(file, 'pmd/no-hardcoded-text'), level);
+        });
+    }
+
     it('reports misused promises in shared/lib', async () => {
         assert.equal(
             await severity('src/app/shared/lib/lint-probe.ts', '@typescript-eslint/no-misused-promises'),

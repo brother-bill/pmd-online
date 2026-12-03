@@ -11,9 +11,12 @@ import { migrateStoryRecord } from '../lib/story-record';
 /** A quest's dialogue line, as an i18n key under story.quest (never a sentence). */
 export type StoryQuestLineKey = `story.quest.${string}.${'intro' | 'outro'}.${number}`;
 
+/** A quest's title: an i18n key, `story.quest-title.<id>`, translated where it shows. */
+export type StoryQuestTitleKey = `story.quest-title.${string}`;
+
 export interface StoryQuestDef {
     id: string;
-    title: string;
+    titleKey: StoryQuestTitleKey;
     /** Prerequisites — all must hold before the quest appears. */
     requires: {
         dungeonCleared?: string;
@@ -34,6 +37,14 @@ export interface StoryQuestDef {
     setsFlags: string[];
 }
 
+/** A quest's title in the player's language, or undefined with no quest. */
+export function storyQuestTitle(
+    quest: StoryQuestDef | undefined,
+    translate: (key: string) => string,
+): string | undefined {
+    return quest ? translate(quest.titleKey) : undefined;
+}
+
 function quest(def: StoryQuestDef): StoryQuestDef {
     return def;
 }
@@ -42,7 +53,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 1: the Whismur siblings arc (Tiny Woods → Mt. Blaze) ───
     quest({
         id: 'whismur-lost-sibling',
-        title: 'A Cry from Tiny Woods',
+        titleKey: 'story.quest-title.whismur-lost-sibling',
         requires: {},
         intro: [
             'story.quest.whismur-lost-sibling.intro.1',
@@ -58,7 +69,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'whismur-frosty-echo',
-        title: 'Echoes in the Frost',
+        titleKey: 'story.quest-title.whismur-frosty-echo',
         requires: { quest: 'whismur-lost-sibling' },
         intro: [
             'story.quest.whismur-frosty-echo.intro.1',
@@ -76,7 +87,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 1: the rowdy rival gang (Mt. Thunder / Mt. Blaze) ───
     quest({
         id: 'poochyena-outlaw',
-        title: 'The Storm Ridge Bandit',
+        titleKey: 'story.quest-title.poochyena-outlaw',
         requires: {},
         intro: [
             'story.quest.poochyena-outlaw.intro.1',
@@ -92,7 +103,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'torchic-blaze-walk',
-        title: 'Fledgling of the Flame',
+        titleKey: 'story.quest-title.torchic-blaze-walk',
         requires: { rankTier: 2 },
         intro: [
             'story.quest.torchic-blaze-walk.intro.1',
@@ -110,7 +121,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 2: the lake guardians chain (Uxie → Mesprit → Azelf) ───
     quest({
         id: 'lake-guardians-1',
-        title: 'The Fog of Memory',
+        titleKey: 'story.quest-title.lake-guardians-1',
         requires: {},
         intro: [
             'story.quest.lake-guardians-1.intro.1',
@@ -126,7 +137,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'lake-guardians-2',
-        title: 'The Sands of Feeling',
+        titleKey: 'story.quest-title.lake-guardians-2',
         requires: { quest: 'lake-guardians-1' },
         intro: [
             'story.quest.lake-guardians-2.intro.1',
@@ -141,7 +152,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'lake-guardians-3',
-        title: 'The Will of the Crystal',
+        titleKey: 'story.quest-title.lake-guardians-3',
         requires: { quest: 'lake-guardians-2' },
         intro: [
             'story.quest.lake-guardians-3.intro.1',
@@ -159,7 +170,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 2 seed: the Cosmog line pays off at Solar Cave/Moonlit Courtyard ───
     quest({
         id: 'cosmog-first-light',
-        title: 'A Speck of Stardust',
+        titleKey: 'story.quest-title.cosmog-first-light',
         requires: { dungeonCleared: 'sky-tower', rankTier: 3 },
         intro: [
             'story.quest.cosmog-first-light.intro.1',
@@ -177,7 +188,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Late-band seeds: the Loyal Three ambush arc (Path dungeons) ───
     quest({
         id: 'loyal-three-rumor',
-        title: 'Whispers on the Paths',
+        titleKey: 'story.quest-title.loyal-three-rumor',
         requires: { rankTier: 5 },
         intro: [
             'story.quest.loyal-three-rumor.intro.1',
@@ -193,7 +204,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'loyal-three-hunt',
-        title: 'Unmasking the Bully',
+        titleKey: 'story.quest-title.loyal-three-hunt',
         requires: { quest: 'loyal-three-rumor' },
         intro: [
             'story.quest.loyal-three-hunt.intro.1',
@@ -211,7 +222,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 1: the roaming beasts arc (Raikou → Entei → Suicune) ───
     quest({
         id: 'beasts-thunder-relic',
-        title: 'What the Storm Left Behind',
+        titleKey: 'story.quest-title.beasts-thunder-relic',
         requires: {},
         intro: [
             'story.quest.beasts-thunder-relic.intro.1',
@@ -226,7 +237,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'beasts-crater-rescue',
-        title: 'Smoke over the Crater',
+        titleKey: 'story.quest-title.beasts-crater-rescue',
         requires: { quest: 'beasts-thunder-relic' },
         intro: [
             'story.quest.beasts-crater-rescue.intro.1',
@@ -242,7 +253,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'beasts-north-wind',
-        title: 'The Water That Purifies',
+        titleKey: 'story.quest-title.beasts-north-wind',
         requires: { quest: 'beasts-crater-rescue' },
         intro: [
             'story.quest.beasts-north-wind.intro.1',
@@ -260,7 +271,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 2: the Aegis Cave cipher (Regirock → Regice → Registeel) ───
     quest({
         id: 'regi-cipher-rock',
-        title: 'The Braille on the Wall',
+        titleKey: 'story.quest-title.regi-cipher-rock',
         requires: { rankTier: 2 },
         intro: [
             'story.quest.regi-cipher-rock.intro.1',
@@ -275,7 +286,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'regi-cipher-ice',
-        title: 'A Scholar on Thin Ice',
+        titleKey: 'story.quest-title.regi-cipher-ice',
         requires: { quest: 'regi-cipher-rock' },
         intro: [
             'story.quest.regi-cipher-ice.intro.1',
@@ -290,7 +301,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'regi-cipher-steel',
-        title: 'The Vault Robber',
+        titleKey: 'story.quest-title.regi-cipher-steel',
         requires: { quest: 'regi-cipher-ice' },
         intro: [
             'story.quest.regi-cipher-steel.intro.1',
@@ -306,7 +317,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'wish-maker-pilgrim',
-        title: 'A Thousand-Year Wish',
+        titleKey: 'story.quest-title.wish-maker-pilgrim',
         requires: { rankTier: 3 },
         intro: [
             'story.quest.wish-maker-pilgrim.intro.1',
@@ -324,7 +335,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 3: time, space, and nightmares (Silver) ───
     quest({
         id: 'temporal-echo',
-        title: 'The Second That Slipped',
+        titleKey: 'story.quest-title.temporal-echo',
         requires: { rankTier: 4 },
         intro: [
             'story.quest.temporal-echo.intro.1',
@@ -339,7 +350,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'nightmare-patient',
-        title: 'The One Who Won\'t Wake',
+        titleKey: 'story.quest-title.nightmare-patient',
         requires: { rankTier: 4 },
         intro: [
             'story.quest.nightmare-patient.intro.1',
@@ -355,7 +366,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'canyon-post',
-        title: 'The Undeliverable Letter',
+        titleKey: 'story.quest-title.canyon-post',
         requires: { rankTier: 4 },
         intro: [
             'story.quest.canyon-post.intro.1',
@@ -373,7 +384,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 4: the storm genies (Gold) ───
     quest({
         id: 'genie-stormfront',
-        title: 'Two Storms, One Sky',
+        titleKey: 'story.quest-title.genie-stormfront',
         requires: { rankTier: 5 },
         intro: [
             'story.quest.genie-stormfront.intro.1',
@@ -389,7 +400,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'genie-landsong',
-        title: 'The Fertile Furrow',
+        titleKey: 'story.quest-title.genie-landsong',
         requires: { quest: 'genie-stormfront' },
         intro: [
             'story.quest.genie-landsong.intro.1',
@@ -405,7 +416,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'tao-embers',
-        title: 'Truth in the Ashes',
+        titleKey: 'story.quest-title.tao-embers',
         requires: { rankTier: 5 },
         intro: [
             'story.quest.tao-embers.intro.1',
@@ -423,7 +434,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 5+ seeds: island guardians and the moon (Ultra) ───
     quest({
         id: 'tapu-offering',
-        title: 'The Guardian\'s Due',
+        titleKey: 'story.quest-title.tapu-offering',
         requires: { rankTier: 6 },
         intro: [
             'story.quest.tapu-offering.intro.1',
@@ -439,7 +450,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'moonlight-vigil',
-        title: 'Vigil in the Courtyard',
+        titleKey: 'story.quest-title.moonlight-vigil',
         requires: { rankTier: 6 },
         intro: [
             'story.quest.moonlight-vigil.intro.1',
@@ -455,7 +466,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
     quest({
         id: 'ruin-treasures-warning',
-        title: 'Four Sins, One Ledger',
+        titleKey: 'story.quest-title.ruin-treasures-warning',
         requires: { rankTier: 7 },
         intro: [
             'story.quest.ruin-treasures-warning.intro.1',

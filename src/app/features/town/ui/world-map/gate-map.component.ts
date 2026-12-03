@@ -19,7 +19,7 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { ProgressionService } from '../../../story/services/progression.service';
 import { WorldMapArtService, type WorldMapArtUrls } from '../../services/world-map-art.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { PIT_NAME } from '../../../../shared/config/pit-config';
+import { pitName } from '../../../../shared/config/pit-config';
 import { dungeonIdsInRegion, getRegion } from '../../../../shared/config/regions/regions.config';
 import type { WorldMapNodeDef, WorldMapNodeState } from '../../../../shared/config/town/world-map.config';
 import {
@@ -734,7 +734,7 @@ export class GateMapComponent {
                     id: def.id,
                     def,
                     short: this.t(def.kind === 'pit' ? 'world_map.short.pit' : 'world_map.short.raid'),
-                    name: def.kind === 'pit' ? PIT_NAME : this.raidName(),
+                    name: def.kind === 'pit' ? pitName(key => this.t(key)) : this.raidName(),
                     state: 'open',
                     current: false,
                     status: '',

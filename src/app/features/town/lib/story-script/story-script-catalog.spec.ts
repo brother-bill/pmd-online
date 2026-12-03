@@ -197,7 +197,7 @@ describe('story script catalog', () => {
     });
 
     it('describes flags by the quest that sets them', () => {
-        expect(describeKeeperCondition({ flag: 'beasts_arc_started' })).toContain('What the Storm Left Behind');
+        expect(describeKeeperCondition({ flag: 'beasts_arc_started' })).toContain('story.quest-title.beasts-thunder-relic');
         expect(describeKeeperCondition({ cleared: 'lightning-field' })).toBe('if you have already cleared Lightning Field');
         expect(describeKeeperCondition({ not: { cleared: 'lightning-field' } })).toBe('unless you have already cleared Lightning Field');
         expect(describeKeeperCondition({ not: { all: [{ cleared: 'lightning-field' }, { beat: 'act2.clash' }] } })).toBe(

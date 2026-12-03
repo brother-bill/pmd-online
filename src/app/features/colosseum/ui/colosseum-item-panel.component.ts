@@ -94,7 +94,7 @@ import { colosseumT } from './colosseum-hud.model';
                                     }
                                 </span>
                                 <span class="hpbar" [class.foe]="foe(prompt.item)" aria-hidden="true"><span class="fill" [style.width.%]="share(tg)"></span></span>
-                                <span class="sub">{{ tg.hp }}/{{ tg.maxHp }} HP</span>
+                                <span class="sub">{{ t('common_units.hp', { hp: tg.hp, max: tg.maxHp }) }}</span>
                             </button>
                         }
                     </div>
