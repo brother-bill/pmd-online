@@ -1,5 +1,6 @@
 import { getPMDSpriteInfo, portraitVariantsFor } from '../pokemon-data';
 import type { ArrivedFormName } from '../pokemon-data';
+import { loadPmdDex } from '../pokemon-data/pmd-generations';
 import type { PortraitLoaderService } from './portrait-loader.service';
 import { pickStaticPortrait } from './portrait-pick';
 
@@ -87,6 +88,15 @@ export async function loadSpeciesArt(
     species: string,
     options: SpeciesPortraitOptions = {},
 ): Promise<SpeciesArt> {
+    // The species lookups read the Pokémon dex, a chunk of its own (PMD-04).
+    // This helper also runs in front of the front door (the title screen's
+    // sign-in dialog shows the account's avatar), so it waits for the dex
+    // instead of reading it early; a failed fetch is a "?" like any other.
+    try {
+        await loadPmdDex();
+    } catch {
+        return { url: null, status: null };
+    }
     const url = await portraitUrl(portraits, species, options);
     return { url, status: speciesArtStatus(getPMDSpriteInfo(species).hasSprite, url !== null) };
 }
