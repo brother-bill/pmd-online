@@ -42,8 +42,11 @@ type PmdDex = typeof Dex;
 
 /** Node's `require`, through `process.getBuiltinModule`: undefined in a browser. */
 function requireDexInNode(): PmdDex | undefined {
-    const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown; cwd?: () => string } })
-        .process;
+    const proc = (
+        globalThis as {
+            process?: { getBuiltinModule?: (id: string) => unknown; cwd?: () => string; argv?: readonly string[] };
+        }
+    ).process;
     const getBuiltin = proc?.getBuiltinModule;
     if (typeof getBuiltin !== 'function') return undefined;
     // The app is typed without Node's declarations: the one member used here.
@@ -51,9 +54,12 @@ function requireDexInNode(): PmdDex | undefined {
         | { createRequire(base: string): (id: string) => unknown }
         | undefined;
     if (!nodeModule) return undefined;
-    // From this file first; a bundled spec chunk may sit where node_modules
-    // is out of reach, so the working directory (the app root) after it.
-    const bases = [import.meta.url, proc?.cwd ? `${proc.cwd()}/` : undefined];
+    // Resolved from the working directory (the app root, or e2e/ under it),
+    // then from the script Node was started with. Never from this file's own
+    // module URL: Playwright compiles the modules a spec imports to CommonJS,
+    // and reading the module's meta URL makes Node load the file as an ES
+    // module there, where `exports` is not defined, so no spec loads.
+    const bases = [proc?.cwd ? `${proc.cwd()}/` : undefined, proc?.argv?.[1]];
     for (const base of bases) {
         if (!base) continue;
         try {
