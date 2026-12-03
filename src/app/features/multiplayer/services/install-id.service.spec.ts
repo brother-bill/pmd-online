@@ -2,7 +2,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerEachPmdApi } from '../../../../testing/multiplayer-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -200,5 +200,26 @@ describe('InstallIdService (#3524)', () => {
         service.start();
         await settle();
         expect(installRow(db)?.['sentAt']).toEqual(expect.any(String));
+    });
+
+    it('a find that misses the live row: the CONFLICT\'s stored row is the id, not a second mint (PMD-ONLINE-4J)', async () => {
+        const stored = { id: 'main', installId: 'install-c', createdAt: '2026-11-01T00:00:00.000Z', sentAt: '2026-11-01T00:00:01.000Z' };
+        const db = fakeDatabaseService({ install: [stored] });
+        const install = db.collections.pmdInstall;
+        // A stale collection cache: every find misses, so the insert takes
+        // RxDB's CONFLICT, shaped as RxDB raises it (the real one is pinned
+        // in stored-doc-on-conflict.spec.ts), and the re-read misses again.
+        vi.spyOn(install, 'findOne').mockReturnValue({ exec: async () => null } as unknown as ReturnType<typeof install.findOne>);
+        vi.spyOn(install, 'insert').mockRejectedValue(Object.assign(new Error('RxError (CONFLICT)'), {
+            code: 'CONFLICT',
+            parameters: { writeError: { status: 409, documentInDb: { ...stored, _rev: '1-a', _deleted: false, _meta: { lwt: 1 }, _attachments: {} } } },
+        }));
+        const { service, calls } = boot({ db });
+
+        expect(await service.ensure()).toBe('install-c');
+        expect(service.installId()).toBe('install-c');
+        expect(install.rows).toEqual([stored]);
+        expect(calls).toEqual([]);
+        vi.restoreAllMocks();
     });
 });

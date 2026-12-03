@@ -10,6 +10,7 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import type { PmdInstall } from '../../../core/services/database/database.service';
+import { storedDocOnConflict } from '../../../core/services/database/stored-doc-on-conflict';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 
@@ -98,9 +99,13 @@ export class InstallIdService {
             try {
                 await collections.pmdInstall.insert(fresh);
                 row = fresh;
-            } catch {
-                // Another tab of the same browser minted it first: theirs is ours.
-                row = (await collections.pmdInstall.findOne(INSTALL_ROW).exec())?.toJSON() as PmdInstall | undefined;
+            } catch (error) {
+                // Another tab of the same browser minted it first: theirs is
+                // ours. The CONFLICT names the stored row, which a re-read
+                // through a stale collection cache would miss again
+                // (`storedDocOnConflict`, PMD-ONLINE-4J).
+                row = storedDocOnConflict<PmdInstall>(error, INSTALL_ROW)
+                    ?? (await collections.pmdInstall.findOne(INSTALL_ROW).exec())?.toJSON() as PmdInstall | undefined;
             }
         }
         if (!row) return null;

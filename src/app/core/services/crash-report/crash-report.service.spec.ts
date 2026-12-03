@@ -6,7 +6,7 @@ import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type Sent
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
-import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService } from '../database/save-database-closed';
 import { SaveDatabaseDeletedService } from '../database/save-database-deleted';
 import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { AppUpdateService } from '../app-update/app-update.service';
@@ -150,7 +150,7 @@ describe('CrashReportService (pmd-online)', () => {
         reports.connectivityBreadcrumb({ event: 'attempt-end', attempt: 1.5 });
         expect(load).not.toHaveBeenCalled();
 
-        reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+        reports.captureDegradation('party/connectivity', 'Party connection failed: join-error');
         const sentry = fakeSdk();
         const events: string[] = [];
         sentry.addBreadcrumb.mockImplementation((crumb: unknown) => {
@@ -197,7 +197,7 @@ describe('CrashReportService (pmd-online)', () => {
         reports.connectivityBreadcrumb({ event: 'link-drop', attempt: 3, facts: { cause: 'graceful', recovered: 'no', peers: '1' } });
         // A breadcrumb rides on the next report; it never opens one.
         expect(sentry.captureMessage).not.toHaveBeenCalled();
-        reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+        reports.captureDegradation('party/connectivity', 'Party connection failed: join-error');
         await flush();
         expect(sentry.addBreadcrumb.mock.calls.map(([crumb]) => crumb)).toEqual([
             { category: 'connectivity', message: 'paired', timestamp: expect.any(Number),
@@ -216,7 +216,7 @@ describe('CrashReportService (pmd-online)', () => {
             attempt: 2,
             facts: { cause: 'hash-mismatch', round: '44', host_round: '51', peer: 'aliceAAAAAAAAAAAAAAA' },
         });
-        reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+        reports.captureDegradation('party/connectivity', 'Party connection failed: join-error');
         await flush();
         expect(sentry.addBreadcrumb.mock.calls.map(([crumb]) => crumb)).toEqual([
             { category: 'connectivity', message: 'floor-desync', timestamp: expect.any(Number),
@@ -491,7 +491,141 @@ describe('CrashReportService (pmd-online)', () => {
                     count: 2,
                     reasons: { 'injected-global': 1, 'no-own-frame': 1 },
                     sample: "ReferenceError: Can't find variable: __firefox__",
+                    network: {},
                 },
+                fingerprint: [FOREIGN_SUMMARY_WHERE],
+            });
+        });
+    });
+
+    describe('the degradation budget (owner 2026-12-03: Sentry at 4,013 of 5,000)', () => {
+        const NO_PEER = 'Party connection failed: no-peer';
+        const PAIRING = 'Party connection failed: pairing';
+
+        function quiet(): void {
+            vi.spyOn(console, 'info').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        }
+
+        it('an info-level degradation is never an event, only a breadcrumb on the next real report', async () => {
+            quiet();
+            configure();
+            const sentry = fakeSdk();
+            const reports = withLoader(() => Promise.resolve(sentry));
+            const message = vi.spyOn(reports, 'captureMessage');
+            reports.captureDegradation('tutorial-skip/recovery', 'Tutorial skip recovery salvaged', { stop: 'salvaged' }, 'info');
+            expect(message).not.toHaveBeenCalled();
+
+            reports.captureException(new Error('real'), { tags: { where: 'test' } });
+            await flush();
+            expect(sentry.addBreadcrumb.mock.calls.map(([crumb]) => crumb)).toEqual([
+                { category: 'degradation', message: 'Tutorial skip recovery salvaged', timestamp: expect.any(Number),
+                    data: { where: 'tutorial-skip/recovery', level: 'info' } },
+            ]);
+            expect(sentry.captureException).toHaveBeenCalledOnce();
+        });
+
+        it('the save reopening is info and still sent, as today (PMD-ONLINE-G)', () => {
+            quiet();
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            reports.reportSaveReopened({});
+            expect(message).toHaveBeenCalledOnce();
+            expect(message.mock.calls[0][0]).toBe(SAVE_REOPENED_REPORT.message);
+            expect(message.mock.calls[0][1].level).toBe('info');
+        });
+
+        it('on a sampled day, an expected-network kind sends one event per kind per session, tagged to scale back up', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0);
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const breadcrumb = vi.spyOn(reports, 'addBreadcrumb');
+
+            reports.captureDegradation('party/connectivity', NO_PEER, { attempt: '1' });
+            reports.captureDegradation('party/connectivity', NO_PEER, { attempt: '2' });
+            reports.captureDegradation('sprite-fallback', 'sprite fallback: manifest-missing (0025 Normal)');
+            // The same kind with another species: still the one kind.
+            reports.captureDegradation('sprite-fallback', 'sprite fallback: manifest-missing (0133 Shiny)');
+            reports.captureDegradation('party/connectivity', PAIRING);
+
+            expect(message.mock.calls.map(([text]) => text)).toEqual([
+                NO_PEER,
+                'sprite fallback: manifest-missing (0025 Normal)',
+                PAIRING,
+            ]);
+            expect(message.mock.calls[0][1]).toEqual({
+                tags: {
+                    attempt: '1',
+                    where: 'party/connectivity',
+                    budget_kind: 'party-failed:no-peer',
+                    sample_rate: String(BALANCE.crashReportExpectedNetworkSampleRate),
+                },
+                fingerprint: ['party/connectivity', NO_PEER],
+                level: 'warning',
+            });
+            // What was held back is a breadcrumb, never lost.
+            expect(breadcrumb.mock.calls.map(([crumb]) => crumb.data)).toEqual([
+                { where: 'party/connectivity', level: 'warning', kind: 'party-failed:no-peer' },
+                { where: 'sprite-fallback', level: 'warning', kind: 'sprite-fallback:manifest-missing' },
+            ]);
+        });
+
+        it('on a day this device is not sampled for, no expected-network kind is sent at all', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(BALANCE.crashReportExpectedNetworkSampleRate);
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            reports.captureDegradation('party/connectivity', NO_PEER);
+            reports.captureDegradation('party/connectivity', 'Party link dropped: ice-disconnected');
+            reports.captureDegradation('sprite-fallback', 'sprite fallback: no-manager (0001 Normal)');
+            expect(reports.admitDegradation('party/link-health', 'Party link degraded: ping')).toBeNull();
+            expect(message).not.toHaveBeenCalled();
+            // An unlisted warning still goes, untagged.
+            reports.captureDegradation('district/painting-missing', 'Map painting did not load (x.png)');
+            expect(message).toHaveBeenCalledOnce();
+            expect(message.mock.calls[0][1].tags).toEqual({ where: 'district/painting-missing' });
+        });
+
+        it('real errors, unlisted warnings and the closed save send as today, on any day', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0.99);
+            const reports = withLoader(deferredLoader().load);
+            const exception = vi.spyOn(reports, 'captureException');
+            const message = vi.spyOn(reports, 'captureMessage');
+            reports.captureUnhandled(new Error('boom'));
+            reports.reportRejection('sync/push')(new Error('push failed'));
+            reports.captureMessage('explicit error', { tags: { where: 'x' }, level: 'error' });
+            reports.captureDegradation('party/connectivity', 'Party connection failed: password');
+            reports.reportSaveClosed('close');
+            expect(exception).toHaveBeenCalledTimes(2);
+            expect(message.mock.calls.map(([text]) => text)).toEqual([
+                'explicit error',
+                'Party connection failed: password',
+                SAVE_CLOSED_REPORT.message,
+            ]);
+        });
+
+        it("counts every expected-network degradation into the next day's summary, sent or not", () => {
+            quiet();
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 2, 12));
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            reports.captureDegradation('party/connectivity', NO_PEER);
+            reports.captureDegradation('party/connectivity', NO_PEER);
+            reports.captureDegradation('sprite-fallback', 'sprite fallback: manifest-missing (0025 Normal)');
+            expect(message).not.toHaveBeenCalled();
+
+            now.mockReturnValue(Date.UTC(2026, 11, 3, 8));
+            random.mockReturnValue(0);
+            reports.captureDegradation('party/connectivity', PAIRING);
+            expect(message.mock.calls.map(([text]) => text)).toEqual(['counted 3 expected-network degradations', PAIRING]);
+            expect(message.mock.calls[0][1]).toEqual({
+                level: 'info',
+                tags: { where: FOREIGN_SUMMARY_WHERE, day: '2026-12-02', sample_rate: String(BALANCE.crashReportForeignSummarySampleRate) },
+                extra: { count: 0, reasons: {}, sample: '', network: { 'party-failed:no-peer': 2, 'sprite-fallback:manifest-missing': 1 } },
                 fingerprint: [FOREIGN_SUMMARY_WHERE],
             });
         });
