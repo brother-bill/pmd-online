@@ -5153,6 +5153,10 @@
             "femaleAria": "hembra",
             "moves": "Movimientos: {{moves}}",
             "holding": "Lleva: {{item}}",
+            "money": {
+                "amount": "{{amount}} Poké",
+                "added": "Se han añadido {{amount}} Poké a tu dinero."
+            },
             "note": "Venía con una nota: «{{message}}»",
             "declinedChip": "Rechazado",
             "accept": "Aceptar",
@@ -5201,7 +5205,9 @@
                 "replyNotRequested": "Este regalo no pedía respuesta.",
                 "alreadyReplied": "Ya respondiste a este regalo. ¡Gracias!",
                 "replyRateLimited": "Son muchas respuestas en poco tiempo. Espera un poco y vuelve a intentarlo.",
-                "replyInvalid": "Escribe una respuesta de hasta {{max}} caracteres, solo texto y sin etiquetas HTML."
+                "replyInvalid": "Escribe una respuesta de hasta {{max}} caracteres, solo texto y sin etiquetas HTML.",
+                "updateRequired": "Actualiza el juego para aceptar este regalo. Seguirá en el buzón.",
+                "acceptedElsewhere": "Este regalo ya se aceptó en otra partida o en otro dispositivo, y sus Poké fueron allí."
             }
         },
         "storage": {

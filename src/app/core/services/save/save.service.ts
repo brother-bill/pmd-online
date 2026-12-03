@@ -19,6 +19,7 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
+import { giftMoneyFlag } from '../grant/gift-rules';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
@@ -3437,6 +3438,32 @@ export class SaveService {
             await this.mutateProfile(current => ({ patch: { money: current.money + Math.max(0, amount) }, result: null }));
             return 'credited';
         });
+    }
+
+    /**
+     * Credit an accepted money gift into carried Poké, once per save (doc 81
+     * §4). The amount and the receipt (`giftMoneyFlag`) land in ONE profile
+     * commit, so a replay finds the receipt and adds nothing: the
+     * `claimStoryReward` pattern. Under the save-ownership barrier, with the
+     * accept's own `isActive`: a sign-out, an account switch or a restore
+     * while the accept was out writes nothing.
+     *
+     * `'credited'` added the money now; `'already'` found this save credited
+     * on an earlier pass; null means the save or account changed and nothing
+     * was written, so the caller keeps its ledger entry for a later load.
+     */
+    async creditGiftMoney(giftId: string, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
+        const owner = this.captureReturnOwnership(isActive);
+        const flag = giftMoneyFlag(giftId);
+        return this.db.withSaveMutation(owner.generation, owner.active, async owned =>
+            this.mutateProfile(current => {
+                if (!owned()) return { patch: {}, result: null };
+                if (current.storyFlags[flag] === true) return { patch: {}, result: 'already' as const };
+                return {
+                    patch: { money: current.money + Math.max(0, amount), storyFlags: { ...current.storyFlags, [flag]: true } },
+                    result: 'credited' as const,
+                };
+            }));
     }
 
     // ─── Trade Post withdrawal (doc 24 §5) ───
