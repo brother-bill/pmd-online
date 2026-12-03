@@ -40,8 +40,34 @@ function pmdExists(d: Data): boolean {
 
 type PmdDex = typeof Dex;
 
+/**
+ * The CommonJS `require` this module was evaluated with, where there is one:
+ * Playwright's spec transpile, `tsc --module commonjs` scripts, and the
+ * pmd-contracts catalogue generators, whose sandbox hands every module a
+ * `require` that supplies exactly the pinned `@pkmn/dex` (the working directory
+ * there is the library's, which has no `@pkmn/dex` of its own). The app is
+ * typed without Node, so the one shape used is declared here.
+ */
+declare const require: ((id: string) => unknown) | undefined;
+
+/** The dex through the module's own `require`, else undefined (a browser bundle). */
+function requireDexFromModule(): PmdDex | undefined {
+    // Built at run time so the browser bundler never resolves (and bundles)
+    // it: in the app the dex arrives only through `loadPmdDex()`'s import().
+    const id = ['@pkmn', 'dex'].join('/');
+    try {
+        if (typeof require !== 'function') return undefined;
+        return (require(id) as { Dex?: PmdDex } | undefined)?.Dex;
+    } catch {
+        // A bundler's require shim refuses dynamic ids: not Node, no dex here.
+        return undefined;
+    }
+}
+
 /** Node's `require`, through `process.getBuiltinModule`: undefined in a browser. */
 function requireDexInNode(): PmdDex | undefined {
+    const fromModule = requireDexFromModule();
+    if (fromModule) return fromModule;
     const proc = (
         globalThis as {
             process?: { getBuiltinModule?: (id: string) => unknown; cwd?: () => string; argv?: readonly string[] };
