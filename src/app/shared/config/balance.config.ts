@@ -1707,6 +1707,22 @@ export const BALANCE = {
     },
 
     /**
+     * The planned restart notice (`ServerNoticeService`): what the presence
+     * heartbeat's `X-PMD-Notice` announces, on screen as "Server restart in
+     * about 5 minutes" and then "Server restarting now".
+     */
+    serverNotice: {
+        /**
+         * How long past its expected end (`startsAt + seconds`) a notice the
+         * tab still holds stays up, for a restart that overruns: api-time
+         * keeps the stored notice two minutes past the end as well.
+         */
+        graceMs: 120_000,
+        /** How often the minutes are re-read, and the end checked, while a notice is held. */
+        tickMs: 15_000,
+    },
+
+    /**
      * The device report (`X-PMD-Device`, `DeviceReportService`): what a
      * signed-in player plays on, riding on a signed-in `/pmd` request the
      * game already makes. api-time's README asks for one at session start

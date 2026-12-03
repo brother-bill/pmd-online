@@ -76,13 +76,13 @@ describe('AppComponent', () => {
         expect(start).toHaveBeenCalledTimes(1);
     });
 
-    it('mounts the connection banner, the boot notice and the update prompt, and starts the boot watch', () => {
+    it('mounts the connection banner, the server notice, the boot notice and the update prompt, and starts the boot watch', () => {
         const handOver = vi.fn();
         (window as { __pmdBoot?: { handOver(): void } }).__pmdBoot = { handOver };
         const fixture = TestBed.createComponent(AppComponent);
         fixture.detectChanges();
         const root = fixture.nativeElement as HTMLElement;
-        for (const tag of ['app-connection-banner', 'app-boot-notice', 'app-update-prompt']) {
+        for (const tag of ['app-connection-banner', 'app-server-notice-banner', 'app-boot-notice', 'app-update-prompt']) {
             expect(root.querySelector(tag), tag).not.toBeNull();
         }
         // index.html's inline notice steps down for the app's own.

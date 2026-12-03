@@ -76,6 +76,28 @@
             "ok": "Aceptar"
         }
     },
+    "server_notice": {
+        "soon": {
+            "restart": {
+                "one": "El servidor se reiniciará en aproximadamente 1 minuto. Tu partida se vuelve a sincronizar justo después.",
+                "other": "El servidor se reiniciará en unos {{minutes}} minutos. Tu partida se vuelve a sincronizar justo después."
+            },
+            "update": {
+                "one": "El servidor se actualizará en aproximadamente 1 minuto. Tu partida se vuelve a sincronizar justo después.",
+                "other": "El servidor se actualizará en unos {{minutes}} minutos. Tu partida se vuelve a sincronizar justo después."
+            },
+            "maintenance": {
+                "one": "Mantenimiento del servidor en aproximadamente 1 minuto. Tu partida se vuelve a sincronizar justo después.",
+                "other": "Mantenimiento del servidor en unos {{minutes}} minutos. Tu partida se vuelve a sincronizar justo después."
+            }
+        },
+        "now": {
+            "restart": "El servidor se está reiniciando. Tu partida se vuelve a sincronizar justo después.",
+            "update": "El servidor se está actualizando. Tu partida se vuelve a sincronizar justo después.",
+            "maintenance": "El servidor está en mantenimiento. Tu partida se vuelve a sincronizar justo después."
+        },
+        "dismiss": "Ocultar este aviso"
+    },
     "boot_notice": {
         "slow": "Sigue cargando: tu conexión con nuestros servidores va lenta",
         "progress": "{{step}} {{percent}} %",
