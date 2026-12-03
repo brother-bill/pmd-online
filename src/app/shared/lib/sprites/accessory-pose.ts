@@ -1,6 +1,7 @@
 import type { Direction8 } from '../../types/grid';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import { lensCut } from './eyewear-lenses';
+import { usesBodyFit } from './fitted-facings';
 import type { LensCut, LensView } from './eyewear-lenses';
 
 export interface SnapPoint { x: number; y: number }
@@ -185,9 +186,15 @@ export function seatedOffset(
     return { x: offset.x - base.x + seat.x, y: offset.y - base.y + seat.y };
 }
 
-/** The body's measured seat for a piece's slot in one facing, or null (the default seat applies). */
+/**
+ * The body's measured seat for a piece's slot in one facing, or null (the
+ * default seat applies). Always null on a diagonal (`usesBodyFit`: off by the
+ * owner's review of 2026-12-03, the diagonals draw as before the audit).
+ */
 export function measuredSeat(definition: AccessoryDefinition, directionIndex: number, fit: CosmeticBodyFit | undefined): SnapPoint | null {
     if (definition.anchor !== SLOT_ANCHOR[definition.slot]) return null;
+    const direction: Direction8 | undefined = PMD_DIRECTIONS[directionIndex];
+    if (!direction || !usesBodyFit(direction)) return null;
     return fit?.[definition.slot]?.[directionIndex] ?? null;
 }
 

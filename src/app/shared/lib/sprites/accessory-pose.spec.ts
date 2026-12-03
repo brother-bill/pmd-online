@@ -24,10 +24,13 @@ describe('accessory poses from PMD offset data', () => {
                 const frame = accessoryFrame(`Walk-Anim_00${row.direction}_00${index}.png`)!;
                 expect(frame.direction).toBe(PMD_DIRECTIONS[row.direction]);
                 const pose = resolveAccessoryPose(hat, frame, walkOffsets)!;
-                // Back off the snout in profile, as the café's seats; over the head in every facing.
-                expect(pose.x).toBe(offsets.black[0].x + DEFAULT_SLOT_SEATS.hat[frame.direction].x);
+                // Back off the snout in profile (the café's seats), over the head
+                // straight away. The diagonals are the pre-audit ones (owner
+                // review 2026-12-03): on the dot's column, behind the head turned away.
+                const diagonal = frame.direction.includes('-');
+                expect(pose.x).toBe(offsets.black[0].x + (diagonal ? 0 : DEFAULT_SLOT_SEATS.hat[frame.direction].x));
                 expect(pose.y).toBe(offsets.black[0].y - 5);
-                expect(pose.layer).toBe('front');
+                expect(pose.layer).toBe([3, 5].includes(row.direction) ? 'behind' : 'front');
             });
         }
     });

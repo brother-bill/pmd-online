@@ -26,35 +26,42 @@ const TWO_LENS = ACCESSORIES.filter(d => d.slot === 'face' && d.directions?.righ
 
 describe('eyewear lens cuts (owner 2026-12-02: one eye shows in profile)', () => {
     describe('which cut each facing draws', () => {
-        // The sunglasses' facings, as `GLASSES_DIRECTIONS` sets them.
-        const expected: Readonly<Record<Direction8, LensCut | undefined>> = {
+        // The sunglasses' facings, as `GLASSES_DIRECTIONS` sets them. The
+        // diagonals draw the pair as authored, as before the placement audit
+        // (owner review 2026-12-03, `fitted-facings.ts`), and turned away
+        // they are hidden (null).
+        const expected: Readonly<Record<Direction8, LensCut | undefined | null>> = {
             down: undefined,
-            'down-right': { view: 'quarter', near: 'left' },
+            'down-right': undefined,
             right: { view: 'profile', near: 'left' },
-            'up-right': { view: 'quarter', near: 'right', away: true },
+            'up-right': null,
             up: undefined,
-            'up-left': { view: 'quarter', near: 'left', away: true },
+            'up-left': null,
             left: { view: 'profile', near: 'right' },
-            'down-left': { view: 'quarter', near: 'right' },
+            'down-left': undefined,
         };
 
         it.each(PMD_DIRECTIONS)('%s', facing => {
             const pose = poseIn(sunglasses, facing);
+            if (expected[facing] === null) {
+                expect(pose).toBeNull();
+                return;
+            }
             expect(pose).not.toBeNull();
             expect(pose!.lenses).toEqual(expected[facing]);
         });
 
-        it('is the drawing as authored straight on and away, and without `lenses`', () => {
+        it('is the drawing as authored straight on and away, on a diagonal, and without `lenses`', () => {
             expect(lensCut('profile', 'down')).toBeUndefined();
             expect(lensCut('quarter', 'up')).toBeUndefined();
             expect(lensCut(undefined, 'right')).toBeUndefined();
+            for (const facing of ['down-right', 'up-right', 'up-left', 'down-left'] as const) {
+                expect(lensCut('quarter', facing)).toBeUndefined();
+            }
         });
 
         it('mirrors: a left facing\'s near lens is the right facing\'s far one', () => {
-            for (const [a, b] of [['down-right', 'down-left'], ['right', 'left'], ['up-right', 'up-left']] as const) {
-                const view = a === 'right' ? 'profile' : 'quarter';
-                expect(lensCut(view, a)!.near).not.toBe(lensCut(view, b)!.near);
-            }
+            expect(lensCut('profile', 'right')!.near).not.toBe(lensCut('profile', 'left')!.near);
         });
 
         it('keeps a single-lens piece whole: the monocle and the eyepatch are already one eye', () => {
@@ -175,14 +182,13 @@ describe('eyewear lens cuts (owner 2026-12-02: one eye shows in profile)', () =>
                 }
             });
 
-            it('draws one lens in profile and a foreshortened pair on every diagonal', () => {
+            it('draws one lens in profile and the pair as authored in every other facing, the diagonals included', () => {
                 for (const facing of PMD_DIRECTIONS) {
                     const pose = poseIn(piece, facing);
                     if (!pose) continue;
                     const art = accessoryArt(piece, pose.lenses);
                     if (facing === 'left' || facing === 'right') expect(art.far).toBeNull();
-                    else if (facing === 'down' || facing === 'up') expect(art.far!.width).toBe(art.near!.width);
-                    else expect(art.far!.width).toBeLessThan(art.near!.width);
+                    else expect(art.pixels).toBe(piece.pixels);
                 }
             });
         });
