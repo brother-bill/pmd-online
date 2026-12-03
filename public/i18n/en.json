@@ -36,6 +36,7 @@
         "identityInUse": "This sign-in identity already belongs to another account. Use that account or a different sign-in provider.",
         "notConfigured": "This sign-in provider is not configured yet. Use Google instead.",
         "providerUnavailable": "Sign-in could not be completed. Please try again.",
+        "twitchNotConfigured": "Twitch sign-in is not available right now. Use Google, or play as a guest and sign in later.",
         "signedOut": "Signed out. Your save stays on this device.",
         "checkingSaves": "Checking cloud saves…",
         "saveBackedUp": "Save backed up to the cloud.",

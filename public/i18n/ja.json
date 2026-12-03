@@ -36,6 +36,7 @@
         "identityInUse": "このログイン情報は別のアカウントに属しています。そのアカウントか別のプロバイダーを使ってください。",
         "notConfigured": "このログインプロバイダーはまだ設定されていません。Googleを使ってください。",
         "providerUnavailable": "ログインを完了できませんでした。もう一度お試しください。",
+        "twitchNotConfigured": "現在、Twitchでログインできません。Googleを使うか、ゲストとして遊んで後でログインしてください。",
         "signedOut": "ログアウトしました。セーブデータはこの端末に残ります。",
         "checkingSaves": "クラウドセーブを確認中…",
         "saveBackedUp": "クラウドにバックアップしました。",

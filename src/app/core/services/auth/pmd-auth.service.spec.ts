@@ -9,7 +9,7 @@ import { AUTH_BROWSER_REDIRECT, authInterceptor } from '@singularity/ngx-auth';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from './pmd-auth.service';
 import { providePmdAuth } from './pmd-auth.providers';
-import { GOOGLE_REDIRECT_PENDING_KEY } from './browser-auth-callback';
+import { GOOGLE_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY } from './browser-auth-callback';
 
 /**
  * pmd-online's account session is ngx-auth's cookie session (owner,
@@ -579,7 +579,10 @@ describe('PmdAuthService — browser-redirect flows through the cookie session',
         expect(url.searchParams.get('origin')).toBe(window.location.origin);
         expect(url.searchParams.has('responseMode')).toBe(false);
         expect(url.searchParams.has('codeChallenge')).toBe(false);
-        expect(sessionStorage.length).toBe(0);
+        // No verifier; only the mark that says a result coming back is Twitch's.
+        expect(sessionStorage.length).toBe(1);
+        expect(sessionStorage.getItem(TWITCH_REDIRECT_PENDING_KEY)).toBe('1');
+        sessionStorage.removeItem(TWITCH_REDIRECT_PENDING_KEY);
     });
 
     it('linking Google is the cookie link flow, signed in only', async () => {

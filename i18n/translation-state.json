@@ -51,6 +51,7 @@
         "authSignIn.syncOffline": ["c034ca8f4d48a049","c034ca8f4d48a049"],
         "authSignIn.title": ["7e1b0d5641f2640c","7e1b0d5641f2640c"],
         "authSignIn.twitch": ["ee5dd8a400c11899","ee5dd8a400c11899"],
+        "authSignIn.twitchNotConfigured": ["71ddb919a5b15705","71ddb919a5b15705"],
         "authSignIn.unconfigured": ["6dd75482123d634e","6dd75482123d634e"],
         "boot_notice.progress": ["847ec1372fb28399","847ec1372fb28399"],
         "boot_notice.reload": ["bdc090ec61e3fcfc","bdc090ec61e3fcfc"],
