@@ -101,12 +101,15 @@ export type { AllyTactic, AllyTacticRules } from './ally-tactics';
 export { allyMoveSwitchKey, takesMoveSwitches } from './ally-move-switch';
 export type { MoveSwitchSubject } from './ally-move-switch';
 export {
+    captureBoard,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     repointPartyCarry,
+    statsAfterRebuild,
     switchDungeonLeader,
 } from './leader-switch';
 export type {
+    BoardCarry,
     LeaderSwitchHost,
     LeaderSwitchRefusal,
     LeaderSwitchRequest,

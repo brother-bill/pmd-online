@@ -1277,12 +1277,7 @@ export class TurnEngine implements TurnEngineContext {
         // are the cure, and this is the one place every floor passes through.
         // A Grudge is floor-scoped for the same reason and cleared with it;
         // enemies need no line here because a new floor spawns new ones.
-        this.playerAdapter.stats.sealedMoves = undefined;
-        this.playerAdapter.stats.grudge = undefined;
-        for (const ally of this.entityGrid.getAllAllies()) {
-            ally.stats.sealedMoves = undefined;
-            ally.stats.grudge = undefined;
-        }
+        this.clearFloorScopedPartyState();
 
         // Init PP tracking for player + allies (Multitalent IQ raises max PP)
         this.ppTracker.initEntity(
@@ -5053,6 +5048,32 @@ export class TurnEngine implements TurnEngineContext {
      * there is a raise (Well rested or a café meal) to fill.
      */
     private fillBellyOnEntry = false;
+
+    /**
+     * This engine picks up a floor already in play rather than entering one
+     * (a leader switch, player report 2026-12-03): the floor-scoped party
+     * state the stairs would clear (a Seal Trap's seal, a Grudge) stays.
+     */
+    continueFloor(): void {
+        this.continuesFloor = true;
+    }
+
+    private continuesFloor = false;
+
+    /**
+     * The seal and the Grudge end with their floor. A leader switch rebuilds
+     * the engine on the SAME floor, so it is no cure: its party keeps what
+     * the floor did to it (`continueFloor`).
+     */
+    private clearFloorScopedPartyState(): void {
+        if (this.continuesFloor) return;
+        this.playerAdapter.stats.sealedMoves = undefined;
+        this.playerAdapter.stats.grudge = undefined;
+        for (const ally of this.entityGrid.getAllAllies()) {
+            ally.stats.sealedMoves = undefined;
+            ally.stats.grudge = undefined;
+        }
+    }
 
     /**
      * The run's Well rested bonus, set on every floor's engine. `fillBelly`
