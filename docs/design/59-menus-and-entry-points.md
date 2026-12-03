@@ -148,9 +148,22 @@ most two steps from the main page:
   records under it, Team Log and Last expedition, before Rename team. The
   Logs row goes: both logs are the team's own history, and the Team page is
   where a player already looks for the team.
-- *Online* is Co-op Status and, while the world is shown, Zosma: the two
-  rows about other players. Without Zosma it would be a page of one row, so
-  the row opens Co-op Status itself.
+- *Online* (renamed Reports & Connection, next item) is Co-op Status and,
+  while the world is shown, Zosma: the two rows about other players. Without
+  Zosma it would be a page of one row, so the row opens Co-op Status itself.
+- *Renamed* (owner, 2026-12-02, after Friends got its own row: "it would
+  make sense to rename the Multiplayer tab to something like bug reports").
+  The row, shown as Multiplayer until then, is **Reports & Connection**, and
+  so is the screen it opens (the old Co-op Status / "Co-op Party"): its
+  title, its accessible name, the Online page's row and Play Together's
+  button. Chosen over "Bug Reports" because the screen keeps the connection
+  view: in a party, each teammate's measured ping and the link-health hint,
+  and in or out of one, Connection diagnostics and Send a report. Nothing
+  moved between rows, so with a world shown the page still holds Zosma as
+  well. es "Informes y conexión", ja "ほうこくと つうしん". The keys keep their
+  names (`story.hub_menu.online`, `story.party.status.*`). The dungeon ground
+  menu's and party rail's *Co-op* row opens the same screen and was left as
+  it is: on a floor it is the party's view.
 - *Wiki* is the Journal row renamed, label and dialog title alike (the
   tutorial tip and its "Read the Wiki" reply too). `JournalService`, the
   dialog component and the `story.journal.*` keys keep their internal

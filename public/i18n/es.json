@@ -4496,9 +4496,9 @@
                 "where": "B{{floor}} ({{x}},{{y}}) · {{tiles}} casillas"
             },
             "status": {
-                "open": "Estado cooperativo",
-                "aria": "Estado del equipo cooperativo",
-                "title": "Equipo cooperativo",
+                "open": "Informes y conexión",
+                "aria": "Informes y conexión",
+                "title": "Informes y conexión",
                 "code": "Código de equipo {{code}}",
                 "solo": "No estás en un equipo cooperativo. Crea uno o únete desde Jugar juntos para ver aquí a tus compañeros.",
                 "count": "Jugadores conectados: {{count}}",
@@ -7703,7 +7703,7 @@
             "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
-            "online": "Multijugador",
+            "online": "Informes y conexión",
             "wiki": "Wiki",
             "back": "Atrás",
             "close": "Cerrar",
