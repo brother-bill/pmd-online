@@ -36,6 +36,7 @@
         "identityInUse": "Esta identidad ya pertenece a otra cuenta. Usa esa cuenta u otro proveedor.",
         "notConfigured": "Este proveedor de inicio de sesión aún no está configurado. Usa Google.",
         "providerUnavailable": "No se pudo completar el inicio de sesión. Vuelve a intentarlo.",
+        "twitchNotConfigured": "El inicio de sesión con Twitch no está disponible ahora mismo. Usa Google, o juega como invitado e inicia sesión más tarde.",
         "signedOut": "Sesión cerrada. Tu partida permanece en este dispositivo.",
         "checkingSaves": "Comprobando las partidas en la nube…",
         "saveBackedUp": "Partida guardada en la nube.",
