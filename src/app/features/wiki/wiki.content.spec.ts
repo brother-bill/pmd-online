@@ -423,14 +423,17 @@ const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
     totter_seed: 'Inflicts confusion on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
     blinker_seed: 'Inflicts blinker on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
     heal_seed: 'Cures every status condition. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    quick_seed: "Doubles the eater's travel speed for the rest of the floor.",
+    // Timed since 2026-10-06 (`travel-speed.ts`), as Explorers of Sky times
+    // every item speed-up; the text said "the rest of the floor" until the
+    // item effects audit (2026-12-03).
+    quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     life_seed: 'Permanently raises max HP by 5.',
     escape_orb: 'Whisks the team out of the dungeon, ending the expedition safely.',
     petrify_orb: 'Petrifies every foe in the room in place.',
     totter_orb: 'Confuses every foe in the room.',
     slumber_orb: 'Puts every foe in the room to sleep — until something wakes them.',
     luminous_orb: 'Reveals the whole floor layout.',
-    all_mach_orb: "Boosts the whole team's travel speed.",
+    all_mach_orb: `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     cleanse_orb: 'Frees every sticky item in the bag and on the team.',
     invisify_orb: 'Hides the whole team — enemies stop picking you out to chase.',
     gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls (range 5).',

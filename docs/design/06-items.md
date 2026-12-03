@@ -34,12 +34,16 @@ export interface ItemDef {
 
 | Category | Items |
 |---|---|
-| Food | Apple, Big Apple, Grimy Food (belly + status risk), Gummis (rainbow only at launch — a premium belly food until IQ exists) |
-| Berries | Oran, Sitrus, Pecha (cure poison), Cheri (cure paralysis), Chesto (cure sleep), Rawst (cure burn), Aspear (cure freeze) — cures land with doc 07's status system |
+| Food | Apple, Big Apple, Grimy Food (belly + status risk: poison, sleep or muzzled), Gummis: 18 type Gummis, the Wonder Gummi (+15 IQ) and Nectar (+10 IQ), each raising IQ and, eaten in a dungeon, restoring 20 belly (`GUMMI_DUNGEON_BELLY`). The Rainbow Gummi is a belly item (30) and raises no IQ |
+| Berries | Oran, Sitrus, Pecha (cure poison and bad poison), Cheri (cure paralysis), Chesto (cure sleep and yawning), Rawst (cure burn), Aspear (cure freeze) — cures land with doc 07's status system |
 | Seeds | Reviver (auto-revive, consumed — checked before faint), Blast, Sleep, Stun, Warp, Heal, Doom (level −1, classic trap loot), Joy (level +1, rare) |
 | Drinks | Elixir, Max Elixir (exist), Protein/Iron/Calcium/Zinc (+1 permanent stat, rare) |
-| Orbs (room/floor scope) | Escape (exists), Petrify (exists), Luminous (reveal map), All-Mach (speed+1 team), Foe-Hold, Totter (confuse room), Warp (warp foes), Cleanse (unstick — later), Rescue-signal (MP flare, doc 10) |
-| Held | Power Band (+atk), Special Band (+spatk), Defense Scarf, Zinc Band, Pecha Scarf (immune poison), Sleepless (immune sleep), **Friend Bow** (+10% recruit), Joy Ribbon (XP on hit taken), **X-Ray Specs** (§3.7), **Farsight Specs** (§3.8) |
+| Orbs (room/floor scope) | Escape (exists), Petrify (exists), Luminous (reveal map), All-Mach (the whole team at double travel speed for `BALANCE.travelSpeedBoostTurns` turns), Foe-Hold, Totter (confuse room), Warp (warp foes), Cleanse (unstick, shipped with doc 30 §1.4), Rescue-signal (MP flare, doc 10) |
+| Held | Power Band (+atk), Special Band (+spatk), Defense Scarf, Zinc Band, Pecha Scarf (immune poison and bad poison), Sleepless (shipped as the Insomniscope: immune sleep and yawning), **Friend Bow** (+10% recruit), Joy Ribbon (XP on hit taken), **X-Ray Specs** (§3.7), **Farsight Specs** (§3.8) |
+
+_Corrected 2026-12-03 (item effects audit, #5448): the Food, Berries, Orbs and
+Held rows above now say what the registry ships. The table was the launch
+plan and named the first version of each row._
 | TMs | Single-use, teach compatible move (learnset check via `@pkmn/dex`); launch with ~10 classics (Dig, Thunderbolt, Ice Beam…) |
 | Throwables | Gravelerock (stack, 10 dmg arc), Iron Thorn (pierce line), Silver Spike |
 | Money/keys | Poké (floor pickup → wallet), Key (locked chambers — later) |
@@ -74,8 +78,15 @@ export interface ItemDef {
    `itemHitPeer`, and enemies never catch.
 3. **Orb effects** — room/floor scope resolution reusing `range-resolver.ts`
    `room`/`floor` ranges.
-4. **Reviver Seed** — intercept in the faint path in `combat-resolver.ts`
-   before defeat handling (listed TODO in the old roadmap).
+4. **Reviver Seed** — intercept in the faint path before defeat handling
+   (corrected 2026-12-03: it lives in `turn-engine.ts`, not
+   `combat-resolver.ts`. The leader's faint spends a bag seed at once,
+   `TurnEngine.tryReviverIntercept`; an ally's faint asks first, in
+   `defeatEntity`; an ally with Item Master uses its own held seed,
+   `reviveFromHeldSeed`. Each gives full HP and clears every status, and
+   then half PP from a Reviver Seed or all PP from a Max Reviver Seed. A
+   party teammate is stood up by the floor host at half HP and half PP from
+   either seed, doc 10 §5).
 5. **Held items** — `held` slot on party members; hooks: damage calc
    modifiers (bands/scarves feed `calculatePMDDamage` extras), status
    immunity checks (doc 07), recruit bonus (doc 03).
@@ -258,6 +269,8 @@ host's AI kept hitting at full strength.
   minimap feature wearing an item's name, not an item.
 - **Blinker Seed, Silence/Blinder Orbs.** No blind or move-seal status
   exists (doc 07's set is closed), so there is nothing to apply.
+  (Corrected 2026-12-03: the Blinker Seed and its cure, the Eyedrop Seed,
+  shipped with doc 30 §1.1's `blinker` status. The two orbs are still out.)
 - **Pure Seed, Rollcall Orb.** Both warp *to a named place* (the stairs, the
   leader); `context.warpEntity` only warps to a random walkable tile.
 - **Trapbust / Trawl / Mug / Scanner Orbs.** The handler's `dungeonState`
@@ -265,7 +278,12 @@ host's AI kept hitting at full strength.
   be honored with that.
 - **Weather orbs.** `TurnEngineContext` exposes `getWeather()` and no setter.
 - **Huge Apple, Golden Apple.** Max belly is 100 and the Big Apple already
-  restores 100, so both would be an existing item at a higher price. The
+  restores 100, so both would be an existing item at a higher price.
+  (Corrected 2026-12-03: max belly is 100 only by default now. The leader's
+  Survivalist raises it ×1.1, a well-rested night adds
+  `BALANCE.home.restedMaxBellyBonus` and a café meal up to
+  `BALANCE.cafeMeal.maxBellyBonus.max`, all set at floor entry by
+  `TurnEngine`.) The
   permanent max-belly raise that would make the Golden Apple distinct fights
   with `setMaxBelly`, which the Survivalist IQ skill recomputes on every
   leader swap.
@@ -273,10 +291,14 @@ host's AI kept hitting at full strength.
   own, and the wiki's catalog assertion requires every non-furniture item
   to sit in exactly one of its five tables — so a `box` category is a wiki
   change, not an item change. Explorers' boxes are also an appraisal-station
-  feature, and there is no Xatu here.
+  feature, and there is no Xatu here. (Corrected 2026-12-03: deposit boxes
+  shipped with doc 30 G9, the `box` category, and Xatu in the square opens
+  them.)
 - **Cacnea Spike, Corsola Twig, Gold Fang, Stick.** Pure re-tiers of the
   three throwables that already exist. Breadth of effects beat breadth of
-  rocks; the two ENDS of the ladder were added instead.
+  rocks; the two ENDS of the ladder were added instead. (Corrected
+  2026-12-03: the Stick, Corsola Twig and Cacnea Spike were added later, as
+  shop-only throwables. The Gold Fang is still out.)
 - **Heal Ribbon, Stamina Band, No-Stick Cap, Mobile Scarf, Detect Band.**
   Each needs a hook in a file this pass does not own (the turn engine's
   regen tick, the belly tick, the sticky-trap handler, per-entity
