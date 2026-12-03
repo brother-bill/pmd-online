@@ -268,6 +268,12 @@ describe('pickClickTarget', () => {
         const near = { key: 'near', point: { x: 104, y: 100 } };
         expect(pickClickTarget({ x: 106, y: 100 }, [keeper, near])?.key).toBe('near');
     });
+
+    it('hits a candidate across its own hit radius where it carries one (a painted board sized to its art)', () => {
+        const board = { key: 'board', point: { x: 0, y: 0 }, hitRadiusPx: 24 };
+        expect(pickClickTarget({ x: 0, y: -23 }, [board])?.key).toBe('board');
+        expect(pickClickTarget({ x: 0, y: -25 }, [board])).toBeNull();
+    });
 });
 
 describe('a walk-up with its own reach (owner playtest 2026-11-22, the square\'s bulletin board)', () => {
