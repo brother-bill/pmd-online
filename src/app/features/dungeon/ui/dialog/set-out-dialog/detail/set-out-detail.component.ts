@@ -184,7 +184,7 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
         <ul class="quests">
             @for (quest of d.storyQuests; track quest.id) {
             <li class="quest">
-                <span class="quest-title">{{ quest.title }}</span>
+                <span class="quest-title">{{ t(quest.titleKey) }}</span>
                 <span class="quest-detail">{{
                     t('dungeon_select.info.story_quest_detail', {
                         floor: quest.mission.targetFloor,

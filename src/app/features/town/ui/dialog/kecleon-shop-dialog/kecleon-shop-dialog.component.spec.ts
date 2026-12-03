@@ -200,7 +200,7 @@ describe('KecleonShopDialogComponent', () => {
      */
     it('shows only the selected shelf, with one rail and one tab stop', async () => {
         const el = await render();
-        for (const name of ['Buy', 'Sell', 'Buy']) {
+        for (const name of ['story.shop.tab.buy', 'story.shop.tab.sell', 'story.shop.tab.buy']) {
             clickTab(el, name);
             expect(el.querySelectorAll('.grid')).toHaveLength(1);
             expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
@@ -215,7 +215,7 @@ describe('KecleonShopDialogComponent', () => {
             expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
             expect(selected.getAttribute('aria-controls')).toBe(panel.id);
         }
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         expect(cells(el)).toHaveLength(BAG.length);
     });
 
@@ -223,7 +223,7 @@ describe('KecleonShopDialogComponent', () => {
         const el = await render();
         const grid = el.querySelector('.grid')!;
         expect(grid.getAttribute('role')).toBe('grid');
-        expect(grid.getAttribute('aria-label')).toBe('Kecleon Shop stock');
+        expect(grid.getAttribute('aria-label')).toBe('story.shop.list.stock');
         expect(grid.getAttribute('aria-colcount')).toBe(String(BALANCE.iconGridColumns));
         const rows = grid.querySelectorAll('[role="row"]');
         expect(rows.length).toBeGreaterThan(0);
@@ -255,7 +255,7 @@ describe('KecleonShopDialogComponent', () => {
         fixture.detectChanges();
         expect(active()).toBe(cellButton(el, 1));
 
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         await fixture.whenStable();
         fixture.detectChanges();
         expect(active()).toBe(cellButton(el, 0));
@@ -295,7 +295,7 @@ describe('KecleonShopDialogComponent', () => {
      */
     it('names every cell in words, and the Buy panel follows the cursor', async () => {
         const el = await render();
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         const label = cellButton(el, 0).getAttribute('aria-label')!;
         expect(label).toContain('oran-berry');
         expect(label).toContain('story.shop.grid.price');
@@ -371,7 +371,7 @@ describe('KecleonShopDialogComponent', () => {
      */
     it('keeps the panel on the selected ware while a pointer passes over others', async () => {
         const el = await render();
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         pointerEnter(cellButton(el, 1), 'mouse');
         pointerEnter(cellButton(el, 1), 'touch');
         cellButton(el, 1).dispatchEvent(new Event('pointerover', { bubbles: true }));
@@ -387,13 +387,13 @@ describe('KecleonShopDialogComponent', () => {
      */
     it('selects a pressed cell into the panel, focuses its button, and Escape comes back', async () => {
         const el = await render();
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         await openCell(el, 0);
         expect(el.querySelectorAll('.panel')).toHaveLength(1);
         // The grid is still there beside it.
         expect(el.querySelectorAll('.grid')).toHaveLength(1);
         expect(panelTitle(el)).toBe('oran-berry');
-        expect(panelButton(el).textContent!.trim()).toBe('Sell');
+        expect(panelButton(el).textContent!.trim()).toBe('story.market.action.sell');
         expect(document.activeElement).toBe(panelButton(el));
 
         panelButton(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -409,13 +409,13 @@ describe('KecleonShopDialogComponent', () => {
         const remove = vi.spyOn(save, 'removeFromBag');
         const earn = vi.spyOn(save, 'earnMoney');
         const el = await render();
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         await openCell(el, 0);
         panelButton(el).click();
         await settle();
         expect(remove).toHaveBeenCalledWith('oran-berry', 1);
         expect(earn).toHaveBeenCalled();
-        expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.notice.sold');
         // Still twelve berries in the (stubbed) bag: one more press sells one more.
         expect(document.activeElement).toBe(panelButton(el));
         expect(panelTitle(el)).toBe('oran-berry');
@@ -430,7 +430,7 @@ describe('KecleonShopDialogComponent', () => {
         const save = TestBed.inject(SaveService);
         const remove = vi.spyOn(save, 'removeFromBag');
         const el = await render();
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         const f = (at: number) => {
             cellButton(el, at).focus();
             fixture.detectChanges();
@@ -445,13 +445,13 @@ describe('KecleonShopDialogComponent', () => {
         await settle();
         expect(remove).toHaveBeenCalledWith('oran-berry', 1);
         expect(document.activeElement).toBe(cellButton(el, 0));
-        expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.notice.sold');
     });
 
     /** The shortcut is named where the button is, in the device's words. */
     it('names the F shortcut after the button, and not for a refused one', async () => {
         const el = await render();
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         expect(el.querySelector('.panel-hint')!.textContent).toContain('story.shop.grid.shortcut');
         cellButton(el, 1).focus();
         fixture.detectChanges();
@@ -465,7 +465,7 @@ describe('KecleonShopDialogComponent', () => {
      */
     it('refuses a fully stuck pile, and says which', async () => {
         const el = await render();
-        clickTab(el, 'Sell');
+        clickTab(el, 'story.shop.tab.sell');
         // The apple is ×4 with all four stuck.
         const stuck = cellButton(el, 1);
         expect(stuck.classList.contains('blocked')).toBe(true);
@@ -505,14 +505,14 @@ describe('KecleonShopDialogComponent', () => {
         expect(buy.disabled).toBe(false);
         buy.click();
         await settle();
-        expect(el.querySelector('.notice')!.textContent).toContain('short on Poké');
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.short');
     });
 
     it('names an empty shelf explicitly and keeps a focus destination', async () => {
         vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([]);
         const el = await render();
-        clickTab(el, 'Sell');
-        expect(el.querySelector('.cell.empty')!.textContent).toContain('Your bag is empty.');
+        clickTab(el, 'story.shop.tab.sell');
+        expect(el.querySelector('.cell.empty')!.textContent).toContain('story.storage.bagEmpty');
         // An empty grid still has somewhere for the roving tabindex to sit,
         // so a controller can walk back out of it.
         expect(el.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
@@ -626,7 +626,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         const closed = new Subject<unknown>();
         const dialog = TestBed.inject(DialogService);
         const el = await render();
-        openShelf(el, 'Ground');
+        openShelf(el, 'story.shop.tab.ground');
         const hover = fixture.debugElement.query(By.directive(PmdHoverDetailDirective)).injector.get(PmdHoverDetailDirective);
         const grid = fixture.debugElement.query(By.directive(PmdIconGridDirective)).injector.get(PmdIconGridDirective);
         const restore = vi.spyOn(grid, 'restoreCursor');
@@ -671,7 +671,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         money = 10_000;
         vi.spyOn(TestBed.inject(PmdPointerMediaService), 'finePointer').mockReturnValue(true);
         const el = await render();
-        openShelf(el, 'Ground');
+        openShelf(el, 'story.shop.tab.ground');
         const closed = new Subject<unknown>();
         const close = vi.fn(() => { closed.next(undefined); closed.complete(); });
         vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({ closed, close } as unknown as ReturnType<DialogService['open']>);
@@ -694,13 +694,13 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
 
     it('is kept by Sudowoodo, not a Kecleon (owner 2026-10-13)', async () => {
         const el = await render();
-        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Sudowoodo Wares');
+        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.shop.title.wares');
     });
 
     it('lists the wallpaper of a cleared dungeon', async () => {
         cleared.set(new Set(['tiny-woods']));
         const el = await render();
-        openShelf(el, 'Wallpaper');
+        openShelf(el, 'story.shop.tab.wallpaper');
         expect(empty(el)).toBeNull();
         expect(listsTinyWoodsWall(el)).toBe(true);
     });
@@ -715,17 +715,17 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         cleared.set(new Set(['tiny-woods']));
         bag = [{ itemId: tinyWoodsFloor.id, qty: 1 }];
         const el = await render();
-        openShelf(el, 'Floor');
+        openShelf(el, 'story.shop.tab.floor');
         expect(listsFloor(el)).toBe(false);
-        openShelf(el, 'Wallpaper');
+        openShelf(el, 'story.shop.tab.wallpaper');
         expect(listsTinyWoodsWall(el)).toBe(true);
-        openShelf(el, 'Sell');
+        openShelf(el, 'story.shop.tab.sell');
         expect(listsFloor(el)).toBe(true);
     });
 
     it('re-stocks the open shelf when a clear lands, with no reopen', async () => {
         const el = await render();
-        openShelf(el, 'Wallpaper');
+        openShelf(el, 'story.shop.tab.wallpaper');
         expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
 
         // What a cloud restore (or a clear in another tab) does to the signal.
@@ -738,9 +738,9 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
 
     it('says "clear a dungeon" only when nothing is cleared', async () => {
         const el = await render();
-        openShelf(el, 'Wallpaper');
+        openShelf(el, 'story.shop.tab.wallpaper');
         expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
-        openShelf(el, 'Floor');
+        openShelf(el, 'story.shop.tab.floor');
         // The Floor shelf also carries the day's floor decor from api-time's
         // stock; with nothing cleared it is only empty if that stock has none.
         const floor = empty(el);
@@ -753,7 +753,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         // "clear a dungeon" to someone who has would be the lie reported.
         cleared.set(new Set(['a-dungeon-that-was-renamed']));
         const el = await render();
-        openShelf(el, 'Wallpaper');
+        openShelf(el, 'story.shop.tab.wallpaper');
         expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-here');
     });
 });
@@ -1052,7 +1052,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         fixture.detectChanges();
         await settle();
         const el = fixture.nativeElement as HTMLElement;
-        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Wardrobe')!.click();
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'story.shop.tab.wardrobe')!.click();
         fixture.detectChanges();
         return el;
     }
@@ -1108,7 +1108,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         await fixture.whenStable();
         el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
         await settle();
-        expect(el.querySelector('.notice')!.textContent).toContain('short on Poké');
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.short');
         expect(save.town.wardrobe).toBeUndefined();
         expect(cells(el)).toHaveLength(today.length);
     });
@@ -1212,7 +1212,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         fixture.detectChanges();
         await settle();
         const el = fixture.nativeElement as HTMLElement;
-        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Workshop')!.click();
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'story.shop.tab.workshop')!.click();
         fixture.detectChanges();
         return el;
     }
@@ -1291,7 +1291,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         expect(waresStockFixture(DAY).rows.some(row => row.itemKey === 'bed')).toBe(false);
         save.bag = [{ itemId: 'bed', qty: 1 }];
         const el = await openWorkshop();
-        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Sell')!.click();
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'story.shop.tab.sell')!.click();
         fixture.detectChanges();
         await buy(el, 'Bed');
         expect(save.removeFromBag).toHaveBeenCalledWith('bed', 1);
@@ -1617,17 +1617,17 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     it('puts the server rows on their shelves, at the server price and quantity, and nothing rolled', async () => {
         const el = await open();
         expect(wares.load).toHaveBeenCalledOnce();
-        openShelf(el, 'Seating');
+        openShelf(el, 'story.shop.tab.seating');
         expect(labels(el)).toHaveLength(1);
         expect(labels(el)[0]).toMatch(/^Bench, /);
         expect(labels(el)[0]).toContain('"price":850');
         expect(labels(el)[0]).toContain('"count":3');
-        openShelf(el, 'Tables');
+        openShelf(el, 'story.shop.tab.tables');
         expect(labels(el)).toEqual([]);
-        openShelf(el, 'Wardrobe');
+        openShelf(el, 'story.shop.tab.wardrobe');
         expect(labels(el)).toHaveLength(1);
         expect(labels(el)[0]).toContain(`${pieceName}, `);
-        openShelf(el, 'Workshop');
+        openShelf(el, 'story.shop.tab.workshop');
         const scrolls = labels(el).filter(label => label.startsWith('story.shop.workshop.scroll.name'));
         expect(scrolls).toHaveLength(1);
         expect(scrolls[0]).toContain(`"price":${scroll.buyPrice}`);
@@ -1635,7 +1635,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
 
     it('checks a server row before the till, at its list price, and books the sale on the server day at index 0', async () => {
         const el = await open();
-        openShelf(el, 'Seating');
+        openShelf(el, 'story.shop.tab.seating');
         await buyFirst(el);
         expect(wares.check).toHaveBeenCalledWith({ dayKey: SERVER_DAY, itemKey: 'bench', qty: 1, buyPrice: 850 });
         expect(save.money).toBe(10_000 - 850);
@@ -1644,13 +1644,13 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
 
         // Reopened: the same server rows, less what was sold. No restock.
         const again = await open();
-        openShelf(again, 'Seating');
+        openShelf(again, 'story.shop.tab.seating');
         expect(labels(again)[0]).toContain('"count":2');
     });
 
     it('checks a Wardrobe piece and a scroll too, since both are rows of the server stock', async () => {
         const el = await open();
-        openShelf(el, 'Wardrobe');
+        openShelf(el, 'story.shop.tab.wardrobe');
         await buyFirst(el);
         expect(wares.check).toHaveBeenLastCalledWith({
             dayKey: SERVER_DAY,
@@ -1659,7 +1659,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             buyPrice: piece.buyPrice,
         });
         expect(notice(el)).toContain('story.shop.wardrobe.bought');
-        openShelf(el, 'Workshop');
+        openShelf(el, 'story.shop.tab.workshop');
         const index = labels(el).findIndex(label => label.startsWith('story.shop.workshop.scroll.name'));
         el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[index].click();
         fixture.detectChanges();
@@ -1678,7 +1678,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     it("reloads the stock on 'stale-day', says it changed, and charges and books nothing", async () => {
         wares.check.mockResolvedValueOnce('stale-day');
         const el = await open();
-        openShelf(el, 'Seating');
+        openShelf(el, 'story.shop.tab.seating');
         await buyFirst(el);
         expect(wares.load).toHaveBeenCalledTimes(2);
         expect(notice(el)).toContain('story.shop.wares.changed');
@@ -1691,7 +1691,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     it("refuses with the closed line on 'unreachable', and grants nothing", async () => {
         wares.check.mockResolvedValueOnce('unreachable');
         const el = await open();
-        openShelf(el, 'Wardrobe');
+        openShelf(el, 'story.shop.tab.wardrobe');
         await buyFirst(el);
         expect(notice(el)).toContain('story.shop.wares.closed');
         expect(save.spendMoney).not.toHaveBeenCalled();
@@ -1704,7 +1704,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         async code => {
             wares.check.mockResolvedValueOnce(code);
             const el = await open();
-            openShelf(el, 'Seating');
+            openShelf(el, 'story.shop.tab.seating');
             await buyFirst(el);
             expect(notice(el)).toContain(`story.shop.wares.refused {"code":"${code}"}`);
             expect(save.spendMoney).not.toHaveBeenCalled();
@@ -1715,10 +1715,10 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     it('asks api-time nothing when the player is short, and says so', async () => {
         save.money = 10;
         const el = await open();
-        openShelf(el, 'Seating');
+        openShelf(el, 'story.shop.tab.seating');
         await buyFirst(el);
         expect(wares.check).not.toHaveBeenCalled();
-        expect(notice(el)).toContain('short on Poké');
+        expect(notice(el)).toContain('story.shop.refresh.short');
     });
 
     it.each([
@@ -1746,9 +1746,9 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         async reason => {
             wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
             const el = await open();
-            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Sudowoodo Wares');
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.shop.title.wares');
             // The shelves give way to ONE tab, plus Sell.
-            expect(tabNames(el)).toEqual([CLOSED_TAB, 'Sell']);
+            expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell']);
             expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe(CLOSED_TAB);
             // The line, once, in the body; nothing in the footer.
             const message = el.querySelector('.closed-state .closed-message')!;
@@ -1809,7 +1809,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(frame.classList.contains('scroll-none')).toBe(false);
 
         // Sell is a grid again, windowed: nothing scrolls there.
-        openShelf(el, 'Sell');
+        openShelf(el, 'story.shop.tab.sell');
         await settle();
         expect(frame.classList.contains('scroll-none')).toBe(true);
         openShelf(el, CLOSED_TAB);
@@ -1829,14 +1829,14 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'refused' }));
         save.bag = [{ itemId: 'bench', qty: 1, stickyQty: 0 }];
         const el = await open();
-        openShelf(el, 'Sell');
+        openShelf(el, 'story.shop.tab.sell');
         expect(labels(el)).toHaveLength(1);
         expect(labels(el)[0]).toMatch(/^Bench, /);
         expect(el.querySelector('.closed-state')).toBeNull();
         await buyFirst(el);
         expect(save.removeFromBag).toHaveBeenCalledWith('bench', 1);
         expect(save.earnMoney).toHaveBeenCalled();
-        expect(notice(el)).toContain('Sold Bench');
+        expect(notice(el)).toContain('story.shop.notice.sold {"item":"Bench"');
         expect(wares.check).not.toHaveBeenCalled();
         // And back to the closed panel.
         openShelf(el, CLOSED_TAB);
@@ -1849,8 +1849,8 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         retryButton(el)!.click();
         await settle();
         expect(wares.reload).toHaveBeenCalledOnce();
-        expect(tabNames(el)).toEqual([...WARES_CATEGORIES.map(c => c.label), 'Sell']);
-        expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe('Seating');
+        expect(tabNames(el)).toEqual([...WARES_CATEGORIES.map(c => 'story.shop.tab.' + c.key), 'story.shop.tab.sell']);
+        expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe('story.shop.tab.seating');
         expect(document.activeElement).toBe(el.querySelector('.tab[aria-selected="true"]'));
         expect(el.querySelector('.closed-state')).toBeNull();
         expect(labels(el)[0]).toMatch(/^Bench, /);
@@ -1873,7 +1873,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(wares.reload).toHaveBeenCalledOnce();
         answer({ state: 'closed', reason: 'refused' });
         await settle();
-        expect(tabNames(el)).toEqual([CLOSED_TAB, 'Sell']);
+        expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell']);
         expect(el.querySelector('.closed-message')!.textContent!.trim()).toBe(CLOSED_LINE);
         expect(retryButton(el)!.hasAttribute('aria-busy')).toBe(false);
         expect(el.querySelector('.notice')).toBeNull();
@@ -1921,7 +1921,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(STOCK.season).toBeNull();
         expect(dayLine(el, 'season')).toBeNull();
         // An everyday row says no season.
-        openShelf(el, 'Seating');
+        openShelf(el, 'story.shop.tab.seating');
         expect(labels(el)[0]).not.toContain('story.shop.wares.seasonal_row');
     });
 
@@ -1945,7 +1945,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(seasonal.rows.find(row => row.itemKey === 'wardrobe:witch-hat')?.seasonal).toBe(true);
         wares.load.mockImplementation(async () => ({ state: 'open', stock: seasonal }));
         const el = await open();
-        openShelf(el, 'Wardrobe');
+        openShelf(el, 'story.shop.tab.wardrobe');
         const said = 'story.shop.wares.seasonal_row {"season":"story.shop.wares.season_name.halloween"}';
         const witch = `story.wardrobe.${wardrobeWareAccessory('wardrobe:witch-hat')!.id}`;
         const at = labels(el).findIndex(label => label.startsWith(`${witch}, `));
@@ -1985,7 +1985,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
 
         it("orders the day's cells by set, in table order, then by name, with pieces in no set last", async () => {
             const el = await open();
-            openShelf(el, 'Seating');
+            openShelf(el, 'story.shop.tab.seating');
             expect(labels(el).map(label => label.split(', ')[0])).toEqual([
                 'Log Stool',
                 'Mushroom Stool',
@@ -1996,7 +1996,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
 
         it("names the set and the player's progress on it in the cell's label and the Buy panel, in words", async () => {
             const el = await open();
-            openShelf(el, 'Seating');
+            openShelf(el, 'story.shop.tab.seating');
             const [log, mushroom, gem, bench] = labels(el);
             expect(log).toContain(progress('cottage', 2));
             expect(mushroom).toContain(progress('cottage', 2));
@@ -2011,7 +2011,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
 
         it('counts a piece bought here toward its set', async () => {
             const el = await open();
-            openShelf(el, 'Seating');
+            openShelf(el, 'story.shop.tab.seating');
             // The Mushroom Stool, second on the shelf, lands in the bag.
             save.addToBag.mockImplementation(async () => {
                 save.bag = [...save.bag, { itemId: 'cottage_mushroom_stool', qty: 1, stickyQty: 0 }];
@@ -2055,15 +2055,15 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         wares.load.mockImplementation(() => new Promise<WaresStock>(resolve => (answer = resolve)));
         save.bag = [{ itemId: 'bench', qty: 1, stickyQty: 0 }];
         const el = await open();
-        openShelf(el, 'Ground');
+        openShelf(el, 'story.shop.tab.ground');
         expect(labels(el)).toEqual([]);
         expect(empty(el)).toContain('story.shop.loading');
-        openShelf(el, 'Sell');
+        openShelf(el, 'story.shop.tab.sell');
         expect(labels(el)).toEqual([]);
         answer({ state: 'open', stock: STOCK });
         await settle();
         expect(labels(el)).toHaveLength(1);
-        openShelf(el, 'Ground');
+        openShelf(el, 'story.shop.tab.ground');
         expect(labels(el).length).toBeGreaterThan(0);
     });
 });
@@ -2176,7 +2176,7 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
     }
 
     it('draws every emote cell as the emote itself, never a bare glyph', async () => {
-        const el = await openShelf('Emotes');
+        const el = await openShelf('story.shop.tab.emotes');
         const buttons = cellButtons(el);
         expect(buttons.length).toBeGreaterThan(0);
         for (const button of buttons) {
@@ -2195,7 +2195,7 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         ['emoji.exclaim', 'story.shop.emote.emojiMark'],
         ['emoji.star', 'story.shop.emote.emoji'],
     ])('labels %s an Emote, previews it on a stage and says what it is (%s)', async (emoteId, sentence) => {
-        const el = await openShelf('Emotes');
+        const el = await openShelf('story.shop.tab.emotes');
         const panel = await select(el, emoteId);
         expect(panel.querySelector('.panel-kind')!.textContent!.trim()).toBe('story.shop.kind.emote');
         const stage = panel.querySelector('app-emote-preview.stage')!;
@@ -2213,13 +2213,13 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
 
     it('says "your Pokémon" before the save names a leader', async () => {
         leader = null;
-        const el = await openShelf('Emotes');
+        const el = await openShelf('story.shop.tab.emotes');
         const panel = await select(el, 'portrait.happy');
         expect(panel.querySelector('.panel-desc')!.textContent).toContain('story.shop.emote.whoAny');
     });
 
     it('labels every other shelf by its kind, and stages nothing there', async () => {
-        const el = await openShelf('Ground');
+        const el = await openShelf('story.shop.tab.ground');
         cellButtons(el)[0].click();
         fixture.detectChanges();
         await fixture.whenStable();
@@ -2388,7 +2388,7 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
         fixture.detectChanges();
         await settle();
         const el = fixture.nativeElement as HTMLElement;
-        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Plants')!.click();
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'story.shop.tab.plants')!.click();
         fixture.detectChanges();
         return el;
     }

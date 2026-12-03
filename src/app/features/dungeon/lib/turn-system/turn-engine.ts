@@ -8,7 +8,7 @@ import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
-import type { DamageSource, FatalDamage } from './defeat-report';
+import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
@@ -446,8 +446,14 @@ export class TurnEngine implements TurnEngineContext {
         shiny?: boolean;
     }) => Promise<'party' | 'storage' | null>;
 
-    /** Rank/held-item recruit modifiers (docs 03/04) — set by the scene. */
-    recruitMods: RecruitModifiers = {};
+    /**
+     * The team-rank recruit bonus (doc 04), set by the scene when the floor
+     * starts. Rank cannot change mid-floor, so a stored value is safe. The
+     * leader's held item is NOT stored here: `tryWildRecruit` reads it off the
+     * leader at roll time, so giving, taking, swapping or losing the item
+     * can never leave a stale or doubled bonus behind.
+     */
+    recruitRankBonus = 0;
 
     /**
      * Multiplayer combat-lock gate (doc 10 §3): when set and false, the
@@ -1960,14 +1966,6 @@ export class TurnEngine implements TurnEngineContext {
         }
         target.heldItem = itemKey;
         this.applyHeldStatBonuses(target, itemKey, 1);
-        if (target.isPlayer) {
-            // The leader's held recruit item feeds the wild-recruit rolls
-            // (doc 03) — Friend Bow, Amber Tear, Golden Mask, type Treasures.
-            this.recruitMods = {
-                ...this.recruitMods,
-                itemBonus: def.held?.recruitBonus ?? 0,
-            };
-        }
         this.addMessage(
             returned
                 ? logLine('dungeon.log.item.traded-held', {
@@ -2027,10 +2025,6 @@ export class TurnEngine implements TurnEngineContext {
         this.store.addToInventory(held, 1);
         target.heldItem = null;
         target.heldItemSticky = false;
-        if (target.isPlayer) {
-            // An empty-handed leader carries no recruit bonus (doc 03).
-            this.recruitMods = { ...this.recruitMods, itemBonus: 0 };
-        }
         this.addMessage('dungeon.log.item.took-held', {
             item: getItemDef(held)?.name ?? held,
             name: who(target),
@@ -2360,7 +2354,7 @@ export class TurnEngine implements TurnEngineContext {
         // Starvation damage at 0 belly (spectator-downed players are spared
         // the repeat faint-loop — they're already at 0)
         if (belly <= 0 && this.playerAdapter.stats.hp > 0) {
-            this.recordFatalDamage(this.playerAdapter, { source: 'Starvation', damage: 1 });
+            this.recordFatalDamage(this.playerAdapter, { source: DEFEAT_SOURCE.starvation, damage: 1 });
             this.playerAdapter.stats.hp -= 1;
             this.addMessage('dungeon.log.belly.starving');
 
@@ -2530,7 +2524,7 @@ export class TurnEngine implements TurnEngineContext {
                 weatherChipImmune(entity.stats.types, weatherTick);
 
             if (!isImmune(this.playerAdapter)) {
-                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: chip });
+                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ? { key: `dungeon.hud.weather.${weatherTick}` } : DEFEAT_SOURCE.weather, damage: chip });
                 this.playerAdapter.stats.hp -= chip;
                 this.addMessage('dungeon.log.weather.buffets', {
                     weather: weatherTick ?? '',
@@ -2905,7 +2899,7 @@ export class TurnEngine implements TurnEngineContext {
      * roster entry on floor entry, edited from the ground menu, and read
      * back out through `getMoveLinks()` when the run persists.
      *
-     * Public and plain, like `recruitMods` above it: the engine owns the
+     * Public and plain, like `recruitRankBonus` above it: the engine owns the
      * live copy for the length of a floor and nothing else does. Allies and
      * enemies have none — linking is something a player arranges in a menu,
      * and neither of them has one.
@@ -3393,7 +3387,7 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // Struggle recoil
-        this.recordFatalDamage(attacker, { source: 'Recoil', move: 'Struggle', damage: STRUGGLE_POWER });
+        this.recordFatalDamage(attacker, { source: DEFEAT_SOURCE.recoil, move: 'Struggle', damage: STRUGGLE_POWER });
         attacker.stats.hp -= STRUGGLE_POWER;
         this.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
 
@@ -4270,10 +4264,10 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.addMessage(
             cursed === 0
-                ? 'Nobody was here to bear the grudge.'
+                ? 'dungeon.log.trap.grudge-none'
                 : curseTheTeam
-                  ? 'Your team was consumed by a grudge!'
-                  : 'The enemies were consumed by a grudge!',
+                  ? 'dungeon.log.trap.grudge-team'
+                  : 'dungeon.log.trap.grudge-foes',
         );
     }
 
@@ -4310,7 +4304,7 @@ export class TurnEngine implements TurnEngineContext {
     private async applyTrapDamage(
         target: DungeonEntity,
         amount: number,
-        trapName = 'Trap',
+        trapName: DamageSourceName = DEFEAT_SOURCE.trap,
     ): Promise<boolean> {
         if (target.stats.hp <= 0 || target.isRemotePeer) return false;
         const damage = Math.max(1, Math.round(amount));
@@ -5173,7 +5167,7 @@ export class TurnEngine implements TurnEngineContext {
             ...hit,
             hpBefore: target.stats.hp,
             maxHp: target.stats.maxHp,
-            statuses: (target.statuses ?? []).map(status => STATUS_META[status.type].label),
+            statuses: (target.statuses ?? []).map(status => status.type),
         };
     }
 
@@ -7439,6 +7433,15 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /** The local leader's recruit bonuses as they stand right now. */
+    leaderRecruitMods(): RecruitModifiers {
+        return {
+            rankBonus: this.recruitRankBonus,
+            itemBonus: getItemDef(this.playerAdapter.heldItem ?? '')?.held?.recruitBonus ?? 0,
+            iqBonus: iqFastFriendBonus(this.playerAdapter),
+        };
+    }
+
     private async tryWildRecruit(candidate: {
         species: string;
         level: number;
@@ -7462,8 +7465,10 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.stats.level,
             PMD_RECRUIT_DATA,
             { hasPrevo: species?.hasPrevo ?? false },
-            // Fast Friend IQ folds a +5% leader bonus onto the held-item mods.
-            { ...this.recruitMods, iqBonus: iqFastFriendBonus(this.playerAdapter) },
+            // All read now, off the local leader: this roll is the local
+            // player's own (recruitment.ts NETCODE), so it uses their rank,
+            // their leader's held item and their leader's IQ — nobody else's.
+            this.leaderRecruitMods(),
         );
         if (gameplayRng() >= chance) return;
 

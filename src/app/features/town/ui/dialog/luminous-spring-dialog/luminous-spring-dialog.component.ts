@@ -13,6 +13,7 @@ import type { EvolutionOption } from '../../../../dungeon/lib/progression';
 import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslateService } from '@ngx-translate/core';
 
 interface EvolutionRow {
     member: PmdRosterEntry;
@@ -31,17 +32,17 @@ interface EvolutionRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame label="Luminous Spring">
-            <h2 class="title fallback-face" pmdDialogHeader>✨ Luminous Spring</h2>
+        <app-pmd-dialog-frame [label]="t('story.spring.title')">
+            <h2 class="title fallback-face" pmdDialogHeader>✨ {{ t('story.spring.title') }}</h2>
             <p class="hint">
-                The spring stirs for Pokémon ready to evolve.
-                @if (ribbons() > 0) { Luminous Ribbons: {{ ribbons() }} }
+                {{ t('story.spring.hint') }}
+                @if (ribbons() > 0) { {{ t('story.spring.ribbons', { count: ribbons() }) }} }
             </p>
             <ul class="rows">
                 @for (row of rows(); track row.member.id) {
                 <li class="row">
                     <span class="name">
-                        {{ row.member.species }} <small>Lv {{ row.member.level }}</small>
+                        {{ row.member.species }} <small>{{ t('common_units.level', { level: row.member.level }) }}</small>
                     </span>
                     <span class="options">
                         @for (option of row.options; track option.toSpecies) {
@@ -49,17 +50,17 @@ interface EvolutionRow {
                             type="button"
                             libGameBtn variant="secondary" class="action"
                             [attr.aria-label]="
-                                'Evolve ' + row.member.species + ' into ' + option.toSpecies
+                                t('story.spring.evolve-aria', { species: row.member.species, into: option.toSpecies })
                             "
                             (click)="evolve(row.member, option)">
                             → {{ option.toSpecies }}
                             <small class="types">{{ option.toTypes.join('/') }}</small>
                             @if (option.condition === 'ribbon') {
-                            <small class="cost">(ribbon)</small>
+                            <small class="cost">{{ t('story.spring.cost-ribbon') }}</small>
                             } @else if (option.condition === 'item') {
                             <small class="cost">({{ option.evoItemName }})</small>
                             } @else if (option.condition === 'iq') {
-                            <small class="cost">({{ option.iqReq }} IQ)</small>
+                            <small class="cost">{{ t('story.spring.cost-iq', { iq: option.iqReq }) }}</small>
                             }
                         </button>
                         }
@@ -67,7 +68,7 @@ interface EvolutionRow {
                 </li>
                 } @empty {
                 <li class="row quiet">
-                    The water is still — nobody on the roster is ready to evolve yet.
+                    {{ t('story.spring.empty') }}
                 </li>
                 }
             </ul>
@@ -156,6 +157,13 @@ export class LuminousSpringDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
+    private readonly translate = inject(TranslateService);
+
+    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
+    protected t(key: string, params?: Record<string, unknown>): string {
+        const value: unknown = this.translate.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
 
     protected readonly rows = signal<EvolutionRow[]>([]);
     protected readonly ribbons = signal(0);
@@ -174,13 +182,17 @@ export class LuminousSpringDialogComponent {
         if (option.condition === 'ribbon') {
             const spent = await this.save.removeFromBag(LUMINOUS_RIBBON_ID, 1);
             if (!spent) {
-                this.notice.set('You need a Luminous Ribbon for that evolution.');
+                this.notice.set(this.t('story.spring.need-ribbon'));
                 return;
             }
         } else if (option.condition === 'item' && option.evoItem) {
             const spent = await this.save.removeFromBag(option.evoItem, 1);
             if (!spent) {
-                this.notice.set(`You need a ${option.evoItemName ?? 'special item'} for that evolution.`);
+                this.notice.set(
+                    option.evoItemName
+                        ? this.t('story.spring.need-item', { item: option.evoItemName })
+                        : this.t('story.spring.need-special-item'),
+                );
                 return;
             }
         }

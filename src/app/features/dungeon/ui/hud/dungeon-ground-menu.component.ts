@@ -182,6 +182,14 @@ interface GroundRow {
 
 type GroundOption = LibGameMenuOption<GroundRow>;
 
+/** The item submenu's verbs, by the action each row runs. */
+const ITEM_ACTION_KEYS: Readonly<Record<'Use' | 'Give' | 'Throw' | 'Sell', string>> = {
+    Use: 'dungeon.hud.menu.use',
+    Give: 'dungeon.hud.menu.give',
+    Throw: 'dungeon.hud.menu.throw',
+    Sell: 'dungeon.hud.menu.sell',
+};
+
 /** A list page's row, in one call. */
 function groundRow(
     label: string,
@@ -300,7 +308,7 @@ function groundRow(
                 <ng-template [libGameMenuRow]="rows()" let-row>
                     <span class="item-name">@if (row.value?.mark; as mark) {<span
                         class="link-mark" aria-hidden="true">{{ mark }}</span>}{{ row.label }}@if (row.value?.allyWarn; as warn) {<span
-                        class="ally-warn" [class.armed]="warn === 'armed'"> · hits allies</span>}</span>
+                        class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.menu.hits-allies') }}</span>}</span>
                     @if (row.value?.fact; as fact) {
                     <span
                         [class]="row.value?.factClass ?? 'item-count'"
@@ -822,7 +830,7 @@ export class DungeonGroundMenuComponent {
                 });
             case 'item-action':
                 return this.itemActions().map(action =>
-                    groundRow(action, () => this.selectItemAction(action)),
+                    groundRow(this.t(ITEM_ACTION_KEYS[action]), () => this.selectItemAction(action)),
                 );
             // Body rows are never greyed out and never range-gated (doc 10 §5,
             // owner 2026-09-21 — "use and choose a teammate"): their fact
@@ -875,17 +883,17 @@ export class DungeonGroundMenuComponent {
     private readonly mainRows = computed((): GroundOption[] => {
         const bagEmpty = this.store.inventory().length === 0;
         const rows = [
-            groundRow('Moves', () => this.openMoves()),
-            groundRow('Items', () => this.openItems(), { disabled: bagEmpty }),
-            groundRow('Party', () => this.openParty()),
+            groundRow(this.t('dungeon.hud.menu.moves'), () => this.openMoves()),
+            groundRow(this.t('dungeon.hud.menu.items'), () => this.openItems(), { disabled: bagEmpty }),
+            groundRow(this.t('story.party.menu.title'), () => this.openParty()),
             // Co-op party status: human teammates' HP, conditions and the
             // measured ping to each. "Party" above is the team, online
             // teammates included; this is the connection view.
             groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()),
-            groundRow('Options', () => this.openAudioSettings()),
+            groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
-        if (this.canRest()) rows.push(groundRow('Rest (save & leave)', () => this.doRest()));
-        if (this.canMega()) rows.push(groundRow('Mega Evolve', () => this.doMegaEvolve()));
+        if (this.canRest()) rows.push(groundRow(this.t('dungeon.hud.menu.rest'), () => this.doRest()));
+        if (this.canMega()) rows.push(groundRow(this.t('dungeon.hud.buffer.kind.mega'), () => this.doMegaEvolve()));
         // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
         // on a floor, behind the developer gate (F3 is the keyboard's).
         if (this.debugTools.canUseDevTools()) {
@@ -1898,7 +1906,7 @@ export class DungeonGroundMenuComponent {
         const inBlast = slot?.alliesInBlast ?? 0;
         if (inBlast > 0) {
             this.closeMenu();
-            void confirmFriendlyFire(this.dialogService, moveName, inBlast).then(go => {
+            void confirmFriendlyFire(this.dialogService, moveName, inBlast, (key, params) => this.t(key, params)).then(go => {
                 if (go) this.actionService.submitAction({ type: 'attack', moveName });
             });
             return;

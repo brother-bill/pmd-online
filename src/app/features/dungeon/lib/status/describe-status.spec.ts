@@ -14,6 +14,8 @@ import {
 } from './describe-status';
 import type { StatusReport, StatusSubject } from './describe-status';
 import { enNode } from '../../../../../testing/en-pack';
+import { createEntityStats, createRosterStats } from '../turn-system/entity-stats-factory';
+import { BRICK_TOUGH_MAX_HP } from '../turn-system/iq-skills';
 
 /**
  * The Status panel's model (doc 30 §3.1) — the file that has to be right,
@@ -168,7 +170,7 @@ describe('describeStatus — held item', () => {
         );
         expect(rows).toHaveLength(blocked.length);
         expect(rows.map(row => row.effect.params?.['status'])).toEqual(
-            blocked.map(type => STATUS_META[type].label),
+            blocked.map(type => ({ key: `dungeon.status.name.${type}` })),
         );
     });
 
@@ -193,7 +195,7 @@ describe('describeStatus — statuses', () => {
     it('carries burn damage, its cadence and its physical penalty from BALANCE', () => {
         const report = describeStatus(subject({ statuses: [status('burn', 6)] }));
         const row = only(report, 'status');
-        expect(row.name).toBe(STATUS_META.burn.label);
+        expect(row.name).toEqual({ key: 'dungeon.status.name.burn' });
         expect(row.turns).toBe(6);
         expect(row.effect).toEqual({
             key: 'story.status.state.burn',
@@ -360,5 +362,50 @@ describe('rosterStatusSubject — the town leader', () => {
         expect(report.modifiers.some(row => row.source === 'weather')).toBe(false);
         expect(only(report, 'item').name).toBe(getItemDef('power_band')!.name);
         expect(report.baseStats).toHaveLength(BASE_STATS.length);
+    });
+
+    /**
+     * The team desk's card and the Status panel both show THIS report, so
+     * this is the number both of them print (owner, 2026-12-03: the desk
+     * left out vitamins and IQ, and a Calcium changed nothing there).
+     */
+    it('reports the createRosterStats number, and marks how much of it came from vitamins', () => {
+        // Charmander's IQ group is C, and C has Brick Tough at 100 IQ.
+        const dosed = {
+            species: 'Charmander',
+            dexNo: 4,
+            level: 15,
+            iq: 100,
+            statBoosts: { spAtk: 2, maxHp: 3 },
+        };
+        const roster = createRosterStats({ ...dosed, xp: 0 });
+        const plain = createEntityStats(dosed.species, dosed.level);
+        const report = describeStatus(rosterStatusSubject(dosed));
+
+        const spAtk = report.baseStats.find(row => row.stat === 'spAtk')!;
+        expect(spAtk.value).toBe(roster.spAtk);
+        expect(spAtk.value).toBe(plain.spAtk + 2);
+        expect(spAtk.vitaminBoost).toBe(2);
+        for (const row of report.baseStats) {
+            expect(row.value, row.stat).toBe(roster[row.stat]);
+            if (row.stat !== 'spAtk') expect(row.vitaminBoost, row.stat).toBe(0);
+        }
+        // The IQ stat skill is in the numbers AND named in the rows.
+        expect(report.modifiers.some(row => row.id === 'iq.Brick Tough')).toBe(true);
+        expect(report.maxHp).toBe(roster.maxHp);
+        expect(report.maxHp).toBe(plain.maxHp + 3 + BRICK_TOUGH_MAX_HP);
+        expect(report.maxHpVitaminBoost).toBe(3);
+    });
+
+    it('marks nothing for a subject whose boosts it was not told', () => {
+        const report = describeStatus(subject());
+        expect(report.maxHpVitaminBoost).toBe(0);
+        expect(report.baseStats.every(row => row.vitaminBoost === 0)).toBe(true);
+        // A malformed save value is no mark, never a negative or a fraction.
+        const odd = describeStatus(
+            subject({ statBoosts: { atk: -1, def: 1.5, spDef: Number.NaN } }),
+        );
+        const boost = (stat: string) => odd.baseStats.find(row => row.stat === stat)!.vitaminBoost;
+        expect([boost('atk'), boost('def'), boost('spDef')]).toEqual([0, 1, 0]);
     });
 });

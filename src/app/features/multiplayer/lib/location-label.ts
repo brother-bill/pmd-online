@@ -9,7 +9,7 @@
  * cannot resolve falls back to what an older build would have said.
  */
 import { dungeonNameById } from '../../../shared/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
+import { PIT_ID, pitName } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { getRegion, placementFor } from '../../../shared/config/regions/regions.config';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
@@ -39,7 +39,7 @@ export type LocationTranslate = (key: string, params?: Record<string, string | n
 /** The dungeon's name for a location line, or null when the id is unknown. */
 export function dungeonNameFor(dungeonId: string | undefined, t: LocationTranslate): string | null {
     if (!dungeonId) return null;
-    if (dungeonId === PIT_ID) return PIT_NAME;
+    if (dungeonId === PIT_ID) return pitName(t);
     if (dungeonId === RAID_ID) return t('story.party.location.raid');
     return dungeonNameById(t, dungeonId);
 }

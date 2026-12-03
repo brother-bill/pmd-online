@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { describeStatus, rosterStatusSubject } from '../../lib/status/describe-status';
+import type { StatusReport } from '../../lib/status/describe-status';
+import { StatusSheetComponent } from './status-sheet.component';
+import type { StatusSheetPart } from './status-sheet.component';
+import { enText } from '../../../../../testing/en-pack';
+
+/**
+ * The one stats view (owner, 2026-12-03), against the REAL en.json. The two
+ * hosts (the Status panel, the team desk) are fenced in their own specs; this
+ * is what the sheet itself promises whoever hosts it.
+ */
+
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) =>
+        enText(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        ),
+};
+
+function render(report: StatusReport, part: StatusSheetPart = 'full', headingLevel = 3) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [{ provide: TranslationService, useValue: transStub }],
+    });
+    const fixture = TestBed.createComponent(StatusSheetComponent);
+    fixture.componentRef.setInput('report', report);
+    fixture.componentRef.setInput('part', part);
+    fixture.componentRef.setInput('headingLevel', headingLevel);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+}
+
+const words = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+const DOSED = describeStatus(
+    rosterStatusSubject({
+        species: 'Bulbasaur',
+        dexNo: 1,
+        level: 20,
+        heldItem: 'power_band',
+        statBoosts: { def: 1, maxHp: 4 },
+    }),
+);
+
+describe('the status sheet', () => {
+    it('says a vitamin in words inside the stat it raised, and nowhere else', () => {
+        const { fixture, el } = render(DOSED);
+        try {
+            const def = DOSED.baseStats.find(row => row.stat === 'def')!;
+            expect(words(el.querySelector('[data-stat="def"]'))).toBe(
+                `Defense ${def.value} +1 from vitamins`,
+            );
+            expect(words(el.querySelector('[data-stat="atk"]'))).not.toContain('vitamins');
+            expect(words(el.querySelector('[data-testid="status-hp"]'))).toBe(
+                `${DOSED.hp} / ${DOSED.maxHp} HP +4 from vitamins`,
+            );
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('shows the card part as the HP line and five stats, with no heading and no modifiers', () => {
+        const { fixture, el } = render(DOSED, 'stats');
+        try {
+            expect(el.querySelectorAll('.stat-cell')).toHaveLength(DOSED.baseStats.length);
+            expect(el.querySelectorAll('[role="heading"]')).toHaveLength(0);
+            expect(words(el)).not.toContain('Power Band');
+            expect(el.querySelector('[tabindex]')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('puts its headings at the level the host asks for, groups one below', () => {
+        const { fixture, el } = render(DOSED, 'full', 4);
+        try {
+            const levels = [...el.querySelectorAll('[role="heading"]')].map(h =>
+                h.getAttribute('aria-level'),
+            );
+            expect(levels[0]).toBe('4');
+            expect(levels).toContain('5');
+            expect(levels.every(level => level === '4' || level === '5')).toBe(true);
+            // Not the dialog's initial focus unless the host says so.
+            expect(el.querySelector('[cdkFocusInitial]')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
+    });
+});

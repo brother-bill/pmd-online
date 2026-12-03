@@ -4,8 +4,8 @@ import type { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { GiftService, isMessageOnly } from '../../../../../core/services/grant/gift.service';
-import { giftRefusalKey, refusalEndsGift } from '../../../../../core/services/grant/gift-rules';
+import { GiftService, isMessageOnly, type GiftItemLanding } from '../../../../../core/services/grant/gift.service';
+import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../../core/services/grant/gift-rules';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -66,6 +66,11 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
  * note, with Accept and Decline as a Pokémon gift's; accepted, it says the
  * amount was added to the player's money.
  *
+ * An item gift (doc 81 §5) is a card listing its rows ("Oran Berry ×3"),
+ * with the note, Accept and Decline; accepted, it says where the rows went:
+ * the bag, Kangaskhan Storage, left behind at the make-room panel, or owed
+ * in town until there is room.
+ *
  * A gift with nothing else (#3380) is a message card from the developer: the
  * message, and "Got it" for Accept, with nothing about the roster and no
  * Decline. A gift that asked for a reply (`replyMode: 'freeText'`) grows a
@@ -106,7 +111,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
             <ul class="gifts">
                 @for (gift of cards(); track gift.id) {
                 @let result = results().get(gift.id);
-                <li class="gift" [class.letter]="isLetter(gift)" [class.money]="gift.money !== null">
+                <li class="gift" [class.letter]="isLetter(gift)" [class.money]="gift.money !== null" [class.items]="gift.items !== null">
                     @if (gift.pokemon; as mon) {
                     <p class="name" [attr.aria-label]="nameAria(gift)">
                         <span aria-hidden="true">{{ name(gift) }}@if (mon.shiny) {<span class="shiny"> ★</span>}@if (genderGlyph(gift); as glyph) {<span class="gender"> {{ glyph }}</span>}</span>
@@ -134,6 +139,21 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                     @if (gift.message) {
                     <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
                     }
+                    } @else if (gift.items; as rows) {
+                    <p class="name">
+                        <span>{{ name(gift) }}</span>
+                        @if (gift.status === 'declined' && !result) {
+                        <span class="chip">{{ t('story.gift.declinedChip') }}</span>
+                        }
+                    </p>
+                    <ul class="item-rows">
+                        @for (row of rows; track row.itemId) {
+                        <li class="detail">{{ rowText(row.itemId, row.qty) }}</li>
+                        }
+                    </ul>
+                    @if (gift.message) {
+                    <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
+                    }
                     } @else {
                     <p class="name">
                         <span>{{ t('story.gift.letter.from') }}</span>
@@ -150,7 +170,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="accept"
-                            [attr.aria-label]="isLetter(gift) ? t('story.gift.letter.gotItAria') : t('story.gift.acceptAria', { name: name(gift) })"
+                            [attr.aria-label]="acceptAria(gift)"
                             [attr.aria-disabled]="busy() ? 'true' : null"
                             (click)="accept(gift)">
                             {{ t(isLetter(gift) ? 'story.gift.letter.gotIt' : 'story.gift.accept') }}
@@ -159,7 +179,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="decline"
-                            [attr.aria-label]="t('story.gift.declineAria', { name: name(gift) })"
+                            [attr.aria-label]="declineAria(gift)"
                             [attr.aria-disabled]="busy() ? 'true' : null"
                             (click)="decline(gift)">
                             {{ t('story.gift.decline') }}
@@ -310,6 +330,16 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                 font-style: italic;
             }
 
+            .item-rows {
+                list-style: none;
+                margin: 0 0 4px;
+                padding: 0;
+            }
+
+            .item-rows .detail {
+                margin: 0;
+            }
+
             .letter-body,
             .reply-text {
                 margin: 0 0 4px;
@@ -455,10 +485,10 @@ export class GiftsDialogComponent {
                 // The card reads as the accepted gift now, which is what opens
                 // its reply box when it asked for one.
                 this.replaceCard(outcome.gift);
-                const text = this.acceptedText(gift, outcome.money);
+                const text = this.acceptedText(gift, outcome.money, outcome.items);
                 this.record(gift.id, { text, settled: true });
             } else {
-                this.record(gift.id, { text: this.t(giftRefusalKey(outcome.reason)), settled: refusalEndsGift(outcome.reason) });
+                this.record(gift.id, { text: this.refusalText(gift, outcome.reason), settled: refusalEndsGift(outcome.reason) });
             }
         } finally {
             this.working.set(null);
@@ -475,7 +505,7 @@ export class GiftsDialogComponent {
                 this.replaceCard(outcome.gift);
                 this.record(gift.id, { text: this.t('story.gift.declined'), settled: false });
             } else {
-                this.record(gift.id, { text: this.t(giftRefusalKey(outcome.reason)), settled: refusalEndsGift(outcome.reason) });
+                this.record(gift.id, { text: this.refusalText(gift, outcome.reason), settled: refusalEndsGift(outcome.reason) });
             }
         } finally {
             this.working.set(null);
@@ -523,14 +553,67 @@ export class GiftsDialogComponent {
     protected name(gift: PlayerGift): string {
         if (gift.pokemon) return this.story.speciesName(gift.pokemon.species);
         if (gift.money !== null) return this.t('story.gift.money.amount', { amount: this.formatNumber(gift.money) });
+        if (gift.items !== null) return this.t('story.gift.items.name');
         return this.t('story.gift.letter.from');
     }
 
-    /** What an accepted card says: who joined, the Poké added, or thanks for reading. */
-    private acceptedText(gift: PlayerGift, money: number | null): string {
+    /** Accept's spoken name: the letter's own, the parcel with its rows, or the gift's name. */
+    protected acceptAria(gift: PlayerGift): string {
+        if (this.isLetter(gift)) return this.t('story.gift.letter.gotItAria');
+        if (gift.items) return this.t('story.gift.items.acceptAria', { items: this.rowsText(gift.items) });
+        return this.t('story.gift.acceptAria', { name: this.name(gift) });
+    }
+
+    protected declineAria(gift: PlayerGift): string {
+        if (gift.items) return this.t('story.gift.items.declineAria', { items: this.rowsText(gift.items) });
+        return this.t('story.gift.declineAria', { name: this.name(gift) });
+    }
+
+    /** One row of an item gift: "Oran Berry ×3" (names are the registry's, as every bag row's). */
+    protected rowText(itemId: string, qty: number): string {
+        return this.t('story.gift.items.row', { item: getItemDef(itemId)?.name ?? itemId, qty });
+    }
+
+    /** What an accepted card says: who joined, the Poké added, where the items went, or thanks for reading. */
+    private acceptedText(gift: PlayerGift, money: number | null, items: readonly GiftItemLanding[] | undefined): string {
         if (gift.pokemon) return this.t('story.gift.accepted', { name: this.name(gift) });
         if (gift.money !== null) return this.t('story.gift.money.added', { amount: this.formatNumber(money ?? gift.money) });
+        if (gift.items !== null) return this.itemsLandedText(items ?? []);
         return this.t('story.gift.letter.read');
+    }
+
+    /**
+     * Where an item gift's rows went, one sentence a destination, in a fixed
+     * order: the bag, storage, left behind, still owed.
+     */
+    private itemsLandedText(landed: readonly GiftItemLanding[]): string {
+        const lines: string[] = [];
+        const say = (outcome: GiftItemLanding['outcome'], key: string) => {
+            const rows = landed.filter(row => row.outcome === outcome);
+            if (rows.length > 0) lines.push(this.t(key, { items: this.rowsText(rows) }));
+        };
+        say('bag', 'story.gift.items.toBag');
+        say('storage', 'story.gift.items.toStorage');
+        say('declined', 'story.gift.items.leftBehind');
+        say('pending', 'story.gift.items.owed');
+        return lines.join(' ');
+    }
+
+    /** "Oran Berry ×3, Reviver Seed ×1 and Max Elixir ×2", joined the way the active pack's language lists things. */
+    private rowsText(rows: readonly { readonly itemId: string; readonly qty: number }[]): string {
+        const parts = rows.map(row => this.rowText(row.itemId, row.qty));
+        const lang = this.document.documentElement.lang || 'en';
+        try {
+            return new Intl.ListFormat(lang, { type: 'conjunction' }).format(parts);
+        } catch {
+            return parts.join(', ');
+        }
+    }
+
+    /** A refusal's line; an item gift accepted elsewhere says its items went there, not its Poké. */
+    private refusalText(gift: PlayerGift, reason: GiftRefusal): string {
+        if (reason === 'accepted-elsewhere' && gift.items !== null) return this.t('story.gift.refusal.acceptedElsewhereItems');
+        return this.t(giftRefusalKey(reason));
     }
 
     /** "5,000", grouped the way the active pack's language writes numbers. */

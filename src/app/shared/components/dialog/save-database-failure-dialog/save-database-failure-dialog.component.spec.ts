@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { EN_PACK } from '../../../../../testing/en-pack';
 import { signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
@@ -37,7 +39,7 @@ async function render(
     const renderSignInButton = vi.fn(async () => true);
     const openFailure = signal<SaveDatabaseOpenError | null>(null);
     await TestBed.configureTestingModule({
-        imports: [SaveDatabaseFailureDialogComponent],
+        imports: [SaveDatabaseFailureDialogComponent, TranslateModule.forRoot()],
         providers: [
             // As SaveDatabaseFailureHostService opens it: disableClose, so no X.
             { provide: DialogRef, useValue: { close: vi.fn(), config: { disableClose: true } } },
@@ -51,6 +53,10 @@ async function render(
             },
         ],
     }).compileComponents();
+    // The real English pack: the dialog's words are the ones that ship.
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', EN_PACK as Record<string, string>);
+    translate.use('en');
     const fixture = TestBed.createComponent(SaveDatabaseFailureDialogComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;

@@ -995,8 +995,8 @@ describe('StoryDevService — a story quest, started or set', () => {
         // The slot stands at the quest, not at a point of the line.
         expect(service.quest()).toBe('whismur-frosty-echo');
         expect(service.point()).toBeNull();
-        expect(service.lastChange()?.label).toBe('quest "Echoes in the Frost"');
-        expect(service.arrival()?.text).toContain('"Echoes in the Frost" is accepted (find-item on floor 4)');
+        expect(service.lastChange()?.label).toBe('quest "story.quest-title.whismur-frosty-echo"');
+        expect(service.arrival()?.text).toContain('"story.quest-title.whismur-frosty-echo" is accepted (find-item on floor 4)');
     });
 
     it('Set progress here writes the same save and travels nowhere', async () => {

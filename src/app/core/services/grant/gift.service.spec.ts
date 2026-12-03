@@ -11,8 +11,9 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
-import { GIFT_ACCEPT_LEDGER_KEY, giftMoneyFlag, readAcceptLedger, recordAccept } from './gift-rules';
-import { GiftService } from './gift.service';
+import { GIFT_ACCEPT_LEDGER_KEY, giftItemGrantId, giftMoneyFlag, readAcceptLedger, recordAccept } from './gift-rules';
+import { GiftService, canGrantItems } from './gift.service';
+import { ItemGrantService, type GrantRequest, type GrantResult } from './item-grant.service';
 import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-moves.provider';
 
 /**
@@ -29,7 +30,11 @@ import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-
  *    and a reply goes out once, as plain text held to the contract's rule;
  *  - each pending gift is offered once a session;
  *  - a money gift (doc 81 §4) is credited once per save, only for this
- *    slot's own accept key, never past a sign-out or a restore.
+ *    slot's own accept key, never past a sign-out or a restore;
+ *  - an item gift (doc 81 §5) hands each row to `ItemGrantService` under
+ *    `gift:<giftId>:<itemId>`, only for this slot's own accept, and says
+ *    where each row went. That ledger's own once-per-save rule is
+ *    `item-grant.service.spec.ts`; here it is a stand-in that records calls.
  *
  * Real SaveService over the in-memory collections, so "the roster entry"
  * means the row a save would actually hold; Angular's testing backend
@@ -117,6 +122,11 @@ describe('GiftService (#2662)', () => {
         markDirty: vi.fn(),
         settled: vi.fn(async () => settled),
     };
+    /** `ItemGrantService` as a gift sees it: what it was asked, and what it answers. */
+    const grants = {
+        grant: vi.fn<(request: GrantRequest) => Promise<GrantResult>>(async () => 'bag'),
+        outcomeOf: vi.fn<(id: string) => Promise<GrantResult | null>>(async () => null),
+    };
 
     beforeEach(() => {
         db = makeDb();
@@ -124,6 +134,8 @@ describe('GiftService (#2662)', () => {
         settled = true;
         accountVersion = 1;
         sync.markDirty.mockClear();
+        grants.grant.mockReset().mockResolvedValue('bag');
+        grants.outcomeOf.mockReset().mockResolvedValue(null);
 
         TestBed.configureTestingModule({
             providers: [
@@ -132,6 +144,7 @@ describe('GiftService (#2662)', () => {
                 SaveService,
                 { provide: DatabaseService, useValue: db.service },
                 { provide: SyncService, useValue: sync },
+                { provide: ItemGrantService, useValue: grants },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 {
                     provide: PmdAuthService,
@@ -529,25 +542,153 @@ describe('GiftService (#2662)', () => {
         });
     });
 
-    describe('an item gift (doc 81 §5, a later build)', () => {
-        const items = () => gift({ pokemon: null, items: [{ itemId: 'oran-berry', qty: 3 }], message: 'Snacks.' });
-
-        it('is not accepted by this build: asked first, it stays in the mailbox', async () => {
+    describe('an item gift (doc 81 §5)', () => {
+        const ROWS = [
+            { itemId: 'oran_berry', qty: 3 },
+            { itemId: 'reviver_seed', qty: 1 },
+        ];
+        const items = (overrides: Partial<PlayerGift> = {}) =>
+            gift({ pokemon: null, items: ROWS, message: 'Snacks.', ...overrides });
+        const acceptedItems = (overrides: Partial<AcceptGiftResponse> = {}): AcceptGiftResponse =>
+            accepted({ gift: items({ status: 'accepted' }), pokemon: null, ...overrides });
+        const listItems = async (listed: PlayerGift = items()) => {
             const read = service.refresh();
-            await answer('GET', MAILBOX, 200, { gifts: [items()] });
+            await answer('GET', MAILBOX, 200, { gifts: [listed] });
             await read;
+        };
+
+        it('grants each row once under its gift id, interactively, and asks no roster cap', async () => {
+            await listItems();
+            const cap = vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
+            grants.grant.mockResolvedValueOnce('bag').mockResolvedValueOnce('storage');
+            const pending = service.accept(GIFT_ID);
+            const request = await answer('POST', ACCEPT, 200, acceptedItems());
+
+            expect(await pending).toEqual({
+                ok: true,
+                entry: null,
+                money: null,
+                items: [
+                    { itemId: 'oran_berry', qty: 3, outcome: 'bag' },
+                    { itemId: 'reviver_seed', qty: 1, outcome: 'storage' },
+                ],
+                gift: items({ status: 'accepted' }),
+            });
+            expect(request.request.body).toEqual({ acceptKey: expect.stringMatching(UUID) });
+            expect(cap).not.toHaveBeenCalled();
+            expect(grants.grant.mock.calls.map(([call]) => call)).toEqual([
+                { id: `gift:${GIFT_ID}:oran_berry`, itemId: 'oran_berry', qty: 3, source: 'gift', interactive: true },
+                { id: `gift:${GIFT_ID}:reviver_seed`, itemId: 'reviver_seed', qty: 1, source: 'gift', interactive: true },
+            ]);
+            expect(giftItemGrantId(GIFT_ID, 'oran_berry')).toBe(`gift:${GIFT_ID}:oran_berry`);
+            expect(await save.getRoster()).toEqual([]);
+            expect(service.gifts()).toEqual([]);
+            expect(readAcceptLedger()).toEqual([]);
+            expect(sync.markDirty).toHaveBeenCalledTimes(1);
+        });
+
+        it('a row with no room stays owed, and one left behind says so: the accept is still done', async () => {
+            await listItems();
+            grants.grant.mockResolvedValueOnce('pending').mockResolvedValueOnce('declined');
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, acceptedItems());
+
+            const outcome = await pending;
+            expect(outcome.ok && outcome.items).toEqual([
+                { itemId: 'oran_berry', qty: 3, outcome: 'pending' },
+                { itemId: 'reviver_seed', qty: 1, outcome: 'declined' },
+            ]);
+            // Owed in the grant ledger now, which the square's drain offers again.
+            expect(readAcceptLedger()).toEqual([]);
+        });
+
+        it('a row an earlier pass settled reads as where it went', async () => {
+            await listItems();
+            grants.grant.mockResolvedValue('already-granted');
+            grants.outcomeOf.mockImplementation(async id => (id.endsWith('oran_berry') ? 'storage' : 'declined'));
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, acceptedItems({ alreadyAccepted: true }));
+
+            const outcome = await pending;
+            expect(outcome.ok && outcome.items?.map(row => row.outcome)).toEqual(['storage', 'declined']);
+            expect(grants.outcomeOf).toHaveBeenCalledWith(`gift:${GIFT_ID}:oran_berry`);
+        });
+
+        it('a replay nobody pressed for grants without opening the make-room panel', async () => {
+            const key = recordAccept(GIFT_ID, 7);
+            const replay = service.recoverAccepts();
+            const request = await answer('POST', ACCEPT, 200, acceptedItems({ alreadyAccepted: true }));
+            await replay;
+            expect(request.request.body).toEqual({ acceptKey: key });
+            expect(grants.grant).toHaveBeenCalledTimes(2);
+            expect(grants.grant.mock.calls.every(([call]) => call.interactive === false)).toBe(true);
+            expect(readAcceptLedger()).toEqual([]);
+        });
+
+        it("another slot's or device's accept grants nothing here and says where it went", async () => {
+            await listItems();
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, acceptedItems({ alreadyAccepted: true, acceptedHere: false }));
+
+            expect(await pending).toEqual({ ok: false, reason: 'accepted-elsewhere' });
+            expect(grants.grant).not.toHaveBeenCalled();
+            expect(service.gifts()).toEqual([]);
+            expect(readAcceptLedger()).toEqual([]);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
+        it('a sign-out between two rows grants no more and keeps the entry for that account', async () => {
+            await listItems();
+            grants.grant.mockImplementationOnce(async () => {
+                accountVersion = 2;
+                return 'bag';
+            });
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, acceptedItems());
+
+            expect(await pending).toEqual({ ok: false, reason: 'signed-out' });
+            expect(grants.grant).toHaveBeenCalledTimes(1);
+            expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7, acceptKey: expect.stringMatching(UUID) }]);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
+        it('a restore while the accept was out grants nothing into the replacement save', async () => {
+            await listItems();
+            const pending = service.accept(GIFT_ID);
+            await vi.waitFor(() => {
+                const [request] = http.match({ method: 'POST', url: ACCEPT });
+                if (!request) throw new Error('no accept sent yet');
+                void TestBed.inject(DatabaseService).replaceSave(async () => undefined);
+                request.flush(acceptedItems(), { status: 200, statusText: 'OK' });
+            }, { interval: 1 });
+
+            expect(await pending).toEqual({ ok: false, reason: 'signed-out' });
+            expect(grants.grant).not.toHaveBeenCalled();
+            expect(readAcceptLedger()).toHaveLength(1);
+        });
+
+        it('an item this build does not know is not accepted: asked first, it stays in the mailbox', async () => {
+            await listItems(items({ items: [{ itemId: 'item_from_a_newer_catalog', qty: 1 }] }));
             expect(await service.accept(GIFT_ID)).toEqual({ ok: false, reason: 'update-required' });
             expect(service.gifts()).toHaveLength(1);
             expect(readAcceptLedger()).toEqual([]);
             nothingSent();
         });
 
-        it('a replay that turns out to be one keeps its entry for a build that can credit it', async () => {
+        it('a replay that turns out to name an unknown item keeps its entry for a build that can grant it', async () => {
             recordAccept(GIFT_ID, 7);
             const replay = service.recoverAccepts();
-            await answer('POST', ACCEPT, 200, accepted({ gift: items(), pokemon: null, alreadyAccepted: true }));
+            const unknown = items({ status: 'accepted', items: [{ itemId: 'item_from_a_newer_catalog', qty: 1 }] });
+            await answer('POST', ACCEPT, 200, accepted({ gift: unknown, pokemon: null, alreadyAccepted: true }));
             await replay;
+            expect(grants.grant).not.toHaveBeenCalled();
             expect(readAcceptLedger()).toHaveLength(1);
+        });
+
+        it('can grant only rows the shared catalog gifts and this build knows', () => {
+            expect(canGrantItems(ROWS)).toBe(true);
+            expect(canGrantItems([{ itemId: 'item_from_a_newer_catalog', qty: 1 }])).toBe(false);
+            expect(canGrantItems([...ROWS, { itemId: 'oran_berry', qty: 1 }])).toBe(false);
         });
 
         it('is a gift to the main menu', async () => {

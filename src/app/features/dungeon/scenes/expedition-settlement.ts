@@ -3,7 +3,7 @@ import { missionResultLabel } from '../ui/dialog/expedition-results-dialog/exped
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { dungeonName, type DungeonDef, type DungeonNameTranslate } from '../../../shared/config/dungeon-registry';
-import { PIT_NAME } from '../../../shared/config/pit-config';
+import { pitName } from '../../../shared/config/pit-config';
 import type { PmdMissionDoc } from '../../../core/services/database/database.service';
 import { rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
 
@@ -35,7 +35,7 @@ export function initialExpeditionResults(
     translate: DungeonNameTranslate = key => key,
 ): ExpeditionResultsData {
     return {
-        dungeonName: isPit ? PIT_NAME : (def ? dungeonName(translate, def) : 'the dungeon'),
+        dungeonName: isPit ? pitName(translate) : (def ? dungeonName(translate, def) : translate('story.results.unknown-dungeon')),
         outcome: 'clear',
         firstClear: false,
         moneyEarned: 0,
@@ -102,7 +102,7 @@ export function missionCredits(
     carriedIds: ReadonlySet<string>,
 ): Pick<ExpeditionResultsData, 'rescuesCompleted' | 'missionsCompleted'> {
     let rescuesCompleted = 0;
-    const missionsCompleted: string[] = [];
+    const missionsCompleted: ExpeditionResultsData['missionsCompleted'] = [];
     for (const doc of missionDocs) {
         if (!carriedIds.has(doc.id) || doc.status !== 'completed') continue;
         if (rescueJobIdFrom(doc.id) !== null || rescueCodeFrom(doc.id)) {

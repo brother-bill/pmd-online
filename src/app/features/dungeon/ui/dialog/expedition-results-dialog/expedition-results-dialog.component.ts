@@ -1,3 +1,4 @@
+import { localizeMissionClient } from '../../../lib/rescue-code/rescue-code-client';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
@@ -21,22 +22,29 @@ const LIMIT_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>>
     home: { label: 'capacity.home', aria: 'capacity.aria.home' },
 };
 
-/** One-line credit for a mission completed during the run. */
-export function missionResultLabel(mission: Mission): string {
-    switch (mission.type) {
-        case 'rescue':
-            return `Rescued ${mission.target} for ${mission.client}`;
-        case 'defeat-outlaw':
-            return `Defeated the outlaw ${mission.target}`;
-        case 'find-item':
-            return `Found ${mission.client}'s ${mission.target}`;
-        case 'deliver-item':
-            return `Delivered a ${mission.target} to ${mission.client}`;
-        case 'escort':
-            return `Escorted ${mission.client} safely`;
-        default:
-            return 'Mission complete';
-    }
+/**
+ * One-line credit for a mission completed during the run, as an i18n key and
+ * its params: the dialog resolves it at render time, in the player's language.
+ */
+export interface MissionCredit {
+    key: string;
+    params: Record<string, string>;
+}
+
+/** Each mission type's credit line; anything else reads "Mission complete". */
+const MISSION_CREDIT_KEYS: Partial<Record<Mission['type'], string>> = {
+    rescue: 'story.results.mission.rescue',
+    'defeat-outlaw': 'story.results.mission.defeat-outlaw',
+    'find-item': 'story.results.mission.find-item',
+    'deliver-item': 'story.results.mission.deliver-item',
+    escort: 'story.results.mission.escort',
+};
+
+export function missionResultLabel(mission: Mission): MissionCredit {
+    return {
+        key: MISSION_CREDIT_KEYS[mission.type] ?? 'story.results.mission.other',
+        params: { target: mission.target ?? '', client: mission.client },
+    };
 }
 
 export interface ExpeditionResultsData {
@@ -84,7 +92,7 @@ export interface ExpeditionResultsData {
     /** Player-rescue completions get their own credit line. */
     rescuesCompleted: number;
     /** Labels of missions completed this run (rewards wait at the board). */
-    missionsCompleted: string[];
+    missionsCompleted: MissionCredit[];
     /** How the dungeon was cleared: the party, stats and held items.
      *  boostedKeys marks stats enhanced by vitamins/held items (rendered
      *  highlighted). */
@@ -110,25 +118,25 @@ export interface ExpeditionResultsData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame label="Expedition results">
+        <app-pmd-dialog-frame [label]="t('story.results.label')">
             <h2 class="title" pmdDialogHeader>{{ heading }}</h2>
             <p class="subtitle" pmdDialogHeader>{{ subheading }}</p>
             <ul class="lines">
                 @if (data.moneyEarned > 0) {
-                <li>💰 Earned {{ data.moneyEarned }} Poké</li>
+                <li>{{ t('story.results.money-earned', { amount: data.moneyEarned }) }}</li>
                 }
                 @if (data.rpEarned > 0) {
-                <li>⭐ Earned {{ data.rpEarned }} Rescue Points</li>
+                <li>{{ t('story.results.rp-earned', { amount: data.rpEarned }) }}</li>
                 }
                 @if (data.clearItem; as item) {
-                <li>🎁 First-clear reward: {{ itemName(item.itemId) }} ×{{ item.qty }}</li>
+                <li>{{ t('story.results.first-clear', { item: itemName(item.itemId), qty: item.qty }) }}</li>
                 }
                 @if (data.bossDrop; as drop) {
-                <li>👑 Boss drop: {{ itemName(drop.itemId) }} ×{{ drop.qty }}</li>
+                <li>{{ t('story.results.boss-drop', { item: itemName(drop.itemId), qty: drop.qty }) }}</li>
                 }
                 @if ((data.haul ?? []).length > 0) {
                 <li>
-                    🪵 Materials:
+                    {{ t('story.results.materials') }}
                     @for (entry of data.haul ?? []; track entry.itemId; let last = $last) {
                     {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
                     }
@@ -138,21 +146,23 @@ export interface ExpeditionResultsData {
                 <li>{{ t('story.crafting.haul.learned', { name: recipeName(recipeId) }) }}</li>
                 }
                 @if (data.moneyLost > 0) {
-                <li class="loss">💸 Lost {{ data.moneyLost }} carried Poké</li>
+                <li class="loss">{{ t('story.results.money-lost', { amount: data.moneyLost }) }}</li>
                 }
                 @if (data.lootLostQty > 0) {
-                <li class="loss">📦 Lost {{ data.lootLostQty }} carried item(s)</li>
+                <li class="loss">{{ t('story.results.items-lost', { count: data.lootLostQty }) }}</li>
                 }
                 @if ((data.stolenValue ?? 0) > 0) {
                 <li class="loss">
-                    🦎 Walked out with {{ data.stolenValue }} Poké of Kecleon's wares@if
-                    ((data.rpLost ?? 0) > 0) { — the guild docked {{ data.rpLost }} Rescue
-                    Points }
+                    @if ((data.rpLost ?? 0) > 0) {
+                    {{ t('story.results.stolen-docked', { amount: data.stolenValue ?? 0, rp: data.rpLost ?? 0 }) }}
+                    } @else {
+                    {{ t('story.results.stolen', { amount: data.stolenValue ?? 0 }) }}
+                    }
                 </li>
                 }
                 @if (data.lootBanked.length > 0) {
                 <li>
-                    🎒 Brought home:
+                    {{ t('story.results.brought-home') }}
                     @for (entry of data.lootBanked; track entry.itemId; let last = $last) {
                     {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
                     }
@@ -183,41 +193,41 @@ export interface ExpeditionResultsData {
                 </li>
                 }
                 @if (data.outcome === 'sos') {
-                <li>🆘 Your team awaits rescue — items stay with them until then.</li>
+                <li>{{ t('story.results.sos-waiting') }}</li>
                 }
-                @for (line of data.missionsCompleted; track line) {
-                <li>📜 {{ line }} — reward waiting at the bulletin board</li>
+                @for (line of data.missionsCompleted; track $index) {
+                <li>{{ t('story.results.mission-done', { mission: missionLine(line) }) }}</li>
                 }
                 @if (data.rescuesCompleted > 0) {
-                <li>💖 Rescued {{ data.rescuesCompleted }} fallen team(s)!</li>
+                <li>{{ t('story.results.rescues', { count: data.rescuesCompleted }) }}</li>
                 }
             </ul>
             @if (data.party && data.party.length > 0) {
             <div class="party">
-                <h3 class="party-title">The team</h3>
+                <h3 class="party-title">{{ t('story.results.team') }}</h3>
                 @for (member of data.party; track member.species) {
                 <div class="member">
                     <span class="member-name">
-                        {{ member.species }} <small>Lv {{ member.level }}</small>
-                        <small class="member-hp">{{ member.hp }}/{{ member.maxHp }} HP</small>
+                        {{ member.species }} <small>{{ t('common_units.level', { level: member.level }) }}</small>
+                        <small class="member-hp">{{ t('common_units.hp', { hp: member.hp, max: member.maxHp }) }}</small>
                     </span>
                     <span class="member-stats">
-                        <span [class.boosted]="member.boostedKeys.includes('atk')">ATK {{ member.stats.atk }}</span>
-                        <span [class.boosted]="member.boostedKeys.includes('spAtk')">SP.A {{ member.stats.spAtk }}</span>
-                        <span [class.boosted]="member.boostedKeys.includes('def')">DEF {{ member.stats.def }}</span>
-                        <span [class.boosted]="member.boostedKeys.includes('spDef')">SP.D {{ member.stats.spDef }}</span>
-                        <span [class.boosted]="member.boostedKeys.includes('speed')">SPE {{ member.stats.speed }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('atk')">{{ t('story.results.stat.atk') }} {{ member.stats.atk }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('spAtk')">{{ t('story.results.stat.spAtk') }} {{ member.stats.spAtk }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('def')">{{ t('story.results.stat.def') }} {{ member.stats.def }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('spDef')">{{ t('story.results.stat.spDef') }} {{ member.stats.spDef }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('speed')">{{ t('story.results.stat.speed') }} {{ member.stats.speed }}</span>
                     </span>
                     @if (member.heldItem) {
                     <span class="member-item">🎒 {{ itemName(member.heldItem) }}</span>
                     }
                 </div>
                 }
-                <small class="boost-hint"><span class="boosted">Gold</span> = boosted by items/vitamins</small>
+                <small class="boost-hint"><span class="boosted">{{ t('story.results.boost-gold') }}</span> {{ t('story.results.boost-hint') }}</small>
             </div>
             }
             <button type="button" class="action" pmdDialogFooter (click)="dialogRef.close()">
-                Return to town
+                {{ t('story.results.return') }}
             </button>
         </app-pmd-dialog-frame>
     `,
@@ -378,6 +388,13 @@ export class ExpeditionResultsDialogComponent {
         }
     }
 
+    /** A mission credit in the player's language, its client included (rescue codes store English). */
+    protected missionLine(line: MissionCredit): string {
+        const client = line.params['client'];
+        const params = client ? { ...line.params, client: localizeMissionClient(client, (k, p) => this.t(k, p)) } : line.params;
+        return this.t(line.key, params);
+    }
+
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
     }
@@ -386,11 +403,11 @@ export class ExpeditionResultsDialogComponent {
         switch (this.data.outcome) {
             case 'clear':
                 if (this.data.headingKey) return this.t(this.data.headingKey);
-                return this.data.firstClear ? 'Dungeon cleared! ✨' : 'Dungeon cleared!';
+                return this.t(this.data.firstClear ? 'story.results.heading.cleared-first' : 'story.results.heading.cleared');
             case 'sos':
-                return 'SOS sent!';
+                return this.t('story.results.heading.sos');
             default:
-                return 'Your team was defeated…';
+                return this.t('story.results.heading.defeated');
         }
     }
 
@@ -398,11 +415,11 @@ export class ExpeditionResultsDialogComponent {
         switch (this.data.outcome) {
             case 'clear':
                 if (this.data.subheadingKey) return this.t(this.data.subheadingKey, { dungeon: this.data.dungeonName });
-                return `${this.data.dungeonName} — expedition results`;
+                return this.t('story.results.subheading.cleared', { dungeon: this.data.dungeonName });
             case 'sos':
-                return `${this.data.dungeonName} — waiting for another team's rescue`;
+                return this.t('story.results.subheading.sos', { dungeon: this.data.dungeonName });
             default:
-                return `${this.data.dungeonName} — the team was carried back to town`;
+                return this.t('story.results.subheading.defeated', { dungeon: this.data.dungeonName });
         }
     }
 

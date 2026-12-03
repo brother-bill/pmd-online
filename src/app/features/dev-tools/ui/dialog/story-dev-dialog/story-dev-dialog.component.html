@@ -183,7 +183,7 @@
                             <li class="row point" [attr.data-quest-id]="quest.id">
                                 <span class="idx" aria-hidden="true"></span>
                                 <span class="main">
-                                    <span class="headline"><span class="row-name">{{ quest.title }}</span></span>
+                                    <span class="headline"><span class="row-name">{{ dev.questTitle(quest.id) }}</span></span>
                                     <span class="note desc">{{ quest.mission.type }} in {{ quest.mission.dungeonId }}{{ quest.requires.quest ? ', after ' + quest.requires.quest : '' }}</span>
                                 </span>
                                 <span class="row-actions">

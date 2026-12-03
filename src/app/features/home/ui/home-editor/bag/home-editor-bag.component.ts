@@ -223,11 +223,11 @@ export type BagTab = 'palette' | 'sets' | 'swatches';
                     class="row-button"
                     [attr.tabindex]="slot.active ? 0 : -1"
                     [attr.aria-current]="slot.active ? 'true' : null"
-                    [attr.aria-label]="swatchLabel(row.def.themeName, row.def.section)"
+                    [attr.aria-label]="swatchLabel(row.def.themeKey, row.def.section)"
                     (focus)="list.pointTo(slot.index)"
                     (click)="swatch.emit(row.swatchId)">
                     <span class="row-text">
-                        <span class="row-name" appAutoScrollLine>{{ row.def.themeName }}</span>
+                        <span class="row-name" appAutoScrollLine>{{ t(row.def.themeKey) }}</span>
                         <span class="row-meta">
                             <span class="row-layer">
                                 {{ sectionLabel(row.def.section) }}
@@ -855,9 +855,9 @@ export class HomeEditorBagComponent {
         return action ? `${label}${this.t('story.home.editor.sets.separator')}${action}` : label;
     }
 
-    protected swatchLabel(themeName: string, section: string): string {
+    protected swatchLabel(themeKey: string, section: string): string {
         return this.t('story.home.editor.swatch-label', {
-            item: themeName,
+            item: this.t(themeKey),
             section: this.sectionLabel(section),
         });
     }

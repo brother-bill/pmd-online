@@ -604,7 +604,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   error. A directory-scoped `--include` is fine, but slow; `pnpm run test:dir`
   takes a directory or a single file.
 - Deeper visual/behavioral verification: Playwright probe scripts against
-  `ng serve --port 4201` using the `window.__pmdTestApi` hooks
+  `pnpm dev` (port 4201, assets from the local folder) using the `window.__pmdTestApi` hooks
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,
   `dungeonState`, `currentScene`, …).
 
@@ -1082,6 +1082,15 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
 
 - All story/dialog text is i18n-keyed (`story.*` in `public/i18n/*.json`,
   en/es/ja) — never inline English in story flows.
+- **Every English string a player can read is translated or KNOWN** (owner,
+  2026-12-03). Two checks in `pnpm run lint` hold it: the ESLint rule
+  `pmd/no-hardcoded-text` for templates, and `scripts/english-literals.mjs`
+  for TypeScript literals, against `i18n/english-literals.json` (each file
+  allowed to hold English, with a count and the reason: internal, dev-only,
+  data-known, stays-english). New player text gets a key in all three packs;
+  text that never reaches a player gets its file's count raised with
+  `node scripts/english-literals.mjs --write` and a reason. Move names stay
+  English (owner); item, species, ability and IQ skill names are #5348.
 - The dungeon combat log is keyed too, under its own `dungeon.log.*`
   namespace (doc 30 §1.7). The store carries `{ key, params }` and the HUD
   resolves it at RENDER time, which is what makes a language switch
@@ -1213,7 +1222,13 @@ bug, because it hand-rolled its buttons and focus CSS. So:
     hits names the files and the fix: `pnpm run lint:spelling:fix -- <file>`
     rewrites them in place (no path: the whole app). A word that is
     American too comes out of `scripts/american-spelling/british-words.mjs`.
-- Dev server: `ng serve --port 4201`. Every developer tool is the Dev
+- Dev server: `pnpm dev` (`scripts/dev.mjs`: `ng serve --port 4201`, with
+  the game's assets served at `/assets-local` from `assets-local/` or
+  `PMD_ASSETS_DIR`, a local copy of the CDN; README.md, "Assets"). The dev
+  build never loads from the CDN by default (owner, 2026-12-03);
+  `?assets=https://assets.tahatime.com` borrows it while it still answers
+  other origins. Without a folder the art is missing, not the game: say so
+  rather than "fix" it. Every developer tool is the Dev
   tools hub (F3, or the Dev tools row of the main, town and dungeon menus),
   one gate `DebugToolsService.canUseDevTools()`: the dev server opens it with
   no flag; the e2e build wants `?dev` (`?debug` is an alias); production wants

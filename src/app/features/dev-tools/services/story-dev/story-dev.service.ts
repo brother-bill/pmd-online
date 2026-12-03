@@ -277,7 +277,8 @@ export class StoryDevService {
 
     /** A quest's title, for the banner and the strips. */
     questTitle(questId: string): string {
-        return getStoryQuest(questId)?.title ?? questId;
+        const quest = getStoryQuest(questId);
+        return quest ? String(this.trans.instant(quest.titleKey)) : questId;
     }
 
     // ─── what there is ───
@@ -488,13 +489,13 @@ export class StoryDevService {
                 level: recommendedLevel(highest + 1),
                 rankTier: base.chain.rankTier,
                 at: { quest: questId },
-                writeLabel: start ? `Starting quest "${quest.title}"` : `Setting progress to just before quest "${quest.title}"`,
-                changeLabel: `quest "${quest.title}"`,
+                writeLabel: start ? `Starting quest "${this.questTitle(quest.id)}"` : `Setting progress to just before quest "${this.questTitle(quest.id)}"`,
+                changeLabel: `quest "${this.questTitle(quest.id)}"`,
                 afterWrite: start ? () => this.acceptQuest(quest) : undefined,
-                travel: start ? { label: `Reading the intro of "${quest.title}", then into ${dungeon} 1F`, go: () => this.travelIntoQuest(quest) } : null,
+                travel: start ? { label: `Reading the intro of "${this.questTitle(quest.id)}", then into ${dungeon} 1F`, go: () => this.travelIntoQuest(quest) } : null,
                 arrival: () => ({
                     canFire: true,
-                    text: `On floor 1 of ${dungeon}: "${quest.title}" is accepted (${quest.mission.type} on floor ${quest.mission.targetFloor}). Its outro plays when the reward is claimed at the board.`,
+                    text: `On floor 1 of ${dungeon}: "${this.questTitle(quest.id)}" is accepted (${quest.mission.type} on floor ${quest.mission.targetFloor}). Its outro plays when the reward is claimed at the board.`,
                 }),
             });
         this.lastJump = run;

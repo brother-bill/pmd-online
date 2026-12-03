@@ -120,8 +120,10 @@ export const ACT4_SQUARE_CAST = {
     zangoose: { species: 'Zangoose', dexNo: 335 },
     chime: { species: 'Chimecho', dexNo: 358, name: 'Chime' },
     slurpuff: { species: 'Slurpuff', dexNo: 685 },
-    // Someone small (doc 71 §17 Q1): a Togepi then, a Togekiss now.
-    togekiss: { species: 'Togekiss', dexNo: 468, name: 'Someone small' },
+    // Someone small (doc 71 §17 Q1): a Togepi then, a Togekiss now. Its tag
+    // is a description, not a proper name, so it is translated where the
+    // lines are built (`ACT4_SQUARE_NAME_KEYS`).
+    togekiss: { species: 'Togekiss', dexNo: 468 },
     hooh: { species: 'Ho-Oh', dexNo: 250 },
     // Owner playtest 2026-11-29 (doc 71 §23): the shadow on the hill at A4-1c,
     // and Uxie's voice at the well at A4-6c, saying why the hero came back.
@@ -160,6 +162,11 @@ export const ACT4_RETURN_DEX_NOS = [...new Set([...ACT4_SQUARE_DEX_NOS, ...Objec
  * says Nib's name all together (doc 71: "**Everyone:** Nib."). Nobody here is
  * staged, so none of them is in `ACT4_SQUARE_CAST`.
  */
+/** Cast members whose tag is a translated description rather than a proper name or species. */
+export const ACT4_SQUARE_NAME_KEYS = {
+    togekiss: 'story.speaker.someone_small',
+} as const satisfies Partial<Record<keyof typeof ACT4_SQUARE_CAST, string>>;
+
 export const ACT4_SQUARE_VOICES = {
     everyone: 'story.speaker.everyone',
 } as const satisfies Record<string, string>;
@@ -546,7 +553,8 @@ export function act4SquareLines(
     script: StoryScript,
     speciesName: (species: string) => string,
 ): (table: readonly SceneLine[]) => StoryLine[] {
-    const cast = castLines(script, { ...ACT4_SQUARE_CAST, ...ACT4_RETURN_VOICE_CAST }, speciesName);
+    const named = { togekiss: { ...ACT4_SQUARE_CAST.togekiss, name: script.t(ACT4_SQUARE_NAME_KEYS.togekiss) } };
+    const cast = castLines(script, { ...ACT4_SQUARE_CAST, ...ACT4_RETURN_VOICE_CAST, ...named }, speciesName);
     const voices: Readonly<Record<string, string>> = ACT4_SQUARE_VOICES;
     return table =>
         table.map(line => {

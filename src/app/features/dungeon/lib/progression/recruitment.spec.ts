@@ -39,11 +39,18 @@ describe('recruitment — EoS rates', () => {
     it('wild chance: base + level band, boostable adds item/rank bonuses', () => {
         // Bulbasaur 8.2% + L50 band 12.5% = 20.7%
         expect(wildRecruitChance('bulbasaur', 318, 50, T)).toBeCloseTo(0.207, 4);
-        // + Golden Mask (itemBonus 0.201) = ~40.8%
-        expect(wildRecruitChance('bulbasaur', 318, 50, T, {}, { itemBonus: 0.201 })).toBeCloseTo(
-            0.408,
+        // + Friend Bow (itemBonus 0.10) = 30.7%
+        expect(wildRecruitChance('bulbasaur', 318, 50, T, {}, { itemBonus: 0.1 })).toBeCloseTo(
+            0.307,
             4,
         );
+    });
+
+    it('the best build today adds +44.5% to the base rate', () => {
+        // Bulbasaur 8.2% + Lv 99 24.5% + Master 5% + Friend Bow 10% + Fast Friend 5% = 52.7%
+        expect(
+            wildRecruitChance('bulbasaur', 318, 99, T, {}, { rankBonus: 0.05, itemBonus: 0.1, iqBonus: 0.05 }),
+        ).toBeCloseTo(0.527, 4);
     });
 
     it('Fast Friend IQ folds a +5% iqBonus into the boostable chance', () => {
@@ -65,7 +72,7 @@ describe('recruitment — EoS rates', () => {
     it('negative-base mons only recruit once boosts push the sum positive (clamped ≥0)', () => {
         // Kecleon -49.5%, even at L99 (+24.5%) still negative → clamped to 0
         expect(wildRecruitChance('kecleon', 440, 99, T)).toBe(0);
-        // With Golden Mask + Fast-Friend-ish rank it can cross 0
+        // A big enough bonus (+20.1% item, +5% rank) carries it past 0
         expect(
             wildRecruitChance('kecleon', 440, 99, T, {}, { itemBonus: 0.201, rankBonus: 0.05 }),
         ).toBeGreaterThan(0);
@@ -117,7 +124,7 @@ describe('bossRecruitRoll — the shared boss revisit roll (#1958)', () => {
             s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
             seeds.push(s);
         }
-        for (const mods of [{}, { rankBonus: 0.05 }, { friendBowBonus: 0.1 }, { rankBonus: 0.05, itemBonus: 0.5 }]) {
+        for (const mods of [{}, { rankBonus: 0.05 }, { itemBonus: 0.1 }, { rankBonus: 0.05, itemBonus: 0.5 }]) {
             const p = bossRecruitChance(mods);
             const hits = seeds.filter(seed => bossRecruitRoll(seed, 'tiny-woods') < p).length;
             // 4 sigma of a binomial at N = 40k is under 1 percentage point

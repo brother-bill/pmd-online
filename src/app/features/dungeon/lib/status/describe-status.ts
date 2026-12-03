@@ -2,7 +2,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
-import { STATUS_META } from '../turn-system/status-engine';
+import { STATUS_META, statusNameLine } from '../turn-system/status-engine';
 import { createRosterStats } from '../turn-system/entity-stats-factory';
 import {
     BRICK_TOUGH_MAX_HP,
@@ -88,7 +88,16 @@ export interface BaseStatRow {
     stat: BaseStat;
     label: LogLine;
     value: number;
+    /**
+     * How much of `value` the subject's saved vitamins put there (Protein,
+     * Iron, Calcium, Zinc, the speed one), 0 for none. Already IN `value`:
+     * this is the mark beside it, never a second number to add.
+     */
+    vitaminBoost: number;
 }
+
+/** The stats a vitamin (or a Life Seed) can raise for good, doc 06 §4. */
+export type VitaminStat = BaseStat | 'maxHp';
 
 export interface StatStageRow {
     stat: StageStat;
@@ -134,8 +143,13 @@ export interface StatusModifierRow {
     source: ModifierSource;
     /** Stable within a report: `track` key, and what the specs assert on. */
     id: string;
-    /** What it is called (an item, a status, a weather, an ability, a skill). */
-    name: string;
+    /**
+     * What it is called (an item, a status, a weather, an ability, a skill).
+     * A registry name (item, ability, IQ skill) is a plain string, English by
+     * design for now; a status or a weather is its pack key, resolved by the
+     * panel in the player's language.
+     */
+    name: string | LogLine;
     /** What it contributes, with the number wherever there is one. */
     effect: LogLine;
     /** Turns left, when the modifier is on a clock. `-1` never appears here. */
@@ -147,6 +161,8 @@ export interface StatusReport {
     level: number;
     hp: number;
     maxHp: number;
+    /** What Life Seeds added to `maxHp` (already in it), 0 for none. */
+    maxHpVitaminBoost: number;
     /** Always present — the stats this Pokémon fights with right now. */
     baseStats: BaseStatRow[];
     /** Empty when the subject carries no stage table (a town leader). */
@@ -187,6 +203,13 @@ export interface StatusSubject {
     statuses?: readonly EntityStatus[] | null;
     heldItem?: string | null;
     heldItemSticky?: boolean;
+    /**
+     * The saved vitamin boosts, when the caller knows them (a roster member:
+     * `PmdRosterEntry.statBoosts`). The stats above already include them;
+     * this only says which part of each number came from a vitamin, so the
+     * panel can mark it. Absent = no marks, never "no vitamins".
+     */
+    statBoosts?: Readonly<Partial<Record<VitaminStat, number>>> | null;
 }
 
 /** Weather tokens as the store spells them (`WeatherType`), or null for Clear. */
@@ -296,7 +319,7 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
         rows.push(
             row(
                 `immune.${type}`,
-                logLine('story.status.item.immune', { status: STATUS_META[type]?.label ?? type }),
+                logLine('story.status.item.immune', { status: statusNameLine(type) }),
             ),
         );
     }
@@ -404,7 +427,7 @@ function statusRows(subject: StatusSubject): StatusModifierRow[] {
     return (subject.statuses ?? []).map(status => ({
         source: 'status' as const,
         id: `status.${status.type}`,
-        name: STATUS_META[status.type]?.label ?? status.type,
+        name: statusNameLine(status.type),
         effect: logLine(`story.status.state.${status.type}`, statusParams(status)),
         // -1 is "until cured / floor end" (EntityStatus.turnsLeft) — a clock
         // with no number on it, so the row shows no clock at all.
@@ -446,7 +469,7 @@ function weatherRows(
         {
             source: 'weather',
             id: `weather.${weather}`,
-            name: weather,
+            name: { key: `dungeon.hud.weather.${weather}` },
             effect: logLine(`story.status.weather.${weather}`, weatherParams(weather)),
         },
     ];
@@ -460,7 +483,7 @@ function weatherRows(
         rows.push({
             source: 'weather',
             id: `weather.${weather}.immune`,
-            name: weather,
+            name: { key: `dungeon.hud.weather.${weather}` },
             effect: logLine('story.status.weather.immune'),
         });
     }
@@ -546,6 +569,16 @@ function iqRows(subject: StatusSubject): StatusModifierRow[] {
     return rows;
 }
 
+// ─── vitamins ───
+
+/** A saved boost as a whole, positive number; anything else is no mark. */
+function vitaminBoost(subject: StatusSubject, stat: VitaminStat): number {
+    const amount = subject.statBoosts?.[stat];
+    return typeof amount === 'number' && Number.isFinite(amount) && amount > 0
+        ? Math.floor(amount)
+        : 0;
+}
+
 // ─── the report ───
 
 /**
@@ -565,10 +598,12 @@ export function describeStatus(
         level: stats.level,
         hp: stats.hp,
         maxHp: stats.maxHp,
+        maxHpVitaminBoost: vitaminBoost(subject, 'maxHp'),
         baseStats: BASE_STATS.map(stat => ({
             stat,
             label: statLabel(stat),
             value: stats[stat],
+            vitaminBoost: vitaminBoost(subject, stat),
         })),
         stages,
         stagesChanged: stages.some(row => !row.neutral),
@@ -596,7 +631,7 @@ export interface RosterStatusEntry {
     iq?: number;
     heldItem?: string | null;
     heldItemSticky?: boolean;
-    statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    statBoosts?: Partial<Record<VitaminStat, number>>;
 }
 
 /**
@@ -620,5 +655,6 @@ export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
         stats: roster,
         heldItem: entry.heldItem,
         heldItemSticky: entry.heldItemSticky,
+        statBoosts: entry.statBoosts ?? null,
     };
 }

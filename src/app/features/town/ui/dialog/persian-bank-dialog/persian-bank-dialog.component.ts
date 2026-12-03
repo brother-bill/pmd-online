@@ -35,16 +35,16 @@ import { DOCUMENT } from '@angular/common';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, LibInfoTipComponent, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame label="Persian Bank">
-            <h2 class="title" pmdDialogHeader>Persian Bank</h2>
+        <app-pmd-dialog-frame [label]="t('story.bank.title')">
+            <h2 class="title" pmdDialogHeader>{{ t('story.bank.title') }}</h2>
             <p class="balances">
-                <span class="balance" role="status">👜 Carried: {{ money() }} Poké</span>
-                <span class="balance banked" role="status">🏦 Banked: {{ banked() }} Poké</span>
+                <span class="balance" role="status">{{ t('story.bank.carried', { amount: '' + money() }) }}</span>
+                <span class="balance banked" role="status">{{ t('story.bank.banked', { amount: '' + banked() }) }}</span>
             </p>
-            <p class="hint">Banked Poké is safe even if your team is defeated in a dungeon.</p>
+            <p class="hint">{{ t('story.bank.hint') }}</p>
 
             <div class="amount-row">
-                <label class="amount-label" for="bank-amount">Amount</label>
+                <label class="amount-label" for="bank-amount">{{ t('story.bank.amount') }}</label>
                 <input
                     id="bank-amount"
                     class="amount"
@@ -61,28 +61,28 @@ import { DOCUMENT } from '@angular/common';
                     libGameBtn variant="secondary" class="action"
                     [disabled]="amount() < 1 || money() < amount()"
                     (click)="deposit(amount())">
-                    Deposit
+                    {{ t('story.bank.deposit') }}
                 </button>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
                     [disabled]="amount() < 1 || banked() < amount()"
                     (click)="withdraw(amount())">
-                    Withdraw
+                    {{ t('story.bank.withdraw') }}
                 </button>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
                     [disabled]="money() === 0"
                     (click)="deposit(money())">
-                    Deposit All
+                    {{ t('story.bank.deposit-all') }}
                 </button>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
                     [disabled]="banked() === 0"
                     (click)="withdraw(banked())">
-                    Withdraw All
+                    {{ t('story.bank.withdraw-all') }}
                 </button>
             </div>
 
@@ -521,8 +521,8 @@ export class PersianBankDialogComponent {
         const moved = await this.save.depositMoney(amount);
         this.notice.set(
             moved
-                ? `Persian: “${amount} Poké tucked away safely, meow.”`
-                : 'Persian: “You aren’t carrying that much, meow.”',
+                ? this.t('story.bank.deposited', { amount: String(amount) })
+                : this.t('story.bank.deposit-short'),
         );
         await this.refresh();
     }
@@ -531,8 +531,8 @@ export class PersianBankDialogComponent {
         const moved = await this.save.withdrawMoney(amount);
         this.notice.set(
             moved
-                ? `Persian: “Here's your ${amount} Poké back. Spend it wisely!”`
-                : 'Persian: “Your vault doesn’t hold that much, meow.”',
+                ? this.t('story.bank.withdrawn', { amount: String(amount) })
+                : this.t('story.bank.withdraw-short'),
         );
         await this.refresh();
     }

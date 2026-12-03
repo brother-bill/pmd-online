@@ -89,11 +89,11 @@ describe('the move cards’ shared cast guard (move-cast.ts)', () => {
     it('casts through submitAction, and never submits a refused slot', () => {
         const submitAction = vi.fn();
         const dialog = { confirm: vi.fn() } as unknown as DialogService;
-        expect(castMoveSlot(TACKLE, { dialog, actions: { submitAction } })).toBe('cast');
+        expect(castMoveSlot(TACKLE, { dialog, actions: { submitAction }, t: (key: string) => key })).toBe('cast');
         expect(submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Tackle' });
         submitAction.mockClear();
-        expect(castMoveSlot({ ...TACKLE, sealed: true }, { dialog, actions: { submitAction } })).toBe('refused');
-        expect(castMoveSlot(undefined, { dialog, actions: { submitAction } })).toBe('refused');
+        expect(castMoveSlot({ ...TACKLE, sealed: true }, { dialog, actions: { submitAction }, t: (key: string) => key })).toBe('refused');
+        expect(castMoveSlot(undefined, { dialog, actions: { submitAction }, t: (key: string) => key })).toBe('refused');
         expect(submitAction).not.toHaveBeenCalled();
     });
 });

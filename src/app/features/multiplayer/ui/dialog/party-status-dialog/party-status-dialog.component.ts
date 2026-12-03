@@ -1,3 +1,4 @@
+import { statusNameKey } from '../../../../../shared/lib/status/status-name-key';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
@@ -610,11 +611,11 @@ export class PartyStatusDialogComponent {
         });
     }
 
-    /** Names come from the status registry, like every other status label. */
+    /** Glyphs come from the status registry; names from `dungeon.status.name.*`. */
     protected conditionsText(row: PartyStatusRow): string {
         if (row.statuses.length === 0) return this.t('story.party.status.conditions-none');
         const list = row.statuses
-            .map(type => `${STATUS_META[type].glyph} ${STATUS_META[type].label}`)
+            .map(type => `${STATUS_META[type].glyph} ${this.t(statusNameKey(type))}`)
             .join(', ');
         return this.t('story.party.status.conditions', { list });
     }

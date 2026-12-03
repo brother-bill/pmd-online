@@ -1,6 +1,6 @@
 import type { Provider } from '@angular/core';
 import { TEST_API_LOADER } from '../features/dev-tools/services/debug-tools.service';
-import { trackTestApiChunkLoad } from '../features/dev-tools/services/test-api-chunk-loads';
+import { trackBackgroundChunkLoad } from '../shared/lib/util/background-chunk-loads';
 
 /**
  * How the test API's chunk is fetched (`TEST_API_LOADER`, audit PMD-06).
@@ -13,12 +13,12 @@ import { trackTestApiChunkLoad } from '../features/dev-tools/services/test-api-c
  * one.
  *
  * Tracked so the unit suite can await a load a spec started
- * (`test-api-chunk-loads.ts` says why); the app never waits on it.
+ * (`background-chunk-loads.ts` says why); the app never waits on it.
  */
 export function provideTestApiLoader(): Provider {
     return {
         provide: TEST_API_LOADER,
-        useValue: () => trackTestApiChunkLoad(
+        useValue: () => trackBackgroundChunkLoad(
             import('./test-api/test-api.service').then(module => module.TestApiService),
         ),
     };

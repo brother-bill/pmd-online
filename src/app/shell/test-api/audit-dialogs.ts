@@ -43,7 +43,10 @@ export const SAMPLE_RUN_RESULTS: ExpeditionResultsData = {
     ],
     lootLostQty: 0,
     rescuesCompleted: 1,
-    missionsCompleted: ['Rescued Caterpie for Metapod', 'Found Shellos\'s Oran Berry'],
+    missionsCompleted: [
+        { key: 'story.results.mission.rescue', params: { target: 'Caterpie', client: 'Metapod' } },
+        { key: 'story.results.mission.find-item', params: { target: 'Oran Berry', client: 'Shellos' } },
+    ],
     party: ['Bulbasaur', 'Charmander', 'Squirtle', 'Pikachu'].map((species, i) => ({
         species,
         level: 8 + i,

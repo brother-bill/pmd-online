@@ -420,15 +420,15 @@ describe('stakes: bounds, the purse cap and the quick row (owner, 2026-09-29)', 
             fixture.detectChanges();
         };
         press(1);
-        expect(stakeLabel(el)).toContain('1,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"1,000"');
         press(2);
-        expect(stakeLabel(el)).toContain('10,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"10,000"');
         press(3); // Max: the whole purse
-        expect(stakeLabel(el)).toContain('20,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"20,000"');
         press(4); // ½
-        expect(stakeLabel(el)).toContain('10,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"10,000"');
         press(5); // ×2
-        expect(stakeLabel(el)).toContain('20,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"20,000"');
         expect(refusal(el)).toBe('');
         el.querySelector<HTMLButtonElement>('.footer button')!.click();
         await fixture.whenStable();
@@ -444,19 +444,19 @@ describe('stakes: bounds, the purse cap and the quick row (owner, 2026-09-29)', 
         expect(quick(el)[1].getAttribute('aria-disabled')).toBeNull();
         tenThousand.click();
         fixture.detectChanges();
-        expect(stakeLabel(el)).toContain('100 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"100"');
         expect(refusal(el)).toContain('over-purse');
         expect(refusal(el)).toContain('"money":"3,000"');
         expect(el.querySelector('.refusal')!.getAttribute('role')).toBe('status');
         // Any accepted change clears the words.
         quick(el)[3].click();
         fixture.detectChanges();
-        expect(stakeLabel(el)).toContain('3,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"3,000"');
         expect(refusal(el)).toBe('');
         // Doubling AT the purse is refused too.
         quick(el)[5].click();
         fixture.detectChanges();
-        expect(stakeLabel(el)).toContain('3,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"3,000"');
         expect(refusal(el)).toContain('over-purse');
     });
 
@@ -468,16 +468,16 @@ describe('stakes: bounds, the purse cap and the quick row (owner, 2026-09-29)', 
         };
         press(0); // 100
         press(4); // ½ → 50
-        expect(stakeLabel(el)).toContain(': 50 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"50"');
         press(4); // ½ → 25, down to the grain: 20
-        expect(stakeLabel(el)).toContain(': 20 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"20"');
         press(4);
         press(4); // never under the minimum
-        expect(stakeLabel(el)).toContain(`: ${BALANCE.casino.minBet} Poké`);
+        expect(stakeLabel(el)).toContain(`"amount":"${BALANCE.casino.minBet}"`);
         press(3);
-        expect(stakeLabel(el)).toContain('50,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"50,000"');
         press(5);
-        expect(stakeLabel(el)).toContain('50,000 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"50,000"');
         expect(refusal(el)).toContain('over-limit');
     });
 
@@ -516,7 +516,7 @@ describe('stakes: bounds, the purse cap and the quick row (owner, 2026-09-29)', 
         await fixture.whenStable();
         fixture.detectChanges();
         expect(slider(el).max).toBe('400');
-        expect(stakeLabel(el)).toContain(': 400 Poké');
+        expect(stakeLabel(el)).toContain('"amount":"400"');
     });
 });
 

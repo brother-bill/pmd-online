@@ -3,6 +3,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { Subject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { LuminousSpringDialogComponent } from './luminous-spring-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
@@ -62,7 +63,7 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
             pmdMissions: new FakeCollection('id', []),
             pmdTownRecords: new FakeCollection('id', []),
         };
-        const translate = { instant: (key: string) => key };
+        const translate = enTranslation();
         playRoster = vi.fn(async () => 'watched');
         await TestBed.configureTestingModule({
             imports: [LuminousSpringDialogComponent],

@@ -48,6 +48,8 @@ export type MoveCastOutcome = 'refused' | 'cast' | 'confirming';
 export interface MoveCastDeps {
     readonly dialog: DialogService;
     readonly actions: Pick<DungeonActionService, 'submitAction'>;
+    /** The friendly-fire prompt's words (`TranslationService.instant`). */
+    readonly t: (key: string, params?: Record<string, unknown>) => string;
 }
 
 /**
@@ -62,7 +64,7 @@ export function castMoveSlot(slot: MoveSlotSnapshot | null | undefined, deps: Mo
     if (!slot || moveCastRefusal(slot) !== null) return 'refused';
     const inBlast = slot.alliesInBlast ?? 0;
     if (inBlast > 0) {
-        void confirmFriendlyFire(deps.dialog, slot.name, inBlast).then(go => {
+        void confirmFriendlyFire(deps.dialog, slot.name, inBlast, deps.t).then(go => {
             if (go) deps.actions.submitAction({ type: 'attack', moveName: slot.name });
         });
         return 'confirming';

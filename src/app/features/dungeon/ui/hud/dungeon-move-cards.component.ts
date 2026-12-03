@@ -566,7 +566,7 @@ export class DungeonMoveCardsComponent {
             return 'blocked';
         }
         const slot = this.store.playerEntity()?.moveSlots?.[index];
-        const outcome = castMoveSlot(slot, { dialog: this.dialog, actions: this.actions });
+        const outcome = castMoveSlot(slot, { dialog: this.dialog, actions: this.actions, t: (key, params) => this.t(key, params) });
         this.playSound(outcome === 'refused' ? 'menuCancel' : 'menuConfirm');
         return outcome;
     }

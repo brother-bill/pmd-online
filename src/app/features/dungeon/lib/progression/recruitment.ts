@@ -31,14 +31,21 @@ export interface PMDRecruitData {
     fixed?: boolean;
 }
 
+/**
+ * The bonuses a recruit roll adds on top of the species' base rate. Every
+ * field is a fraction (0.05 = +5 percentage points) and they simply add.
+ */
 export interface RecruitModifiers {
-    /** Team-rank recruit bonus, 0..0.05 (doc 04). */
+    /** Team-rank bonus, `RANK_TIERS[].recruitBonus`: 0 at Normal up to 0.05 at Master (doc 04). */
     rankBonus?: number;
-    /** +0.05 when the leader holds a Friend Bow (EoS). */
-    friendBowBonus?: number;
-    /** Held recruit-item bonus — Amber Tear +0.15, Golden Mask +0.201, type Treasure +0.20. */
+    /**
+     * The LEADER's held item, `held.recruitBonus` in the item registry. One
+     * item, counted once: today only the Friend Bow carries one (+0.10).
+     * Callers read it off the leader when they roll, never from a value cached
+     * when the item was given (a cached copy counted the bow twice).
+     */
     itemBonus?: number;
-    /** Leader IQ recruit bonus — Fast Friend +0.05 (doc 16). */
+    /** Leader IQ bonus — Fast Friend +0.05 (doc 16). Wild rolls only. */
     iqBonus?: number;
 }
 
@@ -76,9 +83,17 @@ export function recruitBase(
 
 /**
  * Wild recruitment chance when the team leader lands the KO (doc 03 §3).
- * EoS model: base(species) + level band, plus rank/Friend-Bow/item bonuses when
- * the species is boostable. Fixed mons always join; the result is clamped to
- * [0,1] so negative-base mons only recruit once boosts push the sum positive.
+ * EoS model, all additive:
+ *
+ *   base(species) + level band + rank + held item + Fast Friend
+ *
+ * clamped to [0,1], so negative-base (evolved) mons only recruit once the
+ * bonuses push the sum positive. Fixed mons always join; a non-boostable
+ * legendary keeps its base rate and ignores every bonus. A shiny rolls exactly
+ * like its species — the coat changes the message, never the odds.
+ *
+ * Best case today: Lv 99 (+0.245) + Master rank (+0.05) + Friend Bow (+0.10)
+ * + Fast Friend (+0.05) = +0.445 on top of the base rate.
  */
 export function wildRecruitChance(
     speciesId: string,
@@ -97,19 +112,21 @@ export function wildRecruitChance(
         rec.baseRate +
         recruitLevelBand(leaderLevel) +
         (mods.rankBonus ?? 0) +
-        (mods.friendBowBonus ?? 0) +
         (mods.itemBonus ?? 0) +
         (mods.iqBonus ?? 0);
     return Math.max(0, Math.min(1, chance));
 }
 
-/** Boss recruitment on revisit (doc 03 §2): 20% base, hard cap 40%. */
+/**
+ * Boss recruitment on revisit (doc 03 §2): 20% base + rank + the leader's
+ * held item, hard cap 40%. No level band, and the boss roll passes no IQ
+ * bonus, so today's best is 0.20 + 0.05 + 0.10 = 35%.
+ */
 export function bossRecruitChance(mods: RecruitModifiers = {}): number {
     return Math.min(
         0.4,
         0.2 +
             (mods.rankBonus ?? 0) +
-            (mods.friendBowBonus ?? 0) +
             (mods.itemBonus ?? 0) +
             (mods.iqBonus ?? 0),
     );
@@ -127,7 +144,7 @@ export function bossRecruitChance(mods: RecruitModifiers = {}): number {
  * about whether the boss joined (#1958). Solo, the run seed is a fresh
  * random one, so the odds are exactly the old `Math.random` odds.
  *
- * The threshold stays each player's own — rank and the leader's Friend Bow
+ * The threshold stays each player's own — rank and the leader's held item
  * are personal, and the boss joins each player's private roster. With one
  * shared roll the outcomes are nested: whoever is offered the boss, everyone
  * with at least their chance is offered it too.

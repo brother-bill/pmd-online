@@ -15,6 +15,8 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { logText } from '../../../../../testing/log-text';
+import { statLabel } from '../../../../shared/lib/log-line/stat-label';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { entityRef, toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 
 import { resolvePartyItem } from './party-strike-resolver';
@@ -236,6 +238,35 @@ describe('ItemUseHandler — registry effect verification', () => {
             );
             emit.mockRestore();
         }
+    });
+
+    it('the vitamin line names the stat it raised and by how much', async () => {
+        const vitamins = Object.values(ITEM_REGISTRY).filter(
+            def => def.effect.kind === 'permanent-stat',
+        );
+        for (const def of vitamins) {
+            const effect = def.effect as { stat: string; amount: number };
+            const entity = makeEntity();
+            const { handler, context, logged } = makeHandler([def.id], entity);
+            await handler.useItem(def.id, entity, context);
+            const line = logged.find(l => l.key === 'dungeon.log.item.vitamin');
+            expect(line, `${def.id} logs the vitamin line`).toBeDefined();
+            // The stat is a NESTED line, so a language switch re-translates it.
+            expect(line?.params?.['stat']).toEqual(statLabel(effect.stat));
+            expect(line?.params?.['amount']).toBe(effect.amount);
+        }
+
+        const calcium = makeEntity();
+        const sp = makeHandler(['calcium'], calcium);
+        await sp.handler.useItem('calcium', calcium, sp.context);
+        expect(sp.messages.at(-1)).toMatch(/Its Sp\. Atk rose by 1!$/);
+
+        const seed = makeEntity();
+        const hp = makeHandler(['life_seed'], seed);
+        await hp.handler.useItem('life_seed', seed, hp.context);
+        expect(hp.messages.at(-1)).toMatch(
+            new RegExp(`Its Max HP rose by ${BALANCE.lifeSeedMaxHp}!$`),
+        );
     });
 
     it('gummis restore belly and announce the IQ gain for roster persistence', async () => {

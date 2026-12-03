@@ -7,13 +7,16 @@ import {
     GiftReplyBodySchema,
     GiftsResponseSchema,
     ReplyToGiftResponseSchema,
+    giftItemsProblems,
     pmdGifts,
     pmdXpForLevel,
+    type GiftItem,
     type GiftPokemonSpec,
     type PlayerGift,
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import { GIFTS } from '../../../shared/config/balance.config';
+import { getItemDef } from '../../../shared/config/item-registry';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { ARRIVAL_MOVES, type ArrivalMoves } from '../transfer/arrival-moves.token';
@@ -23,9 +26,11 @@ import { DatabaseService, type PmdRosterEntry } from '../database/database.servi
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
+import { ItemGrantService, type GrantResult } from './item-grant.service';
 import {
     acceptsFor,
     clearAccept,
+    giftItemGrantId,
     giftRefusalFromBody,
     recordAccept,
     refusalEndsGift,
@@ -73,9 +78,28 @@ export type GiftAcceptOutcome =
            * earlier pass had already credited it here; null for any other gift.
            */
           money: number | null;
+          /**
+           * Where each row of an item gift went (doc 81 §5), in the gift's
+           * order; absent for any other gift.
+           */
+          items?: readonly GiftItemLanding[];
           gift: PlayerGift;
       }
     | { ok: false; reason: GiftRefusal };
+
+/**
+ * One row of an accepted item gift, and where `ItemGrantService` put it:
+ *
+ * - `bag` / `storage`: placed (or placed by an earlier pass on this save);
+ * - `declined`: the player left it behind at the make-room panel;
+ * - `pending`: no room yet. It is owed in the grant ledger and offered
+ *   again at the next safe point (the square's drain), never dropped.
+ */
+export interface GiftItemLanding {
+    readonly itemId: string;
+    readonly qty: number;
+    readonly outcome: 'bag' | 'storage' | 'declined' | 'pending';
+}
 
 export type GiftDeclineOutcome = { ok: true; gift: PlayerGift } | { ok: false; reason: GiftRefusal };
 
@@ -84,7 +108,7 @@ export type GiftReplyOutcome = { ok: true; gift: PlayerGift } | { ok: false; rea
 
 /**
  * What the main menu's prompt says: `message` when every gift it names is a
- * message alone (#3380), `gift` when any brings a Pokémon or Poké.
+ * message alone (#3380), `gift` when any brings a Pokémon, Poké or items.
  */
 export type MenuPromptKind = 'gift' | 'message';
 
@@ -120,6 +144,10 @@ interface Answer {
  *   is the player saying "got it": nothing is minted or placed, and the
  *   roster cap does not apply. A gift whose `replyMode` is `freeText` may be
  *   answered once (`reply`).
+ * - A gift may be **Poké** (doc 81 §4), credited once per save under its
+ *   receipt, or **plain items** (doc 81 §5), each row handed to
+ *   `ItemGrantService` under `gift:<giftId>:<itemId>`, whose ledger lands it
+ *   once per save and owes what does not fit.
  *
  * Like every service-backed corner of the game it is optional (the offline
  * rule): nothing waits on it, a failure is a sentence, and the mailbox keeps
@@ -146,6 +174,7 @@ export class GiftService {
     private readonly notices = inject(TransferNoticeService);
     private readonly crashReports = inject(CrashReportService);
     private readonly db = inject(DatabaseService);
+    private readonly grants = inject(ItemGrantService);
     /** The gift routes, through their route definitions (`pmdRouteSend`). */
     private readonly http = inject(HttpClient);
 
@@ -326,12 +355,12 @@ export class GiftService {
         // that names its remedy rather than a Pokémon the register minted and
         // this save cannot hold. (The server holds the same line.) A message
         // brings nobody, so it is only skipped for a gift known to be one, and
-        // so does a money gift.
+        // so do a money gift and an item gift.
         const known = this._gifts().find(gift => gift.id === giftId);
-        // Item gifts are credited by a later build (doc 81 §9, child 10).
-        // This one sends a key, so the server would take the accept; asked
-        // first, the gift stays in the mailbox instead of landing nowhere.
-        if (known && known.items !== null) return { ok: false, reason: 'update-required' };
+        // An item this build's bag does not know (a catalog newer than the
+        // build): asked first, the gift stays in the mailbox for a build that
+        // can, instead of being accepted into nowhere.
+        if (known && known.items !== null && !canGrantItems(known.items)) return { ok: false, reason: 'update-required' };
         const bringsNobody = known !== undefined && known.pokemon === null;
         if (!bringsNobody && !(await this.save.canAddToRoster())) return { ok: false, reason: 'roster-full' };
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
@@ -340,7 +369,9 @@ export class GiftService {
         const acceptKey = recordAccept(giftId, this.userId());
         const answer = await this.post(giftId, 'accept', { acceptKey });
         if (!answer.ok) return answer;
-        return this.place(giftId, answer.body, owner);
+        // The player pressed Accept here, so a row with no room may open the
+        // make-room panel (over the gifts dialog).
+        return this.place(giftId, answer.body, owner, { interactive: true });
     }
 
     /**
@@ -366,7 +397,9 @@ export class GiftService {
                     if (answer.reason === 'offline' || answer.reason === 'unavailable') break;
                     continue;
                 }
-                const outcome = await this.place(giftId, answer.body, owner);
+                // A replay nobody pressed for: a row with no room stays owed,
+                // and the square's drain asks about it, where a modal is safe.
+                const outcome = await this.place(giftId, answer.body, owner, { interactive: false });
                 if (outcome.ok && outcome.entry) placed.push(outcome.entry);
             }
         } catch (error) {
@@ -383,7 +416,7 @@ export class GiftService {
      * leaves the ledger entry for that account's next load rather than
      * placing its Pokémon (or its Poké) in this save.
      */
-    private async place(giftId: string, body: unknown, owner: AcceptOwner): Promise<GiftAcceptOutcome> {
+    private async place(giftId: string, body: unknown, owner: AcceptOwner, opts: { interactive: boolean }): Promise<GiftAcceptOutcome> {
         const account = owner.account;
         const parsed = AcceptGiftResponseSchema.safeParse(body);
         if (!parsed.success) {
@@ -395,9 +428,7 @@ export class GiftService {
         const { gift, pokemon, acceptedHere } = parsed.data;
         if (this.auth.accountVersion !== account) return { ok: false, reason: 'signed-out' };
         if (gift.money !== null) return this.creditMoney(giftId, gift, gift.money, acceptedHere, owner);
-        // Accepted, but a kind this build cannot credit: the ledger keeps it,
-        // so a build that can will (the unparsable shape's rule above).
-        if (gift.items !== null) return { ok: false, reason: 'update-required' };
+        if (gift.items !== null) return this.grantItems(giftId, gift, gift.items, acceptedHere, owner, opts.interactive);
         if (!gift.pokemon || !pokemon) {
             // A message-only gift: the accept is the whole of it.
             clearAccept(giftId);
@@ -453,6 +484,61 @@ export class GiftService {
         this.forget(giftId);
         this.sync.markDirty();
         return { ok: true, entry: null, money: amount, gift };
+    }
+
+    /**
+     * An accepted item gift → its rows in this save, each exactly once (doc 81
+     * §5).
+     *
+     * - `acceptedHere` false: another slot's or device's accept, as for money.
+     *   Nothing is granted here.
+     * - An item this build does not know: the ledger keeps the entry, so a
+     *   build that can will grant it (the unparsable shape's rule).
+     * - Otherwise each row is `ItemGrantService.grant` under
+     *   `gift:<giftId>:<itemId>`. Its pending ledger is the once-bound: a
+     *   replay after a lost answer, or after a tab died part-way through the
+     *   rows, finds the rows already settled and lands only the rest. A row
+     *   with no room opens the make-room panel when `interactive`, or stays
+     *   owed for the next drain; either way it is the grant ledger's now, so
+     *   the accept ledger is cleared.
+     * - The save or account moved while the accept was out (or between two
+     *   rows): nothing more is granted and the entry stays for that account's
+     *   next load.
+     */
+    private async grantItems(
+        giftId: string,
+        gift: PlayerGift,
+        items: readonly GiftItem[],
+        acceptedHere: boolean,
+        owner: AcceptOwner,
+        interactive: boolean,
+    ): Promise<GiftAcceptOutcome> {
+        if (!acceptedHere) {
+            clearAccept(giftId);
+            this.forget(giftId);
+            return { ok: false, reason: 'accepted-elsewhere' };
+        }
+        if (!canGrantItems(items)) return { ok: false, reason: 'update-required' };
+        const landed: GiftItemLanding[] = [];
+        for (const { itemId, qty } of items) {
+            if (!this.owns(owner)) return { ok: false, reason: 'signed-out' };
+            const id = giftItemGrantId(giftId, itemId);
+            const result = await this.grants.grant({ id, itemId, qty, source: 'gift', interactive });
+            // A grant that found its save gone answers `pending` having
+            // written nothing; the owner check says which `pending` it was.
+            if (!this.owns(owner)) return { ok: false, reason: 'signed-out' };
+            landed.push({ itemId, qty, outcome: await this.landingOf(id, result) });
+        }
+        clearAccept(giftId);
+        this.forget(giftId);
+        this.sync.markDirty();
+        return { ok: true, entry: null, money: null, items: landed, gift };
+    }
+
+    /** A grant's answer as the card says it: a row settled before reads as how it was settled. */
+    private async landingOf(id: string, result: GrantResult): Promise<GiftItemLanding['outcome']> {
+        const settled = result === 'already-granted' ? await this.grants.outcomeOf(id) : result;
+        return settled === 'bag' || settled === 'storage' || settled === 'declined' ? settled : 'pending';
     }
 
     // ── decline ─────────────────────────────────────────────────────────────
@@ -573,6 +659,16 @@ export class GiftService {
         if (answer.ok) return { status: answer.status, body: answer.data };
         return answer.status === null ? null : { status: answer.status, body: answer.body };
     }
+}
+
+/**
+ * Whether this build can put every row of an item gift in the bag: each id a
+ * giftable plain item in the shared catalog (`giftItemsProblems`, the
+ * server's own check) and an item this build's registry knows. A catalog
+ * newer than the build is the one way to fail it.
+ */
+export function canGrantItems(items: readonly GiftItem[]): boolean {
+    return giftItemsProblems(items).length === 0 && items.every(({ itemId }) => getItemDef(itemId) !== undefined);
 }
 
 /** A gift that brings nothing but its message (#3380): no Pokémon, no Poké, no items. */

@@ -1,5 +1,6 @@
+import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { ASSET_BASE_OVERRIDE_KEY, resolveAssetBase, type AssetBaseStorage } from './asset.service';
+import { ASSET_BASE_OVERRIDE_KEY, AssetService, resolveAssetBase, type AssetBaseStorage } from './asset.service';
 
 /**
  * The asset-base override (design doc 30 §3.4): `?assets=http://localhost:8788`
@@ -136,5 +137,34 @@ describe('resolveAssetBase', () => {
                 fallback: CDN,
             }).base,
         ).toBe('http://localhost:8788');
+    });
+});
+
+/**
+ * `getAssetUrl`, the one joiner. The base is set through the stored override
+ * (a dev-mode run reads it), so each case names its own base.
+ */
+describe('getAssetUrl', () => {
+    function serviceOn(base: string): AssetService {
+        localStorage.setItem(ASSET_BASE_OVERRIDE_KEY, base);
+        TestBed.resetTestingModule();
+        return TestBed.inject(AssetService);
+    }
+
+    it('joins a key onto a CDN base, and passes an already-resolved URL through', () => {
+        const assets = serviceOn(CDN);
+        expect(assets.getAssetUrl('sprites/0004/AnimData.xml')).toBe(`${CDN}/sprites/0004/AnimData.xml`);
+        expect(assets.getAssetUrl('/sprites/0004/AnimData.xml')).toBe(`${CDN}/sprites/0004/AnimData.xml`);
+        const resolved = assets.getAssetUrl('feature/hub-world/square-v5/base.png');
+        expect(assets.getAssetUrl(resolved)).toBe(resolved);
+    });
+
+    it('on a same-origin base (dev, community), joins once: a resolved path is not joined again', () => {
+        const assets = serviceOn('/assets-local');
+        const resolved = assets.getAssetUrl('feature/hub-world/square-v5/base.png');
+        expect(resolved).toBe('/assets-local/feature/hub-world/square-v5/base.png');
+        expect(assets.getAssetUrl(resolved)).toBe(resolved);
+        // A key that merely starts with the same letters is still a key.
+        expect(assets.getAssetUrl('assets-localish/x.png')).toBe('/assets-local/assets-localish/x.png');
     });
 });

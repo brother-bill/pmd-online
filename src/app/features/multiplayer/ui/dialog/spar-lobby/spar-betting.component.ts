@@ -27,7 +27,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
         <p role="status" aria-live="polite" aria-atomic="true">{{ phaseLabel() }}</p>
         @if (betting.canBet()) {
         <p>{{ t('story.casino.carried', { money: betting.money() }) }}</p>
-        <label for="spar-bet">{{ t('story.casino.bet') }}: {{ amount() }} Poké</label>
+        <label for="spar-bet">{{ t('story.casino.bet') }}: {{ t('common_units.poke', { amount: amount() }) }}</label>
         <input
             id="spar-bet"
             type="range"

@@ -2,6 +2,7 @@ import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { keyEchoTranslation } from '../../../../../../testing/fakes/translation';
 import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CasinoService } from '../../../services/casino.service';
@@ -34,7 +35,7 @@ async function open(state: CasinoSnapshot) {
     TestBed.configureTestingModule({
         providers: [
             { provide: CasinoService, useValue: { snapshot, start, act } },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: TranslationService, useValue: keyEchoTranslation() },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             {
                 provide: LibGamepadService,
@@ -69,7 +70,7 @@ async function open(state: CasinoSnapshot) {
     };
     const commands = () =>
         [...pane.querySelectorAll<HTMLButtonElement>('.frame-foot .actions button')].map(b =>
-            b.textContent!.trim().replace('story.casino.', ''),
+            b.textContent!.trim().replace('story.casino.', '').replace(/ \{.*\}$/, ''),
         );
     return { pane, tab, choose, commands, start, act, snapshot };
 }
@@ -107,7 +108,7 @@ describe('opening Meowth’s counter', () => {
         await TestBed.inject(ApplicationRef).whenStable();
         expect(pane.querySelector('.bet label')!.textContent).toContain('1,000');
         await choose('coin');
-        expect(pane.querySelector('.bet label')!.textContent).toContain(': 100 Poké');
+        expect(pane.querySelector('.bet label')!.textContent).toContain('"amount":"100"');
     });
 
     it('keeps today’s rule for a paid hand in progress: it resumes, and the coin waits for it', async () => {

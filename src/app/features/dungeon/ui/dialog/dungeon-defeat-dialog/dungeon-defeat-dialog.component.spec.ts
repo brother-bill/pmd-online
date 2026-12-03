@@ -58,7 +58,7 @@ describe('defeat dialog', () => {
         const store = TestBed.inject(DungeonTurnStore);
         store.startDungeon();
         for (let i = 1; i <= 12; i++) { store.advanceTurn(); store.addMessage(`Event ${i}`); }
-        store.setEndReason('defeat', { source: 'Kecleon', move: 'Sucker Punch', damage: 84, hpBefore: 12, maxHp: 40, statuses: ['Paralysis'] });
+        store.setEndReason('defeat', { source: 'Kecleon', move: 'Sucker Punch', damage: 84, hpBefore: 12, maxHp: 40, statuses: ['paralysis'] });
         store.endDungeon();
         const fixture = TestBed.createComponent(DungeonResultOverlayComponent);
         fixture.detectChanges();

@@ -303,6 +303,8 @@ const ACT4_WILD_KEEPERS = ['calyrex', 'enamorus', 'okidogi', 'munkidori', 'fezan
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    // Story quest titles (`StoryQuestDef.titleKey`): one per quest.
+    'story.quest-title.*': one(STORY_QUESTS.map(quest => quest.id)),
     // Nib's nickname (doc 70 A3-4a, `nibNameKey`): the choice's options.
     'story.act3.nib.name.*': one(NIB_NICKNAME_CHOICE.options),
     // The scene ledger's titles (R86, `ledgerTitleKey`): one per built beat

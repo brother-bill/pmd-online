@@ -36,13 +36,13 @@ function scene(devTools = false) {
 describe('MainMenuScene: the rows', () => {
     it('is Play, Player Wiki and Settings, with no Account row', () => {
         const { rows } = scene();
-        expect(rows.map(row => row.label)).toEqual(['common_play', 'Player Wiki', 'common_settings']);
+        expect(rows.map(row => row.label)).toEqual(['common_play', 'title.menu.wiki', 'common_settings']);
         expect(rows.some(row => /account|sign in/i.test(row.label))).toBe(false);
     });
 
     it('says Settings is where the account is now, and names no single sign-in provider', () => {
         const settings = scene().rows[2]!;
-        expect(settings.description).toMatch(/^Your account and sign-in/);
+        expect(settings.description).toBe('title.menu.settings_hint');
         for (const row of scene().rows) expect(row.description).not.toMatch(/google/i);
     });
 
@@ -54,6 +54,6 @@ describe('MainMenuScene: the rows', () => {
 
     it('adds Dev tools as a fourth row only behind the developer gate', () => {
         const { rows } = scene(true);
-        expect(rows.map(row => row.label)).toEqual(['common_play', 'Player Wiki', 'common_settings', 'devTools.open']);
+        expect(rows.map(row => row.label)).toEqual(['common_play', 'title.menu.wiki', 'common_settings', 'devTools.open']);
     });
 });

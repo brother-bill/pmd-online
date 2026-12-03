@@ -26,7 +26,7 @@ import { DUNGEON_REGISTRY, type DungeonDef, type SpawnEntry } from '../../../sha
 import { PIT_BOSS_INTERVAL, PIT_NAME, pitSegmentDef } from '../../../shared/config/pit-config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { REGIONS, placementFor } from '../../../shared/config/regions/regions.config';
-import { getItemDef } from '../../../shared/config/item-registry';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import type { Gate } from '../../../shared/lib/progression-gate/gate';
 import { getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
@@ -184,6 +184,12 @@ function dungeonSpawns(def: DungeonDef, table: readonly SpawnEntry[]): DungeonSp
 /** The Fast Friend IQ skill's recruit bonus (`iqFastFriendBonus`). */
 const FAST_FRIEND_BONUS = 0.05;
 
+/** The best rank's recruit bonus. */
+const BEST_RANK_RECRUIT_BONUS = Math.max(...RANK_TIERS.map(tier => tier.recruitBonus));
+
+/** The best held recruit item (the leader holds one item, counted once). */
+const BEST_HELD_RECRUIT_BONUS = Math.max(0, ...Object.values(ITEM_REGISTRY).map(item => item.held?.recruitBonus ?? 0));
+
 export function recruitInfo(species: string): RecruitInfo {
     const info = getPMDSpecies(species);
     // TurnEngine.tryWildRecruit's own arguments: id, base stat total (300 for
@@ -193,8 +199,8 @@ export function recruitInfo(species: string): RecruitInfo {
     const opts = { hasPrevo: info?.hasPrevo ?? false };
     const data = recruitBase(id, bst, PMD_RECRUIT_DATA, opts);
     const best = wildRecruitChance(id, bst, MAX_LEVEL, PMD_RECRUIT_DATA, opts, {
-        rankBonus: Math.max(...RANK_TIERS.map(tier => tier.recruitBonus)),
-        friendBowBonus: getItemDef('friend_bow')?.held?.recruitBonus ?? 0,
+        rankBonus: BEST_RANK_RECRUIT_BONUS,
+        itemBonus: BEST_HELD_RECRUIT_BONUS,
         iqBonus: FAST_FRIEND_BONUS,
     });
     return {
@@ -295,7 +301,7 @@ export function otherSourceText(source: OtherSource): string {
     switch (source.kind) {
         case 'boss': return source.group
             ? `Boss of ${dungeonNameOf(source.dungeonId)}, as a group: a group never asks to join.`
-            : `Boss of ${dungeonNameOf(source.dungeonId)}. Clear it, then beat the boss there again: ${percentText(bossRecruitChance())} chance it asks to join (up to ${percentText(bossRecruitChance({ rankBonus: 1 }))}).`;
+            : `Boss of ${dungeonNameOf(source.dungeonId)}. Clear it, then beat the boss there again: ${percentText(bossRecruitChance())} chance it asks to join (up to ${percentText(bossRecruitChance({ rankBonus: BEST_RANK_RECRUIT_BONUS, itemBonus: BEST_HELD_RECRUIT_BONUS }))}).`;
         case 'raid': return 'A weekly raid legendary, always shiny. One member of the winning team takes it home, once per week each.';
         case 'pit': return `A shiny prize of the ${PIT_NAME}: the trial on floor ${source.floor} and every lap after.`;
         case 'fishing': return source.tier === 'legendary'

@@ -173,7 +173,7 @@ import {
     rankForRp,
     type CappedRosterEntry,
 } from '../lib/progression';
-import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { carryBagIntoRun, stockDojoBag } from './carry-bag';
@@ -3481,10 +3481,10 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.onHiddenStairs = async () =>
             this.dialogService.confirm(
                 {
-                    title: 'A hidden staircase!',
-                    body: 'A staircase that was not on any map leads somewhere else. Go down?',
-                    confirmLabel: 'Go down',
-                    cancelLabel: 'Stay on this floor',
+                    title: this.promptText('story.dungeon.hiddenStairs.title'),
+                    body: this.promptText('story.dungeon.hiddenStairs.body'),
+                    confirmLabel: this.promptText('story.dungeon.hiddenStairs.confirm'),
+                    cancelLabel: this.promptText('story.dungeon.leaveMission.stay'),
                 },
                 STORY_DIALOG_BACKDROP,
             );
@@ -3493,13 +3493,15 @@ export class DungeonScene extends BaseScene {
         // proved a Key is in the bag, so this is the spend prompt and
         // nothing more. The engine takes the Key on a yes, never here —
         // one owner for the one irreversible step.
+        // The Key's name is a registry name, a param (English by design for now).
+        const sealedKey = { item: getItemDef(SEALED_KEY_ITEM_ID)?.name ?? 'Key' };
         this.turnEngine.onSealedStairs = async () =>
             this.dialogService.confirm(
                 {
-                    title: 'A sealed staircase!',
-                    body: 'A padlock the size of your head, and a Key in your bag that fits it. Use the Key?',
-                    confirmLabel: 'Turn the Key',
-                    cancelLabel: 'Keep the Key',
+                    title: this.promptText('story.dungeon.sealedStairs.title'),
+                    body: this.promptText('story.dungeon.sealedStairs.body', sealedKey),
+                    confirmLabel: this.promptText('story.dungeon.sealedStairs.confirm', sealedKey),
+                    cancelLabel: this.promptText('story.dungeon.sealedStairs.cancel', sealedKey),
                     defaultTo: 'cancel',
                 },
                 STORY_DIALOG_BACKDROP,
@@ -3542,7 +3544,10 @@ export class DungeonScene extends BaseScene {
         // seed on a sacrificial Bidoof was a real economy grief. Focus opens
         // on "Save it" (see `allyRevivePrompt`).
         this.turnEngine.onConfirmAllyRevive = async ally =>
-            this.dialogService.confirm(allyRevivePrompt(ally.speciesName), STORY_DIALOG_BACKDROP);
+            this.dialogService.confirm(
+                allyRevivePrompt(ally.speciesName, (key, params) => this.promptText(key, params)),
+                STORY_DIALOG_BACKDROP,
+            );
 
         // Pit and dojo: recruitment off — a recruit would write the REAL
         // roster from inside a mode that must never touch progression. In
@@ -3579,17 +3584,13 @@ export class DungeonScene extends BaseScene {
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
 
-        // Rank recruit bonus (doc 04) + leader's Friend Bow (doc 06) on wild rolls;
-        // bag cap follows the rank tier (doc 04)
+        // Rank recruit bonus (doc 04) on wild rolls — the leader's held item
+        // is read by the engine at roll time, not here; bag cap follows the
+        // rank tier (doc 04)
         try {
             const profile = await this.saveService.getProfile();
             const tier = rankForRp(profile.rankPoints);
-            const friendBow =
-                getItemDef(adapter.heldItem ?? '')?.held?.recruitBonus ?? 0;
-            this.turnEngine.recruitMods = {
-                rankBonus: tier.recruitBonus,
-                friendBowBonus: friendBow,
-            };
+            this.turnEngine.recruitRankBonus = tier.recruitBonus;
             this.dungeonTurnStore.setBagCap(tier.bagSlots);
         } catch {
             /* fresh profile */
@@ -4196,9 +4197,11 @@ export class DungeonScene extends BaseScene {
             // already closed the turn gate; the open prompt closes here, the
             // floor resyncs once, and the player is asked to rejoin if that
             // cannot fix it.
-            this.floorSync.onDesync = reason => {
+            this.floorSync.onDesync = (_reason, line) => {
                 roundPlayer.tickIdleWait();
-                this.dungeonTurnStore.addMessage('dungeon.log.mp.desync', { reason });
+                // The player's words, resolved at render (the technical
+                // reason is on the console and in the co-op report).
+                this.dungeonTurnStore.addMessage('dungeon.log.mp.desync', { reason: line });
                 void this.recoverFromDesync(roundEngine);
             };
             this.floorSync.engineDiagnostics = () => roundEngine.roundDiagnostics();
@@ -11173,22 +11176,39 @@ export class DungeonScene extends BaseScene {
     }
 
     private missionObjectiveLabel(m: Mission): string {
-        const floor = `B${this.missionFloor(m)}F`;
+        // Species and item names are registry names, params (English by
+        // design for now); the floor code is the pack's ("B3F", "S3").
+        const floor = this.missionFloor(m);
         const itemName = (key?: string) =>
-            (key && ITEM_CONFIGS[key]?.name) || key || 'the item';
+            (key && ITEM_CONFIGS[key]?.name) ||
+            key ||
+            this.promptText('dungeon.hud.tracker.objective.item-unknown');
         switch (m.type) {
             case 'rescue':
-                return `Rescue ${m.target ?? m.client} — ${floor}`;
+                return this.promptText('dungeon.hud.tracker.objective.rescue', {
+                    name: m.target ?? m.client,
+                    floor,
+                });
             case 'defeat-outlaw':
-                return `Defeat outlaw ${m.target} — ${floor}`;
+                return this.promptText('dungeon.hud.tracker.objective.defeat-outlaw', {
+                    name: m.target ?? '',
+                    floor,
+                });
             case 'deliver-item':
-                return `Deliver ${itemName(m.target)} to ${m.client} — ${floor}`;
+                return this.promptText('dungeon.hud.tracker.objective.deliver-item', {
+                    item: itemName(m.target),
+                    name: m.client,
+                    floor,
+                });
             case 'find-item':
-                return `Find ${itemName(m.target)} — ${floor} (keep it to the exit)`;
+                return this.promptText('dungeon.hud.tracker.objective.find-item', {
+                    item: itemName(m.target),
+                    floor,
+                });
             case 'escort':
-                return `Escort ${m.client} to ${floor}`;
+                return this.promptText('dungeon.hud.tracker.objective.escort', { name: m.client, floor });
             default:
-                return `${m.type} — ${floor}`;
+                return this.promptText('dungeon.hud.tracker.objective.other', { floor });
         }
     }
 
@@ -12967,5 +12987,11 @@ export class DungeonScene extends BaseScene {
         // what it plays the white arrival column on (doc 30 §3.3, A5) — the
         // same flag the plot already uses for its own return spawn.
         this.transitionToKey(Scenes.HubWorld, { from: 'dungeon' });
+    }
+
+    /** A prompt's line in the player's language; the key itself when the pack has none. */
+    private promptText(key: string, params?: Record<string, unknown>): string {
+        const value: unknown = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
     }
 }

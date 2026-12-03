@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslatePipe } from '@ngx-translate/core';
 
 export interface MoveReplaceData {
     speciesName: string;
@@ -18,22 +19,21 @@ export interface MoveReplaceData {
     selector: 'app-move-replace-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
-        <app-pmd-dialog-frame label="Learn a new move">
-            <h2 class="title" pmdDialogHeader>Learn {{ data.newMove }}?</h2>
+        <app-pmd-dialog-frame [label]="'story.moves.replace.label' | translate">
+            <h2 class="title" pmdDialogHeader>{{ 'story.moves.replace.title' | translate: { move: data.newMove } }}</h2>
             <p class="body">
-                {{ data.speciesName }} wants to learn <strong>{{ data.newMove }}</strong> but
-                already knows 4 moves. Forget which one?
+                {{ 'story.moves.replace.body' | translate: { species: data.speciesName, move: data.newMove } }}
             </p>
             <div class="moves">
                 @for (move of data.currentMoves; track move) {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
-                    [attr.aria-label]="'Forget ' + move + ' and learn ' + data.newMove"
+                    [attr.aria-label]="'story.moves.replace.forget-aria' | translate: { move, newMove: data.newMove }"
                     (click)="dialogRef.close(move)">
-                    Forget {{ move }}
+                    {{ 'story.moves.replace.forget' | translate: { move } }}
                 </button>
                 }
             </div>
@@ -42,7 +42,7 @@ export interface MoveReplaceData {
                 type="button"
                 libGameBtn variant="secondary" class="action skip"
                 (click)="dialogRef.close(null)">
-                Don't learn {{ data.newMove }}
+                {{ 'story.moves.replace.skip' | translate: { move: data.newMove } }}
             </button>
         </app-pmd-dialog-frame>
     `,

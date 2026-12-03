@@ -1,19 +1,26 @@
 # Game Asset CDN (`assets.tahatime.com`)
 
 All PMD-Online runtime assets — tilesets, sprites, portraits, particles, item
-textures, menu art, audio — are served from a **Cloudflare R2 bucket**
-exposed through the custom domain `assets.tahatime.com`. **Both dev and prod load from this one CDN**
-(`assetBaseUrl` in `src/environments/environment*.ts`), so dev always
-exercises the exact serving path prod uses.
+textures, menu art, audio — are served to players from a **Cloudflare R2
+bucket** exposed through the custom domain `assets.tahatime.com`. The
+production and e2e builds load from it (`assetBaseUrl` in
+`src/environments/environment*.ts`).
 
-There is no local asset folder in the dev setup anymore. The old
-`apps/pmd-online/local-assets/` setup is retired (its dev-nginx location and
-docker bind mount are vestigial). The asset tree is produced outside this app
-by the asset tools, **pmd-asset-tools** (a separate repository, not public
-yet), from the public SpriteCollab and PMDODump repositories:
-[asset-pipeline.md](asset-pipeline.md). The one build that reads a local
-folder is the community build, from `/assets-local` on its own origin
-([community-build.md](community-build.md)).
+**The dev build does not** (owner, 2026-12-03; it did from 2026-07-05). It
+loads from `/assets-local` on the dev server's own origin, which
+`pnpm dev` (`scripts/dev.mjs`) serves from a folder on the machine:
+`assets-local/` in this app (gitignored) or `PMD_ASSETS_DIR`. The folder is a
+copy of the bucket, laid out the same way; contributors get one from the
+maintainers (README.md, "Assets"). The community build reads the same path
+([community-build.md](community-build.md)). Nobody running the repository
+loads from the CDN unless they ask to with `?assets=` (below), and that is
+being phased out: the CDN is meant for pmd-online.com alone.
+
+The asset tree is produced outside this app by the asset tools,
+**pmd-asset-tools** (a separate repository, not public yet), from the public
+SpriteCollab and PMDODump repositories: [asset-pipeline.md](asset-pipeline.md).
+The old `apps/pmd-online/local-assets/` setup (a dev-nginx location and a
+docker bind mount) is retired; `assets-local/` is a different, current folder.
 
 Attribution sidecars ship with the client under `/asset-attribution/` and are
 linked from `/wiki#credits`. The [inventory and publishing procedure](asset-attribution.md)
@@ -93,7 +100,10 @@ uv run --locked pipeline/bin/community-pack
 PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh   # http://localhost:8788
 ```
 
-Then, with the dev server running here (`pnpm run dev`), open:
+Then, with the dev server running here (`pnpm run dev`), open the URL
+below. The same parameter borrows the live CDN on a machine with no asset
+folder, `?assets=https://assets.tahatime.com`, for as long as the CDN still
+answers other origins:
 
 ```text
 http://localhost:4201/?assets=http://localhost:8788

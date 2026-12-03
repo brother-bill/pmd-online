@@ -19,6 +19,7 @@ const DEF = { id: 'tiny-woods', boss: { species: 'skarmory' } } as unknown as Du
 function client(selfId: string, runSeed: number, heldItem = '') {
     const offers: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+            trans: { instant: (key: string) => key },
         session: { selfId, isActive: () => true },
         run: { runSeed: () => runSeed, bossLevel: () => 20 },
         saveService: {
@@ -75,7 +76,7 @@ describe('boss revisit recruit — one roll for the whole party (#1958)', () => 
     it('keeps the threshold personal: a higher chance is offered whenever a lower one is', async () => {
         // The Friend Bow is the HOLDER's bonus, not the party's (doc 03 §2):
         // the shared roll makes the outcomes nested rather than independent.
-        expect(bossRecruitChance({ friendBowBonus: 0.1 })).toBeGreaterThan(bossRecruitChance());
+        expect(bossRecruitChance({ itemBonus: 0.1 })).toBeGreaterThan(bossRecruitChance());
         let onlyBow = 0;
         for (let seed = 1; seed <= 200; seed++) {
             const plain = client('peer', seed * 104729);

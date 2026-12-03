@@ -46,6 +46,7 @@ import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
+import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 
 interface QuizAnswer {
     id: string;
@@ -1097,9 +1098,11 @@ export class DatabaseService {
     readonly recreated = this._recreated.asReadonly();
 
     constructor() {
-        // Set up plugins immediately
+        // Set up plugins immediately. Nothing awaits this; it is tracked so
+        // the unit suite can (`background-chunk-loads.ts`), since every spec
+        // that builds a real DatabaseService starts it.
         if (isDevMode()) {
-            void import('rxdb/plugins/dev-mode').then(module => {
+            void trackBackgroundChunkLoad(import('rxdb/plugins/dev-mode')).then(module => {
                 module.disableWarnings();
                 addRxPlugin(module.RxDBDevModePlugin);
                 console.info('Dev mode enabled', module);
