@@ -128,10 +128,14 @@ export class AssetService {
      */
     getAssetUrl(path: string): string {
         if (/^https?:\/\//i.test(path)) return path;
+        const base = (this.assetBaseUrl || '').replace(/\/+$/, '');
+        // The same rule for a same-origin base (`/assets-local`, the dev and
+        // community builds): a path already under it was resolved once, and
+        // joining it again asked for `/assets-local/assets-local/…` (the
+        // square's base.png, 2026-12-03).
+        if (base.startsWith('/') && path.startsWith(`${base}/`)) return path;
         // Remove any leading slashes to ensure consistent path joining
         const clean = path.replace(/^\/+/, '');
-        // For R2/CDN - just join the base URL with the path
-        const base = (this.assetBaseUrl || '').replace(/\/+$/, '');
         return base ? `${base}/${clean}` : `/assets/${clean}`;
     }
 }

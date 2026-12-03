@@ -1,4 +1,4 @@
-# The community build, with an asset pack you build yourself
+# The community build, on a local asset pack
 
 The community build is the game with no server behind it: no account, no
 sign-in, no crash reporting, no online play, and the save kept in the
@@ -6,9 +6,9 @@ browser. It is `ng build --configuration community`
 ([`environment.community.ts`](../src/environments/environment.community.ts)),
 and it loads every sprite, tile and sound from `/assets-local` on its own
 origin instead of from the project's CDN. This page walks a builder from a
-clone to a game running on an asset pack they built from the public upstream
-art. The pack comes from the asset tools, **pmd-asset-tools**, a separate
-repository. It is not public yet.
+clone to a game running on a local asset pack: the maintainers' pack, or one
+built from the public upstream art with the asset tools, **pmd-asset-tools**,
+a separate repository that is not public yet.
 
 ## What you need
 
@@ -20,9 +20,15 @@ repository. It is not public yet.
   [SpriteCollab](https://github.com/PMDCollab/SpriteCollab) and
   [PMDODump](https://github.com/audinowho/PMDODump), and for the pack.
 
-## 1. Build the asset pack (in pmd-asset-tools)
+## 1. Get an asset pack
 
-From the pmd-asset-tools checkout:
+**The maintainers' pack** is the quickest: a packed copy of the full asset
+tree, the same one the dev server reads. Ask the maintainer for it in a
+direct message (README.md, "Assets"), unpack it into `assets-local/`, and go
+to step 2.
+
+**Or build your own** from the public upstream art, once pmd-asset-tools is
+public. From a pmd-asset-tools checkout:
 
 ```bash
 # Fetch SpriteCollab and PMDODump at the commits the version lock pins
@@ -53,7 +59,8 @@ it compiles from source; [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md),
 ```bash
 corepack pnpm install
 
-# Put the pack where the community build serves it from (the folder is gitignored)
+# Put the pack where the community build serves it from (the folder is gitignored).
+# The maintainers' pack: unpack it there. Your own build:
 mkdir -p assets-local
 cp -R <pmd-asset-tools>/out/community-pack/. assets-local/
 

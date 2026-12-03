@@ -8,7 +8,7 @@
         "node": "^22.23.3"
     },
     "scripts": {
-        "dev": "ng serve --port 4201 --host 0.0.0.0",
+        "dev": "node scripts/dev.mjs",
         "build": "NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng build && node scripts/boot-js.mjs && node scripts/no-eval.mjs && node scripts/check-seo-head.mjs && node --experimental-strip-types scripts/check-notice-packages.ts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/site-pages/core/build.ts",
         "build:community": "NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng build --configuration community",
         "site:pages": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/site-pages/core/build.ts",
@@ -20,7 +20,7 @@
         "lint:spelling:fix": "node scripts/american-spelling/check.mjs --fix",
         "fix:spelling": "node scripts/american-spelling/check.mjs --fix",
         "typecheck": "export NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-app.tsbuildinfo -p tsconfig.app.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-spec.tsbuildinfo -p tsconfig.spec.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-editor.tsbuildinfo -p tsconfig.editor.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-e2e.tsbuildinfo -p e2e/tsconfig.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-scripts.tsbuildinfo -p scripts/tsconfig.json",
-        "test": "node scripts/run-scripts.mjs test:package-manager test:library-resolution test:e2e-config test:ng-test test:boot-js test:no-eval test:seo-head test:site-pages test:og-image test:wiki-media test:records-dir test:asset-refs && NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" node scripts/ng-test.mjs --watch=false",
+        "test": "node scripts/run-scripts.mjs test:package-manager test:library-resolution test:e2e-config test:ng-test test:dev test:boot-js test:no-eval test:seo-head test:site-pages test:og-image test:wiki-media test:records-dir test:asset-refs && NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" node scripts/ng-test.mjs --watch=false",
         "test:goldens:update": "UPDATE_GOLDENS=1 NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" node scripts/ng-test.mjs --watch=false",
         "test:dir": "sh -c 'case \"$1\" in scripts) shift; node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test \"$@\" scripts/*.spec.ts scripts/assets/*.spec.ts scripts/audio/*.spec.ts ;; scripts/*.spec.ts) node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test \"$@\" ;; *) vitest run --config vitest.dir.config.ts \"$@\" ;; esac' --",
         "sim:colosseum": "node scripts/colosseum-sim.mjs",
@@ -120,6 +120,7 @@
         "test:library-resolution": "node --test scripts/library-resolution.test.mjs",
         "test:e2e-config": "node --test scripts/e2e-build.test.mjs scripts/e2e-csp.test.mjs scripts/e2e-serve.test.mjs scripts/playwright-ci-policy.test.mjs",
         "test:ng-test": "node --test scripts/ng-test.test.mjs",
+        "test:dev": "node --test scripts/dev.test.mjs",
         "test:boot-js": "node --test scripts/boot-js.test.mjs",
         "test:no-eval": "node --test scripts/no-eval.test.mjs",
         "test:seo-head": "node --test scripts/seo-head.test.mjs",

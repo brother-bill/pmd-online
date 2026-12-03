@@ -62,7 +62,8 @@ export async function fakeSpriteFetch(url: string): Promise<unknown> {
 /** A global `fetch` over the same files, for a component that uses the default seam. */
 export function fakeSpriteResponse(input: unknown): Promise<Response> {
     const url = String(input);
-    const rel = url.replace(/^https?:\/\/[^/]+\//, '');
+    // The CDN's origin, or a same-origin base such as the dev build's `/assets-local/`.
+    const rel = url.replace(/^https?:\/\/[^/]+\//, '').replace(/^\/[a-z-]+\//, '');
     const body = SPRITE_STILL_CDN[rel];
     return Promise.resolve({
         ok: body !== undefined,

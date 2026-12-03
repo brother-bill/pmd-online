@@ -4,10 +4,14 @@ export const environment = {
     // Google web SSO client id (the GOOGLE_SSO_CLIENT_ID api-time verifies
     // against). Public value, safe in the bundle; empty = sign-in disabled.
     googleClientId: '628853327774-m50erh7j1e3d6kt6ev4kpdbgjj6huka8.apps.googleusercontent.com',
-    // Dev uses the prod R2 CDN (decision 2026-07-05): one canonical asset
-    // origin, so dev always exercises prod image serving. Requires the CDN's
-    // CORS to allow dev origins — see STATUS.md "needs the user".
-    assetBaseUrl: 'https://assets.tahatime.com',
+    // Dev reads assets from a folder on this machine (owner, 2026-12-03),
+    // served on this same path by `pnpm dev` (scripts/dev.mjs): the
+    // `assets-local/` folder or `PMD_ASSETS_DIR`, the same path the community
+    // build uses. It replaced the 2026-07-05 choice of the production CDN, so
+    // nobody running the repository loads from the project's CDN by default.
+    // `?assets=https://assets.tahatime.com` still borrows the CDN
+    // (docs/asset-cdn.md), until it stops answering other origins.
+    assetBaseUrl: '/assets-local',
     /**
      * Install the debug hooks (`__pmdTestApi`) without the dev flag.
      *
