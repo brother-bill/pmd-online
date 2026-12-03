@@ -104,7 +104,7 @@ import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
-import { isRecord } from '../../../shared/lib/util/is-record';
+import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -136,22 +136,6 @@ export interface ImportBlobResult {
     readonly recipesKept: number;
     /** True when the local play time raised the restored record (never without `keepPlaytime`). */
     readonly playtimeRaised: boolean;
-}
-
-/**
- * The live profile a CONFLICT on its insert names, or null when the error is
- * anything else. RxDB's `RxError (CONFLICT)` carries the storage write error,
- * whose `documentInDb` is the revision storage holds; RxDB itself already
- * re-inserts over a DELETED one, so a deleted `documentInDb` here is a real
- * failure and stays one. Storage fields (`_rev`, `_meta`, `_deleted`,
- * `_attachments`) are dropped, which is what `toJSON()` returns.
- */
-function storedProfileOnConflict(error: unknown): PmdProfile | null {
-    if (!isRecord(error) || error['code'] !== 'CONFLICT' || !isRecord(error['parameters'])) return null;
-    const writeError = error['parameters']['writeError'];
-    const stored = isRecord(writeError) ? writeError['documentInDb'] : undefined;
-    if (!isRecord(stored) || stored['_deleted'] === true || stored['id'] !== PROFILE_ID) return null;
-    return Object.fromEntries(Object.entries(stored).filter(([key]) => !key.startsWith('_'))) as unknown as PmdProfile;
 }
 
 /** Older docs predate a queue: read every list as present-and-empty. */
@@ -398,7 +382,7 @@ export class SaveService {
         try {
             await collections.pmdProfile.insert(fresh);
         } catch (error) {
-            const stored = storedProfileOnConflict(error);
+            const stored = storedDocOnConflict<PmdProfile>(error, PROFILE_ID);
             if (!stored) throw error;
             return stored;
         }
@@ -1532,6 +1516,10 @@ export class SaveService {
      * The find-or-insert itself, WITHOUT queueing — callers must already hold
      * the lock. Re-reads first, because by the time the queue reaches it the
      * writer ahead may have created (or imported) the document.
+     *
+     * A miss followed by a CONFLICT on the insert (another tab's first-use
+     * insert, or a stale collection cache) returns the stored document, as
+     * `readOrCreateProfile` does (`storedDocOnConflict`, PMD-ONLINE-4J).
      */
     private async readOrCreateTownRecords(): Promise<PmdTownRecords> {
         const collections = await this.db.collections();
@@ -1548,7 +1536,13 @@ export class SaveService {
             attestation: null,
             updatedAt: new Date().toISOString(),
         };
-        await collections.pmdTownRecords.insert(fresh);
+        try {
+            await collections.pmdTownRecords.insert(fresh);
+        } catch (error) {
+            const stored = storedDocOnConflict<PmdTownRecords>(error, TOWN_RECORDS_ID);
+            if (!stored) throw error;
+            return withTownRecordsDefaults(stored);
+        }
         return fresh;
     }
 

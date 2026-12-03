@@ -1,11 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
-import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
-import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { validatedSaveStorage } from '../database/save-validation';
-import { DatabaseService, saveCollections, type PmdProfile } from '../database/database.service';
+import { DatabaseService, type PmdProfile } from '../database/database.service';
+import { closeSingletonDb, openSingletonDb, staleFind } from '../database/singleton-conflict.testing';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SyncService } from '../sync/sync.service';
 import { SaveService } from './save.service';
@@ -21,16 +18,12 @@ import { SaveService } from './save.service';
  * collection's cache still holds the revision a wipe deleted. Either way the
  * insert takes a 409, and with a cache that stays stale it takes it on every
  * call. Real RxDB here (memory storage, the save's own collections), so the
- * CONFLICT is RxDB's own, `documentInDb` and all.
+ * CONFLICT is RxDB's own, `documentInDb` and all (`singleton-conflict.testing.ts`;
+ * the town records' and progress' twins are PMD-ONLINE-4J).
  *
- * Measured: with the catch in `readOrCreateProfile` removed, the first two
+ * Measured: with the catch in `readOrCreateProfile` removed (#2217), the first two
  * tests fail with that `RxError (CONFLICT)`.
  */
-addRxPlugin(RxDBMigrationSchemaPlugin);
-const storage = validatedSaveStorage(getRxStorageMemory());
-const logger = { info: () => {} };
-let opened: RxDatabase | undefined;
-
 const OTHER_TAB: PmdProfile = {
     id: 'main',
     teamName: 'Team Other Tab',
@@ -43,11 +36,7 @@ const OTHER_TAB: PmdProfile = {
 };
 
 async function harness() {
-    opened = await createRxDatabase({ name: `profile_conflict_${randomToken(10)}`, storage, multiInstance: false });
-    await opened.addCollections(saveCollections(logger));
-    const db = Object.assign(Object.create(DatabaseService.prototype), {
-        database: opened, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve(),
-    }) as DatabaseService;
+    const { db, collections } = await openSingletonDb();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [
         { provide: DatabaseService, useValue: db },
@@ -55,26 +44,10 @@ async function harness() {
         { provide: SyncService, useValue: { markDirty: vi.fn() } },
         { provide: TranslationService, useValue: { instant: (key: string) => key } },
     ] });
-    const collections = await db.collections();
     return { save: TestBed.inject(SaveService), profiles: collections.pmdProfile };
 }
 
-type Profiles = Awaited<ReturnType<typeof harness>>['profiles'];
-
-/** `findOne('main')` misses for as long as `missing()` says so, whatever storage holds. */
-function staleFind(profiles: Profiles, missing: () => boolean, afterMiss: () => Promise<unknown> = async () => {}) {
-    const real = profiles.findOne.bind(profiles);
-    return vi.spyOn(profiles, 'findOne').mockImplementation(((id: string) => {
-        if (!missing()) return real(id);
-        return { exec: async () => { await afterMiss(); return null; } };
-    }) as unknown as typeof profiles.findOne);
-}
-
-afterEach(async () => {
-    vi.restoreAllMocks();
-    if (opened && !opened.closed) await opened.remove();
-    opened = undefined;
-});
+afterEach(closeSingletonDb);
 
 describe('SaveService profile find-or-create against a writer outside its queue', () => {
     it('another tab inserts main between the miss and the insert: the stored profile is returned', async () => {
