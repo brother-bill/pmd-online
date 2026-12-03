@@ -145,7 +145,6 @@ const SPAWN_PATHS: Record<string, () => Promise<{ isShiny?: boolean }[]>> = {
             loader,
             POOL,
             OPTIONS,
-            3,
         ),
     'a reinforcement': async () => {
         const enemy = await EnemySpawner.spawnSingleEnemy(
