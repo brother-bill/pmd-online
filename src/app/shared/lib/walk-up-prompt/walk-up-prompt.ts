@@ -130,16 +130,45 @@ const HEAD_GAP_PX = 2;
 /** Fallback head height when a spot gives none (a dungeon sprite's). */
 const DEFAULT_HEAD_PX = 20;
 
+/** The bits of a Phaser pointer a press on the prompt is judged on. */
+export interface PromptPressPointer {
+    /** The element the press landed on (`Pointer.downElement`). */
+    readonly downElement?: unknown;
+    readonly manager?: { readonly game?: { readonly canvas?: unknown } | null } | null;
+}
+
+/**
+ * Did this press land on the game canvas itself? Phaser hears presses on
+ * the WINDOW too and hit-tests them against the scene by position, so a
+ * press on anything drawn over the canvas (a 3D view in its place, the
+ * HUD, a dialog) still reaches a game object under that spot. Those
+ * presses belong to what they landed on (`isWalkPress`, the same rule for
+ * click-to-walk). A pointer that names no element or no canvas is taken
+ * as on it.
+ */
+export function pressedOnGameCanvas(pointer: PromptPressPointer | null | undefined): boolean {
+    const target = pointer?.downElement;
+    if (target === undefined || target === null) return true;
+    const canvas = pointer?.manager?.game?.canvas;
+    return canvas === undefined || canvas === null || target === canvas;
+}
+
 /**
  * Makes a world label a control (the walk-up rule's "a prompt you can
  * click"): a click or a tap on it does `onUse`, what the key does. The
  * press is stopped there, so it does not also reach the scene's own
  * click-to-walk underneath and send the leader somewhere else. Any map's
  * own prompt goes through this (`DistrictScene`, `PlotScene`), not a copy.
+ *
+ * Only a press ON the canvas counts (`pressedOnGameCanvas`): the 3D room
+ * draws over the hidden 2D room, whose door prompt sits under the floor
+ * two cells up, and a click there walked the leader out of the house
+ * instead of across the room (home-3d e2e, 2026-12-03).
  */
 export function makeWalkUpPromptClickable<T extends Pick<WalkUpLabel, 'setInteractive' | 'on'>>(label: T, onUse: () => void): T {
     label.setInteractive({ useHandCursor: true });
-    label.on('pointerdown', (_pointer: unknown, _x: number, _y: number, event?: { stopPropagation(): void }) => {
+    label.on('pointerdown', (pointer: PromptPressPointer | undefined, _x: number, _y: number, event?: { stopPropagation(): void }) => {
+        if (!pressedOnGameCanvas(pointer)) return;
         event?.stopPropagation();
         onUse();
     });
