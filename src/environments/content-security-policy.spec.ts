@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +21,21 @@ import { environment as prod } from './environment.prod';
  * upgrades), a host-source its scheme, host and path prefix, `'self'` the
  * page's own origin. A `wss:` source does NOT cover an https fetch.
  *
+ * It also holds the policy to the inline code the game ships: index.html's
+ * boot-notice script and Angular's critical-CSS `onload` handler, each by
+ * hash. Those two are all of it. The app never adds an inline script, an
+ * `on*` attribute or a `javascript:` URL at run time, and the static pages
+ * (`scripts/site-pages`) carry JSON-LD only. So a "Blocked 'script' from
+ * 'inline:'" report in Sentry is not the game's unless its `source-file` is a
+ * pmd-online.com URL and its `script-sample` is the start of one of those
+ * two. Anything else is a script the visitor's browser put into the page (an
+ * extension's main-world script, an in-app browser's injection). PMD-ONLINE-12
+ * (one event, 2026-12-02, build 2026.12.01+0cc5503) was one of those: that
+ * build's index.html, and the live page as Cloudflare served it on
+ * 2026-12-03, carried exactly those two inline pieces, both allowed. These
+ * reports go from the browser straight to Sentry's security endpoint, so
+ * nothing in the client can filter them (crash-report/foreign-reports.ts).
+ *
  * The public pmd-online repository has no superproject beside it, so there
  * the policy cannot be read and the checks skip; inside the superproject (the
  * pointer-bump gate, every automated agent job) a missing `_headers` fails instead.
@@ -29,6 +45,37 @@ const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? ''
 /** `apps/pmd-online` when run from the app (ng test, test:dir), or the superproject root. */
 const SUPERPROJECT = ['../..', '.'].map(path => join(cwd, path)).find(root => existsSync(join(root, 'deploy/registry.yaml')));
 const HEADERS = SUPERPROJECT && join(SUPERPROJECT, 'deploy/pages/pmd-online/_headers');
+
+/** The app's index.html, from the app (ng test, test:dir) or from the superproject root. */
+const INDEX_HTML = ['src/index.html', 'apps/pmd-online/src/index.html'].map(path => join(cwd, path)).find(path => existsSync(path)) ?? '';
+
+/**
+ * What Angular's critical-CSS inlining writes on the stylesheet `<link>` of a
+ * production build (`media="print" onload="this.media='all'"`): an inline
+ * event handler, which needs `'unsafe-hashes'` and its hash to run.
+ */
+const CRITICAL_CSS_ONLOAD = "this.media='all'";
+
+/** The CSP source expression that allows exactly this inline text. */
+const cspHash = (text: string) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+
+/**
+ * The text of each inline `<script>` in an HTML document that the browser
+ * runs: no `src`, and no type, a JavaScript type or `module`. A JSON or
+ * JSON-LD block is data, never run, and CSP does not govern it. Production
+ * builds keep index.html's inline scripts byte for byte, so the source's hash
+ * is the shipped one (the image build checks the built HTML again:
+ * scripts/deploy/site-image.mjs in the superproject).
+ */
+function inlineScripts(html: string): string[] {
+    const scripts: string[] = [];
+    for (const [, attrs, body] of html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+        const type = /\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs)?.[1].toLowerCase() ?? '';
+        const runs = type === '' || type === 'module' || /^(?:text|application)\/(?:x-)?(?:javascript|ecmascript)$/.test(type);
+        if (runs && !/\bsrc\s*=/i.test(attrs)) scripts.push(body);
+    }
+    return scripts;
+}
 
 /** The page's own origin: what `'self'` means and what a relative URL resolves against. */
 const SITE = 'https://pmd-online.com';
@@ -130,6 +177,20 @@ describe.skipIf(!SUPERPROJECT)("pmd-online's Content-Security-Policy (deploy/pag
 
     it('names the world directory itself, not a wildcard that would cover it', () => {
         expect(policy().get('connect-src')).toContain('https://world.pmd-online.com');
+    });
+
+    it('runs every inline script index.html carries: each one is in script-src by hash', () => {
+        const scriptSrc = policy().get('script-src') ?? [];
+        const scripts = inlineScripts(readFileSync(INDEX_HTML, 'utf8'));
+        expect(scripts.length).toBeGreaterThan(0); // the boot notice; if it moved to a file, drop its hash
+        const blocked = scripts.filter(text => !scriptSrc.includes(cspHash(text))).map(cspHash);
+        expect(blocked, 'add these to script-src in _headers (and drop the old hash)').toEqual([]);
+    });
+
+    it("runs Angular's critical-CSS onload handler: 'unsafe-hashes' and its hash", () => {
+        const scriptSrc = policy().get('script-src') ?? [];
+        expect(scriptSrc).toContain("'unsafe-hashes'");
+        expect(scriptSrc).toContain(cspHash(CRITICAL_CSS_ONLOAD));
     });
 
     it("keeps 'unsafe-eval' out of script-src: zod runs jitless instead (zod-jitless.ts)", () => {
