@@ -3,6 +3,7 @@ import {
     createGameOrFailure,
     RENDER_FAILURE_WHERE,
     describeError,
+    framebufferStatusMessage,
     gpuFacts,
     guardTextureUploads,
     isSecurityError,
@@ -26,11 +27,30 @@ interface FakeGl {
     isContextLost: () => boolean;
     loseContext: ReturnType<typeof vi.fn>;
     texImage2D: ReturnType<typeof vi.fn>;
+    deleteFramebuffer: ReturnType<typeof vi.fn>;
+    deleteTexture: ReturnType<typeof vi.fn>;
+    framebufferTexture2D: ReturnType<typeof vi.fn>;
 }
 
-function fakeGl(options: { lost?: boolean; upload?: () => void; renderer?: string; vendor?: string } = {}) {
+/** WebGL's FRAMEBUFFER_COMPLETE and FRAMEBUFFER_UNSUPPORTED. */
+const COMPLETE = 0x8cd5;
+const UNSUPPORTED = 0x8cdd;
+
+function fakeGl(
+    options: {
+        lost?: boolean;
+        upload?: () => void;
+        renderer?: string;
+        vendor?: string;
+        /** What `checkFramebufferStatus` answers; complete by default. */
+        framebufferStatus?: () => number;
+    } = {},
+) {
     const loseContext = vi.fn();
     const gl = {
+        FRAMEBUFFER: 4,
+        COLOR_ATTACHMENT0: 5,
+        FRAMEBUFFER_COMPLETE: COMPLETE,
         TEXTURE_2D: 1,
         RGBA: 2,
         UNSIGNED_BYTE: 3,
@@ -40,7 +60,16 @@ function fakeGl(options: { lost?: boolean; upload?: () => void; renderer?: strin
         createTexture: () => ({}),
         bindTexture: vi.fn(),
         deleteTexture: vi.fn(),
-        texImage2D: vi.fn(() => options.upload?.()),
+        texImage2D: vi.fn((...args: unknown[]) => {
+            // The render target's empty texture is not a picture upload.
+            if (args.length === 6) options.upload?.();
+        }),
+        texParameteri: vi.fn(),
+        createFramebuffer: () => ({}),
+        bindFramebuffer: vi.fn(),
+        deleteFramebuffer: vi.fn(),
+        framebufferTexture2D: vi.fn(),
+        checkFramebufferStatus: () => (options.framebufferStatus ?? (() => COMPLETE))(),
         getExtension: (name: string) => {
             if (name === 'WEBGL_lose_context') return { loseContext };
             if (name === 'WEBGL_debug_renderer_info') return { UNMASKED_RENDERER_WEBGL: 20, UNMASKED_VENDOR_WEBGL: 21 };
@@ -74,7 +103,8 @@ describe('probeWebGl', () => {
         const gl = fakeGl();
         const { doc, asked } = fakeDocument(kind => (kind === 'webgl' ? gl : null));
         expect(probeWebGl(doc)).toBeNull();
-        expect(gl.texImage2D).toHaveBeenCalledOnce();
+        // The canvas upload (six arguments), then the render target's empty texture (nine).
+        expect(gl.texImage2D.mock.calls.map(call => call.length)).toEqual([6, 9]);
         expect(gl.loseContext).toHaveBeenCalledOnce();
         // The renderer's own attributes, so a context Phaser would be refused is refused here.
         expect(asked.find(a => a.kind === 'webgl')?.attributes).toEqual(PHASER_CONTEXT_ATTRIBUTES);
@@ -115,6 +145,42 @@ describe('probeWebGl', () => {
             error: 'SecurityError: The operation is insecure.',
         });
         expect(gl.loseContext).toHaveBeenCalledOnce();
+    });
+
+    it('checks that the GPU can draw into a texture, as Phaser does, and frees what it made', () => {
+        const gl = fakeGl();
+        const { doc } = fakeDocument(kind => (kind === 'webgl' ? gl : null));
+        expect(probeWebGl(doc)).toBeNull();
+        expect(gl.framebufferTexture2D).toHaveBeenCalledOnce();
+        expect(gl.deleteFramebuffer).toHaveBeenCalledOnce();
+        // The upload's texture and the render target's.
+        expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
+    });
+
+    it("says no-webgl, in Phaser's own words, for a GPU that will not draw into a texture (PMD-ONLINE-2W)", () => {
+        const gl = fakeGl({ framebufferStatus: () => UNSUPPORTED });
+        const { doc } = fakeDocument(kind => (kind === 'webgl' ? gl : null));
+        expect(probeWebGl(doc)).toEqual({
+            reason: 'no-webgl',
+            stage: 'probe',
+            error: 'Framebuffer status: Framebuffer Unsupported',
+        });
+        expect(gl.deleteFramebuffer).toHaveBeenCalledOnce();
+        expect(gl.loseContext).toHaveBeenCalledOnce();
+        expect(framebufferStatusMessage(0x1234)).toBe('Framebuffer status: 4660');
+    });
+
+    it('leaves it to the game when the context was lost during the check (a lost context always answers unsupported)', () => {
+        let lost = false;
+        const gl = fakeGl({
+            framebufferStatus: () => {
+                lost = true;
+                return UNSUPPORTED;
+            },
+        });
+        gl.isContextLost = () => lost;
+        const { doc } = fakeDocument(kind => (kind === 'webgl' ? gl : null));
+        expect(probeWebGl(doc)).toBeNull();
     });
 
     it('leaves any other upload throw to the game', () => {

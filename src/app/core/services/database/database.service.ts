@@ -72,6 +72,13 @@ export interface PmdProfile {
     id: string;
     teamName: string;
     quizCompletedAt?: string | null;
+    /**
+     * The HERO's nature once a hero exists; before that, the first sitting's
+     * verdict waiting on the starter choice. A retake never writes it, and a
+     * starter chosen outside the nature's pair leaves it null. Read through
+     * `heroNature` (`shared/lib/save-repair/hero-nature.ts`): a save from
+     * before 2026-12-03 may hold a retake's nature here.
+     */
     quizNature?: string | null;
     money: number;
     /** Persian Bank balance (absent = 0) — safe from the collapse penalty. */
@@ -189,6 +196,17 @@ export interface PmdRosterEntry {
      * when it evolves, since the form named belongs to the species it was.
      */
     arrivedAs?: ArrivedAs;
+    /**
+     * The nature of the quiz sitting that brought this starter (schema v11),
+     * only when the species is one of the two that nature suits
+     * (`quizNatureFor`). Absent = none known. Read through `natureOf`
+     * (`shared/lib/save-repair/hero-nature.ts`), never raw: the hero's nature
+     * is the profile's `quizNature`, and a save from before v11 has only that.
+     *
+     * Local for now: `PmdRosterEntrySchema` does not declare it, so a cloud
+     * push strips it and a restored retake starter shows no nature.
+     */
+    quizNature?: string;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and

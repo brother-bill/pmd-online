@@ -102,7 +102,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 10,
+    version: 11,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -253,6 +253,18 @@ export const pmdRosterSchema = {
             },
             required: ['id', 'name'],
         },
+        /**
+         * v11: the nature of the quiz sitting that brought this starter
+         * (`shared/lib/save-repair/hero-nature.ts`), set only when the
+         * species is one of the two that nature suits. Absent = none known,
+         * which is every Pokémon saved before this and every one the quiz
+         * did not bring. The hero's nature is also the profile's
+         * `quizNature`, which is the one that survives a cloud restore.
+         */
+        quizNature: {
+            type: 'string',
+            maxLength: 32,
+        },
     },
     required: [
         'id',
@@ -276,7 +288,9 @@ export const pmdRosterSchema = {
  * v5 statBoosts, v6 origin/vaultId/registered/registeredAt, v7
  * `heldItemSticky` (doc 30 §1.4), v8 `moveLinks` (doc 30 §1.6), v9
  * `acquisitionKey` (doc 28 §3.1.4), v10 `arrivedAs` (the form a Minecraft
- * arrival came as). All
+ * arrival came as), v11 `quizNature` (the nature of the quiz sitting that
+ * brought a starter; a saved Pokémon arrives with none, and the hero's
+ * stays on the profile). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -292,6 +306,7 @@ export const pmdRosterMigrations = {
     8: (doc: unknown) => doc,
     9: (doc: unknown) => doc,
     10: (doc: unknown) => doc,
+    11: (doc: unknown) => doc,
 };
 
 /**
