@@ -205,7 +205,7 @@ describe('switched-off partner moves — the Pokemon the player controls', () =>
 });
 
 describe('switched-off partner moves — the store', () => {
-    it('survives a floor rebuild; a new expedition turns every move back on', () => {
+    it('survives a floor rebuild; a new run starts the store empty for the save to seed', () => {
         const w = world({ allyMoves: ['Ember', 'Scratch'] });
         w.store.setAllyMoveOff(PARTNER, 'Ember', true);
 
@@ -216,9 +216,25 @@ describe('switched-off partner moves — the store', () => {
         expect(nextFloor.canEntityUseMove(PARTNER, 'Ember')).toBe(false);
         expect(choices(nextFloor, w.ally, 30).every(a => a.moveName === 'Scratch')).toBe(true);
 
+        // Between runs the switches live in the SAVE, not here: the store
+        // starts the run empty and `AllyMoveSwitchService` seeds it
+        // (`ally-move-switch.service.spec.ts`), so a run with no save behind
+        // it (a dojo copy, a spec) never inherits the last one's switches.
+        const runs = w.store.runStarts();
         w.store.startDungeon();
+        expect(w.store.runStarts()).toBe(runs + 1);
         expect(w.store.allyMovesOffFor(PARTNER)).toEqual([]);
         expect(nextFloor.canEntityUseMove(PARTNER, 'Ember')).toBe(true);
+        w.store.seedAllyMovesOff({ [PARTNER]: ['Ember'] });
+        expect(nextFloor.canEntityUseMove(PARTNER, 'Ember')).toBe(false);
+    });
+
+    it('a seed never overrides a switch the player already made this run', () => {
+        const w = world({ allyMoves: ['Ember', 'Scratch'] });
+        w.store.setAllyMoveOff(PARTNER, 'Scratch', true);
+        w.store.seedAllyMovesOff({ [PARTNER]: ['Ember'], 'roster-third': ['Growl'] });
+        expect(w.store.allyMovesOffFor(PARTNER)).toEqual(['Scratch']);
+        expect(w.store.allyMovesOffFor('roster-third')).toEqual(['Growl']);
     });
 
     it('is per ally, and switching a move off twice keeps one entry', () => {

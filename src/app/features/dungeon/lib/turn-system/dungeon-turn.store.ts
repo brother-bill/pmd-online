@@ -229,11 +229,22 @@ export interface DungeonTurnState {
     /**
      * Per-ally moves the player has switched OFF from the ground-menu Party
      * page (`ally-move-switch.ts`), by move name, keyed by roster id like
-     * `allyTactics` and run-scoped like them for the same reason. The AI
-     * leaves a switched-off move alone; the leader's own casts never read it.
-     * Missing entry = every move on.
+     * `allyTactics`, so they survive a floor rebuild and a leader switch. The
+     * AI leaves a switched-off move alone; the leader's own casts never read
+     * it. Missing entry = every move on.
+     *
+     * Unlike the tactics they outlive the run: a new run starts empty here
+     * and `AllyMoveSwitchService` seeds it from the save
+     * (`ally-move-switch-save.ts`), then writes each change back.
      */
     allyMovesOff: Record<string, readonly string[]>;
+    /**
+     * Bumped by every `startDungeon`: the one signal that a NEW run (or a
+     * quicksave resume) began, which `AllyMoveSwitchService` seeds on.
+     * `dungeonActive` cannot say it, because one run can start while the last
+     * is still marked active.
+     */
+    runStarts: number;
     /**
      * The leader switch is off the table: a boss cutscene owns the floor, or
      * the run's party members aren't real roster entries (pit/dojo copies),
@@ -332,6 +343,7 @@ const initialState: DungeonTurnState = {
     hudBarCover: 0,
     allyTactics: {} as Record<string, AllyTactic>,
     allyMovesOff: {} as Record<string, readonly string[]>,
+    runStarts: 0,
     leaderSwitchLocked: false,
     moveWheelOpen: false,
     cutsceneActive: false,
@@ -441,9 +453,10 @@ export const DungeonTurnStore = signalStore(
                 // Orders are RUN-scoped (doc 30 §1.5) — a new expedition
                 // starts everyone back on "Let's go together".
                 allyTactics: {} as Record<string, AllyTactic>,
-                // Switched-off moves are orders too: a new expedition starts
-                // every partner with all of its moves on.
+                // Switched-off moves start empty and are seeded from the save
+                // (`AllyMoveSwitchService`), which keeps them between runs.
                 allyMovesOff: {} as Record<string, readonly string[]>,
+                runStarts: store.runStarts() + 1,
                 leaderSwitchLocked: false,
                 floorBanner: null,
                 downedTeammates: [] as DownedTeammate[],
@@ -590,6 +603,19 @@ export const DungeonTurnStore = signalStore(
             if (current.includes(moveName) === off) return;
             const next = off ? [...current, moveName] : current.filter(name => name !== moveName);
             patchState(store, s => ({ allyMovesOff: { ...s.allyMovesOff, [allyId]: next } }));
+        },
+        /**
+         * The run's switches as the save holds them (`AllyMoveSwitchService`).
+         * An ally the player already switched something for in THIS run keeps
+         * what they chose: the save read lands a moment after the run began.
+         */
+        seedAllyMovesOff(movesOff: Readonly<Record<string, readonly string[]>>) {
+            const current = store.allyMovesOff();
+            const fresh = Object.entries(movesOff).filter(([id, moves]) => !(id in current) && moves.length > 0);
+            if (fresh.length === 0) return;
+            patchState(store, s => ({
+                allyMovesOff: { ...Object.fromEntries(fresh.map(([id, moves]) => [id, [...moves]])), ...s.allyMovesOff },
+            }));
         },
         /** The dungeon scene's verdict on whether a swap is possible at all. */
         setLeaderSwitchLocked(locked: boolean) {
