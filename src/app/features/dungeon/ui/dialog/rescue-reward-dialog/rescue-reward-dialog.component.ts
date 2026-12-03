@@ -13,7 +13,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { RescueThanksGift } from '@singularity/pmd-contracts';
-import type { RescueThanksSendOutcome } from '../../../services/rescue-thanks.service';
+import type { RescueThanksSendOutcome } from '../../../lib/rescue-thanks/rescue-thanks-outcome';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
