@@ -24,6 +24,10 @@ import { PORTRAIT_DETAIL_QUERY } from '../../../../../shared/components/hover-de
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { pullPageTrigger } from '../../../../../../testing/fake-gamepad';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
+import { openStatusPanel } from '../status-panel-dialog/status-panel-dialog.component';
+import { rosterStatusSubject } from '../../../lib/status/describe-status';
+// Direct file import: the turn-system barrel pulls Phaser into jsdom suites
+import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -64,7 +68,9 @@ const COLS = BALANCE.iconGridColumns;
  * Twelve Pokémon: mon-0001 leads, mon-0002 is the party's second slot, the
  * other ten rest in the box. Pikachu (mon-0003) is the doc's example cell —
  * registered, shiny, holding an Oran Berry. Unown (mon-0006) came from
- * Minecraft as Unown-B (`arrivedAs`), so PMD shows it as an Unown.
+ * Minecraft as Unown-B (`arrivedAs`), so PMD shows it as an Unown. Eevee
+ * (mon-0004, in storage) has drunk two Calcium and has 100 IQ, which at its
+ * IQ group (C, by its dex number here) is Brick Tough: an IQ stat skill.
  */
 function roster(): PmdRosterEntry[] {
     return SPECIES.map((species, i) => ({
@@ -81,6 +87,7 @@ function roster(): PmdRosterEntry[] {
         isBossRecruit: false,
         recruitedAt: `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00.000Z`,
         ...(species === 'Unown' ? { arrivedAs: { id: 'unownb', name: 'Unown-B' } } : {}),
+        ...(species === 'Eevee' ? { iq: 100, statBoosts: { spAtk: 2 } } : {}),
     }));
 }
 
@@ -749,6 +756,65 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(detailText()).not.toContain('Eevee');
         enter('mouse');
         expect(detailText()).toContain('Eevee');
+    });
+
+    /** The card's stat lines, by stat: the value and the whole line's words. */
+    function cardStat(stat: string): { value: number; text: string } {
+        const row = pane().querySelector<HTMLElement>(`.detail app-status-sheet [data-stat="${stat}"]`);
+        expect(row, `no ${stat} line on the card`).not.toBeNull();
+        return {
+            value: Number(row!.querySelector('.stat-value')!.textContent!.trim()),
+            text: row!.textContent!.replace(/\s+/g, ' ').trim(),
+        };
+    }
+
+    it('shows the Status panel\'s numbers on the card, vitamins and IQ included, for a storage member', async () => {
+        const eevee = roster().find(e => e.id === 'mon-0004')!;
+        expect(eevee.partySlot, 'a storage member, not in the party').toBe(-1);
+        cell('mon-0004').focus();
+        await settle();
+
+        const roster_ = createRosterStats({ ...eevee, xp: 0 });
+        const plain = createEntityStats(eevee.species, eevee.level);
+        // The IQ skill is really on: Brick Tough's max HP is in the number.
+        expect(roster_.maxHp).toBeGreaterThan(plain.maxHp);
+
+        const spAtk = cardStat('spAtk');
+        expect(spAtk.value).toBe(roster_.spAtk);
+        expect(spAtk.value).toBe(plain.spAtk + 2);
+        // Said in words, inside the stat's own line (its accessible name).
+        expect(spAtk.text).toBe(`Sp. Atk ${roster_.spAtk} +2 from vitamins`);
+        expect(cardStat('atk').text).not.toContain('vitamins');
+        for (const stat of ['atk', 'def', 'spDef', 'speed'] as const) {
+            expect(cardStat(stat).value, stat).toBe(roster_[stat]);
+        }
+        expect(detailText()).toContain(`${roster_.maxHp} / ${roster_.maxHp} HP`);
+
+        // The Status panel the town menu opens says the same, line for line.
+        openStatusPanel(TestBed.inject(DialogService), rosterStatusSubject(eevee));
+        tick();
+        const panes = document.querySelectorAll<HTMLElement>('cdk-dialog-container');
+        const status = panes[panes.length - 1];
+        const panelLine = status.querySelector<HTMLElement>('[data-stat="spAtk"]')!;
+        expect(panelLine.textContent!.replace(/\s+/g, ' ').trim()).toBe(spAtk.text);
+        const lines = (root: Element) =>
+            [...root.querySelectorAll('.stat-cell')].map(el => el.textContent!.replace(/\s+/g, ' ').trim());
+        expect(lines(status)).toEqual(lines(pane().querySelector('.detail app-status-sheet')!));
+        expect(status.querySelector('[data-testid="status-hp"]')!.textContent!.trim()).toBe(
+            pane().querySelector('.detail [data-testid="status-hp"]')!.textContent!.trim(),
+        );
+    });
+
+    it('gives the Info panel the whole Status sheet: held item and IQ rows with their numbers', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const sheet = pane().querySelector<HTMLElement>('.panel app-status-sheet')!;
+        expect(sheet).not.toBeNull();
+        const text = sheet.textContent!.replace(/\s+/g, ' ');
+        expect(text).toContain(enText('story.status.section.modifiers'));
+        expect(text).toContain('Brick Tough');
+        expect(text).toContain('+2 from vitamins');
+        // Under the panel's own h3, so its sections are level 4.
+        expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
     });
 
     it('puts the detail pane beside the box, and under it on a portrait phone', () => {

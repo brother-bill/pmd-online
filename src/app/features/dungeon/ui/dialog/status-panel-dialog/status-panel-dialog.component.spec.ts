@@ -179,7 +179,8 @@ describe('the Status panel', () => {
             expect(el.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(0);
             const initial = el.querySelectorAll('[cdkFocusInitial]');
             expect(initial).toHaveLength(1);
-            expect(initial[0].tagName).toBe('H3');
+            expect(initial[0].getAttribute('role')).toBe('heading');
+            expect(initial[0].getAttribute('aria-level')).toBe('3');
             expect(initial[0].getAttribute('tabindex')).toBe('-1');
             expect(initial[0].hasAttribute('data-lib-focus-target')).toBe(true);
         } finally {
