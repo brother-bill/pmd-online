@@ -7,7 +7,8 @@ import { pmdGenerations as gens } from './pmd-generations';
  * — the mega stone. We surface them as a held-item "mode switch": a party
  * Pokémon holding its stone enters dungeons in mega form, reversibly.
  *
- * Nothing here has a runtime cost beyond one dex sweep at module load.
+ * Nothing here has a runtime cost beyond one dex sweep, on the first read
+ * (not at module load: the dex is a chunk the front door awaits, PMD-04).
  */
 
 export interface MegaForme {
@@ -76,14 +77,30 @@ function buildMegaFormes(): MegaForme[] {
     return out;
 }
 
-/** All mega formes, evaluated once. */
-export const MEGA_FORMES: readonly MegaForme[] = buildMegaFormes();
+interface MegaTables {
+    readonly all: readonly MegaForme[];
+    readonly byStoneId: ReadonlyMap<string, MegaForme>;
+    readonly byBase: ReadonlyMap<string, readonly MegaForme[]>;
+}
 
-const BY_STONE_ID = new Map(MEGA_FORMES.filter(m => m.stoneId).map(m => [m.stoneId, m]));
-const BY_BASE = new Map<string, MegaForme[]>();
-for (const m of MEGA_FORMES) {
-    const key = normSpecies(m.baseSpecies);
-    (BY_BASE.get(key) ?? BY_BASE.set(key, []).get(key)!).push(m);
+let tables: MegaTables | undefined;
+
+/** The sweep and its two indexes, built on the first read. */
+function megaTables(): MegaTables {
+    if (tables) return tables;
+    const all = buildMegaFormes();
+    const byBase = new Map<string, MegaForme[]>();
+    for (const m of all) {
+        const key = normSpecies(m.baseSpecies);
+        (byBase.get(key) ?? byBase.set(key, []).get(key)!).push(m);
+    }
+    tables = { all, byStoneId: new Map(all.filter(m => m.stoneId).map(m => [m.stoneId, m])), byBase };
+    return tables;
+}
+
+/** All mega formes, evaluated once (on the first call). */
+export function megaFormes(): readonly MegaForme[] {
+    return megaTables().all;
 }
 
 /**
@@ -97,7 +114,7 @@ export function resolveMega(
     heldItemId: string | null | undefined,
 ): MegaForme | undefined {
     if (!heldItemId) return undefined;
-    const forme = BY_STONE_ID.get(heldItemId);
+    const forme = megaTables().byStoneId.get(heldItemId);
     if (!forme) return undefined;
     return sameSpecies(forme.baseSpecies, baseSpecies) ? forme : undefined;
 }
@@ -117,7 +134,7 @@ export function megaEligibility(
     const byStone = resolveMega(baseSpecies, heldItemId);
     if (byStone) return byStone;
     // Move path (Rayquaza)
-    for (const forme of BY_BASE.get(normSpecies(baseSpecies)) ?? []) {
+    for (const forme of megaTables().byBase.get(normSpecies(baseSpecies)) ?? []) {
         if (forme.viaMove && moves.some(mv => sameSpecies(mv, forme.viaMove!))) {
             return forme;
         }
@@ -131,7 +148,7 @@ export function megaEligibility(
  * body's types from the forme it reports, never from a stone it may not see.
  */
 export function megaFormeByName(baseSpecies: string, forme: string): MegaForme | undefined {
-    return BY_BASE.get(normSpecies(baseSpecies))?.find(m => m.forme === forme);
+    return megaTables().byBase.get(normSpecies(baseSpecies))?.find(m => m.forme === forme);
 }
 
 /** Loose species match — dex base names vs roster species (case/spacing). */

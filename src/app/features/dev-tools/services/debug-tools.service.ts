@@ -30,6 +30,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { TestApiHooks, type TestApiHookSink } from './test-api-hooks.service';
+import { isPmdDexLoaded, loadPmdDex } from '../../../shared/lib/pokemon-data/pmd-generations';
 
 /**
  * api-time's answer to "may this player open the Dev tools?"
@@ -307,9 +308,18 @@ export class DebugToolsService {
      */
     readonly hubMinimized = computed(() => this._hubMinimized() && this.canUseDevTools());
 
-    /** Open the hub (F3, Settings → Dev tools, the main menu's corner, its tab). False behind a closed gate. */
+    /**
+     * Open the hub (F3, Settings → Dev tools, the main menu's corner, its tab).
+     * False behind a closed gate. Its panels read the Pokémon dex, a chunk off
+     * the boot path (PMD-04), so from the title, before that chunk is in,
+     * the hub opens when it lands.
+     */
     openHub(): boolean {
         if (!this.canUseDevTools()) return false;
+        if (!isPmdDexLoaded()) {
+            loadPmdDex().then(() => this.openHub(), () => undefined);
+            return true;
+        }
         this._hubMinimized.set(false);
         this._hubOpen.set(true);
         return true;

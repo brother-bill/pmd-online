@@ -10,6 +10,19 @@
 // (8ecdd431) that was 212 files and 11,498,552 bytes raw, of 16,893,160 bytes
 // of JavaScript in the build: @pkmn/dex (1.8 MB), Phaser (1.4 MB), the
 // generated catalogs from pmd-contracts (0.9 MB), the scenes, the learnsets.
+// By 2026-12-03 it had grown to 317 files and 12,104,613 bytes and stopped a
+// release deploy. PMD-04's second ticket then took @pkmn/dex off the path: it
+// is a chunk of its own, which the preloader starts fetching once loading is
+// done and the main menu awaits before it leaves for the game
+// (`loadPmdDex`, src/app/shared/lib/pokemon-data/pmd-generations.ts).
+// That brought it to 316 files and 10,283,267 bytes.
+//
+// What is left of the large inputs, for the next cut: Phaser (1.4 MB, the
+// title screen IS Phaser), the pmd-contracts catalogs (0.9 MB, held by the
+// library itself: `http/pmd.ts` walks `import * as pmd from '../core'`, so
+// any import of the package root keeps every export of core), the zone
+// registry (224 KB, read by the loading titles and the home grounds) and
+// the EoS learnsets (111 KB).
 //
 // This script runs after the production `ng build` (package.json's `build`,
 // which the deploy runs; angular.json's production configuration writes
@@ -20,9 +33,9 @@
 //    plus about half a MiB (11.5 MiB), so a day's ordinary growth does not
 //    stop a deploy but a new library on the boot path, the kind of
 //    regression PMD-04 is about, does. When the closure shrinks a whole MiB
-//    under the cap (moving the spawn tables and the dex data behind the
-//    dungeon's loader, PMD-04's second ticket, will do that) it prints a
-//    warning to lower the cap, so the number keeps tracking the build.
+//    under the cap (PMD-04's second ticket, moving the dex off the path, did
+//    that: the cap came down to 10 MiB) it prints a warning to lower the
+//    cap, so the number keeps tracking the build.
 //    A failure prints the largest boot chunks and what is inside them.
 // 2. **The service worker.** ngsw-config.json lists every `/*.js` in a LAZY
 //    `scripts` group, because a glob cannot name the boot closure (every
@@ -55,13 +68,16 @@ const MIB = 1024 * 1024;
  * be on the title screen); lower it whenever the build gets smaller.
  */
 export const BOOT_JS_BUDGET = {
-    maxBytes: 11.5 * MIB,
+    maxBytes: 10 * MIB,
     measured: {
-        date: '2026-11-11',
-        commit: '8ecdd431',
-        bytes: 11_498_552,
-        files: 212,
-        allJsBytes: 16_893_160,
+        // 4fd3c983 with @pkmn/dex moved behind `loadPmdDex` (PMD-04 part 2).
+        // The cap was 11.5 MiB, set on 2026-11-11 (8ecdd431) at 11,498,552
+        // bytes; the closure had reached 12,104,613 bytes by 2026-12-03.
+        date: '2026-12-03',
+        commit: '4fd3c983',
+        bytes: 10_283_267,
+        files: 316,
+        allJsBytes: 19_415_374,
     },
 };
 
