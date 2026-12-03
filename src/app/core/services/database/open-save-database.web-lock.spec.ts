@@ -1,6 +1,8 @@
 import { LOCK_TIMEOUT_CODE, SAVE_DATABASE_LOCK_TIMEOUT_MS, SaveDatabaseOpenError, webLock } from './open-save-database';
 
-type WithTimeout = { timeout?: (ms: number) => AbortSignal };
+interface WithTimeout {
+    timeout?: (ms: number) => AbortSignal;
+}
 
 /**
  * `webLock` on a browser with Web Locks but no `AbortSignal.timeout` (iOS 15's

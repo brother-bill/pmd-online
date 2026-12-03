@@ -1,6 +1,8 @@
 import { timeoutSignal } from './timeout-signal';
 
-type WithTimeout = { timeout?: (ms: number) => AbortSignal };
+interface WithTimeout {
+    timeout?: (ms: number) => AbortSignal;
+}
 
 describe('timeoutSignal', () => {
     const original = (AbortSignal as WithTimeout).timeout;
