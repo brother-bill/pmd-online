@@ -525,7 +525,9 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
 
 - **The log is the accessible channel.** Bubbles are canvas decoration and
   carry `aria-hidden` by nature; every bubble has a log line, so nothing is
-  conveyed by the bubble alone (1.1.1, 1.3.1).
+  conveyed by the bubble alone (1.1.1, 1.3.1). Emotes are the exception
+  since 2026-12-03: they write no line, and the scene that performs one
+  announces it instead (§11.5).
 - Live region politeness: `polite`, one line per message; quick-chat lines
   read as their phrase text, not the glyph (4.1.3).
 - **No time limit on reading**: bubbles expire, the log does not (2.2.1).
@@ -738,9 +740,32 @@ A muted sender's emote is **dropped entirely**, unlike their Quick Chat.
 here"; an emote has nothing of that kind to say.
 
 Receiving is the existing `CHAT_BUBBLE` bus event, which gains an optional
-`emoteId`. Scenes that have a bubble layer (hub, dungeon) perform it; scenes
-that do not log the line and show nothing, which is what they already do for
-a speaker they are not mirroring. **Known gap, stated rather than hidden:**
+`emoteId` (and, since 2026-12-03, `announce`, below). Scenes that have a
+bubble layer perform it; a scene with no body for the speaker shows nothing,
+which is what it already does for a speaker it is not mirroring.
+
+**An emote is not a chat line** (owner 2026-12-03: "emotes from the emote
+wheel don't need to show up in chat if it's the portrait ones or action ones
+like napping, sitting, etc."). Every kind shows on the speaker's body: an
+`anim` plays on it, a `portrait` pops over it, an `emoji` bubbles its glyph
+over it with its particle. So no kind keeps a line, ours or a peer's.
+`ChatLog` still builds, checks, mutes and de-duplicates the entry, then hands
+it back without logging it; `ChatService.onEmote` only emits the bubble
+event, and the scene that performs it announces it (§11.5). Quick Chat is
+not an emote and keeps its line.
+
+**An `anim` emote holds the body** (`PMDAnimationDriver.playEmote`). Before
+2026-12-03 no `anim` row was ever seen on the player's own body: the town
+walker and the dungeon leader call `setIdle` on every frame they stand
+still, and that put Idle back the frame after the emote started. The driver
+now leaves a held emote alone until `endEmote`, a walk, another play, or a
+one-shot's own end, and `EmoteStage` fetches the animation's sheet before
+playing it (a walker's narrowed load holds none of them, so the first use
+used to play the Idle stand-in). A looping rest (the nap's Sleep) holds
+`BALANCE.emoteAnimRestHoldMs`, a gesture `emoteAnimHoldMs`. A chain that
+reaches only Idle for a species (Azumarill has no Nod, Sit, Laying, LookUp,
+Eat or DeepBreath) bubbles the glyph instead, since a body at rest shows
+nothing. **Known gap, stated rather than hidden:**
 `DistrictScene` has no `ChatBubbleManager` at all (W7a wired the hub and the
 dungeon), so emotes on the landing, the guild grounds and the west road are
 log-only until that is fixed. It is a W7a-shaped hole, not a W7b one.
@@ -789,9 +814,13 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 
 ### §11.5 Accessibility (WCAG 2.2 AA), on top of §9
 
-- The **log line is the accessible channel** for an emote exactly as it is
-  for a bubble: `{badge} {teamName}: {emote name}`, so an `anim` emote
-  nobody can see as a sprite is still read out (1.1.1, 4.1.3).
+- The **live region is the accessible channel** for an emote (since
+  2026-12-03, when emotes left the log, §11.3): the scene that performs it
+  announces `{teamName}: {emote name}` politely through the CDK
+  `LiveAnnouncer` (`chatLineSpeech`, the words the log line used to say), so
+  an `anim` emote nobody can see as a sprite is still read out (1.1.1,
+  4.1.3). That is the player's own emotes and those of anyone standing in
+  the same room; a peer elsewhere is no more heard than seen.
 - The wheel is operable by keyboard, pad and touch alone, and each completes
   the whole loop: open, move, play, cancel (2.1.1). No drag-only gesture and
   no timing requirement — the hold is a convenience, and a

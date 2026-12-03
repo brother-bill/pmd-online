@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import { registerOutdoorPokemon } from '../lighting/town-lighting';
 import type { LightingRegistration } from '../lighting/lighting.types';
 import { isDevMode } from '@angular/core';
@@ -71,6 +72,15 @@ export interface IDungeonAnimationDriver {
     getWalkFrameCount(): number;
     onVariantChanged?(): void;
     playNamed(animName: string, direction: Direction8): void;
+    /**
+     * An emote's body animation (doc 23 §11.3): `playNamed`, held against
+     * `setIdle` until `endEmote` (see the class's `playEmote`). Optional
+     * because a test double does not need it; `EmoteStage` falls back to
+     * `playNamed` without it.
+     */
+    playEmote?(animName: string, direction: Direction8, holdMs: number): void;
+    /** End a held emote and rest; nothing when a walk or a play already ended it. */
+    endEmote?(direction: Direction8): void;
     setDirection(direction: Direction8): void;
     getAvailableDirections(animName: string): Direction8[];
     /** Time in ms from animation start to the Attack hitFrame (when the strike connects). */
@@ -135,6 +145,13 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private currentDirection: Direction8 = 'down';
     /** Rest in the sleep pose rather than Idle (`setAsleep`). */
     private asleep = false;
+    /**
+     * An emote's animation being held (`playEmote`): `setIdle` leaves the
+     * body in it. `loops` says whether it ends only by `endEmote` (a nap) or
+     * also by finishing on its own (a nod); `until` is a backstop for an
+     * `endEmote` that never comes.
+     */
+    private emoteHold: { readonly loops: boolean; readonly until: number } | null = null;
     /**
      * Animations this driver has already asked the manager to load on
      * demand. Play calls repeat (setIdle runs on every arrival), and the
@@ -421,6 +438,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private walkShadowKey: string | null = null;
 
     playWalk(direction: Direction8, fast: boolean | number = false): void {
+        // Walking off is how a player ends their own emote.
+        this.emoteHold = null;
         if (!this.spritesAlive()) return;
         const manager = this.live();
         if (!manager) return;
@@ -478,6 +497,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     setIdle(direction: Direction8): void {
         if (!this.spritesAlive()) return;
+        if (this.emoteHeld()) return;
         const manager = this.live();
         if (!manager) return;
         if (this.asleep && this.playSleepPose(manager, direction)) return;
@@ -743,6 +763,52 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     /**
+     * Play an emote's animation (doc 23 §11.3) and HOLD it: `setIdle` leaves
+     * the body in it until `endEmote`, a walk, any other play, or, for an
+     * animation that does not loop, its own end.
+     *
+     * The hold is the fix for the owner's report of 2026-12-03 ("when I Nap
+     * it just types it in the chat"). The town walker and the dungeon leader
+     * both call `setIdle` on every frame they stand still, and that call
+     * replaced a nap's Sleep with Idle on the frame after it started, so no
+     * `anim` emote was ever seen on the player's own body. Holding it here,
+     * in the driver every body shares, rather than in each walker, means a
+     * body added later cannot reintroduce the bug by idling on its own.
+     *
+     * `holdMs` bounds the hold if `endEmote` never comes (the emote stage's
+     * timer belongs to a scene that may have shut down); the stage normally
+     * ends it on time.
+     */
+    playEmote(animName: string, direction: Direction8, holdMs: number): void {
+        this.playOnce(animName, direction || this.currentDirection);
+        if (!this.spritesAlive()) return;
+        this.emoteHold = {
+            loops: isLoopingAnimation(animName),
+            until: Date.now() + holdMs + BALANCE.emoteHoldBackstopMs,
+        };
+    }
+
+    /** End a held emote and rest. Nothing when a walk or another play already ended it. */
+    endEmote(direction: Direction8): void {
+        if (!this.emoteHold) return;
+        this.emoteHold = null;
+        this.setIdle(direction);
+    }
+
+    /** Is an emote still holding the body (`playEmote`)? Clears a hold that has run out. */
+    private emoteHeld(): boolean {
+        const hold = this.emoteHold;
+        if (!hold) return false;
+        // A one-shot that has finished is not a pose to keep: its last frame
+        // frozen on screen would read as a stuck sprite.
+        if (Date.now() >= hold.until || (!hold.loops && !this.sprite.anims.isPlaying)) {
+            this.emoteHold = null;
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Play `animName` on the body and its shadow — the shared half of
      * `playAttack` and `playNamed`.
      *
@@ -755,6 +821,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * with no art was a player who could never act again.
      */
     private playOnce(animName: string, direction: Direction8): void {
+        // Any other play (a swing, a Hurt, the next emote) ends a held emote.
+        this.emoteHold = null;
         if (!this.spritesAlive()) return;
         const oneShot = !isLoopingAnimation(animName);
         const manager = this.live();

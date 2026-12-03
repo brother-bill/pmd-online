@@ -97,15 +97,25 @@ export interface ChatEntry {
     /** Quick Chat phrase id, or the emote id for 'e' ('' for Team Talk). */
     phraseId: string;
     /** Display text — already filtered; '' when a muted peer's Quick Chat
-     *  renders as its group glyph only. For 'e' this is the emote's NAME
-     *  (doc 23 §11.5: the log is the accessible channel, so an animation
-     *  nobody can see as a sprite is still read out). */
+     *  renders as its group glyph only. For 'e' this is the emote's NAME,
+     *  which is what a screen reader hears for it (`chatLineSpeech`). */
     text: string;
     /** Group glyph for Quick Chat lines (shown alone when muted); for 'e',
      *  the emote's own fallback glyph. */
     glyph: string;
     ts: number;
     seq: number;
+}
+
+/**
+ * What a screen reader hears for a line: "Team Rascal: hi!", "Team Rascal:
+ * Nap". One wording for the chat panel's announcement of a peer's line and
+ * a scene's announcement of an emote it performs, which used to be read out
+ * as a log line in exactly these words (owner 2026-12-03 took emotes out of
+ * the log).
+ */
+export function chatLineSpeech(entry: Pick<ChatEntry, 'name' | 'text' | 'glyph'>): string {
+    return `${entry.name}: ${entry.text || entry.glyph}`;
 }
 
 /** Log key for our own lines (selfId is transport detail the UI never needs). */

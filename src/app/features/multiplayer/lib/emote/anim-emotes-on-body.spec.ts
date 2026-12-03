@@ -1,0 +1,279 @@
+import { EventEmitter } from 'node:events';
+import { TestBed } from '@angular/core/testing';
+import type { Scene } from 'phaser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AssetService } from '../../../../core/services/asset.service';
+import { HubWorldPlayer } from '../../../../core/scenes/hub-props/HubWorldPlayer';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry';
+import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
+import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import type { FakeSprite } from '../../../../../testing/phaser-scene.fake';
+import { EmoteStage } from '../chat/emote-stage';
+
+/**
+ * Every `anim()` emote, played on a real body (owner 2026-12-03: "when I Nap
+ * it just types it in the chat, but it doesn't use the sleep animation for my
+ * pokemon azumarill").
+ *
+ * Two things lost the animation, and these pin both, for every row:
+ *
+ * - **The walker re-idled over it.** `HubWorldPlayer.update` calls `setIdle`
+ *   on every frame it stands still (the dungeon leader's `setIdleFrame` does
+ *   the same), and `EmoteStage` played the emote with a bare `playNamed`, so
+ *   the next frame put Idle back. No `anim` row was ever seen on the
+ *   player's own body. `PMDAnimationDriver.playEmote` now holds it.
+ * - **The sheet was not loaded.** A town walker loads `HUB_PLAYER_ANIMATIONS`
+ *   (Idle, Walk, Attack, Shoot, Charge) and a ghost `HUB_NPC_ANIMATIONS`;
+ *   none of the emote animations is in either. The driver played its
+ *   stand-in, Idle, while it fetched the sheet, so a peer's first nap of the
+ *   session showed nothing either. `EmoteStage` now fetches it first.
+ *
+ * And a third, which the chat line used to hide: a chain that bottoms out at
+ * Idle (Azumarill has no Nod, Sit, Laying, LookUp, Eat or DeepBreath) plays
+ * nothing anyone can see, so it bubbles the glyph instead.
+ *
+ * The species are real: each list is the default variant's animations in
+ * `assets.tahatime.com/sprites/<dex>/manifest.json`, read 2026-12-03.
+ * Azumarill is the owner's; Pikachu has a full sheet (every first choice but
+ * Appeal, Shake and Dance); Geodude has the ten universal animations and two
+ * more, so most rows walk their chain down to the fallback.
+ */
+const SPECIES = [
+    {
+        id: '0184',
+        name: 'Azumarill',
+        anims: ['Attack', 'Charge', 'Double', 'Hop', 'Hurt', 'Idle', 'Rotate', 'Shoot', 'Sleep', 'Swing', 'Twirl', 'Walk'],
+    },
+    {
+        id: '0025',
+        name: 'Pikachu',
+        anims: [
+            'Attack', 'Charge', 'Cringe', 'DeepBreath', 'Double', 'Eat', 'EventSleep', 'Faint', 'Float', 'Head',
+            'HitGround', 'Hop', 'Hurt', 'Idle', 'Laying', 'LeapForth', 'LookUp', 'LostBalance', 'Nod', 'Pain', 'Pose',
+            'Pull', 'QuickStrike', 'Rotate', 'Shock', 'Shoot', 'Sink', 'Sit', 'Sleep', 'Swing', 'Trip', 'Tumble',
+            'TumbleBack', 'Wake', 'Walk',
+        ],
+    },
+    {
+        id: '0074',
+        name: 'Geodude',
+        anims: ['Attack', 'Charge', 'Double', 'Hop', 'Hurt', 'Idle', 'Punch', 'Rotate', 'Shoot', 'Sleep', 'Swing', 'Walk'],
+    },
+] as const;
+
+type Species = (typeof SPECIES)[number];
+
+const ANIM_EMOTES = EMOTE_REGISTRY.filter(def => def.kind === 'anim');
+
+/** The chain's first animation the species has: what the emote must show. */
+function expectedAnimation(def: EmoteDef, species: Species): string {
+    const has = new Set<string>(species.anims);
+    return [def.anim!.animation, ...def.anim!.degradeTo].find(name => has.has(name))!;
+}
+
+/** Let the on-demand sheet load and the stage's `then` run. */
+async function settle(): Promise<void> {
+    for (let turn = 0; turn < 3; turn++) await new Promise(resolve => setTimeout(resolve));
+}
+
+/** A stage over one body, with its timers and bubbles in the spec's hands. */
+function stageFor(driver: () => PMDAnimationDriver | undefined) {
+    const timers: { ms: number; cb: () => void }[] = [];
+    const bubbles: string[] = [];
+    const stage = new EmoteStage({
+        // The hooks `SceneChatLayer` hands the stage for a body.
+        driver: () => driver() ?? null,
+        hasAnimation: (_id, name) => driver()?.hasAnimationInManifest(name) ?? false,
+        bubble: (_id, text) => void bubbles.push(text),
+        delay: (ms, cb) => void timers.push({ ms, cb }),
+    });
+    return { stage, timers, bubbles, runTimers: () => timers.splice(0).forEach(timer => timer.cb()) };
+}
+
+/** The town walker, as `HubWorldPlayer.spec.ts` mounts it, for one species. */
+async function walker(species: Species) {
+    TestBed.configureTestingModule({
+        providers: [{ provide: AssetService, useValue: { getAssetUrl: (url: string) => url } }],
+    });
+    const fake = fakePhaserScene(makeSpriteManifest(species.anims, { id: species.id, name: species.name }));
+    const events = new EventEmitter().setMaxListeners(0);
+    const key = Object.assign(new EventEmitter(), { isDown: false });
+    const addSprite = fake.scene.add.sprite;
+    fake.scene.add.sprite = ((...args: Parameters<typeof addSprite>) =>
+        // The walker's update retires a body whose frame has no source.
+        Object.assign(addSprite(...args), { frame: { source: {}, data: {} } })) as typeof addSprite;
+    Object.assign(fake.scene, {
+        events,
+        input: { keyboard: { createCursorKeys: () => ({ up: key, down: key, left: key, right: key }), addKey: () => key } },
+        physics: {
+            add: {
+                existing: (sprite: object) =>
+                    Object.assign(sprite, {
+                        body: { setSize: vi.fn(), setOffset: vi.fn(), setCollideWorldBounds: vi.fn(), setVelocity: vi.fn() },
+                    }),
+            },
+        },
+    });
+    fake.coldManifest();
+    fake.deferLoads(false);
+    const player = TestBed.runInInjectionContext(
+        () => new HubWorldPlayer(fake.scene as Scene, 0, 0, species.id, HUB_PLAYER_ANIMATIONS),
+    );
+    await player.ready;
+    const frame = () => void events.emit('update');
+    return { fake, player, key, frame };
+}
+
+/** A peer's ghost: a bare driver on the ghost's set, with nothing re-idling it. */
+async function ghost(species: Species) {
+    const fake = fakePhaserScene(makeSpriteManifest(species.anims, { id: species.id, name: species.name }));
+    const manager = new PokemonSpriteManager(fake.scene, species.id, { animations: HUB_NPC_ANIMATIONS });
+    await manager.loadStandalone();
+    const driver = new PMDAnimationDriver(fake.scene, manager);
+    driver.initSprites(0, 0);
+    driver.setIdle('left');
+    return { fake, driver };
+}
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+});
+
+describe('every anim() emote on the local walker (owner 2026-12-03)', () => {
+    for (const species of SPECIES) {
+        describe(species.name, () => {
+            for (const def of ANIM_EMOTES) {
+                const expected = expectedAnimation(def, species);
+                const label = expected === 'Idle' ? 'bubbles its glyph (the chain only reaches Idle)' : `plays ${expected} and holds it`;
+                it(`${def.id}: ${label}`, async () => {
+                    const { player, frame } = await walker(species);
+                    const { stage, bubbles, timers, runTimers } = stageFor(() => player.driver);
+                    frame();
+                    expect(player.driver!.shownAnimation).toBe('Idle');
+
+                    stage.perform('self', def, def.id);
+                    await settle();
+                    // Frames of standing still: the walker idles on every one.
+                    frame();
+                    frame();
+
+                    if (expected === 'Idle') {
+                        expect(bubbles, 'a body at rest shows nothing, so the glyph does').toEqual([def.glyph]);
+                        expect(player.driver!.shownAnimation).toBe('Idle');
+                        return;
+                    }
+                    expect(bubbles).toEqual([]);
+                    expect(player.driver!.shownAnimation, 'the emote survives the walker standing still').toBe(expected);
+                    expect(timers.map(timer => timer.ms)).toEqual([
+                        expected === 'Sleep' ? BALANCE.emoteAnimRestHoldMs : BALANCE.emoteAnimHoldMs,
+                    ]);
+
+                    // The hold ends on the stage's timer, and the body rests.
+                    runTimers();
+                    frame();
+                    expect(player.driver!.shownAnimation).toBe('Idle');
+                });
+            }
+        });
+    }
+
+    it('chooses the first choice where the species has it, and walks the chain where it does not', () => {
+        const nap = ANIM_EMOTES.find(def => def.id === 'anim.nap')!;
+        const sit = ANIM_EMOTES.find(def => def.id === 'anim.sit')!;
+        const [azumarill, pikachu] = SPECIES;
+        expect(expectedAnimation(nap, azumarill), "the owner's own case").toBe('Sleep');
+        expect(expectedAnimation(sit, pikachu)).toBe('Sit');
+        expect(expectedAnimation(sit, azumarill)).toBe('Idle');
+        // Every row reaches something on every species: no chain runs dry.
+        for (const species of SPECIES) for (const def of ANIM_EMOTES) expect(expectedAnimation(def, species)).toBeTruthy();
+    });
+
+    it('walking off ends the emote at once', async () => {
+        const { player, key, frame } = await walker(SPECIES[0]);
+        const { stage } = stageFor(() => player.driver);
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.nap')!, 'Nap');
+        await settle();
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Sleep');
+
+        key.isDown = true;
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Walk');
+        key.isDown = false;
+        frame();
+        expect(player.driver!.shownAnimation, 'standing again is resting, not napping').toBe('Idle');
+    });
+
+    it('a one-shot that finishes returns to rest on its own, before the hold is up', async () => {
+        const { player, frame } = await walker(SPECIES[0]);
+        const { stage, timers } = stageFor(() => player.driver);
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.bounce')!, 'Bounce');
+        await settle();
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Hop');
+
+        // Phaser ends a one-shot by stopping on its last frame; the next
+        // frame of standing still rests the body, the hold notwithstanding.
+        const body = player.sprite as unknown as FakeSprite;
+        body.anims.isPlaying = false;
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Idle');
+        expect(timers, 'the hold timer is still pending, and harmless').toHaveLength(1);
+    });
+
+    it("an older emote's timer does not cut a newer one short", async () => {
+        const { player, frame } = await walker(SPECIES[1]);
+        const { stage, timers } = stageFor(() => player.driver);
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.spin')!, 'Spin');
+        await settle();
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.nap')!, 'Nap');
+        await settle();
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Sleep');
+
+        timers.shift()!.cb(); // the spin's
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Sleep');
+    });
+});
+
+describe("every anim() emote on a peer's ghost (what other players see)", () => {
+    for (const species of SPECIES) {
+        it(`${species.name}: each row shows on its first use, with the sheet fetched first`, async () => {
+            const { fake, driver } = await ghost(species);
+            const { stage, bubbles, runTimers } = stageFor(() => driver);
+            for (const def of ANIM_EMOTES) {
+                const expected = expectedAnimation(def, species);
+                bubbles.length = 0;
+                stage.perform('peer-a', def, def.id);
+                await settle();
+                if (expected === 'Idle') {
+                    expect(bubbles, def.id).toEqual([def.glyph]);
+                } else {
+                    expect(driver.shownAnimation, def.id).toBe(expected);
+                    expect(fake.loadedAnimNames(), `${def.id} fetched its own sheet`).toContain(expected);
+                }
+                runTimers();
+                expect(driver.shownAnimation, `${def.id} rests after`).toBe('Idle');
+            }
+        });
+    }
+
+    it('bubbles the glyph when the sheet never lands, rather than resting in place', async () => {
+        const { driver } = await ghost(SPECIES[0]);
+        const nap = ANIM_EMOTES.find(def => def.id === 'anim.nap')!;
+        // The fetch settles with nothing loaded: a 404 or a timeout.
+        const load = vi.spyOn(driver, 'preloadAnimations').mockResolvedValue(undefined);
+        const { stage, bubbles } = stageFor(() => driver);
+        stage.perform('peer-a', nap, 'Nap');
+        await settle();
+        expect(load).toHaveBeenCalledWith(['Sleep']);
+        expect(bubbles).toEqual([nap.glyph]);
+        expect(driver.shownAnimation).toBe('Idle');
+    });
+});

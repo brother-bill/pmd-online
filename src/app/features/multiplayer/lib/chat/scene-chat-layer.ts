@@ -42,6 +42,8 @@ export interface SceneChatLine {
     speakerId: string;
     text: string;
     emoteId?: string;
+    /** What a screen reader hears when this scene performs the emote. */
+    announce?: string;
 }
 
 export interface SceneChatLayerDeps {
@@ -65,6 +67,13 @@ export interface SceneChatLayerDeps {
     lifetimeMs?: (text: string) => number | undefined;
     /** Bubble factory — a spec stub; `createSpeechBubble` in the game. */
     createBubble?: (text: string, iconKey?: string) => BubbleLike;
+    /**
+     * Say an emote this room performs to a screen reader, politely (the
+     * scene's `LiveAnnouncer`). An emote is no chat line (owner 2026-12-03),
+     * so this is how a player who cannot see the sprite hears it, for their
+     * own emotes and for whoever is standing here.
+     */
+    announce?: (text: string) => void;
 }
 
 export class SceneChatLayer {
@@ -131,15 +140,18 @@ export class SceneChatLayer {
     }
 
     /**
-     * One CHAT_BUBBLE. False when the speaker is not standing here (the log
-     * line is the whole of it then). An emote is PERFORMED (doc 23 §11.3);
-     * everything else bubbles, and a newer line replaces the speaker's last.
+     * One CHAT_BUBBLE. False when the speaker is not standing here (for a
+     * line, the log line is the whole of it then; an emote is nothing, as it
+     * would be to anyone looking). An emote is PERFORMED (doc 23 §11.3) and
+     * announced; everything else bubbles, and a newer line replaces the
+     * speaker's last.
      */
-    receive({ speakerId, text, emoteId }: SceneChatLine): boolean {
+    receive({ speakerId, text, emoteId, announce }: SceneChatLine): boolean {
         if (!text || !this.anchor(speakerId)) return false;
         const def = emoteId ? getEmoteDef(emoteId) : undefined;
         if (def) {
             this.emotes.perform(speakerId, def, text);
+            if (announce) this.deps.announce?.(announce);
         } else {
             const lifetimeMs = this.deps.lifetimeMs?.(text);
             this.bubbles.show(speakerId, text, lifetimeMs !== undefined ? { lifetimeMs } : undefined);

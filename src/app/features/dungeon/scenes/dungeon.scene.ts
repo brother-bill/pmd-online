@@ -1637,16 +1637,19 @@ export class DungeonScene extends BaseScene {
                 };
             },
         });
-        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId, announce }) => {
             // A3-5c: any emote of ours is the wave the dreaming star waits for
             if (speakerId === CHAT_SELF && emoteId) this.floorEncounterController?.noteLocalEmote();
             if (!text || !this.chatBubbles || !this.scene.isActive()) return;
             // Speaker not on this floor (hub, other floor) — log line only
             if (!bubbleAnchor(speakerId)) return;
             const def = emoteId ? getEmoteDef(emoteId) : undefined;
-            // An emote is PERFORMED (doc 23 §11.3); everything else bubbles.
-            if (def) this.emoteStage?.perform(speakerId, def, text);
-            else this.chatBubbles.show(speakerId, text);
+            // An emote is PERFORMED (doc 23 §11.3), and announced, since it
+            // is no chat line (owner 2026-12-03); everything else bubbles.
+            if (def) {
+                this.emoteStage?.perform(speakerId, def, text);
+                if (announce) void this.talkAnnouncer.announce(announce, 'polite');
+            } else this.chatBubbles.show(speakerId, text);
             this.chatBubbles.updatePositions(bubbleAnchor);
         });
         this.onFrame('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));

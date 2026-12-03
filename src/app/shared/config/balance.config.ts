@@ -5545,6 +5545,19 @@ export const BALANCE = {
      * be SEEN, where a flourish only has to land before the next turn.
      */
     emoteAnimHoldMs: 1200,
+    /**
+     * ...and for an emote that RESTS rather than gestures, an animation that
+     * loops (`isLoopingAnimation`: the nap's Sleep): one loop of a sleeping
+     * Pokemon is about a second, and a nap that stood back up after 1.2 s
+     * read as a twitch, not a nap (owner 2026-12-03). Walking ends it early.
+     */
+    emoteAnimRestHoldMs: 3000,
+    /**
+     * How long past its hold a held emote pose outlives an `endEmote` that
+     * never came (`PMDAnimationDriver.playEmote`): a backstop for a lost
+     * timer, not the hold itself, which the emote stage ends on time.
+     */
+    emoteHoldBackstopMs: 1000,
     /** Remote hub move body animation wins over delayed walking presence. */
     hubMoveFlourishHoldMs: 900,
     /** ...and under reduced motion, where the hold is one loop and no more. */

@@ -31,6 +31,10 @@ export interface ChatSenderInfo {
  * - an emote from a muted sender is dropped ENTIRELY, unlike Quick Chat:
  *   the glyph-only compromise exists so a muted teammate can still say
  *   "Stairs here", and an emote has nothing of that kind to say (§11.3)
+ * - an emote is never a LINE (owner 2026-12-03: "emotes from the emote
+ *   wheel don't need to show up in chat"): its entry is built, checked and
+ *   de-duplicated here like any other, and handed back for the bubble and
+ *   the screen-reader announcement, but never put in the log
  * - free text is filtered on receive even though senders filter too
  * - duplicate (peerId, seq) deliveries are dropped
  */
@@ -72,7 +76,10 @@ export class ChatLog {
         return this.mutedHashes.has(hashTeamName(name));
     }
 
-    /** Our own send — already validated/filtered by the send path. */
+    /**
+     * Our own send — already validated/filtered by the send path. An emote's
+     * entry comes back without being logged (see the class comment).
+     */
     addLocal(
         kind: ChatKind,
         body: { phraseId?: string; text?: string },
@@ -80,10 +87,7 @@ export class ChatLog {
         ts: number,
         seq: number,
     ): ChatEntry | null {
-        if (kind === 'e') {
-            const entry = this.emoteEntry(CHAT_SELF, body.phraseId ?? '', sender, ts, seq);
-            return entry ? this.insert(entry) : null;
-        }
+        if (kind === 'e') return this.emoteEntry(CHAT_SELF, body.phraseId ?? '', sender, ts, seq);
         if (kind === 'q') {
             const phraseId = body.phraseId ?? '';
             const group = findQuickChatGroup(phraseId);
@@ -117,7 +121,12 @@ export class ChatLog {
         });
     }
 
-    /** An untrusted wire payload from a peer. Returns the entry, or null when dropped. */
+    /**
+     * An untrusted wire payload from a peer. Returns the entry, or null when
+     * dropped. An emote's entry is returned without being logged, but its
+     * (peerId, seq) is still recorded, so the world room's copy of a
+     * party-mate's emote is not performed twice.
+     */
     addRemote(raw: unknown, peerId: string, sender: ChatSenderInfo): ChatEntry | null {
         const payload = parseChatPayload(raw);
         if (!payload) return null;
@@ -133,7 +142,7 @@ export class ChatLog {
             const entry = this.emoteEntry(peerId, payload.p, sender, payload.ts, payload.seq);
             if (!entry) return null; // unknown emote id — modified client
             this.seen.add(dedupeKey);
-            return this.insert(entry);
+            return entry;
         }
 
         if (payload.k === 't') {
@@ -192,12 +201,13 @@ export class ChatLog {
     }
 
     /**
-     * One emote log line, for either side of the wire (doc 23 §11).
+     * One emote entry, for either side of the wire (doc 23 §11). Never
+     * logged: the emote on the body is the message.
      *
-     * `text` is the emote's NAME, not its glyph: §11.5 makes the log the
-     * accessible channel, and "Team Rascal: Dance" is what a player who
-     * cannot see a sprite animation gets instead. Null for an id this build
-     * does not know, which is the receive-side drop.
+     * `text` is the emote's NAME, not its glyph: "Team Rascal: Dance" is
+     * what a player who cannot see a sprite animation hears instead
+     * (`chatLineSpeech`, announced by the scene that performs it). Null for
+     * an id this build does not know, which is the receive-side drop.
      */
     private emoteEntry(
         peerId: string,

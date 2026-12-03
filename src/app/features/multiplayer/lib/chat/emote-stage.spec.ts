@@ -111,8 +111,8 @@ describe('EmoteStage — anim (doc 23 §11.3)', () => {
     });
 
     it('bubbles the NAME when the scene has no sprite for the speaker', () => {
-        // A peer mid-dungeon while we are in the square: the log already has
-        // the line, and the bubble is what a reader of this map can see.
+        // A scene that knows where the speaker stands but has no body to
+        // animate: the bubble is what a reader of this map can see.
         const h = harness({ noDriver: true });
         h.stage.perform('peer-1', dance, 'Dance');
         expect(h.played).toEqual([]);
@@ -124,6 +124,67 @@ describe('EmoteStage — anim (doc 23 §11.3)', () => {
         h.stage.perform('self', dance, 'Dance');
         expect(h.played).toEqual([]);
         expect(h.bubbles[0].text).toBe(dance.glyph);
+    });
+
+    it('bubbles the glyph when the chain only reaches Idle: a body at rest shows nothing', () => {
+        // Azumarill's Sit: no Sit, no Laying, so the chain ends on its rest.
+        const h = harness({ hasAnimation: name => ['Idle', 'Walk'].includes(name) });
+        h.stage.perform('self', getEmoteDef('anim.sit')!, 'Sit');
+        expect(h.played).toEqual([]);
+        expect(h.bubbles.map(b => b.text)).toEqual([getEmoteDef('anim.sit')!.glyph]);
+    });
+
+    it('holds a rest (a looping animation such as the nap) longer than a gesture', () => {
+        const h = harness();
+        h.stage.perform('self', getEmoteDef('anim.nap')!, 'Nap');
+        expect(h.played).toEqual([{ anim: 'Sleep', direction: 'left' }]);
+        expect(h.timers.map(t => t.ms)).toEqual([BALANCE.emoteAnimRestHoldMs]);
+        expect(BALANCE.emoteAnimRestHoldMs).toBeGreaterThan(BALANCE.emoteAnimHoldMs);
+    });
+
+    it('plays through playEmote and ends through endEmote when the body has them', () => {
+        const calls: string[] = [];
+        const timers: Harness['timers'] = [];
+        const stage = new EmoteStage({
+            driver: () => ({
+                facing: 'up-left',
+                playNamed: () => void calls.push('playNamed'),
+                setIdle: () => void calls.push('setIdle'),
+                playEmote: (anim, dir, hold) => void calls.push(`playEmote:${anim}:${dir}:${hold}`),
+                endEmote: dir => void calls.push(`endEmote:${dir}`),
+            }),
+            hasAnimation: () => true,
+            bubble: () => undefined,
+            delay: (ms, cb) => void timers.push({ ms, cb }),
+        });
+        stage.perform('self', dance, 'Dance');
+        timers.splice(0).forEach(t => t.cb());
+        // The body's own facing, not 'down', when it reports no `direction`.
+        expect(calls).toEqual([`playEmote:Dance:up-left:${BALANCE.emoteAnimHoldMs}`, 'endEmote:up-left']);
+    });
+
+    it('fetches a sheet the body has not loaded before playing it, and only the newest emote plays', async () => {
+        let loaded = new Set(['Idle', 'Walk']);
+        const played: string[] = [];
+        const loads: ((value: void) => void)[] = [];
+        const stage = new EmoteStage({
+            driver: () => ({
+                playNamed: anim => void played.push(anim),
+                setIdle: () => undefined,
+                hasAnimation: anim => loaded.has(anim),
+                preloadAnimations: () => new Promise<void>(resolve => void loads.push(resolve)),
+            }),
+            hasAnimation: () => true,
+            bubble: () => undefined,
+            delay: () => undefined,
+        });
+        stage.perform('self', dance, 'Dance');
+        stage.perform('self', getEmoteDef('anim.spin')!, 'Spin');
+        expect(played, 'nothing plays before its sheet lands').toEqual([]);
+        loaded = new Set([...loaded, 'Dance', 'Rotate']);
+        loads.forEach(resolve => resolve());
+        await new Promise(resolve => setTimeout(resolve));
+        expect(played, "the dance was overtaken by the spin").toEqual(['Rotate']);
     });
 
     it('does not idle a speaker who left while the emote played', () => {
