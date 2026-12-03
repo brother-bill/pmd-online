@@ -47,7 +47,7 @@ function snapshot(
     id: string,
     species: string,
     pos: { x: number; y: number },
-    flags: { isPlayer?: boolean; isAlly?: boolean } = {},
+    flags: { isPlayer?: boolean; isAlly?: boolean; moves?: string[] } = {},
 ): DungeonEntitySnapshot {
     return {
         id,
@@ -56,7 +56,7 @@ function snapshot(
         position: pos,
         direction: 'down',
         stats: createEntityStats(species, 5),
-        moves: ['Tackle'],
+        moves: flags.moves ?? ['Tackle'],
         isPlayer: flags.isPlayer ?? false,
         isAlly: flags.isAlly ?? false,
     };
@@ -64,7 +64,13 @@ function snapshot(
 
 const PARTNER = 'roster-partner';
 
-function render(opts: { peers?: { peerId: string; name: string; species: string }[] } = {}) {
+function render(
+    opts: {
+        peers?: { peerId: string; name: string; species: string }[];
+        allyMoves?: string[];
+        allyId?: string;
+    } = {},
+) {
     const pad = new Subject<{ type: string; action: string }>();
     const dialogs = { hasOpenDialogs: () => false, open: vi.fn() };
     const session = {
@@ -88,7 +94,10 @@ function render(opts: { peers?: { peerId: string; name: string; species: string 
     store.startDungeon();
     store.syncEntities([
         snapshot('player', 'Squirtle', { x: 5, y: 5 }, { isPlayer: true }),
-        snapshot(PARTNER, 'Charmander', { x: 6, y: 5 }, { isAlly: true }),
+        snapshot(opts.allyId ?? PARTNER, 'Charmander', { x: 6, y: 5 }, {
+            isAlly: true,
+            moves: opts.allyMoves,
+        }),
     ]);
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);
     fixture.detectChanges();
@@ -126,19 +135,19 @@ describe('ground menu — Party rows after the leader joined the list (#3111)', 
         expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
     });
 
-    it('an ally has Status, Tactics and Switch (then Take); the leader Status and Take', () => {
+    it('an ally has Status, Tactics, Moves and Switch (then Take); the leader Status and Take', () => {
         const view = render();
         view.key('Escape');
         view.click('Party');
         view.click('Charmander');
-        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Switch to Charmander', 'Take a held item']);
+        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Moves', 'Switch to Charmander', 'Take a held item']);
 
         view.key('Backspace');
         view.click('Squirtle (you)');
         expect(view.rowLabels()).toEqual(['Status', 'Take a held item']);
     });
 
-    it('Enter on the third row is still Switch for an ally', () => {
+    it('Enter on the fourth row is still Switch for an ally', () => {
         const view = render();
         const emit = vi.spyOn(EventBus, 'emit');
         view.key('Escape');
@@ -146,9 +155,10 @@ describe('ground menu — Party rows after the leader joined the list (#3111)', 
         view.click('Charmander');
         view.key('ArrowDown');
         view.key('ArrowDown');
+        view.key('ArrowDown');
         view.key('Enter');
         // Either the swap was asked for, or refused with its reason logged:
-        // both prove row 1 is Switch, never Take.
+        // both prove row 3 is Switch, never Take.
         const asked = emit.mock.calls.some(([event]) => event === AppEvents.SWITCH_DUNGEON_LEADER);
         const refused = view.store
             .messages()
@@ -196,7 +206,7 @@ describe('ground menu — Party → Tactics writes the order the AI reads', () =
         // Escape leaves the page with the order standing.
         view.key('Escape');
         expect(view.listbox()).toBeNull();
-        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Switch to Charmander', 'Take a held item']);
+        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Moves', 'Switch to Charmander', 'Take a held item']);
         expect(view.store.allyTacticFor(PARTNER)).toBe('wait-there');
     });
 });
@@ -234,5 +244,76 @@ describe('ground menu — Status lives in Party, for every member (owner 2026-11
         view.click('Status');
         expect(view.dialogs.open).toHaveBeenCalledOnce();
         expect(view.dialogs.open.mock.calls[0][0]).toBe(PartyStatusDialogComponent);
+    });
+});
+
+/**
+ * Party → partner → Moves (owner 2026-12-03): each move the partner knows is
+ * a row with On / Off, and choosing one WRITES THE STORE the engine's move
+ * gate reads (`ally-move-switch.spec.ts` pins the AI half). Pressed with
+ * Enter, clicked, and with the pad's A through the same row action.
+ */
+describe('ground menu — Party → Moves switches a partner move off and on', () => {
+    const MOVES = ['Ember', 'Scratch', 'Growl'];
+    const openMoves = (view: ReturnType<typeof render>) => {
+        view.key('Escape');
+        view.click('Party');
+        view.click('Charmander');
+        view.click('Moves');
+    };
+    const movesList = (view: ReturnType<typeof render>) =>
+        view.host().querySelector<HTMLElement>('[role="listbox"][aria-label^="Moves"]');
+
+    it('lists every move, all On, in a listbox named for the partner, with the hint', async () => {
+        const view = render({ allyMoves: MOVES });
+        openMoves(view);
+        await view.fixture.whenStable();
+
+        expect(movesList(view)!.getAttribute('aria-label')).toBe('Moves Charmander may use');
+        expect(view.rowLabels()).toEqual(MOVES);
+        // The state is in WORDS, in the row's accessible name too.
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, On');
+        expect(view.host().querySelector('.menu-info')!.textContent).toContain(
+            'Charmander never uses a move you switch off',
+        );
+    });
+
+    it('Enter flips the cursor row Off, a click flips it back On, and the log says so', async () => {
+        const view = render({ allyMoves: MOVES });
+        openMoves(view);
+        await view.fixture.whenStable();
+
+        view.key('Enter');
+        expect(view.store.isAllyMoveOff(PARTNER, 'Ember')).toBe(true);
+        expect(view.store.allyMovesOffFor(PARTNER)).toEqual(['Ember']);
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, Off');
+        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('Off');
+        expect(view.store.messages().at(-1)?.key).toBe('story.party.moves.set_off');
+
+        // The page stays open, so several can be switched in one visit.
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.store.allyMovesOffFor(PARTNER)).toEqual(['Ember', 'Scratch']);
+
+        const ember = view.option(/Ember/)!;
+        ember.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        ember.click();
+        view.fixture.detectChanges();
+        expect(view.store.isAllyMoveOff(PARTNER, 'Ember')).toBe(false);
+        expect(view.store.allyMovesOffFor(PARTNER)).toEqual(['Scratch']);
+        expect(view.store.messages().at(-1)?.key).toBe('story.party.moves.set_on');
+
+        // Back leaves with the switches standing.
+        view.key('Escape');
+        expect(movesList(view)).toBeNull();
+        expect(view.store.allyMovesOffFor(PARTNER)).toEqual(['Scratch']);
+    });
+
+    it('an escort takes no switches: no Moves row', () => {
+        const view = render({ allyMoves: MOVES, allyId: 'escort-1' });
+        view.key('Escape');
+        view.click('Party');
+        view.click('Charmander');
+        expect(view.rowLabels()).not.toContain('Moves');
     });
 });

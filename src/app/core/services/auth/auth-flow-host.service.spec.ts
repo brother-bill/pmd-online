@@ -33,7 +33,7 @@ it('consumes callback results once, preserving the route, query and fragment', a
     expect(tree.queryParams).toEqual({ keep: 'yes' });
     expect(tree.fragment).toBe('part');
     expect(navigateByUrl.mock.calls[0][1]).toEqual({ replaceUrl: true });
-    expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true });
+    expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: {} });
 });
 
 it('joins duplicate navigation and reconciles after dialog dismissal once the cookie session is confirmed', async () => {
@@ -107,6 +107,33 @@ it('a bare return from Google sign-in checks the session, and treats a signed-in
 
     // A plain load with no mark is not a return at all.
     expect(callbacks.takeBareGoogleReturn()).toBe(false);
+    window.history.replaceState({}, '', '/');
+});
+
+it('tells the dialog a boot-time result came back from Twitch, and only that one', async () => {
+    const callbacks = await import('./browser-auth-callback');
+    TestBed.resetTestingModule();
+    const serializer = new DefaultUrlSerializer();
+    const events = new Subject<NavigationEnd>();
+    const handled = vi.fn(async () => undefined);
+    const open = vi.fn();
+    TestBed.configureTestingModule({ providers: [
+        { provide: Router, useValue: { events, parseUrl: serializer.parse.bind(serializer), navigateByUrl: vi.fn() } },
+        { provide: PmdAuthService, useValue: { handleAuthFlowResult: handled, flowResult: () => 'not_configured' } },
+        { provide: DialogService, useValue: { open } },
+        { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+    ] });
+    callbacks.markTwitchRedirect();
+    window.history.replaceState({}, '', '/wiki?auth=not_configured');
+    callbacks.captureBrowserAuthCallback();
+    TestBed.inject(AuthFlowHostService).installHost();
+    await vi.waitFor(() => expect(handled).toHaveBeenCalledExactlyOnceWith('not_configured'), { timeout: 10000 });
+    expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: { fromTwitch: true } });
+
+    // A later in-app navigation carrying a result is not that return.
+    events.next(new NavigationEnd(1, '/?auth=not_configured', '/?auth=not_configured'));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2), { timeout: 10000 });
+    expect(open.mock.calls[1][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: {} });
     window.history.replaceState({}, '', '/');
 });
 

@@ -599,6 +599,13 @@ export interface TurnEngineContext {
      * an unknown id) means DEFAULT_ALLY_TACTIC.
      */
     getAllyTactic?(entityId: string): AllyTactic | undefined;
+    /**
+     * Did the player switch this move OFF for this ally's AI
+     * (`ally-move-switch.ts`)? Already folded into `canEntityUseMove`; the
+     * AI asks it directly only to turn "every move is off" into the regular
+     * attack. False for the leader, an enemy, a peer mirror and an escort.
+     */
+    isMoveSwitchedOff?(entityId: string, moveName: string): boolean;
     /** Dev-only: record a per-hit damage trace for the tuning overlay. */
     addDamageTrace?(trace: DamageTrace): void;
     /**

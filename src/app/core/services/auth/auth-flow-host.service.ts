@@ -5,7 +5,8 @@ import { readAuthFlowResult } from '@singularity/ngx-auth';
 import { DialogService } from '../dialog/dialog.service';
 import { PmdAuthService } from './pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
-import { takeBareGoogleReturn, takeBrowserAuthCallback } from './browser-auth-callback';
+import { takeBareGoogleReturn, takeBrowserAuthCallback, takeTwitchReturn } from './browser-auth-callback';
+import type { SignInDialogData } from './sign-in-dialog-data';
 
 /** The results a redirect flow returns with when it set the session cookies. */
 const SIGNED_IN_RESULTS: ReadonlySet<string> = new Set(['signed_in', 'linked', 'link_mismatch']);
@@ -26,7 +27,8 @@ export class AuthFlowHostService {
         if (this.installed) return;
         this.installed = true;
         const initial = takeBrowserAuthCallback();
-        if (initial) this.consume(initial);
+        const fromTwitch = takeTwitchReturn();
+        if (initial) this.consume(initial, { fromTwitch });
         else if (takeBareGoogleReturn()) void this.confirmBareReturn().catch(this.crashes.reportRejection('auth flow bare return'));
         const subscription = this.router.events.pipe(
             filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -36,11 +38,11 @@ export class AuthFlowHostService {
         this.destroyRef.onDestroy(() => subscription.unsubscribe());
     }
 
-    private consume(callback: string): void {
+    private consume(callback: string, data: SignInDialogData = {}): void {
         const result = readAuthFlowResult(this.router, callback);
         if (!result || this.lastCallback === callback) return;
         this.lastCallback = callback;
-        void this.show(result).catch(this.crashes.reportRejection('auth flow dialog'));
+        void this.show(result, data).catch(this.crashes.reportRejection('auth flow dialog'));
     }
 
     /**
@@ -74,10 +76,15 @@ export class AuthFlowHostService {
         this.dialogs.open(SignInDialogComponent, { autoFocus: 'first-tabbable', restoreFocus: true });
     }
 
-    private async show(result: Parameters<PmdAuthService['handleAuthFlowResult']>[0]): Promise<void> {
+    /**
+     * The sign-in dialog, saying how the flow ended. `data.fromTwitch` (the
+     * tab left for Twitch) lets it name Twitch in a `not_configured` notice,
+     * which Google's redirect returns too.
+     */
+    private async show(result: Parameters<PmdAuthService['handleAuthFlowResult']>[0], data: SignInDialogData = {}): Promise<void> {
         const { SignInDialogComponent } = await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
         // The dialog installs the existing interactive save-resolution callback.
-        this.dialogs.open(SignInDialogComponent, { autoFocus: 'first-tabbable', restoreFocus: true });
+        this.dialogs.open<unknown, SignInDialogData>(SignInDialogComponent, { autoFocus: 'first-tabbable', restoreFocus: true, data });
         await this.auth.handleAuthFlowResult(result);
         if (SIGNED_IN_RESULTS.has(result) && this.auth.flowResult() === result && this.auth.isSignedIn() && !this.auth.onSignedIn) {
             // Closing the dialog while the session was confirmed must not skip save reconciliation.

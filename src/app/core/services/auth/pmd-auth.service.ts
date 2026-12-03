@@ -10,7 +10,7 @@ import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
 import { apiConfigured } from '../../../shared/lib/http/online-features';
-import { clearGoogleRedirect, markGoogleRedirect } from './browser-auth-callback';
+import { clearGoogleRedirect, clearTwitchRedirect, markGoogleRedirect, markTwitchRedirect } from './browser-auth-callback';
 import type { PmdAuthApi } from './pmd-auth-api';
 
 /**
@@ -146,6 +146,20 @@ function refusalCode(error: unknown): unknown {
     if (!(error instanceof HttpErrorResponse)) return undefined;
     const body = error.error as { code?: unknown } | null | undefined;
     return body && typeof body === 'object' ? body.code : undefined;
+}
+
+/**
+ * Leaves for Twitch sign-in, marking the tab first: a `?auth=not_configured`
+ * coming back is then known to be Twitch's (`takeTwitchReturn`).
+ */
+function leaveForTwitch(flows: AuthService): void {
+    markTwitchRedirect();
+    try {
+        flows.signInWithTwitch();
+    } catch (error) {
+        clearTwitchRedirect();
+        throw error;
+    }
 }
 
 /** What `start()` runs on: ngx-auth's store and flows, and the session's own auth routes. */
@@ -425,7 +439,7 @@ export class PmdAuthService implements PmdApiSession {
     }
 
     signInWithTwitch(): void {
-        if (this.twitchAvailable()) this.leaveFor(flows => flows.signInWithTwitch());
+        if (this.twitchAvailable()) this.leaveFor(leaveForTwitch);
     }
 
     continuePendingLink(provider: AuthProviderName): void {
@@ -436,7 +450,7 @@ export class PmdAuthService implements PmdApiSession {
         }
         this.leaveFor(flows => {
             if (provider !== 'google') {
-                flows.signInWithTwitch();
+                leaveForTwitch(flows);
                 return;
             }
             // A plain success comes back with no `?auth=` (see

@@ -11,9 +11,10 @@ import {
 import type { ElementRef } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { AuthFlowResult, AuthProviderName } from '@singularity/auth-contract';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import type { SignInDialogData } from '../../../../core/services/auth/sign-in-dialog-data';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.service';
@@ -54,7 +55,7 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
             <div class="panel">
                 <p class="notice" role="status" aria-live="polite" aria-atomic="true">
                     @if (auth.flowResult(); as result) {
-                    {{ flowKeys[result] | translate: flowParams() }}
+                    {{ flowKey(result) | translate: flowParams() }}
                     }
                 </p>
                 @if (auth.pendingLink(); as pending) {
@@ -230,6 +231,16 @@ export class SignInDialogComponent {
         provider_unavailable: 'authSignIn.providerUnavailable',
     };
 
+    /**
+     * The notice for a flow result. A Twitch sign-in that came back
+     * `not_configured` (api-time's switch is off, or its Twitch credentials
+     * are missing) says so by name and offers the two ways in that work.
+     */
+    protected flowKey(result: AuthFlowResult): string {
+        if (result === 'not_configured' && this.data?.fromTwitch) return 'authSignIn.twitchNotConfigured';
+        return this.flowKeys[result];
+    }
+
     protected providerName(provider: AuthProviderName): string {
         return provider === 'google' ? 'Google' : 'Twitch';
     }
@@ -247,6 +258,7 @@ export class SignInDialogComponent {
     }
 
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly data = inject<SignInDialogData | null>(DIALOG_DATA, { optional: true });
     protected readonly auth = inject(PmdAuthService);
     /** False in the community build: no server, so nothing here but the notice. */
     protected readonly online = inject(ONLINE_FEATURES);
