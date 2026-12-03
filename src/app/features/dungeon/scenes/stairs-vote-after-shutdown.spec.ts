@@ -103,7 +103,7 @@ function harness(options: { running: boolean }) {
         status.running = false;
         cameras.main = undefined;
         // onShutdown's own write: this visit is over
-        (scene as { sceneVisit: object }).sceneVisit = {};
+        (scene as unknown as { sceneVisit: object }).sceneVisit = {};
     };
     return { scene, state, session, camera, dungeonTurnStore, shutDown };
 }

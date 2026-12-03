@@ -1118,7 +1118,7 @@ export class DungeonScene extends BaseScene {
             get lastReportedPos() { return scene.lastReportedPos; },
             set lastReportedPos(value) { scene.lastReportedPos = value; },
 
-            fadeToBlack: ms => scene.fadeToBlack(ms),
+            fadeToBlack: async ms => { await scene.fadeToBlack(ms); },
             beginFloorEntry: floor => scene.beginFloorEntry(floor),
             captureCarryOver: () => scene.captureCarryOver(),
             cleanupTurnSystem: (preserveMissionItemClaims, preserveBossBackdrop) =>
