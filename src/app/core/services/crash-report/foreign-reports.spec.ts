@@ -149,7 +149,7 @@ describe('ForeignReportTally', () => {
 
     it('sends nothing on the day itself, then the whole earlier day once, on the first drop of a later one', () => {
         const store = memory();
-        const tally = new ForeignReportTally(() => store, 0.2, () => 0.1);
+        const tally = new ForeignReportTally(() => store, { summary: 0.2, network: 0 }, () => 0.1);
         expect(tally.record('injected-global', "ReferenceError: Can't find variable: __firefox__", DAY)).toBeNull();
         expect(tally.record('no-own-frame', 'TypeError: x', DAY + 1000)).toBeNull();
         expect(tally.record('injected-global', 'TypeError: y', DAY + 2000)).toBeNull();
@@ -159,6 +159,7 @@ describe('ForeignReportTally', () => {
             count: 3,
             reasons: { 'injected-global': 2, 'no-own-frame': 1 },
             sample: "ReferenceError: Can't find variable: __firefox__",
+            network: {},
             sampleRate: 0.2,
         });
         // Sent once: the next drop that day counts toward the new day.
@@ -168,12 +169,14 @@ describe('ForeignReportTally', () => {
             count: 2,
             reasons: { 'extension-frame': 2 },
             sample: 'TypeError: z',
+            network: {},
+            networkSampled: false,
         });
     });
 
     it('a device sampled out sends nothing for that day, and still starts the next one fresh', () => {
         const store = memory();
-        const tally = new ForeignReportTally(() => store, 0.2, () => 0.2);
+        const tally = new ForeignReportTally(() => store, { summary: 0.2, network: 0 }, () => 0.2);
         tally.record('no-own-frame', 'x', DAY);
         expect(tally.record('no-own-frame', 'x', NEXT_DAY)).toBeNull();
         expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!)).toMatchObject({ day: '2026-12-03', count: 1 });
@@ -181,7 +184,7 @@ describe('ForeignReportTally', () => {
 
     it('keeps a short sample, and reads garbage or a refusing storage as a fresh day without throwing', () => {
         const store = memory();
-        const tally = new ForeignReportTally(() => store, 1, () => 0);
+        const tally = new ForeignReportTally(() => store, { summary: 1, network: 0 }, () => 0);
         tally.record('no-own-frame', 'x'.repeat(500), DAY);
         expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!).sample).toHaveLength(FOREIGN_SAMPLE_MAX_CHARS);
 
@@ -198,13 +201,81 @@ describe('ForeignReportTally', () => {
                 throw new DOMException('full', 'QuotaExceededError');
             },
         };
-        expect(new ForeignReportTally(() => refusing, 1, () => 0).record('no-own-frame', 'x', DAY)).toBeNull();
-        expect(new ForeignReportTally(() => null, 1, () => 0).record('no-own-frame', 'x', DAY)).toBeNull();
+        expect(new ForeignReportTally(() => refusing, { summary: 1, network: 0 }, () => 0).record('no-own-frame', 'x', DAY)).toBeNull();
+        expect(new ForeignReportTally(() => null, { summary: 1, network: 0 }, () => 0).record('no-own-frame', 'x', DAY)).toBeNull();
     });
 
-    it("titles the summary with its count, so the issue's events read at a glance", () => {
-        const base = { day: '2026-12-02', reasons: {}, sample: '', sampleRate: 0.2 };
-        expect(foreignSummaryMessage({ ...base, count: 1 })).toBe('filtered 1 foreign report');
-        expect(foreignSummaryMessage({ ...base, count: 21 })).toBe('filtered 21 foreign reports');
+    it("titles the summary with its counts, so the issue's events read at a glance", () => {
+        expect(foreignSummaryMessage({ count: 1, network: {} })).toBe('filtered 1 foreign report');
+        expect(foreignSummaryMessage({ count: 21, network: {} })).toBe('filtered 21 foreign reports');
+        expect(foreignSummaryMessage({ count: 2, network: { 'party-failed:no-peer': 3, 'sprite-fallback:no-manager': 1 } }))
+            .toBe('filtered 2 foreign reports, counted 4 expected-network degradations');
+        expect(foreignSummaryMessage({ count: 0, network: { 'link-degraded:ping': 1 } })).toBe('counted 1 expected-network degradation');
+    });
+
+    describe('expected-network degradations (owner 2026-12-03)', () => {
+        it('counts each kind per day, and the earlier day\'s counts ride on the summary even with no foreign drop', () => {
+            const store = memory();
+            const tally = new ForeignReportTally(() => store, { summary: 0.2, network: 0.1 }, () => 0.05);
+            expect(tally.recordExpected('party-failed:no-peer', DAY)).toEqual({ sampled: true, summary: null });
+            tally.recordExpected('party-failed:no-peer', DAY + 1);
+            tally.recordExpected('sprite-fallback:manifest-missing', DAY + 2);
+
+            expect(tally.recordExpected('link-degraded:ping', NEXT_DAY)).toEqual({
+                sampled: true,
+                summary: {
+                    day: '2026-12-02',
+                    count: 0,
+                    reasons: {},
+                    sample: '',
+                    network: { 'party-failed:no-peer': 2, 'sprite-fallback:manifest-missing': 1 },
+                    sampleRate: 0.2,
+                },
+            });
+            expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!)).toMatchObject({
+                day: '2026-12-03',
+                network: { 'link-degraded:ping': 1 },
+                networkSampled: true,
+            });
+        });
+
+        it('draws whether a day is sampled once per day, and keeps it across pages that day', () => {
+            const store = memory();
+            const rolls = [0.5, 0.05];
+            const random = vi.fn(() => rolls.shift() ?? 0);
+            expect(new ForeignReportTally(() => store, { summary: 0, network: 0.1 }, random).recordExpected('party-drop:stalled', DAY).sampled).toBe(false);
+            // Another page the same day reads the stored draw: no new roll.
+            expect(new ForeignReportTally(() => store, { summary: 0, network: 0.1 }, random).recordExpected('party-drop:stalled', DAY + 1).sampled).toBe(false);
+            expect(random).toHaveBeenCalledTimes(1);
+            // The next day draws again (the summary's own draw first: 0 never passes a 0 rate).
+            expect(new ForeignReportTally(() => store, { summary: 0, network: 0.1 }, random).recordExpected('party-drop:stalled', NEXT_DAY).sampled).toBe(true);
+        });
+
+        it('with storage refused, keeps the day\'s draw and counts in memory rather than rolling per event', () => {
+            const random = vi.fn(() => 0.5);
+            const tally = new ForeignReportTally(() => null, { summary: 1, network: 0.1 }, random);
+            for (let i = 0; i < 5; i++) expect(tally.recordExpected('party-failed:pairing', DAY + i).sampled).toBe(false);
+            expect(random).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads a record from before the budget (no network fields) as today, drawing the sample on first use', () => {
+            const store = memory();
+            store.map.set(FOREIGN_TALLY_KEY, JSON.stringify({ day: '2026-12-02', count: 3, reasons: { 'no-own-frame': 3 }, sample: 'x' }));
+            const tally = new ForeignReportTally(() => store, { summary: 1, network: 0.1 }, () => 0);
+            expect(tally.recordExpected('party-failed:pairing', DAY)).toEqual({ sampled: true, summary: null });
+            expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!)).toEqual({
+                day: '2026-12-02', count: 3, reasons: { 'no-own-frame': 3 }, sample: 'x',
+                network: { 'party-failed:pairing': 1 }, networkSampled: true,
+            });
+        });
+
+        it('drops a stored count for a kind no longer on the list', () => {
+            const store = memory();
+            store.map.set(FOREIGN_TALLY_KEY, JSON.stringify({
+                day: '2026-12-02', count: 0, reasons: {}, sample: '', network: { 'gone:kind': 9, 'party-drop:unbound': 2 }, networkSampled: false,
+            }));
+            const tally = new ForeignReportTally(() => store, { summary: 1, network: 0 }, () => 0);
+            expect(tally.recordExpected('party-drop:unbound', NEXT_DAY).summary?.network).toEqual({ 'party-drop:unbound': 2 });
+        });
     });
 });

@@ -73,13 +73,19 @@ export type MpTradeLogEvent =
 const TRADE_TAG_CHARS = 4;
 
 /** Every failure `pairingFailure` reports; anything else is dropped. */
-const FAILURE_CATEGORIES: readonly JoinFailureCategory[] = ['password', 'pairing', 'join-error', 'unavailable', 'no-peer'];
+export const FAILURE_CATEGORIES: readonly JoinFailureCategory[] = ['password', 'pairing', 'join-error', 'unavailable', 'no-peer'];
 
 /** Where every connectivity report is filed in Sentry. */
-const CONNECTIVITY_WHERE = 'party/connectivity';
+export const CONNECTIVITY_WHERE = 'party/connectivity';
+
+/** The message of a pairing failure's report: one Sentry issue per category. */
+export const connectionFailedMessage = (category: JoinFailureCategory): string => `Party connection failed: ${category}`;
+
+/** The message of a link drop's report: one Sentry issue per cause. */
+export const linkDroppedMessage = (cause: LinkDropCause): string => `Party link dropped: ${cause}`;
 
 /** Every `LinkDropCause`, so a report's drop counts always list all of them. */
-const DROP_CAUSES: readonly LinkDropCause[] = ['graceful', 'ice-disconnected', 'ice-failed', 'unbound', 'stalled'];
+export const DROP_CAUSES: readonly LinkDropCause[] = ['graceful', 'ice-disconnected', 'ice-failed', 'unbound', 'stalled'];
 
 /** The rejoin statuses counted (`RejoinStatus` but `idle`); a follow outcome is history only. */
 const REJOIN_COUNTED: readonly string[] = ['rejoining', 'rejoined', 'empty', 'offline', 'full'];
@@ -394,7 +400,7 @@ export class MpEventLogService {
         if (!attempt || attempt.failure === category || !FAILURE_CATEGORIES.includes(category)) return;
         if (category !== 'no-peer') attempt.failure = category;
         this.breadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
-        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party connection failed: ${category}`,
+        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, connectionFailedMessage(category),
             this.failureTags(attempt, category));
         // A teammate answered and no path connected: the player hears it now
         // (the join notice's `no-route`), not after the no-peer wait. Only
@@ -661,7 +667,7 @@ export class MpEventLogService {
             });
             return;
         }
-        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, `Party link dropped: ${drop.cause}`, {
+        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, linkDroppedMessage(drop.cause), {
             ...tags,
             reason: drop.cause,
             transport: routeTransport(drop.route),

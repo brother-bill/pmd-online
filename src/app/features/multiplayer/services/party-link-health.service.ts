@@ -16,7 +16,10 @@ export const linkDegradedMessage = (kind: LinkDegradedKind): string => `Party li
  * party link stays bad (`LinkHealthMonitor`: game ping, a full send buffer,
  * repeated rejoins, a state-hash mismatch), ONE Sentry warning per kind per
  * session, sampled by `BALANCE.partyLinkHealth.reportSampleRate`, so a
- * class of fault is learned about without a player pressing anything.
+ * class of fault is learned about without a player pressing anything. It is
+ * an expected-network kind too (`expected-network.ts`), so the crash
+ * reporter's budget (`CrashReportService.admitDegradation`) also has to let
+ * it through: a sampled share of devices' days.
  *
  * It carries the same anonymised summary Send a report does
  * (`IssueSummaryService`) as one JSON string, and that summary's tags, the
@@ -41,9 +44,15 @@ export class PartyLinkHealthService {
     }
 
     private async report(kind: LinkDegradedKind): Promise<void> {
+        const message = linkDegradedMessage(kind);
+        // An expected-network kind (`expected-network.ts`): the crash
+        // reporter's budget says whether this one is sent, before the
+        // summary is built for nothing.
+        const admitted = this.crashReports.admitDegradation(LINK_HEALTH_WHERE, message);
+        if (!admitted) return;
         const summary = await this.summaries.summary();
-        this.crashReports.captureMessage(linkDegradedMessage(kind), {
-            tags: { ...issueReportTags(summary), kind, where: LINK_HEALTH_WHERE },
+        this.crashReports.captureMessage(message, {
+            tags: { ...issueReportTags(summary), ...admitted, kind, where: LINK_HEALTH_WHERE },
             // One string: Sentry flattens `extra` objects past three levels.
             extra: { summary: JSON.stringify(summary) },
             fingerprint: [LINK_HEALTH_WHERE, kind],

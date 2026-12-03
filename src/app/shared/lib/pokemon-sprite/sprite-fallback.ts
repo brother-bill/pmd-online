@@ -43,6 +43,13 @@ export interface SpriteFault {
     reason: SpriteFaultReason;
 }
 
+/** Where the game host files a sprite fallback's report in Sentry. */
+export const SPRITE_FALLBACK_WHERE = 'sprite-fallback';
+
+/** The report's message: the reason first, then the species and coat. */
+export const spriteFallbackMessage = (fault: SpriteFault): string =>
+    `sprite fallback: ${fault.reason} (${fault.species} ${fault.variant})`;
+
 export interface SpriteFallbackConfig {
     /** Asset path → URL, for a fallback load nobody else set up (`AssetService`). */
     resolveUrl(rel: string): string;
