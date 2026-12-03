@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { heroNature } from '../../../../shared/lib/save-repair/hero-nature';
 import type { Provider } from '@angular/core';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
@@ -305,7 +306,8 @@ export class SceneLedgerStageService implements SceneLedgerStage {
         const roster = await this.save.getRoster();
         const species = (id: string | null | undefined) => (id ? roster.find(entry => entry.id === id)?.species : undefined);
         return {
-            nature: profile.quizNature || DEFAULT_STAGE_TEAM.nature,
+            // The HERO's nature, never the latest retake's (`hero-nature.ts`).
+            nature: heroNature(profile, roster) ?? DEFAULT_STAGE_TEAM.nature,
             leader: species(profile.heroRosterId) ?? DEFAULT_STAGE_TEAM.leader,
             partner: species(profile.partnerRosterId) ?? DEFAULT_STAGE_TEAM.partner,
             teamName: profile.teamName || DEFAULT_STAGE_TEAM.teamName,

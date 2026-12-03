@@ -759,10 +759,16 @@ test.describe('personality quiz through the real scenes', () => {
                 const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
                 expect(roster.map((r: { species: string }) => r.species)).toEqual([chosen]);
                 expect(roster[0].gender).toBe('F');
-                // The nature is still the quiz's, though the starter is not its pair's.
-                expect((await page.evaluate(() => (window as any).__pmdTestApi.getProfile())).quizNature).toBe(verdict);
+                // A starter outside the pair carries no nature: the verdict
+                // named two other Pokémon (player report 2026-12-02, "Pikachu
+                // as Sassy"), so the hero has none and the resumed reveal
+                // names only the starter.
+                expect(roster[0].quizNature).toBeUndefined();
+                expect((await page.evaluate(() => (window as any).__pmdTestApi.getProfile())).quizNature).toBeNull();
                 await toQuiz();
-                await readStory(page, partnerDialog);
+                const resumed = await readStory(page, partnerDialog);
+                expect(resumed.join('\n')).not.toMatch(/your nature is/i);
+                expect(resumed.join('\n')).toContain(chosen);
                 await partnerDialog.locator('.card').first().click();
                 await partnerDialog.getByRole('button', { name: /team up/i }).click();
                 // …and the first run goes on to the beach with its Partner.
