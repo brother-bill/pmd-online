@@ -151,7 +151,7 @@ accident (§11.1).
 On top of the table:
 
 - `poke_money` is **never** tradeable: it is a currency pile
-  (`item-registry.ts:309`). Trading Poké itself is Q3.
+  (`POKE_MONEY_ITEM_ID` in `item-registry.ts`). Trading Poké itself is Q3.
 - **Sticky copies are never offered.** They "cannot be given or sold"
   (`database.schema.ts:278-283`), and the picker counts `qty - stickyQty`,
   as the Sell tab does (`kecleon-shop-dialog.component.ts:1002-1013`).

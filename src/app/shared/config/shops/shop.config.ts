@@ -251,8 +251,11 @@ const TM_MAX_STOCK = 6;
 
 /**
  * A Kecleon counter's day stock, seeded by hash(dateUtc + 'shop') so every
- * player sees the same rotation (doc 08 §3). `rankTier` grows stock size
- * later (doc 04); tier 0 = 6–10 entries. Sudowoodo's Wares are not one of
+ * player sees the same rotation (doc 08 §3). `rankTier` grows only its SIZE,
+ * never a price: one more row per three tiers (`floor(tier / 3)`), capped at
+ * the counter's maximum, so Normal and Bronze get the green counter's 6–10
+ * rows and Master and Guildmaster three more, up to 10 (the TM counter 4–6,
+ * up to 6). The Mega counter ignores it. Sudowoodo's Wares are not one of
  * these counters: their day stock is api-time's (`WaresStockService`).
  *
  * Seeds from whatever key it is handed and reads no clock. Which day that is
@@ -261,7 +264,7 @@ const TM_MAX_STOCK = 6;
  *
  * @param dateUtc - a game day key, e.g. '2026-07-04'. The name predates the
  *   game day; the value is only a `YYYY-MM-DD` label.
- * @param rankTier - Player rank tier (0–5); higher tiers get bigger stock
+ * @param rankTier - Team rank tier, 1–10 (`rankForRp(rp).tier`); higher tiers get bigger stock
  * @param kind - Which Kecleon counter (items/tms/megas)
  * @param refreshCount - How many times the shop was refreshed today (default 0)
  */
