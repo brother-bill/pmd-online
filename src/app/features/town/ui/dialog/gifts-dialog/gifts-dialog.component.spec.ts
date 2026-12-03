@@ -23,7 +23,8 @@ import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './g
  * said under the card it answers, and first focus on the title so an unread
  * press takes no final action. A message-only gift (#3380) is a card from
  * the developer with "Got it", and one that asked for a reply grows a
- * labelled reply box once accepted. What accept, decline and reply DO is
+ * labelled reply box once accepted. An item gift (doc 81 §5) lists its rows
+ * and says where each went. What accept, decline and reply DO is
  * `gift.service.spec.ts`.
  */
 
@@ -44,6 +45,18 @@ const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
 /** A money gift (doc 81 §8). */
 const poke = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
     gift({ pokemon: null, money: 5000, message: 'For the café opening.', ...overrides });
+
+/** An item gift (doc 81 §5): two rows and a note. */
+const parcel = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
+    gift({
+        pokemon: null,
+        items: [
+            { itemId: 'oran_berry', qty: 3 },
+            { itemId: 'reviver_seed', qty: 1 },
+        ],
+        message: 'Snacks for the road.',
+        ...overrides,
+    });
 
 const note = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
     gift({ pokemon: null, message: 'Thanks for playtesting!\nWhat should we build next?', replyMode: 'freeText', ...overrides });
@@ -213,6 +226,89 @@ describe('GiftsDialogComponent', () => {
         const down = await setup({ mode: 'mailbox' }, { state: 'offline' });
         expect(down.root.textContent).toContain('story.gift.offline');
         expect(down.button('button.retry')).not.toBeNull();
+    });
+
+    describe('an item gift (doc 81 §5)', () => {
+        const ROWS = 'story.gift.items.row {"item":"Oran Berry","qty":3} and story.gift.items.row {"item":"Reviver Seed","qty":1}';
+
+        it('is a card listing its rows, with the note, Accept and Decline, and the final note', async () => {
+            const { root, button } = await setup({ mode: 'arrival', gifts: [parcel()] });
+            const card = root.querySelector('.gift')!;
+            expect(card.classList).toContain('items');
+            expect(card.classList).not.toContain('letter');
+            expect(root.querySelector('.name')?.textContent).toContain('story.gift.items.name');
+            const rows = [...root.querySelectorAll('.item-rows li')].map(row => row.textContent!.trim());
+            expect(rows).toEqual([
+                'story.gift.items.row {"item":"Oran Berry","qty":3}',
+                'story.gift.items.row {"item":"Reviver Seed","qty":1}',
+            ]);
+            expect(root.textContent).toContain('story.gift.note {"message":"Snacks for the road."}');
+            expect(root.textContent).toContain('story.gift.finalNote');
+            expect(button('button.accept')!.getAttribute('aria-label')).toBe(
+                `story.gift.items.acceptAria ${JSON.stringify({ items: ROWS })}`,
+            );
+            expect(button('button.decline')!.getAttribute('aria-label')).toBe(
+                `story.gift.items.declineAria ${JSON.stringify({ items: ROWS })}`,
+            );
+        });
+
+        it('says where each row went once accepted, and offers nothing more', async () => {
+            const { root, service, button, press } = await setup({ mode: 'arrival', gifts: [parcel()] });
+            service.accept.mockResolvedValue({
+                ok: true,
+                entry: null,
+                money: null,
+                items: [
+                    { itemId: 'oran_berry', qty: 3, outcome: 'bag' },
+                    { itemId: 'reviver_seed', qty: 1, outcome: 'pending' },
+                ],
+                gift: parcel({ status: 'accepted' }),
+            });
+            await press('button.accept');
+            const result = root.querySelector('.result')!.textContent!;
+            expect(result).toContain(
+                `story.gift.items.toBag ${JSON.stringify({ items: 'story.gift.items.row {"item":"Oran Berry","qty":3}' })}`,
+            );
+            expect(result).toContain(
+                `story.gift.items.owed ${JSON.stringify({ items: 'story.gift.items.row {"item":"Reviver Seed","qty":1}' })}`,
+            );
+            expect(result).not.toContain('story.gift.items.toStorage');
+            expect(button('button.accept')).toBeNull();
+        });
+
+        it('says rows left behind and rows sent to storage', async () => {
+            const { root, service, press } = await setup({ mode: 'arrival', gifts: [parcel()] });
+            service.accept.mockResolvedValue({
+                ok: true,
+                entry: null,
+                money: null,
+                items: [
+                    { itemId: 'oran_berry', qty: 3, outcome: 'storage' },
+                    { itemId: 'reviver_seed', qty: 1, outcome: 'declined' },
+                ],
+                gift: parcel({ status: 'accepted' }),
+            });
+            await press('button.accept');
+            const result = root.querySelector('.result')!.textContent!;
+            expect(result).toContain('story.gift.items.toStorage');
+            expect(result).toContain('story.gift.items.leftBehind');
+        });
+
+        it('says its items, not Poké, went to the other save or device', async () => {
+            const { root, service, button, press } = await setup({ mode: 'arrival', gifts: [parcel()] });
+            service.accept.mockResolvedValue({ ok: false, reason: 'accepted-elsewhere' });
+            await press('button.accept');
+            expect(root.querySelector('.result')?.textContent).toContain('story.gift.refusal.acceptedElsewhereItems');
+            expect(button('button.accept')).toBeNull();
+        });
+
+        it('keeps the card when this build is too old for one of its items', async () => {
+            const { root, service, button, press } = await setup({ mode: 'arrival', gifts: [parcel()] });
+            service.accept.mockResolvedValue({ ok: false, reason: 'update-required' });
+            await press('button.accept');
+            expect(root.querySelector('.result')?.textContent).toContain('story.gift.refusal.updateRequired');
+            expect(button('button.accept')).not.toBeNull();
+        });
     });
 
     describe('a money gift (doc 81 §8)', () => {
