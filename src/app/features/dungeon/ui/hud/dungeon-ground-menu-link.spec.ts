@@ -99,7 +99,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
     // Tab opens the ground menu; Moves, then the Link moves row.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
-    click('Moves');
+    click('dungeon.hud.menu.moves');
     return {
         fixture,
         addMessage,

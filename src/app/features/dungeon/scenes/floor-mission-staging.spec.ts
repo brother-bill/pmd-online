@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mission } from '@singularity/pmd-contracts';
+import { enInstant } from '../../../../testing/en-pack';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 
@@ -68,6 +69,7 @@ describe('mission staging is torn down with its floor', () => {
         const findFreeMissionTile = vi.fn(() => ({ ...CLIENT_TILE }));
         const spawnEscortClients = vi.fn().mockResolvedValue(undefined);
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
+            trans: { instant: enInstant },
             activeMissions: missions.map(entry => ({
                 doc: { id: entry.mission.id, status: 'accepted', progress: {} },
                 ...entry,
@@ -191,6 +193,6 @@ describe('mission staging is torn down with its floor', () => {
         store.advanceFloor();
         await call(h.scene, 'spawnMissionObjectives'); // B3F, whose stairs lead to the boss
         expect(h.dungeonState.setMissionClient).toHaveBeenCalledOnce();
-        expect(call(h.scene, 'missionObjectiveLabel', deep)).toBe('Rescue Caterpie — B3F');
+        expect(call(h.scene, 'missionObjectiveLabel', deep)).toBe('Rescue Caterpie on B3F');
     });
 });

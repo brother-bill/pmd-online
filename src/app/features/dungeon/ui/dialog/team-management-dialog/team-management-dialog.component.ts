@@ -262,11 +262,16 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     <p class="rank-card" role="status">
                         <!-- Decorative: the tier is in the text beside it -->
                         <app-rank-badge [rank]="rankBadge(r.tier.tier)" [decorative]="true" />
-                        {{ r.tier.name }} Rank
+                        {{ t('story.register.rank.card', { rank: r.tier.name }) }}
                         @if (r.nextTier) {
                         <span class="rank-progress">
-                            · {{ r.rpIntoTier }} RP — {{ r.rpForNextTier }} RP for
-                            {{ r.nextTier.name }}
+                            {{
+                                t('story.register.rank.progress', {
+                                    into: r.rpIntoTier,
+                                    needed: r.rpForNextTier ?? 0,
+                                    next: r.nextTier.name,
+                                })
+                            }}
                         </span>
                         }
                     </p>
@@ -328,15 +333,15 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 </p>
                 }
                 @if (panelDetails(); as d) {
-                <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
-                <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
-                <p class="detail-line"><span class="detail-label">IQ</span>{{ d.iq }}</p>
-                <p class="detail-line"><span class="detail-label">IQ Skills</span>{{ d.iqSkills }}</p>
-                <p class="detail-line"><span class="detail-label">Exp</span>{{ d.xp }}</p>
-                <p class="detail-line"><span class="detail-label">Weak to</span>{{ d.weak }}</p>
-                <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.types') }}</span>{{ d.types }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.ability') }}</span>{{ d.ability }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.iq') }}</span>{{ d.iq }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.iq-skills') }}</span>{{ d.iqSkills }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.exp') }}</span>{{ d.xp }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.weak') }}</span>{{ d.weak }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.resist') }}</span>{{ d.resist }}</p>
                 @if (d.held) {
-                <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
+                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.held') }}</span>{{ d.held }}</p>
                 }
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
@@ -355,7 +360,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         {{ mv.info }}
                     </li>
                     } @empty {
-                    <li>No moves learned.</li>
+                    <li>{{ t('story.register.detail.no-moves') }}</li>
                     }
                 </ul>
                 <p class="detail-line detail-footer">{{ d.footer }}</p>
@@ -623,7 +628,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                                 @if (m.shiny) {✨ }{{ m.species }}
                             </h3>
                             <p class="detail-row" appAutoScrollLine>
-                                Lv {{ m.level }} · {{ slotWords(m.partySlot) }}
+                                {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
                             </p>
                         </div>
                     </div>
@@ -2126,8 +2131,12 @@ export class TeamManagementDialogComponent {
         const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
         const xp =
             nextXp === null
-                ? `${member.xp} · max level`
-                : `${member.xp} · ${Math.max(0, nextXp - member.xp)} to Lv ${member.level + 1}`;
+                ? this.t('story.register.detail.xp-max', { xp: member.xp })
+                : this.t('story.register.detail.xp-next', {
+                      xp: member.xp,
+                      remaining: Math.max(0, nextXp - member.xp),
+                      level: member.level + 1,
+                  });
 
         // PMD chart (1.4x/0.7x/0.5x), per-type factors multiplied for dual types
         const weak: string[] = [];
@@ -2151,9 +2160,9 @@ export class TeamManagementDialogComponent {
             : '';
 
         const footer = [
-            `Dex #${member.dexNo}`,
-            `recruited ${member.recruitedAt.slice(0, 10)}`,
-            ...(member.isBossRecruit ? ['boss recruit'] : []),
+            this.t('story.register.detail.footer-dex', { number: member.dexNo }),
+            this.t('story.register.detail.footer-recruited', { date: member.recruitedAt.slice(0, 10) }),
+            ...(member.isBossRecruit ? [this.t('story.register.detail.footer-boss')] : []),
         ].join(' · ');
 
         const iqGroup = iqGroupFor(member.dexNo, species?.eggGroups ?? []);
@@ -2166,13 +2175,13 @@ export class TeamManagementDialogComponent {
                     ? `${abilityName} — ${abilityDesc}`
                     : abilityName
                 : '—',
-            iq: `${iqLabel(member.iq ?? 0)} · Group ${iqGroup}`,
+            iq: this.t('story.register.detail.iq-group', { iq: iqLabel(member.iq ?? 0), group: iqGroup }),
             iqSkills: iqSkills.length
                 ? iqSkills.map(s => s.name).join(', ')
-                : 'none yet — feed Gummis',
+                : this.t('story.register.detail.iq-none'),
             xp,
-            weak: weak.join(', ') || 'nothing',
-            resist: resist.join(', ') || 'nothing',
+            weak: weak.join(', ') || this.t('story.register.detail.nothing'),
+            resist: resist.join(', ') || this.t('story.register.detail.nothing'),
             held,
             moves,
             footer,
@@ -2383,7 +2392,7 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.setLeader(member.id);
-        this.notice.set(`${member.species} is now the leader.`);
+        this.notice.set(this.t('story.register.notice.leader', { name: member.species }));
         // Everything presence says about us describes the LEADER — the species
         // teammates dress our ghost as, the level their sidebar reads, and the
         // seal it carries (doc 28 §2). Re-derived from the save rather than
@@ -2399,13 +2408,17 @@ export class TeamManagementDialogComponent {
             return;
         }
         const ok = await this.save.moveToParty(member.id);
-        this.notice.set(ok ? `${member.species} joined the party.` : 'The party is full (leader + 1).');
+        this.notice.set(
+            ok
+                ? this.t('story.register.notice.joined', { name: member.species })
+                : this.t('story.register.notice.party-full'),
+        );
         await this.refresh();
     }
 
     protected async toStorage(member: PmdRosterEntry): Promise<void> {
         await this.save.moveToStorage(member.id);
-        this.notice.set(`${member.species} is resting in storage.`);
+        this.notice.set(this.t('story.register.notice.stored', { name: member.species }));
         await this.refresh();
     }
 
@@ -2444,7 +2457,7 @@ export class TeamManagementDialogComponent {
         }
         const taken = await this.save.removeFromBag(itemId, 1);
         if (!taken) {
-            this.notice.set('That item is no longer in the bag.');
+            this.notice.set(this.t('story.register.notice.item-gone'));
             this.closePanel();
             await this.refresh();
             return;
@@ -2459,8 +2472,7 @@ export class TeamManagementDialogComponent {
             if (!(await this.swapBack(member.heldItem))) {
                 await this.save.addToBag(itemId, 1);
                 this.notice.set(
-                    `No bag slot for the ${this.itemName(member.heldItem)} it is already ` +
-                        'holding — make room first.',
+                    this.t('story.register.notice.swap-no-room', { item: this.itemName(member.heldItem) }),
                 );
                 this.closePanel();
                 await this.refresh();
@@ -2468,7 +2480,9 @@ export class TeamManagementDialogComponent {
             }
         }
         await this.save.updateRosterEntry(member.id, { heldItem: itemId });
-        this.notice.set(`${member.species} is now holding the ${this.itemName(itemId)}.`);
+        this.notice.set(
+            this.t('story.register.notice.holding', { name: member.species, item: this.itemName(itemId) }),
+        );
         this.closePanel();
         await this.refresh();
     }
@@ -2477,15 +2491,15 @@ export class TeamManagementDialogComponent {
     protected async feed(member: PmdRosterEntry): Promise<void> {
         const options = await this.save.feedableGummis(member.id);
         if (options.length === 0) {
-            this.notice.set('No Gummis in the bag to feed.');
+            this.notice.set(this.t('story.register.notice.no-gummis'));
             return;
         }
         const best = options[0];
         const gain = await this.save.feedGummi(member.id, best.itemId);
         this.notice.set(
             gain > 0
-                ? `${member.species} ate the ${best.name}! IQ rose by ${gain}.`
-                : `Couldn't feed the ${best.name}.`,
+                ? this.t('story.register.notice.fed', { name: member.species, item: best.name, amount: gain })
+                : this.t('story.register.notice.feed-failed', { item: best.name }),
         );
         await this.refresh();
     }
@@ -2517,13 +2531,12 @@ export class TeamManagementDialogComponent {
         // repeats, so it has no once-ever id to settle against.
         if (!(await this.swapBack(member.heldItem))) {
             this.notice.set(
-                `Your bag has no free slot for the ${this.itemName(member.heldItem)} — ` +
-                    'make room first.',
+                this.t('story.register.notice.take-no-room', { item: this.itemName(member.heldItem) }),
             );
             return;
         }
         await this.save.updateRosterEntry(member.id, { heldItem: null });
-        this.notice.set(`Took the ${this.itemName(member.heldItem)} back.`);
+        this.notice.set(this.t('story.register.notice.took', { item: this.itemName(member.heldItem) }));
         await this.refresh();
     }
 

@@ -92,6 +92,7 @@ import { mplog, sid } from '../lib/mp-debug';
 import type { FloorRoundDiagnostics } from '../lib/connection-diagnostics';
 import type { EngineRoundDiagnostics } from '../../../shared/types/engine-round-diagnostics';
 import type { Outbox } from '../lib/intent-outbox';
+import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import {
     allocate,
     createOutbox,
@@ -194,6 +195,38 @@ export type FloorAdoption = 'cold-join' | 'handover' | 'resync';
  * allowance each round in any order; `roundAdvanced` triggers exactly one
  * world tick per client (the scene wires onRoundAdvanced to the engine).
  */
+/** Why a floor desynced, in the player's words (`failDesync`). */
+type DesyncCause =
+    | 'scene-replay'
+    | 'own-gap'
+    | 'history-timeout'
+    | 'history-gone'
+    | 'history-incomplete'
+    | 'history-invalid'
+    | 'history-short'
+    | 'resync-timeout'
+    | 'snapshot-gap'
+    | 'intent-lost'
+    | 'intent-unreconciled'
+    | 'round-gap'
+    | 'handover';
+
+const DESYNC_CAUSE_KEYS: Readonly<Record<DesyncCause, string>> = {
+    'scene-replay': 'dungeon.log.mp.desync-reason.scene-replay',
+    'own-gap': 'dungeon.log.mp.desync-reason.own-gap',
+    'history-timeout': 'dungeon.log.mp.desync-reason.history-timeout',
+    'history-gone': 'dungeon.log.mp.desync-reason.history-gone',
+    'history-incomplete': 'dungeon.log.mp.desync-reason.history-incomplete',
+    'history-invalid': 'dungeon.log.mp.desync-reason.history-invalid',
+    'history-short': 'dungeon.log.mp.desync-reason.history-short',
+    'resync-timeout': 'dungeon.log.mp.desync-reason.resync-timeout',
+    'snapshot-gap': 'dungeon.log.mp.desync-reason.snapshot-gap',
+    'intent-lost': 'dungeon.log.mp.desync-reason.intent-lost',
+    'intent-unreconciled': 'dungeon.log.mp.desync-reason.intent-unreconciled',
+    'round-gap': 'dungeon.log.mp.desync-reason.round-gap',
+    handover: 'dungeon.log.mp.desync-reason.handover',
+};
+
 @Injectable({ providedIn: 'root' })
 export class FloorSyncService {
     private readonly session = inject(PartySessionService);
@@ -314,7 +347,8 @@ export class FloorSyncService {
     private pendingWorldReports: (() => void)[] = [];
     private readonly _desync = signal<string | null>(null);
     readonly desync = this._desync.asReadonly();
-    onDesync?: (reason: string) => void;
+    /** `reason` is the technical English; `line` the player's words for it. */
+    onDesync?: (reason: string, line: LogLine) => void;
     /**
      * A resync in flight (see `resync`): we left a desync and wait for the
      * host's whole floor. Null otherwise.
@@ -389,7 +423,7 @@ export class FloorSyncService {
                 this.pendingWork.shift()!();
             }
         } catch (error) {
-            this.failDesync(`Scene replay failed: ${String(error)}`);
+            this.failDesync('scene-replay', `Scene replay failed: ${String(error)}`);
         } finally {
             this.draining = false;
             this.refreshRoundSignals();
@@ -408,11 +442,17 @@ export class FloorSyncService {
             this.drainWork();
         }, error => {
             if (generation !== this.floorGeneration) return;
-            this.failDesync(`Scene replay failed: ${String(error)}`);
+            this.failDesync('scene-replay', `Scene replay failed: ${String(error)}`);
         });
     }
 
-    private failDesync(reason: string): void {
+    /**
+     * Stop the floor on a desync. `cause` picks the player's words (a
+     * `dungeon.log.mp.desync-reason.*` key, resolved where it is shown);
+     * `reason` is the technical English, with its seqs and peer aliases,
+     * for the console, the event log and the co-op report.
+     */
+    private failDesync(cause: DesyncCause, reason: string): void {
         if (this._desync()) return;
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
         this.eventLog.noteFloorDesync('desync', this.state?.round);
@@ -426,7 +466,7 @@ export class FloorSyncService {
         this.pendingWork = [];
         this.pendingWorldReports = [];
         this.setMyTurn(false);
-        this.onDesync?.(reason);
+        this.onDesync?.(reason, { key: DESYNC_CAUSE_KEYS[cause] });
     }
 
     private clearRecovery(): void {
@@ -440,7 +480,7 @@ export class FloorSyncService {
     private recoverHistory(throughSeq: number, hostId?: string): void {
         if (!this.state || this._desync()) return;
         if (this.host) {
-            this.failDesync('Host cannot recover its own event gap');
+            this.failDesync('own-gap', 'Host cannot recover its own event gap');
             return;
         }
         this.latestSeenSeq = Math.max(this.latestSeenSeq, throughSeq);
@@ -465,7 +505,7 @@ export class FloorSyncService {
         recovery.afterSeq = this.state.seq;
         recovery.waiting = true;
         this.recoveryTimer = setTimeout(() => {
-            this.failDesync('Host event history did not arrive in time');
+            this.failDesync('history-timeout', 'Host event history did not arrive in time');
         }, BALANCE.floorEventReplayTimeoutMs);
         this.session.requestFloorHistory({ floor: this.state.floor, requestId: recovery.requestId,
             afterSeq: recovery.afterSeq }, recovery.hostId);
@@ -489,7 +529,7 @@ export class FloorSyncService {
                 this.requestSnapshot(this.state.floor);
                 return;
             }
-            this.failDesync('Host event history is no longer available');
+            this.failDesync('history-gone', 'Host event history is no longer available');
             return;
         }
         // Validate the whole page before firing any irreversible scene effect.
@@ -497,14 +537,14 @@ export class FloorSyncService {
         let scratch = this.state;
         if (page.throughSeq < scratch.seq || page.events.length !==
             Math.min(page.throughSeq - scratch.seq, BALANCE.floorEventReplayPageSize)) {
-            this.failDesync('Incomplete host event history');
+            this.failDesync('history-incomplete', 'Incomplete host event history');
             return;
         }
         for (const event of page.events) {
             if (event.floor !== scratch.floor || event.seq !== scratch.seq + 1 ||
                 event.body.kind === 'stateHash' ||
                 (event.body.kind === 'roundAdvanced' && event.body.round !== scratch.round + 1)) {
-                this.failDesync('Invalid host event history');
+                this.failDesync('history-invalid', 'Invalid host event history');
                 return;
             }
             scratch = applyEvent(scratch, event);
@@ -517,7 +557,7 @@ export class FloorSyncService {
             if (!this.state || this.recovery !== recovery) return;
             if (this.state.seq < this.latestSeenSeq) {
                 if (page.events?.length === 0) {
-                    this.failDesync('Host event history does not reach the missing events');
+                    this.failDesync('history-short', 'Host event history does not reach the missing events');
                 } else {
                     this.requestHistoryPage();
                 }
@@ -764,7 +804,7 @@ export class FloorSyncService {
         let settle!: (healed: boolean) => void;
         const done = new Promise<boolean>(resolve => { settle = resolve; });
         const timer = setTimeout(
-            () => this.failDesync('The host’s floor did not arrive in time to resync'),
+            () => this.failDesync('resync-timeout', 'The host’s floor did not arrive in time to resync'),
             BALANCE.floorResyncTimeoutMs,
         );
         this.resyncing = { timer, settle, done };
@@ -1681,6 +1721,7 @@ export class FloorSyncService {
                 }
                 if (snapshot.round !== this.state.round) {
                     this.failDesync(
+                        'snapshot-gap',
                         `Snapshot skips history: seq ${this.state.seq} → ${snapshot.seq}, round ${this.state.round} → ${snapshot.round}`,
                     );
                     return;
@@ -2855,7 +2896,7 @@ export class FloorSyncService {
         for (const seq of received.ready) {
             const ready = bySeq.get(seq);
             if (!ready) {
-                this.failDesync(`Intent buffer lost ${sid(from)} #${seq}`);
+                this.failDesync('intent-lost', `Intent buffer lost ${sid(from)} #${seq}`);
                 return;
             }
             bySeq.delete(seq);
@@ -2936,7 +2977,7 @@ export class FloorSyncService {
             mplog('resync', `reconciling ${expired.given.length} exhausted floor intent(s)`);
             this.intentRecoveryTimer = setTimeout(() => {
                 this.intentRecoveryTimer = null;
-                this.failDesync('Host did not reconcile unacknowledged actions');
+                this.failDesync('intent-unreconciled', 'Host did not reconcile unacknowledged actions');
             }, INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
             this._intentRecovering.set(true);
             this.onIntentGiveUp?.();
@@ -3166,6 +3207,7 @@ export class FloorSyncService {
         }
         if (event.body.kind === 'roundAdvanced' && event.body.round !== this.state.round + 1) {
             this.failDesync(
+                'round-gap',
                 `Round gap: expected ${this.state.round + 1}, received ${event.body.round}`,
             );
             return;
@@ -3749,7 +3791,7 @@ export class FloorSyncService {
             hostId,
             timer: setTimeout(() => {
                 if (this.state?.floor !== floor) return;
-                this.failDesync(`Floor host ${sid(hostId)} did not hand over its floor`);
+                this.failDesync('handover', `Floor host ${sid(hostId)} did not hand over its floor`);
             }, BALANCE.floorHostHandoverTimeoutMs),
         };
         this.onReplayPending?.();

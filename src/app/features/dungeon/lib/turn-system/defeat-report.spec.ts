@@ -64,7 +64,7 @@ describe('defeat evidence', () => {
         expect(store.dungeonActive()).toBe(false);
         expect(store.fatalDamage()).toMatchObject({
             source: 'Kecleon', move: 'Sucker Punch', damage: result.damage, hpBefore: 3,
-            statuses: ['Paralysis'],
+            statuses: ['paralysis'],
         });
         expect(store.defeatMessages()).toHaveLength(BALANCE.defeatLogLines);
         expect(logTexts(store.defeatMessages())).toContain('Pikachu used the Petrify Orb!');
@@ -77,7 +77,7 @@ describe('defeat evidence', () => {
         store.addMessage('dungeon.log.combat.critical');
         player.statuses.length = 0;
         expect(store.defeatMessages()).toEqual(retained);
-        expect(store.fatalDamage()?.statuses).toEqual(['Paralysis']);
+        expect(store.fatalDamage()?.statuses).toEqual(['paralysis']);
     });
 
     it('records host-resolved damage before a replicated hit clears petrification', async () => {
@@ -86,7 +86,7 @@ describe('defeat evidence', () => {
         player.statuses = [{ type: 'petrified', turnsLeft: -1 }];
         CombatResolver.applyReplicatedHit(enemy, player, 'Sucker Punch', { damage: 84 }, true, engine);
         await internals.handlePlayerDown();
-        expect(store.fatalDamage()).toMatchObject({ source: 'Kecleon', move: 'Sucker Punch', damage: 84, statuses: ['Petrified'] });
+        expect(store.fatalDamage()).toMatchObject({ source: 'Kecleon', move: 'Sucker Punch', damage: 84, statuses: ['petrified'] });
         expect(logTexts(store.defeatMessages()).some(text => text.includes('84 damage'))).toBe(true);
     });
 
@@ -96,7 +96,7 @@ describe('defeat evidence', () => {
         player.stats.ability = '';
         player.statuses = [{ type: 'poison', turnsLeft: 1, data: { tickCounter: 1 } }];
         await internals.processPersonalWorldPhase();
-        expect(store.fatalDamage()).toMatchObject({ source: 'Poison', damage: 1, statuses: ['Poison'] });
+        expect(store.fatalDamage()).toMatchObject({ source: { key: 'dungeon.status.name.poison' }, damage: 1, statuses: ['poison'] });
         expect(logTexts(store.defeatMessages()).some(text => text.includes('poison hurt'))).toBe(
             true,
         );
@@ -112,7 +112,7 @@ describe('defeat evidence', () => {
         player.stats.hp = 1;
         store.depleteBelly(100);
         await internals.processPersonalWorldPhase();
-        expect(store.fatalDamage()).toMatchObject({ source: 'Starvation', damage: 1, statuses: [] });
+        expect(store.fatalDamage()).toMatchObject({ source: { key: 'story.dungeon.defeat.source.starvation' }, damage: 1, statuses: [] });
     });
 
     it('records a trap death and resets evidence on a new run or co-op resume', async () => {

@@ -14,7 +14,7 @@ import type { LockReason } from '../../../../story/lib/progression/unlock';
 import type { StoryDescentDef } from '../../../../story/config/story-descents.config';
 import { storyDescentDungeon, storyDescentLevel } from '../../../../story/config/story-descents.config';
 import { lockReasonLabel } from '../../../../story/lib/progression/lock-reason-label';
-import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID, raidBossLevel, raidEnemyLevel } from '../../../../../shared/config/raid-config';
 
 /**
@@ -184,7 +184,7 @@ export function specialRows(ctx: Pick<GateRowContext, 't'>, specials: GateSpecia
             kind: 'pit',
             id: PIT_ID,
             glyph: '∞',
-            label: PIT_NAME,
+            label: pitName(key => t(key)),
             blurb: t('dungeon_select.pit_blurb', { level: PIT_ENTRY_LEVEL, interval: PIT_BOSS_INTERVAL }),
             band: t('dungeon_select.pit_band'),
             level: '',

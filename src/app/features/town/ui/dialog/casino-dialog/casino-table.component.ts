@@ -199,7 +199,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
              clamps its value to the minimum, and the later max change does
              not re-apply a value binding that never changed. -->
         <div class="bet">
-            <label [for]="'casino-bet-' + game()">{{ t('bet') }}: {{ amount(bet()) }} Poké</label>
+            <label [for]="'casino-bet-' + game()">{{ t('bet') }}: {{ t('bet-amount', { amount: amount(bet()) }) }}</label>
             <!-- The range ends at what the player can actually stake: the
                  table limit or their carried Poké, whichever is less. -->
             <input

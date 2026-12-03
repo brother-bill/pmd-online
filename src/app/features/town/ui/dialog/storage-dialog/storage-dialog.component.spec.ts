@@ -1358,7 +1358,7 @@ describe('StorageDialogComponent', () => {
             const bulk = vi.spyOn(save, 'depositBagToStorage');
             const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
             const el = await render();
-            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Kangaskhan Storage');
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.kangaskhan.title');
             expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
                 'all', 'dungeon', 'held', 'crafting', 'furniture',

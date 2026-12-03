@@ -8,7 +8,7 @@ import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
-import type { DamageSource, FatalDamage } from './defeat-report';
+import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
@@ -2354,7 +2354,7 @@ export class TurnEngine implements TurnEngineContext {
         // Starvation damage at 0 belly (spectator-downed players are spared
         // the repeat faint-loop — they're already at 0)
         if (belly <= 0 && this.playerAdapter.stats.hp > 0) {
-            this.recordFatalDamage(this.playerAdapter, { source: 'Starvation', damage: 1 });
+            this.recordFatalDamage(this.playerAdapter, { source: DEFEAT_SOURCE.starvation, damage: 1 });
             this.playerAdapter.stats.hp -= 1;
             this.addMessage('dungeon.log.belly.starving');
 
@@ -2524,7 +2524,7 @@ export class TurnEngine implements TurnEngineContext {
                 weatherChipImmune(entity.stats.types, weatherTick);
 
             if (!isImmune(this.playerAdapter)) {
-                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: chip });
+                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ? { key: `dungeon.hud.weather.${weatherTick}` } : DEFEAT_SOURCE.weather, damage: chip });
                 this.playerAdapter.stats.hp -= chip;
                 this.addMessage('dungeon.log.weather.buffets', {
                     weather: weatherTick ?? '',
@@ -3387,7 +3387,7 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // Struggle recoil
-        this.recordFatalDamage(attacker, { source: 'Recoil', move: 'Struggle', damage: STRUGGLE_POWER });
+        this.recordFatalDamage(attacker, { source: DEFEAT_SOURCE.recoil, move: 'Struggle', damage: STRUGGLE_POWER });
         attacker.stats.hp -= STRUGGLE_POWER;
         this.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
 
@@ -4264,10 +4264,10 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.addMessage(
             cursed === 0
-                ? 'Nobody was here to bear the grudge.'
+                ? 'dungeon.log.trap.grudge-none'
                 : curseTheTeam
-                  ? 'Your team was consumed by a grudge!'
-                  : 'The enemies were consumed by a grudge!',
+                  ? 'dungeon.log.trap.grudge-team'
+                  : 'dungeon.log.trap.grudge-foes',
         );
     }
 
@@ -4304,7 +4304,7 @@ export class TurnEngine implements TurnEngineContext {
     private async applyTrapDamage(
         target: DungeonEntity,
         amount: number,
-        trapName = 'Trap',
+        trapName: DamageSourceName = DEFEAT_SOURCE.trap,
     ): Promise<boolean> {
         if (target.stats.hp <= 0 || target.isRemotePeer) return false;
         const damage = Math.max(1, Math.round(amount));
@@ -5167,7 +5167,7 @@ export class TurnEngine implements TurnEngineContext {
             ...hit,
             hpBefore: target.stats.hp,
             maxHp: target.stats.maxHp,
-            statuses: (target.statuses ?? []).map(status => STATUS_META[status.type].label),
+            statuses: (target.statuses ?? []).map(status => status.type),
         };
     }
 

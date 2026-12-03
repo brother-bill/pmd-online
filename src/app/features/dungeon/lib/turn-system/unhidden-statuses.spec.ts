@@ -20,6 +20,7 @@ import {
     tormentBlocksMove,
 } from './status-engine';
 import type { StatusTickEnv } from './status-engine';
+import type { DamageSource } from './defeat-report';
 import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
@@ -252,14 +253,14 @@ describe('Perish Song', () => {
 
     it('credits the faint to the song in the defeat report', () => {
         const { near, statusEngine } = singer();
-        const fatal: { source: string }[] = [];
+        const fatal: DamageSource[] = [];
         const env: StatusTickEnv = {
             getEntitiesById: () => undefined,
             recordFatalDamage: (_t, hit) => void fatal.push(hit),
         };
         statusEngine.apply(near, 'perishSong');
         tickTimes(statusEngine, near, BALANCE.perishSongTurns, env);
-        expect(fatal.map(f => f.source)).toContain('Perish Song');
+        expect(fatal.map(f => f.source)).toContainEqual({ key: 'dungeon.status.name.perishSong' });
     });
 
     it('fails out loud with nothing hostile left to hear it', () => {

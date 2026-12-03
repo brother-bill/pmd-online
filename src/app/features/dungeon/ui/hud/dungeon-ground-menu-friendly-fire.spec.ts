@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { enTranslation } from '../../../../../testing/fakes/translation';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { DungeonActionService } from '../../services/dungeon-action.service';
@@ -70,7 +71,7 @@ function render(inBlast: number, answer: boolean) {
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: TranslationService, useValue: enTranslation() },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });

@@ -11,7 +11,7 @@ import type { RescueJob } from '../../../services/rescue.service';
 import { rescueClaimTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
 import { rescueSosTimeLeft } from '../../../services/rescue-board-order';
 import { getItemDef } from '../../../../../shared/config/item-registry';
-import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
+import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { storyRunDisplayName } from '../../../../story/config/run-display-name';
 
@@ -159,8 +159,8 @@ export class ExpeditionBoardDialogComponent {
     protected readonly data = inject<ExpeditionBoardData>(DIALOG_DATA);
 
     protected displayName(state: PmdRunState): string {
-        if (state.dungeonId === PIT_ID) return PIT_NAME;
         const translate = (key: string) => String(this.trans.instant(key));
+        if (state.dungeonId === PIT_ID) return pitName(translate);
         return storyRunDisplayName(state.dungeonId, translate) ?? dungeonNameById(translate, state.dungeonId) ?? state.dungeonId;
     }
 

@@ -2,7 +2,7 @@ import { dungeonName, type DungeonDef } from '../../../../../shared/config/dunge
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME, PIT_SEGMENT_FLOORS } from '../../../../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_SEGMENT_FLOORS, pitName } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID } from '../../../../../shared/config/raid-config';
 import {
     bossMatchup,
@@ -274,7 +274,7 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
     return {
         kind: 'pit',
         result: { id: PIT_ID } as unknown as DungeonDef,
-        title: PIT_NAME,
+        title: pitName(key => t(key)),
         band: t('dungeon_select.pit_band'),
         recommended: null,
         levelCap: null,

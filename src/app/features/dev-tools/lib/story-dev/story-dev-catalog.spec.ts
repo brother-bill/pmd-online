@@ -103,7 +103,7 @@ describe('questChain', () => {
 
     it('names a prerequisite that does not exist', () => {
         const chain = questChain('b', [
-            { id: 'b', title: 'B', requires: { quest: 'ghost' }, mission: { dungeonId: 'd' }, setsFlags: [] },
+            { id: 'b', requires: { quest: 'ghost' }, mission: { dungeonId: 'd' }, setsFlags: [] },
         ]);
         expect(chain.missing).toEqual(['ghost']);
     });

@@ -141,7 +141,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         type="button"
                         libGameBtn variant="secondary" class="tiny"
                         (click)="cycleLevelCap()">
-                        Lv. {{ dojo.ruleset().levelCap }}
+                        {{ t('common_units.level_dotted', { level: dojo.ruleset().levelCap }) }}
                     </button>
                     }
                 </dd>

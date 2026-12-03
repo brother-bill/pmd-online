@@ -65,11 +65,11 @@ import type {
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
+import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
 import { RAID_ID } from '../../../../shared/config/raid-config';
-import { getStoryQuest } from '../../../story/config/story-quests';
+import { getStoryQuest, storyQuestTitle } from '../../../story/config/story-quests';
 import { act1DeskNews } from '../../../story/config/act1-leads.config';
 import {
     REGISTERED_LABEL_KEY,
@@ -2749,7 +2749,7 @@ export class HubWorldScene extends DistrictScene {
                 ? ` ${REGISTERED_SEAL_EMOJI} ${this.storyText(REGISTERED_LABEL_KEY)}`
                 : '';
         // Fishing pose (doc 27, presence fs): the ghost shows the rod.
-        const pose = peer.inCutscene ? ' 🎬 in a scene…' : (peer.fs ?? 0) > 0 ? ' 🎣' : '';
+        const pose = peer.inCutscene ? ` ${this.storyText('story.party.in-scene')}…` : (peer.fs ?? 0) > 0 ? ' 🎣' : '';
         return {
             text: `${mark.prefix}${peer.name}${pose}${seal}${mark.suffix}`,
             colour: mark.colour,
@@ -4591,8 +4591,8 @@ export class HubWorldScene extends DistrictScene {
         if (payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
             this.closeGateUi();
             await this.sayStory([
-                `Your teammate set out for ${dungeonName} — but your team is still awaiting rescue.`,
-                'You stay behind until they are safe (the pit is always open).',
+                this.storyText('story.hub.party.sos.1', { dungeon: dungeonName }),
+                this.storyText('story.hub.party.sos.2', { pit: pitName(key => this.storyText(key)) }),
             ]);
             return 'sos';
         }
@@ -4609,12 +4609,10 @@ export class HubWorldScene extends DistrictScene {
         if (parked) {
             this.closeGateUi();
             const follow = await this.dialogService.confirm({
-                title: `Follow into ${dungeonName}?`,
-                body:
-                    `You have a parked expedition there (B${parked.floorNumber}F). ` +
-                    'Following banks its carried items to storage first.',
-                confirmLabel: 'Send items to storage & follow',
-                cancelLabel: 'Stay behind',
+                title: this.storyText('story.hub.party.parked.title', { dungeon: dungeonName }),
+                body: this.storyText('story.hub.party.parked.body', { floor: String(parked.floorNumber) }),
+                confirmLabel: this.storyText('story.hub.party.parked.confirm'),
+                cancelLabel: this.storyText('story.hub.party.parked.cancel'),
             });
             if (!follow) return 'stayed';
             await this.bankLootToStorage(parked.inventory);
@@ -4643,13 +4641,13 @@ export class HubWorldScene extends DistrictScene {
             // the safe half of that race.
             if (payload.raidWeekKey && payload.raidWeekKey !== week.weekKey) {
                 await this.sayStory([
-                    'Your teammate is raiding a different week than your game shows.',
-                    'Sitting this one out rather than splitting the party.',
+                    this.storyText('story.hub.party.raid_week.1'),
+                    this.storyText('story.hub.party.raid_week.2'),
                 ]);
                 return 'raid-week';
             }
             if (!this.run.startRaidRun(week, payload.runSeed)) {
-                await this.sayStory(['You could not reach this week’s raid.']);
+                await this.sayStory([this.storyText('story.hub.party.raid_unreachable.1')]);
                 return 'raid-unreachable';
             }
         } else {
@@ -4759,7 +4757,7 @@ export class HubWorldScene extends DistrictScene {
                 this.storyText('story.hub.sos.down.1', {
                     dungeon: this.runDisplayName(sos.dungeonId),
                 }),
-                this.storyText('story.hub.sos.run.2', { pit: PIT_NAME }),
+                this.storyText('story.hub.sos.run.2', { pit: pitName(key => this.storyText(key)) }),
             ]);
             return;
         }
@@ -4768,7 +4766,9 @@ export class HubWorldScene extends DistrictScene {
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === def.id);
         if (parked) {
             await this.sayStory([
-                `You already have an expedition waiting in ${dungeonName(key => String(this.trans.instant(key)), def)} — returning to it.`,
+                this.storyText('story.hub.parked.resume.1', {
+                    dungeon: dungeonName(key => String(this.trans.instant(key)), def),
+                }),
             ]);
             void this.launchFrozenRun(def, parked);
             return;
@@ -4813,8 +4813,10 @@ export class HubWorldScene extends DistrictScene {
                                 options: stories.map(mission => ({
                                     key: mission.id,
                                     label:
-                                        getStoryQuest(mission.id.replace(/^story-/, ''))?.title ??
-                                        mission.client,
+                                        storyQuestTitle(
+                                            getStoryQuest(mission.id.replace(/^story-/, '')),
+                                            key => String(this.trans.instant(key)),
+                                        ) ?? mission.client,
                                 })),
                             },
                         },

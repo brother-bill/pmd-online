@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { FACT_ROWS, summarise } from '../save-conflict-dialog/save-conflict-dialog.component';
+import { FACT_ROWS, summarise, type FactText } from '../save-conflict-dialog/save-conflict-dialog.component';
 import type { ForeignSaveOffer } from '../../../../core/services/sync/sync.service';
 
 /** Carry the save over to the account signed in, or start a new one there. */
@@ -31,18 +32,15 @@ export type ForeignSaveChoice = 'adopt' | 'new';
     selector: 'app-foreign-save-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
-        <app-pmd-dialog-frame [label]="data.interrupted ? 'A save that did not finish loading' : 'A save from another account'">
+        <app-pmd-dialog-frame [label]="(data.interrupted ? 'save_recovery.foreign.label_interrupted' : 'save_recovery.foreign.label_other_account') | translate">
             @if (data.interrupted) {
-                <h2 class="title">This save did not finish loading</h2>
+                <h2 class="title">{{ 'save_recovery.foreign.title_interrupted' | translate }}</h2>
                 <p class="body">
-                    A save was still being loaded onto this device when the game stopped, so what is
-                    here now is incomplete. The account you signed in to has no cloud save yet, so it
-                    starts a new save on this device.
+                    {{ 'save_recovery.foreign.body_interrupted' | translate }}
                     @if (data.kept) {
-                        The account that played here before keeps its copy on this device, and gets it
-                        back when it signs in here again.
+                        {{ 'save_recovery.foreign.kept_interrupted' | translate }}
                     }
                 </p>
 
@@ -51,29 +49,26 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                         type="button"
                         libGameBtn variant="secondary" class="action"
                         (click)="dialogRef.close('new')">
-                        Start a new save
+                        {{ 'save_recovery.foreign.start_new' | translate }}
                     </button>
                 </div>
             } @else {
-                <h2 class="title">This save is from another account</h2>
+                <h2 class="title">{{ 'save_recovery.foreign.title_other_account' | translate }}</h2>
                 <p class="body">
-                    The account you signed in to has no cloud save yet. The save on this device was
-                    played while signed in to a different account.
+                    {{ 'save_recovery.foreign.body_other_account' | translate }}
                     @if (data.kept) {
-                        That account keeps its copy on this device, and gets it back when it signs in
-                        here again.
+                        {{ 'save_recovery.foreign.kept_other_account' | translate }}
                     } @else {
-                        This device could not keep a copy for that account, so starting a new save
-                        loses anything that account has not backed up yet.
+                        {{ 'save_recovery.foreign.not_kept' | translate }}
                     }
                 </p>
 
                 <table class="facts">
-                    <caption>The save on this device</caption>
+                    <caption>{{ 'save_recovery.foreign.caption' | translate }}</caption>
                     <tbody>
                         @for (row of rows; track row.key) {
                             <tr>
-                                <th scope="row">{{ row.label }}</th>
+                                <th scope="row">{{ row.labelKey | translate }}</th>
                                 <td>{{ local()[row.key] }}</td>
                             </tr>
                         }
@@ -85,13 +80,13 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                         type="button"
                         libGameBtn variant="secondary" class="action"
                         (click)="dialogRef.close('adopt')">
-                        Use this save on this account
+                        {{ 'save_recovery.foreign.adopt' | translate }}
                     </button>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
                         (click)="dialogRef.close('new')">
-                        Start a new save
+                        {{ 'save_recovery.foreign.start_new' | translate }}
                     </button>
                 </div>
             }
@@ -185,7 +180,9 @@ export class ForeignSaveDialogComponent {
     protected readonly dialogRef = inject<DialogRef<ForeignSaveChoice>>(DialogRef);
     protected readonly rows = FACT_ROWS;
     protected readonly data = inject<ForeignSaveOffer>(DIALOG_DATA);
+    private readonly translate = inject(TranslateService);
+    private readonly t: FactText = (key, params) => String(this.translate.instant(key, params));
 
     /** Dated by the profile's `updatedAt`, as the restore prompt's local column is. */
-    protected readonly local = computed(() => summarise(this.data.local, this.data.local.profile.updatedAt));
+    protected readonly local = computed(() => summarise(this.data.local, this.data.local.profile.updatedAt, this.t));
 }

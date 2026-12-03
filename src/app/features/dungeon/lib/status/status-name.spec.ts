@@ -25,22 +25,10 @@ const PACKS = { en: readPack('en'), es: readPack('es'), ja: readPack('ja') };
 /**
  * Chips named in English only, by the owner's rule for the 2026-11-18 polish
  * pass (es and ja are the translation pass's to fill; until then they fall
- * back to English). A type leaves this list the day its es and ja rows land.
+ * back to English). A type leaves this list the day its es and ja rows land;
+ * the 2026-12-03 translation pass filled every one, so it is empty.
  */
-const AWAITING_TRANSLATION: ReadonlySet<StatusType> = new Set<StatusType>([
-    'enduring',
-    'focusEnergy',
-    'aquaRing',
-    'wish',
-    'sureShot',
-    'luckyChant',
-    'followMe',
-    // Dungeon moves 2/2.
-    'paused',
-    'healBlock',
-    'gastroAcid',
-    'destinyBond',
-]);
+const AWAITING_TRANSLATION: ReadonlySet<StatusType> = new Set<StatusType>([]);
 
 function resolve(pack: Pack, key: string): unknown {
     let node: unknown = pack;

@@ -136,6 +136,12 @@ export function everythingSnapshot(campaigns: readonly StoryCampaign[]): GateSna
     };
 }
 
+/** A prerequisite quest's title, or its id when no quest has it. */
+function priorQuestTitle(questId: string, t: (key: string) => string): string {
+    const prior = STORY_QUESTS.find(q => q.id === questId);
+    return prior ? t(prior.titleKey) : questId;
+}
+
 export function buildGameOverview(input: OverviewInput): OverviewSection[] {
     const { campaigns, points, dialogs, t } = input;
     const written = writtenBeatIds(campaigns);
@@ -188,9 +194,9 @@ export function buildGameOverview(input: OverviewInput): OverviewSection[] {
 
     const questRows: OverviewRow[] = STORY_QUESTS.map(quest => ({
         id: `quest:${quest.id}`,
-        name: quest.title,
+        name: t(quest.titleKey),
         detail: `${quest.mission.type} in ${quest.mission.dungeonId}` +
-            (quest.requires.quest ? `, after "${STORY_QUESTS.find(q => q.id === quest.requires.quest)?.title ?? quest.requires.quest}"` : '') +
+            (quest.requires.quest ? `, after "${priorQuestTitle(quest.requires.quest, t)}"` : '') +
             (quest.requires.rankTier ? `, rank ${quest.requires.rankTier}+` : '') +
             (quest.requires.dungeonCleared ? `, after clearing ${quest.requires.dungeonCleared}` : ''),
         action: { kind: 'quest', questId: quest.id },

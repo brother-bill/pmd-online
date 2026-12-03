@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
+import { enTranslation } from '../../../../testing/fakes/translation';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PokemonIconComponent } from './pokemon-icon.component';
 import type { PokemonIconHeld } from './pokemon-icon.component';
@@ -45,7 +46,7 @@ describe('PokemonIconComponent', () => {
 
     beforeEach(() => {
         TestBed.configureTestingModule({
-            providers: [{ provide: TranslationService, useValue: { instant: (k: string) => k } }],
+            providers: [{ provide: TranslationService, useValue: enTranslation() }],
         });
         const fixture = TestBed.createComponent(HostComponent);
         render = () => fixture.detectChanges();

@@ -12,6 +12,7 @@ import { RuleTester } from 'eslint';
 import angular from 'angular-eslint';
 import tseslint from 'typescript-eslint';
 import noRawInteractive from './no-raw-interactive.mjs';
+import noHardcodedText, { firstWord } from './no-hardcoded-text.mjs';
 import interactionStyles, { plainTextParser } from './no-component-interaction-styles.mjs';
 import focusableHasRing, { INTERACTIVE_ROLES } from './focusable-has-ring.mjs';
 import { LIB_ALLOWLIST } from './lib-allowlist.mjs';
@@ -172,5 +173,38 @@ describe('lib allowlist', () => {
             'src/app/shared/components/dialog/pmd-dialog-frame/',
             'src/app/shared/components/dialog/pmd-tab-strip/',
         ]);
+    });
+});
+
+templates.run('no-hardcoded-text', noHardcodedText, {
+    valid: [
+        { code: "<p>{{ 'story.bank.hint' | translate }}</p>", filename: feature },
+        { code: "<p>{{ t('story.bank.title') }} {{ money() }}</p>", filename: feature },
+        // Bound attributes are translated values.
+        { code: '<button type="button" libGameBtn [attr.aria-label]="label()">x</button>', filename: feature },
+        // Punctuation, numbers and emoji are not words; nor a pad's printed names or a unit.
+        { code: '<span>💰 × · → 12/40 (…)</span><b>START</b><i>{{ size }} cm</i>', filename: feature },
+        // Only text-bearing attributes count.
+        { code: '<div class="balance banked" data-pool="kangaskhan" role="status"></div>', filename: feature },
+        // Allowlisted at its exact count.
+        { code: '<p>Hello there</p>', filename: feature, options: [{ allow: { 'src/app/features/x/x.component.html': 1 } }] },
+    ],
+    invalid: [
+        { code: '<h2 class="title">Persian Bank</h2>', filename: feature, errors: [{ messageId: 'text' }] },
+        // The static half of an interpolation is reported.
+        { code: '<p>{{ species }} wants to learn {{ move }}</p>', filename: feature, errors: [{ messageId: 'text' }] },
+        // Abbreviations are translated too (Spanish writes Nv, PS and CI).
+        { code: '<small>Lv {{ level }}</small>', filename: feature, errors: [{ messageId: 'text' }] },
+        { code: '<app-pmd-dialog-frame label="Luminous Spring"></app-pmd-dialog-frame>', filename: feature, errors: [{ messageId: 'attribute' }] },
+        { code: '<input placeholder="Search Pokémon" />', filename: feature, errors: [{ messageId: 'attribute' }] },
+        { code: '<img src="a.png" alt="A map of the square" />', filename: feature, errors: [{ messageId: 'attribute' }] },
+    ],
+});
+
+describe('no-hardcoded-text firstWord', () => {
+    it('finds the first word a player reads, skipping kept words', () => {
+        assert.equal(firstWord('START · Deposit'), 'Deposit');
+        assert.equal(firstWord('12 cm'), undefined);
+        assert.equal(firstWord('→ ✨ 3/4'), undefined);
     });
 });

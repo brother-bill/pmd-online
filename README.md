@@ -41,10 +41,11 @@ affiliation with any of them and no endorsement from them.
 git clone --recurse-submodules https://github.com/brother-bill/pmd-online.git
 cd pmd-online
 corepack pnpm install
-corepack pnpm dev     # ng serve on http://localhost:4201
+# put the asset pack in assets-local/ (see "Assets" below)
+corepack pnpm dev     # http://localhost:4201
 ```
 
-That is the whole setup: Node 22 (`.nvmrc`) with Corepack, which brings the
+That is the whole setup, plus the asset pack: Node 22 (`.nvmrc`) with Corepack, which brings the
 pnpm version `package.json` names. Corepack is the one supported way to get
 pnpm, so every command here is written `corepack pnpm …`, and no script needs
 a `pnpm` on PATH: a script that runs other scripts starts the same pnpm that
@@ -59,6 +60,33 @@ Their URLs in `.gitmodules` are relative, so they come over the same scheme
 `git submodule sync --recursive` once.
 The same commands work where it is developed, as `apps/pmd-online` inside a
 larger monorepo.
+
+### Assets
+
+The game's sprites, maps and sounds are not in this repository, and the dev
+build does not load them from the project's CDN. `corepack pnpm dev` serves
+them from a folder on your machine, at `/assets-local` on the dev server's
+own origin (`scripts/dev.mjs`):
+
+- **`assets-local/`** in this directory (gitignored), or anywhere else with
+  `PMD_ASSETS_DIR=/path/to/assets corepack pnpm dev`. A symlink works.
+- **Where a copy comes from:** the maintainers share a packed copy of the
+  full asset tree, the folder layout the game reads (`sprites/`,
+  `tilesets/`, `sound/`, `meta/` and the rest). Ask the maintainer for it
+  in a direct message, not in an issue or pull request: the pack is shared
+  privately, never through GitHub. It is a `pmd-assets-<date>.tar.gz`. Unpack it into
+  `assets-local/` (`mkdir -p assets-local && tar -xzf pmd-assets-<date>.tar.gz -C assets-local`;
+  `tar` ships with Windows 10 and later, macOS and Linux) and you are done.
+  A newer pack replaces it the same way. The credit records for everything in it are in
+  `public/asset-attribution/`, and the art and audio keep their own licenses
+  ([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)), so do not
+  republish the pack.
+- **No folder yet?** The dev server still starts and says so: menus and
+  dialogs work, the art does not. Until the CDN stops answering other
+  sites, you can borrow it for one browser with
+  `http://localhost:4201/?assets=https://assets.tahatime.com` (an empty
+  `?assets=` clears it). That is temporary; the CDN is meant for
+  pmd-online.com only.
 
 With no server behind `/api`, the dev build plays as a guest. The title
 screen and the town load with no error on screen. The dev server answers
@@ -89,8 +117,8 @@ npx ng serve --configuration community --port 4201   # or serve it while you wor
 It has no server, sign-in, crash reporting or online play: those features say
 they are not available in this build, and the game is saved in the browser.
 Sprites, maps and sounds load from `/assets-local` on the same origin, so put
-a copy of the asset tree (the CDN's folder layout) in
-`assets-local/` before building (that folder is gitignored).
+the asset pack ("Assets" above) in `assets-local/` before building (that
+folder is gitignored).
 `e2e/tests/community-build.spec.ts` plays it with every host but localhost
 blocked.
 
@@ -126,7 +154,7 @@ keeps our addresses. Pick one of these:
 | `apiBaseUrl` | `/api`, which on pmd-online.com is proxied to our server. That server is not in this repository. | It sets session cookies for our origin only, and its CORS policy does not list yours. | The base URL of your own server, if you have one that serves the same API. Leave it empty and every online feature (sign-in, cloud saves, friends, the market, rescues, parties, Zosma) says it is not available instead of trying. |
 | `sentryDsn`, `sentryTunnel` | Our Sentry project's public DSN, and `/api/pmd/issues`, the tunnel on our server that forwards reports to that project. | Your crashes would land in our issue stream and use up our quota. Sentry's allowed domains and an Origin check on that tunnel are being set to refuse them. | Your own Sentry project's DSN, and a tunnel of your own or `''` to send straight to Sentry. Leave both empty and crash reports stay in the browser console. |
 | `worldUrl` | `wss://world.pmd-online.com`, the Zosma relay. Its world list is `GET /worlds` on the same host over https. | The relay refuses a foreign Origin (403), and it admits a player only with a single-use ticket that our server signs for one of our signed-in players. | The address of your own relay. The relay is `apps/pmd-world` in the monorepo, not in this repository, and it needs a server that issues tickets for it. Leave it empty and Zosma does not appear at all. |
-| `assetBaseUrl` | `https://assets.tahatime.com`, our asset CDN. | It is our bucket and our bandwidth, and it serves third-party art under our name. Requests from pages on other origins are to be blocked. | Your own copy of the asset tree, laid out like the CDN, on a host you control, or `/assets-local` on your own origin as the community build does. If you ship the service worker, update the `cdn-front-door` URLs in `ngsw-config.json` too. |
+| `assetBaseUrl` | `https://assets.tahatime.com`, our asset CDN, in the production and e2e builds. The dev build already uses `/assets-local` ("Assets" above). | It is our bucket and our bandwidth, and it serves third-party art under our name. Requests from pages on other origins are to be blocked. | Your own copy of the asset tree, laid out like the CDN, on a host you control, or `/assets-local` on your own origin as the community build does. If you ship the service worker, update the `cdn-front-door` URLs in `ngsw-config.json` too. |
 | `repositoryUrl` | `''` | Not one of our services. | Your fork's https URL, if you want Settings → Credits to link to it. |
 
 Some other pieces are not set in the environment files:

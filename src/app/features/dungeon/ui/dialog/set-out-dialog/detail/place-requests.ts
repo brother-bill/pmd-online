@@ -1,3 +1,4 @@
+import { localizeMissionClient } from '../../../../lib/rescue-code/rescue-code-client';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById, missionFloorFor } from '../../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../../shared/config/item-registry';
@@ -63,15 +64,15 @@ function itemName(id: string | undefined): string {
 export function requestTitle(t: GateTranslate, mission: Mission): string {
     switch (mission.type) {
         case 'rescue':
-            return t('set_out.requests.type.rescue', { client: mission.client, target: mission.target ?? '' });
+            return t('set_out.requests.type.rescue', { client: localizeMissionClient(mission.client, t), target: mission.target ?? '' });
         case 'defeat-outlaw':
             return t('set_out.requests.type.outlaw', { target: mission.target ?? '' });
         case 'find-item':
-            return t('set_out.requests.type.find', { client: mission.client, item: itemName(mission.target) });
+            return t('set_out.requests.type.find', { client: localizeMissionClient(mission.client, t), item: itemName(mission.target) });
         case 'deliver-item':
-            return t('set_out.requests.type.deliver', { client: mission.client, item: itemName(mission.target) });
+            return t('set_out.requests.type.deliver', { client: localizeMissionClient(mission.client, t), item: itemName(mission.target) });
         case 'escort':
-            return t('set_out.requests.type.escort', { client: mission.client });
+            return t('set_out.requests.type.escort', { client: localizeMissionClient(mission.client, t) });
         default:
             return mission.client;
     }

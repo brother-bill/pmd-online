@@ -2072,7 +2072,8 @@
             "quick-double": "×2: double the stake",
             "short": "You carry {{money}} Poké. The smallest stake is {{min}} Poké.",
             "over-purse": "You carry {{money}} Poké, not enough to stake {{bet}}.",
-            "over-limit": "The table limit is {{max}} Poké."
+            "over-limit": "The table limit is {{max}} Poké.",
+            "bet-amount": "{{amount}} Poké"
         },
         "common": {
             "castswap": {
@@ -2123,6 +2124,30 @@
                     "evening": "Evening",
                     "dusk": "Dusk",
                     "night": "Night"
+                }
+            },
+            "party": {
+                "sos": {
+                    "1": "Your teammate set out for {{dungeon}}, but your team is still awaiting rescue.",
+                    "2": "You stay behind until they are safe, but the {{pit}} is always open."
+                },
+                "parked": {
+                    "title": "Follow into {{dungeon}}?",
+                    "body": "You have a parked expedition there (B{{floor}}F). Following banks its carried items to storage first.",
+                    "confirm": "Send items to storage & follow",
+                    "cancel": "Stay behind"
+                },
+                "raid_week": {
+                    "1": "Your teammate is raiding a different week than your game shows.",
+                    "2": "Sitting this one out rather than splitting the party."
+                },
+                "raid_unreachable": {
+                    "1": "You could not reach this week’s raid."
+                }
+            },
+            "parked": {
+                "resume": {
+                    "1": "You already have an expedition waiting in {{dungeon}}. Returning to it."
                 }
             }
         },
@@ -4787,7 +4812,38 @@
                 "nothing": "Nothing",
                 "hint": "Move the cursor onto a Pokémon to see it here.",
                 "art": "Art",
-                "summary": "Lv {{level}} · {{types}} · {{seal}}"
+                "summary": "Lv {{level}} · {{types}} · {{seal}}",
+                "iq": "IQ",
+                "iq-skills": "IQ Skills",
+                "exp": "Exp",
+                "weak": "Weak to",
+                "resist": "Resists",
+                "no-moves": "No moves learned.",
+                "xp-max": "{{xp}} · max level",
+                "xp-next": "{{xp}} · {{remaining}} to Lv {{level}}",
+                "iq-group": "{{iq}} · Group {{group}}",
+                "iq-none": "none yet, feed Gummis",
+                "footer-dex": "Dex #{{number}}",
+                "footer-recruited": "recruited {{date}}",
+                "footer-boss": "boss recruit"
+            },
+            "rank": {
+                "card": "{{rank}} Rank",
+                "progress": "· {{into}} RP · {{needed}} RP for {{next}}"
+            },
+            "notice": {
+                "leader": "{{name}} is now the leader.",
+                "joined": "{{name}} joined the party.",
+                "party-full": "The party is full (leader + 1).",
+                "stored": "{{name}} is resting in storage.",
+                "item-gone": "That item is no longer in the bag.",
+                "swap-no-room": "No bag slot for the {{item}} it is already holding. Make room first.",
+                "holding": "{{name}} is now holding the {{item}}.",
+                "no-gummis": "No Gummis in the bag to feed.",
+                "fed": "{{name}} ate the {{item}}! IQ rose by {{amount}}.",
+                "feed-failed": "Couldn't feed the {{item}}.",
+                "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
+                "took": "Took the {{item}} back."
             }
         },
         "yard": {
@@ -6008,7 +6064,13 @@
                 },
                 "nobody-home": "You knock. Nothing answers but the road behind you. Nobody seems to be home.",
                 "host-left": "The lamp goes out behind you. You are standing on your own grass again, and you are not sure when that happened.",
-                "went-home": "Your own plot. Smaller than you remembered, and yours."
+                "went-home": "Your own plot. Smaller than you remembered, and yours.",
+                "model_team": {
+                    "bidoof": "Team Bidoof",
+                    "chansey": "Guild Records",
+                    "boarded": "Nobody"
+                },
+                "unknown-leader": "Leader unknown"
             },
             "interact": {
                 "verb": {
@@ -6621,6 +6683,16 @@
                     "needs-cabin": "Persian: “A tent has no yard to grow, dear. Come back once you hold the cabin deed.”",
                     "not-enough-banked": "Persian: “The vault, dear, not your pockets. Ground is bought with money that cannot be dropped in a cave.”"
                 }
+            },
+            "swatch": {
+                "tidepool": "Stormy Sea Tidepool",
+                "updraft": "Sky Tower Updraft",
+                "signal": "Electric Maze Signal",
+                "lavaflow": "Magma Cavern Lavaflow",
+                "tide": "Miracle Sea Tide",
+                "shallows": "Waterfall Pond Shallows",
+                "crystalglow": "Crystal Cave Glow",
+                "steam": "Steam Cave Vents"
             }
         },
         "fishing": {
@@ -7342,6 +7414,16 @@
                 "link": "Lost the link to {{names}}. Reconnecting…",
                 "leave": "Return to town",
                 "someone": "a teammate"
+            },
+            "rejoin": {
+                "lost-link": "Lost the connection to party {{code}}. Reconnecting… waiting up to {{seconds}} seconds for a teammate.",
+                "rejoining": "Rejoining party {{code}}… waiting up to {{seconds}} seconds for a teammate.",
+                "rejoined": "Rejoined party {{code}}.",
+                "empty": "No teammate in party {{code}} answered within {{seconds}} seconds, so you are playing solo.",
+                "offline": "Could not reach the signaling network. Your party is still saved.",
+                "cancel": "Cancel",
+                "try-again": "Try again",
+                "dismiss": "Dismiss"
             }
         },
         "settings": {
@@ -8062,6 +8144,9 @@
                     "bodyPartial": "Home storage only has room for {{room}} of the {{count}} loose home items in your bag. The rest stay with you. Stuck items stay too.",
                     "leftover": "{{count}} did not fit: home storage is full."
                 }
+            },
+            "kangaskhan": {
+                "title": "Kangaskhan Storage"
             }
         },
         "bag": {
@@ -8197,7 +8282,8 @@
                 },
                 "next_stock": "New stock at {{time}}",
                 "seasonal_row": "Seasonal: {{season}}",
-                "set_progress": "{{set}} set, {{owned}} of {{total}} owned"
+                "set_progress": "{{set}} set, {{owned}} of {{total}} owned",
+                "shelf_empty": "{{keeper}}: “No {{shelf}} on that shelf today. Come back tomorrow!”"
             },
             "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
             "keeper": {
@@ -8239,6 +8325,55 @@
                 "emoji": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head.",
                 "emojiMark": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head, with the animated “{{emote}}” mark beside it.",
                 "use": "Yours for good once bought: it goes on a free slot of your emote wheel. Open the wheel with {{key}} and pick it to use it, in town, in Zosma or in a dungeon."
+            },
+            "title": {
+                "items": "Kecleon Shop",
+                "tms": "Kecleon TM Shop",
+                "megas": "Mega Stones",
+                "wares": "Sudowoodo Wares"
+            },
+            "tab": {
+                "buy": "Buy",
+                "sell": "Sell",
+                "stock": "Stock",
+                "seating": "Seating",
+                "tables": "Tables",
+                "storage": "Storage",
+                "wall-art": "Wall art",
+                "statues": "Statues",
+                "plants": "Plants",
+                "outdoor": "Outdoor",
+                "rugs": "Rugs",
+                "wallpaper": "Wallpaper",
+                "floor": "Floor",
+                "workshop": "Workshop",
+                "ground": "Ground",
+                "wardrobe": "Wardrobe",
+                "emotes": "Emotes"
+            },
+            "list": {
+                "sell": "Items you can sell",
+                "shelf": "{{shelf}} shelf",
+                "stock": "{{shop}} stock"
+            },
+            "emotes": {
+                "empty": "{{keeper}}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”"
+            },
+            "sold_out_today": "Sold out for today. Come back tomorrow!",
+            "haggler": "{{keeper}}: “A sharp-eyed haggler! Special prices, friend!”",
+            "action": {
+                "buy_aria": "Buy {{item}} for {{price}} Poké",
+                "sell_aria": "Sell {{item}} for {{price}} Poké"
+            },
+            "sell_empty": {
+                "tms": "You have no TMs to sell.",
+                "megas": "You have no Mega Stones to sell.",
+                "wares": "You have no furniture to sell."
+            },
+            "notice": {
+                "bought": "Bought {{item}}!",
+                "bought_bundle": "Bought {{item}} ×{{count}}!",
+                "sold": "Sold {{item}} for {{price}} Poké."
             }
         },
         "dungeon": {
@@ -8264,7 +8399,15 @@
                 "no-status": "No status conditions",
                 "floor": "Floor B{{floor}}F",
                 "log": "Recent turns",
-                "return": "Return"
+                "return": "Return",
+                "source": {
+                    "starvation": "starvation",
+                    "recoil": "recoil",
+                    "contact": "contact retaliation",
+                    "weather": "the weather",
+                    "trap": "a trap"
+                },
+                "status-separator": ", "
             },
             "floorCard": {
                 "floor": "B{{floor}}F",
@@ -8327,6 +8470,39 @@
                 "empty": "No expedition log yet. After your next run, you can read what happened here.",
                 "noLines": "Nothing was logged on this expedition.",
                 "close": "Close"
+            },
+            "allyRevive": {
+                "title": "{{name}} fainted!",
+                "body": "Use a {{item}} to revive {{name}}?",
+                "confirm": "Use the seed",
+                "cancel": "Save it"
+            },
+            "hiddenStairs": {
+                "title": "A hidden staircase!",
+                "body": "A staircase that was not on any map leads somewhere else. Go down?",
+                "confirm": "Go down"
+            },
+            "sealedStairs": {
+                "title": "A sealed staircase!",
+                "body": "A padlock the size of your head, and a {{item}} in your bag that fits it. Use the {{item}}?",
+                "confirm": "Turn the {{item}}",
+                "cancel": "Keep the {{item}}"
+            },
+            "boss": {
+                "intro": {
+                    "swarm-1": "You've reached the heart of {{dungeon}}…",
+                    "swarm-2": "{{species}}: \"This is OUR territory!\"",
+                    "swarm-3": "{{count}} {{species}} block your way!",
+                    "solo-1": "A mighty presence fills {{dungeon}}…",
+                    "solo-2": "{{species}} looms before you!",
+                    "solo-3": "{{species}}'s eyes lock onto your team. Battle!"
+                },
+                "raid-shiny": "The shiny {{species}} steps forward and offers itself to you!",
+                "recruit": {
+                    "title": "{{species}} wants to join your team!",
+                    "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
+                    "added": "{{species}} was added to the roster!"
+                }
             }
         },
         "district": {
@@ -8953,6 +9129,14 @@
                     "in-chain": "part of a linked chain",
                     "sealed": "sealed"
                 }
+            },
+            "replace": {
+                "label": "Learn a new move",
+                "title": "Learn {{move}}?",
+                "body": "{{species}} wants to learn {{move}} but already knows 4 moves. Forget which one?",
+                "forget": "Forget {{move}}",
+                "forget-aria": "Forget {{move}} and learn {{newMove}}",
+                "skip": "Don't learn {{move}}"
             }
         },
         "moveDetails": {
@@ -10423,6 +10607,10 @@
                 "field": "That code decoded, but it doesn't describe a place anyone can go.",
                 "generator": "That code was made in an older version of the dungeons (gen {{generator}}; this game builds gen {{expected}}), so its floors would come out different. Ask for a fresh one.",
                 "unknown_dungeon": "That code is for dungeon #{{index}}, which isn't in this game."
+            },
+            "client": {
+                "unknown": "a team far from home",
+                "species": "{{species}}'s team"
             }
         },
         "regionIcon": {
@@ -11041,7 +11229,52 @@
         },
         "results": {
             "lootStored": "📦 Bag was full. Sent to storage:",
-            "lootOwed": "🧺 No room left. Waiting for you in the square:"
+            "lootOwed": "🧺 No room left. Waiting for you in the square:",
+            "mission": {
+                "rescue": "Rescued {{target}} for {{client}}",
+                "defeat-outlaw": "Defeated the outlaw {{target}}",
+                "find-item": "Found {{client}}'s {{target}}",
+                "deliver-item": "Delivered a {{target}} to {{client}}",
+                "escort": "Escorted {{client}} safely",
+                "other": "Mission complete"
+            },
+            "label": "Expedition results",
+            "heading": {
+                "cleared": "Dungeon cleared!",
+                "cleared-first": "Dungeon cleared! ✨",
+                "sos": "SOS sent!",
+                "defeated": "Your team was defeated…"
+            },
+            "subheading": {
+                "cleared": "{{dungeon}}: expedition results",
+                "sos": "{{dungeon}}: waiting for another team's rescue",
+                "defeated": "{{dungeon}}: the team was carried back to town"
+            },
+            "money-earned": "💰 Earned {{amount}} Poké",
+            "rp-earned": "⭐ Earned {{amount}} Rescue Points",
+            "first-clear": "🎁 First-clear reward: {{item}} ×{{qty}}",
+            "boss-drop": "👑 Boss drop: {{item}} ×{{qty}}",
+            "materials": "🪵 Materials:",
+            "money-lost": "💸 Lost {{amount}} carried Poké",
+            "items-lost": "📦 Lost {{count}} carried item(s)",
+            "stolen": "🦎 Walked out with {{amount}} Poké of Kecleon's wares",
+            "stolen-docked": "🦎 Walked out with {{amount}} Poké of Kecleon's wares, and the guild docked {{rp}} Rescue Points",
+            "brought-home": "🎒 Brought home:",
+            "sos-waiting": "🆘 Your team awaits rescue. Items stay with them until then.",
+            "mission-done": "📜 {{mission}}: reward waiting at the bulletin board",
+            "rescues": "💖 Rescued {{count}} fallen team(s)!",
+            "team": "The team",
+            "stat": {
+                "atk": "ATK",
+                "spAtk": "SP.A",
+                "def": "DEF",
+                "spDef": "SP.D",
+                "speed": "SPE"
+            },
+            "boost-gold": "Gold",
+            "boost-hint": "= boosted by items/vitamins",
+            "return": "Return to town",
+            "unknown-dungeon": "the dungeon"
         },
         "reward": {
             "thanks": {
@@ -16660,7 +16893,8 @@
             }
         },
         "speaker": {
-            "everyone": "Everyone"
+            "everyone": "Everyone",
+            "someone_small": "Someone small"
         },
         "expeditions": {
             "label": "Expedition board",
@@ -16685,6 +16919,69 @@
                 "resume": "Resume {{name}}",
                 "give-up": "Give up on {{name}}",
                 "abandon": "Abandon {{name}}"
+            }
+        },
+        "bank": {
+            "title": "Persian Bank",
+            "carried": "👜 Carried: {{amount}} Poké",
+            "banked": "🏦 Banked: {{amount}} Poké",
+            "hint": "Banked Poké is safe even if your team is defeated in a dungeon.",
+            "amount": "Amount",
+            "deposit": "Deposit",
+            "withdraw": "Withdraw",
+            "deposit-all": "Deposit All",
+            "withdraw-all": "Withdraw All",
+            "deposited": "Persian: “{{amount}} Poké tucked away safely, meow.”",
+            "deposit-short": "Persian: “You aren’t carrying that much, meow.”",
+            "withdrawn": "Persian: “Here's your {{amount}} Poké back. Spend it wisely!”",
+            "withdraw-short": "Persian: “Your vault doesn’t hold that much, meow.”"
+        },
+        "spring": {
+            "title": "Luminous Spring",
+            "hint": "The spring stirs for Pokémon ready to evolve.",
+            "ribbons": "Luminous Ribbons: {{count}}",
+            "evolve-aria": "Evolve {{species}} into {{into}}",
+            "cost-ribbon": "(ribbon)",
+            "cost-iq": "({{iq}} IQ)",
+            "empty": "The water is still. Nobody on the roster is ready to evolve yet.",
+            "need-ribbon": "You need a Luminous Ribbon for that evolution.",
+            "need-item": "You need a {{item}} for that evolution.",
+            "need-special-item": "You need a special item for that evolution."
+        },
+        "quest-title": {
+            "whismur-lost-sibling": "A Cry from Tiny Woods",
+            "whismur-frosty-echo": "Echoes in the Frost",
+            "poochyena-outlaw": "The Storm Ridge Bandit",
+            "torchic-blaze-walk": "Fledgling of the Flame",
+            "lake-guardians-1": "The Fog of Memory",
+            "lake-guardians-2": "The Sands of Feeling",
+            "lake-guardians-3": "The Will of the Crystal",
+            "cosmog-first-light": "A Speck of Stardust",
+            "loyal-three-rumor": "Whispers on the Paths",
+            "loyal-three-hunt": "Unmasking the Bully",
+            "beasts-thunder-relic": "What the Storm Left Behind",
+            "beasts-crater-rescue": "Smoke over the Crater",
+            "beasts-north-wind": "The Water That Purifies",
+            "regi-cipher-rock": "The Braille on the Wall",
+            "regi-cipher-ice": "A Scholar on Thin Ice",
+            "regi-cipher-steel": "The Vault Robber",
+            "wish-maker-pilgrim": "A Thousand-Year Wish",
+            "temporal-echo": "The Second That Slipped",
+            "nightmare-patient": "The One Who Won't Wake",
+            "canyon-post": "The Undeliverable Letter",
+            "genie-stormfront": "Two Storms, One Sky",
+            "genie-landsong": "The Fertile Furrow",
+            "tao-embers": "Truth in the Ashes",
+            "tapu-offering": "The Guardian's Due",
+            "moonlight-vigil": "Vigil in the Courtyard",
+            "ruin-treasures-warning": "Four Sins, One Ledger"
+        },
+        "runs": {
+            "rascal-chase": {
+                "name": "The Back Lanes"
+            },
+            "skyreach-bell": {
+                "name": "Skyreach Steps, at Night"
             }
         }
     },
@@ -16736,7 +17033,8 @@
         }
     },
     "dialog_frame": {
-        "close": "Close"
+        "close": "Close",
+        "content": "Dialog content"
     },
     "list_nav": {
         "page": "Page {{page}} / {{pages}}",
@@ -16962,7 +17260,10 @@
                 "spent": "The {{trap}} is spent. It crumbled away.",
                 "scrambled-out": "{{name}} scrambled back out of the hole!",
                 "grudge": "A grudge settled over the floor!",
-                "grudge-drained": "{{name}}'s grudge drained {{killer}}'s {{move}} of all its PP!"
+                "grudge-drained": "{{name}}'s grudge drained {{killer}}'s {{move}} of all its PP!",
+                "grudge-none": "Nobody was here to bear the grudge.",
+                "grudge-team": "Your team was consumed by a grudge!",
+                "grudge-foes": "The enemies were consumed by a grudge!"
             },
             "mission": {
                 "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
@@ -17530,7 +17831,22 @@
                 "desync": "Multiplayer desync, floor paused: {{reason}}",
                 "resynced": "Multiplayer floor resynced from the host. Resuming.",
                 "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party.",
-                "reconnecting": "Your actions haven't reached the host yet. Reconnecting…"
+                "reconnecting": "Your actions haven't reached the host yet. Reconnecting…",
+                "desync-reason": {
+                    "scene-replay": "a floor event failed to play back",
+                    "own-gap": "the host lost track of its own floor events",
+                    "history-timeout": "the host's floor history did not arrive in time",
+                    "history-gone": "the host's floor history is no longer available",
+                    "history-incomplete": "the host's floor history arrived incomplete",
+                    "history-invalid": "the host's floor history could not be read",
+                    "history-short": "the host's floor history does not cover what was missed",
+                    "resync-timeout": "the host's floor did not arrive in time to resync",
+                    "snapshot-gap": "the host's copy of the floor skipped part of its history",
+                    "intent-lost": "a teammate's action was lost on the way",
+                    "intent-unreconciled": "the host never confirmed your last actions",
+                    "round-gap": "a round went missing",
+                    "handover": "the floor host did not hand the floor over"
+                }
             },
             "rescue": {
                 "unavailable": "The rescue could not be confirmed. Try again.",
@@ -17603,7 +17919,16 @@
             "mega_evolved": "Mega evolved",
             "shiny": "Shiny",
             "tracker": {
-                "done": "Completed:"
+                "done": "Completed:",
+                "objective": {
+                    "rescue": "Rescue {{name}} on B{{floor}}F",
+                    "defeat-outlaw": "Defeat outlaw {{name}} on B{{floor}}F",
+                    "deliver-item": "Deliver {{item}} to {{name}} on B{{floor}}F",
+                    "find-item": "Find {{item}} on B{{floor}}F (keep it to the exit)",
+                    "escort": "Escort {{name}} to B{{floor}}F",
+                    "other": "A request on B{{floor}}F",
+                    "item-unknown": "the item"
+                }
             },
             "wheel": {
                 "aria": "Quick move wheel",
@@ -17627,7 +17952,13 @@
                 "throw": "Throw",
                 "give_to": "Give to…",
                 "unstuck": "Unstuck",
-                "coop": "Co-op"
+                "coop": "Co-op",
+                "hits-allies": " · hits allies",
+                "options": "Options",
+                "rest": "Rest (save & leave)",
+                "use": "Use",
+                "give": "Give",
+                "sell": "Sell"
             },
             "buffer": {
                 "kind": {
@@ -17782,7 +18113,13 @@
                 "collapse": "Collapse the party panel",
                 "expand": "Expand the party panel"
             },
-            "cutscene_loading": "Loading scene…"
+            "cutscene_loading": "Loading scene…",
+            "friendlyFire": {
+                "title": "Mind the blast!",
+                "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
+                "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
+                "confirm": "Use it"
+            }
         },
         "swap": {
             "title": "Bag full!",
@@ -17846,6 +18183,9 @@
                 "gastroAcid": "Gastro Acid",
                 "destinyBond": "Destiny Bond"
             }
+        },
+        "pit": {
+            "name": "Pit of 104 Trials"
         }
     },
     "title": {
@@ -17907,6 +18247,12 @@
                 },
                 "ok": "Got it"
             }
+        },
+        "menu": {
+            "play_hint": "Start your adventure.",
+            "wiki": "Player Wiki",
+            "wiki_hint": "Read the game guide, battle rules, and credits (English).",
+            "settings_hint": "Your account and sign-in, volume, interface size, motion, daylight, chat, your Twitch and Minecraft links, and the controls to view or remap."
         }
     },
     "population": {
@@ -18921,5 +19267,80 @@
             "source": "PMD Online is free to play, with no ads and nothing to buy. It is a non-commercial fan project, and its source code is on GitHub. New here? How to play covers the controls, dungeons, saving and playing with friends, about PMD Online answers common questions, and the wiki lists every page.",
             "notice": "PMD Online is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK, The Pokémon Company or Spike Chunsoft. Pokémon and Pokémon Mystery Dungeon belong to their respective owners."
         }
+    },
+    "save_recovery": {
+        "db_failure": {
+            "title": "Your save couldn't be opened",
+            "body": "The game couldn't open the save stored on this device, so it can't start. Reloading often fixes this. If it doesn't, you can restore your cloud save instead.",
+            "error_code": "Error code:",
+            "storage_deleted": "Your browser deleted this site's data while the game was opening your save. Clearing site data, a privacy setting or a cleaner app can do this. Reload to start with a fresh save on this device, or restore your cloud save.",
+            "other_tab": "The game may be open in another tab or window. Close the others, then reload.",
+            "storage_failed": "Your browser couldn't open this site's storage at all, so the game can't fix this from here. Close every browser window, open the browser again and check that this device has free space. In a private window, try a normal one.",
+            "storage_failed_last_resort": "If it still fails, clear this site's data in your browser's settings, then sign in to get your cloud save back. Anything not yet saved to the cloud will be lost.",
+            "technical_details": "Technical details",
+            "sign_in_needed": "Your cloud save belongs to your account. Sign in to restore it.",
+            "sign_in_unavailable": "Sign-in isn't available right now.",
+            "fetching": "Looking for your cloud save…",
+            "found": "Found a cloud save for {{team}}, last saved {{time}}.",
+            "replace_warning": "Restoring replaces the save on this device. Anything played on this device since then is lost.",
+            "none": "No cloud save could be fetched for this account. Check your connection and try again, or reload to try this device's save.",
+            "restoring": "Restoring your cloud save…",
+            "restored": "Restored. Reloading…",
+            "failed": "The restore didn't finish. Your cloud save is unchanged. Reload to try again.",
+            "failed_with_code": "The restore didn't finish (error code {{code}}). Your cloud save is unchanged. Reload to try again.",
+            "replace": "Replace this device's save",
+            "back": "Back",
+            "restoring_button": "Restoring…",
+            "reloading": "Reloading…",
+            "reload": "Reload",
+            "retry_cloud": "Try the cloud save again",
+            "restore_cloud": "Restore from your cloud save"
+        },
+        "facts": {
+            "team_name": "Team",
+            "last_played": "Last played",
+            "rank": "Rank",
+            "progress": "Progress",
+            "members": "Members",
+            "money": "Poké",
+            "team_value": "{{party}} in the party, {{recruited}} recruited",
+            "money_banked": "{{onHand}} on hand, {{banked}} banked",
+            "rank_value": "{{rank}}, {{points}} points",
+            "progress_value": "{{count}} dungeons cleared"
+        },
+        "conflict": {
+            "label": "Two saves to choose between",
+            "title": "Which save do you want?",
+            "body": "Your cloud save and this device's save have gone their separate ways. Pick the one to carry on with: it becomes your cloud save, and the other is kept as a backup you can ask about.",
+            "cloud": "Cloud save",
+            "device": "This device",
+            "use_cloud": "Use the cloud save",
+            "keep_device": "Keep this device's save"
+        },
+        "foreign": {
+            "label_interrupted": "A save that did not finish loading",
+            "label_other_account": "A save from another account",
+            "title_interrupted": "This save did not finish loading",
+            "body_interrupted": "A save was still being loaded onto this device when the game stopped, so what is here now is incomplete. The account you signed in to has no cloud save yet, so it starts a new save on this device.",
+            "kept_interrupted": "The account that played here before keeps its copy on this device, and gets it back when it signs in here again.",
+            "start_new": "Start a new save",
+            "title_other_account": "This save is from another account",
+            "body_other_account": "The account you signed in to has no cloud save yet. The save on this device was played while signed in to a different account.",
+            "kept_other_account": "That account keeps its copy on this device, and gets it back when it signs in here again.",
+            "not_kept": "This device could not keep a copy for that account, so starting a new save loses anything that account has not backed up yet.",
+            "caption": "The save on this device",
+            "adopt": "Use this save on this account"
+        }
+    },
+    "common_units": {
+        "level": "Lv {{level}}",
+        "level_compact": "Lv{{level}}",
+        "level_dotted": "Lv. {{level}}",
+        "hp": "{{hp}}/{{max}} HP",
+        "poke": "{{amount}} Poké",
+        "money_poke": "💰 {{amount}} Poké"
+    },
+    "menu_overlay": {
+        "label": "Main menu"
     }
 }

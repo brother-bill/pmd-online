@@ -7,6 +7,7 @@ import {
     type LibGamepadButtonEvent,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { enTranslation } from '../../../../../testing/fakes/translation';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, padGlyph, type InputDevice, type PadFamily } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService, type RejoinStatus } from '../../services/party-rejoin.service';
@@ -52,7 +53,7 @@ async function setup(status: RejoinStatus = 'empty') {
                 provide: PartySessionService,
                 useValue: { maxPlayers: 8, localWhereabouts: () => ({ location, floor: 0 }) },
             },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: TranslationService, useValue: enTranslation() },
             { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen } },
             { provide: InputDeviceService, useValue: { device, padGlyph: (button: number) => padGlyph(button, family()) } },
             {

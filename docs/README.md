@@ -47,7 +47,7 @@ them privately, with their folder layout unchanged: `handoffs/`, `archive/`,
 | [`debug-tools.md`](debug-tools.md) | How to open the developer tools locally: the `?debug` and `?dev` flags, the F3 menu, and the sprite viewer (any species, any animation). |
 | [`asset-cdn.md`](asset-cdn.md) | The runtime asset CDN: its topology, pointing the game at another asset origin, CORS, and a debugging checklist for assets that do not load. |
 | [`asset-pipeline.md`](asset-pipeline.md) | Producing the asset tree with the asset tools (pmd-asset-tools): the upstream pins, the community pack, the operator's staging, and keeping this app's tables in sync. |
-| [`community-build.md`](community-build.md) | The community build from a clone to play, on an asset pack you build yourself, and what such a build lacks and why. |
+| [`community-build.md`](community-build.md) | The community build from a clone to play, on a local asset pack (the maintainers' or your own), and what such a build lacks and why. |
 | [`asset-attribution.md`](asset-attribution.md) | The shipped attribution records and their known gaps. |
 | [`sprite-asset-authoring.md`](sprite-asset-authoring.md) | How to author floors, walls, objects and decorations. |
 | [`pokemon-accessories.md`](pokemon-accessories.md) | Pokémon accessories and saved appearances. |

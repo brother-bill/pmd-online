@@ -1,7 +1,7 @@
 import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
 import { MAX_LEVEL } from '../types/pokemon';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
-import type { DungeonDef } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonName } from './dungeon-registry';
+import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
 
 /**
  * The Pit of N Trials — endless mode (hub-selectable). Every
@@ -23,7 +23,25 @@ export const PIT_SEGMENT_FLOORS = 5;
  */
 export { PIT_BOSS_INTERVAL };
 export const PIT_ENTRY_LEVEL = 5;
+/**
+ * The Pit's name in English: the en.json row of `PIT_NAME_KEY`, and the
+ * fallback when no pack is loaded. Also an identity in two places (the
+ * loading card's icon, specs), so it stays a constant. A player-facing
+ * reader goes through `pitName`, never this.
+ */
 export const PIT_NAME = `Pit of ${DUNGEON_REGISTRY.length} Trials`;
+/**
+ * The pack key of the Pit's name. A whole name, not a `{{count}}` sentence,
+ * so it resolves through the same key-only translator as every dungeon name
+ * (`DungeonNameTranslate`); `pit-config.spec.ts` holds the English row to
+ * `PIT_NAME`, so a registry that grows fails there.
+ */
+export const PIT_NAME_KEY = 'dungeon.pit.name';
+
+/** The Pit's name in the player's language (`dungeonName`'s rule: no row, the English). */
+export function pitName(translate: DungeonNameTranslate): string {
+    return dungeonName(translate, { displayName: PIT_NAME, nameKey: PIT_NAME_KEY });
+}
 
 /** The registry dungeon skinning a given pit floor (1-based). */
 export function pitSegmentDef(floor: number): DungeonDef {

@@ -13,6 +13,7 @@ import {
     untracked,
 } from '@angular/core';
 import { AUTO_SCROLL } from '../../../config/auto-scroll.config';
+import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 import { PmdDialogFrameMotion } from './frame-height-smoother';
 
 /**
@@ -105,6 +106,8 @@ export class PmdDialogScrollDirective {
     readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly frameName = inject(PmdDialogFrameName, { optional: true });
     private readonly frameMotion = inject(PmdDialogFrameMotion, { optional: true });
+    /** The last-resort region name (`UI_TEXT`: the key itself where no pack is provided). */
+    private readonly text = inject(UI_TEXT);
 
     /** Preserve a consumer's static role and name (the pond tabpanel). */
     protected readonly ownRole = this.element.getAttribute('role');
@@ -139,7 +142,7 @@ export class PmdDialogScrollDirective {
             this.element.getAttribute('aria-label')?.trim() ||
             labelledBy ||
             this.frameName?.value().trim() ||
-            'Dialog content'
+            this.text('dialog_frame.content')
         );
     });
 

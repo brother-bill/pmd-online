@@ -148,7 +148,7 @@ export type StatusSheetPart = 'full' | 'stats';
                 <ul class="rows">
                     @for (row of group.rows; track row.id) {
                     <li class="row">
-                        <span class="row-name">{{ row.name }}</span>
+                        <span class="row-name">{{ rowName(row.name) }}</span>
                         <span class="row-effect">{{ line(row.effect) }}</span>
                         @if (row.turns !== undefined) {
                         <span class="turns">{{ turnsText(row.turns) }}</span>
@@ -349,6 +349,11 @@ export class StatusSheetComponent {
     /** Resolve a `LogLine` — nested params included — at render time. */
     protected line(value: LogLine): string {
         return translateLine(value, (key, params) => this.t(key, params));
+    }
+
+    /** A registry name as itself; a status or weather in the player's language. */
+    protected rowName(name: string | LogLine): string {
+        return typeof name === 'string' ? name : this.line(name);
     }
 
     protected vitaminText(amount: number): string {

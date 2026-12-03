@@ -1,3 +1,4 @@
+import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -21,7 +22,7 @@ import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../..
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
-import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
+import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -894,7 +895,7 @@ export class BulletinBoardDialogComponent {
             case 'story':
                 return this.storyQuests().map(quest => ({
                     id: quest.id,
-                    title: this.t('story.board.quest-title', { title: quest.title }),
+                    title: this.t('story.board.quest-title', { title: this.t(quest.titleKey) }),
                     detail: this.t('story.board.detail.reward', {
                         dungeon: this.dungeonName(quest.mission.dungeonId),
                         floor: this.jobFloor(quest.mission),
@@ -903,7 +904,7 @@ export class BulletinBoardDialogComponent {
                     }),
                     bonus: this.bonusLabel(quest.reward.item),
                     action: this.t('story.board.action.accept'),
-                    actionAria: this.t('story.board.aria.accept-quest', { title: quest.title }),
+                    actionAria: this.t('story.board.aria.accept-quest', { title: this.t(quest.titleKey) }),
                     claim: false,
                     disabled: false,
                     run: () => this.acceptStory(quest),
@@ -1267,7 +1268,7 @@ export class BulletinBoardDialogComponent {
 
     protected expeditionName(state: PmdRunState): string {
         return state.dungeonId === PIT_ID
-            ? PIT_NAME
+            ? pitName(key => this.t(key))
             : (dungeonNameById(key => this.t(key), state.dungeonId) ?? state.dungeonId);
     }
 
@@ -1504,7 +1505,7 @@ export class BulletinBoardDialogComponent {
     /** Accept a story quest: intro dialogue, then the shared mission runtime. */
     protected async acceptStory(quest: StoryQuestDef): Promise<void> {
         const result = await this.storyQuestService.accept(quest);
-        this.notice.set(this.storyQuestService.notice(result, quest.title));
+        this.notice.set(this.storyQuestService.notice(result, this.t(quest.titleKey)));
         await this.refresh();
     }
 
@@ -1573,7 +1574,7 @@ export class BulletinBoardDialogComponent {
                 rescue: this.rescueService,
                 dialogs: this.dialogService,
                 jobId,
-                teamName: this.asMission(doc).client,
+                teamName: this.clientName(this.asMission(doc)),
                 t: (key, params) => String(this.trans.instant(key, params)),
                 alive: () => !this.closed(),
             })
@@ -1835,18 +1836,23 @@ export class BulletinBoardDialogComponent {
         return (itemId && getItemDef(itemId)?.name) || itemId || '';
     }
 
+    /** A mission's client as the player reads it (rescue codes store English). */
+    private clientName(mission: Mission): string {
+        return localizeMissionClient(mission.client, (key, params) => this.t(key, params));
+    }
+
     protected missionTitle(mission: Mission): string {
         switch (mission.type) {
             case 'rescue':
-                return this.t('story.board.mission-title.rescue', { client: mission.client, target: mission.target ?? '' });
+                return this.t('story.board.mission-title.rescue', { client: this.clientName(mission), target: mission.target ?? '' });
             case 'defeat-outlaw':
                 return this.t('story.board.mission-title.defeat-outlaw', { target: mission.target ?? '' });
             case 'find-item':
-                return this.t('story.board.mission-title.find-item', { client: mission.client, item: this.itemName(mission.target) });
+                return this.t('story.board.mission-title.find-item', { client: this.clientName(mission), item: this.itemName(mission.target) });
             case 'deliver-item':
-                return this.t('story.board.mission-title.deliver-item', { client: mission.client, item: this.itemName(mission.target) });
+                return this.t('story.board.mission-title.deliver-item', { client: this.clientName(mission), item: this.itemName(mission.target) });
             case 'escort':
-                return this.t('story.board.mission-title.escort', { client: mission.client });
+                return this.t('story.board.mission-title.escort', { client: this.clientName(mission) });
         }
     }
 }

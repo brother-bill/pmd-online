@@ -166,7 +166,7 @@ describe('ExpeditionResultsDialogComponent — a story clear names itself (owner
     it('says "Dungeon cleared!" over an ordinary clear', () => {
         const { host } = render();
         expect(lineText(host, 'h2.title')).toBe('Dungeon cleared!');
-        expect(lineText(host, 'p.subtitle')).toBe('Tiny Woods — expedition results');
+        expect(lineText(host, 'p.subtitle')).toBe('Tiny Woods: expedition results');
     });
 
     it("reads the Act 4 farewell's own heading instead, with the dungeon's name in the subheading", () => {
