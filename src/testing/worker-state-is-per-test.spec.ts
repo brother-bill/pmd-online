@@ -15,9 +15,9 @@ import {
 } from '../app/features/story/lib/campaign-registry';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../app/features/story/lib/campaigns';
 import {
-    testApiChunkLoadsInFlight,
-    trackTestApiChunkLoad,
-} from '../app/features/dev-tools/services/test-api-chunk-loads';
+    backgroundChunkLoadsInFlight,
+    trackBackgroundChunkLoad,
+} from '../app/shared/lib/util/background-chunk-loads';
 
 /**
  * The guard for `worker-state.setup.ts`.
@@ -138,20 +138,20 @@ describe('worker-shared state is reset between tests', () => {
 /**
  * The setup's other half: a test API chunk load a test starts ends inside
  * that test, so no module fetch of it is still pending when vitest ends the
- * file (`test-api-chunk-loads.ts`, run 43561426986). Started in one test and
+ * file (`background-chunk-loads.ts`, run 43561426986). Started in one test and
  * never awaited there, as `AppComponent`'s constructor starts the real one.
  */
 describe('a test API chunk load a test starts ends inside that test', () => {
     let landed = false;
 
     it('starts a load and does not wait for it', () => {
-        void trackTestApiChunkLoad(new Promise(resolve => setTimeout(resolve, 20))).then(() => (landed = true));
-        expect(testApiChunkLoadsInFlight()).toBe(1);
+        void trackBackgroundChunkLoad(new Promise(resolve => setTimeout(resolve, 20))).then(() => (landed = true));
+        expect(backgroundChunkLoadsInFlight()).toBe(1);
         expect(landed).toBe(false);
     });
 
     it('finds it landed before the next test starts', () => {
-        expect(testApiChunkLoadsInFlight()).toBe(0);
+        expect(backgroundChunkLoadsInFlight()).toBe(0);
         expect(landed).toBe(true);
     });
 });
