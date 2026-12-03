@@ -1,5 +1,7 @@
 import type { Direction8 } from '../../types/grid';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
+import { lensCut } from './eyewear-lenses';
+import type { LensCut, LensView } from './eyewear-lenses';
 
 export interface SnapPoint { x: number; y: number }
 export type AccessoryAnchor = 'head' | 'body' | 'leftHand' | 'rightHand';
@@ -25,6 +27,14 @@ export interface AccessoryPlacement {
      * that is mid-skull from behind, would hold them in the air over it.
      */
     seatedOnly?: boolean;
+    /**
+     * Eyewear: how the pair is seen in this facing (`eyewear-lenses.ts`).
+     * `profile` draws the near lens and the temple arm, `quarter` the near
+     * lens in full and the far one foreshortened. Cut from the piece's own
+     * pixels; straight on and away it is ignored and the drawing is as
+     * authored.
+     */
+    lenses?: LensView;
 }
 
 export interface AccessoryFrameRule {
@@ -108,6 +118,8 @@ export function anchorPoint(frame: OffsetFrame | undefined, anchor: AccessoryAnc
 export interface AccessoryPose extends SnapPoint {
     rotation: number;
     layer: 'front' | 'behind';
+    /** The lens cut this facing draws (`accessoryArt`), or undefined for the drawing as authored. */
+    lenses?: LensCut;
 }
 
 /** The dot each slot rides: a hat and a face piece the head, a neck piece the body. */
@@ -210,10 +222,12 @@ export function resolveAccessoryPose(
     );
     if (!point) return null; // Never leave yesterday's hat floating at an old anchor.
     const offset = seatedOffset(definition, frame.direction, frame.directionIndex, placement.offset, fit);
+    const lenses = lensCut(placement.lenses, frame.direction);
     return {
         x: point.x + offset.x,
         y: point.y + offset.y,
         rotation: placement.rotation * Math.PI / 180,
         layer: placement.layer,
+        ...(lenses ? { lenses } : {}),
     };
 }

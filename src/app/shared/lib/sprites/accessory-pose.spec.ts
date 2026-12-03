@@ -10,7 +10,8 @@ import {
     waresAccessories,
 } from '../../config/accessories.config';
 import { accessoryFrame, DEFAULT_SLOT_SEATS, resolveAccessoryPose } from './accessory-pose';
-import type { AccessoryDefinition, AccessorySlot, OffsetData } from './accessory-pose';
+import type { AccessoryDefinition, AccessoryPose, AccessorySlot, OffsetData } from './accessory-pose';
+import { accessoryArt } from './eyewear-lenses';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
 
@@ -146,13 +147,14 @@ const SLOT_REGION: Record<AccessorySlot, { x: [number, number]; y: [number, numb
     neck: { x: [-10, 10], y: [-2, 12] },
 };
 
-/** The four corners of a piece's art, after the rig's pivot + rotation. */
-function drawnCorners(def: AccessoryDefinition, pose: { x: number; y: number; rotation: number }) {
-    const [w, h] = [def.pixels[0].length, def.pixels.length];
+/** The four corners of the drawing a pose shows (its lens cut, for eyewear), after the rig's pivot + rotation. */
+function drawnCorners(def: AccessoryDefinition, pose: AccessoryPose) {
+    const art = accessoryArt(def, pose.lenses);
+    const [w, h] = [art.pixels[0].length, art.pixels.length];
     const cos = Math.cos(pose.rotation);
     const sin = Math.sin(pose.rotation);
     return [[0, 0], [w, 0], [0, h], [w, h]].map(([cx, cy]) => {
-        const [dx, dy] = [cx - def.pivot.x, cy - def.pivot.y];
+        const [dx, dy] = [cx - art.pivot.x, cy - art.pivot.y];
         return { x: pose.x + dx * cos - dy * sin, y: pose.y + dx * sin + dy * cos };
     });
 }

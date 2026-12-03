@@ -5,18 +5,22 @@ import type { LightingRegistration } from '../lighting/lighting.types';
 import { accessoryFrame, resolveAccessoryPose } from '../sprites/accessory-pose';
 import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
 import { cosmeticFitFor } from '../sprites/cosmetic-fit';
+import { accessoryArt, accessoryArts } from '../sprites/eyewear-lenses';
 
 const TEXTURE_KEY = 'pmd-accessories-v1';
 
 /**
  * One tiny shared atlas per game; no per-species assets or extra animation clocks.
  * Painted cell by cell onto a canvas texture (Phaser 4 removed
- * `TextureManager#generate`, which did exactly this with a palette).
+ * `TextureManager#generate`, which did exactly this with a palette). An
+ * eyewear piece carries a frame per lens cut too (`accessoryArts`), cut
+ * from its own pixels, so a turned head swaps frames rather than art.
  */
 function ensureTexture(scene: Phaser.Scene): void {
     if (scene.textures.exists(TEXTURE_KEY)) return;
-    const width = Math.max(...ACCESSORIES.map(def => def.pixels[0].length));
-    const rows = ACCESSORIES.flatMap(def => def.pixels);
+    const arts = ACCESSORIES.flatMap(def => accessoryArts(def));
+    const width = Math.max(...arts.map(art => art.pixels[0].length));
+    const rows = arts.flatMap(art => art.pixels);
     const texture = scene.textures.createCanvas(TEXTURE_KEY, width, rows.length);
     if (!texture) return;
     const context = texture.getContext();
@@ -30,9 +34,9 @@ function ensureTexture(scene: Phaser.Scene): void {
         }
     });
     let y = 0;
-    for (const def of ACCESSORIES) {
-        texture.add(def.id, 0, 0, y, def.pixels[0].length, def.pixels.length);
-        y += def.pixels.length;
+    for (const art of arts) {
+        texture.add(art.key, 0, 0, y, art.pixels[0].length, art.pixels.length);
+        y += art.pixels.length;
     }
     texture.refresh();
 }
@@ -80,6 +84,8 @@ export class PokemonAccessoryRig {
         definition: AccessoryDefinition;
         image: Phaser.GameObjects.Image;
         pose: AccessoryPose | null;
+        /** The atlas frame the image shows: the piece's id, or a lens cut's (`accessoryArt`). */
+        artKey: string;
     }[];
     private readonly lighting: LightingRegistration[];
     private lastFrame?: Phaser.Textures.Frame;
@@ -111,6 +117,7 @@ export class PokemonAccessoryRig {
                     definition.pivot.y / definition.pixels.length)
                 .setVisible(false),
             pose: null,
+            artKey: definition.id,
         }));
         // Lit like the body that wears it. Town lighting is a per-sprite tint
         // (`TownLighting`), and the body registers itself in
@@ -185,17 +192,24 @@ export class PokemonAccessoryRig {
         }
         const cos = Math.cos(body.rotation);
         const sin = Math.sin(body.rotation);
-        for (const { image, pose, definition } of this.attachments) {
+        for (const attachment of this.attachments) {
+            const { image, pose, definition } = attachment;
             // Scene-root bodies only. A parent container needs local sibling ordering, not world depth.
             image.setVisible(!!pose && body.visible && body.active && !body.parentContainer);
             if (!pose) continue;
             const x = ((body.flipX ? body.width - pose.x : pose.x) - body.displayOriginX) * body.scaleX;
             const y = ((body.flipY ? body.height - pose.y : pose.y) - body.displayOriginY) * body.scaleY;
             image.setPosition(body.x + x * cos - y * sin, body.y + x * sin + y * cos);
+            // The drawing this facing shows: the piece as authored, or its lens cut.
+            const art = accessoryArt(definition, pose.lenses);
+            if (attachment.artKey !== art.key) {
+                attachment.artKey = art.key;
+                image.setFrame(art.key);
+            }
             // Phaser flips around the texture centre. Mirror the origin too so
             // the authored pivot (usually the hat's bottom edge) stays attached.
-            const originX = definition.pivot.x / definition.pixels[0].length;
-            const originY = definition.pivot.y / definition.pixels.length;
+            const originX = art.pivot.x / art.pixels[0].length;
+            const originY = art.pivot.y / art.pixels.length;
             image.setOrigin(body.flipX ? 1 - originX : originX, body.flipY ? 1 - originY : originY);
             image.setScale(body.scaleX, body.scaleY).setFlip(body.flipX, body.flipY);
             image.setRotation(body.rotation + pose.rotation * (body.flipX !== body.flipY ? -1 : 1));

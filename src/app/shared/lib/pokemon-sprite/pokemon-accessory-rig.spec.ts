@@ -23,7 +23,7 @@ function rigScene() {
             createCanvas: vi.fn(() => { generated = true; return texture; }),
         },
         add: {
-            image: vi.fn(() => { const image = makeImage(); images.push(image); return image; }),
+            image: vi.fn((_x: number, _y: number, _key: string, frame: string) => { const image = makeImage(frame); images.push(image); return image; }),
             sprite: vi.fn(() => body),
         },
         cache: { json: { get: vi.fn() } },
@@ -50,8 +50,10 @@ function rigScene() {
     };
 }
 
-function makeImage() {
+function makeImage(frameName = '') {
     return {
+        frame: { name: frameName },
+        setFrame: vi.fn(function (this: { frame: { name: string } }, name: string) { this.frame = { name }; return this; }),
         setName: vi.fn().mockReturnThis(), setOrigin: vi.fn().mockReturnThis(),
         setVisible: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
         setScale: vi.fn().mockReturnThis(), setFlip: vi.fn().mockReturnThis(),
@@ -165,6 +167,32 @@ describe('PokemonAccessoryRig', () => {
         f.body.frame = { name: 'Walk-Anim_002_000.png' };
         f.events.emit('postupdate');
         expect(f.images[0].setRotation).toHaveBeenLastCalledWith(-12 * Math.PI / 180);
+    });
+
+    it('swaps a pair of glasses to the lens cut its facing shows, and back', () => {
+        const f = rigScene();
+        const sunglasses = ACCESSORIES.find(def => def.id === 'sunglasses')!;
+        f.mount([sunglasses]);
+        const image = f.images[0];
+        // Straight on: the drawing as authored, its own 5.5 pivot over 11 columns.
+        expect(image.frame.name).toBe('sunglasses');
+        expect(image.setOrigin).toHaveBeenLastCalledWith(5.5 / 11, 1 / 3);
+        const cases = [
+            [2, 'sunglasses#profile-left', 5.5 / 8],
+            [1, 'sunglasses#quarter-left', 4.5 / 8],
+            [6, 'sunglasses#profile-right', 2.5 / 8],
+            [7, 'sunglasses#quarter-right', 3.5 / 8],
+            [0, 'sunglasses', 5.5 / 11],
+        ] as const;
+        for (const [direction, frame, originX] of cases) {
+            f.body.frame = { name: `Walk-Anim_${String(direction).padStart(3, '0')}_000.png` };
+            f.events.emit('postupdate');
+            expect(image.frame.name).toBe(frame);
+            expect(image.setOrigin).toHaveBeenLastCalledWith(originX, 1 / 3);
+        }
+        // Every cut is a frame of the one shared atlas.
+        const added = (f.scene.textures.createCanvas.mock.results[0].value as { add: { mock: { calls: unknown[][] } } }).add.mock.calls.map(call => call[0]);
+        expect(added).toEqual(expect.arrayContaining(['sunglasses', 'sunglasses#profile-left', 'sunglasses#quarter-away-right']));
     });
 
     it('shares one atlas and creates only one Image per equipped item, without extra sprite animations', () => {
