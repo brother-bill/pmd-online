@@ -50,22 +50,9 @@ import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 import { RESCUE_REQUEST_TIMEOUT_MS } from './rescue.service';
 
-/** The refusals the thank-you endpoint can answer with. */
-export type RescueThanksRefusal = 'already-thanked' | 'bad-gift' | 'not-rescued' | 'not-your-job';
+import type { RescueThanksRefusal, RescueThanksSendOutcome } from '../lib/rescue-thanks/rescue-thanks-outcome';
 
-/**
- * - `sent`        — the server holds the gift and it has left the bag/purse.
- * - `refused`     — the server said no; nothing was taken.
- * - `unavailable` — no answer (offline, signed out, a 5xx). Nothing was
- *                   taken; the intent is kept and the next town visit asks
- *                   the server whether it landed (`recoverSends`).
- * - `not-owned`   — the gift is no longer in the bag or purse to give.
- */
-export type RescueThanksSendOutcome =
-    | { kind: 'sent'; gift: RescueThanksGift }
-    | { kind: 'refused'; code: RescueThanksRefusal }
-    | { kind: 'unavailable' }
-    | { kind: 'not-owned' };
+export type { RescueThanksRefusal, RescueThanksSendOutcome } from '../lib/rescue-thanks/rescue-thanks-outcome';
 
 const REFUSALS: readonly RescueThanksRefusal[] = ['already-thanked', 'bad-gift', 'not-rescued', 'not-your-job'];
 
