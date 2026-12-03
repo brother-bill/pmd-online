@@ -46,6 +46,7 @@ import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
+import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 
 interface QuizAnswer {
@@ -1375,7 +1376,16 @@ export class DatabaseService {
         return (collections[name] as OpaqueCollection | undefined) ?? null;
     }
 
-    /** Load (or create) the single main-quest progress doc. */
+    /**
+     * Load (or create) the single main-quest progress doc.
+     *
+     * Unqueued, so two callers here (the progress signals, sync, the unlock
+     * ledger) can both miss on a fresh save, and `findOne('main')` can miss
+     * while another tab's insert lands or a stale collection cache hides a
+     * live doc. The insert's CONFLICT then names the stored doc, and that is
+     * the answer, never an error (PMD-ONLINE-4J: a story moment's
+     * `getProgress` failed on it).
+     */
     async getProgress(): Promise<PmdProgress> {
         const { pmdProgress } = await this.collections();
         const existing = await pmdProgress.findOne('main').exec();
@@ -1386,7 +1396,13 @@ export class DatabaseService {
             clearedIds: [],
             updatedAt: new Date().toISOString(),
         };
-        await pmdProgress.insert(fresh);
+        try {
+            await pmdProgress.insert(fresh);
+        } catch (error) {
+            const stored = storedDocOnConflict<PmdProgress>(error, 'main');
+            if (!stored) throw error;
+            return stored;
+        }
         return fresh;
     }
 
