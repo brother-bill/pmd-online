@@ -248,13 +248,13 @@ async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): P
 }
 
 /**
- * The world roster, the way a player opens it: Escape, the menu's Multiplayer
- * row, then its Zosma row. `openHubMenu` presses Escape once the menu would
+ * The world roster, the way a player opens it: Escape, the menu's Reports &
+ * Connection row, then its Zosma row. `openHubMenu` presses Escape once the menu would
  * open, never again once it has: Escape is the MENU's key and would close it.
  */
 async function openRoster(page: Page): Promise<Locator> {
     await openHubMenu(page);
-    await hubMenuRow(page, 'Multiplayer').click();
+    await hubMenuRow(page, 'Reports & Connection').click();
     await hubMenuRow(page, 'Zosma').click();
     const roster = page.locator('app-world-roster-dialog');
     await expect(roster).toBeVisible();

@@ -1183,12 +1183,13 @@ describe('hub menu — Escape', () => {
 });
 
 /**
- * Online (doc 59 §3.2, regrouped 2026-10-28): Co-op Status and the world
- * roster's way in (doc 50 §7a.2). Zosma exists only with a world configured
- * and not shut by the beta gate; without it Online is one action, so the
- * row opens Co-op Status itself rather than a page of one row.
+ * Reports & Connection (doc 59 §3.2; the Multiplayer row until the owner's
+ * rename on 2026-12-02, keyed `online` still): the party status screen and
+ * the world roster's way in (doc 50 §7a.2). Zosma exists only with a world
+ * configured and not shut by the beta gate; without it the row is one
+ * action, so it opens the screen itself rather than a page of one row.
  */
-describe('hub menu — Online', () => {
+describe('hub menu — Reports & Connection', () => {
     const worldUrl = environment.worldUrl;
     afterEach(() => {
         environment.worldUrl = worldUrl;
@@ -1198,7 +1199,7 @@ describe('hub menu — Online', () => {
         [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
     const zosmaRow = (root: HTMLElement) => button(root, 'story.zosma.menu');
 
-    it('opens Co-op Status straight away with no world configured', async () => {
+    it('opens the Reports & Connection screen straight away with no world configured', async () => {
         const pad = new Subject<{ type: string; action: string }>();
         const openDialog = vi.fn();
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
@@ -1235,7 +1236,7 @@ describe('hub menu — Online', () => {
         }
     });
 
-    it('is a page of Co-op Status and Zosma with a world, by keyboard, by pad and by pointer', async () => {
+    it('is a page of Reports & Connection and Zosma with a world, by keyboard, by pad and by pointer', async () => {
         environment.worldUrl = 'wss://world.test';
         const pad = new Subject<{ type: string; action: string }>();
         const openDialog = vi.fn();
@@ -1261,7 +1262,7 @@ describe('hub menu — Online', () => {
             expect(zosmaRow(root)?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
-            // Pad: START, down three, A (the page), A on Co-op Status.
+            // Pad: START, down three, A (the page), A on Reports & Connection.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
@@ -1269,14 +1270,14 @@ describe('hub menu — Online', () => {
             fixture.detectChanges();
             expect(openDialog).toHaveBeenCalledTimes(2);
             expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
-            // Pointer / touch: Online, then Zosma.
+            // Pointer / touch: Reports & Connection, then Zosma.
             key('Escape');
             button(root, 'story.hub_menu.online')!.click();
             fixture.detectChanges();
             zosmaRow(root)!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
             expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
-            // Back from the page lands on the Online row.
+            // Back from the page lands on the Reports & Connection row.
             key('Escape');
             for (let i = 0; i < 3; i++) key('ArrowDown');
             key('Enter');
@@ -1289,7 +1290,50 @@ describe('hub menu — Online', () => {
         }
     });
 
-    it('drops Zosma once the beta gate refuses, and Online opens Co-op Status again', async () => {
+    it('is called Reports & Connection in English, and a keyboard walk reaches every row (owner 2026-12-02)', async () => {
+        environment.worldUrl = 'wss://world.test';
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog, instant: enInstant });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const selected = () =>
+            (root.querySelector('.ground-menu > button.menu-item.selected .item-name') ??
+                root.querySelector('.ground-menu > button.menu-item.selected'))?.textContent?.trim();
+        try {
+            fixture.detectChanges();
+            key('Escape');
+            const rows = ['Bag', 'Moves', 'Team', 'Reports & Connection', 'Friends', 'Wiki', 'Settings'];
+            expect(mainLabels(root)).toEqual(rows);
+            expect(root.textContent).not.toMatch(/Multiplayer|Co-op/);
+            // Down through every row and round to the top again.
+            const walked = [selected()];
+            for (let i = 1; i <= rows.length; i++) {
+                key('ArrowDown');
+                walked.push(selected());
+            }
+            expect(walked).toEqual([...rows, 'Bag']);
+            // Into the page: its title and both rows, each reached by keyboard.
+            for (let i = 0; i < 3; i++) key('ArrowDown');
+            key('Enter');
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('Reports & Connection');
+            expect(mainLabels(root)).toEqual(['Reports & Connection', 'Zosma']);
+            expect(selected()).toBe('Reports & Connection');
+            key('ArrowDown');
+            expect(selected()).toBe('Zosma');
+            key('ArrowUp');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('drops Zosma once the beta gate refuses, and the row opens the screen again', async () => {
         environment.worldUrl = 'wss://world.test';
         const openDialog = vi.fn();
         const fixture = harness({
