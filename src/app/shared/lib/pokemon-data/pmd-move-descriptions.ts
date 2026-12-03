@@ -337,7 +337,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     payday: 'Hits the target. A foe that faints from it drops money.',
     peck: 'Hits the target.',
     perishsong:
-        'Sings a Perish Song to every foe on the floor. Each of them faints a few turns later.',
+        'Sings to every foe on the floor, but rarely takes hold. A foe that hears it faints three turns later. Foes inside walls cannot hear it.',
     petaldance:
         'Hits a target from range two to five times in one turn, then leaves the user confused.',
     pinmissile: 'Fires at a target from range two to five times in one turn.',

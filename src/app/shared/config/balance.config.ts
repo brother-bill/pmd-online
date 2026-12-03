@@ -2619,11 +2619,11 @@ export const BALANCE = {
     /**
      * Perish Song: every hearer counts down from this and then faints, and
      * the countdown is the whole move — no damage, no resistance, no type
-     * immunity. Short enough that the singer lives to see it land, long
-     * enough that walking out of the floor (or a Wonder Tile) is a real
-     * answer rather than a formality.
+     * immunity. Explorers of Sky's own count (`PERISH_SONG_TURN_RANGE`,
+     * [3, 3) in the game's data): the faint lands on the third turn after
+     * the song, so the stairs or a Wonder Tile are still a real answer.
      */
-    perishSongTurns: 4,
+    perishSongTurns: 3,
     /**
      * Disable: the target's last move is sealed for this many turns. Torment
      * has no knob — EoS's Torment "persists as long as the target remains on
@@ -3637,10 +3637,10 @@ export const BALANCE = {
     aiIngrainScore: 0.4,
     aiIngrainHpFraction: 0.5,
     /**
-     * Perish Song kills everything that hears it — including the singer's
-     * own side and, for an enemy, its whole pack. It scores high because the
-     * payoff is total, and it is scored like the other locks: 0 against a
-     * floor where every foe is already counting down.
+     * Perish Song kills every foe that hears it, anywhere on the floor. It
+     * scores high because the payoff is total (each foe's 15% roll is not
+     * weighed), and it is scored like the other locks: 0 against a floor
+     * where every foe it can reach is already counting down.
      */
     aiPerishSongScore: 0.7,
     /**

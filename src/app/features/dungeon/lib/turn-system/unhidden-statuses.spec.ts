@@ -20,7 +20,6 @@ import {
     tormentBlocksMove,
 } from './status-engine';
 import type { StatusTickEnv } from './status-engine';
-import type { DamageSource } from './defeat-report';
 import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
@@ -36,7 +35,8 @@ import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-ty
  * Three of them had a `volatileStatus` in the move data all along and no PMD
  * state for `mapDexStatus` to name, which is the only reason `move-support.ts`
  * had to hide their moves. Perish Song is the odd one out and has no volatile
- * at all, so it is branched by name like Curse and Substitute.
+ * at all, so it rides MOVE_INFLICTED_STATUSES (its own spec,
+ * `perish-song.spec.ts`).
  *
  * Same discipline as `utility-statuses.spec.ts`: every number is pinned to a
  * BALANCE knob rather than a literal, and every roll is pinned, so the
@@ -80,7 +80,7 @@ function makeContext(entities: DungeonEntity[]) {
         removeEntity: () => undefined,
         applyStatusToEntity: (target, status, source, data) =>
             statusEngine.apply(target, status, pushLog(messages), source, data),
-        // The `floor` range Perish Song needs — everyone still standing.
+        // The `floor` range's bodies — everyone still standing.
         getAllCombatants: () => entities.filter(e => e.stats.hp > 0),
     };
     const env: StatusTickEnv = {
@@ -122,7 +122,7 @@ describe('the dex volatiles the whitelist now names', () => {
         // it — the switch is a whitelist precisely so this stays null.
         expect(mapDexStatus('imprison')).toBeNull();
         // Perish Song's dex entry carries no volatile at all, which is why
-        // it is whitelisted by NAME in move-support.ts.
+        // it is a MOVE_INFLICTED_STATUSES row in move-support.ts.
         expect(mapDexStatus('perishsong')).toBeNull();
     });
 });
@@ -187,101 +187,8 @@ describe('Ingrain', () => {
     });
 });
 
-describe('Perish Song', () => {
-    function singer() {
-        const user = makeEntity({
-            id: 'player',
-            speciesName: 'Lapras',
-            position: { x: 1, y: 1 },
-            isPlayer: true,
-            moves: ['Perish Song'],
-        });
-        const ally = makeEntity({
-            id: 'ally-1',
-            speciesName: 'Pikachu',
-            position: { x: 2, y: 1 },
-            isAlly: true,
-        });
-        // Far enough away that no RANGE would ever reach it: the song is a
-        // floor effect, and that is exactly what this proves.
-        const far = makeEntity({ id: 'enemy-1', speciesName: 'Machop', position: { x: 40, y: 40 } });
-        const near = makeEntity({ id: 'enemy-2', speciesName: 'Rattata', position: { x: 3, y: 1 } });
-        return { user, ally, far, near, ...makeContext([user, ally, far, near]) };
-    }
-
-    it('reaches every hostile on the floor, however far away', () => {
-        const { user, far, near, context } = singer();
-        cast(user, 'Perish Song', context);
-        expect(hasStatus(far, 'perishSong')).toBe(true);
-        expect(hasStatus(near, 'perishSong')).toBe(true);
-    });
-
-    it('spares the singer and its own side', () => {
-        const { user, ally, context } = singer();
-        cast(user, 'Perish Song', context);
-        expect(hasStatus(user, 'perishSong')).toBe(false);
-        expect(hasStatus(ally, 'perishSong')).toBe(false);
-    });
-
-    it('reaches the whole TEAM when a wild Pokémon sings it', () => {
-        const { user, ally, near, context } = singer();
-        cast(near, 'Perish Song', context);
-        expect(hasStatus(user, 'perishSong')).toBe(true);
-        expect(hasStatus(ally, 'perishSong')).toBe(true);
-        expect(hasStatus(near, 'perishSong')).toBe(false);
-    });
-
-    it('counts down out loud and then faints the hearer outright', () => {
-        const { near, statusEngine, env, messages } = singer();
-        statusEngine.apply(near, 'perishSong');
-        near.stats.hp = near.stats.maxHp;
-
-        // Every turn but the last is a countdown line and no damage at all.
-        expect(tickTimes(statusEngine, near, BALANCE.perishSongTurns - 1, env, messages)).toBe(0);
-        expect(messages).toContain(
-            `Rattata's Perish Song count fell to ${BALANCE.perishSongTurns - 1}!`,
-        );
-
-        // The last one is lethal whatever the HP bar says.
-        const hpBefore = near.stats.hp;
-        const dealt = tickTimes(statusEngine, near, 1, env, messages);
-        expect(dealt).toBeGreaterThanOrEqual(hpBefore);
-        expect(near.stats.hp).toBeLessThanOrEqual(0);
-        expect(messages).toContain("Rattata's Perish Song count fell to 0!");
-        expect(hasStatus(near, 'perishSong')).toBe(false);
-    });
-
-    it('credits the faint to the song in the defeat report', () => {
-        const { near, statusEngine } = singer();
-        const fatal: DamageSource[] = [];
-        const env: StatusTickEnv = {
-            getEntitiesById: () => undefined,
-            recordFatalDamage: (_t, hit) => void fatal.push(hit),
-        };
-        statusEngine.apply(near, 'perishSong');
-        tickTimes(statusEngine, near, BALANCE.perishSongTurns, env);
-        expect(fatal.map(f => f.source)).toContainEqual({ key: 'dungeon.status.name.perishSong' });
-    });
-
-    it('fails out loud with nothing hostile left to hear it', () => {
-        const user = makeEntity({
-            id: 'player',
-            speciesName: 'Lapras',
-            isPlayer: true,
-            moves: ['Perish Song'],
-        });
-        const { context, messages } = makeContext([user]);
-        cast(user, 'Perish Song', context);
-        expect(messages).toContain('...but it failed!');
-    });
-
-    it('ends with the floor, like every other status', () => {
-        const { near, statusEngine } = singer();
-        statusEngine.apply(near, 'perishSong');
-        statusEngine.clearAll(near);
-        expect(hasStatus(near, 'perishSong')).toBe(false);
-    });
-});
+// Perish Song's resolver rules (range, accuracy, guards, count) are
+// `perish-song.spec.ts`; its AI row stays below with the other G4c rows.
 
 describe('Torment', () => {
     function tormentedPair() {
