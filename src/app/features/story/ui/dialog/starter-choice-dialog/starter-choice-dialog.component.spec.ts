@@ -8,14 +8,16 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { QUIZ_STARTERS, QUIZ_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
+import { tableLeaning } from '../../../scenes/personality-quiz/starter-gender';
 import { StarterChoiceDialogComponent } from './starter-choice-dialog.component';
 import type { StarterChoiceData, StarterChoiceResult } from './starter-choice-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
  * The quiz's starter choice (owner 2026-12-02): both Pokémon of the nature
- * side by side, then "Start as …?" with Male / Female where the species has
- * both; "Neither, let me choose" opens all nineteen starters. Opened through the REAL `DialogService`
+ * side by side, each with the gender the nature gives it as an icon, then
+ * "Start as …?" with no gender choice; "Neither, let me choose" opens all
+ * nineteen starters, every tile with its icon too. Opened through the REAL `DialogService`
  * and a real `LibGamepadService`, as the partner pick's spec does, so the
  * keyboard, the pad and a pointer each reach it through the dialog layer.
  * Rendered against the real en.json.
@@ -63,8 +65,16 @@ describe('StarterChoiceDialogComponent', () => {
     const neither = () => pane().querySelector<HTMLButtonElement>('button.neither');
     const gridBack = () => pane().querySelector<HTMLButtonElement>('button.grid-back');
     const grid = () => pane().querySelector<HTMLElement>('.grid');
-    const genders = () => [...pane().querySelectorAll<HTMLButtonElement>('button.gender')];
-    const gender = (value: 'M' | 'F') => genders().find(button => button.dataset['gender'] === value)!;
+    /** What a card or tile shows: its glyph, and the word a screen reader hears. */
+    const mark = (el: Element | null | undefined) => ({
+        icon: el?.querySelector('.gender-icon')?.textContent?.trim() ?? null,
+        label: el?.querySelector('.sr-only')?.textContent?.trim() ?? null,
+        hidden: el?.querySelector('.gender-icon')?.getAttribute('aria-hidden') ?? null,
+    });
+    const MALE = { icon: '♂', label: 'Male', hidden: 'true' };
+    const FEMALE = { icon: '♀', label: 'Female', hidden: 'true' };
+    /** The grid's tile for `species`, wherever its page is: the one the cursor is on. */
+    const focusedGender = () => active()?.dataset['gender'];
 
     /** Every tile the grid offers, walked with Right alone from its first: rows AND pages. */
     function walkGrid(): Map<string, string> {
@@ -174,7 +184,7 @@ describe('StarterChoiceDialogComponent', () => {
 
         pressEnter();
         pressEnter();
-        expect(closed).toEqual({ species: 'Skitty', gender: expect.stringMatching(/^[MF]$/) });
+        expect(closed).toEqual({ species: 'Skitty', gender: 'F' });
     });
 
     it('chooses with the d-pad and A', () => {
@@ -247,11 +257,14 @@ describe('StarterChoiceDialogComponent', () => {
             neither()!.click();
             tick();
             walkTo(species);
+            const shown = focusedGender();
+            expect(shown, 'every tile shows a gender').toMatch(/^[MF]$/);
             pressEnter();
             expect(pane().textContent).toContain(`Start as ${species}?`);
             expect(active()).toBe(yes());
             pressEnter();
-            expect(closed).toEqual(expect.objectContaining({ species }));
+            // What the tile showed is what the dialog hands to the save.
+            expect(closed).toEqual({ species, gender: shown });
         });
 
         it('chooses from the grid with the d-pad and A, and Choose again keeps the cursor', () => {
@@ -277,90 +290,106 @@ describe('StarterChoiceDialogComponent', () => {
             walkTo('Vulpix');
             active()!.click();
             tick();
-            gender('F').click();
-            tick();
             yes()!.click();
             tick();
             expect(closed).toEqual({ species: 'Vulpix', gender: 'F' });
         });
     });
 
-    describe('the gender, on the confirm step', () => {
-        it('preselects the rolled gender, and honors a change to Female', () => {
-            // Chimchar is 87.5% male; a draw under that is a male roll.
-            vi.spyOn(Math, 'random').mockReturnValue(0.1);
+    describe('the gender comes from the nature, shown as an icon (owner 2026-12-02)', () => {
+        it('marks the pair\'s first male and its second female, and the confirm step offers no choice', () => {
             open();
-            cards()[0].click();
-            tick();
-            expect(genders().map(button => button.textContent?.trim())).toEqual([
-                lookup('personality_quiz.choice.male'),
-                lookup('personality_quiz.choice.female'),
-            ]);
-            expect(pane().querySelector('.genders')?.getAttribute('role')).toBe('group');
-            expect(gender('M').getAttribute('aria-pressed')).toBe('true');
-            expect(gender('F').getAttribute('aria-pressed')).toBe('false');
-            gender('F').click();
-            tick();
-            expect(gender('F').getAttribute('aria-pressed')).toBe('true');
-            yes()!.click();
-            tick();
-            expect(closed).toEqual({ species: 'Chimchar', gender: 'F' });
-        });
+            expect(cards().map(card => card.dataset['gender'])).toEqual(['M', 'F']);
+            expect(mark(cards()[0])).toEqual(MALE);
+            expect(mark(cards()[1])).toEqual(FEMALE);
+            // The word is the button's own text, so its accessible name says it.
+            expect(cards()[0].textContent).toContain('Male');
+            expect(cards()[1].textContent).toContain('Female');
 
-        it('preselects a female roll, and honors a change to Male, by keyboard', () => {
-            vi.spyOn(Math, 'random').mockReturnValue(0.99);
-            open();
-            cards()[1].focus();
-            pressEnter();
-            expect(gender('F').getAttribute('aria-pressed')).toBe('true');
-            gender('M').focus();
-            pressEnter();
-            expect(gender('M').getAttribute('aria-pressed')).toBe('true');
-            yes()!.focus();
-            pressEnter();
-            expect(closed).toEqual({ species: 'Skitty', gender: 'M' });
-        });
-
-        it('keeps a species\' roll through Choose again', () => {
-            open();
-            cards()[0].click();
-            tick();
-            const first = genders().find(button => button.getAttribute('aria-pressed') === 'true')?.dataset['gender'];
-            back()!.click();
-            tick();
-            cards()[0].click();
-            tick();
-            expect(genders().find(button => button.getAttribute('aria-pressed') === 'true')?.dataset['gender']).toBe(first);
-        });
-
-        it('is hidden for a species with one gender, or none', () => {
-            open(['Tauros', 'Magnemite']);
-            cards()[0].click();
-            tick();
-            expect(pane().textContent).toContain('Start as Tauros?');
-            expect(genders()).toHaveLength(0);
-            expect(pane().querySelector('.genders')).toBeNull();
-            back()!.click();
-            tick();
             cards()[1].click();
             tick();
-            expect(genders()).toHaveLength(0);
+            expect(pane().querySelector('button.gender, .genders')).toBeNull();
+            // The question says it again, inside the live region.
+            expect(mark(pane().querySelector('.question'))).toEqual(FEMALE);
+            expect(pane().querySelector('.question')?.closest('[aria-live]')).not.toBeNull();
             yes()!.click();
             tick();
-            expect(closed).toEqual({ species: 'Magnemite' });
+            expect(closed).toEqual({ species: 'Skitty', gender: 'F' });
         });
 
-        it('every starter can be either gender', () => {
+        it('shows the owner\'s example: Bold is a male Turtwig and a female Squirtle', () => {
+            open(QUIZ_STARTERS['Bold']);
+            expect(cards().map(card => [card.dataset['species'], card.dataset['gender']])).toEqual([
+                ['Turtwig', 'M'],
+                ['Squirtle', 'F'],
+            ]);
+            cards()[0].click();
+            tick();
+            yes()!.click();
+            tick();
+            expect(closed).toEqual({ species: 'Turtwig', gender: 'M' });
+        });
+
+        it('marks every tile in the grid: the pair keeps its columns, the rest their leaning or one roll', () => {
+            // A roll under 0.875 is male for the 87.5% starters, so ties show male here.
+            vi.spyOn(Math, 'random').mockReturnValue(0.1);
             open();
             neither()!.click();
             tick();
-            for (const species of QUIZ_STARTER_SPECIES) {
-                walkTo(species);
-                pressEnter();
-                expect(genders().map(button => button.dataset['gender']), species).toEqual(['M', 'F']);
-                back()!.click();
-                tick();
+            const shown = new Map<string, { gender?: string; mark: ReturnType<typeof mark> }>();
+            for (let i = 0; i < QUIZ_STARTER_SPECIES.length; i++) {
+                shown.set(active()!.dataset['species']!, { gender: focusedGender(), mark: mark(active()) });
+                if (i < QUIZ_STARTER_SPECIES.length - 1) press('ArrowRight');
             }
+            expect(shown.size).toBe(19);
+            for (const [species, { gender, mark: m }] of shown) {
+                expect(m, species).toEqual(gender === 'M' ? MALE : FEMALE);
+                const expected = species === PAIR[0] ? 'M' : species === PAIR[1] ? 'F' : (tableLeaning(species) ?? 'M');
+                expect(gender, species).toBe(expected);
+            }
+            // Skitty leans female and is the pair's female anyway; Chimchar is the pair's male.
+            expect(shown.get('Chimchar')?.gender).toBe('M');
+            expect(shown.get('Skitty')?.gender).toBe('F');
+            expect(shown.get('Eevee')?.gender).toBe('F');
+            expect(shown.get('Riolu')?.gender).toBe('M');
+        });
+
+        it('decides a tie once: Choose again and Back show the same gender, and Yes saves it', () => {
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+            open();
+            neither()!.click();
+            tick();
+            walkTo('Torchic');
+            expect(focusedGender()).toBe('F');
+            // Later rolls would say male; the tile never changes.
+            random.mockReturnValue(0.1);
+            pressEnter();
+            expect(mark(pane().querySelector('.question'))).toEqual(FEMALE);
+            back()!.click();
+            tick();
+            expect(focusedGender()).toBe('F');
+            gridBack()!.click();
+            tick();
+            neither()!.click();
+            tick();
+            walkTo('Torchic');
+            expect(focusedGender()).toBe('F');
+            pressEnter();
+            pressEnter();
+            expect(closed).toEqual({ species: 'Torchic', gender: 'F' });
+        });
+
+        it('shows a single-gender species\' only gender in either column, and none for a genderless one', () => {
+            open(['Chansey', 'Magnemite']);
+            expect(cards().map(card => card.dataset['gender'] ?? null)).toEqual(['F', null]);
+            expect(mark(cards()[0])).toEqual(FEMALE);
+            expect(mark(cards()[1])).toEqual({ icon: null, label: null, hidden: null });
+            cards()[1].click();
+            tick();
+            expect(pane().textContent).toContain('Start as Magnemite?');
+            yes()!.click();
+            tick();
+            expect(closed).toEqual({ species: 'Magnemite' });
         });
     });
 });

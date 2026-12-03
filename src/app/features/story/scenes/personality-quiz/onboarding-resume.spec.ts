@@ -70,8 +70,8 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
     /**
      * A fresh scene: what a page load (or a reload) builds. `choose` is the
      * pair index the player picks, or a species named outright (one taken
-     * from the full list after "Neither, let me choose"); `gender` is the
-     * confirm step's answer, omitted for a player who left it alone.
+     * from the full list after "Neither, let me choose"); `gender` is the one
+     * the dialog's card showed, omitted for a result that carries none.
      */
     const scene = (opts: {
         partnerPick?: 'answer' | 'reload';
@@ -329,12 +329,12 @@ describe('"Neither, let me choose": any of the nineteen, the nature kept (owner 
         await vi.waitFor(() => expect(first.opened).toContain(StarterChoiceDialogComponent));
         expect(await f.save.onboardingOwed()).toBe('starter');
 
-        const second = f.scene({ choose: { species: 'Riolu' }, gender: 'F' });
+        const second = f.scene({ choose: { species: 'Riolu' }, gender: 'M' });
         await second.init();
         expect(second.choiceData()?.pair).toEqual(QUIZ_STARTERS[NATURE]);
         const profile = await f.save.getProfile();
         const hero = (await f.save.getRoster()).find(r => r.id === profile.heroRosterId);
-        expect(hero).toEqual(expect.objectContaining({ species: 'Riolu', gender: 'F' }));
+        expect(hero).toEqual(expect.objectContaining({ species: 'Riolu', gender: 'M' }));
         expect(profile.quizNature).toBe(NATURE);
         expect(second.partnerData()?.excludeSpecies).toBe('Riolu');
         expect(second.stand.guildRegistry.register).toHaveBeenCalledWith(
@@ -352,28 +352,50 @@ describe('"Neither, let me choose": any of the nineteen, the nature kept (owner 
     });
 });
 
-describe('the confirm step\'s gender is the one registered (owner 2026-12-02)', () => {
-    it.each(['M', 'F'] as const)('%s, against the roll either way', async gender => {
-        // A roll that would give the other gender: Math.random under 0.875 is male for Torchic.
+describe('the gender the card showed is the one registered (owner 2026-12-02)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** One sitting won by `NATURE`, the dialog answering `choose` / `gender`; the hero it saved. */
+    async function sitting(opts: { choose: 0 | 1 | { species: string }; gender?: 'M' | 'F' }) {
+        TestBed.resetTestingModule();
+        const f = fixture();
+        const s = f.scene(opts);
+        await s.init();
+        s.stand['natureScores'] = { [NATURE]: 4 };
+        await s.stand['processQuizResults']();
+        const profile = await f.save.getProfile();
+        return { hero: (await f.save.getRoster()).find(r => r.id === profile.heroRosterId), s };
+    }
+
+    it.each([[0, 'M'], [1, 'F']] as const)('the pair\'s %s is %s, against the roll either way', async (column, gender) => {
+        // A roll that would give the other gender: Math.random under 0.875 is male for these starters.
         vi.spyOn(Math, 'random').mockReturnValue(gender === 'M' ? 0.99 : 0.01);
-        try {
-            const f = fixture();
-            const s = f.scene({ choose: 0, gender });
-            await s.init();
-            s.stand['natureScores'] = { [NATURE]: 4 };
-            await s.stand['processQuizResults']();
-            const profile = await f.save.getProfile();
-            const hero = (await f.save.getRoster()).find(r => r.id === profile.heroRosterId);
-            expect(hero?.species).toBe(STARTER);
-            expect(hero?.gender).toBe(gender);
-            expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
-                expect.objectContaining({ gender }), 'quiz', { nature: NATURE });
-        } finally {
-            vi.restoreAllMocks();
-        }
+        const { hero, s } = await sitting({ choose: column, gender });
+        expect(hero?.species).toBe(QUIZ_STARTERS[NATURE][column]);
+        expect(hero?.gender).toBe(gender);
+        expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
+            expect.objectContaining({ gender }), 'quiz', { nature: NATURE });
     });
 
-    it('a step left alone still rolls, and a gender the species cannot have is rolled instead', async () => {
+    it.each(['M', 'F'] as const)('a tie from the grid keeps the dialog\'s roll: %s', async gender => {
+        // Mudkip sits once in each column, so its tile showed a roll.
+        vi.spyOn(Math, 'random').mockReturnValue(gender === 'M' ? 0.99 : 0.01);
+        const { hero } = await sitting({ choose: { species: 'Mudkip' }, gender });
+        expect(hero).toEqual(expect.objectContaining({ species: 'Mudkip', gender }));
+    });
+
+    it('a result against the rule where the rule is fixed is put right, never saved', async () => {
+        expect((await sitting({ choose: 0, gender: 'F' })).hero?.gender).toBe('M');
+        expect((await sitting({ choose: 1, gender: 'M' })).hero?.gender).toBe('F');
+        // Riolu leans male (Sassy's first), Eevee female (Jolly's second).
+        expect((await sitting({ choose: { species: 'Riolu' }, gender: 'F' })).hero?.gender).toBe('M');
+        expect((await sitting({ choose: { species: 'Eevee' }, gender: 'M' })).hero?.gender).toBe('F');
+        // A species that is no starter is the pair's first, male.
+        expect((await sitting({ choose: { species: 'Mewtwo' }, gender: 'F' })).hero).toEqual(
+            expect.objectContaining({ species: STARTER, gender: 'M' }));
+    });
+
+    it('completeQuiz still rolls when given none, and never saves a gender the species cannot have', async () => {
         const f = fixture();
         const rolled = await f.save.completeQuiz(NATURE, STARTER);
         expect(['M', 'F']).toContain(rolled.gender);

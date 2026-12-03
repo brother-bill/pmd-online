@@ -964,9 +964,9 @@ export class SaveService {
      * roster id survives evolution, so the record does too. Retakes add
      * starters but never re-anchor the story.
      *
-     * `gender` is the one the player chose on the quiz's confirm step (owner
-     * 2026-12-02). Omitted, or one the species cannot have, it is rolled from
-     * the species' ratio as every other recruit's is.
+     * `gender` is the one the starter choice showed, which the nature decides
+     * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
+     * have, it is rolled from the species' ratio as every other recruit's is.
      */
     async completeQuiz(nature: string, starterSpecies: string, gender?: 'M' | 'F'): Promise<PmdRosterEntry> {
         await this.recordQuizVerdict(nature);

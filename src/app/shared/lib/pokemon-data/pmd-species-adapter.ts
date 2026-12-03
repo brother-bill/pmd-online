@@ -86,8 +86,8 @@ export function rollGender(
 /**
  * The genders a species can have, from the same @pkmn data `rollGender`
  * reads: both for a ratio species (male first), one for a fixed gender, none
- * for a genderless one or a name @pkmn does not know. The quiz's confirm step
- * offers Male / Female only where this has both (owner 2026-12-02).
+ * for a genderless one or a name @pkmn does not know. The quiz's starter
+ * gender (`starterGender`) never gives one this lacks.
  */
 export function speciesGenders(speciesName: string, genNum = 9): readonly ('M' | 'F')[] {
     const sp = gens.get(genNum).species.get(speciesName);
