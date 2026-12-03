@@ -122,7 +122,8 @@ describe('the Pit reads each segment dungeon\'s whole spawn table', () => {
                     expect(spawnLevelFor(cfg, options)).toBe(pitEnemyLevel(floor));
                     // What the entry's own level would have spawned it at.
                     const level = table.find(entry => entry.species === cfg.name)?.level;
-                    if (level !== undefined && spawnLevelFor({ ...cfg, level }, options) !== pitEnemyLevel(floor)) {
+                    const asTabled = { ...cfg, level };
+                    if (level !== undefined && spawnLevelFor(asTabled, options) !== pitEnemyLevel(floor)) {
                         overridden++;
                     }
                 }
