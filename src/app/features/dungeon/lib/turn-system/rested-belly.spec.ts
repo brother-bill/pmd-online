@@ -120,3 +120,22 @@ describe('A café meal at floor entry (doc 75 §4.3)', () => {
         expect(await floor.run()).toEqual({ belly: 100, maxBelly: 100 });
     });
 });
+
+describe('A rescued run at floor entry (player reports, 2026-12-03)', () => {
+    it('a run another team rescued resumes full at the plain max, from a starving snapshot', async () => {
+        const floor = enterFloor(0, engine => {
+            engine.setRestedBellyBonus(0);
+            engine.fillBellyOnFloorEntry();
+        });
+        expect(await floor.run()).toEqual({ belly: 100, maxBelly: 100 });
+    });
+
+    it('…and full at a raised max, Well rested and a café meal included', async () => {
+        const floor = enterFloor(0, engine => {
+            engine.setRestedBellyBonus(20);
+            engine.setCafeMeal({ bellyBonus: 10, buff: null });
+            engine.fillBellyOnFloorEntry();
+        });
+        expect(await floor.run()).toEqual({ belly: 130, maxBelly: 130 });
+    });
+});

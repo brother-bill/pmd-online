@@ -4279,7 +4279,9 @@ export class HubWorldScene extends DistrictScene {
                     void this.launchStoryRun(result.state.dungeonId, result.state);
                 } else {
                     const def = getDungeonById(result.state.dungeonId);
-                    if (def) void this.launchFrozenRun(def, result.state);
+                    // Rescued by another team: the team comes back rested
+                    // (`RunResume.rescued`). SOS runs are only ever these.
+                    if (def) void this.launchFrozenRun(def, result.state, answered?.rescueStatus === 'rescued');
                 }
                 return;
             }
@@ -4447,7 +4449,7 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
-    private async launchFrozenRun(def: DungeonDef, state: PmdRunState): Promise<void> {
+    private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
         this.run.startRun(def, state.runSeed);
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
@@ -4469,6 +4471,7 @@ export class HubWorldScene extends DistrictScene {
             trapUses: state.trapUses,
             restedBellyBonus: state.restedBellyBonus,
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
+            ...(rescued ? { rescued: true } : {}),
         });
         // The same negotiation as a fresh start: the cap is asked again of
         // whoever is here now, never read back from the parked run. The

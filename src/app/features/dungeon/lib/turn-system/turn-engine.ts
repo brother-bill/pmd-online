@@ -1320,6 +1320,10 @@ export class TurnEngine implements TurnEngineContext {
             this.fillBellyOnEntry = false;
             if (bellyBonus > 0) this.store.restoreBelly(this.store.maxBelly());
         }
+        if (this.fullBellyOnEntry) {
+            this.fullBellyOnEntry = false;
+            this.store.restoreBelly(this.store.maxBelly());
+        }
 
         // Mark initial explored tiles around player
         this.markTilesAroundPlayer();
@@ -5037,6 +5041,18 @@ export class TurnEngine implements TurnEngineContext {
         this.restedBellyBonus = bonus;
         this.fillBellyOnEntry = fillBelly;
     }
+
+    /**
+     * One-shot: start this floor with the belly full at its max, raise or
+     * not. A run another team rescued resumes fed (`applyResumedVitals`):
+     * the SOS snapshot may have been taken starving. The belly is per client
+     * and no wire carries it, so this touches nobody else's.
+     */
+    fillBellyOnFloorEntry(): void {
+        this.fullBellyOnEntry = true;
+    }
+
+    private fullBellyOnEntry = false;
 
     /**
      * The Zosma café meal on this floor (doc 75 §4.3), set on every floor's
