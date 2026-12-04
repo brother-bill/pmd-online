@@ -32,6 +32,7 @@ function harness(options: { selfHp: number; teammates: { peerId: string; hp: num
     });
     const peers = options.teammates.map(t => ({ ...t, location: 'dungeon' as const }));
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
+        scene: { isActive: () => true },
         session: {
             selfId: SELF,
             isActive: () => true,

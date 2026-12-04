@@ -374,7 +374,9 @@ describe('determinism', () => {
         // move began resolving its targets one at a time, and at 4caea36c
         // (dungeon moves 1/2), when Focus Energy began doing something, and
         // at d2420d4e (dungeon moves 2/2), when the foe and floor status
-        // moves joined the movesets: all combat changes, not token ones.
+        // moves joined the movesets, and at 4c24a7e6 (2026-12-03), when damage began
+        // reading stat stages off the EoS table (+10 is ×2.25, not ×4): all
+        // combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -383,7 +385,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('3a69e10e');
+        expect(h.toString(16).padStart(8, '0')).toBe('08fc1cc2');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

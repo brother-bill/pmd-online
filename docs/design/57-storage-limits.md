@@ -43,15 +43,16 @@ migration.
 house, extension, yard. `balance.config.spec.ts` holds it, like every
 `*ByTier` table, to `HOME_TIER_COUNT` rows.
 
-The Kangaskhan limit is the rank table's `storageCap` (64 at Normal up to
-512 at Master, `rank.config.ts`). Only its counting changes: a pile of
+The Kangaskhan limit is the rank table's `storageCap` (64 at Normal, 512
+at Master and 999 at Guildmaster, `rank.config.ts`). Only its counting changes: a pile of
 throwables stops costing one unit per stone.
 
 ## §3 The bag is unchanged
 
 The bag already stacks every stackable item 99 to a slot, in town and in a
 dungeon. In town that is `rowsFit` in `SaveService.canAddToBag`/`addToBag`.
-In a dungeon it is `addStacked` (`dungeon-turn.store.ts:519`). Its limit is
+In a dungeon it is `addStacked`, through `DungeonTurnStore.addToInventory`
+and `addInventoryStack`. Its limit is
 still the rank's `bagSlots`. This doc only adds the `capacity.bag` counter
 line, so the bag reads the same way as the two storage limits.
 
@@ -61,9 +62,9 @@ line, so the bag reads the same way as the two storage limits.
 rules:
 
 - `StoragePool = 'kangaskhan' | 'home'`, `STORAGE_POOLS`, `storagePoolFor(itemId)`.
-- `BASE_CATEGORIES`. The storage dialog keeps its own copy for now
-  (`storage-dialog.component.ts:73-77`), and a later ticket imports this one
-  instead, so the tab and the pool cannot disagree.
+- `BASE_CATEGORIES`. The storage dialog no longer keeps its own copy: its
+  views come from `matchesStorageKind` and `storagePoolsForKind` here, so the
+  tab and the pool cannot disagree.
 - `countsByStack(itemId)` (every home item, and the stackable throwables) and
   `storageCost(itemId, qty)`.
 - `poolUsage(rows, pool)`, where rows are `StorageRow` (`{itemId, qty, lockedQty?}`).
@@ -99,8 +100,8 @@ tier).
 - It runs at the top of every `ItemGrantService.drain()` (hub entry always
   drains, so that is the boot-time migration) and at the end of
   `importBlob`, after the restored home is in. It still runs when the
-  storage dialog opens and from the home editor
-  (`home-editor.store.ts:249,741`).
+  storage dialog opens and from the home editor (`home-editor.store.ts`:
+  when the editor opens, and in `unstickLockedCopy`).
 - A returning save whose furniture and materials were filling the
   Kangaskhan limit gets that room back the first time the balancer runs:
   those rows move to the home limit, and the locked Kangaskhan copies are

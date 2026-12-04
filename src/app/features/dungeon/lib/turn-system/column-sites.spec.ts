@@ -91,12 +91,10 @@ describe('A5 — the staircase plays a white departure column', () => {
         const onAdvance = () => void order.push('advance');
         EventBus.on(AppEvents.PLAY_BEAM, onBeam);
         EventBus.on(AppEvents.FLOOR_ADVANCED, onAdvance);
+        // The step onto the stairs only asks (#5511); the column plays when
+        // they are taken, which is `leaveByStairs` on the answer Proceed.
         const beams = await beamsDuring(() =>
-            handler.checkTile(
-                { isPlayer: true, speciesName: 'Piplup' } as never,
-                STAIRS,
-                { addMessage: store.addMessage } as unknown as TurnEngineContext,
-            ),
+            handler.leaveByStairs(STAIRS, { addMessage: store.addMessage } as unknown as TurnEngineContext),
         );
         EventBus.off(AppEvents.PLAY_BEAM, onBeam);
         EventBus.off(AppEvents.FLOOR_ADVANCED, onAdvance);

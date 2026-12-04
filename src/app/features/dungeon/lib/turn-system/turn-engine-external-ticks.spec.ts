@@ -98,12 +98,18 @@ describe('completed multiplayer rounds', () => {
         let waiting = false;
         engine.mpFloorDone = () => waiting;
         const internals = engine as unknown as {
-            tileHandler: { checkTile(): { type: string; haltTurnLoop: boolean } };
+            tileHandler: {
+                checkTile(): { type: string; stairs?: { kind: string; at: { x: number; y: number } } };
+                leaveByStairs(): void;
+            };
         };
         vi.spyOn(internals.tileHandler, 'checkTile').mockImplementation(() => {
-            waiting = true; // the synchronous FLOOR_ADVANCED listener parks us
             reached.resolve();
-            return { type: 'stairs', haltTurnLoop: true };
+            return { type: 'none', stairs: { kind: 'plain', at: { x: 2, y: 1 } } };
+        });
+        // No `onConfirmStairs` wired: the step leaves at once (#5511).
+        vi.spyOn(internals.tileHandler, 'leaveByStairs').mockImplementation(() => {
+            waiting = true; // the synchronous FLOOR_ADVANCED listener parks us
         });
         const run = engine.run();
         await reached.promise;

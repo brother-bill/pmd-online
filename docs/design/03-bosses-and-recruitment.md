@@ -9,6 +9,12 @@ of Act 1 guardians with their own first scenes. Which guardians a player meets
 in the main story is now [doc 68](68-four-act-spine.md)'s question (four-act
 spine, draft), not the dex order.
 
+Corrected on 2026-12-03 (odds audit, #5448): the roster is capped, the
+leader's faint ends the run, the XP engine's path, relearning and evolution
+have shipped, and the done-list's Bidoof count.
+`features/dungeon/lib/progression/odds-claims.spec.ts` holds every number
+in §2, §3 and §5 to the code.
+
 ## §1 Boss floors
 
 After the last regular floor's stairs (the count is authored per dungeon,
@@ -99,6 +105,13 @@ bossRecruitChance = 20%                        // base, per user spec
 
   No level bonus and no Fast Friend on the boss roll, so the best today is
   20 + 5 + 10 = **35%**; the 40% cap leaves room for a future item.
+  The roll is `bossRecruitRoll`, a hash of the shared run seed, so the
+  whole party draws the same number.
+
+- A swarm boss (`boss.count` above 1, Tiny Woods' Bidoof ×2) never rolls,
+  and nor does a guardian the party passes without a fight.
+- A boss that rolled shiny (§1, `BALANCE.shinyBossChance`) joins in its
+  usual colors: the coat lasts that fight.
 
 - One boss of each species can ever be recruited (they're unique). A
   recruited boss joins at `bossLevel`, usable like any roster member.
@@ -114,7 +127,7 @@ Faithful-ish to the originals, simplified to visible math:
 - Chance:
 
 ```
-recruitChance = speciesBase                     // EoS table (gen 1-4); BST/evolution band otherwise
+recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus); BST/evolution band otherwise
                                                 //   (≈8.2% basic, negative for evolved forms)
               + leaderLevelBand                 // Lv 30 +5%, 40 +7.5%, 50 +12.5%, 99 +24.5%
               + rankRecruitBonus                // doc 04, 0..+5%
@@ -138,29 +151,40 @@ recruitChance = speciesBase                     // EoS table (gen 1-4); BST/evol
   ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
 - Recruited allies use the existing enemy AI (`enemy-ai.ts`) retargeted to
   hostile entities, and take their turns in the turn engine's Ally phase
-  (`turn-engine.ts:1650`). (Corrected 2026-10-12: there is no `AllyEntity`
-  type. An ally is an `EnemyEntity` with `isAlly = true`
-  — `DungeonScene.spawnAllyEntity`, `dungeon.scene.ts:6830`/`:6883-6893`; the
-  flag is `DungeonEntity.isAlly`, `entity-types.ts:441`.)
+  (`setPhase('ally')` in `turn-engine.ts`). (Corrected 2026-10-12: there is
+  no `AllyEntity` type. An ally is an `EnemyEntity` with `isAlly = true`,
+  built by `DungeonScene.spawnAllyEntity`; the flag is `DungeonEntity.isAlly`
+  in `entity-types.ts`.)
 
 ## §4 Party model
 
-- **Roster** (unbounded list of recruited Pokémon) lives in RxDB (doc 09).
+- **Roster** (the list of recruited Pokémon) lives in RxDB (doc 09). It is
+  capped at `BALANCE.rosterCap` (1,000, the Guild Register's own cap, doc 28
+  §4): every acquisition asks `SaveService.canAddToRoster` first and refuses
+  with a keyed line naming Set free. The pond also refuses a catch once
+  storage holds `BALANCE.rosterStorageCap` (500).
 - **Active party: leader + 1 partner = 2 max in dungeon** (revised
   2026-07-11 from leader + 2: multiplayer stacks each player's party into
   one run, and three-mon teams trivialized bosses even solo). Party is
   edited **only in the hub** (doc 08). Legacy saves with a member in the
   old slot 2 are demoted to storage on the next party read.
-- **Faint cascade:** if the leader faints and a party member remains, control
-  passes to the next member (it "appears"/becomes leader). When the last
-  member faints → **team collapse**: run ends, PMD penalty (lose money +
-  half items… tunable in `balance.config.ts`), and — when logged in — a
-  **rescue job** is posted so another player can rescue the collapsed team
-  (doc 05 §4). Reviver Seed check happens before any faint (doc 06).
+- **The leader's faint ends the run** (revised 2026-07-28, the classic PMD
+  rule; `TurnEngine.handlePlayerDown`). A partner fainting is a setback; the
+  leader fainting is **team collapse**: run ends, PMD penalty (lose money +
+  half items… tunable in `balance.config.ts`), and the player may post an
+  SOS, a **rescue job** on the board when signed in or a shareable code
+  otherwise, so another player can rescue the collapsed team (doc 05 §4). In
+  a party with teammates still standing the leader goes down as a spectator
+  instead, and a teammate can revive them. Reviver Seed check happens before
+  any faint (doc 06). Until 2026-07-28 control passed to the next member,
+  which is not the PMD rule and reset the floor.
 
 ## §5 XP, leveling, moves
 
-- XP on kill, shared: killer 100%, other party members 50% (PMD-style).
+- XP on kill, shared: killer 100%, other party members 50%, at least 1
+  (PMD-style, `shareXp`). Exp. Elite multiplies a member's share by 1.1,
+  and a bright café meal is the player's own: the larger of it and Exp.
+  Elite, never both (Exp. Go-Getter is an AI targeting skill, no XP).
   In multiplayer the *fight* is shared too: every human who was in combat
   range of that enemy is paid on their own client, killer's share each
   (doc 10 §2.2) — this rule then splits it inside their own party.
@@ -180,20 +204,21 @@ recruitChance = speciesBase                     // EoS table (gen 1-4); BST/evol
 - Growth: one medium-fast (level³) curve for every species — per-species
   mainline curves need data the dex doesn't ship; revisit if it ever does.
 - **Level-up move learning:** prompt when a learnset move unlocks (keep 4,
-  replace flow via dialog service). Out-of-dungeon relearning is a hub
-  feature (later).
-- **Evolution:** deferred design (hub facility, M4+); levels/stats must not
-  assume it exists.
-- New module: `features/dungeon/lib/progression/` — `xp-engine.ts`,
-  `level-up.ts`, `move-learn.ts`; pure functions, unit-tested (doc 11).
+  replace flow via dialog service). Out-of-dungeon relearning shipped:
+  Electivire on the Guild Grounds.
+- **Evolution:** shipped at the Luminous Spring in town, never in a dungeon
+  ([doc 12](12-evolution.md)).
+- Modules: `shared/lib/xp-engine/xp-engine.ts` (it moved out of
+  `features/dungeon/lib/progression/`, where `level-up.ts` and
+  `move-learn.ts` still are); pure functions, unit-tested (doc 11).
 
 ## Definition of done (M2/M3 parts)
 
 _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
 
 - [x] Boss floor scene path: arena build, dialogue, fight, victory/defeat flow
-- [x] Bidoof ×4 opener; `bossScript` hook for gimmick bosses
+- [x] Bidoof ×2 opener (the done-list said ×4 until 2026-12-03); `bossScript` hook for gimmick bosses
 - [x] Boss revisit recruitment with rank/item modifiers; uniqueness enforced
 - [x] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
-- [x] Party of 2 with faint cascade and collapse flow
+- [x] Party of 2 with the collapse flow (the faint cascade was replaced by the leader-faint rule, §4)
 - [x] XP/level/move-learn engines with unit tests

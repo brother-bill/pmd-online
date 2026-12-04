@@ -29,7 +29,7 @@ export interface DungeonShopEntry {
     count: number;
     /** What Kecleon charges for the whole tile stack (depth-scaled). */
     buyPrice: number;
-    /** What he pays for one unit of the same item (depth-scaled). */
+    /** What he pays for one unit of the same item (`dungeonSellPrice` of its sell price). */
     sellPrice: number;
 }
 
@@ -84,7 +84,12 @@ export function dungeonBuyPrice(basePrice: number, dungeonLevel: number): number
     return Math.max(1, Math.round(scaled));
 }
 
-/** What he pays for YOUR item — a share of what he would charge for it. */
+/**
+ * What he pays for YOUR item: `dungeonShopSellShare` of the depth-scaled
+ * price passed in. Every caller passes the item's SELL price, so a stall pays
+ * that share of the sell price marked up by depth, not a share of his own
+ * asking price (an Oran Berry at DL 30: asks 95, pays 10).
+ */
 export function dungeonSellPrice(basePrice: number, dungeonLevel: number): number {
     return Math.max(1, Math.round(dungeonBuyPrice(basePrice, dungeonLevel) * BALANCE.dungeonShopSellShare));
 }

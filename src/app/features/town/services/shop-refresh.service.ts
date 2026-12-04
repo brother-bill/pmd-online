@@ -8,9 +8,10 @@ interface ShopRefreshRecord {
 }
 
 /**
- * Manages shop refresh state and cost calculation. Refreshes reset daily per
- * UTC date; each refresh costs more than the last via exponential scaling,
- * and `BALANCE.shopRefresh.maxRefreshesPerDay` caps them (doc 08 §3.1).
+ * Manages shop refresh state and cost calculation. Refreshes reset every
+ * game day (the caller's day key, below); each refresh costs more than the
+ * last via exponential scaling, and `BALANCE.shopRefresh.maxRefreshesPerDay`
+ * caps them (doc 08 §3.1).
  *
  * The day is the CALLER's: the dialog passes `DailyCycleService`'s day key,
  * which is api-time's clock when it answers, so the counter, the roll and
@@ -20,9 +21,12 @@ interface ShopRefreshRecord {
  * State is stored in `pmdTownRecords.shopRefreshes` as an opaque field so the
  * server never reads it and shape changes cost nothing to ship.
  *
- * Only the three Kecleon counters refresh. Sudowoodo's Wares are api-time's
- * day stock (`WaresStockService`, #4598): one list for every player, which a
- * device cannot re-roll, so every method here refuses `'wares'`.
+ * Only the green and purple counters refresh. Sudowoodo's Wares are
+ * api-time's day stock (`WaresStockService`, #4598): one list for every
+ * player, which a device cannot re-roll, so every method here refuses
+ * `'wares'`. The Mega counter always carries every stone, so a refresh there
+ * would re-roll nothing; this service does not refuse it, and the dialog
+ * draws no Refresh button for it.
  */
 @Injectable({ providedIn: 'root' })
 export class ShopRefreshService {
@@ -39,7 +43,7 @@ export class ShopRefreshService {
         return Math.round(base * Math.pow(multiplier, refreshCountSoFar));
     }
 
-    /** Whether this counter has a Refresh at all: never the Wares. */
+    /** Whether this counter has a Refresh at all: never the Wares (the dialog also leaves the Megas out). */
     refreshable(kind: ShopKind): boolean {
         return kind !== 'wares';
     }

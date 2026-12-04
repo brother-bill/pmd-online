@@ -496,8 +496,15 @@ export class DungeonGroundMenuComponent {
         return String(this.trans.instant(key, params));
     }
 
-    /** Rest needs a real run to park — free-roam debug has nothing to save. */
-    protected readonly canRest = computed(() => this.runService.isActive());
+    /**
+     * Rest needs a real run to park — free-roam debug has nothing to save.
+     * On a tutorial floor Skip tutorial is the way out instead (owner,
+     * 2026-12-03: two exits side by side read as a choice nobody needs), so
+     * Rest goes while the skip is on offer: the same `TutorialSkipState` the
+     * Skip row and the HUD toolbar's button read (R70), `visible` so it does
+     * not flicker back while a requested skip is working.
+     */
+    protected readonly canRest = computed(() => this.runService.isActive() && !this.tutorialSkip.visible());
     /** Leader can mega-evolve now (holds a stone / knows Dragon Ascent, not yet mega). */
     protected readonly canMega = computed(() => {
         const p = this.store.playerEntity();

@@ -180,6 +180,12 @@ require a host-authoritative-vs-puppet determinism test.
 
 ## Multi-hit combat (2026-09-17)
 
+> **2026-12-03:** the retained differences below (dex hit counts, the
+> 35/35/15/15 distribution, one accuracy check, `@smogon` power) are now
+> governed by [doc 83](83-move-balance.md). Its §3.1 is the multi-hit
+> path, §4.4 the hit cap for moves EoS never had, and §6(a) and §6(f) the
+> owner's questions on power scale and long hit counts.
+
 Reference checked before implementation:
 
 - `docs/faq/movelist.txt`, **Fury Attack**: 2–5 attacks in one turn;

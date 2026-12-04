@@ -163,6 +163,20 @@ describe('the explanation', () => {
         }
     });
 
+    it('shows a stat stage on the EoS table the status panel shows: +10 is ×2.25, not the main series\' ×4', () => {
+        const neutral = calculateMatchup(defaultInputs());
+        const boosted = calculateMatchup(variant(c => { c.attacker.stage = 10; }));
+        const line = damageSteps(boosted).find(step => step.key === 'story.wiki.calculator.step.mod.attack-stage');
+        expect(line?.params['factor']).toBe(2.25);
+        expect(boosted.trace.attack).toBe(neutral.trace.attack);
+        expect(boosted.trace.beforeSpread! / neutral.trace.beforeSpread!).toBeCloseTo(2.25, 12);
+        expect(boosted.rolls[15].roll).toBe(Math.floor(neutral.trace.beforeSpread! * 2.25 * 1.125));
+
+        const guarded = calculateMatchup(variant(c => { c.defender.stage = 10; }));
+        const guard = damageSteps(guarded).find(step => step.key === 'story.wiki.calculator.step.mod.defense-stage');
+        expect(guard?.params['factor']).toBeCloseTo(1 / 2.25, 12);
+    });
+
     it('says why a hit does nothing', () => {
         const result = calculateMatchup(variant(c => {
             c.defender = { species: 'Lanturn', level: 5, ability: 'Volt Absorb', item: '', stage: 0 };
@@ -180,6 +194,7 @@ describe('its words', () => {
         variant(c => { c.side = 'foe'; c.foe = 'boss'; c.burned = true; c.screen = true; c.move = 'Quick Attack'; }),
         variant(c => { c.side = 'foe'; c.foe = 'raid'; c.weather = 'fog'; c.critical = true; c.attacker.item = 'special_band'; c.defender.item = 'zinc_band'; }),
         variant(c => { c.side = 'foe'; c.move = 'Thunder'; }),
+        variant(c => { c.attacker.stage = 10; c.defender.stage = -4; }),
         variant(c => { c.move = 'Seismic Toss'; }),
         variant(c => { c.move = 'Double Kick'; }),
         variant(c => { c.attacker.species = 'Rattata'; c.attacker.ability = 'Run Away'; c.move = 'Tackle'; c.defender.species = 'Gastly'; }),

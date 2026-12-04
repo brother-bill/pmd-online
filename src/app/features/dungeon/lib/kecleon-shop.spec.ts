@@ -522,7 +522,11 @@ describe('kecleon shop — thievery', () => {
         expect(store.shopDebt()).toBe(180);
         state.setStairsAt(3, 2, 'down');
 
-        handler.checkTile(player, { x: 3, y: 2 }, context);
+        // Stepping onto them only ASKS (#5511): no theft until the answer
+        // is Proceed, which is the engine's `leaveByStairs`.
+        expect(handler.checkTile(player, { x: 3, y: 2 }, context).stairs?.kind).toBe('plain');
+        expect(store.shopHostile()).toBe(false);
+        handler.leaveByStairs({ x: 3, y: 2 }, context);
 
         expect(store.shopHostile()).toBe(true);
         expect(store.shopTheftValue()).toBe(180);
@@ -680,11 +684,13 @@ describe('kecleon shop — laying a held ware back down', () => {
             position.y = y;
             return handler.checkTile(player, { x, y }, context);
         };
-        return { state, store, sell, step, settled, offers };
+        // The engine's yes to the stairs prompt (#5511): leave by them.
+        const leave = (x: number, y: number) => handler.leaveByStairs({ x, y }, context);
+        return { state, store, sell, step, leave, settled, offers };
     }
 
     it('reproduction: pick up, sell back, walk off and take the stairs — no bill, no thief', async () => {
-        const { state, store, sell, step, settled, offers } = sellHarness();
+        const { state, store, sell, step, leave, settled, offers } = sellHarness();
         step(2, 2);
         expect(store.unpaidItems()).toHaveLength(1);
 
@@ -704,7 +710,8 @@ describe('kecleon shop — laying a held ware back down', () => {
 
         expect(step(0, 0).type).not.toBe('shop-checkout');
         state.setStairsAt(5, 5);
-        expect(step(5, 5).type).toBe('stairs');
+        expect(step(5, 5).stairs).toEqual({ kind: 'plain', at: { x: 5, y: 5 } });
+        leave(5, 5);
         expect(store.shopHostile()).toBe(false);
         expect(store.shopTheftValue()).toBe(0);
     });
