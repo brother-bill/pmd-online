@@ -357,7 +357,12 @@ describe('R13: every overridden move plays the effect its row names', () => {
         // A misspelled name resolves to the Tackle fallback, whose id is not
         // an override row, so it shows up here rather than passing quietly.
         const covered = names.map(name => getPMDMove(name).id).sort();
-        expect(covered).toEqual(Object.keys(PMD_MOVE_OVERRIDES).sort());
+        // A row that only sets a secondary's chance (`pmdEffectChance`)
+        // names no look, so it has no line here.
+        const looks = Object.entries(PMD_MOVE_OVERRIDES)
+            .filter(([, row]) => Object.keys(row).some(key => key !== 'pmdEffectChance'))
+            .map(([id]) => id);
+        expect(covered).toEqual(looks.sort());
     });
 
     it.each(EFFECTS.map(row => [row[0], row] as const))('%s', (_name, row) => {
