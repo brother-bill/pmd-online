@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
+import { TurnEngine } from '../lib/turn-system/turn-engine';
+import { EntityGrid } from '../lib/turn-system/entity-grid';
+import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 
 /**
  * Co-op revive, scene half (doc 10 §5, owner report 2026-09-21).
@@ -310,5 +313,130 @@ describe('co-op revive — spending and refunding the seed', () => {
 
         expect(store.inventory()).toEqual([{ itemKey: 'apple', count: 1 }]);
         expect(store.messages().map(m => m.key)).toEqual(['story.party.log.revive-unanswered-full']);
+    });
+});
+
+/**
+ * The fallen side's Belly (#5509, Explorers of Sky parity: a Reviver Seed
+ * revive sets `belly = max_belly`, pret/pmd-sky `src/overlay_29_02308FBC.c`).
+ * A teammate's seed is a seed revive, so it fills the Belly: a player who
+ * starved is not starved again on their next turn. Waking on a new floor
+ * spends no seed and leaves the Belly as it was. The HP amounts (half, and
+ * 1) are unchanged.
+ *
+ * A real `TurnEngine` over the real store, under a scene stand-in that has
+ * only what the two revive paths read.
+ */
+describe('co-op revive — the Belly on the fallen side', () => {
+    const SELF = 'aaa-self';
+    const FRIEND = 'bbb-friend';
+
+    let store: InstanceType<typeof DungeonTurnStore>;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon();
+    });
+
+    function makeScene() {
+        const stats = createEntityStats('Pikachu', 10);
+        stats.hp = 0;
+        const playerAdapter = {
+            id: 'player',
+            speciesName: 'Pikachu',
+            pokemonId: '0025',
+            position: { x: 1, y: 1 },
+            direction: 'down' as const,
+            stats,
+            moves: ['Tackle'],
+            isPlayer: true,
+            isAlly: false,
+            statuses: [],
+            lockInput: () => undefined,
+            warpTo(pos: { x: number; y: number }) {
+                this.position = { ...pos };
+            },
+        };
+        const turnEngine = new TurnEngine(
+            store as never,
+            new EntityGrid(),
+            { getTileAt: () => ({ type: 2, roomIndex: 0 }) } as never,
+            playerAdapter as never,
+            {} as never,
+        );
+        const rejoinFloorAfterRevive = vi.fn();
+        const scene = Object.assign(Object.create(DungeonScene.prototype), {
+            dungeonTurnStore: store,
+            turnEngine,
+            playerAdapter,
+            rejoinFloorAfterRevive,
+            session: {
+                selfId: SELF,
+                isActive: () => true,
+                peers: () => [{ peerId: FRIEND, name: 'Vulpix' }],
+            },
+        }) as DungeonScene;
+        return { scene, playerAdapter, turnEngine, rejoinFloorAfterRevive };
+    }
+
+    const call = (scene: DungeonScene, method: string, ...args: unknown[]) =>
+        (DungeonScene.prototype as unknown as Record<string, (...a: unknown[]) => unknown>)[
+            method
+        ].apply(scene, args);
+
+    it('a teammate’s seed stands a starved player up at half HP and a full Belly', () => {
+        const { scene, playerAdapter, rejoinFloorAfterRevive } = makeScene();
+        store.depleteBelly(store.maxBelly());
+
+        call(scene, 'handleCoopRevive', FRIEND);
+
+        expect(playerAdapter.stats.hp).toBe(Math.floor(playerAdapter.stats.maxHp / 2));
+        expect(store.belly()).toBe(store.maxBelly());
+        expect(store.messages().map(m => m.key)).toEqual(['dungeon.log.party.revived-by']);
+        expect(rejoinFloorAfterRevive).toHaveBeenCalledOnce();
+    });
+
+    it('…and fills to a raised max, not a fixed 100', () => {
+        const { scene } = makeScene();
+        store.setMaxBelly(125);
+        store.depleteBelly(store.belly() - 3);
+
+        call(scene, 'handleCoopRevive', FRIEND);
+
+        expect(store.belly()).toBe(125);
+    });
+
+    it('waking on a new floor (no seed) is 1 HP and leaves the Belly as it was', () => {
+        const { scene, playerAdapter } = makeScene();
+        store.depleteBelly(store.belly() - 4);
+
+        call(scene, 'wakeDownedOnNewFloor');
+
+        expect(playerAdapter.stats.hp).toBe(1);
+        expect(store.belly()).toBe(4);
+        expect(store.messages().map(m => m.key)).toEqual(['dungeon.log.party.woke-on-new-floor']);
+    });
+
+    it('a new floor wakes nobody who is standing, and touches nothing in a solo run', () => {
+        const standing = makeScene();
+        standing.playerAdapter.stats.hp = 9;
+        call(standing.scene, 'wakeDownedOnNewFloor');
+        expect(standing.playerAdapter.stats.hp).toBe(9);
+
+        const solo = makeScene();
+        (solo.scene as unknown as { session: { isActive: () => boolean } }).session.isActive = () => false;
+        call(solo.scene, 'wakeDownedOnNewFloor');
+        expect(solo.playerAdapter.stats.hp).toBe(0);
+        expect(store.messages()).toEqual([]);
+    });
+
+    it('the engine refills only when asked: `reviveDownedPlayer` defaults to no refill', () => {
+        const { turnEngine } = makeScene();
+        store.depleteBelly(store.belly());
+        turnEngine.reviveDownedPlayer(5);
+        expect(store.belly()).toBe(0);
+        turnEngine.reviveDownedPlayer(5, { refillBelly: true });
+        expect(store.belly()).toBe(store.maxBelly());
     });
 });
