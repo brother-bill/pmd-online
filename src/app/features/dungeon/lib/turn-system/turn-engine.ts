@@ -1,5 +1,5 @@
 import {
-    cafeMealBellyInterval,
+    cafeMealBellyDrainScale,
     cafeMealXpMultiplier,
     type CafeMealEffect,
 } from '../../../../shared/lib/cafe-meal/cafe-meal';
@@ -117,7 +117,7 @@ import {
     PP_SAVER_CHANCE,
     iqExtraStrikeChance,
     tickPracticeSwinger,
-    iqBellyDepleteInterval,
+    iqBellyDrainScale,
     iqFastFriendBonus,
     iqMultitalentBonus,
     iqMapSurveyor,
@@ -380,7 +380,12 @@ export class TurnEngine implements TurnEngineContext {
     private readonly heldStages = new Set<DungeonEntity>();
 
     private lastBellyWarning: number | null = null;
-    private bellyTurnCounter = 0;
+    /**
+     * Thousandths of a belly point drained but not yet taken from the store,
+     * whose belly is a whole number (the run quicksave, presence, the rescue
+     * snapshot). Always under 1000 after a personal tick.
+     */
+    private bellyDrainThousandths = 0;
 
     /** Animation-stall tally — see TurnPacingReport / awaitAnimation. */
     private animationAwaits = 0;
@@ -2377,17 +2382,23 @@ export class TurnEngine implements TurnEngineContext {
      * (handlePlayerDown collapsed the team), matching the old early-returns.
      */
     private async processPersonalWorldPhase(): Promise<boolean> {
-        // Belly depletion — once every 3 turns (4 with the leader's Energy
-        // Saver, or a hearty café meal: the larger, never both, doc 75 §4.3).
-        // Dojo bouts have no belly clock: a hunger timer in a bagless room
-        // is a loss condition with no counterplay, not a resource.
-        this.bellyTurnCounter += this.bellyDisabled ? 0 : 1;
-        if (
-            this.bellyTurnCounter >=
-            cafeMealBellyInterval(iqBellyDepleteInterval(this.playerAdapter), this.cafeMeal?.buff ?? null)
-        ) {
-            this.bellyTurnCounter = 0;
-            this.store.depleteBelly(1);
+        // Belly drain: Explorers of Sky's 0.1 a turn
+        // (`BALANCE.bellyDrainPerTurnThousandths`), scaled by the leader's
+        // Energy Saver or a hearty café meal: the larger slow-down, never
+        // both, doc 75 §4.3. Carried in thousandths so the store's belly
+        // stays whole. Dojo bouts have no belly clock: a hunger timer in a
+        // bagless room is a loss condition with no counterplay, not a resource.
+        if (!this.bellyDisabled) {
+            const scale = cafeMealBellyDrainScale(
+                iqBellyDrainScale(this.playerAdapter),
+                this.cafeMeal?.buff ?? null,
+            );
+            this.bellyDrainThousandths += Math.round(BALANCE.bellyDrainPerTurnThousandths * scale);
+            const points = Math.floor(this.bellyDrainThousandths / 1000);
+            if (points > 0) {
+                this.bellyDrainThousandths -= points * 1000;
+                this.store.depleteBelly(points);
+            }
         }
 
         const belly = this.store.belly();

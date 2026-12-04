@@ -190,8 +190,12 @@ loop, a 10 ms step timer and the tab's visibility.
 
 - **Belly exists only inside a run.** It starts full. Max belly is
   `Math.round(100 × iqBellyCapMultiplier) + restedBellyBonus`
-  (`turn-engine.ts:1269`). It drops 1 every 3 turns, or 4 with Energy Saver
-  (`iqBellyDepleteInterval`, `turn-engine.ts:2256`). Food items are
+  (`turn-engine.ts:1269`). It drops 0.1 a turn, Explorers of Sky's rate
+  (`BALANCE.bellyDrainPerTurnThousandths`, carried in thousandths so the
+  store's belly stays whole; pmdsky-debug's `BELLY_LOST_PER_TURN`), and
+  Energy Saver scales that by 3/4 (`iqBellyDrainScale`,
+  `BALANCE.energySaverBellyDrainScale`). It was 1 every 3 turns, or 4 with
+  Energy Saver, until #5509. Food items are
   `heal-belly` effects in `item-registry.ts` (Apple 50, Big Apple 100, Dream
   Juice 50, Grimy Food 30). `balance.config.ts` has no belly or food section
   beyond the shop's belly price and Well rested.
@@ -692,8 +696,11 @@ in-dungeon refill would mean carrying food the player already has.
     wire for the host to apply it.
   - The two buffs (`BALANCE.cafeMeal.buffs`), each capped by taking the
     larger of the buff and its IQ skill, never their product:
-    - **`hearty`**: belly drops every 4 turns instead of 3, Energy Saver's
-      number (`turn-engine.ts:2256`). With Energy Saver it is 4, not 5.
+    - **`hearty`**: the belly drain is scaled by 3/4, Energy Saver's scale
+      (`cafeMealBellyDrainScale`). With Energy Saver it is still 3/4, not
+      their product: the larger slow-down, never both. (Until #5509 both
+      were the interval 4 against a plain 3; a scale can never drain faster
+      than having neither, an interval can once the base is slower.)
     - **`bright`**: own EXP ×1.05, at the player's own award
       (`turn-engine.ts:7080`, `member.isPlayer` only, since teammates award
       their own). With Exp. Elite it is ×1.1.
@@ -725,7 +732,7 @@ cafeMeal: {
     validGameDays: 2,
     maxBellyBonus: { byTier: [10, 10, 15, 15], max: 15 },
     buffs: {
-        hearty: { bellyDepleteInterval: 4 },
+        hearty: { bellyDrainScale: 0.75 },
         bright: { xpMult: 1.05 },
     },
 },
@@ -817,7 +824,7 @@ the ticket and proven in CI.
 | `src/app/features/dungeon/services/dungeon-run.service.ts` | Arm and take the meal beside Well rested (`takeRestedBellyBonus`, `:730`); `RunResume.cafeMeal?: { dish, floorsLeft }` |
 | **new** `src/app/features/dungeon/services/cafe-meal.spec.ts` | Beside `well-rested.spec.ts`: expedition only, spent once, resume keeps floors left, ends on any run end |
 | `src/app/features/dungeon/scenes/dungeon.scene.ts` | Hand the meal to the engine at floor build (beside `:3056`), count floors down, write it into the quicksave and resume (`:9585`, `:9697`, `:9772`), the log line |
-| `src/app/features/dungeon/lib/turn-system/turn-engine.ts` (+ spec) | `setCafeMeal`: max belly (`:1269`), belly interval as `max(iq, meal)` (`:2256`), the player's EXP as `max(iq, meal)` (`:7080`); no meal leaves every number as today |
+| `src/app/features/dungeon/lib/turn-system/turn-engine.ts` (+ spec) | `setCafeMeal`: max belly (`:1269`), belly drain scale as `min(iq, meal)` (`processPersonalWorldPhase`), the player's EXP as `max(iq, meal)` (`:7080`); no meal leaves every number as today |
 | `src/app/features/dungeon/ui/hud/` | The buff chip with floors left |
 | `public/i18n/{en,es,ja}.json`, `i18n/translation-state.json` | `dungeon.log.cafeMeal.*`, the buff names, the chip |
 | `src/app/features/dungeon/lib/turn-system/log-i18n.spec.ts` | Covers the new log keys (it greps `turn-system/`) |

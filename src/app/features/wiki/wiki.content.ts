@@ -1323,7 +1323,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Sight and the clock', bullets: [
                 'Enemies see the same way you do. Lingering costs you.',
-                'The Belly drops as you take turns. At zero you lose HP every turn instead. Eat to refill it.',
+                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. A leader with Energy Saver or a hearty café meal slows it (the two do not add up). At zero you lose HP every turn instead. Eat to refill it.`,
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',

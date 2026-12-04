@@ -5,7 +5,7 @@ import { RECIPES } from '../app/shared/config/cafe/recipes.config';
 import { CAFE_MEALS } from '../app/shared/config/cafe/cafe-meals.config';
 import {
     cafeMealBellyBonus,
-    cafeMealBellyInterval,
+    cafeMealBellyDrainScale,
     cafeMealEffect,
     cafeMealFloorsLeft,
     cafeMealHolds,
@@ -34,9 +34,9 @@ import {
  */
 
 const MEAL = BALANCE.cafeMeal;
-/** Energy Saver's belly interval and Exp. Elite's multiplier (`iq-skills.ts`), and the plain values. */
-const ENERGY_SAVER = 4;
-const PLAIN_INTERVAL = 3;
+/** Energy Saver's belly drain scale and Exp. Elite's multiplier (`iq-skills.ts`), and the plain values. */
+const ENERGY_SAVER = BALANCE.energySaverBellyDrainScale;
+const PLAIN = 1;
 const EXP_ELITE = 1.1;
 
 describe('café meal balance: caps (doc 75 §2.6, §4.4)', () => {
@@ -90,12 +90,12 @@ describe('café meal balance: caps (doc 75 §2.6, §4.4)', () => {
         expect(MEAL.maxBellyBonus.max).toBeLessThanOrEqual(BALANCE.home.restedMaxBellyBonus);
     });
 
-    it('hearty slows the belly to Energy Saver’s number, and with Energy Saver adds nothing', () => {
-        expect(MEAL.buffs.hearty.bellyDepleteInterval).toBe(ENERGY_SAVER);
-        expect(cafeMealBellyInterval(PLAIN_INTERVAL, 'hearty')).toBe(ENERGY_SAVER);
-        expect(cafeMealBellyInterval(ENERGY_SAVER, 'hearty')).toBe(ENERGY_SAVER);
-        expect(cafeMealBellyInterval(PLAIN_INTERVAL, 'bright')).toBe(PLAIN_INTERVAL);
-        expect(cafeMealBellyInterval(PLAIN_INTERVAL, null)).toBe(PLAIN_INTERVAL);
+    it('hearty slows the belly to Energy Saver’s scale, and with Energy Saver adds nothing', () => {
+        expect(MEAL.buffs.hearty.bellyDrainScale).toBe(ENERGY_SAVER);
+        expect(cafeMealBellyDrainScale(PLAIN, 'hearty')).toBe(ENERGY_SAVER);
+        expect(cafeMealBellyDrainScale(ENERGY_SAVER, 'hearty')).toBe(ENERGY_SAVER);
+        expect(cafeMealBellyDrainScale(PLAIN, 'bright')).toBe(PLAIN);
+        expect(cafeMealBellyDrainScale(PLAIN, null)).toBe(PLAIN);
     });
 
     it('bright is a small EXP nudge under Exp. Elite, and with Exp. Elite adds nothing (the larger, never the product)', () => {

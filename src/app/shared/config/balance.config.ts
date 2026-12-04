@@ -2956,6 +2956,30 @@ export const BALANCE = {
      * rise toward 5 once playtests show what the dig feels like.
      */
     inWallBellyPerTurn: 2,
+    /**
+     * Belly the local player's own turn costs, in THOUSANDTHS of a point
+     * (#5509, EoS parity). Explorers of Sky drains 0.1 a turn: pmdsky-debug,
+     * `symbols/overlay29.yml`, `BELLY_LOST_PER_TURN` (NA 0x2310A70), "the
+     * base value by which belly is decreased every turn", raw 0x199A, "the
+     * closest approximation to 0.1" in its 16-fraction-bit fixed point. EoS
+     * keeps belly as a whole part plus thousandths (`belly` /
+     * `belly_thousandths` in `headers/types/dungeon_mode/dungeon_mode.h`).
+     * Ours stays a whole number in the store (the run quicksave, presence,
+     * the rescue snapshot), so the turn engine carries the thousandths
+     * itself and takes a point each time they reach 1000: 100 turns cost 10.
+     * It runs on the personal clock only (doc 10 §3). Until #5509 it was 1
+     * every 3 turns, 33 per 100.
+     */
+    bellyDrainPerTurnThousandths: 100,
+    /**
+     * Energy Saver [Leader]: the drain above, scaled. EoS only says the Belly
+     * "empties slower" (the skill is `IQ_ENERGY_SAVER = 16` in pmdsky-debug's
+     * `headers/types/common/enums.h`, and no source found gives its number),
+     * so this keeps the game's old relative slow-down, 1 every 4 turns
+     * against 3: x3/4. A scale, never an interval, so it can never drain
+     * faster than no skill at all.
+     */
+    energySaverBellyDrainScale: 0.75,
 
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
     /** Free-roam/debug uses the midgame terrain profile. */
@@ -5719,7 +5743,9 @@ export const BALANCE = {
      *  - `buffs`: the one meal buff slot's two buffs. Each is taken as the
      *    LARGER of it and its IQ skill, never the product, so a meal never
      *    stacks past what Energy Saver or Exp. Elite already give.
-     *    `hearty`: belly drops every `bellyDepleteInterval` turns.
+     *    `hearty`: the belly drain (`bellyDrainPerTurnThousandths`) is
+     *    scaled by `bellyDrainScale`, Energy Saver's x3/4. The smaller
+     *    scale of the two wins (the larger slow-down), never their product.
      *    `bright`: the player's own EXP ×`xpMult`.
      */
     cafeMeal: {
@@ -5730,7 +5756,7 @@ export const BALANCE = {
         validGameDays: 2,
         maxBellyBonus: { byTier: [10, 10, 15, 15] as readonly number[], max: 15 },
         buffs: {
-            hearty: { bellyDepleteInterval: 4 },
+            hearty: { bellyDrainScale: 0.75 },
             bright: { xpMult: 1.05 },
         },
     },
