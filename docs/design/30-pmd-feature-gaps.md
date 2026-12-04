@@ -327,9 +327,26 @@ added later joins the top pool by existing.
 would be 3.4% of every item tile — a box every second floor — so only the
 three TIER-1 boxes are floor loot. Tiers 2 and 3 come out of sealed chambers
 and nowhere else (`chamberTreasure`, weighted 2/3/2 toward them), which is
-what a Key buys. Depth is deliberately not a term in that weighting: making
-the reward depend on WHERE the Key was spent would push players to carry keys
-down instead of using them.
+what a Key buys. Depth is deliberately not a term in that TIER weighting:
+making the tier depend on WHERE the Key was spent would push players to carry
+keys down instead of using them.
+
+**One evolution band per tier-2 box, and depth picks the box** (owner,
+2026-12-04, #5498 option 2). A Pretty Box holds a common evolution item, a
+Shiny Box a special one and a Deluxe Box a special or treasure one
+(`BALANCE.evolutionItems.tier2BoxBands`, drawn uniformly by
+`depositBoxPrizesFor`), so a Water Stone is 1/9 of a Pretty Box and a
+ribbon-type item 3/19 of a Deluxe Box and in no other box. When a chamber's
+tier draw lands on tier 2, a second hash of the floor seed picks WHICH tier-2
+box by the run's dungeon level: `tier2BoxWeightsAt` moves linearly from
+70/25/5 (Pretty/Shiny/Deluxe) at DL 10 and shallower to 25/45/30 at DL 80 and
+deeper (`tier2BoxByDepth`), so a ribbon-type item is about 0.8% of a tier-2
+box at the shallow end and 4.7% at the deep one, and no box is ever ruled out.
+Depth has to act at placement because a bagged box is `{itemKey, count,
+sticky?}` and cannot remember its floor, and Xatu opens it in town with
+`Math.random`. The tier odds, and tiers 1 and 3, do not move with depth.
+`treasure-rates.ts` reports both ends of the ramp, and
+`treasure-rates.spec.ts` checks every pool and the ramp exactly.
 
 **The appraisal writes in the safe order**: `canAddToBag` first (a full bag
 refuses the appraisal rather than eating the box), then the box out, then the
