@@ -17132,6 +17132,7 @@
                 "speed-normal": "{{name}}の いどうそくどが もとに もどった！",
                 "speed-boost-faded": "{{name}}の すばやさの こうかが きれた！",
                 "speed-slow-faded": "{{name}}の おそくなった こうかが きれた！",
+                "mega-ended": "メガストーンを 外したので {{name}}の {{forme}}が 解けた！",
                 "mega-evolved": "{{name}}は {{forme}}に メガシンカした！",
                 "bide-storing": "{{name}}は がまんしている！",
                 "beat-up": "{{name}}は なかまを よんだ！ {{count}}ひきが かけつけた！",
