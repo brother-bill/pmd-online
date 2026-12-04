@@ -472,6 +472,17 @@ export const BALANCE = {
      */
     stairsVoteMs: 10_000,
     /**
+     * How long a DOWNED co-op player waits with no teammate standing in the
+     * dungeon before their run ends as a defeat (doc 10 §5, Discord report
+     * 2026-12-04: a leader's Escape Orb left the fallen teammate alone on
+     * the floor for good). An escaper carries the fallen out at once with
+     * `pEscape`; this is the net under everything else (an older escaper, a
+     * last teammate who collapsed, quit or dropped) and the slack that lets
+     * a `pEscape` beat the escaper's town presence. Above a presence beat or
+     * three, so one late heartbeat never ends a run.
+     */
+    coopStrandedGraceMs: 15_000,
+    /**
      * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
      * seconds, it should just skip the player's turn to try to unsoftlock").
      * A player the round is waiting on who has not acted this long has the
@@ -3826,6 +3837,20 @@ export const BALANCE = {
      * "Go after foes" ignores this — that order is the opposite choice.
      */
     allyLeashRange: 6,
+    /**
+     * A partner at or under this share of its max HP stops trading blows
+     * (enemy-ai `lowHpAction`, #5608): a heal that reaches it outranks an
+     * attack, and with none it steps back beside the leader, out of every
+     * foe's reach. The same share of the LEADER's HP makes a team heal that
+     * reaches the leader outrank an attack. Above Escapist's quarter, so a
+     * holder heals or steps back first and only breaks off lower down.
+     */
+    allyLowHpFraction: 1 / 3,
+    /**
+     * "Go after foes" is the order to fight: a partner under it keeps
+     * swinging down to this share, and only then heals or steps back.
+     */
+    allyLowHpFightFraction: 0.15,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights

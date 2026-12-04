@@ -99,7 +99,7 @@ export class SessionPingStats {
 export const MESSAGE_KINDS: readonly string[] = [
     'presence', 'rttProbe', 'rttReply', 'runStart', 'diagTag', 'partyFull',
     'missionReq', 'missionRsp', 'intent', 'event', 'cutState', 'cutSignal', 'cutReq',
-    'pVote', 'stairsVote', 'stairsRdy', 'emote', 'sparBets', 'sparRdy', 'dojoStart', 'sparLobby', 'sparAck',
+    'pVote', 'stairsVote', 'stairsRdy', 'pEscape', 'emote', 'sparBets', 'sparRdy', 'dojoStart', 'sparLobby', 'sparAck',
     'tblIntent', 'tblEvent', 'tblHello', 'tblBye', 'tblSnapReq', 'tblSnap',
     'ckIntent', 'ckFrame', 'ckHello', 'ckBye', 'ckSnapReq', 'ckSnap', 'ckHistReq', 'ckHist',
     'rhythm', 'trade', 'homeSnap', 'plotDirty', 'gardenWater', 'chat', 'whereReq', 'whereAt',

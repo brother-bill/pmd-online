@@ -170,7 +170,8 @@ function makeEngine() {
         // Every tile is plain floor, so a warp always finds somewhere to land.
         { getTileAt: () => ({ type: 1 }) } as never,
         playerAdapter as never,
-        { getTileStateAt: () => null, isShopTileAt: () => false } as never,
+        // No staircase: a warp may land on any open tile (`warpLandingRegion`).
+        { getTileStateAt: () => null, isShopTileAt: () => false, getStairLocations: () => [] } as never,
     );
     return { engine, grid, store, playerAdapter };
 }
