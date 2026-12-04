@@ -15,32 +15,48 @@
  */
 import type { Tile } from '../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../shared/types/grid';
-import { dungeonShopPlacement, dungeonShopStock } from '../../../shared/config/shops/kecleon-shop.config';
+import { dungeonShopPlacement } from '../../../shared/config/shops/kecleon-shop.config';
 import type { DungeonShopEntry } from '../../../shared/config/shops/kecleon-shop.config';
+import { floorStallStock } from '../../../shared/config/shops/evolution-stall.config';
+import type { StallBand } from '../../../shared/config/shops/evolution-stall.config';
 import { sealedStairsIndex } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonStateManager } from './dungeon-state';
 
 /**
+ * The wares a stall laid, and which kind of stall it was: `band` is the
+ * evolution band it sells (`evolution-stall.config.ts`), null for an
+ * ordinary stall or a floor with none. An array still, so a caller that
+ * only wants the wares reads it as one.
+ */
+export type LaidShopWares = DungeonShopEntry[] & { readonly band: StallBand | null };
+
+/**
  * Stock the floor's Kecleon carpet: clear whatever the generator dropped on
- * it, then lay `dungeonShopStock`'s wares on the tiles `dungeonShopPlacement`
+ * it, then lay `floorStallStock`'s wares on the tiles `dungeonShopPlacement`
  * picks. Returns the wares that found a tile (none when the floor has no
- * stall). Pure in (tile state, floor seed, dungeon level), so every peer
- * lays the same shelf.
+ * stall), with the stall's band. Pure in (tile state, floor seed, dungeon
+ * level, dungeon), so every peer lays the same shelf.
+ *
+ * @param dungeonId - the registry dungeon of an ordinary expedition, whose
+ *   stall may be an evolution stall; null (the default) for every other run
+ *   (a pit, a raid, the dojo, a story run, a debug floor), which always lays
+ *   the ordinary shelf
  */
 export function layShopWares(
     state: DungeonStateManager,
     floorSeed: number,
     dungeonLevel: number,
-): DungeonShopEntry[] {
-    if (!state.hasKecleonShop()) return [];
-    const stock = dungeonShopStock(floorSeed, dungeonLevel);
+    dungeonId: string | null = null,
+): LaidShopWares {
+    if (!state.hasKecleonShop()) return Object.assign([], { band: null });
+    const { band, stock } = floorStallStock(floorSeed, dungeonLevel, dungeonId);
     state.clearShopFloorItems();
     const tiles = dungeonShopPlacement(state.getShopTiles(), floorSeed, stock.length);
     const laid = stock.slice(0, tiles.length);
     laid.forEach((entry, i) => {
         state.setShopItemAt(tiles[i].x, tiles[i].y, entry.itemKey, entry.count, entry.buyPrice);
     });
-    return laid;
+    return Object.assign(laid, { band });
 }
 
 /**

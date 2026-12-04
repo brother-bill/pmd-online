@@ -98,7 +98,9 @@ export function dungeonSellPrice(basePrice: number, dungeonLevel: number): numbe
  * Which items a stall may carry: exactly the green counter's catalogue
  * (consumables and ordinary held items). TMs are the purple brother's hub
  * trade and furniture the cousin's — neither belongs on a dungeon floor, and
- * a mega stone is a gated mode switch, never a dungeon drop.
+ * a mega stone is a gated mode switch, never a dungeon drop. Evolution items
+ * have a stall of their own on the dungeons that sell them
+ * (`evolution-stall.config.ts`), never a place on this one's shelf.
  */
 function shopCandidates(): { key: string; weight: number }[] {
     return Object.entries(SHOP_PRICING)

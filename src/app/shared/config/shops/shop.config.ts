@@ -331,6 +331,12 @@ export function dailyShopStock(
             }));
     }
 
+    // No town counter sells evolution items (owner, 2026-12-04): one counter
+    // price flattens a Water Stone and a Reaper Cloth to one value. Their
+    // `shopWeight: 0` keeps them off this roll (`dailyShopCandidates`); they
+    // come from a dungeon's evolution stall (`evolution-stall.config.ts`),
+    // the tier-2 deposit boxes and 5-star notices.
+
     // Distinct seed per counter so the brothers rotate independently.
     // Refresh count is included so each refresh gives a different roll.
     const suffix = kind === 'tms' ? '-tm' : '';
