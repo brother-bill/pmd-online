@@ -59,6 +59,12 @@ import type { ColosseumMatchup } from '../../../colosseum/lib/colosseum-types';
 
 afterEach(() => resetGameplayRng());
 
+/**
+ * The sentence `describeItem` adds for a berry, seed or drink: eaten from
+ * the bag it also restores `BALANCE.eatenItemBelly` (eaten-item-belly.spec.ts).
+ */
+const ATE_BELLY = ` Used in a dungeon, it also restores ${BALANCE.eatenItemBelly} belly.`;
+
 /** Feed the gameplay stream (`chance`, `pick`) these numbers, in order. */
 function draws(...values: number[]): void {
     let i = 0;
@@ -97,7 +103,9 @@ function harness(items: string[], options: { belly?: number; maxBelly?: number; 
             if (entry) entry.count -= 1;
         },
         restoreBelly: (amount: number) => {
+            const before = belly.now;
             belly.now = Math.min(belly.max, belly.now + amount);
+            return belly.now - before;
         },
         setEndReason: (reason: string) => void (endReason = reason),
         cleanseStickyItems: () => {
@@ -254,7 +262,7 @@ describe('heal-belly (Apple, Big Apple, Grimy Food, Rainbow Gummi)', () => {
 
 describe('restore-pp (Elixir, Leppa Berry, Max Elixir) and the PP tracker', () => {
     it('Info text "Restores 10 PP to one move." (describeItem): one move, +10, capped at its max', async () => {
-        expect(describeItem('elixir')).toBe('Restores 10 PP to one move.');
+        expect(describeItem('elixir')).toBe(`Restores 10 PP to one move.${ATE_BELLY}`);
         const eater = body('player');
         const h = harness(['elixir']);
         h.pp.initEntity('player', ['Tackle', 'Thunder Shock']);
@@ -268,7 +276,7 @@ describe('restore-pp (Elixir, Leppa Berry, Max Elixir) and the PP tracker', () =
     });
 
     it('Info text "Restores all PP for every move." (describeItem, Max Elixir)', async () => {
-        expect(describeItem('max_elixir')).toBe('Restores all PP for every move.');
+        expect(describeItem('max_elixir')).toBe(`Restores all PP for every move.${ATE_BELLY}`);
         const h = harness(['max_elixir']);
         h.pp.initEntity('player', ['Tackle', 'Thunder Shock']);
         h.pp.drainPP('player', 'Tackle');
@@ -420,7 +428,7 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
 
 describe('vitamins, levels, stages and travel speed', () => {
     it('Info text "Permanently raises Attack by 1." (describeItem, Protein): +1 now, in combat too, and the boost is announced for the save', async () => {
-        expect(describeItem('protein')).toBe('Permanently raises Attack by 1.');
+        expect(describeItem('protein')).toBe(`Permanently raises Attack by 1.${ATE_BELLY}`);
         const eater = body('player');
         const atk = eater.stats.atk;
         const boosts: unknown[] = [];
@@ -435,7 +443,7 @@ describe('vitamins, levels, stages and travel speed', () => {
     });
 
     it(`Info text "Permanently raises max HP by ${BALANCE.lifeSeedMaxHp}." (Life Seed, BALANCE "PMD's own +5"): max and current both rise`, async () => {
-        expect(describeItem('life_seed')).toBe(`Permanently raises max HP by ${BALANCE.lifeSeedMaxHp}.`);
+        expect(describeItem('life_seed')).toBe(`Permanently raises max HP by ${BALANCE.lifeSeedMaxHp}.${ATE_BELLY}`);
         const eater = body('player');
         const { hp, maxHp } = eater.stats;
         const h = harness(['life_seed']);
@@ -475,7 +483,7 @@ describe('vitamins, levels, stages and travel speed', () => {
 
     it(`Info text (Quick Seed): double travel speed for BALANCE.travelSpeedBoostTurns (${BALANCE.travelSpeedBoostTurns}) turns, not "the rest of the floor"`, async () => {
         expect(describeItem('quick_seed')).toBe(
-            `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
+            `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.${ATE_BELLY}`,
         );
         const eater = body('player');
         eater.playSpeedUpAnim = () => Promise.resolve();

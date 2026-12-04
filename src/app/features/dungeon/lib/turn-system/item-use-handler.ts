@@ -1,4 +1,4 @@
-import { GUMMI_DUNGEON_BELLY, getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, fillsBellyWhenEaten, getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -395,6 +395,9 @@ export class ItemUseHandler {
         const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
         if (sendUse && target === entity && hostResolvesItem(def)) {
             this.store.removeFromInventory(itemKey);
+            // Belly is owner-local: the host resolves the berry's HP or the
+            // seed's status, never this team's belly, so it fills here.
+            this.fillBellyFromEating(def, context);
             sendUse(itemKey, entity, true);
             await this.shareNatureGift(def, entity, entity, context);
             return true;
@@ -407,6 +410,7 @@ export class ItemUseHandler {
         const used = await this.execute(def.effect, def, target, target, context, chosenMove);
         if (used) {
             this.store.removeFromInventory(itemKey);
+            this.fillBellyFromEating(def, context);
             sendUse?.(itemKey, entity, false);
             // Orb flash etc. — the scene resolves and plays the particle
             if (def.particle) {
@@ -415,6 +419,23 @@ export class ItemUseHandler {
             await this.shareNatureGift(def, entity, target, context);
         }
         return used;
+    }
+
+    /**
+     * The little belly every berry, seed and drink gives as it is eaten
+     * (`BALANCE.eatenItemBelly`, Explorers of Sky's +5; `fillsBellyWhenEaten`
+     * says which). Called once per bag use from `useItem` and nowhere in
+     * `execute`: Nature Gifter re-runs `execute` per ally and would multiply
+     * it, and Item Master's held-item eat is an ally's, whose mouth is not the
+     * team's belly. The team has ONE belly (the store's), so a berry fed to a
+     * partner from the bag fills it, as an Apple fed to a partner does. The
+     * line reports what the belly actually gained, and says nothing when the
+     * belly was already full.
+     */
+    private fillBellyFromEating(def: ItemDef, context: TurnEngineContext): void {
+        if (!fillsBellyWhenEaten(def)) return;
+        const gained = this.store.restoreBelly(BALANCE.eatenItemBelly);
+        if (gained > 0) context.addMessage('dungeon.log.item.belly-side', { amount: gained });
     }
 
     /**

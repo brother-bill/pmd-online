@@ -185,6 +185,7 @@ function itemWorld(bag: string[], allies: DungeonEntity[]) {
         inventory: () => [...counts].map(([itemKey, count]) => ({ itemKey, count })),
         downedTeammates: () => [],
         removeFromInventory: vi.fn((key: string) => void counts.set(key, (counts.get(key) ?? 0) - 1)),
+        restoreBelly: vi.fn((amount: number) => amount),
     } as unknown as DungeonTurnStore;
     const handler = new ItemUseHandler(store);
     const logged: LogLine[] = [];

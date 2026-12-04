@@ -535,10 +535,13 @@ export const DungeonTurnStore = signalStore(
                 belly: Math.max(0, s.belly - amount),
             }));
         },
-        restoreBelly(amount: number) {
+        /** Fills the belly up to its cap; returns what it actually gained. */
+        restoreBelly(amount: number): number {
+            const before = store.belly();
             patchState(store, s => ({
                 belly: Math.min(s.maxBelly, s.belly + amount),
             }));
+            return store.belly() - before;
         },
         /**
          * Belly ceiling for this run (Survivalist IQ, doc 16). Raising the
