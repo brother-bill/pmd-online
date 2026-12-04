@@ -4578,6 +4578,15 @@ export class TurnEngine implements TurnEngineContext {
      */
     removeEntity(entity: DungeonEntity, opts: { keepBody?: boolean } = {}): void {
         this.entityGrid.remove(entity);
+        // The leader only leaves the BOARD. Its body outlives the faint: in
+        // a party it goes down as a spectator and a teammate's seed stands
+        // it back up (`reviveDownedPlayer`, doc 10 §5). Dropping its PP
+        // slots here (the combat KO's `defeatEntity` reaches this, the
+        // upkeep deaths do not) revived it with no moves at all until the
+        // next floor re-registered them (Discord report 2026-12-04), and
+        // `destroy` unhooked its walk checks for the rest of the floor.
+        // Solo, the faint ends the run, so nothing reads either afterwards.
+        if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (!opts.keepBody) entity.destroy();
