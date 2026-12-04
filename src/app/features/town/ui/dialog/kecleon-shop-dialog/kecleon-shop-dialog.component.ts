@@ -16,6 +16,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { TownPaymentService } from '../../../../../core/services/town-payment/town-payment.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -72,6 +73,7 @@ import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-r
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { spendable } from '../../../../../shared/lib/poke-payment/split-payment';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import {
@@ -1034,6 +1036,8 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
 })
 export class KecleonShopDialogComponent {
     private readonly save = inject(SaveService);
+    /** Every Buy and the Refresh pay here: the bag, then the Persian Bank after a line. */
+    private readonly till = inject(TownPaymentService);
     private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);
     static readonly dialogKey = SHOP_DIALOG;
@@ -1137,6 +1141,12 @@ export class KecleonShopDialogComponent {
     /** Sudowoodo's face for the closed stall; null until (or unless) the CDN answers. */
     protected readonly keeperPortrait = signal<string | null>(null);
     protected readonly money = signal(0);
+    /**
+     * The Persian Bank's balance, read with the money: a town counter tops a
+     * short bag up from it (`TownPaymentService`), so a ware is only "Not
+     * enough Poké" when the two together are short.
+     */
+    protected readonly bankMoney = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
     protected readonly notice = signal('');
@@ -1725,8 +1735,9 @@ export class KecleonShopDialogComponent {
         const stock = this.serverStock();
         const row = stock?.rows.find(candidate => candidate.itemKey === entry.itemKey);
         if (!stock || !row) return true;
-        // Short of Poké is the keeper's own refusal, and asks nothing of api-time.
-        if (entry.buyPrice > this.money()) {
+        // Short of Poké (bag and bank together) is the keeper's own refusal,
+        // and asks nothing of api-time.
+        if (entry.buyPrice > this.spendable()) {
             this.notice.set(this.say('story.shop.refresh.short'));
             return false;
         }
@@ -1806,9 +1817,19 @@ export class KecleonShopDialogComponent {
         return '';
     }
 
-    /** Buy side only: the price is more Poké than the profile is carrying. */
+    /** What the till can take: the bag and the Persian Bank together. */
+    private spendable(): number {
+        return spendable(this.money(), this.bankMoney());
+    }
+
+    /** Buy side only: the price is more Poké than the bag and the bank hold together. */
     private short(row: ShopRow): boolean {
-        return this.tab() !== 'sell' && row.price > this.money();
+        return this.tab() !== 'sell' && row.price > this.spendable();
+    }
+
+    /** Buy side only: the bag is short, and the bank would pay the rest. */
+    private fromBank(row: ShopRow): boolean {
+        return this.tab() !== 'sell' && !this.short(row) && row.price > this.money();
     }
 
     /**
@@ -1823,7 +1844,8 @@ export class KecleonShopDialogComponent {
             return row.disabled ? this.t('story.shop.grid.allStuck') : '';
         }
         if (row.disabled) return this.t('story.shop.grid.soldOut');
-        return this.short(row) ? this.t('story.shop.grid.cantAfford') : '';
+        if (this.short(row)) return this.t('story.shop.grid.cantAfford');
+        return this.fromBank(row) ? this.t('story.shop.grid.fromBank') : '';
     }
 
     /** Everything the icon cannot show, for the label and the Buy panel. */
@@ -2122,11 +2144,7 @@ export class KecleonShopDialogComponent {
         }
         // A furniture row is the server's stock: asked before the till.
         if (!(await this.serverAllows(entry))) return;
-        const paid = await this.save.spendMoney(entry.buyPrice);
-        if (!paid) {
-            this.notice.set(this.say('story.shop.refresh.short'));
-            return;
-        }
+        if (!(await this.payTill(entry.buyPrice, entry.name))) return;
         await this.save.addToBag(entry.itemKey, bundle);
         if (isWateringCan(entry.itemKey)) this.plantingGuideDue = true;
         // Only the day's STOCK is ledgered (a Kecleon roll, or the Wares'
@@ -2145,6 +2163,22 @@ export class KecleonShopDialogComponent {
                 : this.t('story.shop.notice.bought', { item: entry.name }),
         );
         await this.refresh();
+    }
+
+    /**
+     * Take a price at the till (`TownPaymentService.payAtCounter`): the bag,
+     * and the shortfall from the Persian Bank once the player has agreed to
+     * the line that says how much comes from each. False when nothing was
+     * paid: short of both says the keeper's short line, and a declined line
+     * says nothing (the player chose not to).
+     */
+    private async payTill(price: number, item?: string): Promise<boolean> {
+        const result = await this.till.payAtCounter(price, item);
+        if (result.ok) return true;
+        if (result.reason === 'short' && !this.destroyRef.destroyed) {
+            this.notice.set(this.say('story.shop.refresh.short'));
+        }
+        return false;
     }
 
     /**
@@ -2177,11 +2211,7 @@ export class KecleonShopDialogComponent {
      */
     private async buyEmote(entry: ShopStockEntry): Promise<void> {
         if (this.emotes.isOwned(entry.itemKey)) return;
-        const paid = await this.save.spendMoney(entry.buyPrice);
-        if (!paid) {
-            this.notice.set(this.say('story.shop.refresh.short'));
-            return;
-        }
+        if (!(await this.payTill(entry.buyPrice, this.rowName(entry.itemKey)))) return;
         await this.emotes.grantPurchase(entry.itemKey);
         this.notice.set(this.t('story.shop.notice.bought', { item: this.rowName(entry.itemKey) }));
         await this.refresh();
@@ -2196,11 +2226,7 @@ export class KecleonShopDialogComponent {
         const def = wardrobeWareAccessory(entry.itemKey);
         if (!def || this.wardrobe.owned().has(def.id)) return;
         if (!(await this.serverAllows(entry))) return;
-        const paid = await this.save.spendMoney(entry.buyPrice);
-        if (!paid) {
-            this.notice.set(this.say('story.shop.refresh.short'));
-            return;
-        }
+        if (!(await this.payTill(entry.buyPrice, this.rowName(entry.itemKey)))) return;
         await this.wardrobe.grant([def.id]);
         this.notice.set(this.t('story.shop.wardrobe.bought', { name: this.rowName(entry.itemKey) }));
         await this.refresh();
@@ -2215,11 +2241,7 @@ export class KecleonShopDialogComponent {
         const recipe = scrollWareRecipe(entry.itemKey);
         if (!recipe || this.crafting.known().has(recipe.id)) return;
         if (!(await this.serverAllows(entry))) return;
-        const paid = await this.save.spendMoney(entry.buyPrice);
-        if (!paid) {
-            this.notice.set(this.say('story.shop.refresh.short'));
-            return;
-        }
+        if (!(await this.payTill(entry.buyPrice, this.rowName(entry.itemKey)))) return;
         await this.crafting.learn([recipe.id]);
         this.notice.set(this.t('story.shop.workshop.scroll.bought', { name: this.rowName(entry.itemKey) }));
         await this.refresh();
@@ -2323,19 +2345,14 @@ export class KecleonShopDialogComponent {
             return;
         }
 
-        // Check if player has enough money
-        const hasMoney = this.money() >= cost;
-        if (!hasMoney) {
+        // Check if player has enough money, the bag and the bank together
+        if (this.spendable() < cost) {
             this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
 
-        // Spend the money
-        const paid = await this.save.spendMoney(cost);
-        if (!paid) {
-            this.notice.set(this.say('story.shop.refresh.failed'));
-            return;
-        }
+        // Spend the money: a refresh is a town price like any ware
+        if (!(await this.payTill(cost))) return;
 
         // Record the refresh in town records, against the day on screen
         const day = this.day;
@@ -2419,6 +2436,7 @@ export class KecleonShopDialogComponent {
         this.sync.markDirty(); // hub checkpoint (doc 09 §2)
         const profile = await this.save.getProfile();
         this.money.set(profile.money);
+        this.bankMoney.set(profile.bankMoney ?? 0);
         const bag = await this.save.getBag();
         this.bagCapacity.set({
             used: rowSlotsUsed(bag),

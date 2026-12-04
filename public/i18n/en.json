@@ -8223,7 +8223,8 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "shortcut": "{{key}} on the shelf: {{action}}"
+                "shortcut": "{{key}} on the shelf: {{action}}",
+                "fromBank": "Short in the bag: the rest comes from the Persian Bank"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -16967,7 +16968,15 @@
             "deposited": "Persian: “{{amount}} Poké tucked away safely, meow.”",
             "deposit-short": "Persian: “You aren’t carrying that much, meow.”",
             "withdrawn": "Persian: “Here's your {{amount}} Poké back. Spend it wisely!”",
-            "withdraw-short": "Persian: “Your vault doesn’t hold that much, meow.”"
+            "withdraw-short": "Persian: “Your vault doesn’t hold that much, meow.”",
+            "pay": {
+                "title": "Pay from the Persian Bank?",
+                "title-item": "Pay for {{item}} from the Persian Bank?",
+                "split": "That’s {{price}} Poké. {{carried}} Poké comes from your bag and {{bank}} Poké from the Persian Bank.",
+                "all-bank": "That’s {{price}} Poké. Your bag is empty, so all {{bank}} Poké comes from the Persian Bank.",
+                "yes": "Pay",
+                "no": "Don’t pay"
+            }
         },
         "spring": {
             "title": "Luminous Spring",
