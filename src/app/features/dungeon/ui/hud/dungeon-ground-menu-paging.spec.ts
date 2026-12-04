@@ -441,12 +441,12 @@ describe('ground menu — Right never confirms, Left never backs out', () => {
         view.key('ArrowRight');
         view.press('dungeonGroundMenuRight');
         expect(view.submitted).toEqual([]);
-        expect(view.title()).toBe('Actions');
+        expect(view.title()).toMatch(/^Actions\b/);
 
         view.key('Escape');
         view.key('Escape'); // cursor on Moves
         view.key('ArrowRight');
-        expect(view.title()).toBe('Actions');
+        expect(view.title()).toMatch(/^Actions\b/);
         view.key('Enter');
         view.key('ArrowRight'); // cursor on Scratch
         view.press('dungeonGroundMenuRight');
@@ -468,7 +468,7 @@ describe('ground menu — Right never confirms, Left never backs out', () => {
         view.press('dungeonGroundMenuBack');
         expect(view.title()).toMatch(/^Items/);
         view.key('Escape');
-        expect(view.title()).toBe('Actions');
+        expect(view.title()).toMatch(/^Actions\b/);
         view.key('Escape');
         expect(view.open()).toBe(false);
         expect(view.submitted).toEqual([]);

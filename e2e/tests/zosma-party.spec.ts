@@ -295,9 +295,13 @@ async function dance(player: Player): Promise<void> {
     expect(started, `${player.alias} was not in the Stadium to dance`).toBe(true);
 }
 
-/** One roster row, found by the pseudonym it lists. */
+/**
+ * One roster row, found by the name it lists: the pseudonym here, since a
+ * party-mate's row shows their team name only once their P2P presence lands,
+ * and this spec cuts the P2P link.
+ */
 const rosterRow = (roster: Locator, alias: string) =>
-    roster.locator('li.row').filter({ has: roster.page().locator('.alias', { hasText: alias }) });
+    roster.locator('li.row').filter({ has: roster.page().locator('.name', { hasText: alias }) });
 
 /** Is `peerId` drawn in this player's square? */
 async function seesGhost(viewer: Player, peerId: string): Promise<boolean> {

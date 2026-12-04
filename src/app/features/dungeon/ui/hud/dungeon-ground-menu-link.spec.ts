@@ -61,6 +61,8 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
+                // The main page's purse: Poké picked up on this run
+                runMoney: () => 0,
                 inventory: signal(bag),
                 // The store's own rule, not a second one: a sticky pile pays
                 // for nothing, so the menu counts what `looseCount` counts.

@@ -66,6 +66,8 @@ import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
@@ -232,6 +234,7 @@ function groundRow(
         PmdCursorRailComponent,
         PmdCursorRowDirective,
         MoveReorderListComponent,
+        PokePurseComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -305,7 +308,18 @@ function groundRow(
                 (moved)="onReorderStep($event)"
                 (done)="goBack()" />
             } @else {
+            @if (menuState() === 'main') {
+            <!-- The Poké a collapse would take, in the title strip, so it is
+                 in sight before the next stairs, a shop or a secret room
+                 (Discord feedback, owner 2026-12-04), and the bank's, which
+                 is safe. -->
+            <div class="menu-title counted">
+                {{ listTitle() }}
+                <app-poke-purse class="capacity" [carried]="carriedPoke()" [banked]="bankedPoke()" />
+            </div>
+            } @else {
             <div class="menu-title">{{ listTitle() }}</div>
+            }
             <!-- Every other page is ONE lib-game-menu (@angular/aria Listbox):
                  the cursor row holds DOM focus, so it wears the global ring;
                  arrows, Home/End and typeahead are the listbox's, Enter/Space
@@ -580,6 +594,17 @@ export class DungeonGroundMenuComponent {
      * (resetting to 0 made every B press lose your place).
      */
     private readonly returnStack: { state: MenuState; index: number }[] = [];
+
+    private readonly save = inject(SaveService);
+    /** The home wallet and the Persian Bank, read when the menu opens. */
+    private readonly walletPoke = signal(0);
+    protected readonly bankedPoke = signal(0);
+    /**
+     * Everything a collapse takes (doc 03 §4, `applyCollapsePenalty` and the
+     * run settlement): the wallet, which `BALANCE.collapseMoneyLossPct`
+     * empties, and the Poké picked up on this run, live so a pile moves it.
+     */
+    protected readonly carriedPoke = computed(() => this.walletPoke() + this.store.runMoney());
 
     /** The Items/Throw titles' counter params — live, so a pickup moves it. */
     protected readonly bagCapacity = computed(() => ({
@@ -1265,9 +1290,26 @@ export class DungeonGroundMenuComponent {
                 this.menuState.set('main');
                 this.selectedIndex.set(0);
                 this.playSound('menuSelect');
+                void this.readPurse();
             }
         } else {
             this.dismissMenu();
+        }
+    }
+
+    /**
+     * The wallet and the bank, from the profile (a read that never creates
+     * one). A failed read keeps the last figures: the purse is a reminder,
+     * and the menu opens either way.
+     */
+    private async readPurse(): Promise<void> {
+        try {
+            const profile = await this.save.findProfile();
+            if (!profile) return;
+            this.walletPoke.set(profile.money ?? 0);
+            this.bankedPoke.set(profile.bankMoney ?? 0);
+        } catch {
+            /* the purse keeps what it last read */
         }
     }
 

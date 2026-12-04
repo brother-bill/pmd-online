@@ -83,6 +83,9 @@ function harness(options: {
     /** The saved bag rows; one Oran Berry when absent. */
     bag?: { itemId: string; qty: number; stickyQty?: number }[];
     rankPoints?: number;
+    /** The profile's wallet and Persian Bank balance; absent (a save from before the bank) when unset. */
+    money?: number;
+    bankMoney?: number;
     /** Translation stand-in; the bare key when absent. */
     instant?: (key: string, params?: Record<string, unknown>) => string;
     /** Chat's capture flags (the Escape guard); both false when absent. */
@@ -105,7 +108,9 @@ function harness(options: {
         // A player's menu: the developer gate shut, so no Dev tools row.
         { provide: DEV_TOOLS, useValue: { canUseDevTools: () => options.devTools ?? false, openHub: vi.fn(() => true) } },
         { provide: SaveService, useValue: {
-            getProfile: async () => ({ teamName: 'Team', rankPoints: options.rankPoints ?? 0 }),
+            getProfile: async () => ({
+                teamName: 'Team', rankPoints: options.rankPoints ?? 0, money: options.money, bankMoney: options.bankMoney,
+            }),
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
             getParty: async () => PARTY,
         } },
@@ -248,8 +253,56 @@ describe('hub menu — rank line', () => {
             await fixture.whenStable();
             await vi.waitFor(() => {
                 fixture.detectChanges();
-                expect(root.querySelector('.rank-line')?.textContent?.trim()).toBe('Bronze Rank');
+                expect(root.querySelector('.rank-line')?.textContent?.trim()).toMatch(/^Bronze Rank\b/);
             });
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('carries the purse beside the rank: carried Poké, and the bank once it holds any (Discord feedback, owner 2026-12-04)', async () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            rankPoints: 100,
+            money: 1240,
+            bankMoney: 3500,
+            instant: (key, params) => (key.startsWith('purse.') ? enInstant(key, params) : key),
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const part = (id: string, which: string) =>
+            root.querySelector(`.rank-line [data-testid="purse-${id}"] ${which}`)?.textContent?.trim();
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await fixture.whenStable();
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(part('carried', '.sr-only')).toBe('Carried: 1,240 Poké');
+            });
+            expect(part('carried', '[aria-hidden="true"]')).toBe('Carried 1,240 P');
+            expect(part('banked', '[aria-hidden="true"]')).toBe('Bank 3,500 P');
+            expect(part('banked', '.sr-only')).toBe('Banked: 3,500 Poké');
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('says an empty purse and leaves the bank out on a save that never banked', async () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            instant: (key, params) => (key.startsWith('purse.') ? enInstant(key, params) : key),
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await fixture.whenStable();
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.querySelector('.rank-line [data-testid="purse-carried"] .sr-only')?.textContent?.trim())
+                    .toBe('Carried: 0 Poké');
+            });
+            expect(root.querySelector('[data-testid="purse-banked"]')).toBeNull();
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

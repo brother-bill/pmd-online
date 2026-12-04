@@ -59,6 +59,12 @@ section is unchanged.
   other. Zosma, which has no code gate, has a Report action on a typed line
   (doc 50 §10.4).
 
+**Channels (doc 84, 2026-12-04).** A player holding a party and a Zosma world
+picks where a line goes with a Team / Town toggle: Team keeps it in the
+party room, Town sends it to the world room and the party as before. Every
+line says its channel. Direct messages to friends are planned there, not
+built.
+
 ---
 
 ## §2 Transport
