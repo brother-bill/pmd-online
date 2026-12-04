@@ -3004,6 +3004,30 @@ export const BALANCE = {
      * faster than no skill at all.
      */
     energySaverBellyDrainScale: 0.75,
+    /**
+     * Belly a berry, seed or drink restores when it is eaten from the bag, on
+     * top of its own effect (#5509, EoS parity). Explorers of Sky gives every
+     * one of them "Fullness: +5" and the line "It also slightly fills the
+     * Pokémon's Belly": Mystery Dungeon Wiki, `Explorers_of_Sky:Oran_Berry`,
+     * `Explorers_of_Sky:Sleep_Seed`, `Explorers_of_Sky:Pure_Seed`,
+     * `Explorers_of_Sky:Max_Elixir` and `Explorers_of_Sky:Protein` (read
+     * 2026-12-04). The rule is `fillsBellyWhenEaten` (item-registry.ts):
+     * an item whose effect is already `heal-belly` keeps its own amount, and
+     * a Reviver Seed is never eaten from the bag. Applied once per bag use in
+     * `ItemUseHandler.useItem`, so Nature Gifter's shares and Item Master's
+     * held-item eats add nothing, and a thrown one fills nobody.
+     */
+    eatenItemBelly: 5,
+    /**
+     * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
+     * and Nectar) restores when it is eaten in a dungeon, on top of its IQ.
+     * Explorers of Sky's varies with the eater's type (Mystery Dungeon Wiki,
+     * `Explorers_of_Sky:Blue_Gummi`, "Fullness: Varies"); this is the game's
+     * one flat amount, unchanged since Gummis shipped. Read through
+     * `GUMMI_DUNGEON_BELLY` (item-registry.ts) by the handler and the Info
+     * text, so the two cannot drift.
+     */
+    gummiDungeonBelly: 20,
 
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
     /** Free-roam/debug uses the midgame terrain profile. */

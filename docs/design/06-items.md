@@ -48,6 +48,18 @@ plan and named the first version of each row._
 | Throwables | Gravelerock (stack, 10 dmg arc), Iron Thorn (pierce line), Silver Spike |
 | Money/keys | Poké (floor pickup → wallet), Key (locked chambers — later) |
 
+_Added 2026-12-04 (#5509, EoS parity): every berry, seed and drink eaten from
+the bag also restores `BALANCE.eatenItemBelly` (5) belly, Explorers of Sky's
+"Fullness: +5" (sources in that row's docstring). The rule is
+`fillsBellyWhenEaten` (`item-registry.ts`): not an item whose effect is
+already `heal-belly` (Dream Juice), not the Reviver Seeds, not food. It is
+applied once per bag use in `ItemUseHandler.useItem` (before the send on a
+party floor's host-resolved branch, since the belly is the owner's), never
+in `execute`, so Nature Gifter's shares and Item Master's held-item eats add
+nothing. A thrown item fills nobody. The team has one belly, so a berry fed
+to a partner fills it, as an Apple does. The Gummi's 20 is
+`BALANCE.gummiDungeonBelly` now._
+
 ## §3 Mechanics to build
 
 1. **Bag limit** — inventory store gains a cap from team rank (16→56, doc 04).

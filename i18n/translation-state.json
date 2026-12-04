@@ -724,6 +724,7 @@
         "dungeon.log.item.already-knows": ["cab238a3dc336050","cab238a3dc336050"],
         "dungeon.log.item.ate": ["6bef1551ed2080a4","6bef1551ed2080a4"],
         "dungeon.log.item.ate-nothing": ["6a1917a787599f31","6a1917a787599f31"],
+        "dungeon.log.item.belly-side": ["b88fa7adcc6b623d","b88fa7adcc6b623d"],
         "dungeon.log.item.cannot-learn": ["510972c8d7143bef","510972c8d7143bef"],
         "dungeon.log.item.catch-bag-full": ["de82ab3d70709491","de82ab3d70709491"],
         "dungeon.log.item.cleanse-many": ["47f37cdf383ac76a","47f37cdf383ac76a"],

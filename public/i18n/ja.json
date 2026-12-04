@@ -17208,6 +17208,7 @@
                 "catch-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は じめんに おちた。",
                 "heal-hp": "{{name}}は {{item}}を たべた！ HPが {{amount}} かいふくした。",
                 "heal-belly": "{{name}}は {{item}}を たべた！ おなかが {{amount}} ふくれた。",
+                "belly-side": "おなかが {{amount}} ふくれた。",
                 "pp-all": "{{name}}は {{item}}を のんだ！ すべての PPが かいふくした！",
                 "pp-one": "{{name}}は {{item}}を のんだ！ {{move}}の PPが かいふくした。",
                 "pp-full": "すべての わざの PPは まんタンだ！",
