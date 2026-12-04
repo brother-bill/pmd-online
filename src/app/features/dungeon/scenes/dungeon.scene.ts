@@ -373,7 +373,7 @@ import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt'
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { deltaToDir, dirToDelta } from '../../../shared/lib/grid/grid-util';
-import { dungeonTalkReach, facedTarget, talkMove, talkSpot } from './dungeon-talk-prompt';
+import { STAIRS_SPOT_KEY, dungeonTalkReach, facedTarget, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -6550,6 +6550,11 @@ export class DungeonScene extends BaseScene {
      * key is heard through Phaser's keyboard, which hands it over on the
      * next game step, so a walk it starts is not the one the click walk's
      * own "any key stops a walk" listener just canceled.
+     *
+     * The staircase under the leader is a spot too (#5511 part 2): `[E] Use
+     * the stairs` asks its question again. The same frame keeps the ground
+     * menu's Stairs row in step (`DungeonActionService.stairsHere`), and the
+     * row reaches `offerStairsHere` through the service.
      */
     private installTalkPrompt(reducedMotion: boolean): void {
         this.talkPrompt?.destroy();
@@ -6563,32 +6568,62 @@ export class DungeonScene extends BaseScene {
                     buttons.length > 0 ? buttons : [LibGamepadButton.A],
                 );
             },
-            onUse: spot => this.talkToTarget(spot.key),
+            onUse: spot => (spot.key === STAIRS_SPOT_KEY ? this.offerStairsHere() : this.talkToTarget(spot.key)),
             announce: spot => void this.talkAnnouncer.announce(spot.label, 'polite'),
             depth: 60,
             reducedMotion,
         });
         this.talkPrompt = prompt;
+        this.dungeonActionService.setStairsOffer(() => this.offerStairsHere());
         const known = this.pointerWalkHost().floor;
         const reach = dungeonTalkReach(at => known.isKnown(at.x, at.y));
         this.onFrame('update', () => {
             if (this.talkPrompt !== prompt) return;
             const pos = this.player?.currentGridPosition;
+            const stairsHere = this.stairsAskable();
+            this.dungeonActionService.setStairsHere(stairsHere);
             const hidden = !this.player || !this.run.isActive() || !!this.bossFloor.bossScene ||
                 this.isDungeonInputCaptured();
             const label = (species: string) => this.trans.instant('story.town.talkTo', { name: species }) as string;
-            prompt.update(
-                pos ? { x: tileToWorld(pos.x), y: tileToWorld(pos.y) } : null,
-                hidden ? [] : this.talkTargets().map(target => talkSpot(target, label(target.species))),
-                reach,
-                hidden,
-            );
+            const spots = hidden ? [] : this.talkTargets().map(target => talkSpot(target, label(target.species)));
+            // On the engine's tile, so the reach (0) waits for the sprite to land there.
+            const stairsAt = this.playerAdapter?.position;
+            if (!hidden && stairsHere && stairsAt) {
+                spots.push(stairsSpot(stairsAt, this.trans.instant('dungeon.hud.stairs_prompt') as string));
+            }
+            prompt.update(pos ? { x: tileToWorld(pos.x), y: tileToWorld(pos.y) } : null, spots, reach, hidden);
         });
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
             if (this.talkPrompt !== prompt || event.repeat || this.isDungeonInputCaptured()) return;
             if (this.inputBindings.actionFor(event, [INPUT_ACTIONS.DUNGEON_TALK]) !== INPUT_ACTIONS.DUNGEON_TALK) return;
             prompt.use();
         });
+    }
+
+    /**
+     * Would the staircase under the leader ask its question now (#5511 part
+     * 2)? A live floor that is not a boss's scene or a cutscene, a leader
+     * not already waiting on the stairs (or down, or watching), and a
+     * staircase the engine would ask about (`stairsOfferHere`: not a sealed
+     * one without a Key). Input capture is the walk-up prompt's own rule,
+     * not this one: the ground menu's row is read while the menu is open.
+     */
+    private stairsAskable(): boolean {
+        const engine = this.turnEngine;
+        if (!engine || !this.player || !this.run.isActive() || this.bossFloor.bossScene || this.cutsceneActive) return false;
+        if (this.waitingAtStairs || engine.mpFloorDone?.()) return false;
+        return engine.stairsOfferHere() !== null;
+    }
+
+    /**
+     * Ask the staircase's question again from where the leader stands: the
+     * walk-up prompt (E, a press on it, Ⓐ at nobody) and the ground menu's
+     * Stairs row, which closed itself first. No turn is spent; the engine
+     * refuses anywhere but the leader's own prompt.
+     */
+    private offerStairsHere(): void {
+        if (!this.stairsAskable() || this.dialogService.hasOpenDialogs()) return;
+        void this.turnEngine?.offerStairs().catch(this.crashReports.reportRejection('dungeon/stairs'));
     }
 
     /** Everyone on this floor who talks when walked up to: mission clients and bazaar keepers. */
@@ -6638,7 +6673,10 @@ export class DungeonScene extends BaseScene {
         const delta = dirToDelta(facing);
         const body = this.entityGrid?.getAt({ x: pos.x + delta.x, y: pos.y + delta.y });
         if (body && body !== this.playerAdapter) return false;
-        this.talkToTarget(prompted.key);
+        // On the stairs the prompt's `[Ⓐ] Use the stairs` is the pad's way to
+        // ask again, as its `[Ⓐ] Talk to …` is for a client.
+        if (prompted.key === STAIRS_SPOT_KEY) this.offerStairsHere();
+        else this.talkToTarget(prompted.key);
         return true;
     }
 
@@ -13395,6 +13433,7 @@ export class DungeonScene extends BaseScene {
         this.session.onStairsReady = undefined;
         this.session.onPartyEscape = undefined;
         this.dungeonActionService.setInputGate(null);
+        this.dungeonActionService.setStairsOffer(null);
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
         this.talkPrompt?.destroy();
