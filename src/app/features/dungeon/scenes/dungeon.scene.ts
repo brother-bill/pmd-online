@@ -4094,6 +4094,8 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
             this.turnEngine.mpSpectatorDown = () => this.goDownNotOut();
+            // An escape on our feet carries the floor's fallen out (doc 10 §5)
+            this.turnEngine.onRunEscaped = () => this.carryFallenOut();
             // Waiting on the stairs = done with the floor: idle safely aside
             this.turnEngine.mpFloorDone = () =>
                 this.waitingAtStairs || this.floorSync.isSpectator() ||
@@ -5831,7 +5833,6 @@ export class DungeonScene extends BaseScene {
             await this.finishDojoBout(dojoBout);
             return;
         }
-        if (this.dungeonTurnStore.endReason() === 'escape') this.carryFallenOut();
         const rescueVisit = this.rescueVisit;
         const rescueSeed = this.run.runSeed();
         while (this.pendingRescueCompletions?.size) {
@@ -8838,8 +8839,8 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * We escaped (Escape Orb, a bazaar walk-out) on our own feet: tell the
-     * party, so whoever lies down on this floor leaves with us rather than
+     * We escaped (Escape Orb, a bazaar walk-out) on our own feet
+     * (`TurnEngine.onRunEscaped`): tell the party, so whoever lies down on this floor leaves with us rather than
      * being left there with nobody to revive them (`coop-downed-exit.ts`).
      */
     private carryFallenOut(): void {
@@ -8876,7 +8877,7 @@ export class DungeonScene extends BaseScene {
      */
     private checkStrandedDown(): void {
         const downed = this.isCoopDowned() && this.runStillOpen();
-        const standing = teammateStillStanding(this.session.peers());
+        const standing = downed && teammateStillStanding(this.session.peers());
         if (!this.strandedWatch.observe(Date.now(), downed, standing)) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
         this.dungeonTurnStore.setEndReason('defeat');
@@ -13098,7 +13099,6 @@ export class DungeonScene extends BaseScene {
         this.session.onStairsVote = undefined;
         this.session.onStairsReady = undefined;
         this.session.onPartyEscape = undefined;
-        this.strandedWatch.reset();
         this.dungeonActionService.setInputGate(null);
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
