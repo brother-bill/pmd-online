@@ -12,7 +12,8 @@
  *  3. `DungeonStateManager.processGenerationResult`, which rolls every item
  *     tile (a Poké pile or one `FLOOR_LOOT_POOL` draw);
  *  4. `layBonusWonderTile` (`BALANCE.wonderTileFloorChance`);
- *  5. `layShopWares` (the Kecleon stall, when the floor has one);
+ *  5. `layShopWares` (the Kecleon stall, when the floor has one), given the
+ *     run's dungeon so a stall dungeon's stall can be an evolution stall;
  *  6. `floorHasSealedStairs`, then `sealedStairsSite` and `sealStairsAt`.
  *
  * A sealed chamber (`DungeonScene.buildDetourFloor` with `'chamber'`):
@@ -27,6 +28,7 @@
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { trapBandForDl, trapPoolForBand } from '../../app/shared/config/trap-table';
 import type { DungeonShopEntry } from '../../app/shared/config/shops/kecleon-shop.config';
+import type { StallBand } from '../../app/shared/config/shops/evolution-stall.config';
 import { floorHasSealedStairs, sealedChamberShape } from '../../app/shared/lib/dungeon-detour/dungeon-detour';
 import { chamberTreasure } from '../../app/shared/lib/items/deposit-box';
 import { gameplaySeedForFloor, seedGameplayRng } from '../../app/shared/lib/util/rng';
@@ -52,6 +54,8 @@ export interface SimFloor {
     rolled: SimItem[];
     /** Kecleon's wares, when the floor has a stall. */
     wares: DungeonShopEntry[];
+    /** The band an evolution stall sells; null for an ordinary stall or none. */
+    stallBand: StallBand | null;
     /** What lies on the floor once it is built: rolled loot off the carpet, and the wares. */
     ground: SimItem[];
     /** `floorHasSealedStairs` said yes. */
@@ -67,8 +71,16 @@ export interface SimFloor {
  *
  * @param stairsLeadToBoss - the floor's stairs lead to the boss arena (the
  *   dungeon's last regular floor), which never rolls a hidden staircase.
+ * @param dungeonId - the registry dungeon, as `DungeonScene` passes it to
+ *   `layShopWares`; null (the default) for a run that is not an expedition,
+ *   whose stall is always the ordinary one.
  */
-export function simulateFloor(floorSeed: number, dl: number, stairsLeadToBoss = false): SimFloor {
+export function simulateFloor(
+    floorSeed: number,
+    dl: number,
+    stairsLeadToBoss = false,
+    dungeonId: string | null = null,
+): SimFloor {
     seedGameplayRng(gameplaySeedForFloor(floorSeed));
     const state = new DungeonStateManager();
     state.setTrapSalt(
@@ -94,13 +106,14 @@ export function simulateFloor(floorSeed: number, dl: number, stairsLeadToBoss = 
     );
     const rolled = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
     layBonusWonderTile(tiles, state, floorSeed, { x: info.player_spawn_x, y: info.player_spawn_y });
-    const wares = layShopWares(state, floorSeed, dl);
+    const laid = layShopWares(state, floorSeed, dl, dungeonId);
+    const wares = [...laid];
     const sealRolled = floorHasSealedStairs(floorSeed);
     const sealSite = sealedStairsSite(tiles, state, floorSeed);
     const sealed = sealRolled && sealSite !== null;
     if (sealed) state.sealStairsAt(sealSite.x, sealSite.y);
     const ground = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
-    return { rolled, wares, ground, sealRolled, sealSite, sealed };
+    return { rolled, wares, stallBand: laid.band, ground, sealRolled, sealSite, sealed };
 }
 
 export interface SimChamber {
