@@ -2914,6 +2914,29 @@ export const BALANCE = {
     /** No pile is ever more trivial than this. */
     moneyPileMin: 5,
 
+    // ─── Buried items (in walls) ───
+    /**
+     * The floor generator's `buried_item_density`: how many items a floor
+     * hides inside its walls. PIGO adds the spread itself
+     * (`RandRange(n - 2, n + 2)` in `shared/lib/floor-generator/dungeon.ts`),
+     * so 3 is about one to five buried items a floor. A dungeon can override
+     * it with `DungeonDef.buriedItemDensity` (the two Buried Relic rows do).
+     * What a buried item IS comes from `BURIED_LOOT_TABLE`
+     * (`buried-loot.config.ts`), never `FLOOR_LOOT_POOL`.
+     */
+    buriedItemDensity: 3,
+    /**
+     * Belly spent to break one wall tile, Explorers of Sky's Forge a Path
+     * price (one belly per tile dug).
+     */
+    wallBreakBellyCost: 1,
+    /**
+     * Belly drained each turn a walker spends inside a wall. Explorers of Sky
+     * charges 5; this starts lower, at 2, as the owner's brief allows, and can
+     * rise toward 5 once playtests show what the dig feels like.
+     */
+    inWallBellyPerTurn: 2,
+
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
     /** Free-roam/debug uses the midgame terrain profile. */
     secondaryTerrainDefaultDL: 20,
