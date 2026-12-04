@@ -15,7 +15,9 @@
 //
 // It prints the wall time, the peak worker and tree PSS, the heap's upper
 // envelope (the highest `heapUsed` any file finished at, and where in the run
-// it was), how many tests ran past 2s, and the 20 slowest tests. Why it
+// it was), how many tests ran past 2s, and the 20 slowest tests, after the
+// run's own `[vitest.config]` line, its timed `[ng-test]` line (the compile's
+// seconds) and its `[unit-profile]` block (the slowest files). Why it
 // exists: gate run 42545035233 timed out two ~50ms tests at 5.5s, because a
 // worker that keeps every module grows its heap until each full GC takes
 // seconds (ticket #3768). Linux only (it needs `/proc`).
@@ -77,7 +79,7 @@ const scan = chunk => {
     for (const line of lines) {
         if (line.includes('[recycling-forks]') && line.includes('retired')) recycles++;
         if (/^\s*(Test Files|Tests|Duration)\s/.test(line)) summary += `${line.trim()}\n`;
-        if (line.includes('[vitest.config]')) summary += `${line.trim()}\n`;
+        if (/\[(vitest\.config|ng-test|unit-profile)\]/.test(line)) summary += `${line.trim()}\n`;
     }
 };
 child.stdout.on('data', scan);
