@@ -22,6 +22,11 @@ export interface GameClock {
     trusted(): boolean;
     /** Sync unless already trusted. Resolves `trusted()`; never rejects. */
     ensureSynced(): Promise<boolean>;
+    /**
+     * Server minus this device's own clock at the last answer, ms (positive:
+     * the device is slow); null before the server has answered.
+     */
+    deviceOffsetMs(): number | null;
 }
 
 const DEVICE_CLOCK: GameClock = {
@@ -29,6 +34,7 @@ const DEVICE_CLOCK: GameClock = {
     gameDay: () => gameDayKey(new Date()),
     trusted: () => false,
     ensureSynced: () => Promise.resolve(false),
+    deviceOffsetMs: () => null,
 };
 
 export const GAME_CLOCK = new InjectionToken<GameClock>('GAME_CLOCK', {

@@ -1,5 +1,6 @@
 import { RangeResolver } from './range-resolver';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { traversalOf } from './terrain-traversal';
 
 /**
  * Targeting rules from the mainline PMD range system (doc 07): corner
@@ -36,6 +37,8 @@ function makeContext(
         roomIndex?: (pos: { x: number; y: number }) => number;
         /** The board's bodies, for the `floor` range. */
         combatants?: boolean;
+        /** Answer `isWalkableFor` from each body's types (a Ghost's walls). */
+        traversal?: boolean;
     } = {},
 ): TurnEngineContext {
     const wallKeys = new Set((opts.walls ?? []).map(w => `${w.x},${w.y}`));
@@ -50,6 +53,12 @@ function makeContext(
         removeEntity: () => undefined,
         ...(opts.roomIndex ? { getRoomIndex: opts.roomIndex } : {}),
         ...(opts.combatants ? { getAllCombatants: () => entities.filter(e => e.stats.hp > 0) } : {}),
+        ...(opts.traversal
+            ? {
+                  isWalkableFor: (entity: DungeonEntity, pos: { x: number; y: number }) =>
+                      !wallKeys.has(`${pos.x},${pos.y}`) || traversalOf(entity.stats).walls,
+              }
+            : {}),
     } as TurnEngineContext;
 }
 
@@ -152,7 +161,20 @@ describe('wall-embedded targets (Ghost phasing)', () => {
         expect(RangeResolver.findTargetsInRange(attacker, 'Tackle', context)).toEqual([]);
     });
 
-    it('even a ghost attacker cannot target into a wall (EoS rule)', () => {
+    // EoS's CanAttackInDirection refuses a tile impassable for the
+    // ATTACKER's mobility, so a Ghost reaches into the wall it could walk
+    // into (owner report 2026-12-04). Read through the context's own
+    // per-entity walkability, which is where the traversal lives.
+    it('a ghost attacker reaches a ghost inside a wall it could walk into', () => {
+        const attacker = makeEntity('attacker', 1, 1, 'ally');
+        attacker.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        const ghost = makeEntity('ghost', 2, 1, 'enemy');
+        ghost.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        const context = makeContext([attacker, ghost], { walls: [{ x: 2, y: 1 }], traversal: true });
+        expect(RangeResolver.findTargetsInRange(attacker, 'Tackle', context).map(t => t.id)).toEqual(['ghost']);
+    });
+
+    it('without a per-entity read the wall stays out of reach for everyone', () => {
         const attacker = makeEntity('attacker', 1, 1, 'ally');
         attacker.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
         const ghost = makeEntity('ghost', 2, 1, 'enemy');

@@ -257,17 +257,8 @@ export function partyTargetRow(
             return row(logLine('story.bag.target.iq', { iq: member.stats.iq ?? 0 }));
 
         case 'teach-move': {
-            const move = effect.move;
-            if (member.moves.includes(move)) {
-                return row(logLine('story.bag.target.tm-knows', { move }), true);
-            }
-            const canLearn = learnable[member.id];
-            if (canLearn === undefined) {
-                return row(logLine('story.bag.target.tm-checking', { move }));
-            }
-            return canLearn
-                ? row(logLine('story.bag.target.tm-can', { move }))
-                : row(logLine('story.bag.target.tm-cannot', { move }), true);
+            const { fact, disabled } = tmTargetFact(effect.move, member.moves, learnable[member.id]);
+            return row(fact, disabled);
         }
 
         // `stat-stage` (Violent / Vile Seed) moves a stage on whoever eats it
@@ -276,6 +267,28 @@ export function partyTargetRow(
         default:
             return row(logLine('story.bag.target.level', { level: member.stats.level }));
     }
+}
+
+/**
+ * A TM row's fact, for the dungeon's bag picker and the town's item use
+ * alike: already known (refused), still checking the learnset (enabled, see
+ * `TmLearnability`), can learn, or can't (refused). `canLearn` undefined is
+ * "still checking".
+ */
+export function tmTargetFact(
+    move: string,
+    moves: readonly string[],
+    canLearn: boolean | undefined,
+): { fact: LogLine; disabled: boolean } {
+    if (moves.includes(move)) {
+        return { fact: logLine('story.bag.target.tm-knows', { move }), disabled: true };
+    }
+    if (canLearn === undefined) {
+        return { fact: logLine('story.bag.target.tm-checking', { move }), disabled: false };
+    }
+    return canLearn
+        ? { fact: logLine('story.bag.target.tm-can', { move }), disabled: false }
+        : { fact: logLine('story.bag.target.tm-cannot', { move }), disabled: true };
 }
 
 /** Every candidate as a row, in party order (leader first — see the menu). */

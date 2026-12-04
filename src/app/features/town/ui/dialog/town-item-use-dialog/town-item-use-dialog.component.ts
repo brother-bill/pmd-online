@@ -1,0 +1,259 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
+
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { SaveService } from '../../../../../core/services/save/save.service';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { getItemDef } from '../../../../../shared/config/item-registry';
+import type { TmLearnability } from '../../../../../shared/lib/items/item-target';
+import { translateLine } from '../../../../../shared/lib/log-line/log-line';
+import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
+import { townUseKind, townUseRows, type TownItemSource, type TownUseRow } from '../../../services/item-use/town-item-use';
+
+/** What the dialog uses, and where the copy comes from. */
+export interface TownItemUseData {
+    itemId: string;
+    source: TownItemSource;
+}
+
+/**
+ * "Use the Gummi on…" in town: a Gummi or a TM from the bag or storage,
+ * used on any Pokémon on the roster (`TownItemUseService`, which also says
+ * why only those two items and whose rules they follow).
+ *
+ * One `lib-game-menu`, the roster in `townUseOrder` (the party first, then
+ * everyone else by name, so typeahead reaches a name in a big register).
+ * Each row says the one fact that decides the pick: the IQ this Gummi gives
+ * that Pokémon, or whether it can learn the TM. A TM row that cannot apply
+ * (already known, not in the learnset) is REFUSED rather than disabled, so
+ * a press still says why, the rule the bag's picker follows (doc 29 §3.2).
+ *
+ * Keyboard, pad and touch are the menu's: arrows, Home/End and typeahead,
+ * the d-pad and A, Enter and Space through the row's own click, a tap. B,
+ * Escape and the frame's X leave. A TM on a Pokémon with four moves opens
+ * the dungeon's keep-4 prompt (`MOVE_REPLACE_DIALOG`) over this one.
+ *
+ * The dialog stays open after a use, re-reading the roster and the pile, so
+ * a stack of Gummis is fed one press at a time. When the pile is empty the
+ * rows go disabled and the notice says so.
+ */
+@Component({
+    selector: 'app-town-item-use-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent, LibGameMenuComponent],
+    template: `
+        <app-pmd-dialog-frame [label]="title()">
+            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
+            <p class="hint">{{ hint() }}</p>
+            <p class="left">{{ leftLine() }}</p>
+
+            <lib-game-menu
+                [options]="options()"
+                [(activeIndex)]="cursor"
+                [ariaLabel]="title()"
+                (selected)="onSelected($event)"
+                (back)="dialogRef.close()" />
+
+            @if (notice()) {
+            <p class="notice" role="status">{{ notice() }}</p>
+            }
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 520px;
+                max-height: calc(78dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .title {
+                margin: 0 0 2px;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .hint,
+            .left {
+                margin: 0 0 6px;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.4;
+                opacity: 0.8;
+            }
+
+            .left {
+                margin-bottom: 10px;
+            }
+
+            .notice {
+                margin: 8px 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.4;
+                color: var(--pmd-gold);
+            }
+        `,
+    ],
+})
+export class TownItemUseDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly data = inject<TownItemUseData>(DIALOG_DATA);
+    private readonly save = inject(SaveService);
+    private readonly use = inject(TownItemUseService);
+    private readonly trans = inject(TranslationService);
+
+    private readonly def = getItemDef(this.data.itemId);
+    private readonly itemName = this.def?.name ?? this.data.itemId;
+
+    private readonly roster = signal<PmdRosterEntry[]>([]);
+    private readonly learnable = signal<TmLearnability>({});
+    /** Copies left where this was opened from; null until the first read. */
+    protected readonly left = signal<number | null>(null);
+    protected readonly notice = signal('');
+    protected readonly cursor = signal(0);
+    /** A use is several awaits long; a second press inside it is dropped. */
+    private busy = false;
+
+    /** The first roster, pile and learnset read; a spec awaits it. */
+    readonly loaded: Promise<void>;
+
+    constructor() {
+        this.loaded = this.reload();
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    protected readonly title = computed(() => this.t('story.bag.target.title', { item: this.itemName }));
+
+    protected readonly hint = computed(() => {
+        const effect = this.def?.effect;
+        if (effect?.kind === 'teach-move') return this.t('story.town_use.hint.tm', { move: effect.move });
+        return this.t('story.town_use.hint.gummi');
+    });
+
+    protected readonly leftLine = computed(() => {
+        const count = this.left() ?? 0;
+        return this.data.source === 'bag'
+            ? this.t('story.town_use.left.bag', { count })
+            : this.t('story.town_use.left.storage', { count });
+    });
+
+    private readonly rows = computed<TownUseRow[]>(() => {
+        const def = this.def;
+        if (!def || !townUseKind(def)) return [];
+        return townUseRows(def, this.roster(), entry => this.use.gainFor(entry, def.id), this.learnable());
+    });
+
+    protected readonly options = computed<LibGameMenuOption<string>[]>(() => {
+        const rows = this.rows();
+        if (rows.length === 0) {
+            return [{ label: this.t('story.town_use.no-roster'), value: '', disabled: true }];
+        }
+        const empty = this.left() === 0;
+        const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
+        return rows.map(row => {
+            const marks = [
+                row.isLeader ? this.t('story.bag.target.you') : '',
+                row.inParty && !row.isLeader ? this.t('story.town_use.in-party') : '',
+            ].filter(Boolean);
+            const label = [`${row.species}  ${this.t('story.bag.target.level', { level: row.level })}`, ...marks].join(' ');
+            const fact = translateLine(row.fact, translate);
+            return {
+                label,
+                description: fact,
+                ariaLabel: `${label}, ${fact}`,
+                value: row.id,
+                disabled: empty,
+                refused: row.refused,
+            };
+        });
+    });
+
+    private async reload(): Promise<void> {
+        const [roster, left] = await Promise.all([
+            this.save.getRoster(),
+            this.use.available(this.data.itemId, this.data.source),
+        ]);
+        this.roster.set(roster);
+        this.left.set(left);
+        if (this.def?.effect.kind === 'teach-move') {
+            this.learnable.set(await this.use.learnability(this.def, roster));
+        }
+    }
+
+    protected onSelected(event: LibGameMenuSelectEvent<string>): void {
+        const id = event.option.value ?? '';
+        if (event.option.disabled || !id) return;
+        const row = this.rows().find(candidate => candidate.id === id);
+        if (!row) return;
+        if (event.option.refused) {
+            // The row's own fact is the reason ("already knows Thunder").
+            this.notice.set(this.t('story.bag.target.refused', {
+                name: row.species,
+                reason: translateLine(row.fact, (key, params) => this.t(key, params)),
+            }));
+            return;
+        }
+        void this.useOn(id);
+    }
+
+    /** Use one copy on this member, say what happened, and read everything again. */
+    async useOn(memberId: string): Promise<TownUseOutcome | undefined> {
+        if (this.busy) return undefined;
+        this.busy = true;
+        try {
+            const outcome = await this.use.use(this.data.itemId, this.data.source, memberId);
+            await this.reload();
+            const said = this.say(outcome);
+            this.notice.set(
+                outcome.kind !== 'refused' && this.left() === 0
+                    ? `${said} ${this.t('story.town_use.none-left', { item: this.itemName })}`
+                    : said,
+            );
+            return outcome;
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    private say(outcome: TownUseOutcome): string {
+        const item = this.itemName;
+        switch (outcome.kind) {
+            case 'iq':
+                return this.t('story.town_use.done.iq', { name: outcome.name, item, gain: outcome.gain, iq: outcome.iq });
+            case 'learned':
+                return outcome.forgot
+                    ? this.t('story.town_use.done.replaced', { name: outcome.name, move: outcome.move, forgot: outcome.forgot })
+                    : this.t('story.town_use.done.learned', { name: outcome.name, move: outcome.move });
+        }
+        const move = this.def?.effect.kind === 'teach-move' ? this.def.effect.move : '';
+        switch (outcome.reason) {
+            case 'knows':
+                return this.t('story.town_use.refused.knows', { move });
+            case 'cannot':
+                return this.t('story.town_use.refused.cannot', { move });
+            case 'kept':
+                return this.t('story.town_use.refused.kept', { item });
+            case 'stale':
+                return this.t('story.town_use.refused.stale', { item });
+            case 'no-member':
+                return this.t('story.town_use.refused.no-member');
+            case 'missing':
+                return this.t('story.town_use.refused.missing', { item });
+            case 'unusable':
+                return this.t('story.town_use.refused.unusable', { item });
+        }
+    }
+}
+
+/**
+ * Open the town's item use for one pile (the hub menu's Bag, the storage
+ * counter's bag and storage panes). Closes with nothing: whoever opened it
+ * reads the bag and storage again afterwards.
+ */
+export function openTownItemUse(dialogs: DialogService, data: TownItemUseData): DialogRef<void, TownItemUseDialogComponent> {
+    return dialogs.open<TownItemUseDialogComponent, TownItemUseData, void>(TownItemUseDialogComponent, { data });
+}

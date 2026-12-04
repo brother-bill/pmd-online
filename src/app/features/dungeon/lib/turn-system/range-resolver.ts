@@ -5,6 +5,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { isEnemy, isNeutralToAi } from './entity-queries';
+import { reachFor } from './movement-corners';
 
 const ROOM_FLOOD_CAP = 100;
 
@@ -136,11 +137,16 @@ export class RangeResolver {
             };
         }
 
+        // What this attacker reaches: open ground, and the walls only when
+        // it could stand in them itself (`reachFor`, EoS's
+        // CanAttackInDirection). Every range reads it, so a line, a burst
+        // and a room flood all travel the same tiles the attacker could.
+        const reach = reachFor(attacker, context);
         const tiles = this.getTargetTiles(
             attacker.position,
             attacker.direction,
             move.range,
-            pos => context.isWalkable(pos),
+            reach,
             move.cutsCorners ?? false,
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
@@ -156,10 +162,12 @@ export class RangeResolver {
         // so a room-wide move hit exactly ONE mon — whichever the flood-fill
         // happened to reach first.
         const piercing = move.range.includes('piercing');
-        // A target INSIDE a wall (Ghost phasing) is unreachable — EoS rule:
-        // nobody attacks into a wall, and a phased ghost can't act either
-        // until it steps out. front-1 tile walks already stop at walls;
-        // this guards the piercing/room ranges that enumerate past them.
+        // A target INSIDE a wall (Ghost phasing) is reached only by an
+        // attacker that could stand in that wall too: two Ghosts side by
+        // side in the rock hit each other, a grounded attacker at the wall's
+        // face does not. The tile walks already stop where `reach` does;
+        // this guards the room flood and the floor read below, which
+        // enumerate bodies past it.
         const targets: DungeonEntity[] = [];
         // The `floor` range: the floor is not a tile list, so its bodies
         // come from the board. Two kinds of move use it this way: the team
@@ -169,8 +177,9 @@ export class RangeResolver {
         // targets, so they get nothing here.
         //
         // The same exclusions as the tiles below: a body inside a wall (a
-        // Ghost phasing) is out of reach, and so is a calm shopkeeper, who
-        // is no one's foe or teammate until the shop turns. Confusion is not
+        // Ghost phasing) is out of reach unless the user could stand in that
+        // wall too, and a calm shopkeeper is out of reach for everyone,
+        // being no one's foe or teammate until the shop turns. Confusion is not
         // read: it misaims a swing, and a floor move has no aim to miss.
         if (move.range === 'floor' && FLOOR_BODY_TARGETS.has(move.target)) {
             for (const entity of context.getAllCombatants?.() ?? []) {
@@ -179,7 +188,7 @@ export class RangeResolver {
                     entity.stats.hp > 0 &&
                     !isNeutralToAi(entity) &&
                     this.matchesTarget(attacker, entity, move.target) &&
-                    context.isWalkable(entity.position)
+                    reach(entity.position)
                 ) {
                     targets.push(entity);
                 }
@@ -191,7 +200,7 @@ export class RangeResolver {
                 entity &&
                 entity.id !== attacker.id &&
                 this.matchesTarget(attacker, entity, move.target, confused) &&
-                context.isWalkable(entity.position)
+                reach(entity.position)
             ) {
                 targets.push(entity);
                 if (!piercing && SINGLE_TARGET_RANGES.has(move.range)) break;
@@ -239,7 +248,9 @@ export class RangeResolver {
         for (let i = 1; i <= maxDist; i++) {
             const pos = { x: origin.x + offset.x * i, y: origin.y + offset.y * i };
             if (!isWalkable(pos)) {
-                // Both piercing and non-piercing stop at walls
+                // Both piercing and non-piercing stop at the first tile
+                // the user could not stand on: the first wall, unless the
+                // user phases through walls, when the line goes on in them.
                 break;
             }
             tiles.push(pos);

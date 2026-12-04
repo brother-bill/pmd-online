@@ -18,7 +18,9 @@ export {
     canLearnMove,
     eggMovesFor,
     eggMoveBaseSpecies,
+    teachMoveFromTm,
 } from './move-learn';
+export type { TmLearner, TmTeachOutcome } from './move-learn';
 export {
     canLinkAt,
     chainForMove,

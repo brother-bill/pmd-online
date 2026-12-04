@@ -9,6 +9,8 @@ import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../lib/rhythm-world
 import { TRADE_ACTIONS } from '../lib/trade-protocol';
 import type { TradeMessage } from '../lib/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../lib/connection-diagnostics';
+import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
+import { clockSettled } from './nostr-clock';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -762,6 +764,8 @@ export class PartySessionService {
     private readonly eventLog = inject(MpEventLogService);
     /** api-time's TURN credentials (doc 52 §2.4); null means STUN-only. */
     private readonly turnCredentials = inject(TurnCredentialsService);
+    /** What Trystero's signaling timestamps read (`provideNostrClock`, doc 52 §8). */
+    private readonly clock = inject(GAME_CLOCK);
     /** Stops the open room following refreshed TURN credentials. */
     private stopTurnWatch?: () => void;
     /**
@@ -1316,7 +1320,11 @@ export class PartySessionService {
         this.eventLog.beginAttempt(joinedBy);
         this.diagnosticRoomId = `party-${code}`;
         const credentials = this.turnCredentials.current();
-        const [turn] = await Promise.all([credentials, leaving]);
+        // The room's subscriptions take their `since` from the clock when
+        // they are made, so the server's answer is waited for (bounded) when
+        // it has not come yet: a reload's rejoin can get here first.
+        const clockReady = clockSettled(this.clock, BALANCE.partyClockSyncWaitMs);
+        const [turn] = await Promise.all([credentials, leaving, clockReady]);
         // Another join/leave won while the asynchronous Trystero goodbye (or
         // the credential request) was pending. It owns the next room; this
         // superseded call opens nothing.

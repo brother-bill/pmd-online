@@ -1,0 +1,50 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 73962f907bea8d18badef3f9f02e67e89ad2a011..1c8c4240f0a0dc80391d32359ffa7c18e71100a3 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -7,6 +7,12 @@ export declare const subscribe: (subId: string, topic: string) => string;
+ export declare const joinRoom: JoinRoom<NostrRoomConfig>;
+ export declare const getRelaySockets: any;
+ export declare const defaultRelayUrls: string[];
++/**
++ * pmd-online patch: the epoch-ms clock Nostr events are stamped with
++ * (`created_at`) and subscriptions filter on (`since`). `null` restores
++ * `Date.now`. A clock that returns a non-finite number falls back to it.
++ */
++export declare const setSignalingClock: (clock: (() => number) | null) => void;
+ //#endregion
+ export { pauseRelayReconnection, resumeRelayReconnection, selfId };
+ //# sourceMappingURL=index.d.mts.map
+\ No newline at end of file
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 2445288d9ea5de5e9b3d8f285fca9f53769c7845..a104954bc02b9034231e5d26282ea886eeb0ea9e 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -40,7 +40,18 @@ const retireRelay = (client) => {
+ 	client.close?.();
+ 	return true;
+ };
+-const now = () => Math.floor(Date.now() / 1e3);
++// pmd-online patch (patches/@trystero-p2p__nostr@0.26.0.patch): the clock that
++// stamps `created_at` and `since` is injectable, so a device whose own clock is
++// off signs and filters on a corrected one. Unset, it is `Date.now`.
++let signalingClock = null;
++const setSignalingClock = (clock) => {
++	signalingClock = typeof clock === "function" ? clock : null;
++};
++const clockMs = () => {
++	const ms = signalingClock?.();
++	return typeof ms === "number" && Number.isFinite(ms) ? ms : Date.now();
++};
++const now = () => Math.floor(clockMs() / 1e3);
+ const topicToKind = (topic) => kindCache[topic] ??= strToNum(topic, 1e4) + 2e4;
+ const createEvent = async (topic, content) => {
+ 	const payload = {
+@@ -287,6 +298,6 @@ const defaultRelayUrls = [
+ 	"testr.nymble.world"
+ ].map((url) => "wss://" + url);
+ //#endregion
+-export { createEvent, defaultRelayUrls, getRelaySockets, joinRoom, pauseRelayReconnection, resumeRelayReconnection, selfId, subscribe };
++export { createEvent, defaultRelayUrls, getRelaySockets, joinRoom, pauseRelayReconnection, resumeRelayReconnection, selfId, setSignalingClock, subscribe };
+ 
+ //# sourceMappingURL=index.mjs.map

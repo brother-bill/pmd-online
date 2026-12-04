@@ -142,6 +142,37 @@ describe('ServerClock (#1453)', () => {
         });
     });
 
+    describe("the device's offset (doc 52 §8)", () => {
+        it('is null until the server has answered', async () => {
+            expect(clock().deviceOffsetMs()).toBeNull();
+            fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+            await clock().sync();
+            expect(clock().deviceOffsetMs()).toBeNull();
+        });
+
+        it('is positive for a device 47 minutes slow, and negative for one fast', async () => {
+            const server = Date.parse('2026-10-04T12:47:00.000Z');
+            fetchMock.mockResolvedValue(jsonResponse(dailyBody(new Date(server).toISOString())));
+            await clock().sync();
+            expect(clock().deviceOffsetMs()).toBe(47 * 60_000);
+
+            clock().pin({ offsetMs: -47 * 60_000 });
+            expect(clock().deviceOffsetMs()).toBe(-47 * 60_000);
+        });
+
+        it('keeps the last answer through a failed re-sync, and forgets it on unpin', async () => {
+            fetchMock.mockResolvedValueOnce(jsonResponse(dailyBody('2026-10-04T12:47:00.000Z')));
+            await clock().sync();
+            fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+            await clock().sync();
+            expect(clock().deviceOffsetMs()).toBe(47 * 60_000);
+
+            clock().pin({ trusted: true });
+            clock().unpin();
+            expect(clock().deviceOffsetMs()).toBeNull();
+        });
+    });
+
     describe('the game day', () => {
         it('flips at 06:00Z while New York is on EDT', () => {
             vi.setSystemTime(new Date('2026-10-04T05:59:00.000Z'));
