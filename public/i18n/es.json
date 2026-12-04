@@ -17587,6 +17587,8 @@
                 "turn-timed-out": "{{name}} tardó demasiado. Se saltó su turno.",
                 "turn-timed-out-self": "Tardaste demasiado. Se saltó tu turno.",
                 "woke-on-new-floor": "Recobraste el sentido en el nuevo piso. 1 PS, ¡ten cuidado!",
+                "carried-out": "¡{{name}} escapó y te sacó de la mazmorra consigo!",
+                "stranded": "No queda nadie de tu equipo en pie en la mazmorra. Tu equipo ha sido enviado de vuelta...",
                 "caught-up": "¡Alcanzaste a tu equipo!",
                 "peer-defeated": "¡Un compañero derrotó a {{name}}!",
                 "strike-lost": "¡El movimiento de {{name}} no llegó a realizarse!",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
-import { carveGroundPath, clearWayOut, isReachableOnFoot } from './floor-reachability';
+import { carveGroundPath, clearWayOut, groundRegion, isReachableOnFoot } from './floor-reachability';
 import type { GridPoint } from './floor-reachability';
 import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
@@ -69,6 +69,49 @@ describe('isReachableOnFoot', () => {
             '#.',
         ]);
         expect(isReachableOnFoot(tiles, { x: 0, y: 0 }, { x: 1, y: 1 })).toBe(false);
+    });
+});
+
+describe('groundRegion', () => {
+    const ground = (tiles: Tile[][]) => (x: number, y: number) =>
+        tiles[x]?.[y]?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL;
+
+    it('floods plain ground from the start, and stops at water, walls and chasms', () => {
+        const tiles = grid([
+            '..~..',
+            '..#.v',
+            '.....',
+            '##v..',
+        ]);
+        const region = groundRegion(tiles.length, ground(tiles), [{ x: 0, y: 0 }]);
+        expect(region.has(4, 0)).toBe(true); // round the water by the bottom row
+        expect(region.has(2, 0)).toBe(false); // the water itself
+        expect(region.has(4, 1)).toBe(false); // the chasm
+        expect(region.has(3, 3)).toBe(true);
+        expect(region.size).toBe(14);
+    });
+
+    it('leaves out a room walled off by water (the warp report)', () => {
+        const tiles = grid([
+            '...#~~~',
+            '...#~.~',
+            '...#~~~',
+        ]);
+        const region = groundRegion(tiles.length, ground(tiles), [{ x: 0, y: 1 }]);
+        expect(region.has(5, 1)).toBe(false);
+        expect(region.size).toBe(9);
+    });
+
+    it('takes several starts, skips one that is not ground, and is empty with none', () => {
+        const tiles = grid(['..#..', '..#~.']);
+        const both = groundRegion(tiles.length, ground(tiles), [
+            { x: 0, y: 0 },
+            { x: 4, y: 1 },
+            { x: 3, y: 1 },
+        ]);
+        expect(both.size).toBe(7);
+        expect(groundRegion(tiles.length, ground(tiles), [{ x: 3, y: 1 }]).size).toBe(0);
+        expect(groundRegion(tiles.length, ground(tiles), []).has(0, 0)).toBe(false);
     });
 });
 
