@@ -18,6 +18,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { AttestationResponse, Mission, RegisterMirror } from '@singularity/pmd-contracts';
 import type {
+    PartyEscapePayload,
     PeerPresence,
     StairsVotePayload,
     TableByePayload,
@@ -2568,6 +2569,15 @@ export function parseStairsVote(raw: unknown): StairsVotePayload | null {
     );
     if (floor === null || bad(secret)) return null;
     return { floor, secret: secret ?? 0 };
+}
+
+/** An escape carry (`pEscape`, doc 10 §5): which floor, which run's dungeon. */
+export function parsePartyEscape(raw: unknown): PartyEscapePayload | null {
+    if (!isRecord(raw)) return null;
+    const floor = int(raw['floor'], 1, MAX_FLOOR);
+    const dungeon = presenceSlug(raw['dungeon']);
+    if (floor === null || dungeon === null) return null;
+    return { floor, dungeon };
 }
 
 // ─── presence ───

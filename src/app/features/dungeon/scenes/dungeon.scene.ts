@@ -305,7 +305,16 @@ import { PartyVoteService } from '../../multiplayer/services/party-vote.service'
 import { PartySceneWaitService } from '../../multiplayer/services/party-scene-wait.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { DojoSessionService } from '../../multiplayer/services/dojo-session.service';
-import type { StairsVotePayload } from '../../multiplayer/services/party-session.service';
+import type {
+    PartyEscapePayload,
+    StairsVotePayload,
+} from '../../multiplayer/services/party-session.service';
+import { isPresenceSlug } from '../../multiplayer/lib/parse';
+import {
+    shouldFollowEscape,
+    StrandedDownWatch,
+    teammateStillStanding,
+} from '../lib/coop-downed-exit';
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -689,6 +698,8 @@ export class DungeonScene extends BaseScene {
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
+    /** Down with nobody left standing to come back for us (doc 10 §5). */
+    private readonly strandedWatch = new StrandedDownWatch();
     private fallenHinted = new Set<string>();
     /**
      * Seeds spent on a revive the host has not answered yet: body peer id →
@@ -2159,11 +2170,12 @@ export class DungeonScene extends BaseScene {
             this.lastCueLevel = adapter.stats.level;
             this.session.updateLocalStatus(
                 dungeonPresenceStatus(adapter, {
-                    dungeonId: this.run.describeForParty(1)?.dungeonId ?? this.run.dungeon()?.id ?? '',
+                    dungeonId: this.partyDungeonId(),
                     floor: this.dungeonTurnStore.floorNumber(),
                     midStep: !!this.player?.isMidStep,
                 }),
             );
+            this.checkStrandedDown();
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -4116,6 +4128,8 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
             this.turnEngine.mpSpectatorDown = () => this.goDownNotOut();
+            // An escape on our feet carries the floor's fallen out (doc 10 §5)
+            this.turnEngine.onRunEscaped = () => this.carryFallenOut();
             // Waiting on the stairs = done with the floor: idle safely aside
             this.turnEngine.mpFloorDone = () =>
                 this.waitingAtStairs || this.floorSync.isSpectator() ||
@@ -4300,6 +4314,10 @@ export class DungeonScene extends BaseScene {
                     this.markStairsReady(fromPeerId);
                 }
             };
+            // An escaping teammate carries our body out with them (doc 10 §5)
+            this.session.onPartyEscape = (payload, fromPeerId) =>
+                this.followPartyEscape(payload, fromPeerId);
+            this.strandedWatch.reset();
             this.lastReportedPos = { x: -1, y: -1 };
             this.selfDriftStrikes = 0;
             this.lastMoveCommitAt = Date.now(); // floor build = quiet-window reset
@@ -8881,14 +8899,91 @@ export class DungeonScene extends BaseScene {
         // party we are about to spectate needs the floor unblocked either way.
         this.floorSync.reportSelfFainted();
         if (this.floorSync.isSparringFloor()) return true;
-        const down = this.session
-            .peers()
-            .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');
+        const down = teammateStillStanding(this.session.peers());
         // A vote already open for this floor: we follow the party down. A
         // microtask, so the engine finishes our faint (its log line, the
         // entity sync) before the vote can resolve under it.
         if (down && this.stairsVote) queueMicrotask(() => this.followStairsVoteDowned());
         return down;
+    }
+
+    /**
+     * The run's dungeon as presence names it: the `dungeonId` our heartbeat
+     * carries, and the one a `pEscape` is matched on. The session drops a
+     * field its parser would refuse, so this does the same.
+     */
+    private partyDungeonId(): string {
+        const id = this.run.describeForParty(1)?.dungeonId ?? this.run.dungeon()?.id ?? '';
+        return isPresenceSlug(id) ? id : '';
+    }
+
+    /**
+     * Our leader is down on a co-op floor: a spectator waiting on a revive
+     * (doc 10 §5). Never a spar seat, whose KO is the arena's to settle.
+     */
+    private isCoopDowned(): boolean {
+        const adapter = this.playerAdapter;
+        return (
+            !!adapter &&
+            adapter.stats.hp <= 0 &&
+            this.session.isActive() &&
+            !this.floorSync.isSparringFloor()
+        );
+    }
+
+    /** The run is still going here: nothing has ended it on this client yet. */
+    private runStillOpen(): boolean {
+        return (
+            !!this.turnEngine &&
+            this.run.isActive() &&
+            this.dungeonTurnStore.endReason() === null
+        );
+    }
+
+    /**
+     * We escaped (Escape Orb, a bazaar walk-out) on our own feet
+     * (`TurnEngine.onRunEscaped`): tell the party, so whoever lies down on this floor leaves with us rather than
+     * being left there with nobody to revive them (`coop-downed-exit.ts`).
+     */
+    private carryFallenOut(): void {
+        if (!this.session.isActive() || this.run.sparring()) return;
+        if (!this.playerAdapter || this.playerAdapter.stats.hp <= 0) return;
+        this.session.announcePartyEscape({
+            floor: this.dungeonTurnStore.floorNumber(),
+            dungeon: this.partyDungeonId(),
+        });
+    }
+
+    /** A teammate escaped from our floor while we lay down: we go with them. */
+    private followPartyEscape(payload: PartyEscapePayload, fromPeerId: string): void {
+        const follow = shouldFollowEscape(payload, {
+            downed: this.isCoopDowned(),
+            runOpen: this.runStillOpen(),
+            floor: this.dungeonTurnStore.floorNumber(),
+            dungeon: this.partyDungeonId(),
+        });
+        if (!follow) return;
+        const escaper = this.session.peers().find(p => p.peerId === fromPeerId);
+        this.dungeonTurnStore.addMessage('dungeon.log.party.carried-out', {
+            name: escaper?.name ?? A_TEAMMATE,
+        });
+        // Reason first, then stop: the engine's own escape order.
+        this.dungeonTurnStore.setEndReason('escape');
+        this.turnEngine?.stop();
+    }
+
+    /**
+     * Down, and nobody is left standing in the dungeon to come back for us
+     * (an escaper on an older build, a last teammate who collapsed, quit or
+     * dropped): after the grace, the normal defeat and its rescue offer.
+     */
+    private checkStrandedDown(): void {
+        const downed = this.isCoopDowned() && this.runStillOpen();
+        const standing = downed && teammateStillStanding(this.session.peers());
+        if (!this.strandedWatch.observe(Date.now(), downed, standing)) return;
+        this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
+        this.dungeonTurnStore.setEndReason('defeat');
+        this.turnEngine?.stop();
     }
 
     /** The host's HP for an enemy, which a non-host takes as its own. */
@@ -13106,6 +13201,7 @@ export class DungeonScene extends BaseScene {
         // must not land on it (it would open a vote, and a timer, here)
         this.session.onStairsVote = undefined;
         this.session.onStairsReady = undefined;
+        this.session.onPartyEscape = undefined;
         this.dungeonActionService.setInputGate(null);
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
