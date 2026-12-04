@@ -1,0 +1,312 @@
+# 85. Bag and move lists: types, icons and details outside battle
+
+_Provenance: **a design written by an automated job** (fleet job 8035,
+2026-12-04), from Discord feedback (the bag and move lists outside battle
+are plain text lists, while the battle UI already shows type icons and
+colors) and the owner's decision of the same day: "a design ticket with
+mockups first. Can use pixellabs subscription for art". That decision is
+the only owner decision here. **Docs only: nothing in the game changes in
+this pull request.** The planning run's choices are marked **Behavior
+(decided)**, and the calls left to the owner are in §9, each with a
+recommended default. The mockups are SVG files in
+[`85-bag-and-move-lists/`](85-bag-and-move-lists/)._
+
+## §0 In one screen
+
+- **Six lists show moves or items as words alone** (§1): the hub Tab menu's
+  Bag and Moves, the dungeon ground menu's Items, Throw and Moves pages (and
+  the Moves rows of a teammate, Link, and the restore picker), and the move
+  list on the Team box's Info panel. A type, category or power appears only
+  in one English info line under the list, for the row under the cursor.
+  The hub's Moves page has no PP at all.
+- **The parts to fix it are already built** (§2): the type badge
+  (`app-type-icon`, with its PixelLab pixel strip), the type chip, the move
+  card's type accent (`typeTint`), the move details panel and its preview
+  card (`app-move-details`, `app-move-preview`, used by the Colosseum),
+  and the item's own sprite (`app-item-icon`, already per-type for TM
+  discs). Nothing here needs a new roving model or a new primitive.
+- **The design is two shared rows and one detail box** (§3, §4):
+  - an `app-move-row` (type accent, type badge, name, category glyph,
+    power, PP);
+  - an `app-bag-row` (the item's sprite, name, markers in glyph AND word,
+    count);
+  - a detail box that replaces the info line and follows the cursor exactly
+    as the info line does.
+  The hub and the dungeon draw the same rows, so they cannot drift.
+- **New art is five 16×16 icons** (§6): three move category glyphs and two
+  bag markers, ordered from PixelLab as the owner offered, with vector
+  fallbacks that ship first so no child waits on art.
+- **Five owner questions** (§9): a bag Sort command, row height against
+  rows per page, the detail box's size, tinting whole rows, and the art
+  order.
+
+## §1 What the lists draw today
+
+![Today: the bag and moves pages](85-bag-and-move-lists/00-today.svg)
+
+| Surface | Where | A row today | Under the list |
+|---|---|---|---|
+| Hub Tab menu, Bag | `features/town/ui/hub-menu/hub-menu.component.ts` (`entries()`) | name, `x12` | `describeItem`, prefixed with the town-use hint when `isTownUsable` |
+| Hub Tab menu, Moves | the same file | name only (`aside: ''`) | `describeMove` |
+| Dungeon ground menu, Items and Throw | `features/dungeon/ui/hud/dungeon-ground-menu.component.ts` | name, `🔒 Sticky` mark, `x3` | `describeItem` |
+| Dungeon ground menu, Moves (leader), a teammate's Moves, Link, restore picker | the same file (`moveRows`, `allyMoveRows`, `linkGaps`, `restoreRows`) | link bracket, name, "Hits allies" tag, `22/25` | `describeMove` |
+| Team box, Info panel | `features/dungeon/ui/dialog/team-management-dialog/` (`.detail-moves`) | bold name, PP, a line of `describeMove` prose | (none) |
+| Move Relearner, move replace | `features/town/ui/dialog/move-relearner-dialog/`, `features/dungeon/ui/dialog/move-replace-dialog/` | name in a button | (varies) |
+
+What that costs a player:
+
+- **The type is never on the row.** Comparing four moves means moving
+  the cursor over each and reading a line. The battle bar shows all four
+  at once (doc 69 §3 [H]).
+- **The info line is English and raw.** `describeMove` builds
+  `Fire · Special · 40 power · 100% accuracy · range: front-1 — …`. The
+  range is the internal key (`front-1`), not the words the move card and
+  `app-move-details` use ("Front"), and none of the line is translated.
+  `describeItem` is English too.
+- **Town usability is said only for the row under the cursor.** A player
+  cannot see which items in the bag work in town without stepping through
+  all of them.
+- **A TM is a disc and a name.** The bag does not say the move's type, its
+  power, or who can learn it, although `tmTargetFact` (town item use)
+  already knows who can.
+
+The shops and Kangaskhan Storage are not in this list: they already draw
+`appPmdItemTile` (32px art, name, a line, a count badge), since the owner's
+2026-11-20 "make these lists consistent" pass. This design brings the two
+menus' bags up to the same look at a list's density.
+
+## §2 What is already built and reused
+
+| Part | File | Used for |
+|---|---|---|
+| Type badge, PixelLab pixel strip with vector fallback | `shared/components/type-icon/` (`ui/type-icons.png`) | every move row, TM row, matchups |
+| Type chip (fill + word, 4.5:1) | `shared/components/type-chip/` | the detail box |
+| Type accent (the move card's left edge, 3:1 on its body) | `typeTint()` in `shared/config/type-colours.config.ts` | the move row's edge |
+| Move details panel and preview card | `shared/components/move-details/` | the Team box's moves (the Colosseum's pattern) |
+| Range, target and category words | `moveRangeKey`, `moveTargetKey`, `moveCategoryKey` (`story.moveDetails.*`) | the detail box, replacing `front-1` |
+| Item sprite chain | `shared/components/item-icon/` (`itemIconChain`) | every bag row and the detail box |
+| TM disc per type | `TM_DISC_BY_TYPE` in `shared/config/item-registry.ts` | nothing new: the sprite already says the type |
+| TM learnability | `tmTargetFact` / `TmLearnability` (`features/town/services/item-use/`) | the detail box's "who can learn it" |
+| Windowed list, cursor, rail, paging | `appPmdCursorList`, `lib-game-menu` (doc 29) | unchanged: the rows go inside them |
+
+**Behavior (decided):** no new primitive, no new list model. The two rows
+are display components drawn INSIDE today's row buttons (the
+`appPmdItemTile` pattern: the button stays the list's, with its focus, its
+label and its handlers, and the row only owns how it looks). The lists keep
+their `appPmdCursorList` / `lib-game-menu` hosts, their keys, their paging
+and their pad handling exactly as they are. Not one interactive element is
+added inside a row.
+
+## §3 The move row and the move box
+
+![The dungeon Moves page, proposed](85-bag-and-move-lists/01-dungeon-moves.svg)
+
+**The row** (`shared/components/move-row/`, `app-move-row`, display only),
+left to right:
+
+1. the link bracket where it is today, outside the row's box (unchanged);
+2. a 4px edge in the type's `typeTint().accent`, the move card's own edge;
+3. the type badge (`app-type-icon`);
+4. the move name, registry English, `lang="en"` (the content rules);
+5. a state word when there is one: No PP, Sealed, a status lock's word,
+   Hits allies (all of them exist today as keys; each is a word, never
+   color alone);
+6. the category glyph (§6), then the power (a dash for Status), then PP
+   as `now/max`, red at zero. Three right-aligned columns, so four rows
+   read as a table; the small "Cat. / Pow. / PP" heads above them are
+   `aria-hidden` decoration.
+
+**Behavior (decided):** the row's words for a screen reader are its
+button's `aria-label`, in the move card's order: "Ember, Fire, Special,
+power 40, 22 of 25 PP" (plus the state, plus "linked to the next move"),
+from new keys beside `dungeon.hud.moves.*`. The badge and the glyphs are
+`aria-hidden`.
+
+**The move box** replaces the four-line `menu-info` slot on every move page
+and keeps its fixed height (the slot is fixed so hover cannot resize the
+menu, and that stays true). It shows the type chip and the category, then
+Power, Accuracy, Range and PP as four labeled numbers, then the effect
+text. The labels and the range word come from `story.moveDetails.*`, so
+the `front-1` leak goes away; the effect stays registry English, marked
+`lang="en"`. It follows the cursor, as the info line does, so a keyboard,
+pad or touch player gets it with no hover. It is tied to the list with
+`aria-describedby`.
+
+**Behavior (decided):** the Link moves and Reorder moves rows stay rows at
+the foot of the Moves page, drawn as today (they are actions, not moves).
+
+**The hub's Moves page** draws the same rows. It gains the PP column and the
+link brackets it never had, and stays read-only in town.
+
+![The hub Tab menu, proposed](85-bag-and-move-lists/03-hub-menu.svg)
+
+**The Team box's Info panel** turns its prose move list into four move rows.
+Each is a `libGameBtn` with `appMovePreview`, inside a `data-move-list`, so
+the full move card opens beside the list on focus, hover or tap, which is
+the documented host pattern of `app-move-details` that the Colosseum
+already uses. Types, Weak to and Resists become badges with their words
+(each badge `aria-hidden`, the line's text unchanged for a screen reader).
+The Move Relearner and the move replace dialog take the same rows in their
+own child (§10, BM-6).
+
+![The Team box Info panel, proposed](85-bag-and-move-lists/04-team-info.svg)
+
+## §4 The bag row and the item box
+
+![The dungeon Items page, proposed](85-bag-and-move-lists/02-dungeon-bag.svg)
+
+**The row** (`shared/components/bag-row/`, `app-bag-row`, display only):
+
+1. the item's own sprite (`app-item-icon`) in a square box (24 design px is
+   the recommendation, Q2);
+2. the item name;
+3. markers, each a glyph AND a word: Sticky (today's `🔒` emoji becomes
+   the lock glyph, §6), Use (in town only: `isTownUsable`, today said only
+   for the row under the cursor), and for a TM its move's type badge;
+4. the count, `×3`.
+
+**Behavior (decided):** a Sticky row stays dimmed and `aria-disabled`, as
+today. The row's `aria-label` keeps today's `itemAriaLabel` wording and
+appends "usable in town" where the marker shows.
+
+**The item box** replaces the info line on the Items and Throw pages, the
+item action submenu and the hub's Bag, at the same fixed height: the sprite
+at 48 design px, the name, the category as a word (new keys, one per
+`ItemCategoryId`), then `describeItem`'s text. A TM's box also shows its
+move's type chip, category and power, and who in the party can learn it
+(`tmTargetFact`). In town the box says "Usable in town" when it is.
+
+**Behavior (decided):** the rows and the box read the same registry the
+lists read now. Nothing about what a bag holds, its slot count (doc 57 §3)
+or its order changes, unless the owner picks Sort (Q1).
+
+## §5 Phones and the screen-space rules
+
+![The Items page on a portrait phone, proposed](85-bag-and-move-lists/05-phone-portrait.svg)
+
+- **Design space** (the dungeon ground menu, inside `.overlay-wrapper`):
+  raw design px, font sizes times `--ui-font-scale`, no `vh`/`vw`.
+- **The band sheet** (the hub Tab menu on a phone held upright,
+  `PmdBandSheetDirective`): rows at least 44px and text at least 14px, the
+  box docked at the foot so the list never moves under a thumb, and the
+  sheet's own Use and Back, because it covers the deck's A and B
+  (doc 59). The dungeon ground menu gets the same rules wherever it reaches
+  the band.
+- **Row height is uniform by arithmetic** (doc 29 §6.1): a windowed list
+  measures one row and fits a page. A row with art is taller than 26 design
+  px, so every row on the page grows together (Q2), and nothing wraps.
+- **One layout fact in an existing probe**, not a new e2e file: the bag row's
+  height on `ui-scale-probe`'s portrait phone (CLAUDE.md, "A browser test
+  has to need a browser").
+
+## §6 Art: the PixelLab order
+
+![The icons that exist, and the five the order adds](85-bag-and-move-lists/06-art-order.svg)
+
+What exists needs no new art: the 18 type icons (`ui/type-icons.png`, drawn
+with PixelLab for this game on 2026-11-04), every item's sprite, and the TM
+discs, which already carry one color per type.
+
+The order, for the operator, who draws with PixelLab and publishes to the
+CDN (the owner offered the subscription, 2026-12-04). It is written out
+row by row in
+[`docs/art/orders/2026-12-04-bag-and-move-icons.md`](../art/orders/2026-12-04-bag-and-move-icons.md):
+
+| Strip | Cells (16×16, in order) |
+|---|---|
+| `ui/move-category-icons.png` | Physical, Special, Status |
+| `ui/bag-marks.png` | Sticky, Use in town |
+
+**Behavior (decided):** each strip loads the way the type strip does
+(`TypeIconSheetService`: one image per app, a `ready` signal, the cell by
+index). Until it loads, or when it never does, the row draws a vector glyph
+on the same 16-unit grid (the stand-ins in mockup 06). So every child in
+§10 ships on the vector glyphs and none waits on the art. The designs are
+original: a burst, rings and two arrows, not the main series' category
+marks.
+
+## §7 Accessibility and controls
+
+- **Words always** (WCAG 1.4.1): every badge, glyph, edge and marker sits
+  beside a word on screen, and the row's accessible name says all of it.
+  The badge and glyph hosts are `aria-hidden`.
+- **Contrast:** the type edge is `typeTint().accent`, already held to 3:1
+  against its body (SC 1.4.11, `type-colours.config.spec.ts`). Row text
+  stays the panel's white on the panel. Whole-row tints are Q4.
+- **Focus, hover and selected stay ngx-ui's** (the global ring, the
+  `.menu-item.selected` wash). The rows add no `:focus` or `:hover` of their
+  own (`pmd/no-component-interaction-styles`).
+- **Keyboard, pad and touch:** unchanged, because the lists are unchanged.
+  The boxes follow the cursor and are never hover-only.
+- **Language:** every new word is a key in en, es and ja. Move names stay
+  English (owner); item names are #5348; until then both, and the effect
+  text, are registry English marked `lang="en"`.
+
+## §8 Behavior (decided)
+
+1. Two display components, `app-move-row` and `app-bag-row`, drawn inside
+   today's row buttons. No new list, roving model or primitive.
+2. The hub and the dungeon draw the same rows and the same boxes.
+3. The detail box replaces the info line at the same fixed height and
+   follows the cursor.
+4. The move box's labels and range words come from `story.moveDetails.*`,
+   which retires the raw `front-1` in the info line.
+5. The Team box's moves use `appMovePreview`, the Colosseum's pattern.
+6. The art loads as strips with vector fallbacks; the children ship on the
+   fallbacks.
+7. Shops and storage keep `appPmdItemTile`; nothing here touches them.
+8. The Link moves and Reorder moves rows stay where they are.
+
+## §9 Questions for the owner
+
+Each has a default a child builds until the owner answers, kept in one
+place, so changing the answer later is one edit.
+
+| # | Question | Recommended | Alternative |
+|---|---|---|---|
+| Q1 | Should the bag get a **Sort** command? | Yes, EoS's: one action on the Items page that orders the bag by category (food, berries, seeds, drinks, orbs, throwables, held items, TMs, keys, boxes, materials, tools, furniture), then by registry order. A new key and pad binding in `input-bindings.config.ts`. | No sort (today's pick-up order); or category tabs, which cost a tab strip on a 16-slot bag |
+| Q2 | **Row height**: art at 24 design px makes rows 36px, so the 40%-height pane shows 13 rows a page instead of 16. | 24px art, 36px rows | 16px art in today's 26px rows (16 a page, the sprite small) |
+| Q3 | **Move box size** in the dungeon ground menu | The compact box (chip, category, four numbers, effect), as mocked | The full `app-move-details` panel (adds target), which needs a taller fixed slot |
+| Q4 | **Tint**: color each move row faintly by its type, as the battle cards are? | No: the type edge and the badge only. Four tinted rows under a gold cursor wash read as noise in a list. | Tint every row like the cards (`TYPE_TINT_SHARE`) |
+| Q5 | **Art**: order the five icons in §6 from PixelLab? | Yes, as §6 and the order file | Keep the vector glyphs for good |
+
+## §10 Children
+
+Each is one pull request; BM-1 and BM-4 come first, and the rest depend on
+one of them.
+
+| # | Child | Builds | Tests |
+|---|---|---|---|
+| BM-1 | `app-move-row` + the category glyphs (vector) + the move row aria label keys | `shared/components/move-row/`; adopt on the dungeon Moves, teammate Moves, restore and Link pages | unit: the label order, every state word, the edge's 3:1 (reuses `typeTint`) |
+| BM-2 | The move box | replaces `menu-info` on every move page, hub and dungeon; `story.moveDetails.*` words | unit: no `front-1` in any move box; fixed height across all moves |
+| BM-3 | The hub Moves page | `app-move-row` in `hub-menu.component.ts`, with PP and brackets | unit |
+| BM-4 | `app-bag-row` + the item box + category word keys | `shared/components/bag-row/`; the dungeon Items and Throw pages, the hub Bag, the TM facts and learners | unit; `ui-scale-probe`'s phone gets the row height (§5) |
+| BM-5 | Team box Info panel | move rows with `appMovePreview`, matchup badges | unit; the `features/dungeon` AOT run |
+| BM-6 | Move Relearner and move replace | `app-move-row` in both dialogs | unit |
+| BM-7 | Sort (only if Q1 is yes) | the action, the binding, the order table | unit: the order is stable and total over every `ItemCategoryId` |
+| BM-8 | The art strips (after Q5 and the operator's upload) | two `*SheetService`s on the `TypeIconSheetService` pattern | unit: the cell order; the vector fallback when the strip 404s |
+
+Out of scope: the battle move cards and wheel (already done, doc 69),
+the shops and storage (`appPmdItemTile`), and translating item names
+(#5348; move names stay English, by the owner's rule).
+
+## §11 The mockups
+
+All seven are SVG in [`85-bag-and-move-lists/`](85-bag-and-move-lists/),
+drawn at design-space pixels in the game's panel colors, with the real type
+colors and the real vector type glyphs read from `type-colours.config.ts`
+and `type-icon.component.ts`. **The item pictures in them are placeholders**:
+the game draws each item's own CDN sprite through `app-item-icon`, which is
+third-party art and is not copied into this repository. The category and
+marker glyphs are the vector stand-ins of §6. Numbers and effect lines are
+illustrative.
+
+| File | Shows |
+|---|---|
+| `00-today.svg` | the bag and moves pages as they draw today |
+| `01-dungeon-moves.svg` | the dungeon Moves page with move rows and the move box |
+| `02-dungeon-bag.svg` | the dungeon Items page with bag rows and the item box (a TM selected) |
+| `03-hub-menu.svg` | the hub Tab menu's Bag and Moves pages |
+| `04-team-info.svg` | the Team box Info panel with move rows and the move preview card |
+| `05-phone-portrait.svg` | the Items page in the band sheet on a phone held upright |
+| `06-art-order.svg` | the icons that exist, and the five the order adds |

@@ -1,3 +1,4 @@
+import EN from '../../../../../public/i18n/en.json';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
@@ -5,8 +6,13 @@ import {
     balanceStorage,
     copiesFreeing,
     countsByStack,
+    HOME_CHEST_POOLS,
+    STORAGE_COUNTER_KEYS,
+    STORAGE_POOLS,
     homeStorageCap,
+    materialShelfCap,
     matchesStorageKind,
+    storageFirst,
     storagePoolsForKind,
     planPoolDeposit,
     poolUsage,
@@ -17,7 +23,7 @@ import {
 } from './storage-pools';
 
 /**
- * The two storage limits (doc 57): which one an item counts toward, what a
+ * The three storage limits (doc 57): which one an item counts toward, what a
  * row of it costs there, and how much more of it fits.
  */
 describe('storage pools (doc 57)', () => {
@@ -31,11 +37,26 @@ describe('storage pools (doc 57)', () => {
     const BOX = firstOf('box');
 
     describe('storagePoolFor', () => {
-        it('files furniture, materials and tools under home', () => {
+        it('files furniture and tools under home', () => {
             expect(storagePoolFor(FURNITURE)).toBe('home');
-            expect(storagePoolFor('wood')).toBe('home');
             expect(storagePoolFor('needle')).toBe('home');
             expect(storagePoolFor('watering_can')).toBe('home');
+        });
+
+        it('files every crafting material, and nothing else, on the materials shelf (§7)', () => {
+            for (const def of Object.values(ITEM_REGISTRY)) {
+                expect(storagePoolFor(def.id) === 'materials', def.id).toBe(def.category === 'material');
+            }
+            expect(storagePoolFor('wood')).toBe('materials');
+            expect(storagePoolFor('bloom_red')).toBe('materials');
+        });
+
+        it('sends everything kept at home to storage first, and nothing of Kangaskhan\'s', () => {
+            expect(storageFirst('wood')).toBe(true);
+            expect(storageFirst(FURNITURE)).toBe(true);
+            expect(storageFirst('needle')).toBe(true);
+            expect(storageFirst('oran_berry')).toBe(false);
+            expect(storageFirst('reviver_seed')).toBe(false);
         });
 
         it('files everything else under Kangaskhan, boxes and evolution items included', () => {
@@ -67,7 +88,7 @@ describe('storage pools (doc 57)', () => {
             expect(storageCost(BOX, 4)).toBe(4);
         });
 
-        it('counts home items in stacks: a pile of up to 99 is one, a piece is one', () => {
+        it('counts home and shelf items in stacks: a pile of up to 99 is one, a piece is one', () => {
             expect(storageCost('wood', 99)).toBe(1);
             expect(storageCost('wood', 100)).toBe(2);
             expect(storageCost(FURNITURE, 3)).toBe(3);
@@ -90,7 +111,8 @@ describe('storage pools (doc 57)', () => {
 
         it('sums each pool in its own unit and leaves locked copies out', () => {
             expect(poolUsage(rows, 'kangaskhan')).toBe(10 + 2);
-            expect(poolUsage(rows, 'home')).toBe(2 + 2);
+            expect(poolUsage(rows, 'home')).toBe(2);
+            expect(poolUsage(rows, 'materials')).toBe(2);
         });
 
         it('lays the stacks out from the item total, not row by row', () => {
@@ -98,7 +120,15 @@ describe('storage pools (doc 57)', () => {
                 { itemId: 'wood', qty: 30 },
                 { itemId: 'wood', qty: 30 },
             ];
-            expect(poolUsage(split, 'home')).toBe(1);
+            expect(poolUsage(split, 'materials')).toBe(1);
+        });
+    });
+
+    describe('materialShelfCap', () => {
+        it('is one flat, high number: above every home tier\'s limit at the campsite', () => {
+            expect(materialShelfCap()).toBe(BALANCE.materialShelfStacks);
+            expect(BALANCE.materialShelfStacks).toBe(999);
+            expect(materialShelfCap()).toBeGreaterThan(homeStorageCap(undefined));
         });
     });
 
@@ -114,7 +144,7 @@ describe('storage pools (doc 57)', () => {
     });
 
     describe('storageRoomFor', () => {
-        const caps = { kangaskhan: 10, home: 3 };
+        const caps = { kangaskhan: 10, home: 3, materials: 3 };
 
         it('gives the room in a partial throwable stack for free', () => {
             // 9 berries + one Gravelerock stack of 22 = the whole limit of 10
@@ -126,7 +156,7 @@ describe('storage pools (doc 57)', () => {
             expect(storageRoomFor(rows, 'gravelerock', caps)).toBe(CAP - 22);
             expect(storageRoomFor(rows, 'oran_berry', caps)).toBe(0);
             // A free unit of the limit is a whole stack more
-            const roomier = { kangaskhan: 11, home: 3 };
+            const roomier = { kangaskhan: 11, home: 3, materials: 3 };
             expect(storageRoomFor(rows, 'gravelerock', roomier)).toBe(CAP - 22 + CAP);
             expect(storageRoomFor(rows, 'oran_berry', roomier)).toBe(1);
         });
@@ -148,18 +178,32 @@ describe('storage pools (doc 57)', () => {
             const rows = [
                 { itemId: 'oran_berry', qty: 10 },
                 { itemId: 'wood', qty: 50 },
+                { itemId: FURNITURE, qty: 1 },
             ];
             expect(storageRoomFor(rows, 'oran_berry', caps)).toBe(0);
-            // 49 into the wood pile, then two free stacks
+            // 49 into the wood pile, then two free shelf stacks
             expect(storageRoomFor(rows, 'wood', caps)).toBe(49 + 2 * CAP);
             expect(storageRoomFor(rows, FURNITURE, caps)).toBe(2);
+        });
+
+        it('keeps the shelf and home apart: a full home still takes wood, a full shelf a chair', () => {
+            const fullHome = [{ itemId: FURNITURE, qty: 3 }];
+            expect(storageRoomFor(fullHome, FURNITURE, caps)).toBe(0);
+            expect(storageRoomFor(fullHome, 'wood', caps)).toBe(3 * CAP);
+            const fullShelf = [{ itemId: 'wood', qty: 3 * CAP }];
+            expect(storageRoomFor(fullShelf, 'wood', caps)).toBe(0);
+            expect(storageRoomFor(fullShelf, 'stone', caps)).toBe(0);
+            expect(storageRoomFor(fullShelf, FURNITURE, caps)).toBe(3);
         });
     });
 
     describe('planPoolDeposit', () => {
         it('fills each pool on its own, and a full one does not stop the other', () => {
-            const caps = { kangaskhan: 5, home: 2 };
-            const stored = [{ itemId: 'wood', qty: CAP }]; // one of two home stacks
+            const caps = { kangaskhan: 5, home: 1, materials: 2 };
+            const stored = [
+                { itemId: 'wood', qty: CAP }, // one of two shelf stacks
+                { itemId: FURNITURE, qty: 1 }, // home's only one
+            ];
             const bag = [
                 { itemId: 'wood', qty: 120 },
                 { itemId: 'oran_berry', qty: 4 },
@@ -169,18 +213,18 @@ describe('storage pools (doc 57)', () => {
             ];
             const plan = planPoolDeposit(bag, stored, caps);
             expect(plan.moves).toEqual([
-                // Wood takes the last home stack; the furniture finds none
+                // Wood takes the last shelf stack; the full home does not stop it
                 { itemId: 'wood', qty: CAP },
                 { itemId: 'oran_berry', qty: 4 },
                 // Gravelerocks take the last Kangaskhan unit as one stack
                 { itemId: 'gravelerock', qty: 30 },
             ]);
-            expect(plan.leftover).toEqual({ home: 120 - CAP + 1, kangaskhan: 2 });
+            expect(plan.leftover).toEqual({ materials: 120 - CAP, home: 1, kangaskhan: 2 });
             expect(plan.sticky).toBe(1);
         });
 
         it('moves a pile as far as it fits and tops up a partial stack for free', () => {
-            const caps = { kangaskhan: 3, home: 500 };
+            const caps = { kangaskhan: 3, home: 500, materials: 500 };
             const stored = [
                 { itemId: 'gravelerock', qty: 90 },
                 { itemId: 'oran_berry', qty: 2, lockedQty: 7 },
@@ -193,16 +237,16 @@ describe('storage pools (doc 57)', () => {
             ];
             const plan = planPoolDeposit(bag, stored, caps);
             expect(plan.moves).toEqual([{ itemId: 'gravelerock', qty: CAP - 90 }]);
-            expect(plan.leftover).toEqual({ kangaskhan: 12 - (CAP - 90) + 5, home: 0 });
+            expect(plan.leftover).toEqual({ kangaskhan: 12 - (CAP - 90) + 5, home: 0, materials: 0 });
         });
 
         it('leaves stuck copies in the bag and moves nothing when none are loose', () => {
             const plan = planPoolDeposit(
                 [{ itemId: 'oran_berry', qty: 3, stickyQty: 3 }],
                 [],
-                { kangaskhan: 64, home: 500 },
+                { kangaskhan: 64, home: 500, materials: 500 },
             );
-            expect(plan).toEqual({ moves: [], leftover: { kangaskhan: 0, home: 0 }, sticky: 3 });
+            expect(plan).toEqual({ moves: [], leftover: { kangaskhan: 0, home: 0, materials: 0 }, sticky: 3 });
         });
     });
 
@@ -213,9 +257,10 @@ describe('storage pools (doc 57)', () => {
                 { itemId: 'gravelerock', qty: 120 },
                 { itemId: 'wood', qty: 150, lockedQty: 40 },
             ];
-            expect(storageUsage(rows, { kangaskhan: 64, home: 500 })).toEqual({
+            expect(storageUsage(rows, { kangaskhan: 64, home: 500, materials: 999 })).toEqual({
                 kangaskhan: { used: 10 + 2, cap: 64, locked: 5 },
-                home: { used: 2, cap: 500, locked: 40 },
+                home: { used: 0, cap: 500, locked: 0 },
+                materials: { used: 2, cap: 999, locked: 40 },
             });
         });
     });
@@ -240,7 +285,7 @@ describe('storage pools (doc 57)', () => {
     });
 
     describe('balanceStorage', () => {
-        const caps = { kangaskhan: 10, home: 2 };
+        const caps = { kangaskhan: 10, home: 2, materials: 2 };
         const owned = (rows: { itemId: string; qty: number; lockedQty?: number }[]) =>
             Object.fromEntries(rows.map(r => [r.itemId, r.qty + (r.lockedQty ?? 0)]));
 
@@ -291,7 +336,8 @@ describe('storage UI views keep the capacity pools intact', () => {
         for (const [id, kind, pool] of [
             ['oran_berry', 'dungeon', 'kangaskhan'],
             ['power_band', 'held', 'kangaskhan'],
-            ['wood', 'crafting', 'home'],
+            ['wood', 'materials', 'materials'],
+            ['wood', 'crafting', 'materials'],
             ['chisel', 'crafting', 'home'],
             ['stump_chair', 'furniture', 'home'],
             ['garden_sunflower', 'furniture', 'home'],
@@ -300,12 +346,14 @@ describe('storage UI views keep the capacity pools intact', () => {
             expect(ITEM_REGISTRY[id], id).toBeDefined();
             expect(matchesStorageKind(id, kind), id).toBe(true);
             expect(matchesStorageKind(id, 'all'), id).toBe(true);
-            expect(matchesStorageKind(id, 'base'), id).toBe(pool === 'home');
+            expect(matchesStorageKind(id, 'base'), id).toBe(HOME_CHEST_POOLS.includes(pool));
             expect(storagePoolFor(id), id).toBe(pool);
         }
         expect(matchesStorageKind('wood', 'dungeon')).toBe(false);
         expect(matchesStorageKind('chisel', 'furniture')).toBe(false);
         expect(matchesStorageKind('stump_chair', 'crafting')).toBe(false);
+        expect(matchesStorageKind('chisel', 'materials')).toBe(false);
+        expect(matchesStorageKind('reviver_seed', 'materials')).toBe(false);
         expect(matchesStorageKind('power_band', 'dungeon')).toBe(false);
     });
 
@@ -323,11 +371,34 @@ describe('storage UI views keep the capacity pools intact', () => {
         expect(matchesStorageKind('reviver_seed', 'base')).toBe(false);
         expect(matchesStorageKind('watering_can', 'crafting')).toBe(true);
         const rows = [{ itemId: 'reviver_seed', qty: 2 }, { itemId: 'wood', qty: 12 }];
-        expect(storageUsage(rows, { kangaskhan: 200, home: 500 })).toEqual({
+        expect(storageUsage(rows, { kangaskhan: 200, home: 500, materials: 999 })).toEqual({
             kangaskhan: { used: 2, cap: 200, locked: 0 },
-            home: { used: 1, cap: 500, locked: 0 },
+            home: { used: 0, cap: 500, locked: 0 },
+            materials: { used: 1, cap: 999, locked: 0 },
         });
-        expect(storagePoolsForKind('crafting')).toEqual(['kangaskhan', 'home']);
+        expect(storagePoolsForKind('crafting')).toEqual(['kangaskhan', 'home', 'materials']);
+        expect(storagePoolsForKind('materials')).toEqual(['materials']);
+        expect(storagePoolsForKind('base')).toEqual(['home', 'materials']);
         expect(storagePoolsForKind('furniture')).toEqual(['home']);
+    });
+
+    it('counts every view\'s rows toward a limit that view counts', () => {
+        const kinds = ['all', 'base', 'dungeon', 'held', 'crafting', 'materials', 'furniture'] as const;
+        for (const kind of kinds) {
+            for (const def of Object.values(ITEM_REGISTRY)) {
+                if (!matchesStorageKind(def.id, kind)) continue;
+                expect(storagePoolsForKind(kind), `${kind}: ${def.id}`).toContain(storagePoolFor(def.id));
+            }
+        }
+    });
+
+    it('names a counter for every limit, each key in the English pack', () => {
+        const en = EN as Record<string, unknown>;
+        const read = (key: string): unknown =>
+            key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en);
+        for (const pool of STORAGE_POOLS) {
+            expect(typeof read(STORAGE_COUNTER_KEYS[pool].label), pool).toBe('string');
+            expect(typeof read(STORAGE_COUNTER_KEYS[pool].aria), pool).toBe('string');
+        }
     });
 });

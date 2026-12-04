@@ -4035,6 +4035,16 @@ export const BALANCE = {
     allyBuffMinHp: 0.5,
     allyBuffShare: 0.5,
     /**
+     * A partner's step toward a foe (#5608, `crowdSafeStep` in
+     * `ally-positioning.ts`) is refused when this many foes or more could
+     * strike its landing tile, if another step brings a foe into reach of a
+     * ranged move instead or holding keeps it beside the leader. A foe
+     * already beside the leader is not counted: stepping in there joins his
+     * fight (`EnemyAI.foesBeside`). Two: one foe at a time is a fair trade;
+     * two is the pocket a corridor mouth exists to avoid.
+     */
+    allyCrowdFoes: 2,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic
@@ -5099,12 +5109,23 @@ export const BALANCE = {
     homeFreeSnapTiles: 0.25,
     /**
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
-     * house, extension, yard. Furniture, materials and tools count here, a
-     * stack of up to 99 as one and a non-stackable piece as one; everything
-     * else counts toward Kangaskhan's `storageCap`. No home yet reads the
-     * campsite's number (`homeStorageCap`).
+     * house, extension, yard. Furniture and tools count here, a stack of up
+     * to 99 as one and a non-stackable piece as one; crafting materials go
+     * on their own shelf (`materialShelfStacks`) and everything else counts
+     * toward Kangaskhan's `storageCap`. No home yet reads the campsite's
+     * number (`homeStorageCap`).
      */
     homeStorageStacksByTier: [500, 500, 1000, 2000, 2000],
+    /**
+     * The materials shelf's limit, in STACKS of 99 (doc 57 §7): crafting
+     * materials only, the same at every rank and home tier. Owner
+     * 2026-12-04: "it should have a cap, but a high cap". 999 stacks is
+     * 98,901 copies, about 2,700 of each of today's 36 materials, where the
+     * dearest recipe spends 20 of one; it is twice the campsite's whole home
+     * limit, so a new player never meets it, and still a number, so a
+     * runaway grant cannot grow the save without end.
+     */
+    materialShelfStacks: 999,
     /**
      * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
      *
