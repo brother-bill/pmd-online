@@ -427,6 +427,33 @@ host ordered the displaced player a free step they never asked for.
     `floor-sync.service.spec.ts` (the client half), `teammate-bump.spec.ts`
     (input), `parse.spec.ts` (the wire fields).
 
+### §3.2 The two world-phase clocks (2026-07-27; weather moved 2026-12-04)
+
+Solo play runs the world phase once a turn. In a party it is two clocks
+(`TurnEngine.processWorldPhase`, `WorldPhaseScope`):
+
+- **Personal**: this body's upkeep, driven by what THIS player does: belly,
+  the leader's and its local allies' status ticks, damaging weather's chip on
+  the party (`applyPartyWeatherChip`), and natural regen. Owner-authoritative
+  (bucket 2); presence carries the HP to teammates.
+- **Shared**: the floor's clock, round-locked so every client agrees: enemy
+  status ticks, weather duration, damaging weather's chip on the ENEMIES
+  (host only; a puppet takes enemy HP from `enemyHpSet`), floor conditions,
+  the floor's turn limit, reinforcements.
+
+An engaged player takes both from the round tick. A free-roamer already ran
+its personal half on its own steps, so the round brings it the shared half
+only (`worldScopeForRoundTick`), or it would age twice.
+
+Until 2026-12-04 (#5509) the leader's weather chip was on the shared clock
+while its regen was on the personal one, and regen paused in damaging
+weather. A free-roamer standing still in a sandstorm bled on a teammate's
+rounds and never healed. The chip now sits beside regen, so both count the
+same turns for every player, and it runs a little slower than base regen
+(`BALANCE.damagingWeatherTickEvery`): a walking party that is not immune
+just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
+`weather-regen-balance.spec.ts`.
+
 ## §4 Failure handling
 
 - **Peer drop mid-combat (corrected 2026-09-21 — the old text described a

@@ -1107,7 +1107,7 @@ export const FLOOR_NUMBERS_TABLE: WikiTable = {
         ['Sight in a corridor', `${BALANCE.corridorSight} tiles around you`, 'Enemies see as far.'],
         ['Turns on a floor', commas(BALANCE.floorTurnLimit), 'Three warnings, then a wind sweeps the team out of the dungeon. Boss floors and dojo mats have no limit.'],
         ['A new enemy', `Every ${BALANCE.reinforcementIntervalTurns} turns`, 'Up to a limit.'],
-        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly, a damaging condition or damaging weather stops it.'],
+        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly or a damaging condition stops it; damaging weather does not.'],
     ],
 };
 
@@ -1128,8 +1128,8 @@ export const WEATHER_TABLE: WikiTable = {
     caption: 'What the weather does',
     headings: ['Weather', 'Effect'],
     rows: [
-        ['Sandstorm', `Chips 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist it.`],
-        ['Hail', `Chips 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist it.`],
+        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. Natural healing is a little faster, so a team that is walking still gains HP.`],
+        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. Natural healing is a little faster, so a team that is walking still gains HP.`],
         ['Sun', 'Boosts Fire.'],
         ['Rain', 'Boosts Water.'],
         ['Fog', 'Halves Electric damage and how far enemies see.'],

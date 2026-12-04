@@ -1209,8 +1209,11 @@ export class TurnEngine implements TurnEngineContext {
         this.spawnerLoader = pokemonLoader;
         this.spawnerPool = enemyPool;
         this.spawnerOptions = options;
-        // A new floor restarts the reinforcement clock (see turnsOnFloor).
+        // A new floor restarts the reinforcement clock (see turnsOnFloor),
+        // and the party's weather chip with it: the old floor's sandstorm
+        // owes the new floor's nothing.
         this.turnsOnFloor = 0;
+        this.weatherChipCounter = 0;
         this.prewarmSpawnPool();
     }
 
@@ -2343,11 +2346,12 @@ export class TurnEngine implements TurnEngineContext {
      * Which half of the world phase to run (doc 10 §3, 2026-07-27).
      *
      * The world phase is really TWO clocks that solo play conflates:
-     *  - `personal` — this body's own upkeep: belly, its status DoT, its
-     *    natural regen. Driven by what THIS player does.
-     *  - `shared`   — the floor's clock: enemy status ticks, weather duration
-     *    and chip, reinforcements, boss scripts. Must stay round-locked so
-     *    every client agrees.
+     *  - `personal` — this body's own upkeep: belly, its status DoT, the
+     *    damaging weather's chip on the party and its natural regen. Driven
+     *    by what THIS player does.
+     *  - `shared`   — the floor's clock: enemy status ticks, weather duration,
+     *    the weather's chip on the enemies, reinforcements, boss scripts.
+     *    Must stay round-locked so every client agrees.
      *
      * Solo runs both together ('all'), which is the classic PMD behaviour.
      * In a party they split: see `worldScopeForRoundTick`.
@@ -2458,7 +2462,93 @@ export class TurnEngine implements TurnEngineContext {
 
         await this.tickAllyStatuses();
 
+        if (!(await this.applyPartyWeatherChip())) return false;
         this.applyNaturalRegen();
+        return true;
+    }
+
+    /**
+     * Personal turns the party has spent in damaging weather since its last
+     * chip. ONE counter for the leader and its local allies (EoS keeps one
+     * per floor too, `weather_damage_counter`), so the whole party is
+     * chipped on the same turn and its log lines arrive together.
+     */
+    private weatherChipCounter = 0;
+
+    /**
+     * Damaging weather's chip on the local party (#5509), on the PERSONAL
+     * clock beside natural regen, so chip and regen count the same turns for
+     * every player whatever their engagement. On the shared round clock (as
+     * it was) a free-roamer standing still bled on a teammate's rounds while
+     * its regen, which counts its own turns, never moved.
+     *
+     * `damagingWeatherDamage` every `damagingWeatherTickEvery` turns, just
+     * under base regen, so
+     * a walking party that is not immune nets a little HP rather than losing
+     * it (owner: "you should just barely out-regen it"). `weatherChipImmune`
+     * still spares a type line. Owner-authoritative in MP like the regen:
+     * remote-peer mirrors are never chipped here. Returns false when the run
+     * ended under it.
+     */
+    private async applyPartyWeatherChip(): Promise<boolean> {
+        const weather = this.getWeather();
+        if (!isDamagingWeather(weather)) {
+            this.weatherChipCounter = 0;
+            return true;
+        }
+        this.weatherChipCounter++;
+        if (this.weatherChipCounter < BALANCE.damagingWeatherTickEvery) return true;
+        this.weatherChipCounter = 0;
+
+        const chip = BALANCE.damagingWeatherDamage;
+        const label = weather ?? '';
+        let moved = false;
+
+        // The leader. A downed spectator (0 HP) is not chipped again.
+        const leader = this.playerAdapter;
+        if (leader.stats.hp > 0 && !weatherChipImmune(leader.stats.types, weather)) {
+            moved = true;
+            this.recordFatalDamage(leader, {
+                source: weather ? { key: `dungeon.hud.weather.${weather}` } : DEFEAT_SOURCE.weather,
+                damage: chip,
+            });
+            leader.stats.hp -= chip;
+            this.addMessage('dungeon.log.weather.buffets', { weather: label, amount: chip });
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: leader.id,
+                damage: chip,
+                remainingHp: Math.max(0, leader.stats.hp),
+            });
+            if (leader.stats.hp <= 0) {
+                if (!(await this.handlePlayerDown())) return false;
+            }
+        }
+
+        // Local allies, the same chip on the same turn (they were never
+        // chipped at all before #5509, while their regen paused for it).
+        for (const ally of this.getAllAllies()) {
+            if (ally.stats.hp <= 0 || weatherChipImmune(ally.stats.types, weather)) continue;
+            moved = true;
+            ally.stats.hp -= chip;
+            this.addMessage('dungeon.log.weather.buffets-ally', {
+                weather: label,
+                name: who(ally),
+                amount: chip,
+            });
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: ally.id,
+                damage: chip,
+                remainingHp: Math.max(0, ally.stats.hp),
+            });
+            if (ally.stats.hp <= 0) {
+                ally.stats.hp = 0;
+                this.addMessage('dungeon.log.weather.fainted', { name: who(ally), weather: label });
+                // The ONE ally-defeat pipeline (Reviver Seed prompt, faint,
+                // removal, the annihilation check), as `tickAllyStatuses`.
+                await this.defeatEntity(ally);
+            }
+        }
+        if (moved) this.store.syncEntities(this.snapshotEntities());
         return true;
     }
 
@@ -2583,47 +2673,29 @@ export class TurnEngine implements TurnEngineContext {
         const weatherTick = this.store.tickWeather();
         if (
             isDamagingWeather(weatherTick) &&
-            this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0
-        ) {
-            // Chip everyone the weather does not spare (sandstorm spares
-            // Rock/Ground/Steel, hail AND snow spare Ice — weather-rules.ts)
-            const chip = BALANCE.damagingWeatherDamage;
-            const isImmune = (entity: DungeonEntity) =>
-                weatherChipImmune(entity.stats.types, weatherTick);
-
-            if (!isImmune(this.playerAdapter)) {
-                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ? { key: `dungeon.hud.weather.${weatherTick}` } : DEFEAT_SOURCE.weather, damage: chip });
-                this.playerAdapter.stats.hp -= chip;
-                this.addMessage('dungeon.log.weather.buffets', {
-                    weather: weatherTick ?? '',
-                });
-                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-                    entityId: this.playerAdapter.id,
-                    damage: chip,
-                    remainingHp: Math.max(0, this.playerAdapter.stats.hp),
-                });
-            }
-
+            this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0 &&
             // Puppets: enemy weather chip is host-authoritative (enemyHpSet)
-            if (!this.isPuppet()) {
-                for (const enemy of this.enemies) {
-                    if (!isImmune(enemy) && enemy.stats.hp > 0) {
-                        enemy.stats.hp -= chip;
-                        if (enemy.stats.hp <= 0) {
-                            enemy.stats.hp = 0;
-                            this.addMessage('dungeon.log.weather.fainted', {
-                                name: who(enemy),
-                                weather: weatherTick ?? '',
-                            });
-                            if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                            this.removeEntity(enemy);
-                        }
+            !this.isPuppet()
+        ) {
+            // The ENEMIES' chip only (sandstorm spares Rock/Ground/Steel, hail
+            // AND snow spare Ice — weather-rules.ts). The party's chip is on
+            // each player's personal clock beside its regen
+            // (`applyPartyWeatherChip`, #5509): here a free-roamer standing
+            // still bled on a teammate's rounds and never healed.
+            const chip = BALANCE.damagingWeatherDamage;
+            for (const enemy of this.enemies) {
+                if (!weatherChipImmune(enemy.stats.types, weatherTick) && enemy.stats.hp > 0) {
+                    enemy.stats.hp -= chip;
+                    if (enemy.stats.hp <= 0) {
+                        enemy.stats.hp = 0;
+                        this.addMessage('dungeon.log.weather.fainted', {
+                            name: who(enemy),
+                            weather: weatherTick ?? '',
+                        });
+                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
+                        this.removeEntity(enemy);
                     }
                 }
-            }
-
-            if (this.playerAdapter.stats.hp <= 0) {
-                if (!(await this.handlePlayerDown())) return false;
             }
         }
 
@@ -3333,8 +3405,10 @@ export class TurnEngine implements TurnEngineContext {
      * Natural walking regen (doc 01, classic PMD rates): the player and
      * allies heal 1 HP every naturalRegenEveryTurns turns. The counter only
      * advances on turns where healing is possible — an empty belly, a
-     * damaging status (poison/bad poison/burn), damaging weather the entity
-     * isn't immune to, or attacking all pause it. Local-only in MP by
+     * damaging status (poison/bad poison/burn) or attacking all pause it.
+     * Damaging weather does not (EoS, #5509): its chip runs beside this on
+     * the same personal clock, a little slower (`applyPartyWeatherChip`).
+     * Local-only in MP by
      * construction: each client heals its own player (stats are
      * client-authoritative) and presence carries the HP to teammates'
      * mirrors/HUD; remote-peer mirrors never tick here.
@@ -3364,9 +3438,6 @@ export class TurnEngine implements TurnEngineContext {
 
     private applyNaturalRegen(): void {
         const weather = this.getWeather();
-        const damagingWeather = isDamagingWeather(weather);
-        const weatherImmune = (entity: DungeonEntity) =>
-            weatherChipImmune(entity.stats.types, weather);
 
         let healed = false;
         const party: DungeonEntity[] = [
@@ -3386,7 +3457,6 @@ export class TurnEngine implements TurnEngineContext {
                 hasStatus(member, 'poison') ||
                 hasStatus(member, 'badPoison') ||
                 hasStatus(member, 'burn') ||
-                (damagingWeather && !weatherImmune(member)) ||
                 (member.isPlayer && this.playerAttackedThisTurn) ||
                 // Heal Block (EoS): "including natural HP recovery".
                 isHealBlocked(member);

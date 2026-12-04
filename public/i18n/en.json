@@ -17888,7 +17888,8 @@
                 "starving": "You're starving! You lost 1 HP."
             },
             "weather": {
-                "buffets": "The {{weather}} buffets you! Lost 1 HP.",
+                "buffets": "The {{weather}} buffets you! Lost {{amount}} HP.",
+                "buffets-ally": "The {{weather}} buffets {{name}}! Lost {{amount}} HP.",
                 "fainted": "{{name}} fainted from the {{weather}}!",
                 "changed": "The weather changed to {{weather}}!",
                 "flavor": {
