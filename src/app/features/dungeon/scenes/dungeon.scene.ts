@@ -266,6 +266,7 @@ import { UiSettingsService } from '../../../core/services/ui-settings/ui-setting
 import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/grid/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
+import { animateTrapSpring } from '../lib/trap-spring-animation';
 import { itemThrowPath } from '../lib/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
@@ -283,7 +284,7 @@ import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
 } from '../lib/weather/weather-overlay';
-import { canTarget, DarknessLayer } from '../lib/visibility';
+import { canTarget, DarknessLayer, isVisible } from '../lib/visibility';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { StoryDirectorService } from '../../story/services/story-director.service';
 import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
@@ -3568,6 +3569,10 @@ export class DungeonScene extends BaseScene {
         // and puts what came back into the log.
         this.turnEngine.onBazaarStall = async kind => this.openBazaarStall(kind);
 
+        // The trap spring (doc 30 §1.2): the trap pops on its tile and plays
+        // its burst, and the engine holds the effect until the beat is over.
+        this.turnEngine.onTrapSpring = spring => this.playTrapSpring(spring);
+
         // Deliver jobs (doc 05): stepping up to the client with their item
         // loose in the bag asks before anything leaves it. The engine spends
         // the one copy on a yes; a no leaves the client waiting.
@@ -4605,7 +4610,7 @@ export class DungeonScene extends BaseScene {
         const thrower = opts.whirl !== false && player && this.playerAdapter
             ? { direction: this.playerAdapter.direction, face: (dir: Direction8) => player.face(dir) }
             : undefined;
-        return animateItemThrow(this, data, thrower);
+        return animateItemThrow(this, data, thrower, { reducedMotion: prefersReducedMotion() });
     }
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
@@ -7568,6 +7573,33 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * One trap spring on its tile (`trap-spring-animation.ts`), as the
+     * engine's `onTrapSpring`: the beat it holds the effect for, or
+     * undefined when the leader cannot see the tile (darkness, or off
+     * camera), so an enemy springing a trap out of sight costs no time.
+     *
+     * `TRAP_TRIGGERED` has normally drawn the sprite already (a Wonder Tile
+     * was drawn with the floor); drawing it again is a no-op, and makes
+     * sure the trap is on screen for the one moment it must be.
+     */
+    private playTrapSpring(spring: { at: GridPosition; trapType: string }): Promise<void> | undefined {
+        if (!this.canSeeTile(spring.at)) return undefined;
+        this.drawTrap(spring.at.x, spring.at.y, spring.trapType);
+        return animateTrapSpring(this, spring, {
+            sprite: this.objectManager?.getObjectAt(spring.at.x, spring.at.y),
+            reducedMotion: prefersReducedMotion(),
+        });
+    }
+
+    /** Is this tile on camera and, on a dark floor, inside the leader's sight? */
+    private canSeeTile(at: GridPosition): boolean {
+        if (!this.cameras.main.worldView.contains(tileToWorld(at.x), tileToWorld(at.y))) return false;
+        const viewer = this.player?.currentGridPosition;
+        const area = this.turnEngine?.visibleArea(viewer) ?? null;
+        return !area || isVisible(area, at.x, at.y);
+    }
+
+    /**
      * Draw one trap/tile sprite. The ONE place a trap becomes visible —
      * sprung, sensed, or laid as permanent scenery (a Wonder Tile).
      */
@@ -7653,6 +7685,13 @@ export class DungeonScene extends BaseScene {
             // this client has no trap there at all — nothing to draw then.
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
             this.adoptTrapUses(x, y, trap.ledger?.uses);
+            // A teammate's spring plays here too, as a cosmetic: nothing on
+            // this screen waits for it. Its report leaves after the beat on
+            // the stepper's screen, so it lands here as the effect does there.
+            // Not for a trap this spring spent (its sprite just went).
+            if (trap.outcome === 'sprung' && this.objectManager?.hasObjectAt(x, y)) {
+                void this.playTrapSpring(trap);
+            }
         }
         if (!trap.targetEnemyId) return;
         const status = trap.status ?? [];
@@ -9348,7 +9387,12 @@ export class DungeonScene extends BaseScene {
             { hitDelayMs: request.hitDelayMs, animMs: request.hitDelayMs },
             {
                 swing: () => {
-                    if (player) whirlThrower(this, { direction: request.direction, face: dir => player.face(dir) });
+                    if (!player) return;
+                    whirlThrower(
+                        this,
+                        { direction: request.direction, face: dir => player.face(dir) },
+                        { reducedMotion: prefersReducedMotion() },
+                    );
                 },
                 hit: () => undefined,
                 idle: () => undefined,
@@ -9459,7 +9503,8 @@ export class DungeonScene extends BaseScene {
         // Our own leader whirled when we threw (`sendOwnThrow`).
         if (!own) this.swingThrowingGhost(item.peerId, item.direction, launchMs);
         this.flyThrownItem(item.peerId, item.itemKey, item.flight,
-            item.flight?.impactMs ?? Math.max(0, (item.impactMs ?? 0) - launchMs));
+            item.flight?.impactMs ?? Math.max(0, (item.impactMs ?? 0) - launchMs),
+            this.thrownItemHitTiles(item.hits ?? []));
         const landInMs = this.attackTimeline.outcomeDelayMs(item.peerId);
         const warp = getItemDef(item.itemKey)?.effect.kind === 'warp';
         for (const hit of item.hits ?? []) {
@@ -9717,6 +9762,22 @@ export class DungeonScene extends BaseScene {
         this.flyThrownItem(t.peerId, t.itemKey, flight, flight.impactMs ?? itemThrowFlightMs(flight.from, flight.to));
     }
 
+    /**
+     * Where a host-resolved throw's impact bursts go (`ItemThrowVisual.hits`):
+     * the tile each body it reached stood on when it was hit (a knocked-away
+     * body's `displacement.from`), read before the hits land. A miss is not a
+     * hit, and a body this screen cannot place (`hitTargetTile`) is skipped.
+     */
+    private thrownItemHitTiles(hits: readonly ReplicatedHit[]): GridPosition[] {
+        const tiles: GridPosition[] = [];
+        for (const hit of hits) {
+            if (hit.miss) continue;
+            const at = hit.displacement?.from ?? this.hitTargetTile(hit);
+            if (at) tiles.push({ x: at.x, y: at.y });
+        }
+        return tiles;
+    }
+
     /** An older thrower's flight: from their tile, with our board's wall/arc rules. */
     private guessPeerThrowFlight(t: PeerThrewEvent): PeerItemFlight | undefined {
         const engine = this.turnEngine;
@@ -9759,7 +9820,13 @@ export class DungeonScene extends BaseScene {
      * the thrower's tile then and lands `flightMs` later — which is when the
      * thrower's `outcomeDelayMs` says its hits, and its drop, are drawn.
      */
-    private flyThrownItem(peerId: string, itemKey: string, flight: PeerItemFlight | undefined, flightMs: number): void {
+    private flyThrownItem(
+        peerId: string,
+        itemKey: string,
+        flight: PeerItemFlight | undefined,
+        flightMs: number,
+        hits?: GridPosition[],
+    ): void {
         this.attackTimeline.strike(
             peerId,
             { hitDelayMs: flightMs, animMs: flightMs },
@@ -9767,7 +9834,7 @@ export class DungeonScene extends BaseScene {
                 swing: () => {
                     if (!flight) return;
                     void this.playThrowTween(
-                        { itemKey, from: flight.from, to: flight.to, pierce: flight.pierce },
+                        { itemKey, from: flight.from, to: flight.to, pierce: flight.pierce, hits },
                         { whirl: false },
                     );
                 },

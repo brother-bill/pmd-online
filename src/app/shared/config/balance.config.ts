@@ -3439,6 +3439,18 @@ export const BALANCE = {
      * which is what it did before 2026-09-20.
      */
     wonderTileMaxStatusesCured: 99,
+    /**
+     * The spring beat (doc 30 §1.2): a trap or tile that goes off on a tile
+     * the leader can see pops there and plays its burst for this long
+     * BEFORE its effect lands (`trap-spring-animation.ts`). The turn engine
+     * awaits it at the one trap resolution point (`TurnEngine.onTrapSpring`),
+     * so it moves nothing in the round's order and draws nothing from the
+     * seeded stream. Reduced motion keeps the length and drops the motion.
+     */
+    trapSpringMs: 320,
+    /** Half the pop: the trap's sprite scales up to `trapSpringPopScale` in this, and back in this. */
+    trapSpringPopMs: 110,
+    trapSpringPopScale: 1.35,
 
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */

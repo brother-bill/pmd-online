@@ -617,6 +617,9 @@ export class ItemUseHandler {
             from,
             to,
             pierce,
+            // Where it bursts on the way: every body it reaches, unless a
+            // catch or a body ends it (those are not hits).
+            hits: body || catcher ? undefined : targets.map(target => ({ ...target.position })),
             animate: animation => { animations.push(animation); },
         });
         await Promise.all(animations);
