@@ -13,16 +13,22 @@ PMD semantics (turn-based durations, not battle-based):
 
 | Status | Effect per turn | Duration | Cure |
 |---|---|---|---|
-| Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, wake |
-| Poison | −1 HP every 2 turns (PMD-slow) | until cured/floor end | Pecha Berry, Heal Seed |
-| Bad Poison | −2 HP every 2 turns | until cured | Pecha Berry |
-| Burn | −2 HP every 3 turns; Atk-based damage −25% | until cured | Rawst Berry |
-| Paralysis | 50% chance to skip acting; movement unaffected (PMD) | 4–7 turns | Cheri Berry |
-| Freeze | Cannot act | 3–5 turns or until hit by fire | Aspear Berry, fire hit |
-| Confusion | 50% move in random direction / attack random adjacent | 4–7 turns | walk it off |
-| Yawn | Falls asleep in 3 turns | — | Heal Seed before it lands |
+| Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, Lum Berry, wake |
+| Poison | −1 HP every 2 turns (PMD-slow) | until cured/floor end | Pecha Berry, Heal Seed, Lum Berry |
+| Bad Poison | −2 HP every 2 turns | until cured | Pecha Berry, Heal Seed, Lum Berry |
+| Burn | −2 HP every 3 turns; Atk-based damage −25% | until cured | Rawst Berry, Heal Seed, Lum Berry |
+| Paralysis | 50% chance to skip acting; movement unaffected (PMD) | 4–7 turns | Cheri Berry, Heal Seed, Lum Berry |
+| Freeze | Cannot act | 3–5 turns or until hit by fire | Aspear Berry, Heal Seed, Lum Berry, fire hit |
+| Confusion | 50% move in random direction / attack random adjacent | 4–7 turns | walk it off, Heal Seed, Lum Berry |
+| Yawn | Falls asleep in 3 turns | — | Chesto Berry, Heal Seed or Lum Berry before it lands |
 | Flinch/Cringe | Skip next turn only | 1 turn | — |
 | Petrified | Cannot act until hit or 10 turns (Petrify Orb — exists) | 10 turns | hit |
+
+_Cure column corrected 2026-12-03 (item effects audit, #5448): the Heal Seed
+and the Lum Berry cure every status (`statuses: 'all'`), the Pecha Berry
+cures bad poison as well as poison, and the Chesto Berry cures yawning as
+well as sleep (`item-registry.ts`). A Wonder Tile also ends every timed row
+(§5)._
 
 Stat stages already exist (0–20 PMD scale in `pmd-damage.ts`) — this doc adds
 *sources* (moves, seeds, bands) and per-floor reset.
@@ -233,6 +239,14 @@ Three things end a status, and they are deliberately not interchangeable:
 | **An item** (berry, Heal Seed, orb) | the one status it names | `StatusEngine.cure` |
 | **A Wonder Tile** | the timed afflictions only — the table below | `StatusEngine.clearWonderTileCurable` |
 
+**Open question (item effects audit, 2026-12-03).** The middle row is not
+what ships for the two items whose list is `'all'`. A Heal Seed or a Lum
+Berry takes off every status present, the eater's own Protect, Reflect and
+Safeguard included (`ItemUseHandler.executeSync`, `cure-status`), while the
+team cures (`StatusEngine.cureAfflictions`), a nap's payout and the
+Colosseum's Heal Seed keep the holder's boons. Which reading is meant is
+with the owner; `item-effects-claims.spec.ts` pins today's behavior.
+
 Until 2026-09-20 the Wonder Tile was **stat-only**: it reset stat stages and
 travel speed and left every status condition exactly where it was. You could
 step onto one asleep, confused and badly poisoned and walk off it asleep,
@@ -261,7 +275,7 @@ of the two lists on purpose, or that spec goes red.
 | Sleep | Timed. Chesto Berry is the fast way out; waiting is the slow one, and the tile is the shortcut. |
 | Paralysis | Timed (Cheri Berry). The jolt wears off on its own. |
 | Freeze | Timed, and already broken early by any fire hit. |
-| Confusion | Timed (Persim Berry) — the doc's own cure line for it is literally "walk it off". |
+| Confusion | Timed. No berry here cures it alone (there is no Persim Berry; the Persim Band blocks it), and a Heal Seed or Lum Berry clears it. The doc's own cure line for it is literally "walk it off". |
 | Yawn | Timed; the drowsiness passes before it becomes sleep. |
 | Cringe | One turn. It would be gone next turn anyway. |
 | Recharging | One turn. Same. |
