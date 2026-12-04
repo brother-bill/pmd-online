@@ -18249,7 +18249,13 @@
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
                 "bag_empty": "The bag is empty",
-                "bag_empty_aria": "Bag, empty"
+                "bag_empty_aria": "Bag, empty",
+                "aria_paged": "Quick items, page {{page}} of {{total}}",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "Items page {{page}} of {{total}}",
+                "prev": "Previous items",
+                "next": "Next items",
+                "page_hint": "{{label}} ({{key}} or {{pad}})"
             },
             "team": {
                 "aria": "Team",
