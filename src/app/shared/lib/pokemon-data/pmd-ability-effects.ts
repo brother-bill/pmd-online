@@ -37,7 +37,7 @@ const ABILITY_TUNING = BALANCE.abilities;
  * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
  * pmd-damage.ts, via one of two routes:
  *   - State-FREE modifiers (Thick Fat, Filter, Solid Rock, Tinted Lens,
- *     Huge/Pure Power, Hustle, Flower Gift, Solar Power, Download, Unaware)
+ *     Huge/Pure Power, Hustle, Flower Gift, Solar Power, Download)
  *     flow straight through @smogon/calc from the ability name.
  *   - State-DEPENDENT ones are EXPLICIT PMD modifiers in pmd-damage.ts,
  *     because the calc never sees live HP/status (the Torrent-never-fired
@@ -50,7 +50,9 @@ const ABILITY_TUNING = BALANCE.abilities;
  *     calc cannot see what they key off: Scrappy (pmd-damage re-reads the
  *     type chart to build PMD's 1.4×/0.7× scale, which walks straight past
  *     whatever the calc decided about Ghosts) and Plus/Minus (needs a live
- *     ally on the floor). Rivalry is the opposite case and worth the warning:
+ *     ally on the floor). Unaware is read by pmd-damage's stat-stage step
+ *     too: the calc is handed no stages (they go on the EoS table there),
+ *     so its own Unaware would have nothing to ignore. Rivalry is the opposite case and worth the warning:
  *     the calc DOES implement it, and reads a gender it invents from the
  *     species when none is given, so the fix was to feed it the real one —
  *     an explicit modifier on top would have doubled a multiplier that was

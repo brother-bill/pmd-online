@@ -20,7 +20,7 @@ import { getBaseDamage, getStabMod } from '@smogon/calc/dist/mechanics/util.js';
 import { BALANCE } from '../../config/balance.config';
 
 import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
-import { DEFAULT_PMD_STAT_STAGES } from './pmd-types';
+import { stageToMultiplier } from './pmd-types';
 import { toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
@@ -56,7 +56,8 @@ export function calculatePMDDamage(
 /** A PMD multiplier the formula applied after the type swap, by name. */
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
-    | 'weather' | 'intimidate' | 'plus-minus' | 'attack-bonus' | 'defense-bonus' | 'move-rule';
+    | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
+    | 'attack-bonus' | 'defense-bonus' | 'move-rule';
 
 /**
  * The numbers one `calculatePMDDamage` call worked with, in the order it
@@ -76,7 +77,11 @@ export interface PMDDamageTrace {
     levelTerm?: number;
     /** The move's power for this use, as the main-series calculator read it. */
     power?: number;
-    /** Which stat attacked and which defended, and their values (stages, abilities and crit included). */
+    /**
+     * Which stat attacked and which defended, and their values (abilities
+     * and items included). Stat stages are NOT in these: they are the
+     * `attack-stage` / `defense-stage` modifiers, on the EoS table.
+     */
     attackStat?: 'atk' | 'spa' | 'def';
     attack?: number;
     defenseStat?: 'def' | 'spd';
@@ -135,10 +140,6 @@ function computePMDDamage(
 ): PMDDamageResult {
     const gen = gens.get(genNum);
 
-    // Convert PMD stat stages to @smogon/calc boosts (-6 to +6)
-    const attackerBoosts = pmdStagesToCalcBoosts(context.attackerStatStages);
-    const defenderBoosts = pmdStagesToCalcBoosts(context.defenderStatStages);
-
     // Gender is Rivalry's, and it is handed to the CALC rather than applied
     // here on purpose. @smogon/calc's gen-9 mechanics really do implement
     // Rivalry (`attacker.hasAbility('Rivalry') && !gender.includes('N')`) —
@@ -160,7 +161,6 @@ function computePMDDamage(
         level: context.attackerLevel ?? 50,
         ability: calcAbility(context.attackerAbility),
         item: calcItem(context.attackerItem),
-        boosts: attackerBoosts,
         gender: calcGender(context.attackerGender),
     });
 
@@ -168,7 +168,6 @@ function computePMDDamage(
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
         ability: calcAbility(context.defenderAbility),
         item: calcItem(context.defenderItem),
-        boosts: defenderBoosts,
         gender: calcGender(context.defenderGender),
     });
 
@@ -189,13 +188,6 @@ function computePMDDamage(
     const adapted = getPMDMove(moveName, genNum);
     const resolved = resolveMovePower(adapted, context, defender.species.weightkg);
     const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
-    if (resolved.attackStageBonus !== undefined) {
-        const stages = context.attackerStatStages;
-        const stage = Math.min(PMD_VARIABLE_DAMAGE.maxStatStage,
-            (stages?.atk ?? PMD_VARIABLE_DAMAGE.neutralStatStage) + resolved.attackStageBonus);
-        attacker.boosts.atk = pmdStagesToCalcBoosts({ ...DEFAULT_PMD_STAT_STAGES, ...stages, atk: stage })['atk'] ?? 0;
-    }
-    if (resolved.ignoreDefenseBoosts) defender.boosts.def = Math.min(0, defender.boosts.def);
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
@@ -451,6 +443,19 @@ function computePMDDamage(
         traced('plus-minus', context.pairSpecialScalar ?? 1);
     }
 
+    // 5c. Stat stages, on the EoS table (`stageToMultiplier`: +10 is ×2.25,
+    // −10 is ×0.25), the same numbers the status panel and the wiki show.
+    // The calc is built with NO boosts, so its mainline table (+6 is ×4)
+    // never touches the damage; the two stages are folded in here as a
+    // ratio instead, which scales the damage by exactly the table's factor.
+    if (move.category === 'Physical' || move.category === 'Special') {
+        const stageFactors = pmdStageFactors(context, resolved, move, attacker, defender);
+        penalizedDamage *= stageFactors.attack;
+        traced('attack-stage', stageFactors.attack);
+        penalizedDamage /= stageFactors.defense;
+        traced('defense-stage', 1 / stageFactors.defense);
+    }
+
     // 6. Raw-stat channel: vitamins and held bands mutate entity.stats,
     // which this calc never sees (it rebuilds stats from species+level).
     // Fold the tracked flat bonuses in as a ratio against the calc's own
@@ -621,25 +626,51 @@ function generatePMDRolls(baseDamage: number): number[] {
 }
 
 /**
- * Convert PMD stat stages (0-20, neutral=10) to @smogon/calc boosts (-6 to +6).
- * Maps PMD's 21-stage system to mainline's 13-stage system proportionally.
+ * The attacker's and the defender's stat-stage multipliers for one hit, off
+ * the EoS table (`stageToMultiplier`, stages 0–20 with 10 neutral). Which
+ * stage counts, and when one is ignored, is what the main-series calculator
+ * decided while it was handed the stages (before 2026-12-03, as mainline
+ * boosts), kept rule for rule:
+ *   - the attacking stage is Attack for a physical move and Sp. Atk for a
+ *     special one (Body Press: the user's Defense; Foul Play: the target's
+ *     Attack), plus Punishment's `attackStageBonus`, capped at 20;
+ *   - the defending stage is Defense when the move hits Defense (physical,
+ *     or a special move that targets it), Sp. Def otherwise. Wonder Room
+ *     swaps the two STATS, never the stages, so it changes nothing here;
+ *   - a critical hit ignores the attacker's drops and the defender's raises;
+ *   - `ignoreDefenseBoosts` (Punishment) ignores the defender's raises, and
+ *     a move that ignores the defender's stat changes (Chip Away) ignores
+ *     its drops too;
+ *   - Unaware on the defender ignores the attacking stage, and on the
+ *     attacker the defending stage.
+ * Simple and Contrary act when a stage CHANGES (the turn system scales the
+ * change), so the stored stage already carries them.
  */
-function pmdStagesToCalcBoosts(stages?: PMDStatStages): Partial<Record<string, number>> {
-    if (!stages) return {};
+function pmdStageFactors(
+    context: Partial<PMDDamageContext>,
+    resolved: { attackStageBonus?: number; ignoreDefenseBoosts?: boolean },
+    move: Move,
+    attacker: Pokemon,
+    defender: Pokemon,
+): { attack: number; defense: number } {
+    const neutral = PMD_VARIABLE_DAMAGE.neutralStatStage;
+    const critical = context.isCritical ?? false;
+    const attackSide = move.named('Foul Play') ? context.defenderStatStages : context.attackerStatStages;
+    const attackKey: keyof PMDStatStages = move.named('Body Press') ? 'def'
+        : move.category === 'Special' ? 'spAtk' : 'atk';
+    let attackStage = attackSide?.[attackKey] ?? neutral;
+    if (resolved.attackStageBonus !== undefined) {
+        attackStage = Math.min(PMD_VARIABLE_DAMAGE.maxStatStage, attackStage + resolved.attackStageBonus);
+    }
+    if (critical) attackStage = Math.max(neutral, attackStage);
+    if (defender.hasAbility('Unaware')) attackStage = neutral;
 
-    const convert = (pmdStage: number): number => {
-        // PMD stage 10 = neutral (0), range 0-20
-        // Mainline boost range -6 to +6
-        const offset = pmdStage - 10;
-        return Math.max(-6, Math.min(6, Math.round(offset * 0.6)));
-    };
+    const hitsDefense = move.overrideDefensiveStat === 'def' || move.category === 'Physical';
+    let defenseStage = context.defenderStatStages?.[hitsDefense ? 'def' : 'spDef'] ?? neutral;
+    if (critical || resolved.ignoreDefenseBoosts) defenseStage = Math.min(neutral, defenseStage);
+    if (move.ignoreDefensive || attacker.hasAbility('Unaware')) defenseStage = neutral;
 
-    return {
-        atk: convert(stages.atk),
-        spa: convert(stages.spAtk),
-        def: convert(stages.def),
-        spd: convert(stages.spDef),
-    };
+    return { attack: stageToMultiplier(attackStage), defense: stageToMultiplier(defenseStage) };
 }
 
 function getEffectivenessLabel(eff: number): string {
