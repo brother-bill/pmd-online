@@ -101,3 +101,30 @@ describe('ammunition auto-aim', () => {
         expect(itemThrowPath(getItemDef('oran_berry')!, from, 'right', 'player', context([offAxis])).targets).toEqual([]);
     });
 });
+
+/**
+ * A thrown item has no traversal of its own: it stops at the first wall
+ * whoever throws it (EoS drops an item that hits a wall). A MOVE from a
+ * Ghost in the rock reaches the Ghost beside it (wall-walker-reach.spec.ts);
+ * a stone it throws does not.
+ */
+describe('thrown items and walls', () => {
+    const stick = getItemDef('stick')!;
+    const walls = new Set(['10,10', '11,10']);
+    const open = (pos: GridPosition) => !walls.has(`${pos.x},${pos.y}`);
+
+    it('a throw from inside a wall stops at the next wall tile, missing the body in it', () => {
+        const inRock = enemy('in-rock', 11, 10);
+        const result = itemThrowPath(stick, from, 'right', 'player', context([inRock], open));
+        expect(result.targets).toEqual([]);
+        expect(result.path).toEqual([from]);
+    });
+
+    it('a throw from inside a wall still reaches a foe on the open floor in front of it', () => {
+        const onFloor = enemy('on-floor', 11, 10);
+        const single = new Set(['10,10']);
+        const result = itemThrowPath(stick, from, 'right', 'player',
+            context([onFloor], pos => !single.has(`${pos.x},${pos.y}`)));
+        expect(result.targets).toEqual([onFloor]);
+    });
+});
