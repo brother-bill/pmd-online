@@ -277,7 +277,9 @@ export type AnimationAwaitLabel =
     | 'entity-attack'
     | 'movement-batch'
     | 'speed-movement-batch'
-    | 'enemy-attack';
+    | 'enemy-attack'
+    | 'trap-walk'
+    | 'trap-spring';
 
 /**
  * What the turn loop lost to animations that never finished.
@@ -650,6 +652,26 @@ export class TurnEngine implements TurnEngineContext {
         status?: string[];
         boosts?: Record<string, number>;
     }) => void;
+    /**
+     * A trap (or a Wonder Tile) is about to go off under `entityId`: the
+     * scene plays its spring on the tile (`trap-spring-animation.ts`) and
+     * hands back the beat, which `resolveTrap` awaits BEFORE the effect is
+     * applied (bounded, `'trap-spring'`). Undefined for a spring the leader
+     * cannot see, which then costs no time at all.
+     *
+     * Every stepper the local sim resolves comes through here, from the one
+     * resolution point, after the walk that brought it onto the tile. The
+     * await draws nothing from the seeded stream and moves nothing in the
+     * round's order, so a party stays in step: only this screen's wall clock
+     * between the step and the effect grows. Unset (every headless spec, the
+     * combat golden), a spring costs nothing and the leader's step is not
+     * awaited early either.
+     */
+    onTrapSpring?: (spring: {
+        at: GridPosition;
+        trapType: string;
+        entityId: string;
+    }) => Promise<void> | undefined;
 
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
@@ -1583,6 +1605,19 @@ export class TurnEngine implements TurnEngineContext {
                 }
 
                 if (tileResult.type === 'trap' && tileResult.trapType) {
+                    // The leader's trap resolves here, ahead of the movement
+                    // batch, so the spring would play while the leader was
+                    // still walking onto the tile. When a scene plays springs,
+                    // let the step land first: the batch's later await on the
+                    // same walk then finds it done (the adapter's walk promise
+                    // is consumed once). The rest of the board waits a beat on
+                    // a trap step, which is the original games' feel too.
+                    if (this.onTrapSpring) {
+                        await this.awaitAnimation(
+                            this.playerAdapter.executeAction(playerAction, this),
+                            'trap-walk',
+                        );
+                    }
                     const halt = await this.resolveTrap(
                         this.playerAdapter,
                         tileResult.trapType,
@@ -4175,6 +4210,11 @@ export class TurnEngine implements TurnEngineContext {
         trapType: string,
         pos: GridPosition,
     ): Promise<boolean> {
+        // The spring plays before the effect lands (`onTrapSpring`).
+        await this.awaitAnimation(
+            this.onTrapSpring?.({ at: { x: pos.x, y: pos.y }, trapType, entityId: entity.id }),
+            'trap-spring',
+        );
         const result = this.trapHandler.applyTrapEffect(trapType, entity, this);
 
         // MP (doc 30 §1.2): tell the floor, BEFORE the board effects below —

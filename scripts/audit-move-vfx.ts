@@ -14,7 +14,8 @@
  * anything does: a move with no authored key, no inferred sheet and no
  * resolvable type fallback would render NOTHING, which is the exact bug
  * doc 30 §1.7 is about. It also fails if any row of the fallback table is
- * missing from the live manifest, so the table cannot rot silently.
+ * missing from the live manifest, so the table cannot rot silently, and
+ * the same for the trap springs' bursts (`trap-spring-vfx.config.ts`).
  *
  * The resolution rules are NOT reimplemented here — `getPMDMove` and the
  * loader's own suffix/prefix matching are imported, so this measures the
@@ -29,6 +30,7 @@ import { PMD_MOVE_DATA } from '../src/app/shared/lib/pokemon-data/pmd-move-data.
 import { PMD_MOVE_OVERRIDES } from '../src/app/shared/lib/pokemon-data/pmd-move-overrides';
 import { getPMDMove } from '../src/app/shared/lib/pokemon-data/pmd-move-adapter';
 import { TYPE_PARTICLE_FALLBACK } from '../src/app/shared/config/type-particle-fallback';
+import { TRAP_SPRING_FALLBACK_KEY, TRAP_SPRING_VFX } from '../src/app/features/dungeon/config/trap-spring-vfx.config';
 import { assetBase } from './assets/asset-base.ts';
 
 const ASSET_BASE = assetBase();
@@ -90,6 +92,17 @@ const rottenFallbacks = Object.entries(TYPE_PARTICLE_FALLBACK).filter(
 if (rottenFallbacks.length > 0) {
     console.error('✗ type-particle-fallback.ts names sheets the CDN does not have:');
     for (const [type, key] of rottenFallbacks) console.error(`  - ${type} → ${key}`);
+    process.exit(1);
+}
+
+// The trap springs' bursts (doc 30 §1.2) ride the same channel. A rotted row
+// still plays its fallback hit, so nothing else would report it.
+const rottenTrapBursts = Object.entries({ ...TRAP_SPRING_VFX, fallback: TRAP_SPRING_FALLBACK_KEY }).filter(
+    ([, key]) => resolve(key).length === 0,
+);
+if (rottenTrapBursts.length > 0) {
+    console.error('✗ trap-spring-vfx.config.ts names sheets the CDN does not have:');
+    for (const [trap, key] of rottenTrapBursts) console.error(`  - ${trap} → ${key}`);
     process.exit(1);
 }
 
@@ -163,4 +176,5 @@ if (invisible.length > 0) {
     process.exit(1);
 }
 console.log('\n✓ every PMD move resolves to something that renders');
+console.log(`✓ all ${Object.keys(TRAP_SPRING_VFX).length} trap spring bursts name a real sheet`);
 console.log(`✓ all ${Object.values(PMD_MOVE_OVERRIDES).filter(o => o.particleKey).length} authored particleKeys still name a real sheet`);

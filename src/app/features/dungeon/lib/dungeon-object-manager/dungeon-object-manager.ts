@@ -117,6 +117,11 @@ export class DungeonObjectManager {
         return this.objects.has(`${x},${y}`);
     }
 
+    /** The sprite drawn on this tile, if any (the trap spring pops it). */
+    getObjectAt(x: number, y: number): Phaser.GameObjects.Sprite | undefined {
+        return this.objects.get(`${x},${y}`);
+    }
+
     removeObject(x: number, y: number) {
         const key = `${x},${y}`;
         const object = this.objects.get(key);
