@@ -69,7 +69,9 @@ describe('BALANCE.evolutionItems', () => {
         for (const weights of [shallow, deep]) {
             for (const w of Object.values(weights)) expect(w).toBeGreaterThan(0);
         }
-        const share = (w: typeof shallow, box: keyof typeof shallow) =>
+        // `shallow` and `deep` are each their own literal type, so the
+        // parameter takes the shape both share rather than either one.
+        const share = (w: Readonly<Record<keyof typeof shallow, number>>, box: keyof typeof shallow) =>
             w[box] / (w.box_pretty + w.box_shiny + w.box_deluxe);
         expect(share(deep, 'box_deluxe')).toBeGreaterThan(share(shallow, 'box_deluxe'));
         expect(share(deep, 'box_shiny')).toBeGreaterThan(share(shallow, 'box_shiny'));
