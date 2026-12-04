@@ -6538,6 +6538,11 @@
                 "failed": "{{keeper}}: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
                 "done": "{{keeper}}: «¡Acaba de llegar género nuevo!»"
             },
+            "food": {
+                "delivered": "{{keeper}}: «Llegó comida fresca después de tu última mazmorra: {{items}}.»",
+                "empty": "{{keeper}}: «No llegó comida fresca después de tu última mazmorra, amigo. ¡Más suerte la próxima!»",
+                "row": "Llegó después de tu última mazmorra"
+            },
             "wardrobe": {
                 "empty": "Sudowoodo: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
                 "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Equipo → Vestuario).",

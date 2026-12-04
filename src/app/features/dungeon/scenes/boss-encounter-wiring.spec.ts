@@ -212,6 +212,7 @@ describe('boss encounter scene wiring', () => {
                 shopTheftValue: () => 0, runMoney: () => 0,
             },
             progression: { recordClear: vi.fn() },
+            townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
             grants: { grant: vi.fn(async (_grant: { id: string; itemId: string; qty: number; source: string }) => undefined) },
             crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
             activeMissions: [{ doc: { id: 'mission', status: 'accepted' }, mission: { id: 'mission', type: 'find-item' } }],
@@ -238,6 +239,8 @@ describe('boss encounter scene wiring', () => {
             expect(grants.some(grant => grant.id === 'clear:tiny-woods')).toBe(!revisit);
             expect(boss.maybeRecruitBoss).toHaveBeenCalledTimes(revisit ? 1 : 0);
             expect(scene.progression.recordClear).toHaveBeenCalledWith(def, { dungeonId: def.id, floor: 3, seed: '42' });
+            // Every clear brings the green Kecleon counter its food delivery, seeded by the run.
+            expect(scene.townRecords.recordFoodRestock).toHaveBeenCalledExactlyOnceWith(42);
             expect(scene.saveService.earnMoney).toHaveBeenCalledWith(expect.any(Number));
             expect(scene.saveService.awardRp).toHaveBeenCalledTimes(revisit ? 0 : 1);
             expect(scene.saveService.completeMission).toHaveBeenCalledWith('mission', { found: true });

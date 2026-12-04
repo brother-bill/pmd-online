@@ -6505,6 +6505,22 @@ export const BALANCE = {
          */
         maxRefreshesPerDay: 2,
     },
+    /**
+     * The green counter's free food delivery after every dungeon clear
+     * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add
+     * a free refresh of food only after a clear, "very minimal", and
+     * "sometimes it can be a bad hit too"). Read by `foodRestockStock`.
+     */
+    shopFoodRestock: {
+        /**
+         * Rows one delivery can bring, one entry per value of its size draw,
+         * so each entry is equally likely. The 0 is the bad hit: one clear in
+         * six brings nothing. The mean is a row and a half.
+         */
+        sizes: [0, 1, 1, 2, 2, 3],
+        /** Copies of each row. One, so a delivery tops up a bag rather than fills it. */
+        qty: 1,
+    },
     // ─── Spinda's Café (doc 45 §2.8) ───
     /**
      * Every restaurant number, created whole by R1 so the later tickets read
