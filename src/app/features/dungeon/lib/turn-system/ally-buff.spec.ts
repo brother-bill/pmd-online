@@ -21,8 +21,9 @@ import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * The partner's buff rung (#5608, `EnemyAI.tryAllyBuff`): a self stat boost
- * cast while a foe closes in, never with one adjacent, never past the cap,
- * never for the wrong category, never at low HP, and never by an enemy.
+ * cast while a foe closes in on the partner, never with one adjacent, never
+ * for a foe the leader meets first, never past the cap, never for the wrong
+ * category, never at low HP, and never by an enemy.
  *
  * Over the REAL store and engine as the AI's context, so the move gate the
  * rung asks (`canEntityUseMove`) is the one the floor uses. One open 8x5
@@ -152,6 +153,14 @@ describe('partner buff rung — when it does not', () => {
     it('never with a foe adjacent while another approaches', () => {
         const w = world({ moves: ['Swords Dance', 'Scratch'], foes: [{ x: 5, y: 3 }, { x: 2, y: 3 }] });
         expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
+    });
+
+    it('never for a foe nearer the leader than the partner (the leader\'s fight, joined instead)', () => {
+        // (0,1) is beside the leader at (1,2) and two tiles from the partner.
+        const w = world({ moves: ['Swords Dance', 'Scratch'], foes: [{ x: 0, y: 1 }] });
+        const actions = decisions(w.engine, w.partner);
+        expect(cast(actions, 'Swords Dance')).toBe(0);
+        expect(actions.some(a => a.type === 'move')).toBe(true);
     });
 
     it('never past the cap', () => {

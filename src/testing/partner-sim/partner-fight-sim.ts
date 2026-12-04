@@ -316,6 +316,24 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         policy: 'fight',
     },
     {
+        // One foe walks up to a team that holds its ground: the turns before
+        // it arrives are the ones a self stat boost is for (#5608), and it
+        // must never be cast with the foe already beside the partner.
+        id: 'self-buff',
+        title: 'self buff: Swords Dance partner, one Machop walking up to a leader who stands',
+        board: [
+            '############',
+            '#..........#',
+            '#.@P.....1.#',
+            '#..........#',
+            '############',
+        ],
+        leader: { species: 'Mudkip', level: 10 },
+        partner: { species: 'Scyther', level: 10, moves: ['Swords Dance', 'Quick Attack', 'Fury Cutter'] },
+        foes: [{ species: 'Machop', level: 12 }],
+        policy: 'stand',
+    },
+    {
         // The partner starts hurt and carries a heal.
         id: 'low-hp-heal',
         title: 'low-HP partner with a heal move (Synthesis) at 30% HP',
@@ -390,6 +408,8 @@ export interface PartnerSimMetrics {
     turnsFar: number;
     /** Traps the partner set off. */
     trapsSprung: number;
+    /** Partner self-buff casts made with a living foe on a neighboring tile. */
+    buffsBesideFoe: number;
 }
 
 const emptyActions = (): Record<PartnerActionKind, number> => ({
@@ -543,6 +563,7 @@ export class PartnerFightSim {
             meanDistance: 0,
             turnsFar: 0,
             trapsSprung: 0,
+            buffsBesideFoe: 0,
         };
     }
 
@@ -803,6 +824,9 @@ export class PartnerFightSim {
         const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
         // Counted by the move that resolves; 'regular' is Struggle alone.
         const kind = isPartner ? moveKind(moveName) : 'none';
+        if (kind === 'buff' && this.living('wild').some(f => chebyshev(f.position, entity.position) <= 1)) {
+            this.m.buffsBesideFoe++;
+        }
         const before = new Map(this.living().map(e => [e.id, e.stats.hp]));
         if (!action.chargedRelease) {
             if (!this.pp.hasAnyUsableMove(entity.id)) {
@@ -937,6 +961,10 @@ export interface PartnerSimSummary {
     meanDistance: number;
     turnsFar: number;
     trapsSprung: number;
+    /** Damage the partner dealt per partner turn, over every run. */
+    damagePerPartnerTurn: number;
+    /** Totals over every run. */
+    buffsBesideFoe: number;
     /** Share of runs. */
     partnerFaintRate: number;
     leaderFaintRate: number;
@@ -972,6 +1000,10 @@ export function summarize(runs: readonly PartnerSimMetrics[]): PartnerSimSummary
         meanDistance: mean(m => m.meanDistance),
         turnsFar: mean(m => m.turnsFar),
         trapsSprung: mean(m => m.trapsSprung),
+        damagePerPartnerTurn: partnerTurns(runs) > 0
+            ? runs.reduce((sum, m) => sum + m.partnerDamageDealt, 0) / partnerTurns(runs)
+            : 0,
+        buffsBesideFoe: runs.reduce((sum, m) => sum + m.buffsBesideFoe, 0),
         partnerFaintRate: mean(m => (m.partnerFainted ? 1 : 0)),
         leaderFaintRate: mean(m => (m.leaderFainted ? 1 : 0)),
         maxDistance: Math.max(0, ...runs.map(m => m.maxDistance)),
@@ -979,6 +1011,11 @@ export function summarize(runs: readonly PartnerSimMetrics[]): PartnerSimSummary
         actions,
         duds,
     };
+}
+
+/** Every partner turn over `runs`: each one counts exactly one action kind. */
+function partnerTurns(runs: readonly PartnerSimMetrics[]): number {
+    return runs.reduce((sum, m) => sum + Object.values(m.actions).reduce((a, b) => a + b, 0), 0);
 }
 
 /** One scenario over `seeds` seeds (1..seeds), summarized. */
@@ -996,9 +1033,10 @@ export async function runPartnerSeeds(
 export function formatPartnerTable(summaries: readonly PartnerSimSummary[]): string {
     const head = [
         'scenario', 'runs', 'cleared', 'escaped', 'leader down', 'cap', 'turns',
-        'P dmg dealt', 'P dmg taken', 'L dmg taken', 'P faint', 'L faint',
+        'P dmg dealt', 'P dmg / P turn', 'P dmg taken', 'L dmg taken', 'P faint', 'L faint',
         'P actions (dmg/status/buff/heal/other/regular/move/wait/none)',
         'P duds (immune/missed/refused/already-up/no-target/no-effect)',
+        'P buffs beside a foe (total)',
         'PP spent', 'max dist', 'mean max dist', 'mean dist', 'turns >2 away', 'traps sprung',
     ];
     const f1 = (x: number) => x.toFixed(1);
@@ -1011,10 +1049,11 @@ export function formatPartnerTable(summaries: readonly PartnerSimSummary[]): str
         const row = [
             s.scenario, String(s.runs),
             String(s.outcomes.cleared), String(s.outcomes.escaped), String(s.outcomes['leader-fainted']), String(s.outcomes.cap),
-            f1(s.turns), f1(s.partnerDamageDealt), f1(s.partnerDamageTaken), f1(s.leaderDamageTaken),
+            f1(s.turns), f1(s.partnerDamageDealt), f2(s.damagePerPartnerTurn), f1(s.partnerDamageTaken), f1(s.leaderDamageTaken),
             String(Math.round(s.partnerFaintRate * s.runs)), String(Math.round(s.leaderFaintRate * s.runs)),
             [a.damage, a.status, a.buff, a.heal, a['other-move'], a.regular, a.move, a.wait, a.none].map(x => per(x, s.runs)).join(' / '),
             [d.immune, d.missed, d['refused-status'], d['already-up'], d['no-target'], d['no-effect']].map(x => per(x, s.runs)).join(' / '),
+            String(s.buffsBesideFoe),
             f1(s.ppSpent), String(s.maxDistance), f2(s.meanMaxDistance), f2(s.meanDistance), f1(s.turnsFar), f2(s.trapsSprung),
         ];
         lines.push(`| ${row.join(' | ')} |`);

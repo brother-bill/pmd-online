@@ -1557,7 +1557,11 @@ export class EnemyAI {
      *  - no living foe on any of the 8 neighboring tiles (a turn spent on
      *    itself beside a foe is a free hit; `pickBestMove`, the adjacent
      *    path, never reaches these moves either);
-     *  - the foe it is facing down is within `BALANCE.allyBuffFoeRange`;
+     *  - the foe it is facing down is within `BALANCE.allyBuffFoeRange`,
+     *    and is coming at the partner: no nearer the leader than the partner
+     *    (a foe the leader meets first is the leader's fight, and the
+     *    partner's turn is worth more joining it; the sim's `buff-kit`,
+     *    where buffing behind a leader who charges cost damage per turn);
      *  - HP is at least `BALANCE.allyBuffMinHp` of max;
      *  - the move raises the stage that feeds the category of the partner's
      *    best damaging move against that foe (no Swords Dance for a
@@ -1576,7 +1580,12 @@ export class EnemyAI {
         if (!entity.isAlly || context.neutralSides) return null;
         if (!entity.moves.some(name => SELF_ATTACK_BOOSTS[name])) return null;
         if (entity.stats.hp < entity.stats.maxHp * BALANCE.allyBuffMinHp) return null;
-        if (chebyshev(entity.position, foe.position) > BALANCE.allyBuffFoeRange) return null;
+        const foeDist = chebyshev(entity.position, foe.position);
+        if (foeDist > BALANCE.allyBuffFoeRange) return null;
+        // The foe has to be coming at the PARTNER. One nearer the leader is
+        // the leader's fight already, and the turn is better spent joining it.
+        const leader = context.getEntitiesById?.('player');
+        if (leader && leader.stats.hp > 0 && chebyshev(leader.position, foe.position) < foeDist) return null;
         const foeAdjacent = getAdjacentPositions(entity.position).some(({ pos }) => {
             const occupant = context.getEntityAt(pos);
             return !!occupant && occupant.stats.hp > 0 && areHostile(entity, occupant);
