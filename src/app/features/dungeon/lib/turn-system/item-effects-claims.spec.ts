@@ -572,7 +572,11 @@ describe('orbs', () => {
 
 function reviverEngine(seeds: string[]) {
     const inventory = seeds.map(itemKey => ({ itemKey, count: 1 }));
+    let belly = 0;
     const store = {
+        belly: () => belly,
+        maxBelly: () => 100,
+        restoreBelly: (amount: number) => void (belly = Math.min(100, belly + amount)),
         dungeonActive: () => false,
         inventory: () => inventory,
         removeFromInventory: (key: string) => {
@@ -600,7 +604,7 @@ function reviverEngine(seeds: string[]) {
     pp.initEntity('player', ['Tackle', 'Thunder Shock']);
     for (const slot of pp.getMoveSlotsForEntity('player')!) pp.drainPP('player', slot.name);
     player.stats.hp = 0;
-    return { engine, player, pp, inventory };
+    return { engine, player, pp, inventory, belly: () => store.belly() };
 }
 
 describe('revive (Reviver Seed, Max Reviver Seed)', () => {
@@ -621,6 +625,16 @@ describe('revive (Reviver Seed, Max Reviver Seed)', () => {
         expect(engine.tryReviverIntercept(player)).toBe(true);
         expect(player.stats.hp).toBe(player.stats.maxHp);
         for (const slot of pp.getMoveSlotsForEntity('player')!) expect(slot.currentPp).toBe(slot.maxPp);
+    });
+
+    it('Info text "Reviving the leader also fills the Belly" (both seeds, leader’s faint): Explorers of Sky’s full Belly', () => {
+        for (const seed of ['reviver_seed', 'max_reviver_seed']) {
+            expect(describeItem(seed)).toContain('Reviving the leader also fills the Belly');
+            const { engine, player, belly } = reviverEngine([seed]);
+            expect(belly()).toBe(0);
+            expect(engine.tryReviverIntercept(player)).toBe(true);
+            expect(belly()).toBe(100);
+        }
     });
 
     it('FLEET_TICKET: a party friend gets up with half HP and half PP from EITHER seed (doc 10 §5, wiki "half HP and half PP"), not the Info text’s "full HP" / "all PP"', () => {

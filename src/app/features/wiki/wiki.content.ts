@@ -1797,7 +1797,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'When a teammate goes down', paragraphs: [
                 'Falling in a party does not end your run. You stay on the floor, and the party is told.',
-                'A teammate revives you with a Reviver Seed from their own bag: walk onto you, pick you from the seed’s list, or throw it at you. You come back with half HP and half PP.',
+                'A teammate revives you with a Reviver Seed from their own bag: walk onto you, pick you from the seed’s list, or throw it at you. You come back with half HP, half PP and a full Belly.',
                 'If nobody does, reaching the next floor brings you back at 1 HP.',
                 'If a teammate escapes with an Escape Orb while you are down, they carry you out with them. If nobody on your team is left standing in the dungeon, your team is sent back as if you had all fainted.',
             ], note: 'Your own Reviver Seed cannot help once you are down. Carry seeds for your friends.' },
