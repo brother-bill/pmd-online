@@ -80,6 +80,16 @@ export class ServerClock {
      */
     readonly daily = this._daily.asReadonly();
 
+    private readonly _deviceOffsetMs = signal<number | null>(null);
+    /**
+     * Server minus this device's own clock (`Date.now()`) at the last good
+     * sync (or pin), ms: positive when the device is SLOW. Null before the
+     * server has answered once. A failed re-sync keeps it, since a lost
+     * connection says nothing about the device's clock. What
+     * `deviceClockSkew` and the clock notice read (doc 52 §8).
+     */
+    readonly deviceOffsetMs = this._deviceOffsetMs.asReadonly();
+
     /** Server epoch ms at `anchorMono`; null = no sample, use the device clock. */
     private anchorEpoch: number | null = null;
     private anchorMono = 0;
@@ -180,6 +190,7 @@ export class ServerClock {
             this.offsetMs = opts.offsetMs;
             this.anchorEpoch = Date.now() + opts.offsetMs;
             this.anchorMono = performance.now();
+            this._deviceOffsetMs.set(opts.offsetMs);
         }
         if (opts.trusted !== undefined) this._trusted.set(opts.trusted);
         this.moved();
@@ -192,6 +203,7 @@ export class ServerClock {
         this.anchorEpoch = null;
         this.offsetMs = 0;
         this.rttMs = null;
+        this._deviceOffsetMs.set(null);
         this._daily.set(null);
         this._trusted.set(false);
         this.moved();
@@ -254,6 +266,7 @@ export class ServerClock {
             this.rttMs = after - before;
             this.anchorEpoch = after + this.offsetMs;
             this.anchorMono = afterMono;
+            this._deviceOffsetMs.set(this.offsetMs);
             this._daily.set(parsed.data);
             this._trusted.set(true);
             this.moved();

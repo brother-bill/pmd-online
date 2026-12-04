@@ -59,6 +59,11 @@
         "body": "Esta copia del juego funciona sin conexión. Tu aventura se guarda en este dispositivo.",
         "close": "Cerrar"
     },
+    "device_clock": {
+        "slow": "El reloj de tu dispositivo va {{minutes}} min atrasado.",
+        "fast": "El reloj de tu dispositivo va {{minutes}} min adelantado.",
+        "fix": "Los equipos pueden no conectarse mientras la hora esté mal. Activa la hora automática en los ajustes de fecha y hora de tu dispositivo (en Windows: Configuración › Hora e idioma › Fecha y hora, y luego Sincronizar ahora)."
+    },
     "connection_health": {
         "slow_title": "La conexión con los servidores del juego va lenta, reintentando",
         "slow_description": "Tu aventura sigue en este dispositivo. Puede que todo tarde más de lo normal en cargar.",
