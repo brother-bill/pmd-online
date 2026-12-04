@@ -262,13 +262,11 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         expect(recruitBase('x', 300, {}, { hasPrevo: true }).baseRate).toBeCloseTo(-0.018, 12);
     });
 
-    it("recruitBase's isLegendary branch is dead: no caller passes it, so a gen 5+ legendary takes the BST band", () => {
-        const callers = ['features/dungeon/lib/turn-system/turn-engine.ts', 'features/wiki/lib/spawn-index.ts'];
-        for (const path of callers) expect(source(path), path).not.toMatch(/isLegendary/);
-        // Reshiram (BST 680, no prevo) is -6%, not the branch's +2% "low but boostable"
+    it('a gen 5+ legendary has no case of its own: it takes the BST band like any other species', () => {
+        // Reshiram (BST 680, no prevo) is -6% and needs bonuses, like any BST > 540
         expect(T['reshiram']).toBeUndefined();
         expect(recruitInfo('Reshiram').baseRate).toBe(-0.06);
-        expect(recruitBase('reshiram', 680, T, { isLegendary: true }).baseRate).toBe(0.02); // only if someone passed it
+        expect(recruitBase('reshiram', 680, T)).toEqual(recruitBase('x', 680, {}));
     });
 
     it('the roll joins on draw < chance, the local leader\'s own level and mods (turn-engine tryWildRecruit)', () => {
