@@ -1424,9 +1424,12 @@ function describeItemEffect(effect: ItemEffect): string {
             // the floor host at half HP and half PP from either seed (doc 10
             // §5, `handleCoopRevive`); saying so here moves the Trade Post
             // DOM golden, so it is a ticket of its own (#5448 audit).
+            // The Belly line is Explorers of Sky's: a revived leader gets
+            // a full Belly (`TurnEngine.refillBellyOnRevive`). An ally has
+            // no Belly of its own, so its revive leaves the team's alone.
             return effect.full
-                ? 'Revives a fainted team member with full HP and all PP restored.'
-                : 'Revives a fainted team member with full HP and half PP.';
+                ? 'Revives a fainted team member with full HP and all PP restored. Reviving the leader also fills the Belly.'
+                : 'Revives a fainted team member with full HP and half PP. Reviving the leader also fills the Belly.';
         case 'escape':
             return 'Whisks the team out of the dungeon, ending the expedition safely.';
         case 'room-effect':

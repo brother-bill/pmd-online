@@ -99,6 +99,17 @@ to a partner fills it, as an Apple does. The Gummi's 20 is
    then half PP from a Reviver Seed or all PP from a Max Reviver Seed. A
    party teammate is stood up by the floor host at half HP and half PP from
    either seed, doc 10 §5).
+   **Belly (2026-12-04, #5509):** a seed that revives the LEADER fills the
+   team's Belly to max, as Explorers of Sky does (its `ApplyDamage` sets
+   `belly = max_belly` on the revive, pret/pmd-sky
+   `src/overlay_29_02308FBC.c`). That covers the leader's own bag seed
+   (`tryReviverIntercept`) and a teammate's seed on a downed party player
+   (`reviveDownedPlayer(hp, { refillBelly: true })` from
+   `DungeonScene.handleCoopRevive`). Before, a leader who starved stood up
+   at full HP on an empty Belly and starved again on the next turn. Waking
+   on a new floor spends no seed and refills nothing, and an ally's revive
+   (the prompt, or Item Master's held seed) leaves the team's Belly alone:
+   allies have none of their own here, where EoS gives each member one.
 5. **Held items** — `held` slot on party members; hooks: damage calc
    modifiers (bands/scarves feed `calculatePMDDamage` extras), status
    immunity checks (doc 07), recruit bonus (doc 03).

@@ -2610,6 +2610,20 @@ export class DungeonScene extends BaseScene {
         );
     }
 
+    /**
+     * MP spectator revive (doc 10 §5): the team reaching a new floor brings
+     * its fallen back at 1 HP. No seed is spent, so the Belly is left as it
+     * was (only a seed revive refills it, `handleCoopRevive`).
+     */
+    private wakeDownedOnNewFloor(): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || !this.turnEngine) return;
+        if (this.session.isActive() && adapter.stats.hp <= 0) {
+            this.turnEngine.reviveDownedPlayer(1);
+            this.dungeonTurnStore.addMessage('dungeon.log.party.woke-on-new-floor');
+        }
+    }
+
     /** Fallen side: cancel the defeat and rejoin the floor at 50% HP (§5). */
     private handleCoopRevive(byPeerId: string): void {
         const adapter = this.playerAdapter;
@@ -2618,7 +2632,9 @@ export class DungeonScene extends BaseScene {
         // Spectator-down model (doc 10 §5): the engine kept running while
         // we were down — the revive just stands us back up mid-loop, on the
         // nearest free tile when our own was taken while we lay there.
-        this.turnEngine.reviveDownedPlayer(Math.floor(adapter.stats.maxHp / 2));
+        // A seed revive refills the Belly (Explorers of Sky), so a teammate
+        // who starved is not starved again next turn.
+        this.turnEngine.reviveDownedPlayer(Math.floor(adapter.stats.maxHp / 2), { refillBelly: true });
         const rescuer = this.session.peers().find(p => p.peerId === byPeerId);
         this.dungeonTurnStore.addMessage('dungeon.log.party.revived-by', {
             name: rescuer?.name ?? A_TEAMMATE,
@@ -4378,12 +4394,7 @@ export class DungeonScene extends BaseScene {
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
 
-        // MP spectator revive (doc 10 §5): the team reaching a new floor
-        // brings its fallen back at 1 HP
-        if (this.session.isActive() && adapter.stats.hp <= 0) {
-            this.turnEngine.reviveDownedPlayer(1);
-            this.dungeonTurnStore.addMessage('dungeon.log.party.woke-on-new-floor');
-        }
+        this.wakeDownedOnNewFloor();
 
         // Fire-and-forget: the turn loop runs until dungeon ends. A throw
         // inside it used to be an unhandled rejection: the engine halted,
