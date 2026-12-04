@@ -18,6 +18,8 @@
         "src/testing/colosseum/*.run.ts",
         "src/testing/opening-sim/*.run.ts",
         "vitest.opening-sim.config.ts",
+        "src/testing/partner-sim/*.run.ts",
+        "vitest.partner-sim.config.ts",
         "src/testing/zone-pixels/*.derive.ts",
         "vitest.zone-pixels.config.ts"
     ]
