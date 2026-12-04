@@ -17793,7 +17793,8 @@
                 "rest": "Descansar (guardar y salir)",
                 "use": "Usar",
                 "give": "Dar",
-                "sell": "Vender"
+                "sell": "Vender",
+                "stairs": "Escaleras"
             },
             "buffer": {
                 "kind": {
@@ -17979,7 +17980,8 @@
                     "floor": "suelo libre",
                     "unexplored": "sin explorar"
                 }
-            }
+            },
+            "stairs_prompt": "Usar las escaleras"
         },
         "swap": {
             "title": "¡Bolsa llena!",

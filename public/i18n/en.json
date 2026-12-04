@@ -18151,7 +18151,8 @@
                 "rest": "Rest (save & leave)",
                 "use": "Use",
                 "give": "Give",
-                "sell": "Sell"
+                "sell": "Sell",
+                "stairs": "Stairs"
             },
             "buffer": {
                 "kind": {
@@ -18337,7 +18338,8 @@
                     "floor": "open ground",
                     "unexplored": "unexplored"
                 }
-            }
+            },
+            "stairs_prompt": "Use the stairs"
         },
         "swap": {
             "title": "Bag full!",

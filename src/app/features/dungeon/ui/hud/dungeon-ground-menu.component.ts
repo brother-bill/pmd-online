@@ -974,6 +974,12 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
+        // The staircase under the leader asks again from here (#5511 part 2,
+        // EoS's own route, and the pad's: Start, then Stairs). Only while
+        // the leader stands on one that would ask.
+        if (this.actionService.stairsHere()) {
+            rows.push(groundRow(this.t('dungeon.hud.menu.stairs'), () => this.doStairs()));
+        }
         if (this.canRest()) rows.push(groundRow(this.t('dungeon.hud.menu.rest'), () => this.doRest()));
         if (this.canMega()) rows.push(groundRow(this.t('dungeon.hud.buffer.kind.mega'), () => this.doMegaEvolve()));
         // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
@@ -2143,6 +2149,16 @@ export class DungeonGroundMenuComponent {
         if (!this.actionService.cancelBuffered()) return false;
         this.playSound('menuCancel');
         return true;
+    }
+
+    /**
+     * Ask the staircase's question again. The menu closes FIRST: the
+     * question is a dialog of its own, and the engine asks it only at the
+     * leader's open prompt, which this menu sits over. No turn is spent.
+     */
+    protected doStairs(): void {
+        this.closeMenu();
+        this.actionService.offerStairs();
     }
 
     /** Park the run on the expedition board and head home (doc 05 §4). */

@@ -3,7 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonScene } from './dungeon.scene';
-import { dungeonTalkReach, facedTarget, talkMove, talkSpot, type DungeonTalkTarget } from './dungeon-talk-prompt';
+import {
+    STAIRS_SPOT_KEY,
+    dungeonTalkReach,
+    facedTarget,
+    stairsSpot,
+    talkMove,
+    talkSpot,
+    type DungeonTalkTarget,
+} from './dungeon-talk-prompt';
 
 /**
  * The dungeon's walk-up prompt (owner 2026-12-02): who on a floor is talked
@@ -74,5 +82,86 @@ describe('an attack press near somebody to talk to', () => {
     it('still swings at a body in the way, or with no prompt up', () => {
         expect(talkFacing.call(scene({ entityGrid: { getAt: () => ({ id: 'foe' }) } }), 'up')).toBe(false);
         expect(talkFacing.call(scene({ talkPrompt: { prompted: null } }), 'up')).toBe(false);
+    });
+});
+
+describe('the staircase under the leader (#5511 part 2)', () => {
+    const STAIRS = { x: 4, y: 6 };
+    const spot = stairsSpot(STAIRS, 'Use the stairs');
+
+    it('prompts only from on top of it, and never wears a marker', () => {
+        const reach = dungeonTalkReach(() => true);
+        expect(spot.key).toBe(STAIRS_SPOT_KEY);
+        expect(reach.prompt(spot, at(4, 6))).toBe(true);
+        expect(reach.prompt(spot, at(5, 6))).toBe(false);
+        expect(reach.marker(spot, at(4, 6))).toBe(false);
+        expect(reach.marker(spot, at(6, 6))).toBe(false);
+    });
+
+    type Fn = (...args: unknown[]) => unknown;
+    const proto = DungeonScene.prototype as unknown as Record<string, Fn>;
+    function scene(over: Record<string, unknown> = {}) {
+        const offerStairs = vi.fn(async () => false);
+        const s: Record<string, unknown> = {
+            player: { currentGridPosition: { ...STAIRS } },
+            playerAdapter: { id: 'leader' },
+            run: { isActive: () => true },
+            bossFloor: { bossScene: null },
+            cutsceneActive: false,
+            waitingAtStairs: false,
+            turnEngine: { offerStairs, stairsOfferHere: () => 'plain', mpFloorDone: () => false, talkTo: vi.fn() },
+            dialogService: { hasOpenDialogs: () => false },
+            crashReports: { reportRejection: () => () => undefined },
+            talkTargets: () => [],
+            talkPrompt: { prompted: { key: STAIRS_SPOT_KEY } },
+            entityGrid: { getAt: () => null },
+            talkToTarget: vi.fn(),
+            ...over,
+        };
+        s['stairsAskable'] = proto['stairsAskable'];
+        s['offerStairsHere'] = proto['offerStairsHere'];
+        return { s, offerStairs };
+    }
+
+    it('asks the engine again, from the prompt or the menu', () => {
+        const { s, offerStairs } = scene();
+        proto['offerStairsHere'].call(s);
+        expect(offerStairs).toHaveBeenCalledOnce();
+    });
+
+    it('is not offered on a boss scene, in a cutscene, while waiting on the stairs, down, or with nothing to ask', () => {
+        const engine = (over: Record<string, unknown>) => ({
+            offerStairs: vi.fn(), stairsOfferHere: () => 'plain', mpFloorDone: () => false, ...over,
+        });
+        for (const over of [
+            { bossFloor: { bossScene: {} } },
+            { cutsceneActive: true },
+            { waitingAtStairs: true },
+            { run: { isActive: () => false } },
+            { turnEngine: engine({ mpFloorDone: () => true }) },
+            { turnEngine: engine({ stairsOfferHere: () => null }) },
+        ]) {
+            const { s } = scene(over);
+            expect(proto['stairsAskable'].call(s), JSON.stringify(Object.keys(over))).toBe(false);
+            proto['offerStairsHere'].call(s);
+            expect((s['turnEngine'] as { offerStairs: () => unknown }).offerStairs).not.toHaveBeenCalled();
+        }
+    });
+
+    it('waits for a dialog that is already up', () => {
+        const { s, offerStairs } = scene({ dialogService: { hasOpenDialogs: () => true } });
+        proto['offerStairsHere'].call(s);
+        expect(offerStairs).not.toHaveBeenCalled();
+    });
+
+    it('an attack press at nobody while the prompt names the stairs asks them; a body in the way still takes the swing', () => {
+        const { s, offerStairs } = scene();
+        expect(proto['talkFacing'].call(s, 'up')).toBe(true);
+        expect(offerStairs).toHaveBeenCalledOnce();
+        expect(s['talkToTarget']).not.toHaveBeenCalled();
+
+        const foe = scene({ entityGrid: { getAt: () => ({ id: 'foe' }) } });
+        expect(proto['talkFacing'].call(foe.s, 'up')).toBe(false);
+        expect(foe.offerStairs).not.toHaveBeenCalled();
     });
 });

@@ -7238,7 +7238,7 @@ export class TurnEngine implements TurnEngineContext {
      * it never lands in the middle of a round. False when nothing was said.
      */
     async talkTo(at: GridPosition): Promise<boolean> {
-        if (this.talking || this.halted || this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) {
+        if (this.talking || this.askingStairs || this.halted || this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) {
             return false;
         }
         const result = this.tileHandler.talkTo(this.playerAdapter.position, at, this);
@@ -7250,6 +7250,61 @@ export class TurnEngine implements TurnEngineContext {
         } finally {
             this.talking = false;
         }
+        return true;
+    }
+
+    /** A re-asked stairs question is open (`offerStairs`): a second press waits for it. */
+    private askingStairs = false;
+
+    /**
+     * What the staircase the leader stands on would ask now, or null: off
+     * the stairs, on a sealed one with no Key. The walk-up prompt and the
+     * ground menu's Stairs row read it, so neither offers a question
+     * `offerStairs` would refuse.
+     */
+    stairsOfferHere(): StairsOffer['kind'] | null {
+        return this.tileHandler.standingStairsOffer(this.playerAdapter.position)?.kind ?? null;
+    }
+
+    /**
+     * Ask the staircase's question again from where the leader stands
+     * (#5511 part 2, EoS: the stairs menu opens from the stairs). After a
+     * Cancel the only way to be asked was to step off and back on, two
+     * turns, and in a fight a real cost. The SAME question the step asks
+     * (`resolveStairsStep`): "leave anyway?" while a job is open, else
+     * Proceed / Cancel, and the hidden and sealed staircases their own
+     * offers. Asking is not an action, so no turn is spent either way.
+     *
+     * Only at the leader's own prompt, never mid-round, never while a talk
+     * or another stairs question is open. True when the floor is being
+     * left.
+     *
+     * A Proceed lands while the loop is parked in `waitForAction`, which
+     * would otherwise go on waiting for an action on a floor already left.
+     * The prompt is closed the way `suspendRounds` closes one: a synthetic
+     * wait. On a party floor the stairs wait has begun (`mpFloorDone`), and
+     * in round mode a synthetic wait with no world round queued is not a
+     * round, so the loop goes round to the stairs-wait idle exactly as the
+     * step's `continue` does. Anywhere else the loop is stopped first, so
+     * the woken prompt breaks it as the step's `break` does, and the
+     * advance tears the engine down.
+     */
+    async offerStairs(): Promise<boolean> {
+        if (this.askingStairs || this.talking || this.halted || !this.running) return false;
+        if (this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) return false;
+        const offer = this.tileHandler.standingStairsOffer(this.playerAdapter.position);
+        if (!offer) return false;
+        this.askingStairs = true;
+        let left: boolean;
+        try {
+            left = await this.resolveStairsStep(offer);
+        } finally {
+            this.askingStairs = false;
+        }
+        if (!left) return false;
+        this.store.syncEntities(this.snapshotEntities());
+        if (!(this.mpRoundMode?.() && this.mpFloorDone?.())) this.running = false;
+        this.playerAdapter.tickIdleWait?.();
         return true;
     }
 
@@ -7286,7 +7341,7 @@ export class TurnEngine implements TurnEngineContext {
                 // A job still open asks ONE question, "leave anyway?", and
                 // never the plain Proceed / Cancel on top of it.
                 if (this.floorMissionPending?.()) return this.offerLeaveUnfinishedMission(offer.at);
-                return this.offerStairs(offer.at);
+                return this.offerPlainStairs(offer.at);
         }
     }
 
@@ -7296,7 +7351,7 @@ export class TurnEngine implements TurnEngineContext {
      * the leader stays on the stairs with the step spent, free to walk off
      * and back, which asks again. Unwired leaves at once.
      */
-    private async offerStairs(at: GridPosition): Promise<boolean> {
+    private async offerPlainStairs(at: GridPosition): Promise<boolean> {
         if (this.onConfirmStairs && !(await this.onConfirmStairs())) {
             this.addMessage('dungeon.log.stairs.stayed');
             return false;
