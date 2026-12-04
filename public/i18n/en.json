@@ -17774,6 +17774,7 @@
                 "quiet-room": "A quiet room, and nobody else in it…",
                 "shiny-nearby": "✨ Something on this floor is sparkling…",
                 "shop-here": "There is a Kecleon shop on this floor!",
+                "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here."
             },
             "stairs": {

@@ -7737,11 +7737,12 @@ export class DungeonScene extends BaseScene {
 
     /**
      * Stock the floor's shop, if it has one: clear the free loot the
-     * generator dropped on the carpet, lay 4–8 priced wares on it, and draw
-     * the carpet. Stock, prices and placement are pure functions of the
-     * floor seed (`kecleon-shop.config.ts`) — no rng draws here, so a party
-     * whose clients rebuild the floor at different moments still reads one
-     * shelf, and a mid-floor rebuild doesn't reroll the shop.
+     * generator dropped on the carpet, lay 4–8 priced wares on it (3–5
+     * evolution items on an evolution stall), and draw the carpet. Stock,
+     * prices and placement are pure functions of the floor seed
+     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`) — no rng draws
+     * here, so a party whose clients rebuild the floor at different moments
+     * still reads one shelf, and a mid-floor rebuild doesn't reroll the shop.
      */
     private stockKecleonShop(floorNumber: number): void {
         this.clearShopCarpet();
@@ -7757,9 +7758,15 @@ export class DungeonScene extends BaseScene {
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
         this.shopIsPurple = isPurpleStall(floorSeed);
 
-        layShopWares(this.dungeonState, floorSeed, dungeonLevel);
+        // On a dungeon with evolution stalls (owner 2026-12-04), some floors'
+        // stall sells evolution items instead. Only a registry dungeon
+        // entered as itself has them: a pit, raid, dojo, story or debug
+        // floor has no row, so it passes no dungeon.
+        const dungeonId =
+            this.run.isActive() && this.run.capRunKind() === 'expedition' ? (this.run.dungeon()?.id ?? null) : null;
+        const { band } = layShopWares(this.dungeonState, floorSeed, dungeonLevel, dungeonId);
         this.drawShopCarpet();
-        this.dungeonTurnStore.addMessage('dungeon.log.floor.shop-here');
+        this.dungeonTurnStore.addMessage(band ? 'dungeon.log.floor.evolution-shop-here' : 'dungeon.log.floor.shop-here');
     }
 
     /**

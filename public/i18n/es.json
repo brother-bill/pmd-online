@@ -17416,6 +17416,7 @@
                 "quiet-room": "Una sala tranquila, sin nadie más dentro…",
                 "shiny-nearby": "✨ Algo brilla en este piso…",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
+                "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}."
             },
             "stairs": {
