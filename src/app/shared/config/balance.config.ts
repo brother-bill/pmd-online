@@ -864,6 +864,24 @@ export const BALANCE = {
      * `restartRetryMs`, plus up to `restartJitterMs` so a pod's players do
      * not all knock on the same millisecond, for `restartWindowMs` after
      * the restart began, and only then gives up (`relay-restart`).
+     *
+     * The window's FIRST attempt (#5546) waits only `restartFirstRetryMs`
+     * plus up to `restartFirstJitterMs`, 0.25–1 s: during a rollout the
+     * standby relay already holds the lease and serves (doc 50 §3.3), so
+     * the 2 s wait alone would put players back later than the ~2 s target.
+     * Against a relay that is really down that attempt simply fails and the
+     * 2 s cadence takes over.
+     *
+     * The relay's sums for that first knock (pmd-world README, "The edge in
+     * front"): a full pod, 200 seats (50 × 4 worlds), spread uniformly over
+     * the 750 ms jitter is 200 / 0.75 ≈ 270 hellos a second. Each socket is
+     * pre-hello for one round trip (~50–150 ms) before its `welcome`, so
+     * about 270 × 0.15 ≈ 40 are pre-hello at once, against the relay's
+     * `preHelloCeiling` of 250 (200 seats + 50), and the whole house at once
+     * would still fit. One address still holds at most
+     * `PRE_HELLO_PER_CLIENT` (5) of them, as before; a sixth tab there gets
+     * a 429 and falls back to the 2 s cadence. If the seat count, those caps
+     * or this jitter change, redo the sums.
      */
     worldAvailability: {
         directoryTimeoutMs: 4_000,
@@ -872,6 +890,8 @@ export const BALANCE = {
         recheckMinMs: 15_000,
         recheckMaxMs: 60_000,
         transitionCap: 5,
+        restartFirstRetryMs: 250,
+        restartFirstJitterMs: 750,
         restartRetryMs: 2_000,
         restartJitterMs: 500,
         restartWindowMs: 120_000,
