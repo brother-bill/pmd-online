@@ -123,7 +123,8 @@ export type WorldRoomStatus =
     | { state: 'reconnecting'; attempt: number }
     /**
      * The relay is restarting (a 1012 close, or `bye{restart}`): trying
-     * again every `worldAvailability.restartRetryMs` until a `welcome`, or
+     * again after `worldAvailability.restartFirstRetryMs` (0.25–1 s), then
+     * every `restartRetryMs` (2–2.5 s) until a `welcome`, or
      * until `restartWindowMs` has passed (then `closed{relay-restart}`).
      */
     | { state: 'restarting' }
@@ -281,6 +282,13 @@ export class WorldRoom implements Room {
      * Cleared by the next `welcome` and by parking.
      */
     private restartNoticed = false;
+    /**
+     * The next restart retry is the window's first (#5546): `relayRestarting`
+     * set it as the window opened, and `retryRestart` spends it on the short
+     * `restartFirstRetryMs` wait. With a standby relay up, that first attempt
+     * is usually the one that lands. Cleared by parking.
+     */
+    private restartFirstRetry = false;
     private closed = false;
     private welcomed = false;
     /** The first `peers` after a reconnect is a full snapshot: members it omits left while we were away. */
@@ -616,27 +624,42 @@ export class WorldRoom implements Room {
     /**
      * The relay said it is restarting (a 1012 close, Service Restart, or
      * `bye{restart}`; owner 2026-12-02): the window starts at the first word
-     * of it, and every attempt that fails inside it waits only
-     * `restartRetryMs` (`retryRestart`).
+     * of it. Its first retry waits only `restartFirstRetryMs` (#5546), and
+     * every attempt that fails inside it after that `restartRetryMs`
+     * (`retryRestart`).
      */
     private relayRestarting(): void {
-        this.restartSince ??= Date.now();
+        if (this.restartSince === null) {
+            this.restartSince = Date.now();
+            this.restartFirstRetry = true;
+        }
         this.connectionLost();
     }
 
-    /** Inside the restart window: "restarting", and again in about 2 s. Past it: closed for good. */
+    /**
+     * Inside the restart window: "restarting", and again soon. The window's
+     * first attempt waits `restartFirstRetryMs` plus up to
+     * `restartFirstJitterMs` (0.25–1 s), since a standby relay is usually
+     * already serving; every later one `restartRetryMs` plus up to
+     * `restartJitterMs` (2–2.5 s). Past the window: closed for good.
+     */
     private retryRestart(): void {
-        const { restartRetryMs, restartJitterMs, restartWindowMs } = BALANCE.worldAvailability;
-        if (this.restartSince !== null && Date.now() - this.restartSince >= restartWindowMs) {
+        const a = BALANCE.worldAvailability;
+        if (this.restartSince !== null && Date.now() - this.restartSince >= a.restartWindowMs) {
             this.finish('relay-restart');
             return;
         }
+        const first = this.restartFirstRetry;
+        this.restartFirstRetry = false;
+        const delay = first
+            ? a.restartFirstRetryMs + this.random() * a.restartFirstJitterMs
+            : a.restartRetryMs + this.random() * a.restartJitterMs;
         this.setStatus({ state: 'restarting' });
         if (this.retryTimer !== null) clearTimeout(this.retryTimer);
         this.retryTimer = setTimeout(() => {
             this.retryTimer = null;
             void this.connect();
-        }, restartRetryMs + this.random() * restartJitterMs);
+        }, delay);
     }
 
     /**
@@ -652,6 +675,7 @@ export class WorldRoom implements Room {
         // The return to town is long after any restart: a plain reconnect then.
         this.restartSince = null;
         this.restartNoticed = false;
+        this.restartFirstRetry = false;
         this.setStatus({ state: 'parked' });
     }
 

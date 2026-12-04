@@ -1,4 +1,4 @@
-import { WORLD_PROTOCOL_VERSION } from '@singularity/pmd-contracts';
+import { WORLD_PROTOCOL_VERSION, mulberry32 } from '@singularity/pmd-contracts';
 import type { DataPayload } from 'trystero';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FakeWorldSocket as FakeSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
@@ -28,9 +28,14 @@ interface Received {
     peerId: string;
 }
 
-/** `getTicket` is asked at once, so a spec that wants it to fail hands it in here. */
-function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1'))) {
+/**
+ * `getTicket` is asked at once, so a spec that wants it to fail hands it in
+ * here. `random` is the jitter's draw: 0.5 unless a spec seeds its own.
+ */
+function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1')), random: () => number = () => 0.5) {
     const sockets: FakeSocket[] = [];
+    /** When each socket was created (the fake clock), index for index with `sockets`. */
+    const createdAt: number[] = [];
     const room = new WorldRoom({
         url: 'wss://world.test',
         getTicket,
@@ -38,9 +43,10 @@ function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1'))) {
         createSocket: () => {
             const socket = new FakeSocket();
             sockets.push(socket);
+            createdAt.push(Date.now());
             return socket;
         },
-        random: () => 0.5,
+        random,
     });
     const events: string[] = [];
     const received: Received[] = [];
@@ -69,7 +75,7 @@ function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1'))) {
         socket().frame(WELCOME);
         if (key !== null) socket().frame({ t: 'peers', room: key, join: peers, leave: [] });
     }
-    return { room, sockets, socket, getTicket, events, received, statuses, actions, openIn };
+    return { room, sockets, createdAt, socket, getTicket, events, received, statuses, actions, openIn };
 }
 
 describe('WorldRoom (doc 50 §7)', () => {
@@ -711,9 +717,63 @@ describe('WorldRoom (doc 50 §7)', () => {
         });
 
         describe('a relay restart (1012, or bye{restart}; owner 2026-12-02)', () => {
-            const { restartRetryMs, restartJitterMs, restartWindowMs } = BALANCE.worldAvailability;
+            const {
+                restartFirstRetryMs,
+                restartFirstJitterMs,
+                restartRetryMs,
+                restartJitterMs,
+                restartWindowMs,
+            } = BALANCE.worldAvailability;
             // random() is 0.5 in the harness: half the jitter.
+            const firstWait = restartFirstRetryMs + restartFirstJitterMs / 2;
             const wait = restartRetryMs + restartJitterMs / 2;
+
+            it('pins the restart cadence: the first knock in 0.25–1 s, the rest every 2–2.5 s (#5546)', () => {
+                expect([restartFirstRetryMs, restartFirstRetryMs + restartFirstJitterMs]).toEqual([250, 1_000]);
+                expect([restartRetryMs, restartRetryMs + restartJitterMs]).toEqual([2_000, 2_500]);
+            });
+
+            /**
+             * The relay's `bye{restart}` or a 1012 close, then a standby that
+             * is not up yet: every retry refused at the door (1006). Returns
+             * how long each retry waited after the close before it.
+             */
+            async function retryWaits(seed: number, ending: 'bye' | 1012, retries: number): Promise<number[]> {
+                const h = harness(undefined, mulberry32(seed));
+                await h.openIn('hub');
+                if (ending === 'bye') h.socket().frame({ t: 'bye', reason: 'restart' });
+                else h.socket().drop(1012);
+                expect(h.room.status()).toEqual({ state: 'restarting' });
+                const waits: number[] = [];
+                for (let n = 0; n < retries; n++) {
+                    const closedAt = Date.now();
+                    const before = h.sockets.length;
+                    await vi.advanceTimersByTimeAsync(restartRetryMs + restartJitterMs);
+                    expect(h.sockets).toHaveLength(before + 1);
+                    waits.push(h.createdAt.at(-1)! - closedAt);
+                    h.socket().drop();
+                    expect(h.room.status()).toEqual({ state: 'restarting' });
+                }
+                return waits;
+            }
+
+            for (const ending of ['bye', 1012] as const) {
+                it(`after ${ending === 'bye' ? 'bye{restart}' : 'a 1012 close'}, knocks first in 0.25–1 s, then every 2–2.5 s (seeded)`, async () => {
+                    const firsts: number[] = [];
+                    for (let seed = 1; seed <= 12; seed++) {
+                        const [first, ...later] = await retryWaits(seed, ending, 4);
+                        firsts.push(first!);
+                        expect(first).toBeGreaterThanOrEqual(restartFirstRetryMs);
+                        expect(first).toBeLessThanOrEqual(restartFirstRetryMs + restartFirstJitterMs);
+                        for (const w of later) {
+                            expect(w).toBeGreaterThanOrEqual(restartRetryMs);
+                            expect(w).toBeLessThanOrEqual(restartRetryMs + restartJitterMs);
+                        }
+                    }
+                    // Jittered, not one instant for the whole pod.
+                    expect(new Set(firsts.map(Math.round)).size).toBeGreaterThan(6);
+                });
+            }
 
             it('reads restarting on a 1012 close and tries again every 2 s, past the five-try limit', async () => {
                 const h = harness();
@@ -722,7 +782,8 @@ describe('WorldRoom (doc 50 §7)', () => {
                 expect(h.room.status()).toEqual({ state: 'restarting' });
                 for (let attempt = 1; attempt <= BALANCE.worldReconnectMaxTries + 3; attempt++) {
                     const before = h.sockets.length;
-                    await vi.advanceTimersByTimeAsync(wait - 1);
+                    const step = attempt === 1 ? firstWait : wait;
+                    await vi.advanceTimersByTimeAsync(step - 1);
                     expect(h.sockets).toHaveLength(before);
                     await vi.advanceTimersByTimeAsync(1);
                     expect(h.sockets).toHaveLength(before + 1);
@@ -766,8 +827,52 @@ describe('WorldRoom (doc 50 §7)', () => {
                 await h.openIn('hub');
                 h.socket().frame({ t: 'bye', reason: 'restart' });
                 expect(h.room.status()).toEqual({ state: 'restarting' });
-                await vi.advanceTimersByTimeAsync(wait);
+                await vi.advanceTimersByTimeAsync(firstWait);
                 expect(h.sockets).toHaveLength(2);
+            });
+
+            it('reads a standby relay\'s bye{restart} before any welcome as the restart, and tries again', async () => {
+                const h = harness();
+                await vi.advanceTimersByTimeAsync(0);
+                h.socket().open();
+                // A standby that does not hold the lease answers the hello with this.
+                h.socket().frame({ t: 'bye', reason: 'restart' });
+                expect(h.room.status()).toEqual({ state: 'restarting' });
+                await vi.advanceTimersByTimeAsync(firstWait - 1);
+                expect(h.sockets).toHaveLength(1);
+                await vi.advanceTimersByTimeAsync(1);
+                expect(h.sockets).toHaveLength(2);
+
+                // The same standby again: still the window, now on the 2 s cadence.
+                await vi.advanceTimersByTimeAsync(0);
+                h.socket().open();
+                h.socket().frame({ t: 'bye', reason: 'restart' });
+                expect(h.room.status()).toEqual({ state: 'restarting' });
+                await vi.advanceTimersByTimeAsync(wait - 1);
+                expect(h.sockets).toHaveLength(2);
+                await vi.advanceTimersByTimeAsync(1);
+                expect(h.sockets).toHaveLength(3);
+
+                // The new holder welcomes us.
+                await vi.advanceTimersByTimeAsync(0);
+                h.socket().open();
+                h.socket().frame(WELCOME);
+                expect(h.room.status()).toEqual({ state: 'open' });
+            });
+
+            it('gives a new restart window its own fast first knock after a welcome', async () => {
+                const h = harness();
+                await h.openIn('hub');
+                h.socket().drop(1012);
+                await vi.advanceTimersByTimeAsync(firstWait);
+                h.socket().open();
+                h.socket().frame(WELCOME);
+                h.socket().frame({ t: 'bye', reason: 'restart' });
+                const sockets = h.sockets.length;
+                await vi.advanceTimersByTimeAsync(firstWait - 1);
+                expect(h.sockets).toHaveLength(sockets);
+                await vi.advanceTimersByTimeAsync(1);
+                expect(h.sockets).toHaveLength(sockets + 1);
             });
 
             it('keeps a socket lost while away parked, with no restart regime on the return', async () => {
