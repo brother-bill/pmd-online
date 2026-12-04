@@ -7,7 +7,7 @@ import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-an
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
-import type { DungeonEntity } from './entity-types';
+import type { DungeonEntity, EntityStats, EntityStatus } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, createKecleonStats, getDefaultMoveset } from './entity-stats-factory';
 import { chance, randInt, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
@@ -72,10 +72,34 @@ export interface EnemyCarry {
     moves: string[];
     shiny: boolean;
     isPassive?: boolean;
+    /**
+     * The live stats, stat stages and speed changes included (a deep copy).
+     * Rebuilt from the species instead, a switch restored every foe's
+     * lowered Defense and an outlaw's mission edge (2026-12-04 audit).
+     */
+    stats?: EntityStats;
+    /** Sleep, paralysis, confusion… a switch is no cure for a foe either. */
+    statuses?: EntityStatus[];
+    heldItem?: string | null;
+    /** Kecleon's own ring tile (`DungeonEntity.shopPost`). */
+    shopPost?: GridPosition;
+    /** The AI's memory of the leader (`EnemyEntity.lastKnownPlayerPos`). */
+    lastKnownPlayerPos?: GridPosition;
+    turnsSinceLastSeen?: number;
 }
 
-/** Snapshot the live enemies for a rebuild on the SAME floor. */
-export function captureEnemyCarry(enemies: readonly DungeonEntity[]): EnemyCarry[] {
+/** What the carry reads off a body beyond `DungeonEntity` (the AI's memory). */
+type CarriedEnemy = DungeonEntity & {
+    lastKnownPlayerPos?: GridPosition;
+    turnsSinceLastSeen?: number;
+};
+
+/**
+ * Snapshot the live enemies for a rebuild on the SAME floor (a leader
+ * switch, the faint cascade): everything a foe is on this floor, so the
+ * rebuilt one is the same foe in the same state, not its spawn.
+ */
+export function captureEnemyCarry(enemies: readonly CarriedEnemy[]): EnemyCarry[] {
     return enemies
         .filter(e => e.stats.hp > 0)
         .map(e => ({
@@ -89,6 +113,12 @@ export function captureEnemyCarry(enemies: readonly DungeonEntity[]): EnemyCarry
             moves: [...e.moves],
             shiny: e.isShiny === true,
             isPassive: e.isPassive,
+            stats: structuredClone(e.stats),
+            statuses: structuredClone(e.statuses ?? []),
+            heldItem: e.heldItem ?? null,
+            ...(e.shopPost ? { shopPost: { ...e.shopPost } } : {}),
+            ...(e.lastKnownPlayerPos ? { lastKnownPlayerPos: { ...e.lastKnownPlayerPos } } : {}),
+            ...(e.turnsSinceLastSeen !== undefined ? { turnsSinceLastSeen: e.turnsSinceLastSeen } : {}),
         }));
 }
 
@@ -384,9 +414,11 @@ export class EnemySpawner {
         for (const result of results) {
             if (result.status !== 'fulfilled' || !result.value.manager) continue;
             const { entry, manager } = result.value;
-            const stats = isKecleonShopEnemy(entry.id)
-                ? createKecleonStats()
-                : createEntityStats(entry.species, entry.level);
+            const stats = entry.stats
+                ? structuredClone(entry.stats)
+                : isKecleonShopEnemy(entry.id)
+                  ? createKecleonStats()
+                  : createEntityStats(entry.species, entry.level);
             stats.hp = Math.max(0, Math.min(stats.maxHp, entry.hp));
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
@@ -402,6 +434,14 @@ export class EnemySpawner {
             enemy.isShiny = entry.shiny;
             enemy.isPassive = entry.isPassive === true;
             enemy.direction = entry.direction as typeof enemy.direction;
+            if (entry.heldItem !== undefined) enemy.heldItem = entry.heldItem;
+            if (entry.shopPost) enemy.shopPost = { ...entry.shopPost };
+            if (entry.lastKnownPlayerPos) enemy.lastKnownPlayerPos = { ...entry.lastKnownPlayerPos };
+            if (entry.turnsSinceLastSeen !== undefined) enemy.turnsSinceLastSeen = entry.turnsSinceLastSeen;
+            if (entry.statuses?.length) enemy.statuses = structuredClone(entry.statuses);
+            // Badges, the sleep pose and stage arrows on the rebuilt sprite
+            // (the rig reads the live stats)
+            if (entry.stats) enemy.updateStatusIndicator(enemy.statuses ?? []);
             if (!entityGrid.claim(enemy)) {
                 enemy.destroy();
                 continue;

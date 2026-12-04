@@ -4040,6 +4040,21 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * Kecleon's carpet as drawn: the shop's tiles, and the ones with a
+             * live wash on them (`DungeonScene.shopCarpetReport`). Null off a
+             * dungeon. A leader switch used to leave `drawn` empty.
+             */
+            shopCarpet: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    shopCarpetReport?: () => {
+                        tiles: { x: number; y: number }[];
+                        drawn: { x: number; y: number }[];
+                    };
+                };
+                return scene?.shopCarpetReport?.() ?? null;
+            },
+
+            /**
              * Spring a Monster House around the leader (doc 30 §1.7), the
              * counterpart of `forceKecleonShop`. The generator rolls one on
              * ~20% of floors and never on a floor with a shop, so the ambush

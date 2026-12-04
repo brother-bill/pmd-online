@@ -490,19 +490,24 @@ describe('held items', () => {
         expect(scene.entityGrid.getAllAllies()[0].stats.atk).toBe(base + 10);
     });
 
-    it('dungeon.scene.ts applyHeldBonuses vs carried stats (DEFECT, ticketed): an ally is counted again on every floor rebuild', async () => {
+    it('dungeon.scene.ts applyHeldBonuses vs carried stats (FIXED 2026-12-04): an ally counts its band once across floor rebuilds and leader switches', async () => {
         // The leader's carried stats REPLACE the freshly bonused ones, so it
-        // counts once. An ally's carried stats already hold the bonus and
-        // `applyHeldBonuses` adds it on top: +10 more per floor (and per
-        // leader switch, which rebuilds the old leader as an ally the same way).
+        // counts once. An ally's carried stats already hold the bonus, and
+        // `applyHeldBonuses` used to add it on top: +10 more per floor and
+        // per leader switch (which rebuilds the old leader as an ally the
+        // same way). A carried ally now takes its stats as they were.
         const scene = allyScene();
         await sceneMethod('spawnAllyEntity').call(scene, bandAlly, { x: 1, y: 1 });
         const base = createRosterStats(bandAlly).atk;
-        sceneMethod('captureCarryOver').call(scene);
-        expect(scene.allyCarry.has('ally-1')).toBe(true);
-        scene.entityGrid = new EntityGrid();
-        await sceneMethod('spawnAllyEntity').call(scene, bandAlly, { x: 1, y: 1 });
-        expect(scene.entityGrid.getAllAllies()[0].stats.atk).toBe(base + 20);
+        // Two rebuilds: the stairs, then the stairs again (a switch is the
+        // same spawn with a board carry, `same-floor-rebuild.spec.ts`)
+        for (let rebuild = 0; rebuild < 2; rebuild++) {
+            sceneMethod('captureCarryOver').call(scene);
+            expect(scene.allyCarry.has('ally-1')).toBe(true);
+            scene.entityGrid = new EntityGrid();
+            await sceneMethod('spawnAllyEntity').call(scene, bandAlly, { x: 1, y: 1 });
+            expect(scene.entityGrid.getAllAllies()[0].stats.atk).toBe(base + 10);
+        }
     });
 });
 
