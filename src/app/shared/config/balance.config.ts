@@ -2156,6 +2156,22 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
+    /**
+     * Raid mechanic — stat reset (owner 2026-12-03). A co-op team can stack
+     * Helping Hand and Attack / Sp. Atk boosts on one teammate until a single
+     * hit takes a raid boss's bar in chunks. Boosts are not nerfed; instead a
+     * raid boss answers them with Haze's effect (`EnemyAI.raidStageReset`)
+     * when a foe Haze reaches carries at least this many POSITIVE Attack plus
+     * Sp. Atk stages over neutral (PMD stages: three Helping Hands, or about
+     * three mainline stages). Never below it, so nobody boosted means no reset.
+     */
+    raidBossResetStageThreshold: 6,
+    /**
+     * Engine turns after a reset before the raid boss may reset again, so it
+     * answers a stack rather than spending every turn on Haze. The team gets
+     * that window to re-boost and strike, which is the counterplay to learn.
+     */
+    raidBossResetCooldownTurns: 8,
     // ─── Marowak Dojo (dojo-config) ───
     /**
      * Tickets paid for a won bout — the dojo's currency, EARNED in the

@@ -336,6 +336,13 @@ export interface EntityStats {
      * host and the strike's `self` carries the spent count back.
      */
     stockpile?: number;
+    /**
+     * The engine turn a raid boss last cleared a boosted foe's stages with
+     * Haze's effect (`EnemyAI.raidStageReset`), for its cooldown
+     * (`BALANCE.raidBossResetCooldownTurns`). Only a raid boss writes it.
+     * Plain data like the rest of stats, so it survives a quicksave.
+     */
+    stageResetTurn?: number;
 }
 
 export interface DungeonEntity {
@@ -350,7 +357,10 @@ export interface DungeonEntity {
     isAlly: boolean;
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
     isBoss?: boolean;
-    /** Weekly raid boss — harder scalar, wider BP cap, and an enrage phase. */
+    /**
+     * Weekly raid boss — harder scalar, wider BP cap, an enrage phase, and a
+     * Haze-effect reset of a heavily boosted foe (`EnemyAI.raidStageReset`).
+     */
     isRaidBoss?: boolean;
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
