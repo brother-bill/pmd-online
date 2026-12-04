@@ -4,7 +4,7 @@ import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { DAYS } from '../../config/restaurant/days.config';
 import { KitchenBot } from './kitchen-bot';
-import type { KitchenSetup } from './kitchen-machine';
+import type { KitchenSetup, KitchenState } from './kitchen-machine';
 import { cookMenu, gridOf, initKitchen, stepKitchen } from './kitchen-machine';
 
 /**
@@ -36,6 +36,45 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8].map(n => n * 7919);
 
 function dayOne(blueprintId: string, menu: readonly string[], seed: number): KitchenSetup {
     return { seed, blueprintId, menu, chefs: SOLO, countdownSeconds: 1, run: {} };
+}
+
+/** One day 1 the bot played to its end, and what was seen on the way. */
+interface PlayedDay {
+    end: KitchenState;
+    /** Each order's id → every `done` band it carried on any tick. */
+    bands: Map<number, Set<number | undefined>>;
+    /** Each served order's id → its `miss` (-1 when it has none). Orders leave the state with their group. */
+    misses: Map<number, number>;
+}
+
+/**
+ * Each (layout, crew, seed) day is played ONCE, by whichever test asks first:
+ * the band test's unlagged Open Kitchen days are the same days as the crew
+ * test's (same setup, same bot, same seed: the same end state, hash for hash),
+ * and a day is most of this file's time.
+ */
+const played = new Map<string, PlayedDay>();
+function playDay(blueprint: (typeof BLUEPRINTS)[number], lagged: boolean, seed: number): PlayedDay {
+    const key = `${blueprint.id}|${lagged}|${seed}`;
+    let day = played.get(key);
+    if (!day) {
+        const bot = new KitchenBot(undefined, { lagged });
+        let s = initKitchen(dayOne(blueprint.id, blueprint.defaultMenu, seed));
+        const bands = new Map<number, Set<number | undefined>>();
+        const misses = new Map<number, number>();
+        while (s.phase !== 'ended') {
+            s = stepKitchen(s, bot.plan(s));
+            for (const order of s.orders) {
+                let seen = bands.get(order.id);
+                if (!seen) bands.set(order.id, (seen = new Set()));
+                seen.add(order.done);
+                if (order.served) misses.set(order.id, order.miss ?? -1);
+            }
+        }
+        day = { end: s, bands, misses };
+        played.set(key, day);
+    }
+    return day;
 }
 
 describe('day 1 of a run — what a solo first shift draws', () => {
@@ -92,14 +131,11 @@ describe('day 1 of a run — what a solo first shift draws', () => {
         const blueprint = BLUEPRINTS[0];
         const seen = new Set<number>();
         for (const seed of SEEDS) {
-            const bot = new KitchenBot();
-            let s = initKitchen(dayOne(blueprint.id, blueprint.defaultMenu, seed));
-            while (s.phase !== 'ended') {
-                s = stepKitchen(s, bot.plan(s));
-                for (const order of s.orders) {
-                    expect(order.done, `seed ${seed} order ${order.id}`).toBeGreaterThanOrEqual(0);
-                    expect(order.done).toBeLessThanOrEqual(2);
-                    seen.add(order.done!);
+            for (const [id, bands] of playDay(blueprint, false, seed).bands) {
+                for (const done of bands) {
+                    expect(done, `seed ${seed} order ${id}`).toBeGreaterThanOrEqual(0);
+                    expect(done).toBeLessThanOrEqual(2);
+                    seen.add(done!);
                 }
             }
         }
@@ -117,14 +153,8 @@ describe('day 1 of a run — a naive solo crew clears it comfortably', () => {
                 let exact = 0;
                 let steaks = 0;
                 for (const seed of SEEDS) {
-                    const bot = new KitchenBot(undefined, { lagged });
-                    let s = initKitchen(dayOne(blueprint.id, blueprint.defaultMenu, seed));
-                    // Orders leave the state with their group: count each serve as it lands.
-                    const misses = new Map<number, number>();
-                    while (s.phase !== 'ended') {
-                        s = stepKitchen(s, bot.plan(s));
-                        for (const order of s.orders) if (order.served) misses.set(order.id, order.miss ?? -1);
-                    }
+                    // Orders leave the state with their group: each serve is counted as it lands (`playDay`).
+                    const { end: s, misses } = playDay(blueprint, lagged, seed);
                     const where = `${blueprint.id} ${crew} seed ${seed}`;
                     expect(s.score.stars, where).toBeGreaterThanOrEqual(1);
                     expect(s.run!.status, where).toBe('on');
