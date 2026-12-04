@@ -6494,8 +6494,7 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "shortcut": "{{key}} en el estante: {{action}}",
-                "fromBank": "Falta en la bolsa: el resto sale del Banco Persian"
+                "shortcut": "{{key}} en el estante: {{action}}"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -15699,15 +15698,7 @@
             "deposited": "Persian: «{{amount}} Poké bien guardados, miau».",
             "deposit-short": "Persian: «No llevas tanto encima, miau».",
             "withdrawn": "Persian: «Aquí tienes tus {{amount}} Poké. ¡Gástalos con cabeza!».",
-            "withdraw-short": "Persian: «Tu cámara no guarda tanto, miau».",
-            "pay": {
-                "title": "¿Pagar con el Banco Persian?",
-                "title-item": "¿Pagar {{item}} con el Banco Persian?",
-                "split": "Son {{price}} Poké. {{carried}} Poké salen de tu bolsa y {{bank}} Poké del Banco Persian.",
-                "all-bank": "Son {{price}} Poké. Tu bolsa está vacía, así que los {{bank}} Poké salen del Banco Persian.",
-                "yes": "Pagar",
-                "no": "No pagar"
-            }
+            "withdraw-short": "Persian: «Tu cámara no guarda tanto, miau»."
         },
         "spring": {
             "title": "Manantial Luminoso",

@@ -105,7 +105,6 @@ import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
-import { splitPayment, type PokePayment } from '../../../shared/lib/poke-payment/split-payment';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -1876,23 +1875,14 @@ export class SaveService {
      * Buy a camp: the debit and the deed are one profile write (see
      * camp-housing.ts), so a closed tab can never take the money without
      * the camp or hand the camp over for free.
-     *
-     * The Wares sell camps, so the price is a town price: the bag first,
-     * then up to `maxFromBank` of the Persian Bank (`payFromBagOrBank`'s
-     * rule, in this same one write).
      */
-    async buyCamp(slug: FriendAreaSlug, price: number, maxFromBank = 0): Promise<'bought' | 'owned' | 'short'> {
+    async buyCamp(slug: FriendAreaSlug, price: number): Promise<'bought' | 'owned' | 'short'> {
         const flag = campOwnedFlag(slug);
         return this.mutateProfile(current => {
             if (current.storyFlags[flag]) return { patch: {}, result: 'owned' as const };
-            const split = splitPayment(price, current.money, current.bankMoney ?? 0);
-            if (!split || split.bank > Math.max(0, maxFromBank)) return { patch: {}, result: 'short' as const };
+            if (current.money < price) return { patch: {}, result: 'short' as const };
             return {
-                patch: {
-                    money: current.money - split.carried,
-                    ...(split.bank > 0 ? { bankMoney: (current.bankMoney ?? 0) - split.bank } : {}),
-                    storyFlags: { ...current.storyFlags, [flag]: true },
-                },
+                patch: { money: current.money - price, storyFlags: { ...current.storyFlags, [flag]: true } },
                 result: 'bought' as const,
             };
         });
@@ -3643,60 +3633,7 @@ export class SaveService {
      * carry its receipt in the same patch, or the purchase's second write
      * has nothing to be recovered against. A second vault-spending feature
      * should take the same shape, not a bare debit.
-     *
-     * A town shop topping a short bag up from the bank is not that: it is
-     * `payFromBagOrBank` below, the bag's own `spendMoney` with a second
-     * purse behind it, and its grant follows the debit exactly as a
-     * carried-only purchase's does.
      */
-
-    /**
-     * Pay a town price from the bag, and the shortfall from the Persian Bank
-     * (`splitPayment`'s rule). The read, the split and both debits are ONE
-     * profile mutation, so two purchases racing one balance cannot both pass.
-     *
-     * `maxFromBank` is how much of the bank the player agreed to spend (the
-     * till's confirm line named it). When the balances moved since that line
-     * was read (another tab spent from the bag) and the split now wants MORE
-     * from the bank, nothing is paid: the bank never gives more than the
-     * player was told. `0`, the default, is exactly `spendMoney`.
-     *
-     * Null (and no change) when short; otherwise where the Poké came from,
-     * which `refundPayment` takes to hand it back to the same purses.
-     */
-    async payFromBagOrBank(price: number, maxFromBank = 0): Promise<PokePayment | null> {
-        return this.mutateProfile(current => {
-            const split = splitPayment(price, current.money, current.bankMoney ?? 0);
-            if (!split || split.bank > Math.max(0, maxFromBank)) return { patch: {}, result: null };
-            if (split.carried === 0 && split.bank === 0) return { patch: {}, result: split };
-            return {
-                patch: {
-                    money: current.money - split.carried,
-                    ...(split.bank > 0 ? { bankMoney: (current.bankMoney ?? 0) - split.bank } : {}),
-                },
-                result: split,
-            };
-        });
-    }
-
-    /**
-     * Hand a `payFromBagOrBank` payment back, each part to the purse it came
-     * from: a refund into the bag alone would move banked Poké somewhere a
-     * collapse can take it. Adds rather than restores, so a deposit or a
-     * withdrawal in between is kept.
-     */
-    async refundPayment(payment: PokePayment): Promise<void> {
-        const carried = Math.max(0, Math.floor(payment.carried));
-        const bank = Math.max(0, Math.floor(payment.bank));
-        if (carried === 0 && bank === 0) return;
-        await this.mutateProfile(current => ({
-            patch: {
-                money: current.money + carried,
-                ...(bank > 0 ? { bankMoney: (current.bankMoney ?? 0) + bank } : {}),
-            },
-            result: undefined,
-        }));
-    }
 
     /** Move banked Poké back into the bag. False (and no change) when short. */
     async withdrawMoney(amount: number): Promise<boolean> {
