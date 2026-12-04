@@ -4011,6 +4011,16 @@ export const BALANCE = {
     allyBuffMinHp: 0.5,
     allyBuffShare: 0.5,
     /**
+     * A partner's step toward a foe (#5608, `crowdSafeStep` in
+     * `ally-positioning.ts`) is refused when this many foes or more could
+     * strike its landing tile, if another step brings a foe into reach of a
+     * ranged move instead or holding keeps it beside the leader. A foe
+     * already beside the leader is not counted: stepping in there joins his
+     * fight (`EnemyAI.foesBeside`). Two: one foe at a time is a fair trade;
+     * two is the pocket a corridor mouth exists to avoid.
+     */
+    allyCrowdFoes: 2,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic
