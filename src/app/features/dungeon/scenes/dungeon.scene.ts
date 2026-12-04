@@ -3408,7 +3408,6 @@ export class DungeonScene extends BaseScene {
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
-        this.giveMegaHint(adapter);
         if (runActive) {
             this.turnEngine.setDungeonLevel(this.run.dl());
         }
@@ -11278,10 +11277,11 @@ export class DungeonScene extends BaseScene {
 
     /**
      * The floor start's Mega Evolution hint (player report 2026-12-03),
-     * read off the leader as it was just built: "can Mega Evolve, open the
-     * menu" while it could and has not, or whose stone it holds when the
-     * stone is another species'. Once of each per run (`megaHintsShown`),
-     * through the log like every floor line, so the announcer reads it.
+     * read off the leader as the floor was just built
+     * (`announceFloorEntry`): "can Mega Evolve, open the menu" while it
+     * could and has not, or whose stone it holds when the stone is another
+     * species'. Once of each per run (`megaHintsShown`), through the log
+     * like every floor line, so the announcer reads it.
      */
     private giveMegaHint(leader: MegaHintLeader): void {
         const hint = megaFloorHint(leader, this.megaHintsShown);
@@ -12678,11 +12678,16 @@ export class DungeonScene extends BaseScene {
         // would make walking into a dungeon the odd one out.
         this.playArrivalColumns();
         // A dojo bout is one mat, not a depth — nothing to announce.
-        if (this.dojoArena || this.run.dojoBout() || this.run.isTutorial?.()) return;
-        EventBus.emit(AppEvents.FLOOR_CARD, {
-            dungeonName: this.runDungeonName() ?? this.currentMapName,
-            floor: this.builtFloorNumber,
-        });
+        if (!(this.dojoArena || this.run.dojoBout() || this.run.isTutorial?.())) {
+            EventBus.emit(AppEvents.FLOOR_CARD, {
+                dungeonName: this.runDungeonName() ?? this.currentMapName,
+                floor: this.builtFloorNumber,
+            });
+        }
+        // After the floor's own line, so the log reads "Tiny Woods, B1F",
+        // then what the leader can do on it. Not on a scripted tutorial
+        // floor, whose every line is the lesson's.
+        if (this.playerAdapter && !this.run.isTutorial?.()) this.giveMegaHint(this.playerAdapter);
     }
 
     /**
