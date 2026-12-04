@@ -193,6 +193,24 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(h.session.partyPeerForWorldId('w-bob')).toBe('p-bob');
         });
 
+        it('names a world peer as this player sees them: a party-mate by team name, a stranger by pseudonym', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+            ]);
+            // Until Bob's party presence names his world id, he is a stranger here.
+            h.deliver('presence', { ...MATE, wid: '' }, 'p-bob');
+            expect(h.session.worldPeerName('w-bob')).toBe('Brave Charizard #4821');
+
+            // Owner, 2026-12-04: party members see team names.
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            expect(h.session.worldPeerName('w-bob')).toBe('Team Bolt');
+            expect(h.session.worldPeerName('w-eve')).toBe('Calm Oddish #0007');
+            expect(h.session.worldPeerName('w-nobody')).toBeNull();
+        });
+
         it('filters world peers by location like party peers', async () => {
             const h = harness();
             await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007', 'north') }]);
