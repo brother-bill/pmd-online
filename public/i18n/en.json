@@ -9166,6 +9166,23 @@
                     "sealed": "sealed"
                 }
             },
+            "reorder": {
+                "open": "Reorder moves ▸",
+                "title": "Reorder Moves",
+                "toggle": "Reorder",
+                "done": "Done",
+                "hint": "Enter / A picks a move up or puts it down, and ↑ ↓ move it. ▲ ▼ move a row by mouse or touch. Linked moves move together. Esc / B: done.",
+                "moving": "Moving",
+                "held": "picked up",
+                "slot": "slot {{slot}} of {{count}}",
+                "up": "Move {{move}} up",
+                "down": "Move {{move}} down",
+                "picked": "Picked up {{move}}. Up and down move it.",
+                "dropped": "Put {{move}} down in slot {{slot}}.",
+                "moved": "Moved {{move}} to slot {{slot}}.",
+                "moved_chain": "Moved {{moves}} to slots {{first}} to {{last}}.",
+                "blocked": "{{move}} cannot move any further that way."
+            },
             "replace": {
                 "label": "Learn a new move",
                 "title": "Learn {{move}}?",

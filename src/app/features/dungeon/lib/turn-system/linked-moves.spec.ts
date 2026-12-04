@@ -464,3 +464,61 @@ describe('linking in a dungeon spends a Link Box', () => {
         }
     });
 });
+
+/**
+ * Reordering (owner, 2026-12-04): the leader's moveset, its PP and its links
+ * move together, a chain as one block, and the HUD hears it in the same
+ * sync. Free: no Link Box, no turn.
+ */
+describe('moveMoveSlot reorders the leader\'s moves', () => {
+    it('moves PP with its move and the chain as one block', async () => {
+        const h = harness(['Ember', 'Thunder Shock', 'Growl', 'Tackle'], [true, false, false], 0);
+        // Spend the chain once so its PP is told apart from a full slot.
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+        const ember = h.ppOf('Ember');
+        const shock = h.ppOf('Thunder Shock');
+        const tackle = h.ppOf('Tackle');
+        expect(ember).toBe(fullPp(h, 'Ember') - 1);
+        h.store.syncEntities.mockClear();
+
+        // Tackle steps up past Growl, then jumps the Ember + Thunder Shock chain.
+        expect(h.engine.moveMoveSlot(3, -1)).toBe(2);
+        expect(h.engine.moveMoveSlot(2, -1)).toBe(0);
+        expect(h.adapter.moves).toEqual(['Tackle', 'Ember', 'Thunder Shock', 'Growl']);
+        expect(h.engine.getMoveLinks()).toEqual([false, true, false]);
+        expect(h.ppOf('Ember')).toBe(ember);
+        expect(h.ppOf('Tackle')).toBe(tackle);
+        expect(h.pp.snapshotPp('player')).toEqual([tackle, ember, shock, fullPp(h, 'Growl')]);
+        expect(h.store.syncEntities).toHaveBeenCalledTimes(2);
+        expect(h.store.removeFromInventory).not.toHaveBeenCalled();
+    });
+
+    it('hands the HUD the new order, links annotated on the new slots', () => {
+        const h = harness(['Ember', 'Thunder Shock', 'Growl'], [false, true], 0);
+        h.engine.moveMoveSlot(0, 1);
+        const snapshot = (
+            h.engine as never as {
+                snapshotEntities(): { isPlayer: boolean; moveSlots?: { name: string; linkedToNext?: boolean }[] }[];
+            }
+        ).snapshotEntities();
+        const slots = snapshot.find(entity => entity.isPlayer)!.moveSlots!;
+        expect(slots.map(slot => slot.name)).toEqual(['Thunder Shock', 'Growl', 'Ember']);
+        expect(slots.map(slot => slot.linkedToNext === true)).toEqual([true, false, false]);
+    });
+
+    it('fires the chain from its new slots after the move', async () => {
+        const h = harness(['Ember', 'Growl', 'Thunder Shock'], [false, true], 0);
+        h.engine.moveMoveSlot(2, -1);
+        expect(h.adapter.moves).toEqual(['Growl', 'Thunder Shock', 'Ember']);
+        await h.cast({ type: 'attack', moveName: 'Growl' });
+        expect(h.adapter.cast).toEqual(['Growl', 'Thunder Shock']);
+    });
+
+    it('refuses a step off the end and changes nothing', () => {
+        const h = harness(['Ember', 'Thunder Shock'], [false], 0);
+        expect(h.engine.moveMoveSlot(0, -1)).toBeNull();
+        expect(h.engine.moveMoveSlot(1, 1)).toBeNull();
+        expect(h.adapter.moves).toEqual(['Ember', 'Thunder Shock']);
+        expect(h.store.syncEntities).not.toHaveBeenCalled();
+    });
+});

@@ -95,6 +95,7 @@ import {
     linkBoxRequiredAt,
     linksAfterAppend,
     movesLearnedAtLevel,
+    moveSlot,
     normalizeMoveLinks,
     shareXp,
     toggleMoveLink,
@@ -2991,6 +2992,34 @@ export class TurnEngine implements TurnEngineContext {
         this.playerMoveLinks = after;
         this.store.syncEntities(this.snapshotEntities());
         return this.playerMoveLinks;
+    }
+
+    /**
+     * Step the leader's move in slot `index` one place up (-1) or down (+1)
+     * (owner, 2026-12-04: links only join neighboring moves, so a player who
+     * wants slots 1 and 4 linked has to bring them together first).
+     *
+     * `moveSlot` decides the new order: the slot's whole linked chain moves
+     * as one block, and a move stepping past a chain jumps all of it, so a
+     * link the player paid a Link Box for is never broken. The moveset, its
+     * PP (`PPTracker.reorder`) and its links change together, then the HUD
+     * hears it in the same sync, so the move cards and their 1-4 keys follow
+     * at once. Free, and no turn: like arranging links, it is menu work.
+     *
+     * The switched-off ally moves need nothing: they are kept by move NAME
+     * (`ally-move-switch.ts`) and belong to partners, never the leader.
+     * Returns where the moved slot landed, or null for a refused step (the
+     * end of the list), which changes nothing.
+     */
+    moveMoveSlot(index: number, step: -1 | 1): number | null {
+        const adapter = this.playerAdapter;
+        const moved = moveSlot(adapter.moves, this.playerMoveLinks, undefined, index, step);
+        if (!moved) return null;
+        adapter.moves = moved.moves;
+        this.ppTracker.reorder(adapter.id, moved.order);
+        this.playerMoveLinks = moved.links;
+        this.store.syncEntities(this.snapshotEntities());
+        return moved.to;
     }
 
     /**

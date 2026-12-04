@@ -44,7 +44,10 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { arrivedAsLine } from '../../../../../shared/components/species-art-note/arrived-as-line';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
-import { rankProgress, xpForLevel } from '../../../lib/progression';
+import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpForLevel } from '../../../lib/progression';
+import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
+import type { MoveReorderRow, MoveReorderStep } from '../../move-reorder/move-reorder-list.component';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
@@ -235,6 +238,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
         AutoScrollOverflowDirective,
         SpeciesArtNoteComponent,
         StatusSheetComponent,
+        MoveReorderListComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -351,6 +355,32 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="openWardrobe()">
                     {{ t('story.wardrobe.title') }}
                 </button>
+                <!-- Reorder (owner 2026-12-04): links only join neighbors,
+                     so this is how two moves get next to each other. A
+                     toggle: pressed, the list below is the reorder list. -->
+                @if (d.moves.length > 1) {
+                <button
+                    #reorderToggle
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="action reorder-toggle"
+                    [attr.aria-pressed]="reordering() !== null"
+                    (click)="toggleReorder()">
+                    {{ t('story.moves.reorder.toggle') }}
+                </button>
+                }
+                @if (reordering(); as order) {
+                <p class="detail-line reorder-hint">{{ t('story.moves.reorder.hint') }}</p>
+                <app-move-reorder-list
+                    class="detail-reorder"
+                    [rows]="reorderRows()"
+                    [links]="order.moveLinks"
+                    [label]="t('story.moves.reorder.title')"
+                    [claimPad]="true"
+                    (moved)="onReorderStep($event)"
+                    (done)="finishReorder()" />
+                } @else {
                 <ul class="detail-moves">
                     @for (mv of d.moves; track mv.name) {
                     <li>
@@ -363,6 +393,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     <li>{{ t('story.register.detail.no-moves') }}</li>
                     }
                 </ul>
+                }
                 <p class="detail-line detail-footer">{{ d.footer }}</p>
                 }
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
@@ -1220,6 +1251,10 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
             }
 
+            .detail-reorder {
+                margin: var(--ui-space-2) 0;
+            }
+
             .detail-moves {
                 list-style: none;
                 margin: var(--ui-space-2) 0;
@@ -1339,6 +1374,7 @@ export class TeamManagementDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
+    private readonly crashReports = inject(CrashReportService);
 
     /** Absent while a sub-panel is showing — the box is not rendered then. */
     private readonly boxGrid = viewChild<PmdIconGridDirective<BoxCell>>('grid');
@@ -2074,6 +2110,72 @@ export class TeamManagementDialogComponent {
         this.panel.set(panel);
     }
 
+    // ─── Reordering a Pokémon's moves (owner, 2026-12-04) ───
+
+    /**
+     * The moveset being reordered on the Info panel, or null when the list is
+     * the plain one. A LOCAL copy, stepped at once by the same pure function
+     * the save is written with (`storedMovesetAfterStep`), so a quick run of
+     * presses never reads a moveset a write has not landed in yet; each step
+     * is queued behind the one before (`reorderWrites`), and leaving waits
+     * for the queue before the panel re-reads the roster.
+     */
+    protected readonly reordering = signal<{ id: string; moves: string[]; pp?: number[]; moveLinks: boolean[] } | null>(
+        null,
+    );
+    private reorderWrites: Promise<void> = Promise.resolve();
+    private readonly reorderToggle = viewChild<ElementRef<HTMLElement>>('reorderToggle');
+
+    /** The reorder list's rows: each move's PP as the plain list shows it, and its bracket. */
+    protected readonly reorderRows = computed((): MoveReorderRow[] => {
+        const order = this.reordering();
+        if (!order) return [];
+        return order.moves.map((name, i) => {
+            const max = getPMDMove(name).maxPp;
+            return {
+                name,
+                fact: `${order.pp?.[i] ?? max}/${max} PP`,
+                glyph: chainGlyph(order.moveLinks, i) || undefined,
+            };
+        });
+    });
+
+    protected toggleReorder(): void {
+        if (this.reordering()) {
+            void this.finishReorder();
+            return;
+        }
+        const member = this.panelMember();
+        if (!member || member.moves.length < 2) return;
+        this.reordering.set({
+            id: member.id,
+            moves: [...member.moves],
+            ...(member.pp ? { pp: [...member.pp] } : {}),
+            moveLinks: normalizeMoveLinks(member.moves, member.moveLinks),
+        });
+    }
+
+    /** One step: the local copy at once, the roster entry behind it. */
+    protected onReorderStep(step: MoveReorderStep): void {
+        const order = this.reordering();
+        if (!order) return;
+        const next = storedMovesetAfterStep(order, step.index, step.step, name => getPMDMove(name).maxPp);
+        if (!next) return;
+        this.reordering.set({ id: order.id, ...next });
+        this.reorderWrites = this.reorderWrites
+            .then(() => this.save.updateRosterEntry(order.id, next))
+            .catch(this.crashReports.reportRejection('team-desk/reorder-moves'));
+    }
+
+    /** Leave reorder mode: the writes land, the panel re-reads, focus goes back to the toggle. */
+    protected async finishReorder(): Promise<void> {
+        if (!this.reordering()) return;
+        this.reordering.set(null);
+        afterNextRender(() => this.reorderToggle()?.nativeElement.focus(), { injector: this.injector });
+        await this.reorderWrites;
+        await this.refresh();
+    }
+
     /**
      * Back to the box, with focus on the cell the panel was opened from
      * (doc 29 §6c). Not "the first cell": returning a keyboard player to the
@@ -2084,6 +2186,10 @@ export class TeamManagementDialogComponent {
      */
     protected closePanel(): void {
         const memberId = this.panelMemberId();
+        if (this.reordering()) {
+            this.reordering.set(null);
+            void this.reorderWrites.then(() => this.refresh());
+        }
         this.panel.set('list');
         this.panelMemberId.set(null);
         this.panelDetails.set(null);

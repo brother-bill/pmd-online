@@ -7427,6 +7427,23 @@
                     "sealed": "sellado"
                 }
             },
+            "reorder": {
+                "open": "Ordenar movimientos ▸",
+                "title": "Ordenar movimientos",
+                "toggle": "Ordenar",
+                "done": "Listo",
+                "hint": "Intro / A coge o suelta un movimiento, y ↑ ↓ lo mueven. ▲ ▼ mueven una fila con el ratón o al tocar. Los movimientos enlazados se mueven juntos. Esc / B: listo.",
+                "moving": "Moviendo",
+                "held": "cogido",
+                "slot": "casilla {{slot}} de {{count}}",
+                "up": "Subir {{move}}",
+                "down": "Bajar {{move}}",
+                "picked": "Has cogido {{move}}. Arriba y abajo lo mueven.",
+                "dropped": "{{move}} queda en la casilla {{slot}}.",
+                "moved": "{{move}} pasa a la casilla {{slot}}.",
+                "moved_chain": "{{moves}} pasan a las casillas {{first}} a {{last}}.",
+                "blocked": "{{move}} no puede moverse más en esa dirección."
+            },
             "replace": {
                 "label": "Aprender un movimiento nuevo",
                 "title": "¿Aprender {{move}}?",

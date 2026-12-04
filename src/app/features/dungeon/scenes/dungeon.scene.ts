@@ -5514,6 +5514,16 @@ export class DungeonScene extends BaseScene {
             this.turnEngine?.toggleMoveLink(index);
         });
 
+        // Reordering (owner 2026-12-04): the same split, and free the same
+        // way. The quick-attack binding follows slot 1, as on floor entry.
+        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step }) => {
+            const landed = this.turnEngine?.moveMoveSlot(index, step) ?? null;
+            if (landed === null) return;
+            if (this.playerAdapter && this.player) {
+                this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
+            }
+        });
+
         // Called off the prototype rather than as `this.returnToHub()`:
         // loot-return.spec and shop-resume.spec drive this handler with a
         // plain-object scene that carries only what the settlement reads.

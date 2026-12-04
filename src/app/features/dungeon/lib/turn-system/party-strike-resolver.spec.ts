@@ -101,6 +101,64 @@ describe('resolvePartyStrike: one strikes[] entry per swing', () => {
     });
 });
 
+/**
+ * A teammate reordered their moves (owner, 2026-12-04). Every strike carries
+ * the whole moveset, its links and its PP in slot order on its sheet, and the
+ * action names its move rather than a slot, so the host folds the new order
+ * on before it resolves and can never fire the wrong slot or the old chain.
+ */
+describe('resolvePartyStrike: a teammate who reordered their moves', () => {
+    // SHEET with Double Kick moved to the top: the Thunder Shock + Quick
+    // Attack chain stepped down as one block, its link with it.
+    const reordered: CombatSheet = {
+        ...SHEET,
+        moves: ['Double Kick', 'Thunder Shock', 'Quick Attack', 'Take Down'],
+        moveLinks: [false, true, false],
+        pp: [
+            { current: 30, max: 30 },
+            { current: 3, max: 30 },
+            { current: 20, max: 30 },
+            { current: 15, max: 20 },
+        ],
+    };
+
+    function strikeAfterReorder(moveName: string): { outcome: PartyStrikeResolution; mirror: RemotePeerEntity } {
+        // The mirror knew the OLD order first, as it would from an earlier strike.
+        const world = partyStrikeWorld(SHEET);
+        applyCombatSheet(world.mirror, reordered);
+        const outcome = resolvePartyStrike(
+            world.ctx,
+            world.mirror,
+            { moveName, direction: 'right' },
+            { floorSeed: FLOOR_SEED, seq: 4 },
+        );
+        return { outcome, mirror: world.mirror };
+    }
+
+    it('fires the chain from its new slots', () => {
+        const { outcome, mirror } = strikeAfterReorder('Thunder Shock');
+        expect(mirror.moves).toEqual(reordered.moves);
+        expect(mirror.moveLinks).toEqual([false, true, false]);
+        expect(outcome.strikes).toHaveLength(2);
+        const chain = outcome.log.find(line => line.key === 'dungeon.log.move.linked-chain');
+        expect(chain?.params?.['chain']).toBe('Thunder Shock → Quick Attack');
+    });
+
+    it('fires the move now beside the old chain alone', () => {
+        // Take Down never joined anything, wherever the chain went.
+        const { outcome } = strikeAfterReorder('Take Down');
+        expect(outcome.strikes).toHaveLength(1);
+        expect(outcome.log.map(line => line.key)).not.toContain('dungeon.log.move.linked-chain');
+    });
+
+    it('reads each move\'s PP by its new slot', () => {
+        const { mirror } = strikeAfterReorder('Take Down');
+        expect(mirror.movePpFraction('Thunder Shock')).toBe(3 / 30);
+        expect(mirror.movePpFraction('Double Kick')).toBe(1);
+        expect(mirror.movePpFraction('Take Down')).toBe(15 / 20);
+    });
+});
+
 describe('resolvePartyStrike: a confused attacker', () => {
     const confused: CombatSheet = { ...SHEET, statuses: ['confusion'] };
 

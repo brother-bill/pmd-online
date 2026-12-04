@@ -29,6 +29,7 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
+import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 
 /**
  * The Team & Guild Register as a BOX — one grid of icons whose first cells
@@ -88,6 +89,15 @@ function roster(): PmdRosterEntry[] {
         recruitedAt: `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00.000Z`,
         ...(species === 'Unown' ? { arrivedAs: { id: 'unownb', name: 'Unown-B' } } : {}),
         ...(species === 'Eevee' ? { iq: 100, statBoosts: { spAtk: 2 } } : {}),
+        // Eevee's moveset is the reorder specs' (owner 2026-12-04): a linked
+        // pair at the top, PP spent on Tackle, nothing saved for Bite.
+        ...(species === 'Eevee'
+            ? {
+                  moves: ['Tackle', 'Quick Attack', 'Sand Attack', 'Bite'],
+                  moveLinks: [true, false, false],
+                  pp: [3, 30, 15],
+              }
+            : {}),
     }));
 }
 
@@ -248,6 +258,11 @@ describe('team & guild register — the party as the first cells of one box of i
             removeFromRoster: vi.fn((ids: string[]) =>
                 Promise.resolve({ freed: ids, refused: [] }),
             ),
+            // Writes through, so the refresh after a reorder reads it back.
+            updateRosterEntry: vi.fn((id: string, patch: Partial<PmdRosterEntry>) => {
+                Object.assign(entry(id), patch);
+                return Promise.resolve();
+            }),
         };
         session = {
             isActive: () => false,
@@ -815,6 +830,69 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(text).toContain('+2 from vitamins');
         // Under the panel's own h3, so its sections are level 4.
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
+    });
+
+    // ─── Reorder on the Info panel (owner, 2026-12-04) ───
+
+    function reorderNames(): string[] {
+        return [...pane().querySelectorAll('.detail-reorder .move-name')].map(el => el.textContent!.trim());
+    }
+
+    function reorderArrows(row: number): HTMLButtonElement[] {
+        return [...pane().querySelectorAll('.detail-reorder .reorder-row')[row]!.querySelectorAll<HTMLButtonElement>('.reorder-arrow')];
+    }
+
+    it('reorders a Pokémon\'s moves from its Info panel, chain and PP travelling together', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const toggle = pane().querySelector<HTMLButtonElement>('.reorder-toggle')!;
+        expect(toggle.textContent!.trim()).toBe(enText('story.moves.reorder.toggle'));
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+        toggle.click();
+        await settle();
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        expect(reorderNames()).toEqual(['Tackle', 'Quick Attack', 'Sand Attack', 'Bite']);
+
+        // Bite steps up past Sand Attack, then jumps the linked pair.
+        reorderArrows(3)[0].click();
+        await settle();
+        reorderArrows(2)[0].click();
+        await settle();
+        expect(reorderNames()).toEqual(['Bite', 'Tackle', 'Quick Attack', 'Sand Attack']);
+        const last = save['updateRosterEntry'] as ReturnType<typeof vi.fn>;
+        expect(last).toHaveBeenLastCalledWith('mon-0004', {
+            moves: ['Bite', 'Tackle', 'Quick Attack', 'Sand Attack'],
+            moveLinks: [false, true, false],
+            // Bite had no saved PP (rested): its full PP comes with it.
+            pp: [getPMDMove('Bite').maxPp, 3, 30, 15],
+        });
+        expect(pane().querySelector('.detail-reorder [aria-live]')!.textContent!.trim()).toBe(
+            transStub.instant('story.moves.reorder.moved', { move: 'Bite', slot: 1 }),
+        );
+    });
+
+    it('leaves reorder mode on Escape without closing the dialog, and shows the saved order', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        pane().querySelector<HTMLButtonElement>('.reorder-toggle')!.click();
+        await settle();
+        const row = pane().querySelector<HTMLElement>('.detail-reorder .reorder-pick')!;
+        // Enter on the row is its click: pick it up, then Down moves the chain.
+        row.click();
+        await settle();
+        press(pane().querySelector('.detail-reorder .reorder-pick[aria-pressed="true"]')!, 'ArrowDown');
+        await settle();
+        expect(reorderNames()).toEqual(['Sand Attack', 'Tackle', 'Quick Attack', 'Bite']);
+        press(pane().querySelector('.detail-reorder .reorder-pick')!, 'Escape');
+        await settle();
+        expect(pane()).not.toBeNull();
+        expect(pane().querySelector('.detail-reorder')).toBeNull();
+        expect(dialog.panel()).toBe('details');
+        const listed = [...pane().querySelectorAll('.detail-moves strong')].map(el => el.textContent!.trim());
+        expect(listed).toEqual(['Sand Attack', 'Tackle', 'Quick Attack', 'Bite']);
+    });
+
+    it('offers no Reorder for a Pokémon with one move', async () => {
+        await chooseFromMenu(cell('mon-0005'), 'Info');
+        expect(pane().querySelector('.reorder-toggle')).toBeNull();
     });
 
     it('puts the detail pane beside the box, and under it on a portrait phone', () => {

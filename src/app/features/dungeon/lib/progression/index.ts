@@ -23,15 +23,21 @@ export {
 export type { TmLearner, TmTeachOutcome } from './move-learn';
 export {
     canLinkAt,
+    canMoveSlot,
+    chainBlockAt,
     chainForMove,
+    chainGlyph,
     chainFrom,
     linkAccuracyScale,
     linkBoxRequiredAt,
     linksAfterAppend,
+    moveSlot,
     normalizeMoveLinks,
+    reorderParallel,
+    storedMovesetAfterStep,
     toggleMoveLink,
 } from './move-links';
-export type { LinkSite, MoveLinks } from './move-links';
+export type { LinkSite, MovedSlots, MoveLinks, MoveStep, StoredMoveset } from './move-links';
 export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance, bossRecruitRoll } from './recruitment';
 export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 export {
