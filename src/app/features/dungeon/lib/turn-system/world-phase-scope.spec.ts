@@ -21,9 +21,10 @@ const TICKS_PER_BELLY_POINT = Math.ceil(1000 / BALANCE.bellyDrainPerTurnThousand
 /**
  * The world phase is two clocks (doc 10 §3, 2026-07-27).
  *
- * `personal` — this body's upkeep (belly, its DoT, its regen), driven by what
- * THIS player does. `shared` — the floor's clock (enemy ticks, weather,
- * reinforcements), which must stay round-locked so every client agrees.
+ * `personal` — this body's upkeep (belly, its DoT, the weather's chip on the
+ * party, its regen), driven by what THIS player does. `shared` — the floor's
+ * clock (enemy ticks, weather duration and the enemies' chip, reinforcements),
+ * which must stay round-locked so every client agrees.
  *
  * The bug this guards: in a party EVERY client ran full upkeep on every
  * completed round, and rounds are gated only on the ENGAGED peers. A player
@@ -31,9 +32,18 @@ const TICKS_PER_BELLY_POINT = Math.ceil(1000 / BALANCE.bellyDrainPerTurnThousand
  * teammate's fight across the floor, with no action of their own involved.
  */
 
-function makeEngine(opts: { belly?: number; hp?: number; iqSkills?: string[] } = {}) {
+function makeEngine(
+    opts: {
+        belly?: number;
+        hp?: number;
+        iqSkills?: string[];
+        weather?: string | null;
+        turnNumber?: number;
+    } = {},
+) {
     const depleteBelly = vi.fn();
-    const tickWeather = vi.fn(() => null);
+    const weather = opts.weather ?? null;
+    const tickWeather = vi.fn(() => weather);
     let belly = opts.belly ?? 100;
     const store = {
         belly: () => belly,
@@ -42,8 +52,8 @@ function makeEngine(opts: { belly?: number; hp?: number; iqSkills?: string[] } =
             depleteBelly(n);
         },
         tickWeather,
-        turnNumber: () => 1,
-        currentWeather: () => null,
+        turnNumber: () => opts.turnNumber ?? 1,
+        currentWeather: () => weather,
         inventory: () => [],
         allyTactic: () => 'normal' as const,
         addMessage: vi.fn(),
@@ -77,7 +87,25 @@ function makeEngine(opts: { belly?: number; hp?: number; iqSkills?: string[] } =
         processWorldPhase(scope?: WorldPhaseScope): Promise<void>;
         worldScopeForRoundTick(): WorldPhaseScope;
     };
-    return { engine, playerAdapter, store, depleteBelly, tickWeather, internals };
+    return { engine, playerAdapter, store, depleteBelly, tickWeather, internals, grid };
+}
+
+function body(id: string, species: string, flags: { isAlly?: boolean; isEnemy?: boolean }) {
+    const stats = createEntityStats(species, 10);
+    stats.hp = 20;
+    return {
+        id,
+        speciesName: species,
+        pokemonId: '0000',
+        position: { x: 2, y: 1 },
+        direction: 'down' as const,
+        stats,
+        moves: ['Tackle'],
+        isPlayer: false,
+        isAlly: flags.isAlly ?? false,
+        isEnemy: flags.isEnemy ?? false,
+        statuses: [] as { type: string; turnsLeft: number }[],
+    };
 }
 
 describe('world-phase scope — the two clocks', () => {
@@ -178,6 +206,65 @@ describe('belly drain over 100 personal turns, Explorers of Sky rate', () => {
             expect(scale).toBeGreaterThan(0);
             expect(scale).toBeLessThan(1);
         }
+    });
+});
+
+/**
+ * Damaging weather's chip (#5509). The PARTY's chip is personal upkeep, on
+ * the same clock as its regen, so a free-roamer standing still while a
+ * teammate fights neither bleeds nor heals off rounds that are not its own.
+ * The ENEMIES' chip and the weather's duration stay on the floor's clock.
+ * Every shared tick here lands on a chip turn (`turnNumber` a multiple of
+ * the cadence), so a party chip there could not hide behind the modulo.
+ */
+describe('damaging weather — which clock chips whom', () => {
+    const every = BALANCE.damagingWeatherTickEvery;
+
+    function sandstormEngine() {
+        const made = makeEngine({ weather: 'sandstorm', turnNumber: every, hp: 20 });
+        const ally = body('ally-1', 'Bulbasaur', { isAlly: true });
+        made.grid.add(ally as never);
+        const enemy = body('enemy-1', 'Rattata', { isEnemy: true });
+        made.engine.setEnemies([enemy as never]);
+        return { ...made, ally, enemy };
+    }
+
+    it('the SHARED clock never chips the party, however many rounds pass', async () => {
+        const { playerAdapter, ally, internals } = sandstormEngine();
+        // Two cadences' worth of chip turns (the enemy has 20 HP to give)
+        for (let i = 0; i < every * 2; i++) await internals.processWorldPhase('shared');
+        expect(playerAdapter.stats.hp).toBe(20);
+        expect(ally.stats.hp).toBe(20);
+    });
+
+    it('the SHARED clock still chips the enemies, and runs the weather down', async () => {
+        const { enemy, tickWeather, internals } = sandstormEngine();
+        await internals.processWorldPhase('shared');
+        expect(enemy.stats.hp).toBe(20 - BALANCE.damagingWeatherDamage);
+        expect(tickWeather).toHaveBeenCalledTimes(1);
+    });
+
+    it('the PERSONAL clock chips the leader and its ally together, on its own count', async () => {
+        const { playerAdapter, ally, enemy, internals } = sandstormEngine();
+        // The regen pause is gone, so read the chip on bodies at full HP that
+        // regen cannot touch until they have been chipped
+        playerAdapter.stats.hp = playerAdapter.stats.maxHp;
+        ally.stats.hp = ally.stats.maxHp;
+        for (let i = 0; i < every - 1; i++) await internals.processWorldPhase('personal');
+        expect(playerAdapter.stats.hp).toBe(playerAdapter.stats.maxHp);
+        expect(ally.stats.hp).toBe(ally.stats.maxHp);
+        await internals.processWorldPhase('personal');
+        expect(playerAdapter.stats.hp).toBe(playerAdapter.stats.maxHp - BALANCE.damagingWeatherDamage);
+        expect(ally.stats.hp).toBe(ally.stats.maxHp - BALANCE.damagingWeatherDamage);
+        // ...and never the enemies: they are the floor's
+        expect(enemy.stats.hp).toBe(20);
+    });
+
+    it("'all' chips the party once a cadence, not twice", async () => {
+        const { playerAdapter, internals } = sandstormEngine();
+        playerAdapter.stats.hp = playerAdapter.stats.maxHp;
+        for (let i = 0; i < every; i++) await internals.processWorldPhase('all');
+        expect(playerAdapter.stats.hp).toBe(playerAdapter.stats.maxHp - BALANCE.damagingWeatherDamage);
     });
 });
 

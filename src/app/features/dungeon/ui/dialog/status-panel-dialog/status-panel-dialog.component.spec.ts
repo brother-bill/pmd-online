@@ -115,8 +115,11 @@ describe('the Status panel', () => {
             expect(body).toContain('5 turns left');
             expect(body).toContain(`${BALANCE.statusDot.burn.damage} HP every`);
             expect(body).toContain(`x${BALANCE.burnPhysicalScalar}`);
-            // Weather: the chip, from the same knob the engine ticks with.
-            expect(body).toContain(`${BALANCE.damagingWeatherDamage} HP every`);
+            // Weather: the chip and its cadence, from the same knobs the
+            // engine ticks with (#5509 moved the cadence under regen's).
+            expect(body).toContain(
+                `${BALANCE.damagingWeatherDamage} HP every ${BALANCE.damagingWeatherTickEvery} turns`,
+            );
             // Ability: its own PMD description, not a placeholder.
             expect(body).toContain('Blaze');
             expect(body).not.toContain(enText('story.status.ability.unknown'));
