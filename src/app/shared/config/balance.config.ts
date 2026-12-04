@@ -3581,6 +3581,31 @@ export const BALANCE = {
      */
     wonderTileMaxStatusesCured: 99,
     /**
+     * The chance that a floor lays one EXTRA Wonder Tile on top of its traps
+     * (owner, 2026-12-04, answering phearow's "at least one Wonder Tile per
+     * floor" from Discord: raise it, but never guarantee one).
+     *
+     * How Explorers of Sky places them: a Wonder Tile is a trap. Its floor
+     * build (`SpawnNonEnemies`, ported in `floor-generator/dungeon.ts`) lays
+     * `RandRange(trap_density / 2, trap_density)` trap tiles, and each one's
+     * type is drawn from that floor's trap weights in mappa_s.bin, where the
+     * Wonder Tile is one entry among the traps (SkyTemple's wiki, "Dungeon
+     * Floor": Wonder Tiles count as traps and toward the trap density).
+     * Nothing in EoS guarantees one, and a floor with trap density 0 lays
+     * none. Ours does the same through `trapIdentityAt` (weight 4 in
+     * every band of `trap-table.ts`), so before this knob a floor at DL 1-11
+     * never had one (`floorHazardsByDL` lays no traps there) and a floor
+     * from DL 15 had about 8-9%.
+     *
+     * This roll is the step past EoS: a seeded per-floor chance, independent
+     * of trap density, of one more Wonder Tile on a plain room tile
+     * (`layBonusWonderTile`, floor-dressing.ts). At 0.15 an early floor has
+     * a 15% chance of one and a deep floor about 22% with the trap pool's;
+     * a three-floor Tiny Woods run sees one on about 39% of runs. 0 turns it
+     * off; 1 would be the guarantee the owner declined.
+     */
+    wonderTileFloorChance: 0.15,
+    /**
      * The spring beat (doc 30 §1.2): a trap or tile that goes off on a tile
      * the leader can see pops there and plays its burst for this long
      * BEFORE its effect lands (`trap-spring-animation.ts`). The turn engine

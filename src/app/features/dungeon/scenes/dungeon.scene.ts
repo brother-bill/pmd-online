@@ -387,7 +387,7 @@ import {
     isPurpleStall,
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
-import { layShopWares, sealedStairsSite } from '../lib/floor-dressing';
+import { layBonusWonderTile, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
     KecleonCheckoutDialogComponent,
@@ -7324,6 +7324,14 @@ export class DungeonScene extends BaseScene {
         // room all along — this is where the floor finally reads the flag.
         // Before the item manager renders, so the wares are drawn with the
         // rest of the floor's items rather than in a second pass.
+        // The bonus Wonder Tile (`BALANCE.wonderTileFloorChance`) before the
+        // stall and the seal, the order the floor fingerprint lays it in:
+        // its tile is read off the generator's flags alone, and the seal
+        // then keeps off it as it keeps off every trap.
+        if (!tutorial) this.layBonusWonderTile(floorNumber, lastStep.dungeon_data.list_tiles, {
+            x: hiddenAt.player_spawn_x, y: hiddenAt.player_spawn_y,
+        });
+
         if (tutorial) {
             this.activeMissions = [];
             this.applyTutorialFloor(lastStep.dungeon_data.list_tiles, {
@@ -7396,6 +7404,26 @@ export class DungeonScene extends BaseScene {
     private detourSeed(): number {
         const floor = this.dungeonTurnStore.floorNumber();
         return this.run.isActive() ? this.run.floorSeed(floor) : floor;
+    }
+
+    /**
+     * One extra Wonder Tile on a seeded share of floors (owner 2026-12-04:
+     * more of them, never one on every floor). The roll and the tile are
+     * pure in the floor seed and the layout (`layBonusWonderTile`), so every
+     * peer and every rebuild of the floor lays it on the same tile, and a
+     * trap ledger entry for that tile means the same thing everywhere.
+     *
+     * Not on a boss floor, a dojo mat or a detour floor, the same places the
+     * seal stays out of: each builds its own room.
+     */
+    private layBonusWonderTile(
+        floorNumber: number,
+        listTiles: Tile[][],
+        spawn: GridPosition,
+    ): void {
+        if (this.secretRoom || this.dojoArena || this.run.onBossFloor() || this.run.isDojo()) return;
+        const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        layBonusWonderTile(listTiles, this.dungeonState, seed, spawn);
     }
 
     /**
