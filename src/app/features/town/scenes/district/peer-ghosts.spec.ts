@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import { withDestroyEvents } from '../../../../../testing/sprite-destroy-events.fake';
 import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
@@ -146,6 +147,46 @@ describe('what a click on a ghost hits (the player card, parent #4541)', () => {
         expect(ghostAtPoint({ x: 100, y: 90 }, [['a', body(100, 100, 1, { active: false })]])).toBeNull();
         expect(drawnGhostBox({ visible: true })).toBeNull();
         expect(drawnGhostBox(body(100, 100))).toEqual({ left: 90, top: 80, right: 110, bottom: 104 });
+    });
+
+    // Sentry PMD-ONLINE 7879826284: the click-walk cursor hit-tests every
+    // ghost on each pointer move, and Phaser's size reads throw on a body
+    // whose frame was destroyed (`this.data is null`, `sourceSize`).
+    it('a pointer over a destroyed body hits nothing, and reads none of its size', () => {
+        const dead = (extra: Partial<{ active: boolean; frame: unknown }>) => ({
+            ...body(100, 100), ...extra,
+            getBounds: () => { throw new TypeError('can\'t access property "sourceSize", this.data is null'); },
+        });
+        expect(() => ghostAtPoint({ x: 100, y: 90 }, [['a', dead({ active: false })]])).not.toThrow();
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['a', dead({ active: false })]])).toBeNull();
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['a', dead({ frame: { data: null } })]])).toBeNull();
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['a', dead({ frame: null })]])).toBeNull();
+        expect(drawnGhostBox(dead({ frame: { data: null } }))).toBeNull();
+        // …while a live one beside it is still hit.
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['a', dead({ active: false })], ['b', body(100, 100)]])).toBe('b');
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['b', { ...body(100, 100), frame: { data: {} } }]])).toBe('b');
+    });
+
+    it('the layer drops a body destroyed under it, and tells the room', async () => {
+        const f = await setup();
+        withDestroyEvents(f.fake.scene);
+        const onDespawn = vi.fn();
+        f.opts.onDespawn = onDespawn;
+        f.layer.render([peer]);
+        f.complete(f.manager);
+        await f.pending;
+        const [, sprite] = f.onSpawn.mock.calls[0] as [string, GhostSprite];
+        sprite.getBounds = () => ({ x: 0, y: 0, width: 20, height: 30 });
+        expect(f.layer.bodyAt({ x: 10, y: 10 })).toBe('peer');
+        sprite.destroy();
+        expect(f.layer.size).toBe(0);
+        expect(onDespawn).toHaveBeenCalledOnce();
+        expect(f.layer.bodyAt({ x: 10, y: 10 })).toBeNull();
+        expect(f.layer.standing()).toEqual([]);
+        // The layer's own retirements say so once, not twice.
+        f.layer.render([peer]);
+        f.layer.reset();
+        expect(onDespawn).toHaveBeenCalledOnce();
     });
 
     it('the layer answers for the bodies it drew, and forgets one that left', async () => {
