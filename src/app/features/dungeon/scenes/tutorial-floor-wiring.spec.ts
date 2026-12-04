@@ -315,7 +315,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         let floor = 1;
         const initTurnSystem = vi.fn().mockResolvedValue(undefined);
         Object.assign(scene, {
-            currentMapName: 'DeepDuskForest1', fadeToBlack: async () => undefined,
+            currentMapName: 'DeepDuskForest1', fadeToBlack: async () => true,
             persistLeader: async () => undefined, crashReports: { reportRejection: () => vi.fn() },
             floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(),
             spawnLeader: vi.fn(), followLeader: vi.fn(), resolveMpSpawn: (x: number, y: number) => ({ x, y }),
@@ -946,7 +946,7 @@ describe('tutorial memory room framing and formation', () => {
         Object.assign(scene, {
             cameras: { main: camera },
             currentMapName: 'DeepDuskForest1',
-            fadeToBlack: async () => undefined,
+            fadeToBlack: async () => true,
             persistLeader: async () => undefined, crashReports: { reportRejection: () => vi.fn() },
             floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(),
             resolveMpSpawn: (x: number, y: number) => ({ x, y }),

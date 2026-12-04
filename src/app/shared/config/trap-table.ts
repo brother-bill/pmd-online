@@ -72,6 +72,15 @@ export interface TrapDef {
      */
     kind: 'trap' | 'tile';
     /**
+     * Can springing it carry the stepper off its tile (Warp, Gust, and
+     * Random, which may fire either)? Such a trap on the only way to the
+     * stairs locks the player out of them, so the floor generator moves it
+     * off that way (`clearWayOut`, floor-reachability.ts). A trap that only
+     * hurts, slows, puts to sleep or drops the stepper a floor leaves them
+     * free to step on toward the stairs, so it may stay there.
+     */
+    displaces: boolean;
+    /**
      * Works by contact with the floor, so anything airborne (Flying type or
      * Levitate) floats straight over it — the EoS exception. Gas, falling
      * and summoning traps are NOT ground traps: they catch everyone.
@@ -92,6 +101,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Warp',
         texture: 'Trap_Warp.None',
         kind: 'trap',
+        displaces: true,
         ground: false,
         weight: { early: 10, mid: 8, late: 6 },
     },
@@ -100,6 +110,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Spin',
         texture: 'Trap_Spin.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 10, mid: 8, late: 6 },
     },
@@ -108,6 +119,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Poison',
         texture: 'Trap_Poison.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 10, mid: 9, late: 7 },
     },
@@ -116,6 +128,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Trip',
         texture: 'Trap_Trip.None',
         kind: 'trap',
+        displaces: false,
         ground: true,
         weight: { early: 12, mid: 9, late: 6 },
     },
@@ -124,6 +137,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Mud',
         texture: 'Trap_Mud.None',
         kind: 'trap',
+        displaces: false,
         ground: true,
         weight: { early: 10, mid: 9, late: 7 },
     },
@@ -132,6 +146,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Grimy',
         texture: 'Trap_Grimy.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 8, mid: 8, late: 6 },
     },
@@ -140,6 +155,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Summon',
         texture: 'Trap_Summon.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 3, mid: 6, late: 9 },
     },
@@ -148,6 +164,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Pitfall',
         texture: 'Trap_Pitfall.None',
         kind: 'trap',
+        displaces: false,
         ground: true,
         weight: { early: 4, mid: 6, late: 7 },
     },
@@ -156,6 +173,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Gust',
         texture: 'Trap_Gust.None',
         kind: 'trap',
+        displaces: true,
         ground: false,
         weight: { early: 6, mid: 6, late: 5 },
     },
@@ -164,6 +182,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Slumber',
         texture: 'Trap_Slumber.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 4, mid: 7, late: 8 },
     },
@@ -172,6 +191,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Slow',
         texture: 'Trap_Slow.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 5, mid: 7, late: 7 },
     },
@@ -180,6 +200,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Seal',
         texture: 'Trap_Seal.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 3, mid: 6, late: 8 },
     },
@@ -188,6 +209,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Self-Destruct',
         texture: 'Trap_Self_Destruct.None',
         kind: 'trap',
+        displaces: false,
         ground: true,
         weight: { early: 2, mid: 5, late: 8 },
     },
@@ -196,6 +218,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Explosion',
         texture: 'Trap_Explosion.None',
         kind: 'trap',
+        displaces: false,
         ground: true,
         weight: { early: 0, mid: 3, late: 7 },
     },
@@ -204,6 +227,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'PP-Zero',
         texture: 'Trap_PP_Zero.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 2, mid: 5, late: 7 },
     },
@@ -212,6 +236,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Chestnut',
         texture: 'Trap_Chestnut.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 6, mid: 6, late: 5 },
     },
@@ -220,6 +245,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Pokémon',
         texture: 'Trap_Pokemon.None',
         kind: 'trap',
+        displaces: false,
         ground: false,
         weight: { early: 2, mid: 4, late: 7 },
     },
@@ -228,6 +254,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Random',
         texture: 'Trap_Random.None',
         kind: 'trap',
+        displaces: true,
         ground: false,
         weight: { early: 3, mid: 5, late: 6 },
     },
@@ -236,6 +263,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Sticky',
         texture: 'Trap_Sticky.None',
         kind: 'trap',
+        displaces: false,
         ground: true,
         weight: { early: 5, mid: 6, late: 6 },
     },
@@ -248,6 +276,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         texture: 'Tile_Signal.None',
         sheet: { frameWidth: 24, frameHeight: 24, frameCount: 8, frameTime: 120 },
         kind: 'trap',
+        displaces: false,
         ground: true,
         weight: { early: 1, mid: 3, late: 5 },
     },
@@ -258,6 +287,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         // art, only on somewhere to keep the flag (doc 30 §1.2).
         texture: 'Trap_Grudge.None',
         kind: 'trap',
+        displaces: false,
         // A spite laid on the floor's occupants, not a plate underfoot:
         // a floater is cursed along with everyone else.
         ground: false,
@@ -270,6 +300,7 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         label: 'Wonder Tile',
         texture: 'Tile_Wonder.None',
         kind: 'tile',
+        displaces: false,
         // A tile underfoot, but a boon rather than a hazard: it catches
         // everyone, airborne included, because standing on it is the point.
         ground: false,
@@ -294,6 +325,15 @@ export function trapDisplayName(type: string): string {
 /** The OBJECT_CONFIGS key (and object-manager handle) for a trap's sprite. */
 export function trapObjectKey(type: string): string {
     return `trap_${type.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+}
+
+/**
+ * Does a trap of this type block the way to the stairs if it is the only
+ * way (`TrapDef.displaces`)? An id no row claims answers yes: an unknown
+ * trap is treated as the dangerous kind.
+ */
+export function trapBlocksWayOut(type: string): boolean {
+    return trapDef(type)?.displaces ?? true;
 }
 
 /** Tiles that are drawn from floor build, never hidden (Wonder Tile). */

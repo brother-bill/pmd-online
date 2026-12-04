@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import { WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
-    ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
+    ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, STAT_STAGES,
     BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE,
-    DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
+    DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence,
@@ -190,11 +190,10 @@ describe('battle calculations', () => {
     it('recomputes the worked example from the calculator and the engine', () => {
         const gen = pmdGenerations.get(9);
         const { attacker, defender, move, level } = DAMAGE_EXAMPLE;
-        const base = (boosts: { spa?: number } = {}) => calculate(gen,
-            new Pokemon(gen, attacker, { level, boosts }), new Pokemon(gen, defender, { level }),
+        const base = () => calculate(gen,
+            new Pokemon(gen, attacker, { level }), new Pokemon(gen, defender, { level }),
             new Move(gen, move), undefined as never).range();
         expect(base()).toEqual([...DAMAGE_EXAMPLE.baseRange]);
-        expect(base({ spa: 1 })).toEqual([...DAMAGE_EXAMPLE.boostedBaseRange]);
         const moveType = gen.moves.get(move)!.type;
         const defending = [...gen.species.get(defender)!.types];
         expect(calcPMDTypeEffectiveness(moveType, defending, gen)).toBe(DAMAGE_EXAMPLE.pmdFactor);
@@ -214,6 +213,8 @@ describe('battle calculations', () => {
             ...ctx, attackerStatStages: { ...DEFAULT_PMD_STAT_STAGES, spAtk: DAMAGE_EXAMPLE.boostedStage },
         });
         expect(boosted.damage).toEqual([...DAMAGE_EXAMPLE.boostedRange]);
+        expect(Math.floor(EXAMPLE_BOOSTED * 0.875)).toBe(DAMAGE_EXAMPLE.boostedRange[0]);
+        expect(Math.floor(EXAMPLE_BOOSTED * 1.125)).toBe(DAMAGE_EXAMPLE.boostedRange[1]);
         const example = section('battle').topics.find(t => t.title === 'A worked example')!;
         expect(example.paragraphs!.join(' ')).toContain(`${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}`);
     });
@@ -234,9 +235,9 @@ describe('battle calculations', () => {
         expect(text).toContain(`×${BALANCE.enemyDamageScalar}`);
         expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
-        expect(ACCURACY_STAGES.rows).toHaveLength(21);
-        expect(ACCURACY_STAGES.rows[10]).toEqual(['0', '×1']);
-        expect(ACCURACY_STAGES.rows[12]).toEqual(['+2', '×1.25']);
+        expect(STAT_STAGES.rows).toHaveLength(21);
+        expect(STAT_STAGES.rows[10]).toEqual(['0', '×1']);
+        expect(STAT_STAGES.rows[12]).toEqual(['+2', '×1.25']);
     });
 });
 
@@ -423,14 +424,17 @@ const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
     totter_seed: 'Inflicts confusion on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
     blinker_seed: 'Inflicts blinker on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
     heal_seed: 'Cures every status condition. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    quick_seed: "Doubles the eater's travel speed for the rest of the floor.",
+    // Timed since 2026-10-06 (`travel-speed.ts`), as Explorers of Sky times
+    // every item speed-up; the text said "the rest of the floor" until the
+    // item effects audit (2026-12-03).
+    quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     life_seed: 'Permanently raises max HP by 5.',
     escape_orb: 'Whisks the team out of the dungeon, ending the expedition safely.',
     petrify_orb: 'Petrifies every foe in the room in place.',
     totter_orb: 'Confuses every foe in the room.',
     slumber_orb: 'Puts every foe in the room to sleep — until something wakes them.',
     luminous_orb: 'Reveals the whole floor layout.',
-    all_mach_orb: "Boosts the whole team's travel speed.",
+    all_mach_orb: `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     cleanse_orb: 'Frees every sticky item in the bag and on the team.',
     invisify_orb: 'Hides the whole team — enemies stop picking you out to chase.',
     gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls (range 5).',

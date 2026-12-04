@@ -538,6 +538,16 @@ export class DungeonStateManager {
         return this.trapPool[h % this.trapPool.length];
     }
 
+    /**
+     * The type a trap on (x, y) has under the armed salt and pool, whether
+     * or not the tile holds one yet. The floor generator asks it before
+     * `processGenerationResult` runs, to tell a trap that would block the
+     * way out from one that would not (`trapBlocksWayOut`).
+     */
+    trapTypeAt(x: number, y: number): string {
+        return this.trapIdentityAt(x, y);
+    }
+
     revealTrap(x: number, y: number): string | null {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key);

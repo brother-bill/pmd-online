@@ -1285,9 +1285,17 @@ export class KecleonShopDialogComponent {
     /** The Wardrobe shelf (2026-10-04): the server's pieces for today, less what this player owns. */
     protected readonly wardrobeRows = computed(() => this.serverShelves()?.wardrobe ?? []);
 
-    /** Haggler IQ (doc 16): 0.2 while the team leader has it unlocked. */
+    /**
+     * Haggler IQ (doc 16): `HAGGLER_DISCOUNT` (0.2) while the team leader
+     * has it unlocked. It reaches the day's STOCK (a Kecleon counter's roll,
+     * the Mega counter, the Wares furniture from api-time) and the Sell tab,
+     * here at the square only: the rows built from the save (swatches, the
+     * garden, the workshop, the Wardrobe, emotes, the ground) keep their
+     * list price, and a dungeon Kecleon stall has no Haggler term at all
+     * (`kecleon-shop.config.ts`). `economy-claims.spec.ts` pins both.
+     */
     private readonly hagglerDiscount = signal(0);
-    /** Stock with the Haggler buy discount applied (what buy() charges). */
+    /** Stock with the Haggler buy discount applied (what buy() charges): rounded, at least 1 Poké. */
     protected readonly pricedStock = computed(() =>
         this.stock().map(e => ({
             ...e,
@@ -1320,7 +1328,7 @@ export class KecleonShopDialogComponent {
      */
     private readonly ownedSetPieces = signal<ReadonlySet<string>>(new Set());
 
-    /** Bag rows with the Haggler sell bonus applied (what sell() pays). */
+    /** Bag rows with the Haggler sell bonus applied (what sell() pays): the registry's sell price × 1.2, rounded. */
     protected readonly pricedBag = computed(() =>
         this.bag().map(r => ({
             ...r,
@@ -1560,7 +1568,7 @@ export class KecleonShopDialogComponent {
             // api-time's day stock: no rank term, one list for everyone.
             void this.reloadWares();
         } else {
-            // Stock quality/size scales with team rank tier (doc 08 §3)
+            // Stock SIZE scales with team rank tier (doc 08 §3), never its prices
             void this.save.getProfile().then(profile => {
                 const tier = rankForRp(profile.rankPoints).tier;
                 void this.reloadStock(tier);

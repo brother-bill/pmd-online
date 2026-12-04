@@ -168,7 +168,7 @@ import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
 import { TileInteractionHandler } from './tile-interaction-handler';
-import type { DeliveryOffer } from './tile-interaction-handler';
+import type { DeliveryOffer, StairsOffer } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
 import type { LocalThrowCue } from './item-use-handler';
@@ -519,6 +519,15 @@ export class TurnEngine implements TurnEngineContext {
      * rather than a run that walks into an unbuilt floor.
      */
     onHiddenStairs?: () => Promise<boolean>;
+    /**
+     * The leader stepped onto the floor's own staircase (#5511, the EoS
+     * "Proceed / Cancel"): resolve true to leave. Asked AFTER anything lying
+     * on the stairs was picked up, and never when a job on the floor is
+     * still open (the leave-mission prompt asks instead). Unset LEAVES at
+     * once, as every step onto the stairs did before the prompt, so a
+     * harness that never wires it keeps its meaning.
+     */
+    onConfirmStairs?: () => Promise<boolean>;
     /**
      * The leader stepped onto a SEALED staircase holding a Key (doc 30
      * §1.3.3): resolve true to spend the Key and take the chamber detour.
@@ -1559,20 +1568,10 @@ export class TurnEngine implements TurnEngineContext {
                     break;
                 }
 
-                if (
-                    (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) ||
-                    (tileResult.type === 'sealed-stairs' &&
-                        (await this.offerSealedStairs(tileResult.at))) ||
-                    (tileResult.type === 'mission-stairs' &&
-                        (await this.offerLeaveUnfinishedMission(tileResult.at)))
-                ) {
-                    this.store.syncEntities(this.snapshotEntities());
-                    if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
-                    this.running = false;
-                    break;
-                }
-
-                if (tileResult.haltTurnLoop) {
+                // The stairs come after the item on them (and its full-bag
+                // swap above): what lies on the staircase is taken, THEN the
+                // floor's exit asks (#5511).
+                if (tileResult.stairs && (await this.resolveStairsStep(tileResult.stairs))) {
                     this.store.syncEntities(this.snapshotEntities());
                     // The scene parked this player on stairs, but teammates
                     // still need this engine to replay shared world rounds.
@@ -2793,15 +2792,8 @@ export class TurnEngine implements TurnEngineContext {
                     ) {
                         return;
                     }
-                    if (
-                        tileResult.haltTurnLoop ||
-                        (tileResult.type === 'hidden-stairs' &&
-                            (await this.offerHiddenStairs())) ||
-                        (tileResult.type === 'sealed-stairs' &&
-                            (await this.offerSealedStairs(tileResult.at))) ||
-                        (tileResult.type === 'mission-stairs' &&
-                            (await this.offerLeaveUnfinishedMission(tileResult.at)))
-                    ) {
+                    // The same order as the main step: the item, then the stairs.
+                    if (tileResult.stairs && (await this.resolveStairsStep(tileResult.stairs))) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
                         return;
@@ -5558,10 +5550,10 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Everyone still standing, both sides — the `floor` RANGE, which Perish
-     * Song is the only move to use. Composed from the two side accessors
-     * plus the leader rather than read off the grid directly, so the decoy
-     * and remote-peer exclusions they already make hold here too.
+     * Everyone still standing, both sides — the bodies of the `floor` RANGE
+     * (Perish Song and the floor-team heals). Composed from the two side
+     * accessors plus the leader rather than read off the grid directly, so
+     * the decoy and remote-peer exclusions they already make hold here too.
      */
     getAllCombatants(): DungeonEntity[] {
         const all = [this.playerAdapter as DungeonEntity, ...this.getAllAllies(), ...this.getAllEnemies()];
@@ -6280,6 +6272,9 @@ export class TurnEngine implements TurnEngineContext {
         // something across the room is not what any caller asked for.
         const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
         if (!item || item.pickedUp) return null;
+        // A staircase under the item rides along on `result.stairs`, and is
+        // ignored: this takes the item and nothing else, so it never leaves
+        // the floor (the handler itself no longer can).
         const result = this.tileHandler.checkTile(this.playerAdapter, at, this);
         return result.type === 'item' ? result.itemKey ?? null : null;
     }
@@ -7023,6 +7018,47 @@ export class TurnEngine implements TurnEngineContext {
     private async offerDelivery(offer: DeliveryOffer): Promise<void> {
         const give = this.onDeliveryOffer ? await this.onDeliveryOffer(offer) : true;
         this.tileHandler.resolveDelivery(offer, give, this);
+    }
+
+    /**
+     * The leader's step reached a staircase (#5511): ask whatever that
+     * staircase asks, and take it on a yes. True when the floor is being
+     * left (FLOOR_ADVANCED or a detour's event is already out), which ends
+     * the step's turn loop; false when the leader stays on the tile, the
+     * step spent.
+     *
+     * The plain staircase reads the open-job question LIVE, here, rather
+     * than off the tile handler's result: the item that was on the stairs
+     * may be the quest item itself, and a full-bag swap picks it up only
+     * after the handler has returned.
+     */
+    private async resolveStairsStep(offer: StairsOffer): Promise<boolean> {
+        switch (offer.kind) {
+            case 'hidden':
+                return this.offerHiddenStairs();
+            case 'sealed':
+                return this.offerSealedStairs(offer.at);
+            case 'plain':
+                // A job still open asks ONE question, "leave anyway?", and
+                // never the plain Proceed / Cancel on top of it.
+                if (this.floorMissionPending?.()) return this.offerLeaveUnfinishedMission(offer.at);
+                return this.offerStairs(offer.at);
+        }
+    }
+
+    /**
+     * "Proceed / Cancel" on the floor's own staircase. A no costs nothing:
+     * no FLOOR_ADVANCED (so no party stairs vote), no shop-theft commit, and
+     * the leader stays on the stairs with the step spent, free to walk off
+     * and back, which asks again. Unwired leaves at once.
+     */
+    private async offerStairs(at: GridPosition): Promise<boolean> {
+        if (this.onConfirmStairs && !(await this.onConfirmStairs())) {
+            this.addMessage('dungeon.log.stairs.stayed');
+            return false;
+        }
+        this.tileHandler.leaveByStairs(at, this);
+        return true;
     }
 
     /**

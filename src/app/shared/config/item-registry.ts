@@ -345,6 +345,14 @@ const GUMMI_COLOR: Record<(typeof GUMMI_TYPE_LIST)[number], string> = {
     Rock: 'Gray', Ghost: 'Purple', Dragon: 'Royal', Dark: 'Black',
     Steel: 'Silver', Fairy: 'Magenta',
 };
+/**
+ * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
+ * and Nectar) restores when it is eaten in a dungeon, on top of its IQ. Read
+ * by `item-use-handler.ts` and by the Info text below, so the two cannot
+ * drift. Not a `BALANCE` row yet; moving it there is a ticket of its own.
+ */
+export const GUMMI_DUNGEON_BELLY = 20;
+
 const GUMMI_DEFS: ItemDef[] = [
     ...GUMMI_TYPE_LIST.map(t =>
         def({
@@ -892,9 +900,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Vile Seed: the mirror image, thrown. Both defences of whoever it
         // hits drop for the floor — the answer to a wall you cannot dent.
         def({ id: 'vile_seed', name: 'Vile Seed', category: 'seed', texture: 'Herb_White.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['def', 'spDef'], delta: -BALANCE.vileSeedStages }, throwable: { applyEffectOnHit: true }, shopWeight: 2, floorLoot: true, stackable: true }),
-        // Quick Seed: one member moves at double speed for the rest of the
-        // floor — the All-Mach Orb's effect for a tenth of the price, spent
-        // on one body instead of the team.
+        // Quick Seed: one member moves at double speed for
+        // `BALANCE.travelSpeedBoostTurns` turns (timed, like every item
+        // speed-up, `travel-speed.ts`) — the All-Mach Orb's effect for two
+        // thirds of the price, spent on one body instead of the team.
         def({ id: 'quick_seed', name: 'Quick Seed', category: 'seed', texture: 'Herb_Green.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'travel-speed' }, shopWeight: 3, floorLoot: true, stackable: true }),
         // Life Seed: the only permanent max-HP gain in the game. Deliberately
         // NOT throwable — a permanent reward should be a choice about who
@@ -1331,7 +1340,7 @@ const ROOM_EFFECT_TEXT: Record<RoomEffect, string> = {
     'warp-foes': 'Warps every foe in the room away.',
     'hold-foes': 'Petrifies every foe in the room in place.',
     'sleep-foes': 'Puts every foe in the room to sleep — until something wakes them.',
-    'team-speed': "Boosts the whole team's travel speed.",
+    'team-speed': `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     'team-protect': 'Shields the whole team from harm for a short while.',
     'team-invisible': 'Hides the whole team — enemies stop picking you out to chase.',
 };
@@ -1343,13 +1352,31 @@ const STAGE_LABELS: Record<StageStat, string> = {
     spDef: 'Sp. Defense',
 };
 
+/**
+ * A status id as the Info text says it. Most ids already read as words; the
+ * ones that do not are spelled out here, so a player never reads
+ * "badPoison" (the cure and held-immunity lists used to print the raw id).
+ */
+const STATUS_WORDS: Partial<Record<StatusType, string>> = {
+    badPoison: 'bad poison',
+    yawn: 'yawning',
+};
+
+function statusList(statuses: readonly StatusType[], joiner: string): string {
+    return statuses.map(status => STATUS_WORDS[status] ?? status).join(joiner);
+}
+
 function describeItemEffect(effect: ItemEffect): string {
     switch (effect.kind) {
         case 'heal-hp':
             return `Restores ${effect.amount} HP.`;
         case 'heal-belly':
+            // Grimy Food's pool is `GRIMY_STATUSES` in item-use-handler.ts:
+            // poison, sleep and muzzled, one drawn when the risk fires.
             return `Restores ${effect.amount} belly${
-                effect.grimyRisk ? ' — grimy: small chance of poison or sleep' : ''
+                effect.grimyRisk
+                    ? ` — grimy: a ${Math.round(BALANCE.grimyStatusChance * 100)}% chance it leaves the eater poisoned, asleep or muzzled`
+                    : ''
             }.`;
         case 'restore-pp':
             return effect.amount === 'all'
@@ -1358,7 +1385,7 @@ function describeItemEffect(effect: ItemEffect): string {
         case 'cure-status':
             return effect.statuses === 'all'
                 ? 'Cures every status condition.'
-                : `Cures ${effect.statuses.join(', ')}.`;
+                : `Cures ${statusList(effect.statuses, ' and ')}.`;
         case 'apply-status':
             return `Inflicts ${effect.status} on the target.`;
         case 'damage':
@@ -1380,8 +1407,12 @@ function describeItemEffect(effect: ItemEffect): string {
                 : `Lowers ${stats} by ${steps} ${plural} for the rest of the floor.`;
         }
         case 'travel-speed':
-            return "Doubles the eater's travel speed for the rest of the floor.";
+            return `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`;
         case 'revive':
+            // Solo and ally revives only. A friend in a party is stood up by
+            // the floor host at half HP and half PP from either seed (doc 10
+            // §5, `handleCoopRevive`); saying so here moves the Trade Post
+            // DOM golden, so it is a ticket of its own (#5448 audit).
             return effect.full
                 ? 'Revives a fainted team member with full HP and all PP restored.'
                 : 'Revives a fainted team member with full HP and half PP.';
@@ -1392,9 +1423,11 @@ function describeItemEffect(effect: ItemEffect): string {
         case 'teach-move':
             return `Teaches ${effect.move} to a team member (single use).`;
         case 'iq-gain':
+            // Fed at base (the team menu) or eaten in a dungeon, the IQ is the
+            // same (`SaveService.applyGummiIq`); only the dungeon fills belly.
             return effect.flat
-                ? `Raises a team member's IQ by ${effect.flat} when fed at base.`
-                : `A ${effect.gummiType}-type Gummi — feed it to raise a member's IQ (more for matching types).`;
+                ? `Raises the eater's IQ by ${effect.flat}. Eaten in a dungeon, it also restores ${GUMMI_DUNGEON_BELLY} belly.`
+                : `A ${effect.gummiType}-type Gummi: raises the eater's IQ, most for a ${effect.gummiType}-type eater. Eaten in a dungeon, it also restores ${GUMMI_DUNGEON_BELLY} belly.`;
         case 'cleanse-sticky':
             return 'Frees every sticky item in the bag and on the team.';
         case 'held':
@@ -1454,7 +1487,7 @@ export function describeItem(itemId: string): string {
         if (h.def) bits.push(`+${h.def} Def`);
         if (h.spAtk) bits.push(`+${h.spAtk} Sp.Atk`);
         if (h.spDef) bits.push(`+${h.spDef} Sp.Def`);
-        if (h.immuneStatuses?.length) bits.push(`blocks ${h.immuneStatuses.join('/')}`);
+        if (h.immuneStatuses?.length) bits.push(`blocks ${statusList(h.immuneStatuses, '/')}`);
         if (h.recruitBonus) bits.push('improves recruit chances');
         if (h.xpFromDamage) bits.push('earns XP from damage taken');
         if (h.revealsOnMap?.length) {
@@ -1465,7 +1498,7 @@ export function describeItem(itemId: string): string {
             );
         }
         // Worth saying even when the gate is off: the player is reading this
-        // to decide whether to spend 1,500 Poké on it.
+        // to decide whether to spend 12,000 Poké on it.
         if (h.dungeonZoom) bits.push('lets the leader zoom the dungeon view in and out');
         if (h.thrownPierce) {
             bits.push('every item it throws pierces the whole line');

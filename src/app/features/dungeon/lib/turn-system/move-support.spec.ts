@@ -75,9 +75,8 @@ describe('move support classifier', () => {
     it('allows the four the dex could already describe (G4c)', () => {
         // Ingrain, Torment and Disable unhid themselves the way G4b's four
         // did — `mapDexStatus` maps their volatiles and nothing here names
-        // them. Perish Song is the third move in `move-support.ts` that the
-        // dex cannot route at all (no volatile; an `onHitField` we never
-        // run), so it joins Curse and Substitute on the by-name whitelist.
+        // them. Perish Song has no volatile (an `onHitField` we never run),
+        // so it rides MOVE_INFLICTED_STATUSES like Smokescreen's Whiffer.
         for (const m of ['Ingrain', 'Torment', 'Disable', 'Perish Song']) {
             expect(isMoveImplemented(m), m).toBe(true);
         }

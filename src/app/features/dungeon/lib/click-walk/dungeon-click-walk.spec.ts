@@ -93,6 +93,7 @@ const snap = (over: Partial<ClickWalkSnapshot> = {}): ClickWalkSnapshot => ({
     visibleEnemyIds: [],
     leaderHp: 30,
     pickupTally: 0,
+    onStairs: false,
     ...over,
 });
 
@@ -429,6 +430,64 @@ describe('DungeonClickWalk', () => {
             const { walk, ends } = recordingWalk();
             walk.observe(snap({ leaderHp: 1 }));
             expect(ends).toEqual([]);
+        });
+    });
+
+    /**
+     * Stepping onto a staircase asks "Proceed?" (#5511). The step lands, the
+     * scene observes it, and the walk is over BEFORE the engine opens the
+     * prompt, so a Cancel leaves the leader on the stairs with nothing left
+     * to walk: the next `nextStep` has no walk to give a step from.
+     */
+    describe('the stairs', () => {
+        /** `walkOut`, with the snapshot's `onStairs` read off the leader's tile. */
+        function walkOverStairs(f: TestFloor, walk: DungeonClickWalk): GridPosition[] {
+            const onStairs = (p: GridPosition) => f.grid.isStairs(p.x, p.y);
+            const trail: GridPosition[] = [];
+            let at = f.leader;
+            for (let i = 0; i < 50; i++) {
+                const step = walk.nextStep(at, f.grid);
+                if (!step) break;
+                at = { x: at.x + step.dx, y: at.y + step.dy };
+                trail.push(at);
+                walk.observe(snap({ onStairs: onStairs(at) }));
+                if (!walk.active) break;
+            }
+            f.leader = at;
+            return trail;
+        }
+
+        it('stops ON the stairs a walk has to cross, and walks no further after a Cancel', () => {
+            const f = floor(['@.>.G']);
+            const { walk, ends } = recordingWalk();
+            walk.start(tileGoal(only(f, 'G')), snap());
+            walkOverStairs(f, walk);
+            expect(f.leader).toEqual(only(f, '>'));
+            expect(ends).toEqual([expect.objectContaining({ reason: 'interrupted', cause: 'stairs' })]);
+            // The prompt was answered Cancel: the leader is still on the
+            // stairs, and the walk that brought them there is gone.
+            expect(walk.active).toBe(false);
+            expect(walk.nextStep(f.leader, f.grid)).toBeNull();
+            expect(ends).toHaveLength(1);
+        });
+
+        it('stops on the stairs when they are the goal', () => {
+            const f = floor(['@.>']);
+            const { walk, ends } = recordingWalk();
+            walk.start(tileGoal(only(f, '>')), snap());
+            walkOverStairs(f, walk);
+            expect(f.leader).toEqual(only(f, '>'));
+            expect(ends).toEqual([expect.objectContaining({ reason: 'interrupted', cause: 'stairs' })]);
+        });
+
+        it('walks a leader who stayed on the stairs off them without stopping', () => {
+            const f = floor(['..>..G']);
+            f.leader = only(f, '>');
+            const { walk, ends } = recordingWalk();
+            walk.start(tileGoal(only(f, 'G')), snap({ onStairs: true }));
+            walkOverStairs(f, walk);
+            expect(f.leader).toEqual(only(f, 'G'));
+            expect(ends).toEqual([expect.objectContaining({ reason: 'arrived' })]);
         });
     });
 

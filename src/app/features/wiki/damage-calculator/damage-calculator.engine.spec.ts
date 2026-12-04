@@ -138,6 +138,10 @@ const CASES: readonly [string, CalcInputs][] = [
         c.move = 'Ember';
         c.weather = 'sunny';
     })],
+    ['Thunder Shock with Sp. Atk up ten into Sp. Def down four: the EoS table, ×2.25 and ÷0.5', matchup(c => {
+        c.attacker.stage = 10;
+        c.defender.stage = -4;
+    })],
     ['Thunder Shock in fog', matchup(c => { c.weather = 'fog'; })],
     ['a critical Thunder Shock', matchup(c => { c.critical = true; })],
     ['Seismic Toss: fixed damage, no layers', matchup(c => {
@@ -190,6 +194,8 @@ describe('the damage calculator agrees with the combat resolver', () => {
         expect(results.some(r => r.layers.screenScalar !== 1)).toBe(true);
         expect(results.some(r => r.layers.flat)).toBe(true);
         expect(results.some(r => r.hpMultiplier > 1)).toBe(true);
+        expect(results.some(r => r.trace.modifiers.some(m => m.id === 'attack-stage'))).toBe(true);
+        expect(results.some(r => r.trace.modifiers.some(m => m.id === 'defense-stage'))).toBe(true);
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'attack-bonus'))).toBe(true);
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'defense-bonus'))).toBe(true);
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'not-team'))).toBe(true);

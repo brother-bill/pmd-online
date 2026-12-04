@@ -124,14 +124,15 @@ sources, in order of how much the server can vouch for them:
 | **Transfer** — market buy, parcel accept, Import stall purchase | the server moved its own rows | none | conservation (§5) |
 | **Daily coin flip** | `claimDaily` rolls server-side already (`pmd.service.ts:214-240`, `PmdDailyClaim` unique per `(user, dayKey, kind)`) | none — the client only asks | 1/day/kind |
 | **Raid claim** | today `hasClaimedRaid` rides `storyFlags` on the client (`save.service.ts:297-306`); this document proposes a `PmdRaidClaim { user, weekKey }` row so the weekly prize gains a server-rolled **vault share** | the client claims it cleared the raid | 1/week; the vault share is a fixed small table |
-| **Board completion** | `completeBoardMission` (`pmd.service.ts:130`) records `PmdBoardCompletion` unique per `(user, boardDate, missionId)` from the deterministic `REWARD_TABLE` (`libs/pmd-shared/pmd-contracts/src/board-gen.ts:68`) | **yes** — the client asserts it completed the mission; the server checks only that the mission is on that day's board and within the synced unlock range | ≤ board size (8–12) per day; rewards are from a fixed table, so the worst case is one honest day's rewards, minted every day |
+| **Board completion** | `completeBoardMission` (`pmd.service.ts:130`) records `PmdBoardCompletion` unique per `(user, boardDate, missionId)` with the reward its own re-run of `generateDailyBoard` rolled for that mission (`rollBoardReward`, `libs/pmd-shared/pmd-contracts/src/board-rewards.ts`) | **yes** — the client asserts it completed the mission; the server checks only that the mission is on that day's (or yesterday's) board and within the synced unlock range | ≤ board size (8–12) per day; rewards are rolled on the seeded board, never sent by the client, so the worst case is one honest day's rewards, minted every day |
 | **Rescue completion** | `completeRescue` (`pmd.service.ts:316`) needs a poster and a claimer and moves a job through `open → claimed → rescued` | **yes** — the rescuer asserts the same-seed run succeeded | two accounts per job; 30 RP-class reward; the job row is the audit trail |
 | **Server events** (later) — "Wonder Mail" eggs, festival drops, server-minted Pokémon | the server created the row | none | authored |
 
 The new server-side mint for board and rescue completions is a **Post
 credit**: alongside the local gameplay reward the client already grants
-itself, the server writes a *vault* reward line from the same table
-(`REWARD_TABLE[difficulty].money × MARKET_CONFIG.postCreditRate`, and for
+itself, the server writes a *vault* reward line from the same roll
+(`floor(mission.reward.money × MARKET_CONFIG.postCreditRate)`, the
+mission's rolled money on the server's copy of the board, and for
 difficulty ≥ 4 one vault item rolled server-side from a small
 `POST_CREDIT_ITEMS` table). The board's own idempotency row is the cap. **The
 two rows marked "yes" are the only places a client claim reaches the vault**,
@@ -354,7 +355,8 @@ because there are no deposits.
 
 ### 3.4 The Kecleon Import stall
 
-A server-run counter that both supplies and sinks. Stock per UTC day key,
+A server-run counter that both supplies and sinks. Stock per game day key
+(`gameDayKey`, the 02:00 America/New_York day every other day key here uses),
 seeded server-side (`hash(dayKey + 'import')`, `PmdImportStock` rows created
 lazily on the first read of the day): 6–10 vault-eligible items from
 `TRADE_RULES` (§4.1) at `refBuy × MARKET_CONFIG.importMarkup` (1.5) with a
@@ -485,8 +487,8 @@ first six are structural; the rest are bounds and eyes.
 
 1. **The server rolls every mint.** No route accepts a payload describing
    goods to create. Coin flip: server RNG (`pmd.service.ts:207-208`,
-   "a client that flips its own coin always wins"). Post credits: from
-   `REWARD_TABLE` on the server's copy of the board. Import: server stock.
+   "a client that flips its own coin always wins"). Post credits: from the
+   mission's rolled reward on the server's copy of the board. Import: server stock.
    *Protects:* the supply.
 2. **No save → vault route exists.** Enforced by absence, and by a spec that
    walks every `pmd` route and asserts none can increase a vault balance
@@ -519,12 +521,15 @@ first six are structural; the rest are bounds and eyes.
    for vault Poké. *Protects:* the price signal.
 8. **Mint caps per day key, per source, per user**: coin flip 1/day, raid
    1/week, Post credits ≤ that day's board size, Import stall `qtyLeft` per
-   item per day, `MARKET_CONFIG.dailyImportBuy[tier]`. All keyed on the
+   item per day, `dailyImportBuysForTier(tier)` (`MARKET_CONFIG.dailyImportBuyByTier`,
+   counting Import buys, not units). All keyed on the
    **server** clock like `claimDaily`. *Protects:* the two client-claimed
    sources from being farmed faster than an honest day allows.
 9. **Stall size and fees.** Concurrent active listings by rank tier
-   (`RankTier.stallSize`: 3 / 4 / 5 / 6 / 7 / 8 / 8 / 9 / 10 / 10); 5% listing
-   fee up front, non-refundable; 5% sale tax; Import markup and buyback
+   (`stallSlotsForTier(tier)` over `MARKET_CONFIG.stallSlotsByTier`:
+   3 / 4 / 5 / 6 / 7 / 8 / 8 / 9 / 9 / 10); 5% listing fee up front
+   (`listingFeeFor`, of price × qty, rounded down), non-refundable; 5% sale
+   tax (`saleTaxFor`, of the whole sale, rounded down); Import markup and buyback
    spread. *Protects:* the currency from inflating (§2.5) and the board from
    being spammed.
 10. **Expiry** 7 d listings / 3 d parcels, lazy on read + daily worker sweep
@@ -593,7 +598,7 @@ client so the UI can refuse before the server has to.
 | **New listings per day key** | 20 (`listingsPerDay`) — canceling and relisting counts | server; the ledger's `list` rows for the day key are the count |
 | **Parcels sent per day key** | 10 (`parcelsPerDay`); pending parcels per player 5 | server |
 | **Quantity per listing** | 1 stack ≤ 99 for items; exactly 1 for a Pokémon | zod on the DTO |
-| **Price** | integer, `[floor(ref×0.5), ref×3]`, ≤ 999,999 | zod + reference check |
+| **Price** | integer, `[max(1, floor(refSell×0.5)), min(999,999, ceil(refBuy×3))]` (`priceBoundsFor`); a Pokémon `[1, 999,999]` | zod + reference check |
 | **Duplicate listing** | same item, qty and price as an *active* listing of yours within 60 s | replayed as the original (idempotent), not created |
 | **Vault size** | 500 item rows / 1,000 Pokémon rows (the roster cap, doc 28 §6) | server on mint/transfer; withdrawal is the remedy |
 | **Page size / cursor** | `limit ≤ 100`, cursor ≤ 512 chars, opaque and signed-free but validated (`400` on garbage) | zod |

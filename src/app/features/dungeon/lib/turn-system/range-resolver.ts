@@ -4,7 +4,7 @@ import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
-import { isEnemy } from './entity-queries';
+import { isEnemy, isNeutralToAi } from './entity-queries';
 
 const ROOM_FLOOD_CAP = 100;
 
@@ -61,8 +61,12 @@ export function sortAreaTargets(
  * Resolves PMDMoveRange to target tiles and finds entities in range.
  * Static utility class — no Phaser dependency.
  */
-/** The `floor` range's targets that mean "my side of the floor". */
-const FLOOR_TEAM_TARGETS: ReadonlySet<string> = new Set(['party', 'allies-only', 'ally']);
+/**
+ * The `floor` range's targets that name BODIES: the user's side of the floor
+ * and the other side. Not `all`: a floor move aimed at everyone is aimed at
+ * the floor itself (weather, terrain, Trick Room).
+ */
+const FLOOR_BODY_TARGETS: ReadonlySet<string> = new Set(['party', 'allies-only', 'ally', 'enemy']);
 
 export class RangeResolver {
     /**
@@ -98,7 +102,8 @@ export class RangeResolver {
             case 'room':
                 return this.getRoomTiles(origin, isWalkable, getRoomIndex);
             case 'floor':
-                // Floor hits everything — return empty (caller handles as "all entities")
+                // Not a tile list: `findTargetsInRange` reads the floor's
+                // bodies off the board instead.
                 return [];
             case 'self':
                 return [{ x: origin.x, y: origin.y }];
@@ -140,7 +145,7 @@ export class RangeResolver {
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
 
-        // For 'floor' range, we can't enumerate all tiles — handled by caller
+        // For 'floor' range there are no tiles; its bodies are read below.
         // For other ranges, check each tile for entities.
         //
         // Only LINE ranges stop at the first body — a Tackle or an Ember
@@ -156,17 +161,25 @@ export class RangeResolver {
         // until it steps out. front-1 tile walks already stop at walls;
         // this guards the piercing/room ranges that enumerate past them.
         const targets: DungeonEntity[] = [];
-        // The floor-wide TEAM (Moonlight, Morning Sun, Milk Drink: "team
-        // members on the floor"): the floor is not a tile list, so the bodies
-        // come from the board, the way Perish Song's do. Only the support
-        // targets are answered here; an enemy-target floor move is still the
-        // caller's to resolve (Perish Song is branched by name).
-        if (move.range === 'floor' && FLOOR_TEAM_TARGETS.has(move.target)) {
+        // The `floor` range: the floor is not a tile list, so its bodies
+        // come from the board. Two kinds of move use it this way: the team
+        // on the floor (Moonlight, Morning Sun, Milk Drink) and the foes on
+        // the floor (Perish Song). The floor's own moves (weather, terrain,
+        // Trick Room, target `all`) are resolved before anyone asks for
+        // targets, so they get nothing here.
+        //
+        // The same exclusions as the tiles below: a body inside a wall (a
+        // Ghost phasing) is out of reach, and so is a calm shopkeeper, who
+        // is no one's foe or teammate until the shop turns. Confusion is not
+        // read: it misaims a swing, and a floor move has no aim to miss.
+        if (move.range === 'floor' && FLOOR_BODY_TARGETS.has(move.target)) {
             for (const entity of context.getAllCombatants?.() ?? []) {
                 if (
                     entity.id !== attacker.id &&
                     entity.stats.hp > 0 &&
-                    this.matchesTarget(attacker, entity, move.target, confused)
+                    !isNeutralToAi(entity) &&
+                    this.matchesTarget(attacker, entity, move.target) &&
+                    context.isWalkable(entity.position)
                 ) {
                     targets.push(entity);
                 }

@@ -1,6 +1,6 @@
 import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
 import { MAX_LEVEL } from '../types/pokemon';
-import { DUNGEON_REGISTRY, dungeonName } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonName, rescaleFloorBand } from './dungeon-registry';
 import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
 
 /**
@@ -47,6 +47,32 @@ export function pitName(translate: DungeonNameTranslate): string {
 export function pitSegmentDef(floor: number): DungeonDef {
     const segment = Math.floor((Math.max(1, floor) - 1) / PIT_SEGMENT_FLOORS);
     return DUNGEON_REGISTRY[segment % DUNGEON_REGISTRY.length];
+}
+
+/** Which of its segment's PIT_SEGMENT_FLOORS floors a pit floor is (1-based). */
+export function pitSegmentFloor(floor: number): number {
+    return ((Math.max(1, Math.floor(floor)) - 1) % PIT_SEGMENT_FLOORS) + 1;
+}
+
+/**
+ * Whether a spawn entry can appear on pit floor `floor`. Its `band` is in
+ * the segment dungeon's OWN floors (1..`dungeonFloors`), not the Pit's, so
+ * it is laid onto the segment's PIT_SEGMENT_FLOORS by `rescaleFloorBand`,
+ * the rule that fits the EoS bands onto the registry's lengths: the
+ * segment's first floor holds the dungeon's opening roster, its last floor
+ * the deep one. Every band lands on at least one segment floor, so a
+ * segment reaches its dungeon's whole table. Read against the Pit's own
+ * floor number (246 and up), the bands matched only the floorless entries.
+ */
+export function pitFloorInBand(
+    floor: number,
+    band: readonly [number, number] | undefined,
+    dungeonFloors: number,
+): boolean {
+    if (!band) return true;
+    const [from, to] = rescaleFloorBand(band, dungeonFloors, PIT_SEGMENT_FLOORS);
+    const at = pitSegmentFloor(floor);
+    return at >= from && at <= to;
 }
 
 /**

@@ -5,7 +5,7 @@ import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/pr
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
-import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -31,6 +31,7 @@ import {
     isPitBossFloor,
     pitDungeonLevel,
     pitEnemyLevel,
+    pitFloorInBand,
     pitSegmentDef,
     PIT_ID,
 } from '../../../shared/config/pit-config';
@@ -1093,6 +1094,9 @@ export class DungeonRunService {
      * (sprite id = padded dex number): entries whose `floors` band includes
      * `floor` (or that are floorless) are eligible, each carrying its
      * EoS-authentic `level` when set. Omit `floor` for the whole-dungeon pool.
+     * A raid or story descent reads its source's bands at the matching floor
+     * (`bandFloorFor`); the Pit reads its segment dungeon's bands across the
+     * segment's floors and keeps its own levels (`pitFloorInBand`).
      *
      * Async because the generated tables load on demand (#4924). The load is
      * awaited FIRST, before the tutorial's and story run's early answers, so
@@ -1112,20 +1116,25 @@ export class DungeonRunService {
         const source = this.isRaid() || this._descent() ? getDungeonById(def.id) : undefined;
         const band =
             floor === undefined || !source ? floor : bandFloorFor(floor, def.floors, source.floors);
+        // The Pit borrows a registry dungeon for a segment: its bands are read
+        // across the segment's floors (`pitFloorInBand`), and its levels are
+        // the Pit's depth ramp alone, so an entry's EoS `level` is dropped
+        // (it would be fitted to the segment dungeon's curve, not the Pit's).
+        const pit = this.isPit();
+        const inBand = (entry: SpawnEntry): boolean => {
+            if (!entry.floors || floor === undefined) return true;
+            if (pit) return pitFloorInBand(floor, entry.floors, def.floors);
+            return band !== undefined && band >= entry.floors[0] && band <= entry.floors[1];
+        };
         return table
-            .filter(
-                entry =>
-                    !entry.floors ||
-                    band === undefined ||
-                    (band >= entry.floors[0] && band <= entry.floors[1]),
-            )
+            .filter(inBand)
             .map(entry => {
                 const sprite = getPMDSpriteInfo(entry.species);
                 return {
                     id: sprite.spriteId,
                     name: entry.species,
                     weight: entry.weight,
-                    ...(entry.level !== undefined ? { level: entry.level } : {}),
+                    ...(entry.level !== undefined && !pit ? { level: entry.level } : {}),
                 };
             })
             .filter(cfg => cfg.id !== '0000');

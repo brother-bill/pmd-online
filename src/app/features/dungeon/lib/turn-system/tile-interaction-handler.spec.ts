@@ -290,10 +290,10 @@ describe('TileInteractionHandler — a full bag', () => {
     });
 });
 
-describe('TileInteractionHandler — priority: stairs, then item, then trap', () => {
+describe('TileInteractionHandler — priority: item, then stairs, then trap', () => {
     const AT = OFF_CARPET;
 
-    it('stairs win over an item and a trap on the same tile — neither is touched', () => {
+    it('the item on the stairs is taken, the stairs ride along as an offer, the trap is untouched', () => {
         const { state, store, step, keys, emitted } = harness();
         state.setStairsAt(AT.x, AT.y);
         state.setItemAt(AT.x, AT.y, APPLE, 1);
@@ -301,13 +301,15 @@ describe('TileInteractionHandler — priority: stairs, then item, then trap', ()
 
         const result = step(AT);
 
-        expect(result).toEqual({ type: 'stairs', haltTurnLoop: true });
-        expect(store.inventory()).toEqual([]);
+        // #5511: the item first, and the stairs only ASK (the engine's
+        // Proceed / Cancel); nothing leaves the floor from in here.
+        expect(result).toEqual({ type: 'item', itemKey: APPLE, stairs: { kind: 'plain', at: AT } });
+        expect(store.inventory()).toEqual([{ itemKey: APPLE, count: 1 }]);
         const tile = state.getTileStateAt(AT.x, AT.y);
-        expect(tile?.hasItem?.pickedUp).toBe(false);
+        expect(tile?.hasItem?.pickedUp).toBe(true);
         expect(tile?.hasTrap?.revealed).toBe(false);
-        expect(keys).toEqual(['dungeon.log.tile.stairs-found']);
-        expect(emitted).toEqual([{ event: AppEvents.FLOOR_ADVANCED, payload: { floor: 4 } }]);
+        expect(keys).toEqual(['dungeon.log.tile.item-picked-up']);
+        expect(emitted.map(e => e.event)).toEqual([AppEvents.ITEM_PICKED_UP]);
     });
 
     it('an item wins over a trap — the trap under it stays hidden and unsprung', () => {

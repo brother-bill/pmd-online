@@ -34,6 +34,8 @@ function makeContext(
     opts: {
         walls?: { x: number; y: number }[];
         roomIndex?: (pos: { x: number; y: number }) => number;
+        /** The board's bodies, for the `floor` range. */
+        combatants?: boolean;
     } = {},
 ): TurnEngineContext {
     const wallKeys = new Set((opts.walls ?? []).map(w => `${w.x},${w.y}`));
@@ -47,6 +49,7 @@ function makeContext(
         addMessage: () => undefined,
         removeEntity: () => undefined,
         ...(opts.roomIndex ? { getRoomIndex: opts.roomIndex } : {}),
+        ...(opts.combatants ? { getAllCombatants: () => entities.filter(e => e.stats.hp > 0) } : {}),
     } as TurnEngineContext;
 }
 
@@ -167,5 +170,49 @@ describe('wall-embedded targets (Ghost phasing)', () => {
         expect(
             RangeResolver.findTargetsInRange(attacker, 'Tackle', context).map(t => t.id),
         ).toEqual(['ghost']);
+    });
+
+    // The tiles a room move floods and the bodies a floor move reads off the
+    // board both reach PAST walls, so both have to drop the body inside one.
+    // A room in the middle of a wall block: a Ghost at (5,3) sits in the
+    // wall above it, its room index the same as the floor's (a wall tile
+    // is never in a room, but the guard must not lean on that).
+    const ROOM_WALLS = [{ x: 5, y: 3 }];
+
+    it('a room move leaves out a ghost inside a wall', () => {
+        const user = makeEntity('user', 5, 5, 'player');
+        const open = makeEntity('open', 6, 5, 'enemy');
+        const phased = makeEntity('phased', 5, 3, 'enemy');
+        const context = makeContext([user, open, phased], { walls: ROOM_WALLS, roomIndex: () => 1 });
+        // Growl: room / enemy (canon "all enemies in the room").
+        expect(RangeResolver.findTargetsInRange(user, 'Growl', context).map(t => t.id)).toEqual(['open']);
+    });
+
+    it('a floor-team move leaves out a teammate inside a wall', () => {
+        const user = makeEntity('user', 5, 5, 'enemy');
+        const open = makeEntity('open', 30, 30, 'enemy');
+        const phased = makeEntity('phased', 5, 3, 'enemy');
+        const foe = makeEntity('foe', 6, 5, 'player');
+        const context = makeContext([user, open, phased, foe], { walls: ROOM_WALLS, combatants: true });
+        // Moonlight: floor / party (canon "team members on the floor"), so
+        // the user is first and the far teammate on open floor is in.
+        expect(RangeResolver.findTargetsInRange(user, 'Moonlight', context).map(t => t.id)).toEqual([
+            'user',
+            'open',
+        ]);
+    });
+
+    it('a floor-enemy move reads the foes off the board, leaving out one inside a wall', () => {
+        const user = makeEntity('user', 5, 5, 'player');
+        const ally = makeEntity('ally', 6, 5, 'ally');
+        const far = makeEntity('far', 40, 40, 'enemy');
+        const near = makeEntity('near', 7, 5, 'enemy');
+        const phased = makeEntity('phased', 5, 3, 'enemy');
+        const context = makeContext([user, ally, far, near, phased], { walls: ROOM_WALLS, combatants: true });
+        // Perish Song: floor / enemy. Nearest first, like every area answer.
+        expect(RangeResolver.findTargetsInRange(user, 'Perish Song', context).map(t => t.id)).toEqual([
+            'near',
+            'far',
+        ]);
     });
 });

@@ -38,7 +38,6 @@ import {
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
     PAIN_SPLIT_MOVE,
-    PERISH_SONG_MOVE,
     POISONED_ONLY_BOOSTS,
     PSYCH_UP_MOVE,
     PSYCH_UP_STAGES,
@@ -117,7 +116,7 @@ type GrantedState = StatusType | 'decoy';
 /**
  * What does casting this move actually put on the board? Defensive table
  * first (the Protect family collapses five names onto one state), then the
- * three moves the dex can't describe, then the dex's own volatile/status —
+ * moves the dex can't describe, then the dex's own volatile/status —
  * which is how G4b (Leech Seed, Taunt, Encore, Attract) and G4c's Ingrain,
  * Torment and Disable are known here without being named here.
  */
@@ -126,7 +125,6 @@ function grantedStateOf(moveName: string): GrantedState | null {
     if (defensive) return defensive;
     if (moveName === DECOY_MOVE) return 'decoy';
     if (moveName === CURSE_MOVE) return 'curse';
-    if (moveName === PERISH_SONG_MOVE) return 'perishSong';
     const inflicted = MOVE_INFLICTED_STATUSES[moveName];
     if (inflicted) return inflicted;
     const dex = pmdGenerations.get(9).moves.get(moveName);
@@ -213,9 +211,9 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
             s.nearest > 1 && s.user.stats.hp < s.user.stats.maxHp * BALANCE.aiIngrainHpFraction
                 ? BALANCE.aiIngrainScore
                 : 0,
-        // The song reaches the whole floor, so `targets` (what is in range
-        // right now) is the wrong question — the right one is whether
-        // anything it can see is not already counting down.
+        // The song reaches the floor, so its `targets` are the floor's foes
+        // as RangeResolver answers them (`statusMoveTargets`), the bodies the
+        // resolver will roll against: a Ghost inside a wall is not one.
         perishSong: s => scoreIfAnyTargetLacks(s, 'perishSong', BALANCE.aiPerishSongScore),
         // Taunt and Encore's shape: a foe with nothing cast yet has no last
         // move to take away, so there is nothing for either lock to shut.
@@ -1486,6 +1484,34 @@ export class EnemyAI {
     }
 
     /**
+     * Who a status move is scored against: the foes the caller is looking
+     * at, except for a `floor` move aimed at bodies (Perish Song), whose
+     * reach is the whole floor and has nothing to do with where those foes
+     * stand. That one is scored against RangeResolver's own answer, the
+     * bodies the resolver will actually roll against, so the AI never sings
+     * for a Ghost inside a wall.
+     */
+    private static statusMoveTargets(
+        entity: DungeonEntity,
+        moveName: string,
+        targets: DungeonEntity[],
+        context?: TurnEngineContext,
+    ): DungeonEntity[] {
+        if (!context) return targets;
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return targets;
+        }
+        // `all` on the floor is the floor itself (weather, terrain): no
+        // bodies to score, and its own guards above already ran.
+        return move.range === 'floor' && move.target !== 'all'
+            ? RangeResolver.findTargetsInRange(entity, moveName, context)
+            : targets;
+    }
+
+    /**
      * Score moves and pick one against targets. Damaging moves score by base
      * power × type effectiveness; status moves score 0.5 × the best damaging
      * score when the target carries no status yet (doc 07 §3 launch
@@ -1627,19 +1653,19 @@ export class EnemyAI {
         // `statuses.length` — a foe behind a Reflect is still a fair target
         // for a Thunder Wave).
         if (bestDamageScore > 0 && statusMoves.length > 0) {
-            const situation = situationFor(entity, targets, context);
-            const anyTargetUnafflicted = targets.some(t => !hasAfflictingStatus(t));
             for (const name of statusMoves) {
+                const reach = this.statusMoveTargets(entity, name, targets, context);
+                const situation = situationFor(entity, reach, context);
                 // The setup table first: Rest's dex entry names no state at
                 // all, and its row is what keeps it out of melee range.
                 const state = SELF_SETUP_MOVES[name] ?? grantedStateOf(name);
                 const scorer = state ? STATUS_MOVE_SCORING[state] : undefined;
-                const tabled = foeTabledShare(entity, name, targets);
+                const tabled = foeTabledShare(entity, name, reach);
                 const share = tabled !== null
                     ? tabled
                     : scorer
                       ? scorer(situation)
-                      : anyTargetUnafflicted
+                      : reach.some(t => !hasAfflictingStatus(t))
                         ? BALANCE.aiStatusMoveScore
                         : 0;
                 if (share > 0) candidates.push({ name, score: bestDamageScore * share });

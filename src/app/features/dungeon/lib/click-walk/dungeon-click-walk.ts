@@ -15,7 +15,9 @@ import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
  * - A click on a Pokémon walks up beside it and turns to face it; a click
  *   on a known trap walks up beside the trap.
  * - The walk stops the moment a new enemy comes into view, the leader takes
- *   damage, or picks something up.
+ *   damage, picks something up, or steps onto a staircase (stepping on one
+ *   asks "Proceed?", #5511, so a walk that crossed or ended on them must not
+ *   walk on after a Cancel).
  *
  * The path is planned as if nobody stood anywhere (bodies move every turn);
  * each step is then checked with bodies, and a body in the way gets one
@@ -59,6 +61,8 @@ export interface ClickWalkSnapshot {
     readonly leaderHp: number;
     /** A running count of everything the leader has picked up (any counter that only rises). */
     readonly pickupTally: number;
+    /** The leader stands on a staircase (any kind, hidden ones included). */
+    readonly onStairs: boolean;
 }
 
 /** Why the scene dropped a walk. */
@@ -73,7 +77,7 @@ export type ClickWalkCancelCause =
     | 'replaced';
 
 /** Something the walk noticed that a player should stop for. */
-export type ClickWalkInterruption = 'enemy-in-view' | 'damaged' | 'picked-up';
+export type ClickWalkInterruption = 'enemy-in-view' | 'damaged' | 'picked-up' | 'stairs';
 
 /** How a walk ended. */
 export type ClickWalkEnd =
@@ -360,8 +364,11 @@ export class DungeonClickWalk {
     /**
      * The state after a step landed. Ends the walk `interrupted` when an
      * enemy that was not in view last time (nor when the walk began) is in
-     * view now (`enemy-in-view`), the leader's HP dropped (`damaged`), or the
-     * pickup tally rose (`picked-up`), checked in that order.
+     * view now (`enemy-in-view`), the leader's HP dropped (`damaged`), the
+     * pickup tally rose (`picked-up`), or the step landed on a staircase the
+     * leader was not already standing on (`stairs`: the step there opens the
+     * stairs prompt, and the walk must be over before it is answered),
+     * checked in that order.
      */
     observe(snapshot: ClickWalkSnapshot): void {
         const goal = this.current;
@@ -377,6 +384,8 @@ export class DungeonClickWalk {
             this.end({ reason: 'interrupted', cause: 'damaged', goal });
         } else if (snapshot.pickupTally > last.pickupTally) {
             this.end({ reason: 'interrupted', cause: 'picked-up', goal });
+        } else if (snapshot.onStairs && !last.onStairs) {
+            this.end({ reason: 'interrupted', cause: 'stairs', goal });
         }
     }
 

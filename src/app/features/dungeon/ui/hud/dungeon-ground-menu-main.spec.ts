@@ -14,6 +14,7 @@ import { UnstuckService } from '../../services/unstuck.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 import type { UnstuckReport } from '../../lib/turn-system/unstuck';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
@@ -160,6 +161,34 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
     it('still ends on Rest when a run can be parked', () => {
         const view = render({ canRest: true });
         view.key('Escape');
+        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
+        expect(labels(view)).not.toContain('story.tutorial.skip.label');
+    });
+
+    // Owner, 2026-12-03: on a tutorial floor Skip tutorial is the one way
+    // out. The floor's offer is the same `TutorialSkipState` the Skip row
+    // and the HUD toolbar read (R70), written here as its controls do.
+    it('on a tutorial floor drops Rest and keeps Skip tutorial, the way out', () => {
+        const view = render({ canRest: true });
+        const skip = TestBed.inject(TutorialSkipState);
+        skip.write.available(true);
+        view.key('Escape');
+        const rows = labels(view);
+        expect(rows).not.toContain('dungeon.hud.menu.rest');
+        expect(rows.at(-1)).toBe('story.tutorial.skip.label');
+        // Five fixed rows and the skip: Rest leaves no placeholder behind,
+        // so the cursor's order (and the list's set size) is just one shorter.
+        expect(view.rows()).toHaveLength(6);
+
+        // A skip that is working keeps Rest away too (no flicker back).
+        skip.write.available(false);
+        skip.write.working(true);
+        view.fixture.detectChanges();
+        expect(labels(view)).not.toContain('dungeon.hud.menu.rest');
+
+        // The tutorial gone (its registration disposed), Rest is back.
+        skip.write.working(false);
+        view.fixture.detectChanges();
         expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
     });
 

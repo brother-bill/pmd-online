@@ -186,6 +186,7 @@ import { mayFieldLocalAllies } from './coop-allies';
 import { resolveHostedStrike, type StrikeIntent } from './host-strike';
 import { deliverPrompt } from './deliver-prompt';
 import { leaveMissionPrompt } from './leave-mission-prompt';
+import { confirmStairs } from './stairs-prompt';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,
@@ -383,6 +384,7 @@ import type { KecleonSellOffer } from '../ui/dialog/kecleon-counter-dialog/kecle
 import {
     TRAP_TEXTURE_LOADS,
     trapBandForDl,
+    trapBlocksWayOut,
     trapObjectKey,
     trapPoolForBand,
 } from '../../../shared/config/trap-table';
@@ -840,6 +842,13 @@ export class DungeonScene extends BaseScene {
      * the whole 30s window anymore.
      */
     private waitingAtStairs = false;
+    /**
+     * One object per visit of this scene, replaced at `onInit` and at
+     * `onShutdown`. A floor advance holds the one it started under across
+     * its fade: a scene shut down (or restarted) while it waited is no
+     * longer that visit, and the advance stops (PMD-ONLINE 7878969271).
+     */
+    private sceneVisit = {};
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, PartyCarry>();
 
@@ -1109,7 +1118,7 @@ export class DungeonScene extends BaseScene {
             get lastReportedPos() { return scene.lastReportedPos; },
             set lastReportedPos(value) { scene.lastReportedPos = value; },
 
-            fadeToBlack: ms => scene.fadeToBlack(ms),
+            fadeToBlack: async ms => { await scene.fadeToBlack(ms); },
             beginFloorEntry: floor => scene.beginFloorEntry(floor),
             captureCarryOver: () => scene.captureCarryOver(),
             cleanupTurnSystem: (preserveMissionItemClaims, preserveBossBackdrop) =>
@@ -1427,6 +1436,7 @@ export class DungeonScene extends BaseScene {
     }
 
     override onInit() {
+        this.sceneVisit = {};
         this.rescueVisit = {};
         this.pendingRescueCompletions = new Map();
     }
@@ -3491,6 +3501,20 @@ export class DungeonScene extends BaseScene {
             }
         };
 
+        // The floor's own staircase (#5511): "Proceed to the next floor?",
+        // asked after anything on the stairs was picked up. Solo only for
+        // now: with a teammate on this floor it answers Proceed with no
+        // dialog, and the step proposes the stairs vote as it always has
+        // (ticket stairs-prompt-party asks there too).
+        this.turnEngine.onConfirmStairs = async () =>
+            confirmStairs({
+                partyOnFloor: () =>
+                    this.session.isActive() &&
+                    this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length > 0,
+                confirm: data => this.dialogService.confirm(data, STORY_DIALOG_BACKDROP),
+                t: (key, params) => this.promptText(key, params),
+            });
+
         // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
         // it never takes it. Declining costs nothing and leaves the (now
         // visible) staircase where it stands.
@@ -4737,6 +4761,11 @@ export class DungeonScene extends BaseScene {
         if (!vote) return;
         if (vote.timer) clearTimeout(vote.timer);
         this.stairsVote = null;
+        // A vote that outlived the scene (left the run, a disconnect back
+        // to town) has no floor to leave: the camera, the board and the
+        // party wiring went with the shutdown (PMD-ONLINE 7878969271,
+        // "reading 'fadeEffect'" of undefined in fadeToBlack).
+        if (!this.scene.isActive()) return;
         // Reset before the rebuild so the fresh floor's presence isn't
         // still flagged atStairs (the new adapter is a live combatant)
         this.waitingAtStairs = false;
@@ -6511,6 +6540,12 @@ export class DungeonScene extends BaseScene {
                 visibleEnemyIds: this.visibleEnemies().map(e => e.id),
                 leaderHp: this.dungeonTurnStore.playerEntity()?.stats.hp ?? 0,
                 pickupTally: pickupTally(this.dungeonTurnStore.inventory(), this.dungeonTurnStore.runMoney()),
+                // The sprite's tile, not the engine's: a landed step is heard
+                // here before the engine has committed it.
+                onStairs: (() => {
+                    const at = this.player?.currentGridPosition;
+                    return !!at && !!tile(at.x, at.y)?.hasStairs;
+                })(),
             }),
             faceToggled: () => this.dungeonTurnStore.faceInPlaceToggled(),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
@@ -7097,10 +7132,14 @@ export class DungeonScene extends BaseScene {
             seeded && !tutorial &&
             !this.run.stairsLeadToBoss(floorNumber) &&
             floorHasHiddenStairs(floorSeed);
+        // The salt above is already armed, so the generator can ask which
+        // trap tiles would warp the walker off the only way to the stairs
+        // and move those (player report 2026-12-03).
         const generated = DungeonGenerator.generateReachableFloor({
             storeAllSteps: false,
             seed: floorSeed,
             hiddenStairs,
+            trapBlocksWay: (x, y) => trapBlocksWayOut(this.dungeonState.trapTypeAt(x, y)),
             ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
                 seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
         });
@@ -7110,6 +7149,12 @@ export class DungeonScene extends BaseScene {
                     (generated.carved
                         ? `carved a corridor after ${generated.attempts} attempts`
                         : `regenerated (attempt ${generated.attempts})`),
+            );
+        }
+        if (generated.movedTraps.length > 0) {
+            this.logger.info(
+                `[Dungeon] floor ${floorNumber}: moved ${generated.movedTraps.length} ` +
+                    'trap(s) off the only way to the stairs',
             );
         }
         this.dungeonGenerationResult = generated.result;
@@ -10685,7 +10730,8 @@ export class DungeonScene extends BaseScene {
         return true;
     }
 
-    /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag.
+    /** Team collapse penalty (doc 03 §4): the money half. The item half is
+     *  `applyCollapseItemLoss`, called right after this in `returnToHub`.
      *  Returns the money lost so the results dialog can credit it. */
     private async applyCollapsePenalty(): Promise<number> {
         // The balance the cut is computed from and the debit are one
@@ -11942,13 +11988,18 @@ export class DungeonScene extends BaseScene {
 
     /** Advance to the next floor (same tileset, new layout) */
     private async advanceFloor(): Promise<void> {
+        // A scene already shut down has no camera to fade and no floor to
+        // leave; one shut down (or restarted) during the fade is another
+        // visit's from then on, so the advance stops there too.
+        const visit = this.sceneVisit;
         this.openingFloor = false;
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
-        await this.fadeToBlack(prefersReducedMotion()
+        const faded = await this.fadeToBlack(prefersReducedMotion()
             ? BALANCE.floorEntryReducedFadeMs
             : BALANCE.floorEntryFadeOutMs);
+        if (!faded || this.sceneVisit !== visit) return;
 
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
@@ -12117,20 +12168,28 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Awaitable fade-out; the black overlay persists until the next fadeIn. */
-    private fadeToBlack(ms: number): Promise<void> {
+    /**
+     * Awaitable fade-out; the black overlay persists until the next fadeIn.
+     * False when there was no camera to fade: the scene is shut down
+     * (PMD-ONLINE 7878969271), and a caller has no floor to leave.
+     */
+    private fadeToBlack(ms: number): Promise<boolean> {
         return new Promise(resolve => {
             const cam = this.cameras.main;
+            if (!cam) {
+                resolve(false);
+                return;
+            }
             // fadeOut() does NOT force-restart: if the previous floor's
             // fadeIn is still running (back-to-back stair hits), the call
             // is swallowed and the completion event never fires — reset
             // first, and back the event with a timer so a missed event can
             // never wedge the floor advance.
             cam.fadeEffect.reset();
-            const fallback = setTimeout(() => resolve(), ms + 250);
+            const fallback = setTimeout(() => resolve(true), ms + 250);
             cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
                 clearTimeout(fallback);
-                resolve();
+                resolve(true);
             });
             cam.fadeOut(ms, 0, 0, 0);
         });
@@ -12866,6 +12925,11 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.sceneVisit = {};
+        // The party session outlives this scene; a teammate's stair vote
+        // must not land on it (it would open a vote, and a timer, here)
+        this.session.onStairsVote = undefined;
+        this.session.onStairsReady = undefined;
         this.dungeonActionService.setInputGate(null);
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;

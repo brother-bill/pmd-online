@@ -15,6 +15,7 @@ import {
     TRAP_TEXTURE_LOADS,
     TrapType,
     trapBandForDl,
+    trapBlocksWayOut,
     trapDisplayName,
     trapObjectKey,
     trapPoolForBand,
@@ -286,6 +287,23 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(handler.applyTrapEffect(TrapType.Gust, victim, context).warp).toBe(true);
         expect(handler.applyTrapEffect(TrapType.Pitfall, victim, context).pitfall).toBe(true);
         expect(handler.applyTrapEffect(TrapType.Trigger, victim, context).alarm).toBe(true);
+    });
+
+    it('the table marks as way-blocking exactly the traps whose effect displaces the stepper', () => {
+        // `displaces` is what the floor generator reads to keep the way to the
+        // stairs clear (floor-reachability.ts, player report 2026-12-03), so
+        // it has to agree with what springing the trap actually does. Random
+        // is the one row decided by hand: it can fire a Warp or a Gust.
+        const { handler, context } = harness();
+        for (const def of TRAP_DEFS) {
+            if (def.type === TrapType.Random) continue;
+            const result = handler.applyTrapEffect(def.type, entity(), context);
+            expect(trapBlocksWayOut(def.type), def.type).toBe(!!result.warp);
+        }
+        expect(trapBlocksWayOut(TrapType.Random)).toBe(true);
+        expect(trapBlocksWayOut(TrapType.Warp)).toBe(true);
+        // An id no row claims is treated as the dangerous kind.
+        expect(trapBlocksWayOut('No Such Trap')).toBe(true);
     });
 
     it('Grudge touches the stepper not at all — it names a SIDE for the engine', () => {
