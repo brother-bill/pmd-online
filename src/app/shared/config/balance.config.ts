@@ -3827,6 +3827,20 @@ export const BALANCE = {
      */
     allyLeashRange: 6,
     /**
+     * A partner at or under this share of its max HP stops trading blows
+     * (enemy-ai `lowHpAction`, #5608): a heal that reaches it outranks an
+     * attack, and with none it steps back beside the leader, out of every
+     * foe's reach. The same share of the LEADER's HP makes a team heal that
+     * reaches the leader outrank an attack. Above Escapist's quarter, so a
+     * holder heals or steps back first and only breaks off lower down.
+     */
+    allyLowHpFraction: 1 / 3,
+    /**
+     * "Go after foes" is the order to fight: a partner under it keeps
+     * swinging down to this share, and only then heals or steps back.
+     */
+    allyLowHpFightFraction: 0.15,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic

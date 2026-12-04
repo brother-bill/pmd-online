@@ -74,6 +74,9 @@ export function allyTacticHintKey(tactic: AllyTactic): string {
  * - `roam`     — may leave its tile for non-combat reasons (following the
  *                leader, chasing a memory). False = "Wait there".
  * - `regroup`  — rejoining the leader outranks fighting.
+ * - `fightsLow` — keeps fighting at low HP down to
+ *                `BALANCE.allyLowHpFightFraction` rather than
+ *                `allyLowHpFraction` before it heals or steps back.
  */
 export interface AllyTacticRules {
     engage: boolean;
@@ -83,6 +86,7 @@ export interface AllyTacticRules {
     keepBack: boolean;
     roam: boolean;
     regroup: boolean;
+    fightsLow: boolean;
 }
 
 const RULES: Record<AllyTactic, AllyTacticRules> = {
@@ -94,6 +98,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
         keepBack: false,
         roam: true,
         regroup: false,
+        fightsLow: false,
     },
     'go-after-foes': {
         engage: true,
@@ -103,6 +108,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
         keepBack: false,
         roam: true,
         regroup: false,
+        fightsLow: true,
     },
     'avoid-front': {
         engage: true,
@@ -112,6 +118,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
         keepBack: true,
         roam: true,
         regroup: false,
+        fightsLow: false,
     },
     'get-away': {
         engage: true, // only when cornered — `flee` is tried first
@@ -121,6 +128,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
         keepBack: false,
         roam: true,
         regroup: false,
+        fightsLow: false,
     },
     'wait-there': {
         engage: true,
@@ -130,6 +138,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
         keepBack: false,
         roam: false,
         regroup: false,
+        fightsLow: false,
     },
     'avoid-trouble': {
         engage: false,
@@ -139,6 +148,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
         keepBack: false,
         roam: true,
         regroup: false,
+        fightsLow: false,
     },
     'group-safety': {
         engage: true,
@@ -148,6 +158,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
         keepBack: false,
         roam: true,
         regroup: true,
+        fightsLow: false,
     },
 };
 
