@@ -108,7 +108,8 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         const [ghost] = plotFrame(input({
             peers: [peer({ shiny: 1, mega: 'Mega', dir: 'sideways', mv: 0 })],
         })).ghosts;
-        // Town never shows a mega (`MegaRule`), only the coat.
+        // Town never shows the forme last fought in (`MegaRule`), only the coat
+        // and the forme a held stone shows (`tm`).
         expect(ghost.variant).toEqual({ shiny: true });
         expect(ghost.dir).toBe('down');
         expect(ghost.moving).toBe(false);

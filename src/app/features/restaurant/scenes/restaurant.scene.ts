@@ -651,12 +651,13 @@ export class RestaurantScene extends DistrictScene {
 
     protected override onLeaderResolved(leaderDexId: string, leader?: PmdRosterEntry): void {
         this.leaderDexId = leaderDexId;
-        this.leaderVariant = spriteVariantFor(leader);
+        this.leaderVariant = spriteVariantFor(leader, 'held-stone');
     }
 
     /**
      * A chef's coat: ours off the roster, a teammate's off their presence —
-     * town rules both ways, so shiny and never mega (`MegaRule`).
+     * town rules both ways: the shiny, and the forme a held stone shows
+     * (`MegaRule`), never the forme last fought in.
      */
     private chefVariant(peer: string): SpriteVariant {
         if (peer === this.session.selfId) return this.leaderVariant;
