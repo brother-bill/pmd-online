@@ -301,6 +301,39 @@ async function fingerTap(page: Page, x: number, y: number): Promise<void> {
 }
 
 /**
+ * Make touch the page's input, as a finger landing does, without pressing
+ * anything: a real touch at `at` that is canceled rather than lifted, so no
+ * click follows. Then wait for what that switch lays out: the touch deck
+ * back (`.touch-deck-hidden` gone, its L pill drawn) and the main menu still
+ * on two reads a frame apart, so a tap aimed after this meets the layout it
+ * lands on.
+ */
+async function touchAsInput(page: Page, at: { x: number; y: number }): Promise<void> {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(at.x), y: Math.round(at.y) }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    } finally {
+        await cdp.detach();
+    }
+    await page.waitForFunction(
+        () =>
+            new Promise<boolean>(resolve => {
+                const pill = document.querySelector('app-touch-controls .shoulder-l')?.getBoundingClientRect();
+                const menu = () => {
+                    const r = document.querySelector('.menu-overlay-menu')?.getBoundingClientRect();
+                    return r ? `${r.left},${r.top},${r.width},${r.height}` : null;
+                };
+                const before = menu();
+                if (document.querySelector('.touch-deck-hidden') || !pill?.width || before === null) return resolve(false);
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve(menu() === before)));
+            }),
+        undefined,
+        { timeout: 5_000 },
+    );
+}
+
+/**
  * Bring the marked control into view by touch and tap it. The tap's click is
  * caught at the window in the capture phase and stopped, so the control does
  * not act. A fault, or null.
@@ -390,8 +423,21 @@ async function open(page: Page, frame: Locator, dialog: string): Promise<void> {
         // is under the touch deck's L pill (the menu's own fault, not a
         // dialog's; listed in the audit of 2026-12-01), so there it is
         // opened by its key, since the dialog is the subject here.
+        //
+        // That is judged on the layout a tap meets, which is the deck's: the
+        // last shape's Tabs left the keyboard as the input, which hides the
+        // deck (Auto), and a finger brings it back. Judged with it hidden,
+        // the row at 844x300 looked clear, and the tap's own touch put L back
+        // over it; a loaded runner laid L out before the click was aimed, so
+        // L took the tap and Settings never opened (nightly 47277237492,
+        // "settings / element(s) not found"). Upright the deck's shoulder row
+        // moves the menu's sheet down under the finger the same way.
         const row = page.getByRole('option', { name: /^settings$/i });
-        const box = await row.boundingBox();
+        let box = await row.boundingBox();
+        if (box && (await page.locator('.touch-deck-hidden').count()) > 0) {
+            await touchAsInput(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+            box = await row.boundingBox();
+        }
         const tappable =
             !!box &&
             (await row.evaluate(
@@ -402,7 +448,7 @@ async function open(page: Page, frame: Locator, dialog: string): Promise<void> {
                 { x: box.x + box.width / 2, y: box.y + box.height / 2 },
             ));
         if (tappable) {
-            await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+            await fingerTap(page, box!.x + box!.width / 2, box!.y + box!.height / 2);
         } else {
             await row.focus();
             await page.keyboard.press('Enter');
