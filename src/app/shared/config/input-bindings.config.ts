@@ -191,6 +191,12 @@ export const INPUT_ACTIONS = {
      * 2026-12-02), walking the last step to them if one is left.
      */
     DUNGEON_TALK: 'dhud.talk',
+    /**
+     * Put focus straight on the minimap's walk-to cursor (owner 2026-12-04),
+     * as HUD focus mode would on reaching the map; again hands it back. The
+     * arrows or the d-pad move the cursor, Enter, Space or Ⓐ walks there.
+     */
+    DUNGEON_MAP_WALK: 'dhud.map-walk',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -398,6 +404,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // starts them talking, and Ⓐ facing one talks instead of swinging at the
     // air (`DungeonPlayer.talkInstead`). A pad can still bind one here.
     [INPUT_ACTIONS.DUNGEON_TALK]: { keys: ['e'], buttons: [] },
+    // Shift+M, beside M's map size (the modified key wins, `actionFor`). L3,
+    // which nothing reads on a floor (R3 is HUD focus mode, its twin): the
+    // pad's one press to the map's cursor, where the d-pad moves it.
+    [INPUT_ACTIONS.DUNGEON_MAP_WALK]: { keys: ['shift+m'], buttons: [LibGamepadButton.L3] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -526,6 +536,7 @@ export const DUNGEON_VIEW_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS,
     INPUT_ACTIONS.DUNGEON_HUD_FOCUS,
     INPUT_ACTIONS.DUNGEON_TALK,
+    INPUT_ACTIONS.DUNGEON_MAP_WALK,
 ];
 
 /** Every dungeon HUD action, in the order its keyboard matcher resolves them. */

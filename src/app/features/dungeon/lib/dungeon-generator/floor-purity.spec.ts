@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 8;
+const PINNED_GENERATOR_VERSION = 9;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -68,6 +68,11 @@ const PINNED: Record<string, number> = {
     // level (BALANCE.floorHazardsByDL). Tiny Woods (DL 3, no traps, no
     // houses) and Surrounded Sea (DL 12, trap density 3, 15% houses) moved;
     // Sky Tower (DL 21) keeps the old 5 and 20, and its hash did not.
+    // v9 (owner 2026-12-04): a seeded 15% of floors lays one extra Wonder
+    // Tile (`layBonusWonderTile`). None of the three pinned floors rolls one,
+    // so no hash moved; the version did, for the floors that do. The
+    // fingerprint does lay it: floor-dressing.spec.ts finds a seed that rolls
+    // one and holds the fingerprint's traps to it.
     'tiny-woods@3#123456789': 169227387,
     'surrounded-sea@1#-42': 924629397,
     'sky-tower@5#1592594996': 2387860825,

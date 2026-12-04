@@ -11,9 +11,10 @@
  *     `floorGenerationProps(dl)` and the floor's hidden-staircase roll;
  *  3. `DungeonStateManager.processGenerationResult`, which rolls every item
  *     tile (a Poké pile or one `FLOOR_LOOT_POOL` draw);
- *  4. `layShopWares` (the Kecleon stall, when the floor has one), given the
+ *  4. `layBonusWonderTile` (`BALANCE.wonderTileFloorChance`);
+ *  5. `layShopWares` (the Kecleon stall, when the floor has one), given the
  *     run's dungeon so a stall dungeon's stall can be an evolution stall;
- *  5. `floorHasSealedStairs`, then `sealedStairsSite` and `sealStairsAt`.
+ *  6. `floorHasSealedStairs`, then `sealedStairsSite` and `sealStairsAt`.
  *
  * A sealed chamber (`DungeonScene.buildDetourFloor` with `'chamber'`):
  * `buildSecretRoom(seed, sealedChamberShape())`, the gameplay stream seeded
@@ -38,7 +39,7 @@ import {
     floorHasHiddenStairs,
 } from '../../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
 import { DungeonStateManager } from '../../app/features/dungeon/lib/dungeon-state';
-import { layShopWares, sealedStairsSite } from '../../app/features/dungeon/lib/floor-dressing';
+import { layBonusWonderTile, layShopWares, sealedStairsSite } from '../../app/features/dungeon/lib/floor-dressing';
 import { buildSecretRoom } from '../../app/features/dungeon/lib/secret-room/secret-room-builder';
 
 /** One item on the ground (a Poké pile included), as `getItemLocations` reports it. */
@@ -104,6 +105,7 @@ export function simulateFloor(
             : undefined,
     );
     const rolled = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
+    layBonusWonderTile(tiles, state, floorSeed, { x: info.player_spawn_x, y: info.player_spawn_y });
     const laid = layShopWares(state, floorSeed, dl, dungeonId);
     const wares = [...laid];
     const sealRolled = floorHasSealedStairs(floorSeed);

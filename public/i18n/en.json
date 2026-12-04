@@ -7644,6 +7644,12 @@
                         "keyboard": "E or Space, or click the prompt",
                         "gamepad": "Ⓧ in town · Ⓐ in a dungeon",
                         "touch": "Tap the prompt"
+                    },
+                    "mapWalk": {
+                        "label": "Walk on the map",
+                        "keyboard": "Click a spot, or Shift+M → arrows → Enter",
+                        "gamepad": "L3 → d-pad → Ⓐ",
+                        "touch": "Tap a spot on the map"
                     }
                 },
                 "change": "Change controls…",
@@ -9664,6 +9670,7 @@
                     "wild": "Wild Pokémon when you arrive",
                     "reinforcements": "More wild Pokémon",
                     "traps": "Traps and Wonder Tiles",
+                    "wonderTile": "Extra Wonder Tile",
                     "monsterHouse": "Monster House",
                     "shop": "Kecleon Shop",
                     "items": "Items and Poké on the ground",
@@ -10864,7 +10871,8 @@
                 "campCameraTurnLeft": "3D camera: turn left",
                 "campCameraTurnRight": "3D camera: turn right",
                 "campHudFocus": "3D camp: go to the on-screen buttons",
-                "dungeonTalk": "Talk to who the prompt names"
+                "dungeonTalk": "Talk to who the prompt names",
+                "dungeonMapWalk": "Walk to a spot on the map"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -10936,8 +10944,9 @@
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
                 "home3dCampTurn": "When the yard is drawn on the 3D camp, the camera turns there as it does on the camp: with the camp camera's turns, set below, or the camera buttons at the top left.",
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
-                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, or you press any key or button.",
-                "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands."
+                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button.",
+                "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
+                "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar."
             }
         },
         "partner_select": {
@@ -18303,6 +18312,29 @@
                 "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
                 "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
                 "confirm": "Use it"
+            },
+            "map": {
+                "label": "Floor map: walk to a spot",
+                "hint": "Click or tap a spot to walk there. Or move the cursor with the arrow keys or the d-pad, and press Enter, Space or Ⓐ to walk there. Esc or Ⓑ goes back.",
+                "cursor": "{{where}}: {{what}}",
+                "joiner": ", ",
+                "east": "{{n}} east",
+                "west": "{{n}} west",
+                "north": "{{n}} north",
+                "south": "{{n}} south",
+                "thing": {
+                    "leader": "You are here",
+                    "foe": "an enemy",
+                    "ally": "a teammate",
+                    "downed": "a teammate who is down",
+                    "stairs": "the stairs",
+                    "hiddenStairs": "the hidden stairs",
+                    "item": "an item",
+                    "trap": "a trap",
+                    "wall": "a wall",
+                    "floor": "open ground",
+                    "unexplored": "unexplored"
+                }
             }
         },
         "swap": {
