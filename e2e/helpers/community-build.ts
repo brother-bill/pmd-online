@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { Browser, BrowserContext } from '@playwright/test';
 import { test as base } from '@playwright/test';
 import { runScriptCommand } from '../../scripts/lib/package-manager.mjs';
-import { AssetDiskCache, CDN_ORIGIN } from './asset-mirror-core';
+import { AssetDiskCache, LOCAL_ASSET_PATH, cdnUrlFor } from './asset-mirror-core';
 import { AssetFetchQueue, CommunityAssetSource, communityAssetCacheDir } from './node-asset-fetch';
 import type { AssetFetchFailure } from './node-asset-fetch';
 
@@ -51,8 +51,8 @@ export const COMMUNITY_PORT = 4202;
 /** The origin the community build is served from, and the only one the page may reach. */
 export const COMMUNITY_ORIGIN = `http://localhost:${COMMUNITY_PORT}`;
 
-/** The build's asset base (`environment.community.ts`'s `assetBaseUrl`). */
-export const LOCAL_ASSET_PATH = '/assets-local';
+/** The build's asset base (`environment.community.ts`'s `assetBaseUrl`), the e2e build's too. */
+export { LOCAL_ASSET_PATH, cdnUrlFor };
 
 /**
  * A cold `ng build` of the community configuration took ~40-60s on the development
@@ -159,12 +159,6 @@ function startServer(): Promise<ChildProcess> {
         child.on('error', error => fail(`could not be started (${error.message})`));
         child.on('exit', code => fail(`exited (code ${code})`));
     });
-}
-
-/** `/assets-local/<path>` on the community origin, as the CDN URL the mirror keys its copy on. */
-export function cdnUrlFor(localUrl: string): string {
-    const url = new URL(localUrl);
-    return `${CDN_ORIGIN}${url.pathname.slice(LOCAL_ASSET_PATH.length)}${url.search}`;
 }
 
 /** Everything the page tried that would have left the machine, and the assets this process could not get for it. */
