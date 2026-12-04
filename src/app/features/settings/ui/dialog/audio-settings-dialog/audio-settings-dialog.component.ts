@@ -1209,6 +1209,14 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         gamepad: 'story.settings.controls.ref.talk.gamepad',
         touch: 'story.settings.controls.ref.talk.touch',
     },
+    // Walk on the map (owner 2026-12-04): a click or a tap on the minimap,
+    // or its cursor by Shift+M or L3, the arrows or the d-pad, and Enter or Ⓐ.
+    {
+        label: 'story.settings.controls.ref.mapWalk.label',
+        keyboard: 'story.settings.controls.ref.mapWalk.keyboard',
+        gamepad: 'story.settings.controls.ref.mapWalk.gamepad',
+        touch: 'story.settings.controls.ref.mapWalk.touch',
+    },
     {
         label: 'story.settings.controls.ref.quickMoves.label',
         keyboard: 'story.settings.controls.ref.quickMoves.keyboard',

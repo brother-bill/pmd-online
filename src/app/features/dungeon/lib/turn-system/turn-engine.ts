@@ -178,6 +178,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { who } from './log-ref';
+import { BELLY_WARNING_THRESHOLD_HIGH, BELLY_WARNING_THRESHOLD_LOW } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
 /**
@@ -201,8 +202,6 @@ export interface DebugDefeatOptions {
 const DEBUG_DEFEAT_MAX_ROUNDS = 16;
 
 const STRUGGLE_POWER = 1;
-const BELLY_WARNING_THRESHOLD_HIGH = 20;
-const BELLY_WARNING_THRESHOLD_LOW = 10;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
 const STATUS_SKIP_DELAY_MS = 350;
 

@@ -125,6 +125,15 @@ export interface MinimapTrap {
 }
 
 /**
+ * A tile picked on the minimap for the leader to walk to (`requestMapWalk`).
+ * Every ask is a new object, so two in a row for one tile are two.
+ */
+export interface MapWalkRequest {
+    readonly x: number;
+    readonly y: number;
+}
+
+/**
  * A teammate who is DOWN on this floor, awaiting a Reviver Seed (doc 10 §5).
  *
  * The store carries it because three unrelated surfaces have to agree about
@@ -214,6 +223,13 @@ export interface DungeonTurnState {
      * the phone bar's "More" card). A counter, so two asks in a row are two.
      */
     moveWheelRequests: number;
+    /**
+     * A tile picked on the minimap for the leader to walk to (owner
+     * 2026-12-04: a click or tap on the map, or its cursor and Enter or Ⓐ),
+     * until the scene takes it (`takeMapWalkRequest`). Null when nothing is
+     * asked.
+     */
+    mapWalkRequest: MapWalkRequest | null;
     /**
      * The share of the view's height the HUD's bottom bar covers (doc 69
      * §12 risk 1): 0 when folded. The overlay measures it; the dungeon
@@ -345,6 +361,7 @@ const initialState: DungeonTurnState = {
     faceInPlaceToggled: false,
     levelUpDismissible: false,
     moveWheelRequests: 0,
+    mapWalkRequest: null as MapWalkRequest | null,
     hudBarCover: 0,
     allyTactics: {} as Record<string, AllyTactic>,
     allyMovesOff: {} as Record<string, readonly string[]>,
@@ -586,6 +603,16 @@ export const DungeonTurnStore = signalStore(
         },
         setHudBarCover(cover: number) {
             patchState(store, { hudBarCover: cover });
+        },
+        /** Ask for a walk to a tile picked on the minimap; the scene takes it. */
+        requestMapWalk(tile: { x: number; y: number }) {
+            patchState(store, { mapWalkRequest: { x: tile.x, y: tile.y } });
+        },
+        /** The scene takes the minimap's ask: the tile, or null when none is waiting. */
+        takeMapWalkRequest(): MapWalkRequest | null {
+            const request = store.mapWalkRequest();
+            if (request) patchState(store, { mapWalkRequest: null });
+            return request;
         },
         /** Ask the move wheel to open, latched (the phone bar's "More" card). */
         requestMoveWheel() {
@@ -1018,6 +1045,8 @@ export const DungeonTurnStore = signalStore(
                 minimapStairs: [] as MinimapStair[],
                 minimapItems: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
+                // A tile picked on the old floor's map means nothing here.
+                mapWalkRequest: null,
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
@@ -1194,6 +1223,7 @@ export const DungeonTurnStore = signalStore(
                 cutsceneActive: false,
                 hudFocusActive: false,
                 faceInPlaceToggled: false,
+                mapWalkRequest: null,
                 phase: 'idle' as TurnPhase,
                 defeatMessages: store.endReason() === 'defeat'
                     ? store.messages().slice(-BALANCE.defeatLogLines).map(message => ({ ...message }))
