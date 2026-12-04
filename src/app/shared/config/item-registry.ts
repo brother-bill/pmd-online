@@ -349,9 +349,20 @@ const GUMMI_COLOR: Record<(typeof GUMMI_TYPE_LIST)[number], string> = {
  * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
  * and Nectar) restores when it is eaten in a dungeon, on top of its IQ. Read
  * by `item-use-handler.ts` and by the Info text below, so the two cannot
- * drift. Not a `BALANCE` row yet; moving it there is a ticket of its own.
+ * drift. The number is `BALANCE.gummiDungeonBelly`.
  */
-export const GUMMI_DUNGEON_BELLY = 20;
+export const GUMMI_DUNGEON_BELLY = BALANCE.gummiDungeonBelly;
+
+/**
+ * Does eating this item from the bag also fill the belly a little
+ * (`BALANCE.eatenItemBelly`, Explorers of Sky's +5)? Every berry, seed and
+ * drink does, except one whose effect already IS belly (Dream Juice keeps its
+ * own amount) and the Reviver Seeds, which the bag never eats.
+ */
+export function fillsBellyWhenEaten(def: ItemDef): boolean {
+    if (def.category !== 'berry' && def.category !== 'seed' && def.category !== 'drink') return false;
+    return def.effect.kind !== 'heal-belly' && def.effect.kind !== 'revive';
+}
 
 const GUMMI_DEFS: ItemDef[] = [
     ...GUMMI_TYPE_LIST.map(t =>
@@ -1465,6 +1476,7 @@ export function describeItem(itemId: string): string {
     if (def.category === 'material') return 'A crafting material. It is spent at a crafting station, not used from the bag.';
     if (def.category === 'tool') return GARDEN_TOOL_TEXT[def.id] ?? 'A crafting tool. It is kept, never used up.';
     const parts: string[] = [describeItemEffect(def.effect)];
+    if (fillsBellyWhenEaten(def)) parts.push(`Used in a dungeon, it also restores ${BALANCE.eatenItemBelly} belly.`);
 
     const t = def.throwable;
     if (t) {
