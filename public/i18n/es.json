@@ -15862,6 +15862,39 @@
             "skyreach-bell": {
                 "name": "Los Escalones de Skyreach, de noche"
             }
+        },
+        "town_use": {
+            "use": "Usar…",
+            "use-aria": "Usar {{item}} en un Pokémon",
+            "menu_hint": "Toca, pulsa Intro o Ⓐ para usarlo en un Pokémon.",
+            "in-party": "(equipo)",
+            "no-roster": "Aún no tienes Pokémon en tu equipo.",
+            "left": {
+                "bag": "Utilizables en tu bolsa: {{count}}",
+                "storage": "En el almacén: {{count}}"
+            },
+            "hint": {
+                "gummi": "¿Quién se la come? Una Gumi también sube el CI aquí. Solo llena la barriga durante una aventura.",
+                "tm": "¿Quién aprende {{move}}? Un Pokémon que ya sabe cuatro movimientos olvida uno."
+            },
+            "fact": {
+                "iq": "CI {{iq}}, +{{gain}}"
+            },
+            "done": {
+                "iq": "{{name}} se comió {{item}}. CI +{{gain}} (ahora {{iq}}).",
+                "learned": "¡{{name}} aprendió {{move}}!",
+                "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!"
+            },
+            "none-left": "Era el último: {{item}}.",
+            "refused": {
+                "knows": "Ya sabe {{move}}.",
+                "cannot": "No puede aprender {{move}}.",
+                "kept": "Se quedó con sus movimientos. No se usó {{item}}.",
+                "stale": "Sus movimientos cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo.",
+                "no-member": "Ese Pokémon ya no está en tu equipo.",
+                "missing": "Ya no queda {{item}} ahí.",
+                "unusable": "{{item}} no se puede usar aquí."
+            }
         }
     },
     "species": {

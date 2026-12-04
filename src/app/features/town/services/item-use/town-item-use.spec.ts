@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { getItemDef, tmItemId, type ItemDef } from '../../../../shared/config/item-registry';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { logLine } from '../../../../shared/lib/log-line/log-line';
+import { isTownUsable, ppAfterTm, townUseKind, townUseOrder, townUseRows } from './town-item-use';
+
+const entry = (id: string, species: string, partySlot: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
+    id,
+    species,
+    dexNo: 1,
+    level: 10,
+    xp: 0,
+    moves: ['Tackle'],
+    partySlot,
+    isBossRecruit: false,
+    recruitedAt: '2026-12-04T00:00:00.000Z',
+    ...extra,
+});
+
+const def = (id: string): ItemDef => {
+    const found = getItemDef(id);
+    if (!found) throw new Error(`no item ${id}`);
+    return found;
+};
+
+describe('town item use — which items', () => {
+    it('a Gummi and a TM are usable in town, by their effect', () => {
+        expect(townUseKind(def('grass_gummi'))).toBe('gummi');
+        expect(townUseKind(def('wonder_gummi'))).toBe('gummi');
+        expect(townUseKind(def(tmItemId('Energy Ball')))).toBe('tm');
+        expect(isTownUsable('nectar')).toBe(true);
+        expect(isTownUsable(tmItemId('Protect'))).toBe(true);
+    });
+
+    it('everything a run is about stays a dungeon item', () => {
+        // HP, belly, PP, a seed, an orb, a vitamin: nothing in town to act on
+        // or outside this request.
+        for (const id of ['oran_berry', 'apple_red', 'elixir', 'sleep_seed', 'escape_orb', 'protein']) {
+            expect(isTownUsable(id), id).toBe(false);
+        }
+        expect(isTownUsable('no_such_item')).toBe(false);
+        expect(townUseKind(undefined)).toBeNull();
+    });
+});
+
+describe('town item use — the picker', () => {
+    const roster = [
+        entry('z', 'Zubat', -1, { level: 4 }),
+        entry('p', 'Bulbasaur', 1, { iq: 30 }),
+        entry('a2', 'Abra', -1, { level: 3 }),
+        entry('l', 'Charmander', 0),
+        entry('a1', 'Abra', -1, { level: 12 }),
+    ];
+
+    it('lists the party by slot first, then everyone else by name and level', () => {
+        expect(townUseOrder(roster).map(r => r.id)).toEqual(['l', 'p', 'a1', 'a2', 'z']);
+    });
+
+    it('a Gummi row says the IQ now and what this Gummi adds, and is never refused', () => {
+        const gains: Record<string, number> = { l: 2, p: 5, a1: 3, a2: 3, z: 1 };
+        const rows = townUseRows(def('grass_gummi'), roster, member => gains[member.id]);
+        const partner = rows.find(row => row.id === 'p');
+        expect(partner).toMatchObject({ inParty: true, isLeader: false, refused: false });
+        expect(partner?.fact).toEqual(logLine('story.town_use.fact.iq', { iq: 30, gain: 5 }));
+        expect(rows[0]).toMatchObject({ id: 'l', isLeader: true, inParty: true });
+        expect(rows.every(row => !row.refused)).toBe(true);
+    });
+
+    it("a TM row is the bag picker's own fact: knows, checking, can, can't", () => {
+        const tm = def(tmItemId('Energy Ball'));
+        const team = [
+            entry('l', 'Charmander', 0),
+            entry('p', 'Bulbasaur', 1, { moves: ['Energy Ball'] }),
+            entry('b', 'Bellsprout', -1),
+            entry('g', 'Geodude', -1),
+        ];
+        const rows = townUseRows(tm, team, () => 0, { l: false, b: true });
+        const byId = Object.fromEntries(rows.map(row => [row.id, row]));
+        expect(byId['l']).toMatchObject({ refused: true, fact: logLine('story.bag.target.tm-cannot', { move: 'Energy Ball' }) });
+        expect(byId['p']).toMatchObject({ refused: true, fact: logLine('story.bag.target.tm-knows', { move: 'Energy Ball' }) });
+        expect(byId['b']).toMatchObject({ refused: false, fact: logLine('story.bag.target.tm-can', { move: 'Energy Ball' }) });
+        // Not answered yet: shown as checking and left pickable; the use re-checks.
+        expect(byId['g']).toMatchObject({ refused: false, fact: logLine('story.bag.target.tm-checking', { move: 'Energy Ball' }) });
+    });
+});
+
+describe('town item use — PP after a TM', () => {
+    it('a replaced slot starts at the new move’s PP; an append reads as full', () => {
+        expect(ppAfterTm([3, 0, 7, 1], 1, 10)).toEqual([3, 10, 7, 1]);
+        expect(ppAfterTm([3, 0, 7], -1, 10)).toEqual([3, 0, 7]);
+        expect(ppAfterTm(undefined, 2, 10)).toBeUndefined();
+    });
+});

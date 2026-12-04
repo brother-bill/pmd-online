@@ -11,9 +11,10 @@ import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { itemNeedsPartyTarget } from '../../../../shared/lib/items/item-target';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 // `pmdGenerations` is gone from here on purpose: the learnset read the TM
-// path used to do inline is `canLearnMove` now, so the bag menu's "can't
-// learn it" row and this file's refusal ask one function (doc 03 §5).
-import { applyLevelUpsWithSummary, bankedLevel, canLearnMove, isLevelCapped, xpForLevel } from '../progression';
+// path used to do inline is `canLearnMove` now (inside `teachMoveFromTm`,
+// which the town's item use asks too), so the bag menu's "can't learn it"
+// row and this file's refusal ask one function (doc 03 §5).
+import { applyLevelUpsWithSummary, bankedLevel, isLevelCapped, teachMoveFromTm, xpForLevel } from '../progression';
 import type { DownedTeammate, DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
@@ -1604,31 +1605,41 @@ export class ItemUseHandler {
         target: DungeonEntity,
         context: TurnEngineContext,
     ): Promise<boolean> {
-        if (target.moves.includes(move)) {
-            context.addMessage('dungeon.log.item.already-knows', {
-                name: who(target),
-                move,
-            });
-            return false;
-        }
-        // The SAME predicate the bag's target picker greys a row with, so
-        // "can't learn it" in the menu and the refusal here are one answer.
-        const compatible = await canLearnMove(target.speciesName, move);
-        if (!compatible) {
-            context.addMessage('dungeon.log.item.cannot-learn', {
-                name: who(target),
-                move,
-            });
-            return false;
-        }
-        if (target.moves.length >= 4) {
-            // Keep-4 flow (doc 03 §5)
-            const forget = (await context.promptMoveReplace?.(target, move)) ?? null;
-            if (!forget || !target.moves.includes(forget)) {
+        // The SAME rule the town's item use asks (`teachMoveFromTm`): known,
+        // then the learnset the bag's target picker greys a row with, then
+        // the keep-4 prompt (doc 03 §5).
+        const outcome = await teachMoveFromTm(
+            { speciesName: target.speciesName, moves: target.moves },
+            move,
+            async () => context.promptMoveReplace?.(target, move),
+        );
+        switch (outcome.kind) {
+            case 'knows':
+                context.addMessage('dungeon.log.item.already-knows', {
+                    name: who(target),
+                    move,
+                });
+                return false;
+            case 'cannot':
+                context.addMessage('dungeon.log.item.cannot-learn', {
+                    name: who(target),
+                    move,
+                });
+                return false;
+            case 'kept':
                 context.addMessage('dungeon.log.move.kept', { name: who(target) });
                 return false; // TM not consumed
+        }
+        const forget = outcome.forgot;
+        if (forget) {
+            // Read off the live moveset, not the one asked about: the prompt
+            // waited on the player, and a slot that left meanwhile is "kept".
+            const slot = target.moves.indexOf(forget);
+            if (slot === -1) {
+                context.addMessage('dungeon.log.move.kept', { name: who(target) });
+                return false;
             }
-            target.moves[target.moves.indexOf(forget)] = move;
+            target.moves[slot] = move;
             this.ppTracker?.replaceMove(target.id, forget, move);
             context.addMessage('dungeon.log.item.tm-replaced', {
                 name: who(target),
