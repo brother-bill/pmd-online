@@ -187,13 +187,21 @@ describe('ally low HP — rule 2: no heal, step back beside the leader', () => {
         expect(chebyshev(to, b.foes[0]!.position)).toBeGreaterThan(1);
     });
 
+    // Under "Go after foes", the one order that closes on a foe only in
+    // sight: "Let's go together" leaves a foe beside neither it nor the
+    // leader alone at any HP (its engagement set, ally-tactics.spec.ts).
     it('with the foe only in sight, it stays by the leader rather than walk into it', () => {
-        const b = board({ allyMoves: ['Tackle'], allyHp: LOW, foes: [{ at: { x: 6, y: 2 } }] });
+        const b = board({
+            allyMoves: ['Tackle'],
+            allyHp: BALANCE.allyLowHpFightFraction * 0.5,
+            tactic: 'go-after-foes',
+            foes: [{ at: { x: 6, y: 2 } }],
+        });
         expect(b.decide()).toEqual({ type: 'wait' });
     });
 
     it('the same partner above the fraction closes on that foe', () => {
-        const b = board({ allyMoves: ['Tackle'], allyHp: HIGH, foes: [{ at: { x: 6, y: 2 } }] });
+        const b = board({ allyMoves: ['Tackle'], allyHp: HIGH, tactic: 'go-after-foes', foes: [{ at: { x: 6, y: 2 } }] });
         expect(b.decide()).toMatchObject({ type: 'move', targetPosition: { x: 4 } });
     });
 

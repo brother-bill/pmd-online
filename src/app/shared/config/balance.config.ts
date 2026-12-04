@@ -3830,14 +3830,6 @@ export const BALANCE = {
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
     /**
-     * How far from the leader an ally under a LEASHED order ("Let's go
-     * together", doc 30 §1.5) will chase a foe. Deliberately just inside
-     * roomSight: a partner clears the room you are standing in and does not
-     * vanish down the corridor after the one Zubat at the far edge of it.
-     * "Go after foes" ignores this — that order is the opposite choice.
-     */
-    allyLeashRange: 6,
-    /**
      * A partner at or under this share of its max HP stops trading blows
      * (enemy-ai `lowHpAction`, #5608): a heal that reaches it outranks an
      * attack, and with none it steps back beside the leader, out of every
