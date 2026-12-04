@@ -6,10 +6,13 @@ import {
     AssetDiskCache,
     AssetMirror,
     CDN_ORIGIN,
+    LOCAL_ASSET_PATH,
     MISS_TIMEOUT_MS,
     OUTAGE_MS,
     REVALIDATE_TIMEOUT_MS,
     assetMirrorDir,
+    cdnUrlFor,
+    isLocalAssetUrl,
     parseRange,
     type MirrorResponse,
     type MirrorRoute,
@@ -34,7 +37,7 @@ interface Fulfilled {
 
 /** A Playwright `Route` reduced to what the mirror calls, with the CDN behind it scripted. */
 class FakeRoute implements MirrorRoute {
-    readonly fetches: { method: string; headers: Record<string, string>; timeout: number }[] = [];
+    readonly fetches: { url?: string; method: string; headers: Record<string, string>; timeout: number }[] = [];
     fulfilled?: Fulfilled;
     aborted?: string;
     fellBack = false;
@@ -48,11 +51,17 @@ class FakeRoute implements MirrorRoute {
         return {
             url: () => this.target.url,
             method: () => this.target.method ?? 'GET',
-            headers: () => ({ origin: 'http://localhost:4201', ...this.target.headers }),
+            headers: () => ({
+                origin: 'http://localhost:4201',
+                referer: 'http://localhost:4201/',
+                cookie: 'pmd-session=1',
+                accept: '*/*',
+                ...this.target.headers,
+            }),
         };
     }
 
-    async fetch(options: { method: string; headers: Record<string, string>; timeout: number }): Promise<MirrorResponse> {
+    async fetch(options: { url?: string; method: string; headers: Record<string, string>; timeout: number }): Promise<MirrorResponse> {
         this.fetches.push(options);
         const answer = await this.upstream();
         if (answer instanceof Error) throw answer;
@@ -85,14 +94,14 @@ describe('the e2e asset mirror', () => {
 
     const mirror = () => new AssetMirror({ cache, now: () => clock, log: line => lines.push(line) });
 
-    /** One request through `m`, answered upstream by `upstream`. */
+    /** One request through `m`, answered upstream by `upstream`; `cdnUrl` is the URL it stands for, when not its own. */
     async function request(
         m: AssetMirror,
         upstream: () => Upstream | Promise<Upstream>,
-        target: { url?: string; method?: string; headers?: Record<string, string> } = {},
+        target: { url?: string; method?: string; headers?: Record<string, string>; cdnUrl?: string } = {},
     ): Promise<FakeRoute> {
         const route = new FakeRoute({ url: target.url ?? URL_A, ...target }, upstream);
-        await m.handle(route);
+        await m.handle(route, target.cdnUrl);
         return route;
     }
 
@@ -126,6 +135,30 @@ describe('the e2e asset mirror', () => {
         expect(second.fulfilled?.body?.toString()).toBe('{"frames":1}');
         expect(second.fulfilled?.headers['x-pmd-asset-mirror']).toBe('replay');
         expect(m.stats).toMatchObject({ live: 1, replay: 1, fallback: 0 });
+    });
+
+    it('never sends the CDN the page\'s Origin, Referer or cookies (the origin guard, epic 77)', async () => {
+        const route = await request(mirror(), () => ({ status: 200, body: 'x' }));
+        expect(route.fetches).toHaveLength(1);
+        const sent = route.fetches[0].headers;
+        expect(sent).not.toHaveProperty('origin');
+        expect(sent).not.toHaveProperty('referer');
+        expect(sent).not.toHaveProperty('cookie');
+        expect(sent).toMatchObject({ accept: '*/*' });
+    });
+
+    it('answers a page\'s /assets-local request as the CDN file of the same key, keyed on the CDN URL', async () => {
+        const local = `http://localhost:4201${LOCAL_ASSET_PATH}/sprites/0004/AnimData.json`;
+        const m = mirror();
+        const first = await request(m, () => ({ status: 200, body: '{"frames":1}' }), { url: local, cdnUrl: cdnUrlFor(local) });
+        expect(first.fetches[0].url).toBe(URL_A);
+        expect(first.fetches[0].headers).not.toHaveProperty('origin');
+        expect(first.fulfilled?.body?.toString()).toBe('{"frames":1}');
+        expect((await cache.read(URL_A))?.body.toString()).toBe('{"frames":1}');
+        // A request for the CDN URL itself shares the copy (the community spec reads the same disk).
+        const upstream = vi.fn((): Upstream => ({ status: 200, body: 'changed' }));
+        expect((await request(m, upstream)).fulfilled?.body?.toString()).toBe('{"frames":1}');
+        expect(upstream).not.toHaveBeenCalled();
     });
 
     it('asks the CDN again in a new process, under the short deadline, and keeps what it says', async () => {
@@ -267,7 +300,9 @@ describe('the e2e asset mirror', () => {
         expect(first.fetches[0].method).toBe('GET');
         expect(first.fetches[0].headers['range']).toBeUndefined();
         expect(first.fetches[0].headers['if-none-match']).toBeUndefined();
-        expect(first.fetches[0].headers['origin']).toBe('http://localhost:4201');
+        // The page's origin is never passed on: the CDN's origin guard would refuse it.
+        expect(first.fetches[0].headers['origin']).toBeUndefined();
+        expect(first.fetches[0].headers['accept']).toBe('*/*');
         expect(first.fulfilled?.status).toBe(206);
         expect(first.fulfilled?.headers['content-range']).toBe('bytes 0-9/10');
         expect(first.fulfilled?.body?.toString()).toBe('0123456789');
@@ -363,6 +398,21 @@ describe('the e2e asset mirror', () => {
         expect(m.summary()).toBe(
             `[asset-mirror] 1 live, 1 replayed, 0 from disk while the CDN failed, 0 non-200 passed through, 0 failed with no copy (${dir})`,
         );
+    });
+});
+
+describe('the /assets-local path', () => {
+    it('maps a page\'s own asset URL onto the CDN key, query kept', () => {
+        expect(cdnUrlFor('http://localhost:4201/assets-local/sprites/0004/AnimData.json?v=2'))
+            .toBe(`${CDN_ORIGIN}/sprites/0004/AnimData.json?v=2`);
+    });
+
+    it('is a localhost request under /assets-local/, and nothing else', () => {
+        expect(isLocalAssetUrl(new URL('http://localhost:4201/assets-local/a.png'))).toBe(true);
+        expect(isLocalAssetUrl(new URL('http://127.0.0.1:4201/assets-local/a.png'))).toBe(true);
+        expect(isLocalAssetUrl(new URL('http://localhost:4201/assets-localx/a.png'))).toBe(false);
+        expect(isLocalAssetUrl(new URL('http://localhost:4201/main.js'))).toBe(false);
+        expect(isLocalAssetUrl(new URL(`${CDN_ORIGIN}/assets-local/a.png`))).toBe(false);
     });
 });
 

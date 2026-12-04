@@ -2259,10 +2259,32 @@ export const BALANCE = {
     damagingWeatherTurns: 30,
     /**
      * Damaging weather hurts every Nth turn, not every step — a dungeon
-     * turn is one tile, so per-turn chip drains a whole HP bar per floor
-     * (belly-style cadence instead).
+     * turn is one tile, so per-turn chip drains a whole HP bar per floor.
+     *
+     * The rate sits JUST UNDER base natural regen (owner, #5509: "you should
+     * just barely out-regen it"): 1 HP every 7 turns against regen's 1 every
+     * `naturalRegenEveryTurns` (6), a 6:7 ratio. A walking party that is not
+     * immune nets +1 HP every 42 turns (+5 regen, -4 chip over the 30 turns
+     * a sandstorm lasts), so the weather is a drag on recovery and never a
+     * drain on its own; fighting (which pauses the leader's regen) or an
+     * empty belly is what turns it into a loss. Keep this above
+     * `naturalRegenEveryTurns`, or the weather bleeds the party again
+     * (`weather-regen-balance.spec.ts`).
+     *
+     * Explorers of Sky for comparison (pmdsky-debug): `BAD_WEATHER_DAMAGE`
+     * is 3 HP, dealt when the floor's `weather_damage_counter` comes round
+     * (9 to 0, "damage on 9"), so 3 HP every 10 turns, and natural regen
+     * keeps running through it (`TickStatusAndHealthRegen` only adds the
+     * weather abilities' bonuses). EoS regen scales with level and max HP,
+     * so whether its party out-heals that is a function of level; the
+     * owner's fixed target wins here, and the EoS half that carries over is
+     * the regen never pausing.
+     *
+     * The party is chipped on each player's PERSONAL clock beside regen;
+     * enemies on the floor's shared round clock (doc 10 §3). One rate for
+     * both, so the Status panel's number is the truth for everyone.
      */
-    damagingWeatherTickEvery: 3,
+    damagingWeatherTickEvery: 7,
     /**
      * HP a damaging weather takes off each tick from anyone its type line
      * does not spare (`weatherChipImmune`). Lived as a bare `1` in four
@@ -2349,7 +2371,9 @@ export const BALANCE = {
     /**
      * Natural regen (classic PMD): the team heals 1 HP every N turns while
      * walking. Paused by an empty belly, damaging statuses (poison/burn),
-     * damaging weather the entity isn't immune to, and attack turns.
+     * and attack turns. Damaging weather does NOT pause it (EoS, #5509): its
+     * chip runs on the same personal clock at a slightly slower rate
+     * (`damagingWeatherTickEvery`).
      */
     naturalRegenEveryTurns: 6,
     /**
