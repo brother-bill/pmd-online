@@ -70,6 +70,7 @@ export { RangeResolver } from './range-resolver';
 export {
     createEntityStats,
     createRosterStats,
+    reformStats,
     createKecleonStats,
     applyPermanentBoosts,
     getDefaultMoveset,

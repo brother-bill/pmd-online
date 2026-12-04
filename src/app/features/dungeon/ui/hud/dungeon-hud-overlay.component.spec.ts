@@ -427,6 +427,61 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(document.activeElement).toBe(coop);
     });
 
+    /**
+     * A quick slot pressed from the mode (Enter, Space or A on the focused
+     * slot) opens the ground menu's action list; backing out of it puts the
+     * mode back on THAT slot (WCAG 2.4.3). Pressed from the floor, it never
+     * held focus, and nothing is handed back. The ground menu is stubbed,
+     * so its call is caught here; its own spec drives the real list.
+     */
+    function withQuickSlots(view: ReturnType<typeof setup>) {
+        const group = document.createElement('div');
+        group.dataset['hudGroup'] = 'items';
+        const slots = [1, 2].map(n => {
+            const b = document.createElement('button');
+            b.dataset['quickSlot'] = String(n);
+            group.append(b);
+            return b;
+        });
+        view.host.querySelector('.bottom-bar')!.append(group);
+        const calls: { bagIndex: number; returnFocus?: () => void }[] = [];
+        const menu = {
+            activateQuickSlot: (bagIndex: number, opts: { returnFocus?: () => void } = {}) =>
+                calls.push({ bagIndex, returnFocus: opts.returnFocus }),
+        };
+        (view.overlay as unknown as { groundMenu: () => unknown }).groundMenu = () => menu;
+        return { slots, calls };
+    }
+
+    it('a quick slot pressed in the mode opens the list, and backing out hands focus back to that slot', () => {
+        const view = setup();
+        const { store, game, overlay } = view;
+        const { slots, calls } = withQuickSlots(view);
+        view.f6();
+        slots[1].focus();
+        expect(overlay.activeFocusGroup()).toBe('items');
+        (overlay as unknown as { onQuickSlot(slot: number, bagIndex: number): void }).onQuickSlot(1, 4);
+        expect(store.hudFocusActive()).toBe(false);
+        expect(calls).toHaveLength(1);
+        expect(calls[0].bagIndex).toBe(4);
+        // The menu takes focus, then the player backs out
+        game.focus();
+        calls[0].returnFocus!();
+        expect(store.hudFocusActive()).toBe(true);
+        expect(document.activeElement).toBe(slots[1]);
+        expect(overlay.activeFocusGroup()).toBe('items');
+        // …and the mode still hands the game back where it was before F6
+        overlay.leaveFocusMode(true);
+        expect(document.activeElement).toBe(game);
+    });
+
+    it('a quick slot pressed from the floor (Shift+1, a click) hands nothing back', () => {
+        const view = setup();
+        const { calls } = withQuickSlots(view);
+        (view.overlay as unknown as { onQuickSlot(slot: number, bagIndex: number): void }).onQuickSlot(0, 2);
+        expect(calls).toEqual([{ bagIndex: 2, returnFocus: undefined }]);
+    });
+
     it('focus leaving every group ends the mode; a floor going down ends it too', () => {
         const { store, game, f6, fixture } = setup();
         f6();

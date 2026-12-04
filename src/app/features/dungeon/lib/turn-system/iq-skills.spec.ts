@@ -21,7 +21,7 @@ import {
     iqCritBonus,
     iqHitAndRunner,
     iqAccuracyMultiplier,
-    iqBellyDepleteInterval,
+    iqBellyDrainScale,
     iqSurvivalist,
     iqFastFriendBonus,
     iqNatureGifter,
@@ -52,6 +52,7 @@ import {
 } from './iq-skills';
 import { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityStats } from './entity-types';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 function ent(iq: number, iqGroup: string, maxHp = 30): DungeonEntity {
     return { id: 'e', speciesName: 'e', stats: { iq, iqGroup, hp: maxHp, maxHp } } as unknown as DungeonEntity;
@@ -243,10 +244,10 @@ describe('iq-skills — wired effects', () => {
     });
 
     it('non-combat predicates gate on the right group + IQ (guards skill-name typos)', () => {
-        // Energy Saver (EJ, 250) → belly every 4 turns, else 3.
-        expect(iqBellyDepleteInterval(ent(250, 'E'))).toBe(4);
-        expect(iqBellyDepleteInterval(ent(249, 'E'))).toBe(3);
-        expect(iqBellyDepleteInterval(ent(999, 'A'))).toBe(3); // A not in EJ
+        // Energy Saver (EJ, 250) → the belly drain scaled by its knob, else 1.
+        expect(iqBellyDrainScale(ent(250, 'E'))).toBe(BALANCE.energySaverBellyDrainScale);
+        expect(iqBellyDrainScale(ent(249, 'E'))).toBe(1);
+        expect(iqBellyDrainScale(ent(999, 'A'))).toBe(1); // A not in EJ
         // Survivalist (ACEI, 140).
         expect(iqSurvivalist(ent(140, 'A'))).toBe(true);
         expect(iqSurvivalist(ent(999, 'B'))).toBe(false); // B not in ACEI

@@ -221,7 +221,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
-                        (use)="leaveFocusAfterAction(); groundMenu()?.quickUse($event)"
+                        (use)="onQuickSlot($event.slot, $event.bagIndex)"
                         (openBag)="leaveFocusAfterAction(); groundMenu()?.openFromHud('items')"
                         (openMenu)="leaveFocusAfterAction(); groundMenu()?.openFromHud('main')" />
                 </div>
@@ -778,10 +778,7 @@ export class DungeonHudOverlayComponent {
         const item = DUNGEON_ITEM_ACTIONS.indexOf(action);
         if (item >= 0) {
             const bagIndex = this.quickItems()?.bagIndexFor(item) ?? null;
-            if (bagIndex !== null) {
-                this.leaveFocusAfterAction();
-                this.groundMenu()?.quickUse(bagIndex);
-            }
+            if (bagIndex !== null) this.onQuickSlot(item, bagIndex);
             return true;
         }
         switch (action) {
@@ -855,6 +852,36 @@ export class DungeonHudOverlayComponent {
      */
     protected leaveFocusAfterAction(): void {
         this.leaveFocusMode(false);
+    }
+
+    /**
+     * A quick slot was activated (a click, Enter / Space / A on it, Shift+1-8):
+     * the ground menu opens its stack's action list. From HUD focus mode the
+     * slot held focus, so backing out of that list hands it back to the slot,
+     * with the mode on again as it was (WCAG 2.4.3). A slot pressed with the
+     * pointer or its key from the floor never held focus, and backing out
+     * leaves focus with the game, where the walker's keys are.
+     */
+    protected onQuickSlot(slot: number, bagIndex: number): void {
+        const returnFocus = this.store.hudFocusActive() ? this.slotReturn(slot) : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.activateQuickSlot(bagIndex, { returnFocus });
+    }
+
+    /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
+    private slotReturn(slot: number): () => void {
+        const before = this.returnFocus;
+        return () => {
+            if (!this.store.dungeonActive() || this.store.cutsceneActive() || this.dialogs.hasOpenDialogs()) return;
+            const target = this.host.querySelector<HTMLElement>(
+                `[data-hud-group="items"] button[data-quick-slot="${slot + 1}"]`,
+            );
+            if (!target || target.closest('.folded')) return;
+            this.returnFocus = before;
+            this.store.setHudFocusActive(true);
+            this.focusGroup = 'items';
+            target.focus();
+        };
     }
 
     protected onToolbar(): void {

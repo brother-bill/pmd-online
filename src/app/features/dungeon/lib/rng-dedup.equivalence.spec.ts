@@ -346,7 +346,13 @@ describe('RNG dedup round 3 — hash32, shuffleInPlace, freshSeed and gameplaySe
         );
         const counted = grid(numbers(3000, 8), [1, 2, 3, 7, 40]);
         expect(sweep(counted, sealedStairsIndex)).toEqual(sweep(counted, (seed, count) => oldHash32(seed ^ 0x10cbed) % count));
-        expect(sweep(seeds, chamberTreasure)).toEqual(sweep(seeds, seed => bag[oldHash32(seed ^ 0xb0bed) % bag.length]));
+        // The chamber's TIER draw is the old bag hash. A tier-1 or tier-3 box
+        // is the box it landed on; which tier-2 box fills a tier-2 draw is
+        // the depth ramp's (#5498), so it is compared as its tier.
+        const tierTwoAsTier = (box: string) => (DEPOSIT_BOXES.find(b => b.id === box)?.tier === 2 ? 'tier 2' : box);
+        expect(sweep(seeds, seed => tierTwoAsTier(chamberTreasure(seed, 1)))).toEqual(
+            sweep(seeds, seed => tierTwoAsTier(bag[oldHash32(seed ^ 0xb0bed) % bag.length])),
+        );
         expect(sweep(seeds, isPurpleStall)).toEqual(sweep(seeds, seed => (oldHash32(seed ^ 0x632be5ab) & 1) === 1));
     });
 

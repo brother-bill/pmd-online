@@ -387,13 +387,16 @@
                 "label": "Saltar tutorial",
                 "menu": "Menú del tutorial",
                 "title": "¿Saltar el tutorial?",
-                "warning": "Recibirás igualmente todo lo que da el tutorial: {{money}} Poké, {{rp}} RP, materiales de fabricación iniciales ({{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal), su Manzana, Baya Aranja y Semilla Revivir, y la experiencia de sus combates. Conservas los objetos, el dinero, los niveles y los movimientos que ya ganaste en la mazmorra. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
+                "warning": "No recibirás la recompensa por completar el tutorial ({{money}} Poké, {{rp}} RP y materiales de fabricación iniciales: {{wood}} de madera, {{twigs}} ramitas y {{plantFiber}} de fibra vegetal). Solo conservas lo que ya encontraste o ganaste en la mazmorra: sus objetos, el dinero, los niveles y los movimientos. Tu compañero te enseñará tu nuevo hogar y el camino al pueblo.",
                 "confirm": "Saltar tutorial",
                 "cancel": "Seguir jugando",
                 "busy": "Terminando de saltar el tutorial…",
                 "recoveryFailed": "No se pudo terminar de saltar el tutorial. Tu progreso guardado se conserva. Inténtalo de nuevo antes de continuar.",
                 "padHint": "START: menú del tutorial · A: seleccionar · B: volver",
                 "keyHint": "Esc: menú del tutorial · Intro: seleccionar · Esc: volver"
+            },
+            "restart": {
+                "notice": "El tutorial vuelve a empezar desde la playa. Los objetos y el Poké que encontraste en la mazmorra antes de salir no se guardaron. Termina el tutorial para recibir su recompensa ({{money}} Poké, {{rp}} RP y materiales de fabricación iniciales). Si lo saltas, no recibirás esa recompensa."
             }
         },
         "rescue": {
@@ -5826,7 +5829,11 @@
                     "always": "Siempre"
                 },
                 "referenceAria": "Referencia de controles",
-                "title": "Controles"
+                "title": "Controles",
+                "quickSlotsInstant": {
+                    "label": "Usar al instante desde los accesos rápidos",
+                    "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."
+                }
             },
             "version": {
                 "label": "Versión",
@@ -17132,6 +17139,7 @@
                 "speed-normal": "¡La velocidad de movimiento de {{name}} volvió a la normalidad!",
                 "speed-boost-faded": "¡La velocidad extra de {{name}} se desvaneció!",
                 "speed-slow-faded": "¡{{name}} ya no se mueve tan lento!",
+                "mega-ended": "{{name}} ya no es {{forme}}: se le quitó la megapiedra.",
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
@@ -17587,6 +17595,8 @@
                 "turn-timed-out": "{{name}} tardó demasiado. Se saltó su turno.",
                 "turn-timed-out-self": "Tardaste demasiado. Se saltó tu turno.",
                 "woke-on-new-floor": "Recobraste el sentido en el nuevo piso. 1 PS, ¡ten cuidado!",
+                "carried-out": "¡{{name}} escapó y te sacó de la mazmorra consigo!",
+                "stranded": "No queda nadie de tu equipo en pie en la mazmorra. Tu equipo ha sido enviado de vuelta...",
                 "caught-up": "¡Alcanzaste a tu equipo!",
                 "peer-defeated": "¡Un compañero derrotó a {{name}}!",
                 "strike-lost": "¡El movimiento de {{name}} no llegó a realizarse!",
@@ -17824,11 +17834,13 @@
             },
             "log": {
                 "collapse": "Contraer el registro",
+                "empty": "Todavía no ha pasado nada en este piso.",
                 "expand": "Expandir el registro",
                 "fold": "Registro del combate",
                 "fold_hint": "{{label}} ({{key}})",
                 "input": "{{key}} para chatear",
                 "input_touch": "Toca para chatear",
+                "panel_title": "Registro de mazmorra",
                 "title": "Registro"
             },
             "moves": {

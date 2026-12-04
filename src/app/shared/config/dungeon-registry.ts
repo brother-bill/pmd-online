@@ -388,7 +388,9 @@ export function bossLevel(dl: number): number {
 
 /**
  * How far a hand/EoS-authored spawn level may sit either side of its floor's
- * level (doc 02 §3's "DL−2..DL+2 across floors" band).
+ * ramp level (`enemyLevelForFloor`). This is a variance around the ramp, not
+ * the old "DL−2..DL+2 across floors" band of doc 02 §3, which the 2026-07-15
+ * rebalance replaced with the DL..DL+span ramp (see `enemyLevelForFloor`).
  */
 export const SPAWN_LEVEL_VARIANCE = 2;
 
@@ -405,6 +407,11 @@ export const SPAWN_LEVEL_VARIANCE = 2;
  * So an explicit level is a RELATIVE hint ("this species is the tough one
  * here"), never an absolute: it's clamped to ±SPAWN_LEVEL_VARIANCE around the
  * floor's level and can never reach the dungeon's own boss.
+ *
+ * "The floor's level" here is the plain ramp (`enemyLevelForFloor`), taken
+ * BEFORE the opening ease (`openingFloorLevelEase`): an explicit-level spawn
+ * on an eased floor is fitted around the un-eased ramp, so it can sit above
+ * that floor's `dungeonEnemyLevel`.
  */
 export function clampSpawnLevel(
     explicit: number,

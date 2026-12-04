@@ -1323,7 +1323,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Sight and the clock', bullets: [
                 'Enemies see the same way you do. Lingering costs you.',
-                'The Belly drops as you take turns. At zero you lose HP every turn instead. Eat to refill it.',
+                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. A leader with Energy Saver or a hearty café meal slows it (the two do not add up). At zero you lose HP every turn instead. Eat to refill it.`,
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
@@ -1799,6 +1799,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Falling in a party does not end your run. You stay on the floor, and the party is told.',
                 'A teammate revives you with a Reviver Seed from their own bag: walk onto you, pick you from the seed’s list, or throw it at you. You come back with half HP and half PP.',
                 'If nobody does, reaching the next floor brings you back at 1 HP.',
+                'If a teammate escapes with an Escape Orb while you are down, they carry you out with them. If nobody on your team is left standing in the dungeon, your team is sent back as if you had all fainted.',
             ], note: 'Your own Reviver Seed cannot help once you are down. Carry seeds for your friends.' },
             { title: 'Zosma, the public town', paragraphs: [
                 'Sign in, open Play Together and press Join. The square, the districts, the Stadium and the café fill with other players. Leave takes you out without touching your party.',

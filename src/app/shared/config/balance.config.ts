@@ -472,6 +472,17 @@ export const BALANCE = {
      */
     stairsVoteMs: 10_000,
     /**
+     * How long a DOWNED co-op player waits with no teammate standing in the
+     * dungeon before their run ends as a defeat (doc 10 §5, Discord report
+     * 2026-12-04: a leader's Escape Orb left the fallen teammate alone on
+     * the floor for good). An escaper carries the fallen out at once with
+     * `pEscape`; this is the net under everything else (an older escaper, a
+     * last teammate who collapsed, quit or dropped) and the slack that lets
+     * a `pEscape` beat the escaper's town presence. Above a presence beat or
+     * three, so one late heartbeat never ends a run.
+     */
+    coopStrandedGraceMs: 15_000,
+    /**
      * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
      * seconds, it should just skip the player's turn to try to unsoftlock").
      * A player the round is waiting on who has not acted this long has the
@@ -2945,6 +2956,30 @@ export const BALANCE = {
      * rise toward 5 once playtests show what the dig feels like.
      */
     inWallBellyPerTurn: 2,
+    /**
+     * Belly the local player's own turn costs, in THOUSANDTHS of a point
+     * (#5509, EoS parity). Explorers of Sky drains 0.1 a turn: pmdsky-debug,
+     * `symbols/overlay29.yml`, `BELLY_LOST_PER_TURN` (NA 0x2310A70), "the
+     * base value by which belly is decreased every turn", raw 0x199A, "the
+     * closest approximation to 0.1" in its 16-fraction-bit fixed point. EoS
+     * keeps belly as a whole part plus thousandths (`belly` /
+     * `belly_thousandths` in `headers/types/dungeon_mode/dungeon_mode.h`).
+     * Ours stays a whole number in the store (the run quicksave, presence,
+     * the rescue snapshot), so the turn engine carries the thousandths
+     * itself and takes a point each time they reach 1000: 100 turns cost 10.
+     * It runs on the personal clock only (doc 10 §3). Until #5509 it was 1
+     * every 3 turns, 33 per 100.
+     */
+    bellyDrainPerTurnThousandths: 100,
+    /**
+     * Energy Saver [Leader]: the drain above, scaled. EoS only says the Belly
+     * "empties slower" (the skill is `IQ_ENERGY_SAVER = 16` in pmdsky-debug's
+     * `headers/types/common/enums.h`, and no source found gives its number),
+     * so this keeps the game's old relative slow-down, 1 every 4 turns
+     * against 3: x3/4. A scale, never an interval, so it can never drain
+     * faster than no skill at all.
+     */
+    energySaverBellyDrainScale: 0.75,
 
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
     /** Free-roam/debug uses the midgame terrain profile. */
@@ -3855,6 +3890,20 @@ export const BALANCE = {
     allyRecoilWeight: 1,
     allyWeakTypePickerLean: 0.5,
     allyIqTargetLean: 0.5,
+    /**
+     * A partner at or under this share of its max HP stops trading blows
+     * (enemy-ai `lowHpAction`, #5608): a heal that reaches it outranks an
+     * attack, and with none it steps back beside the leader, out of every
+     * foe's reach. The same share of the LEADER's HP makes a team heal that
+     * reaches the leader outrank an attack. Above Escapist's quarter, so a
+     * holder heals or steps back first and only breaks off lower down.
+     */
+    allyLowHpFraction: 1 / 3,
+    /**
+     * "Go after foes" is the order to fight: a partner under it keeps
+     * swinging down to this share, and only then heals or steps back.
+     */
+    allyLowHpFightFraction: 0.15,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
@@ -5723,7 +5772,9 @@ export const BALANCE = {
      *  - `buffs`: the one meal buff slot's two buffs. Each is taken as the
      *    LARGER of it and its IQ skill, never the product, so a meal never
      *    stacks past what Energy Saver or Exp. Elite already give.
-     *    `hearty`: belly drops every `bellyDepleteInterval` turns.
+     *    `hearty`: the belly drain (`bellyDrainPerTurnThousandths`) is
+     *    scaled by `bellyDrainScale`, Energy Saver's x3/4. The smaller
+     *    scale of the two wins (the larger slow-down), never their product.
      *    `bright`: the player's own EXP ×`xpMult`.
      */
     cafeMeal: {
@@ -5734,7 +5785,7 @@ export const BALANCE = {
         validGameDays: 2,
         maxBellyBonus: { byTier: [10, 10, 15, 15] as readonly number[], max: 15 },
         buffs: {
-            hearty: { bellyDepleteInterval: 4 },
+            hearty: { bellyDrainScale: 0.75 },
             bright: { xpMult: 1.05 },
         },
     },

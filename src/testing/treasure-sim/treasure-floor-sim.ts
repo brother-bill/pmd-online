@@ -17,7 +17,7 @@
  * A sealed chamber (`DungeonScene.buildDetourFloor` with `'chamber'`):
  * `buildSecretRoom(seed, sealedChamberShape())`, the gameplay stream seeded
  * from `seed ^ 0x53c7e7`, `processGenerationResult` over the room, and
- * `chamberTreasure(seed)` set on the builder's treasure tile.
+ * `chamberTreasure(seed, dl)` set on the builder's treasure tile.
  *
  * Seeded throughout; nothing reads `Math.random`. Each build reseeds the
  * gameplay stream itself, as the scene does, so the order floors are built
@@ -106,7 +106,7 @@ export interface SimChamber {
     items: SimItem[];
     /** The builder's treasure tile (null when the footprint left none). */
     treasure: GridPosition | null;
-    /** `chamberTreasure(seed)`, the box set on the treasure tile. */
+    /** `chamberTreasure(seed, dl)`, the box set on the treasure tile. */
     box: string;
 }
 
@@ -119,7 +119,7 @@ export function simulateChamber(floorSeed: number, dl: number): SimChamber {
     state.setTrapSalt(salted);
     state.setMoneyLevel(dl);
     state.processGenerationResult(room.tiles);
-    const box = chamberTreasure(floorSeed);
+    const box = chamberTreasure(floorSeed, dl);
     if (room.treasure) state.setItemAt(room.treasure.x, room.treasure.y, box);
     const items = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
     return { items, treasure: room.treasure, box };
