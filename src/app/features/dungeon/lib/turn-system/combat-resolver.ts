@@ -1,5 +1,6 @@
 import { EventBus, AppEvents, type EventMap } from '../../../../shared/events';
 import { areHostile, isEnemy } from './entity-queries';
+import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../../../../shared/lib/grid/grid-util';
 import { isDevMode } from '@angular/core';
 import {
@@ -210,12 +211,9 @@ function showStageArrows(
     else target.showStatStageChange?.(applied);
 }
 
-/**
- * The move the REGULAR attack (spacebar / A) borrows its power, accuracy and
- * range from. It is cast typeless (see CombatResolver.resolve), so this is a
- * stat block, not the Normal-type move — Ghosts are not immune to a swing.
- */
-export const REGULAR_ATTACK_MOVE = 'Tackle';
+// The regular attack's stat block lives in a leaf file so the partner's
+// move scorer can read it without importing the resolver.
+export { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 
 /** A stat stage with nothing on it, on the PMD 0–20 scale. */
 const NEUTRAL_STAGE = 10;

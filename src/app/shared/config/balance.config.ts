@@ -3827,6 +3827,35 @@ export const BALANCE = {
      */
     allyLeashRange: 6,
     /**
+     * Partner move scoring (`ally-move-scoring.ts`, #5608). A partner values
+     * a damaging move by what it is expected to take off each foe it
+     * catches, as a share of that foe's max HP (capped at the HP the foe has
+     * left), so these numbers are in "foes' worth of HP".
+     *
+     * - `allyKoBonus`: added per foe the move would knock out if it lands,
+     *   times the odds it lands. A KO ends that foe's turns, which no share
+     *   of HP says; half a foe makes a sure finisher beat a stronger move
+     *   that may miss.
+     * - `allyPpTieShare`: two values within this share of the better one are
+     *   a tie, and the move with more PP left wins it (the regular attack
+     *   spends none, so it wins every tie it is in).
+     * - `allyChargeMoveShare`: a two-turn move's worth per turn spent
+     *   (Solar Beam, Fly, Dig: one turn charging, one striking).
+     * - `allyRecoilWeight`: recoil taken, as a share of the user's own max
+     *   HP, is subtracted at this weight.
+     * - `allyWeakTypePickerLean`: Weak-Type Picker's extra lean on a
+     *   super-effective hit (×1.5 on that foe's value).
+     * - `allyIqTargetLean`: Efficiency Expert's lean toward a hurt foe
+     *   (up to ×1.5 at no HP left) and Exp. Go-Getter's toward a
+     *   high-level one (×1.5 at the partner's own level, more above it).
+     */
+    allyKoBonus: 0.5,
+    allyPpTieShare: 0.1,
+    allyChargeMoveShare: 0.5,
+    allyRecoilWeight: 1,
+    allyWeakTypePickerLean: 0.5,
+    allyIqTargetLean: 0.5,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic
