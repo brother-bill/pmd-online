@@ -18460,6 +18460,14 @@
             "home": "いえの 倉庫 {{max}}スタック ちゅう {{used}}スタック しよう"
         }
     },
+    "purse": {
+        "carried": "所持金 {{amount}} P",
+        "banked": "預け {{amount}} P",
+        "aria": {
+            "carried": "所持金:{{amount}}ポケ",
+            "banked": "預け:{{amount}}ポケ"
+        }
+    },
     "zone": {
         "eos": {
             "beach": "海岸",
