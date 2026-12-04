@@ -765,8 +765,9 @@ export const DungeonTurnStore = signalStore(
          *
          * One SLOT, not every pile of that item (doc 30 §1.4): with a stack
          * of 99 Oran Berries and an overflow stack of 21, the trap takes one
-         * of them. A stuck pile that shares an item with a clean one stays
-         * its own slot, so the split can push the bag one slot over its cap
+         * of them. The slot turns sticky in place, so the slots used do not
+         * change here. The room it costs comes after: a stuck pile is never
+         * topped up, so the next pickup of that item opens a slot of its own
          * — deliberate: the trap is supposed to cost you room.
          */
         makeInventorySlotSticky(index: number): string | null {
@@ -804,8 +805,8 @@ export const DungeonTurnStore = signalStore(
         },
         /**
          * Cleanse Orb: unstick the whole bag and re-merge what the split
-         * left behind, so a cleansed 40+60 Oran pile is one stack again
-         * rather than two slots of dead weight. Returns how many piles came
+         * left behind, so a cleansed 40+50 Oran pile is one stack of 90
+         * again rather than two slots (40+60 is 100, so 99 and 1). Returns how many piles came
          * unstuck (0 = the orb was wasted).
          */
         cleanseStickyItems(): number {

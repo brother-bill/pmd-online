@@ -10698,7 +10698,8 @@ export class DungeonScene extends BaseScene {
         return true;
     }
 
-    /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag.
+    /** Team collapse penalty (doc 03 §4): the money half. The item half is
+     *  `applyCollapseItemLoss`, called right after this in `returnToHub`.
      *  Returns the money lost so the results dialog can credit it. */
     private async applyCollapsePenalty(): Promise<number> {
         // The balance the cut is computed from and the debit are one
