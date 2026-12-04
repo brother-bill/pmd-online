@@ -461,9 +461,12 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     press cadence and `base-terrain`'s 220ms hold). Every survivor is meant
     to be a COMMAND ("hold this key for 220ms") with a comment saying so;
     nothing waits FOR anything on a timer. `grep -rn waitForTimeout
-    e2e/tests` lists them: today `turn-pacing-probe`'s two and one 2s wait
-    in `zosma-party.spec.ts`, which is not a command and should become a
-    wait on state. `base-terrain`'s hold went on 2026-10-21: a timed
+    e2e/tests` lists them: today `turn-pacing-probe`'s two, and no other.
+    `zosma-party`'s 2s wait after a line said on the Landing went on
+    2026-12-04: D now waits on the relay's own order (`relayBarrier`, a
+    `card` round trip from the speaker, then one from the listener, each
+    answer read off the page's world socket), and its comment quotes where
+    `apps/pmd-world` keeps the order. `base-terrain`'s hold went on 2026-10-21: a timed
     hold walked ~95px on a runner whose round trips stretched it, and its
     walk now lets go of the key on the walker's position, polled each frame
     in the page (`walkAxis`), measuring and leading the carry past it. The replacements are the vocabulary to reuse:
