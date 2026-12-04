@@ -61,8 +61,15 @@ vi.mock('phaser', async () =>
  * nobody, and standing in the hub with somebody.
  */
 
-/** Echoes the key back, so assertions read the KEY and never English prose. */
-const fakeTranslate = { instant: (key: string) => key };
+/**
+ * Echoes the key back, so assertions read the KEY and never English prose.
+ * The one exception is a line's spoken channel (doc 84), a frame around the
+ * line: it keeps the line's own words, so an assertion can still read them.
+ */
+const fakeTranslate = {
+    instant: (key: string, params?: Record<string, string | number>) =>
+        key === 'story.chat.channel.speech' && params ? `${params['channel']} · ${params['line']}` : key,
+};
 
 class FakeSave {
     profile: Record<string, unknown> = {
@@ -596,6 +603,67 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe(
             'story.chat.emptyWorldPartyTalk',
         );
+    });
+
+    /** The Team / Town toggle in the log's head (doc 84 §3). */
+    const channelBtn = (ui: Awaited<ReturnType<typeof openIn>>) =>
+        ui.root.querySelector<HTMLButtonElement>('.channel-btn');
+
+    it.each(['solo', 'world', 'party'] as const)('%s: one room, so no channel toggle', async state => {
+        const ui = await openIn(state);
+        ui.pill()?.click();
+        ui.detect();
+        expect(channelBtn(ui)).toBeNull();
+    });
+
+    it('world and party: a Team / Town toggle, a real button that says who hears the next line', async () => {
+        worldTalk(true);
+        const ui = await openIn('worldParty');
+        const atRest = channelBtn(ui);
+        expect(atRest?.tagName).toBe('BUTTON');
+        expect(atRest?.getAttribute('tabindex'), 'resting: read-only, no tab stop').toBe('-1');
+
+        ui.pill()?.click();
+        ui.detect();
+        const toggle = channelBtn(ui)!;
+        expect(toggle.hasAttribute('tabindex'), 'composing: in the tab order').toBe(false);
+        expect(toggle.textContent?.trim()).toBe('story.chat.channel.town');
+        // Its word opens its name (2.5.3): the fake echoes keys, so the
+        // name is the two keys the English joins.
+        expect(toggle.getAttribute('aria-label')).toBe('story.chat.channel.nowTown story.chat.channel.switchTo');
+
+        toggle.click();
+        ui.detect();
+        expect(ui.chat.channel()).toBe('team');
+        expect(toggle.textContent?.trim()).toBe('story.chat.channel.team');
+        expect(toggle.getAttribute('aria-label')).toBe('story.chat.channel.nowTeam story.chat.channel.switchTo');
+        expect(ui.root.querySelector('[role="status"]')?.textContent?.trim()).toBe('story.chat.channel.nowTeam');
+        // The field and the empty log say the party alone hears it now.
+        expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholder');
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe('story.chat.emptyTeamChannel');
+
+        // A line typed now goes to the party only.
+        ui.input()!.value = 'just us';
+        ui.input()!.dispatchEvent(new Event('input'));
+        ui.input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        ui.detect();
+        expect(ui.session.sent).toEqual([expect.objectContaining({ k: 't', t: 'just us', c: 'p' })]);
+    });
+
+    it('every line says its channel, in the row and in its name', async () => {
+        worldTalk(true);
+        const ui = await openIn('worldParty');
+        ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Ember', badge: '⚪' }]);
+        ui.detect();
+        ui.session.onChat?.({ k: 't', p: '', t: 'just us', ts: 1, seq: 0, c: 'p' }, 'p-mate');
+        ui.detect();
+
+        const row = ui.rows()[0];
+        const tag = row.querySelector('.channel');
+        expect(tag?.textContent?.trim()).toBe('story.chat.channel.team');
+        expect(tag?.getAttribute('data-channel')).toBe('team');
+        expect(row.getAttribute('aria-label')).toMatch(/^story\.chat\.channel\.team · /);
+        expect(ui.root.querySelector('[role="status"]')?.textContent).toBe('story.chat.channel.team · Team Ember: just us');
     });
 });
 
@@ -1480,7 +1548,7 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         // rankTier — an older build — and is still named Bronze, which is
         // `rankBadgeView`'s back-compat path running through the widget.
         expect(ui.rows()[0].getAttribute('aria-label')).toBe(
-            'Bronze Rank Team Ember: on my way',
+            'story.chat.channel.team · Bronze Rank Team Ember: on my way',
         );
     });
 
