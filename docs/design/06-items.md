@@ -338,6 +338,14 @@ to discover what else is available ("we have a lot of usable assets" —
 enumerate them once, pick textures from reality). Same script style as the
 dungeon registry validator (doc 02 §7); both run in `pnpm validate:content`.
 
+Present is not the same as right. The berry and seed shelf was audited on
+2026-12-04 (phearow's list). Five berries the dump draws no sprite for wear
+another berry's, five seeds share a sprite with another seed, and five wear
+a herb leaf. The list and the art order for all fifteen are
+`docs/art/orders/2026-12-04-berry-seed-icons.md`.
+`src/app/shared/config/berry-seed-icons.spec.ts` pins the verdict on every
+berry and seed row, so a new row, or an art change, has to be audited too.
+
 ## Definition of done (M7)
 
 _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
