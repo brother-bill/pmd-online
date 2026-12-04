@@ -7867,8 +7867,9 @@ export class TurnEngine implements TurnEngineContext {
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
             const total = xpYield(bst, this.experienceYieldLevel ?? defeated.level, member.stats.level);
-            // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
             const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
+            // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
             // A bright café meal is the player's own (doc 75 §4.3): the
             // larger of it and Exp. Elite, never both.
             const xpMult = member.isPlayer
