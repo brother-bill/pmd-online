@@ -2,14 +2,48 @@ import type { Scene } from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { AppEvents, EventBus } from '../../../shared/events';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { GridPosition } from '../../../shared/types/grid';
+import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from './particle/effect-depth';
 
 export interface ItemThrowVisual {
     itemKey: string;
     from: GridPosition;
     to: GridPosition;
     pierce: boolean;
+    /**
+     * The tiles of the bodies the item hits on its way, in flight order: a
+     * damaging item bursts on each as it gets there (`ITEM_THROW_IMPACT_KEY`).
+     * One tile, the landing, for an ordinary throw; every body on the line
+     * for a piercing one (an Iron Thorn). Absent for a throw that hits
+     * nobody, a catch or a seed on a body.
+     */
+    hits?: readonly GridPosition[];
+}
+
+/**
+ * The thrown item, the thrower and the impact under the player's
+ * reduced-motion choice. Read by the scene (`prefersReducedMotion`) and
+ * passed in, as the damage number's option is, so this file stays free of
+ * the settings store.
+ */
+export interface ItemThrowMotion {
+    reducedMotion?: boolean;
+}
+
+/**
+ * The burst a damaging throw plays where it hits, on `PLAY_PARTICLE` (the
+ * move-VFX channel), the Normal type's own hit burst. A full manifest key,
+ * checked against the live manifest with the type fallbacks
+ * (`type-particle-fallback.ts`).
+ */
+export const ITEM_THROW_IMPACT_KEY = 'Hit_Neutral.None';
+
+/** The impact burst a throw of this item plays on a hit, or undefined for none. */
+export function itemThrowImpactKey(itemKey: string): string | undefined {
+    return getItemDef(itemKey)?.throwable?.damage ? ITEM_THROW_IMPACT_KEY : undefined;
 }
 
 /** The thrower's whirl before the item leaves the hand, in facing order. */
@@ -32,22 +66,49 @@ export function itemThrowFlightMs(from: GridPosition, to: GridPosition): number 
 /**
  * The thrower's whirl on its own, ending on its facing at the launch: the
  * half of a host-resolved throw its thrower predicts (doc 55 ticket 8) while
- * the flight waits for the host's geometry.
+ * the flight waits for the host's geometry. Under reduced motion the thrower
+ * just turns to its throw and holds there; the launch is not moved.
  */
 export function whirlThrower(
     scene: Scene,
     thrower: { direction: Direction8; face(direction: Direction8): void },
+    motion: ItemThrowMotion = {},
 ): void {
+    if (motion.reducedMotion) {
+        thrower.face(thrower.direction);
+        return;
+    }
     WHIRL.forEach((dir, i) => scene.time.delayedCall(i * BALANCE.throwWhirlStepMs, () => thrower.face(dir)));
     scene.time.delayedCall(ITEM_THROW_LAUNCH_MS, () => thrower.face(thrower.direction));
 }
 
-/** Resolves on landing or scene shutdown; a missing CDN texture still flies. */
+/**
+ * Resolves on landing or scene shutdown; a missing CDN texture still flies.
+ *
+ * ## Timing is the same with reduced motion on or off
+ *
+ * The launch (`ITEM_THROW_LAUNCH_MS`) and the flight (`itemThrowFlightMs`)
+ * are what a party's hosts stamp on a throw's outcome (`hitDelayMs`,
+ * `impactMs`) so every screen lands the hit as its own tween does. So the
+ * setting changes only what moves: no whirl (the thrower faces its throw
+ * and holds for the launch), no arc (the item flies straight), and no
+ * impact bursts. The item still travels, because where it went IS the
+ * information.
+ *
+ * ## Depth
+ *
+ * The particle convention (`effect-depth.ts`): the item leaves from behind
+ * the thrower and flips over the bodies once clear of the thrower's tile,
+ * so it lands on top of its target. It used to draw at 10,000, over the
+ * darkness layer, so a throw on a dark floor showed where nothing else did.
+ */
 export function animateItemThrow(
     scene: Scene,
     data: ItemThrowVisual,
     thrower?: { direction: Direction8; face(direction: Direction8): void },
+    motion: ItemThrowMotion = {},
 ): Promise<void> {
+    const reduced = !!motion.reducedMotion;
     return new Promise(resolve => {
         const def = getItemDef(data.itemKey);
         const fromX = tileToWorld(data.from.x);
@@ -57,13 +118,37 @@ export function animateItemThrow(
         const sprite = def && scene.textures.exists(def.texture)
             ? scene.add.image(fromX, fromY, def.texture)
             : scene.add.circle(fromX, fromY, BALANCE.throwFallbackRadiusPx, 0xffffff);
-        sprite.setDepth(10_000).setScale(BALANCE.throwSpriteScale).setVisible(false);
+        sprite.setDepth(EFFECT_DEPTH_UNDER).setScale(BALANCE.throwSpriteScale).setVisible(false);
         const distance = Math.hypot(toX - fromX, toY - fromY);
         const duration = itemThrowFlightMs(data.from, data.to);
-        const arcHeight = def?.throwable?.arc || !data.pierce
+        const arcHeight = !reduced && (def?.throwable?.arc || !data.pierce)
             ? Math.max(BALANCE.throwFallbackRadiusPx,
                 Math.min(BALANCE.throwArcHeightPx, distance * BALANCE.throwArcHeightPerPixel))
             : 0;
+        const halfTile = DungeonConfig.TILE.TILE_SIZE / 2;
+        const impactKey = reduced ? undefined : itemThrowImpactKey(data.itemKey);
+        // Each hit bursts as the item's ground track passes its tile: the
+        // track runs straight from launch to landing, so a tile's share of
+        // the flight is its share of the distance.
+        const pendingHits = impactKey
+            ? (data.hits ?? []).map(at => ({
+                at,
+                share: distance > 0
+                    ? Math.hypot(tileToWorld(at.x) - fromX, tileToWorld(at.y) - fromY) / distance
+                    : 1,
+            })).sort((a, b) => a.share - b.share)
+            : [];
+        const burstHitsUpTo = (share: number) => {
+            while (pendingHits.length > 0 && pendingHits[0].share <= share) {
+                const { at } = pendingHits.shift()!;
+                EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                    key: impactKey!,
+                    mode: 'once',
+                    worldX: tileToWorld(at.x),
+                    worldY: tileToWorld(at.y),
+                });
+            }
+        };
         const timers: Phaser.Time.TimerEvent[] = [];
         let finished = false;
         const finish = () => {
@@ -73,6 +158,12 @@ export function animateItemThrow(
             timers.forEach(timer => timer.remove());
             sprite.destroy();
             resolve();
+        };
+        /** The tween reached the landing: any burst still owed, then the same cleanup. */
+        const land = () => {
+            if (finished) return;
+            burstHitsUpTo(Infinity);
+            finish();
         };
         scene.events.once('shutdown', finish);
         const launch = () => {
@@ -85,13 +176,23 @@ export function animateItemThrow(
                 ease: 'Linear',
                 onUpdate: tween => {
                     const t = tween.progress;
-                    sprite.y = fromY + (toY - fromY) * t - arcHeight * 4 * t * (1 - t);
+                    const groundY = fromY + (toY - fromY) * t;
+                    sprite.y = groundY - arcHeight * 4 * t * (1 - t);
+                    if (sprite.depth !== EFFECT_DEPTH_OVER
+                        && (t >= 0.5 || Math.hypot(sprite.x - fromX, groundY - fromY) > halfTile)) {
+                        sprite.setDepth(EFFECT_DEPTH_OVER);
+                    }
+                    burstHitsUpTo(t);
                 },
-                onComplete: finish,
+                onComplete: land,
                 onStop: finish,
             });
         };
-        if (thrower) {
+        if (thrower && reduced) {
+            // No whirl: face the throw, hold for the launch it would have taken.
+            thrower.face(thrower.direction);
+            timers.push(scene.time.delayedCall(ITEM_THROW_LAUNCH_MS, launch));
+        } else if (thrower) {
             WHIRL.forEach((dir, i) => timers.push(scene.time.delayedCall(
                 i * BALANCE.throwWhirlStepMs, () => thrower.face(dir),
             )));

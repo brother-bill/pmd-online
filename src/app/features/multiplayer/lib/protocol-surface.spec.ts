@@ -112,6 +112,13 @@ const PROTOCOL_KINDS = [
     // before the report can be re-asserted at all — doc 39 §2.2's rule, for
     // the one kind that needs it today.
     'trapSprung', 'trapResolved',
+    // Breakable walls (ticket mp-wall-sync's protocol half): one intent and
+    // one event. A wall broken on one screen only is a floor one player walks
+    // through and the other cannot. Unlike `trapSprung` the intent needs no
+    // watermark, because breaking is idempotent: a broken wall stays broken,
+    // so the host answers a re-sent report for a key already open with
+    // nothing. The ledger (`brokenWalls`) is in the hash and the snapshot.
+    'breakWall', 'wallBroken',
     // Co-op mission objectives use the same intent-up / ordered-event-down
     // spine, so completion survives history replay and late-join snapshots.
     'completeMission', 'missionCompleted',

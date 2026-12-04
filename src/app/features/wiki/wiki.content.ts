@@ -29,7 +29,7 @@ import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-e
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
-import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
+import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
 import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
@@ -83,8 +83,8 @@ export const TYPE_CHART: WikiTable = {
     ]),
 };
 
-export const ACCURACY_STAGES: WikiTable = {
-    caption: 'Accuracy and evasion stages',
+export const STAT_STAGES: WikiTable = {
+    caption: 'Stat stages',
     headings: ['Stage', 'Multiplier'],
     rows: Array.from({ length: 21 }, (_, stage) => [
         stage > 10 ? `+${stage - 10}` : String(stage - 10),
@@ -109,14 +109,14 @@ export const DAMAGE_EXAMPLE = {
     /** `calculatePMDDamage(...).damage`. */
     range: [9, 12],
     critRange: [14, 18],
-    /** Special Attack at PMD stage 12 (+2), which is +1 for the calculator. */
+    /** Special Attack at PMD stage 12 (+2): ×1.25 on the stage table, applied after the type swap. */
     boostedStage: 12,
-    boostedBaseRange: [18, 24],
-    boostedRange: [12, 16],
+    boostedRange: [12, 15],
 } as const;
 
 const EXAMPLE_MID = (DAMAGE_EXAMPLE.baseRange[0] + DAMAGE_EXAMPLE.baseRange[1]) / 2;
 export const EXAMPLE_ADJUSTED = EXAMPLE_MID * DAMAGE_EXAMPLE.pmdFactor / DAMAGE_EXAMPLE.mainlineFactor;
+export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * stageToMultiplier(DAMAGE_EXAMPLE.boostedStage);
 const round2 = (n: number): string => String(Math.round(n * 100) / 100);
 
 // ─── Moves ───
@@ -1430,7 +1430,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
                 `The middle is ${round2(EXAMPLE_MID)}. The PMD factor for Electric on Water is ×${DAMAGE_EXAMPLE.pmdFactor}, so: ${round2(EXAMPLE_MID)} × ${DAMAGE_EXAMPLE.pmdFactor} ÷ ${DAMAGE_EXAMPLE.mainlineFactor} = ${round2(EXAMPLE_ADJUSTED)}.`,
                 `The rolls run from ${round2(EXAMPLE_ADJUSTED)} × 0.875 = ${round2(EXAMPLE_ADJUSTED * 0.875)} to ${round2(EXAMPLE_ADJUSTED)} × 1.125 = ${round2(EXAMPLE_ADJUSTED * 1.125)}. Rounded down, the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}.`,
-                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the calculator gives ${DAMAGE_EXAMPLE.boostedBaseRange[0]}–${DAMAGE_EXAMPLE.boostedBaseRange[1]} and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
+                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the stage table multiplies ${round2(EXAMPLE_ADJUSTED)} by ${stageToMultiplier(DAMAGE_EXAMPLE.boostedStage)} to ${round2(EXAMPLE_BOOSTED)}, and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
             ] } },
             { title: 'The type chart', paragraphs: [
                 'For two defending types, multiply: two weaknesses make ×1.96. The whole chart is below.',
@@ -1445,12 +1445,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
             ] },
             { title: 'Stat stages', paragraphs: [
-                'Attack, Defense, Sp. Atk and Sp. Def stages run from 0 to 20, with 10 neutral. +1 and +2 both count as one main-series stage (×1.5), and −1 and −2 as one stage down (×2/3).',
-                'Accuracy and evasion use the table below directly.',
+                'Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Every stage up adds an eighth (+2 is ×1.25, +10 is ×2.25); drops bite harder (−4 is ×0.5, −10 is ×0.25).',
             ], more: { paragraphs: [
-                'For damage, the game multiplies the distance from 10 by 0.6, rounds it and caps it at ±6 main-series stages.',
-            ] }, table: ACCURACY_STAGES,
-            difference: `Stages run 0 to 20, and about ${BALANCE.pmdStagesPerMainlineStage} of them make one main-series stage. One Swords Dance does less than you expect.` },
+                'Damage is multiplied by the attacker’s stage and divided by the defender’s, on this same table. A critical hit ignores the attacker’s drops and the defender’s raises.',
+            ] }, table: STAT_STAGES,
+            difference: `A main-series stage is ${BALANCE.pmdStagesPerMainlineStage} stages here, and each one is worth less: one Swords Dance is ×${stageToMultiplier(10 + 2 * BALANCE.pmdStagesPerMainlineStage)}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1534,7 +1533,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Curse from a Ghost costs it a quarter of its HP and drains the target. From anyone else, it raises Attack and Defense and lowers speed.',
                 'Substitute puts a decoy on the floor with its own HP. Foes attack it.',
                 `Ingrain roots you in place for ${BALANCE.ingrainTurns} turns and heals ${BALANCE.ingrainHeal} HP every ${BALANCE.ingrainEveryTurns}. Nothing can move you while it lasts.`,
-                `Perish Song makes every foe of the singer faint after ${BALANCE.perishSongTurns} turns. The stairs and a Wonder Tile escape it.`,
+                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. A foe inside a wall, behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
             ] },
             { title: 'Not in this game', paragraphs: [
                 `${listAnd(UNMODELLED_STATUSES)} from Explorers of Sky are not here. Moves that cause them are withheld.`,

@@ -195,7 +195,10 @@ describe('the counts are the generator\'s draws', () => {
         let shops = 0;
         let wet = 0;
         for (const seed of SEEDS) {
-            const steps = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, seed, dungeonLevel: band.minDl }).generationSteps;
+            // The scene's path: reachability retries and the way-out pass, which
+            // moves a trap off the only way to the stairs (every trap counts as
+            // blocking here, the strictest case) and never takes one away.
+            const steps = DungeonGenerator.generateReachableFloor({ storeAllSteps: false, seed, dungeonLevel: band.minDl }).result.generationSteps;
             const step = steps[steps.length - 1];
             const status = step.floor_generation_status;
             let traps = 0, items = 0, buried = 0, monsters = 0, secondary = 0;

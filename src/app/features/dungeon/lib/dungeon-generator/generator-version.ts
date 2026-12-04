@@ -21,7 +21,8 @@
  * - `floorGenerationProfile` (`floor-generation-profile.ts`: the defaults,
  *   `floorGenerationProps` and the BALANCE densities it reads:
  *   item/secondary-terrain/river),
- * - the reachability retry sequence in `generateReachableFloor`,
+ * - the reachability retry sequence in `generateReachableFloor`, and its
+ *   way-out pass (`clearWayOut`, and which traps `trapBlocksWayOut` names),
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
  * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
  *   the trap pool and `trapIdentityAt`,
@@ -103,5 +104,16 @@
  *     field, only `items` moved (Tiny Woods and Sky Tower); terrain, stairs,
  *     traps, spawn tiles, the shop, the monster house and the rng stream are
  *     identical, and Surrounded Sea's draws stayed inside their runs.
+ *
+ * 7 — a trap that carries the walker away may no longer stand on the only
+ *     way to the stairs (player report 2026-12-03: a Warp Trap on the one
+ *     tile into a dead-end nook held the stairs, so every step toward them
+ *     warped the player off). `generateReachableFloor` now moves a Warp,
+ *     Gust or Random Trap on such a tile to another room tile, picked from
+ *     the layout seed. The pass is rare: on a sweep of DL 1/8/20 x seeds
+ *     1-300 one floor in 900 had such a trap. None of the three pinned
+ *     floors does, so their hashes did not move. The floors that did move
+ *     carry the same trap on a different square, which is still a
+ *     different floor from the one a v6 code promised.
  */
-export const GENERATOR_VERSION = 6;
+export const GENERATOR_VERSION = 7;

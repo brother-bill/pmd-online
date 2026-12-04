@@ -33,7 +33,7 @@ import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
 import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/shared/lib/util/rng';
 import { BALANCE } from '../app/shared/config/balance.config';
 import { dungeonLevel, getDungeonById } from '../app/shared/config/dungeon-registry';
-import { trapBandForDl, trapPoolForBand } from '../app/shared/config/trap-table';
+import { trapBandForDl, trapBlocksWayOut, trapPoolForBand } from '../app/shared/config/trap-table';
 
 export interface FloorFingerprint {
     /** FNV-1a over every tile's terrain type and position. */
@@ -112,24 +112,27 @@ export function fingerprintFloor(
 
     const floorSeed = floorSeedFrom(runSeed, floor);
     const hiddenStairs = floorHasHiddenStairs(floorSeed);
-    const generated = DungeonGenerator.generateReachableFloor({
-        storeAllSteps: false,
-        seed: floorSeed,
-        hiddenStairs,
-        dungeonLevel: dl,
-    });
-    const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];
-    const tiles = step.dungeon_data.list_tiles;
-    const info = step.dungeon_generation_info;
-
-    // Scene order: stream first, then the trap salt, then the pass that
-    // spends the stream on items and money piles.
-    seedGameplayRng(gameplaySeedForFloor(floorSeed));
+    // Scene order: the trap salt is armed before the layout, because the
+    // generator's way-out pass asks it which traps would warp the walker.
+    // It draws nothing, so arming it first moves no stream.
     const state = new DungeonStateManager();
     state.setTrapSalt(
         floorSeed,
         trapPoolForBand(trapBandForDl(dl, BALANCE.trapBandMidDl, BALANCE.trapBandLateDl)),
     );
+    const generated = DungeonGenerator.generateReachableFloor({
+        storeAllSteps: false,
+        seed: floorSeed,
+        hiddenStairs,
+        dungeonLevel: dl,
+        trapBlocksWay: (x, y) => trapBlocksWayOut(state.trapTypeAt(x, y)),
+    });
+    const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];
+    const tiles = step.dungeon_data.list_tiles;
+    const info = step.dungeon_generation_info;
+
+    // Then the stream, then the pass that spends it on items and money piles.
+    seedGameplayRng(gameplaySeedForFloor(floorSeed));
     state.setMoneyLevel(dl);
     state.processGenerationResult(
         tiles,

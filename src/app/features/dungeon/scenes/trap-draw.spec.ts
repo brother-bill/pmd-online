@@ -16,13 +16,16 @@ import { DungeonStateManager } from '../lib/dungeon-state';
  * The scene is the prototype over a fake (as `shop-resume.spec` does): only
  * the object manager and the bus registration are real concerns here.
  */
-function fakeScene() {
+function fakeScene(opts: { onCamera?: boolean } = {}) {
     const drawn = new Set<string>();
+    const sprites = new Map<string, { scale: number; setScale: ReturnType<typeof vi.fn>; active: boolean }>();
     const objectManager = {
         createObjectFromConfig: vi.fn((x: number, y: number, _key: string) => {
             drawn.add(`${x},${y}`);
+            sprites.set(`${x},${y}`, { scale: 1, setScale: vi.fn(), active: true });
         }),
         hasObjectAt: (x: number, y: number) => drawn.has(`${x},${y}`),
+        getObjectAt: (x: number, y: number) => sprites.get(`${x},${y}`),
         removeObject: vi.fn((x: number, y: number) => {
             drawn.delete(`${x},${y}`);
         }),
@@ -41,8 +44,15 @@ function fakeScene() {
         // Only the bus registrations are under test; the keyboard is absent
         input: { keyboard: undefined },
         onBus: (event: string, handler: (data: unknown) => void) => handlers.set(event, handler),
+        // The trap spring's reads (`playTrapSpring`): is the tile on camera,
+        // and the clock, tweens and shutdown hook its beat runs on. Off
+        // camera by default, so the drawing tests play no spring.
+        cameras: { main: { worldView: { contains: () => opts.onCamera ?? false } } },
+        time: { delayedCall: vi.fn(() => ({ remove: vi.fn() })) },
+        tweens: { add: vi.fn() },
+        events: { once: vi.fn(), off: vi.fn() },
     }) as unknown as DungeonScene;
-    return { scene, objectManager, handlers, dungeonState, reportTrap };
+    return { scene, objectManager, handlers, dungeonState, reportTrap, sprites };
 }
 
 describe('a sprung trap is drawn on its tile (doc 30 §1.2)', () => {
@@ -213,5 +223,81 @@ describe('a spent Summon Trap leaves the floor on screen too (owner 2026-12-02)'
 
         expect(trapOnTile()).toBeUndefined();
         expect(sprite()).toBe(false);
+    });
+});
+
+/**
+ * The trap spring on screen (`playTrapSpring`, the engine's `onTrapSpring`):
+ * a spring the leader can see is a beat the engine waits for; one out of
+ * view or in the dark is no beat at all; and a teammate's spring replays
+ * here as a cosmetic. The beat's own shape is `trap-spring-animation.spec.ts`.
+ */
+describe('the trap spring on screen (doc 30 §1.2)', () => {
+    interface SpringScene {
+        setupEventHandlers(): void;
+        playTrapSpring(spring: { at: { x: number; y: number }; trapType: string }): Promise<void> | undefined;
+        applyReplicatedTrap(trap: {
+            at: { x: number; y: number };
+            trapType: string;
+            outcome: 'sprung' | 'revealed' | 'smashed';
+            ledger?: { trapType: string; gone?: boolean; uses?: number };
+        }): void;
+    }
+    const springScene = (fake: ReturnType<typeof fakeScene>) => fake.scene as unknown as SpringScene & {
+        time: { delayedCall: ReturnType<typeof vi.fn> };
+        tweens: { add: ReturnType<typeof vi.fn> };
+    };
+
+    it('a spring on camera draws the trap, pops its sprite and hands the engine a beat', () => {
+        const fake = fakeScene({ onCamera: true });
+        const scene = springScene(fake);
+
+        const beat = scene.playTrapSpring({ at: { x: 2, y: 1 }, trapType: TrapType.Mud });
+
+        expect(beat).toBeInstanceOf(Promise);
+        expect(fake.scene.trapSpriteAt(2, 1)).toBe(true);
+        expect(scene.tweens.add).toHaveBeenCalledWith(expect.objectContaining({ targets: fake.sprites.get('2,1') }));
+        expect(scene.time.delayedCall).toHaveBeenCalledWith(BALANCE.trapSpringMs, expect.any(Function));
+    });
+
+    it('a spring off camera costs the turn nothing', () => {
+        const fake = fakeScene({ onCamera: false });
+        expect(springScene(fake).playTrapSpring({ at: { x: 2, y: 1 }, trapType: TrapType.Mud })).toBeUndefined();
+        expect(fake.objectManager.createObjectFromConfig).not.toHaveBeenCalled();
+    });
+
+    it('a spring in the dark, outside the leader’s sight, costs the turn nothing', () => {
+        const fake = fakeScene({ onCamera: true });
+        Object.assign(fake.scene, {
+            turnEngine: { visibleArea: () => ({ unlimited: false, tiles: new Set(['9,9']) }) },
+        });
+        expect(springScene(fake).playTrapSpring({ at: { x: 2, y: 1 }, trapType: TrapType.Mud })).toBeUndefined();
+    });
+
+    it('a teammate’s spring replays here, and a spent one does not', () => {
+        const fake = fakeScene({ onCamera: true });
+        fake.dungeonState.setTrapAt(2, 1, TrapType.Summon);
+        fake.dungeonState.setTrapAt(4, 1, TrapType.Summon);
+        const scene = springScene(fake);
+
+        scene.applyReplicatedTrap({ at: { x: 2, y: 1 }, trapType: TrapType.Summon, outcome: 'sprung' });
+        expect(scene.time.delayedCall).toHaveBeenCalledOnce();
+
+        scene.applyReplicatedTrap({
+            at: { x: 4, y: 1 },
+            trapType: TrapType.Summon,
+            outcome: 'sprung',
+            ledger: { trapType: TrapType.Summon, uses: BALANCE.trapSummonUses, gone: true },
+        });
+        expect(scene.time.delayedCall).toHaveBeenCalledOnce();
+        expect(fake.scene.trapSpriteAt(4, 1)).toBe(false);
+    });
+
+    it('a trap a teammate only SAW plays no spring', () => {
+        const fake = fakeScene({ onCamera: true });
+        fake.dungeonState.setTrapAt(2, 1, TrapType.Mud);
+        springScene(fake).applyReplicatedTrap({ at: { x: 2, y: 1 }, trapType: TrapType.Mud, outcome: 'revealed' });
+        expect(springScene(fake).time.delayedCall).not.toHaveBeenCalled();
+        expect(fake.scene.trapSpriteAt(2, 1)).toBe(true);
     });
 });

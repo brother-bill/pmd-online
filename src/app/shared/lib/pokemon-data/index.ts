@@ -98,4 +98,8 @@ export type { MoveDamageRule } from './pmd-move-power';
 
 // Move overrides data
 export type { PMDMoveOverride } from './pmd-move-overrides';
-export { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
+export {
+    EOS_CRINGE_MOVES,
+    PMD_MOVE_OVERRIDES,
+    PMD_VARIABLE_DAMAGE,
+} from './pmd-move-overrides';

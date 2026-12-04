@@ -3,15 +3,10 @@ import Phaser from 'phaser';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { isDirection8, particleOrientation, travelDirection, type ParticleOrientation } from './particle-orientation';
+import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from './effect-depth';
 
-/**
- * Pokémon sprites render at depth 10, shadows at 9 (PMDAnimationDriver).
- * Effects anchored on a tile (hits, bursts, status) draw over the entity;
- * projectiles spawn under the caster and flip to over once clear of its
- * tile, so they leave from behind the caster and land on top of the target.
- */
-export const EFFECT_DEPTH_UNDER = 9.5;
-export const EFFECT_DEPTH_OVER = 10.5;
+/** The particle depth convention (`effect-depth.ts`), re-exported for the loader's callers. */
+export { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER };
 
 export interface ParticleSheet {
     key: string; // "Absorb.None"

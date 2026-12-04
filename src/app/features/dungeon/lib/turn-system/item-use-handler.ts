@@ -1,4 +1,4 @@
-import { getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -617,6 +617,9 @@ export class ItemUseHandler {
             from,
             to,
             pierce,
+            // Where it bursts on the way: every body it reaches, unless a
+            // catch or a body ends it (those are not hits).
+            hits: body || catcher ? undefined : targets.map(target => ({ ...target.position })),
             animate: animation => { animations.push(animation); },
         });
         await Promise.all(animations);
@@ -1347,7 +1350,8 @@ export class ItemUseHandler {
                 // Gummis fill the belly AND raise IQ in-dungeon (doc 16) —
                 // the scene persists the type-derived gain to the eater's
                 // roster entry (team-menu Feed at base does the same math).
-                this.store.restoreBelly(20);
+                // The belly is the Info text's number too (`describeItem`).
+                this.store.restoreBelly(GUMMI_DUNGEON_BELLY);
                 EventBus.emit(AppEvents.ITEM_IQ_GAIN, {
                     entityId: target.id,
                     itemKey: def.id,

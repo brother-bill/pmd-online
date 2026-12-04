@@ -185,6 +185,7 @@ import { mayFieldLocalAllies } from './coop-allies';
 import { resolveHostedStrike, type StrikeIntent } from './host-strike';
 import { deliverPrompt } from './deliver-prompt';
 import { leaveMissionPrompt } from './leave-mission-prompt';
+import { confirmStairs } from './stairs-prompt';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,
@@ -264,6 +265,7 @@ import { UiSettingsService } from '../../../core/services/ui-settings/ui-setting
 import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/grid/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
+import { animateTrapSpring } from '../lib/trap-spring-animation';
 import { itemThrowPath } from '../lib/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
@@ -281,7 +283,7 @@ import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
 } from '../lib/weather/weather-overlay';
-import { canTarget, DarknessLayer } from '../lib/visibility';
+import { canTarget, DarknessLayer, isVisible } from '../lib/visibility';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { StoryDirectorService } from '../../story/services/story-director.service';
 import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
@@ -382,6 +384,7 @@ import type { KecleonSellOffer } from '../ui/dialog/kecleon-counter-dialog/kecle
 import {
     TRAP_TEXTURE_LOADS,
     trapBandForDl,
+    trapBlocksWayOut,
     trapObjectKey,
     trapPoolForBand,
 } from '../../../shared/config/trap-table';
@@ -839,6 +842,13 @@ export class DungeonScene extends BaseScene {
      * the whole 30s window anymore.
      */
     private waitingAtStairs = false;
+    /**
+     * One object per visit of this scene, replaced at `onInit` and at
+     * `onShutdown`. A floor advance holds the one it started under across
+     * its fade: a scene shut down (or restarted) while it waited is no
+     * longer that visit, and the advance stops (PMD-ONLINE 7878969271).
+     */
+    private sceneVisit = {};
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, PartyCarry>();
 
@@ -1108,7 +1118,7 @@ export class DungeonScene extends BaseScene {
             get lastReportedPos() { return scene.lastReportedPos; },
             set lastReportedPos(value) { scene.lastReportedPos = value; },
 
-            fadeToBlack: ms => scene.fadeToBlack(ms),
+            fadeToBlack: async ms => { await scene.fadeToBlack(ms); },
             beginFloorEntry: floor => scene.beginFloorEntry(floor),
             captureCarryOver: () => scene.captureCarryOver(),
             cleanupTurnSystem: (preserveMissionItemClaims, preserveBossBackdrop) =>
@@ -1426,6 +1436,7 @@ export class DungeonScene extends BaseScene {
     }
 
     override onInit() {
+        this.sceneVisit = {};
         this.rescueVisit = {};
         this.pendingRescueCompletions = new Map();
     }
@@ -3490,6 +3501,20 @@ export class DungeonScene extends BaseScene {
             }
         };
 
+        // The floor's own staircase (#5511): "Proceed to the next floor?",
+        // asked after anything on the stairs was picked up. Solo only for
+        // now: with a teammate on this floor it answers Proceed with no
+        // dialog, and the step proposes the stairs vote as it always has
+        // (ticket stairs-prompt-party asks there too).
+        this.turnEngine.onConfirmStairs = async () =>
+            confirmStairs({
+                partyOnFloor: () =>
+                    this.session.isActive() &&
+                    this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length > 0,
+                confirm: data => this.dialogService.confirm(data, STORY_DIALOG_BACKDROP),
+                t: (key, params) => this.promptText(key, params),
+            });
+
         // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
         // it never takes it. Declining costs nothing and leaves the (now
         // visible) staircase where it stands.
@@ -3542,6 +3567,10 @@ export class DungeonScene extends BaseScene {
         // and every price live in `secret-bazaar.ts`; this opens the dialog
         // and puts what came back into the log.
         this.turnEngine.onBazaarStall = async kind => this.openBazaarStall(kind);
+
+        // The trap spring (doc 30 §1.2): the trap pops on its tile and plays
+        // its burst, and the engine holds the effect until the beat is over.
+        this.turnEngine.onTrapSpring = spring => this.playTrapSpring(spring);
 
         // Deliver jobs (doc 05): stepping up to the client with their item
         // loose in the bag asks before anything leaves it. The engine spends
@@ -4580,7 +4609,7 @@ export class DungeonScene extends BaseScene {
         const thrower = opts.whirl !== false && player && this.playerAdapter
             ? { direction: this.playerAdapter.direction, face: (dir: Direction8) => player.face(dir) }
             : undefined;
-        return animateItemThrow(this, data, thrower);
+        return animateItemThrow(this, data, thrower, { reducedMotion: prefersReducedMotion() });
     }
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
@@ -4736,6 +4765,11 @@ export class DungeonScene extends BaseScene {
         if (!vote) return;
         if (vote.timer) clearTimeout(vote.timer);
         this.stairsVote = null;
+        // A vote that outlived the scene (left the run, a disconnect back
+        // to town) has no floor to leave: the camera, the board and the
+        // party wiring went with the shutdown (PMD-ONLINE 7878969271,
+        // "reading 'fadeEffect'" of undefined in fadeToBlack).
+        if (!this.scene.isActive()) return;
         // Reset before the rebuild so the fresh floor's presence isn't
         // still flagged atStairs (the new adapter is a live combatant)
         this.waitingAtStairs = false;
@@ -6510,6 +6544,12 @@ export class DungeonScene extends BaseScene {
                 visibleEnemyIds: this.visibleEnemies().map(e => e.id),
                 leaderHp: this.dungeonTurnStore.playerEntity()?.stats.hp ?? 0,
                 pickupTally: pickupTally(this.dungeonTurnStore.inventory(), this.dungeonTurnStore.runMoney()),
+                // The sprite's tile, not the engine's: a landed step is heard
+                // here before the engine has committed it.
+                onStairs: (() => {
+                    const at = this.player?.currentGridPosition;
+                    return !!at && !!tile(at.x, at.y)?.hasStairs;
+                })(),
             }),
             faceToggled: () => this.dungeonTurnStore.faceInPlaceToggled(),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
@@ -7096,10 +7136,14 @@ export class DungeonScene extends BaseScene {
             seeded && !tutorial &&
             !this.run.stairsLeadToBoss(floorNumber) &&
             floorHasHiddenStairs(floorSeed);
+        // The salt above is already armed, so the generator can ask which
+        // trap tiles would warp the walker off the only way to the stairs
+        // and move those (player report 2026-12-03).
         const generated = DungeonGenerator.generateReachableFloor({
             storeAllSteps: false,
             seed: floorSeed,
             hiddenStairs,
+            trapBlocksWay: (x, y) => trapBlocksWayOut(this.dungeonState.trapTypeAt(x, y)),
             ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
                 seeded ? { dungeonLevel: this.run.dl() } : {}),
         });
@@ -7109,6 +7153,12 @@ export class DungeonScene extends BaseScene {
                     (generated.carved
                         ? `carved a corridor after ${generated.attempts} attempts`
                         : `regenerated (attempt ${generated.attempts})`),
+            );
+        }
+        if (generated.movedTraps.length > 0) {
+            this.logger.info(
+                `[Dungeon] floor ${floorNumber}: moved ${generated.movedTraps.length} ` +
+                    'trap(s) off the only way to the stairs',
             );
         }
         this.dungeonGenerationResult = generated.result;
@@ -7522,6 +7572,33 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * One trap spring on its tile (`trap-spring-animation.ts`), as the
+     * engine's `onTrapSpring`: the beat it holds the effect for, or
+     * undefined when the leader cannot see the tile (darkness, or off
+     * camera), so an enemy springing a trap out of sight costs no time.
+     *
+     * `TRAP_TRIGGERED` has normally drawn the sprite already (a Wonder Tile
+     * was drawn with the floor); drawing it again is a no-op, and makes
+     * sure the trap is on screen for the one moment it must be.
+     */
+    private playTrapSpring(spring: { at: GridPosition; trapType: string }): Promise<void> | undefined {
+        if (!this.canSeeTile(spring.at)) return undefined;
+        this.drawTrap(spring.at.x, spring.at.y, spring.trapType);
+        return animateTrapSpring(this, spring, {
+            sprite: this.objectManager?.getObjectAt(spring.at.x, spring.at.y),
+            reducedMotion: prefersReducedMotion(),
+        });
+    }
+
+    /** Is this tile on camera and, on a dark floor, inside the leader's sight? */
+    private canSeeTile(at: GridPosition): boolean {
+        if (!this.cameras.main.worldView.contains(tileToWorld(at.x), tileToWorld(at.y))) return false;
+        const viewer = this.player?.currentGridPosition;
+        const area = this.turnEngine?.visibleArea(viewer) ?? null;
+        return !area || isVisible(area, at.x, at.y);
+    }
+
+    /**
      * Draw one trap/tile sprite. The ONE place a trap becomes visible —
      * sprung, sensed, or laid as permanent scenery (a Wonder Tile).
      */
@@ -7607,6 +7684,13 @@ export class DungeonScene extends BaseScene {
             // this client has no trap there at all — nothing to draw then.
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
             this.adoptTrapUses(x, y, trap.ledger?.uses);
+            // A teammate's spring plays here too, as a cosmetic: nothing on
+            // this screen waits for it. Its report leaves after the beat on
+            // the stepper's screen, so it lands here as the effect does there.
+            // Not for a trap this spring spent (its sprite just went).
+            if (trap.outcome === 'sprung' && this.objectManager?.hasObjectAt(x, y)) {
+                void this.playTrapSpring(trap);
+            }
         }
         if (!trap.targetEnemyId) return;
         const status = trap.status ?? [];
@@ -9302,7 +9386,12 @@ export class DungeonScene extends BaseScene {
             { hitDelayMs: request.hitDelayMs, animMs: request.hitDelayMs },
             {
                 swing: () => {
-                    if (player) whirlThrower(this, { direction: request.direction, face: dir => player.face(dir) });
+                    if (!player) return;
+                    whirlThrower(
+                        this,
+                        { direction: request.direction, face: dir => player.face(dir) },
+                        { reducedMotion: prefersReducedMotion() },
+                    );
                 },
                 hit: () => undefined,
                 idle: () => undefined,
@@ -9413,7 +9502,8 @@ export class DungeonScene extends BaseScene {
         // Our own leader whirled when we threw (`sendOwnThrow`).
         if (!own) this.swingThrowingGhost(item.peerId, item.direction, launchMs);
         this.flyThrownItem(item.peerId, item.itemKey, item.flight,
-            item.flight?.impactMs ?? Math.max(0, (item.impactMs ?? 0) - launchMs));
+            item.flight?.impactMs ?? Math.max(0, (item.impactMs ?? 0) - launchMs),
+            this.thrownItemHitTiles(item.hits ?? []));
         const landInMs = this.attackTimeline.outcomeDelayMs(item.peerId);
         const warp = getItemDef(item.itemKey)?.effect.kind === 'warp';
         for (const hit of item.hits ?? []) {
@@ -9671,6 +9761,22 @@ export class DungeonScene extends BaseScene {
         this.flyThrownItem(t.peerId, t.itemKey, flight, flight.impactMs ?? itemThrowFlightMs(flight.from, flight.to));
     }
 
+    /**
+     * Where a host-resolved throw's impact bursts go (`ItemThrowVisual.hits`):
+     * the tile each body it reached stood on when it was hit (a knocked-away
+     * body's `displacement.from`), read before the hits land. A miss is not a
+     * hit, and a body this screen cannot place (`hitTargetTile`) is skipped.
+     */
+    private thrownItemHitTiles(hits: readonly ReplicatedHit[]): GridPosition[] {
+        const tiles: GridPosition[] = [];
+        for (const hit of hits) {
+            if (hit.miss) continue;
+            const at = hit.displacement?.from ?? this.hitTargetTile(hit);
+            if (at) tiles.push({ x: at.x, y: at.y });
+        }
+        return tiles;
+    }
+
     /** An older thrower's flight: from their tile, with our board's wall/arc rules. */
     private guessPeerThrowFlight(t: PeerThrewEvent): PeerItemFlight | undefined {
         const engine = this.turnEngine;
@@ -9713,7 +9819,13 @@ export class DungeonScene extends BaseScene {
      * the thrower's tile then and lands `flightMs` later — which is when the
      * thrower's `outcomeDelayMs` says its hits, and its drop, are drawn.
      */
-    private flyThrownItem(peerId: string, itemKey: string, flight: PeerItemFlight | undefined, flightMs: number): void {
+    private flyThrownItem(
+        peerId: string,
+        itemKey: string,
+        flight: PeerItemFlight | undefined,
+        flightMs: number,
+        hits?: GridPosition[],
+    ): void {
         this.attackTimeline.strike(
             peerId,
             { hitDelayMs: flightMs, animMs: flightMs },
@@ -9721,7 +9833,7 @@ export class DungeonScene extends BaseScene {
                 swing: () => {
                     if (!flight) return;
                     void this.playThrowTween(
-                        { itemKey, from: flight.from, to: flight.to, pierce: flight.pierce },
+                        { itemKey, from: flight.from, to: flight.to, pierce: flight.pierce, hits },
                         { whirl: false },
                     );
                 },
@@ -10684,7 +10796,8 @@ export class DungeonScene extends BaseScene {
         return true;
     }
 
-    /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag.
+    /** Team collapse penalty (doc 03 §4): the money half. The item half is
+     *  `applyCollapseItemLoss`, called right after this in `returnToHub`.
      *  Returns the money lost so the results dialog can credit it. */
     private async applyCollapsePenalty(): Promise<number> {
         // The balance the cut is computed from and the debit are one
@@ -11941,13 +12054,18 @@ export class DungeonScene extends BaseScene {
 
     /** Advance to the next floor (same tileset, new layout) */
     private async advanceFloor(): Promise<void> {
+        // A scene already shut down has no camera to fade and no floor to
+        // leave; one shut down (or restarted) during the fade is another
+        // visit's from then on, so the advance stops there too.
+        const visit = this.sceneVisit;
         this.openingFloor = false;
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
-        await this.fadeToBlack(prefersReducedMotion()
+        const faded = await this.fadeToBlack(prefersReducedMotion()
             ? BALANCE.floorEntryReducedFadeMs
             : BALANCE.floorEntryFadeOutMs);
+        if (!faded || this.sceneVisit !== visit) return;
 
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
@@ -12116,20 +12234,28 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Awaitable fade-out; the black overlay persists until the next fadeIn. */
-    private fadeToBlack(ms: number): Promise<void> {
+    /**
+     * Awaitable fade-out; the black overlay persists until the next fadeIn.
+     * False when there was no camera to fade: the scene is shut down
+     * (PMD-ONLINE 7878969271), and a caller has no floor to leave.
+     */
+    private fadeToBlack(ms: number): Promise<boolean> {
         return new Promise(resolve => {
             const cam = this.cameras.main;
+            if (!cam) {
+                resolve(false);
+                return;
+            }
             // fadeOut() does NOT force-restart: if the previous floor's
             // fadeIn is still running (back-to-back stair hits), the call
             // is swallowed and the completion event never fires — reset
             // first, and back the event with a timer so a missed event can
             // never wedge the floor advance.
             cam.fadeEffect.reset();
-            const fallback = setTimeout(() => resolve(), ms + 250);
+            const fallback = setTimeout(() => resolve(true), ms + 250);
             cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
                 clearTimeout(fallback);
-                resolve();
+                resolve(true);
             });
             cam.fadeOut(ms, 0, 0, 0);
         });
@@ -12865,6 +12991,11 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.sceneVisit = {};
+        // The party session outlives this scene; a teammate's stair vote
+        // must not land on it (it would open a vote, and a timer, here)
+        this.session.onStairsVote = undefined;
+        this.session.onStairsReady = undefined;
         this.dungeonActionService.setInputGate(null);
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;

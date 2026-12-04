@@ -1,0 +1,648 @@
+# 83. Move balance: one path per move category, and rules for the moves EoS never had
+
+**Design, docs only** (automated job 7883, 2026-12-03, parent #5461). Nothing
+in this document is an owner decision. The planning run's choices are marked
+**Behavior (decided)**. Choices only the owner can make are in §6, each with
+a recommended default. Until the owner answers, a child ticket builds the
+default and keeps it in `balance.config.ts`, so changing the answer later
+means changing one number.
+
+**The problem, in one paragraph.** The dungeon has two kinds of move.
+Explorers of Sky (EoS) moves carry some EoS facts: exact PP, sure-hit
+accuracy, a range from the wiki tables, and the variable-damage tables.
+Every other number comes from the gen-9 mainline dex: power, accuracy,
+priority, hit count, effect chance and target. Moves EoS never had (gen 5
+onward) are mainline only. Combat reads those mainline fields in five
+scattered places. On top of that, about thirty moves take a by-name branch
+in `combat-resolver.ts` before range resolution, and a dozen hand tables in
+`move-support.ts` sort moves into effects. So there is no one place that
+says what a move does in a dungeon. A mainline number also lands in the
+dungeon unchanged, even where it means something else there: priority means
+nothing in a turn order where everyone acts once, Population Bomb is ten
+hits that each check accuracy, and field-wide moves currently reach the
+whole floor through walls. This document gives each category of move one
+path, one resolution order and one rule file. It also defines the balance
+layer that turns a mainline number into a dungeon number for moves EoS has
+no row for.
+
+## 1. Sources
+
+What a worker can actually read, and what it cannot:
+
+- **Bulbapedia's Mystery Dungeon tables.** Each move page has a
+  "Pokémon Mystery Dungeon series" section with the Explorers row (range,
+  PP, accuracy bars, power bars, and the effect in prose). "List of moves by
+  range" is where `pmd-canon-ranges.ts` was transcribed from. The variable
+  damage tables in `PMD_VARIABLE_DAMAGE` (`pmd-move-overrides.ts`) cite the
+  same pages (Low Kick, Flail, Crush Grip, Gyro Ball, Trump Card, Spit Up,
+  Magnitude, Return, Frustration). This is the source for any new EoS fact.
+- **pmdsky-debug, `symbols/overlay29.yml`**
+  (<https://github.com/UsernameFodder/pmdsky-debug>). It names EoS's combat
+  functions (`CalcDamage`, `DealDamage`, `PerformDamageSequence` and the
+  per-effect move handlers), so it is the source when a question is about
+  when something is checked, not what the number is. Doc 16's multi-hit
+  section already relies on it for per-strike accuracy and crit rolls.
+- **`docs/faq/` is not in the checkout.** The folder is gitignored except
+  its `README.md`, so the EoS move reference
+  (`pmd-eos-moves.raw.txt`) and `movelist.txt` exist only on the owner's
+  machine. A worker cannot regenerate from them, so a new EoS fact is
+  transcribed from Bulbapedia by hand, with the page cited in a comment.
+- **The committed EoS data is PP and sure-hit only.**
+  `pmd-move-data.generated.ts` holds 465 moves. Every one has `pmdPp`, and
+  118 have `pmdAccuracy: 0` (the game's "Always Hit"). `scripts/generate-move-data.ts`
+  says why nothing else was imported. EoS power is bar notation on a
+  different scale from the `@smogon/calc` engine our damage is tuned
+  against, so importing it "would detune combat". EoS accuracy bars are a
+  lossy abstraction, so mainline accuracy is kept wherever the game does not
+  say "Always Hit". Description paragraphs are the game's own text and are
+  never imported.
+
+Two consequences:
+
+- "EoS row" in this document means the committed EoS facts:
+  `PMD_MOVE_DATA` (PP, sure hit), `CANON_MOVE_RANGES` (range, target,
+  corner cutting) and `PMD_VARIABLE_DAMAGE` (the fixed and variable damage
+  tables). It also covers one new hand-transcribed table, `EOS_MOVE_FACTS`
+  (§2), for the few per-move EoS facts that change behavior (a hit count,
+  an effect chance, a cringe or immobilize that EoS adds or drops).
+- EoS power is not on that list. §6(a) asks the owner whether it should be.
+
+## 2. Resolution order
+
+Every field of a move is resolved in the same order, by one pure function,
+`resolveMoveRule(moveId)` in `move-rules/index.ts`. Its result is memoized
+per move and contains no RNG:
+
+1. **Override row.** `PMD_MOVE_OVERRIDES[id]` (`pmd-move-overrides.ts`),
+   this game's deliberate deviations, each one commented with its reason.
+   It extends to the new fields (`hits`, `effectChance`, `rule`), so the one
+   escape hatch (§4.7) is the table that already exists, not a second one.
+2. **EoS row.** The committed EoS facts listed in §1, plus `EOS_MOVE_FACTS`.
+3. **Category rule.** The move's category file (§3) derives the field from
+   the dex value under §4's balance rules (a priority move's range, a capped
+   flinch chance, a capped hit count).
+4. **Dex fallback.** The gen-9 `@pkmn/dex` value as it is today
+   (`getPMDMove`, which walks back through generations for a move gen 9
+   marks unobtainable). Range uses `classifyMove`'s heuristics here, which is
+   what `adaptMove` already does.
+
+**Behavior (decided): step 3's balance rules (§4.1 to §4.4) apply only to a
+move EoS never had**, meaning one with no `PMD_MOVE_DATA` row (465 moves do
+have one). An EoS move whose field has no transcribed EoS fact skips step 3
+and keeps its dex value, as it does today. Air Slash is an EoS move, so it
+keeps its 30% flinch until somebody transcribes its EoS chance. This keeps
+every EoS move exactly as it plays now, and confines §4 to the gen-5-onward
+moves it was written for. §4.5 is the exception: it is a rule about the run,
+not a translated mainline number, so it reaches every move.
+
+Per field:
+
+| Field | 1. Override | 2. EoS row | 3. Category rule | 4. Dex fallback |
+|---|---|---|---|---|
+| Power | `pmdPower` | none, §6(a) | the fixed, level, HP and OHKO rules give `fixedDamage` or a scalar (`resolveMovePower`) | `basePower` |
+| Accuracy | `pmdAccuracy` | `pmdAccuracy: 0` (sure hit) | OHKO floor and cap (§4.5); multi-hit is one check per strike | `accuracy` |
+| PP | `pmdPp` | `pmdPp` (all 465) | none | `pp` |
+| Hit count | `hits` (new) | `EOS_MOVE_FACTS.hits` | the hit cap (§4.4) | `multihit` |
+| Effect chance | `effectChance` (new) | `EOS_MOVE_FACTS.effects` | flinch and status caps (§4.1) | `secondaries[].chance` |
+| Range, target, corners | `range` / `target` / `cutsCorners` | `CANON_MOVE_RANGES` | priority to dash (§4.2), field-wide to room or floor (§4.3) | `classifyMove` |
+| Category (path) | `rule` (new), `damageRule`, `pmdCategory` | `EOS_MOVE_FACTS.rule` | the classifier in §3 | dex flags |
+
+The resolved rule records where each field came from (`source: 'override'
+| 'eos' | 'category' | 'dex'`). The wiki's damage calculator (#2135) and the
+move-info panel can then say "power: mainline" or "flinch chance: capped
+from 30%" without working it out again.
+
+**Behavior (decided): the layer changes where a number comes from, never
+when a draw is made.** For a move whose resolved values are the same as
+today's, the seeded stream is consumed exactly as now. The order is: one
+count draw for a ranged multi-hit, then accuracy, crit, variance and effects
+per strike, and `applySecondaryEffects` draws one roll per secondary even
+when Shield Dust refuses it. `combat-replay.golden.spec.ts` stays identical
+through every migration child. A child that deliberately changes a move's
+numbers (a cap, a hit count) changes that move only, and adds a scripted
+spec pinning its new draw count.
+
+## 3. The categories
+
+Each move has **one damage path** and **zero or more riders**. The damage
+path decides how many strikes there are and how each is computed. Riders are
+what a landed strike or a finished use adds. This split is how Fake Out
+(priority + flinch), Brave Bird (recoil), Fire Fang (status + flinch) and
+Hyper Beam (recharge) each get one path without multiplying the categories.
+
+- Damage paths: plain, multi-hit, fixed/level damage, OHKO, HP-based,
+  charge/two-turn, protection, counters, self-KO/HP cost, delayed, and
+  status (no damage).
+- Delivery (which tiles): priority/dash, room/floor range.
+- Riders: flinch, recoil/drain, recharge, trapping, stat moves, status, and
+  weather/field.
+
+The classifier in `move-rules/index.ts` assigns the path from the override's
+`rule`, then from `EOS_MOVE_FACTS`, then from dex signals (`multihit`,
+`ohko`, `damageRule`, `selfdestruct`, `flags.charge`, `flags.futuremove`,
+`self.volatileStatus`, `drain`, `recoil`, `secondaries`). Every rule file
+exports the same shape:
+
+```ts
+export interface MoveCategoryRule {
+    /** Does this rule own the move (path) or ride on it (rider)? */
+    matches(move: Move, eos: EosMoveFacts | undefined): boolean;
+    /** Fill the fields this category derives (§2 step 3). Pure, no draws. */
+    derive(move: Move, partial: ResolvedMoveRule): Partial<ResolvedMoveRule>;
+}
+```
+
+The resolver still executes the move. It reads `ResolvedMoveRule`, not the
+dex and not a by-name table. `calculatePMDDamage` keeps its signature: power
+reaches it through `getPMDMove`'s `basePower` (which already applies
+`pmdPower`) and `resolveMovePower`. The per-category context fields listed
+below are the only arguments each path adds.
+
+A category's line called "Replaces" names the current code that its child
+ticket deletes. When a child lands, the file no longer contains the line it
+names.
+
+### 3.1 Multi-hit (path)
+
+- **Members:** dex `multihit` (Fury Attack, Double Kick, Bonemerang, Bullet
+  Seed, Triple Axel, Population Bomb), unless an override says otherwise.
+- **Power:** per strike, the move's power. There is no escalation, so Triple
+  Axel's 20/40/60 is not modeled (an override may add it).
+- **Accuracy:** one check per strike, and a miss does not end the sequence
+  (doc 16). The dex's `multiaccuracy` changes nothing, because every
+  multi-hit move already checks each strike.
+- **Hit count:** override, then EoS, then the dex count under §4.4's cap. A
+  `[2, 5]` count keeps `BALANCE.multihitDistribution` (35/35/15/15). Any
+  other range draws uniformly, as `rollMultihitCount` does now.
+- **Effect chance:** riders roll per landed strike, as now.
+- **Range:** the canon range, otherwise `front-1`. Targets are locked at the
+  first strike.
+- **Calc:** `calculatePMDDamage(…, { hitsOverride: 1, … })` once per strike.
+  The calc never multiplies hits itself.
+- **Replaces:** the dex read in `strikes()` (`combat-resolver.ts` ~481), the
+  `hitsOverride: dexMove?.multihit ? 1 : undefined` at ~2131 (the rule's
+  `hits.max > 1` is the test), and `rollMultihitCount` (~4010) moves into
+  the rule file.
+- **File:** `move-rules/multi-hit.ts`.
+
+### 3.2 Fixed and level damage (path)
+
+- **Members:** `damageRule` `fixed`, `magnitude`, `iq`, `punishment`,
+  `stockpile`, `present`, `pp`, `target-weight`, `half-speed`,
+  `hidden-power` and `natural-gift`: Sonic Boom, Dragon Rage, Seismic Toss,
+  Night Shade, Psywave, Magnitude, Return, Frustration, Spit Up, Present,
+  Trump Card, Low Kick, Grass Knot, Gyro Ball, Hidden Power and Natural Gift.
+- **Power:** the `PMD_VARIABLE_DAMAGE` row (an EoS row). A new move of this
+  kind without an EoS row takes the nearest EoS sibling's rule through an
+  override, as Nature's Madness takes Super Fang's.
+- **Accuracy:** the usual order.
+- **Hit count:** 1.
+- **Range:** canon.
+- **Calc:** `resolveMovePower` returns `fixedDamage` / `scalar` /
+  `fixedImmunityOnly`. The resolver passes `attackerHp`, `defenderHp`,
+  `attackerLevel`, `attackerIq`, `movePpFraction`, `magnitudeLevel`,
+  `stockpileCount`, `presentPower` and `psywavePercent`. Every draw
+  (Magnitude, Present, Psywave) happens once per use on the floor host,
+  before the targets are iterated (doc 55).
+- **Replaces:** nothing in the resolver; this category is already one path.
+  Its rows move from `pmd-move-overrides.ts` to the rule file's table, and
+  the `damageRule` sorting in `pmd-move-power.ts` reads the rule.
+- **File:** `move-rules/fixed-damage.ts`.
+
+### 3.3 OHKO (path)
+
+- **Members:** `damageRule: 'ohko'` (Fissure, Guillotine, Sheer Cold, Horn
+  Drill).
+- **Power:** the defender's real HP (`fixedDamage = defenderHp`,
+  `fixedImmunityOnly`).
+- **Accuracy:** the dex's 30. §4.5 adds a level rule and a boss rule.
+- **Hit count:** 1.
+- **Range:** canon (`front-1`).
+- **Calc:** as §3.2.
+- **Replaces:** the `'ohko'` case in `resolveMovePower` stays. The
+  `enemy-ai.ts` ~444 `Infinity` score reads the rule's expected damage
+  (accuracy times HP), so the AI stops valuing a 30% move above everything.
+- **File:** `move-rules/ohko.ts`.
+
+### 3.4 HP-based (path)
+
+- **Members:** `damageRule` `user-hp` and `target-hp` (Flail, Reversal,
+  Crush Grip, Wring Out), and dex power that depends on HP (Eruption, Water
+  Spout, Super Fang, Endeavor, Final Gambit).
+- **Power:** an EoS tier table when there is one (`userHpScalars`,
+  `targetHpScalars`, `halveHpFraction`). A move with no EoS row keeps
+  `@smogon/calc`'s HP formula, fed real HP through `attackerHp` /
+  `defenderHp`, never species HP.
+- **Hit count:** 1.
+- **Range:** canon.
+- **Calc:** as §3.2. Final Gambit is also a self-KO (§3.16).
+- **Replaces:** `FIXED_NEEDS_DEFENDER_HP` in `pmd-move-power.ts` becomes the
+  rule's own member list.
+- **File:** `move-rules/hp-based.ts`.
+
+### 3.5 Priority and dash (delivery)
+
+- **Members:** dex `priority > 0` on a damaging move. The EoS ones (Quick
+  Attack, Extreme Speed, Mach Punch, Fake Out, Volt Tackle and the rest of
+  that `pmd-canon-ranges.ts` group) already have a canon range. The rule
+  is for the gen-5-onward ones (Accelerock, Jet Punch, Water Shuriken,
+  First Impression).
+- **Power, accuracy, hits:** the usual order. Priority itself has no effect
+  in the dungeon (§4.2).
+- **Range:** canon. Without a canon row, `front-2`, the dash (§4.2, §6(d)).
+- **Calc:** plain.
+- **Replaces:** the `(move.priority ?? 0) > 0` branch in `classifyMove`
+  (`pmd-move-adapter.ts` ~93), which today dashes physical priority moves
+  only. §4.2 extends it to special ones (Water Shuriken).
+- **File:** `move-rules/dash.ts`.
+
+### 3.6 Flinch (rider)
+
+- **Members:** a `secondaries` entry with `volatileStatus: 'flinch'` (mapped
+  to `cringe` by `mapDexStatus`), or a `MOVE_INFLICTED_STATUSES` cringe
+  (Quash).
+- **Chance:** override, then EoS, then, for a non-EoS move, the dex chance
+  capped by §4.1. Fake Out is an EoS move, so its 100 stands.
+- **Calc:** none. It rolls after the strike's damage, inside the
+  secondaries roll.
+- **Rule:** chain-disable (§5.1) applies.
+- **Replaces:** the flinch branch of `applySecondaryEffects`
+  (`combat-resolver.ts` ~3391), which reads `gen.moves.get(moveName).secondaries`.
+- **File:** `move-rules/flinch.ts`.
+
+### 3.7 Recoil and drain (rider)
+
+- **Members:** dex `recoil` (Take Down, Double-Edge, Brave Bird, Wood
+  Hammer, Head Smash), `drain` (Absorb, Giga Drain, Drain Punch, Horn Leech),
+  and `mindBlownRecoil` / `struggleRecoil`.
+- **Amount:** the dex fraction of damage dealt, at least 1 (as now).
+- **Order:** both apply even on a KO. Recoil can faint the user, and the
+  dead-sweep handles the body. Liquid Ooze reverses drain.
+- **Replaces:** the drain/recoil block that reads `dexMove.drain` /
+  `dexMove.recoil` (`combat-resolver.ts` ~2545 to ~2610).
+- **File:** `move-rules/recoil-drain.ts`.
+
+### 3.8 Charge, two-turn and recharge (path, with recharge as a rider)
+
+- **Members:** dex `flags.charge` (Solar Beam, Fly, Dig, Skull Bash, Sky
+  Attack, Razor Wind, Dive, Bounce, Phantom Force, Meteor Beam), and
+  `self.volatileStatus: 'mustrecharge'` (Hyper Beam, Giga Impact, Blast
+  Burn, Frenzy Plant, Hydro Cannon, Roar of Time, Rock Wrecker,
+  Prismatic Laser).
+- **Charge turn:** stores `stats.charging`. The release fires next turn with
+  `chargedRelease`. The rule lists the skips: sun for Solar Beam and Solar
+  Blade, No-Charger IQ (extra PP), Power Herb if added. Dig and the other
+  semi-invulnerable moves mark the body (`defenderDigging`), and the rule
+  says which moves hit it.
+- **Recharge:** a landed damaging hit sets `recharging`. Truant's pause
+  stays the ability engine's.
+- **Replaces:** `dexEarly?.flags.charge` and the by-name `'Solar Beam'` sun
+  test (~574 to ~600) and the `mustrecharge` read (~822).
+- **File:** `move-rules/charge-recharge.ts`.
+
+### 3.9 Trapping (rider)
+
+- **Members:** dex `volatileStatus: 'partiallytrapped'` (Bind, Wrap, Fire
+  Spin, Whirlpool, Sand Tomb, Clamp, Magma Storm, Infestation, Snap Trap,
+  Thunder Cage), mapped to `immobilized` with its damage tick. Also the
+  `SOURCELESS_INFLICTED` immobilize (`move-support.ts` ~203).
+- **Chance:** EoS immobilize odds where Bulbapedia gives them, otherwise
+  the move's own trap (100) under §4.1's status cap for non-EoS moves.
+- **Rule:** chain-disable (§5.1).
+- **Replaces:** the trapping arm of `mapDexStatus` (`status-engine.ts`
+  ~2158) as the classifier. The status engine keeps the state itself.
+- **File:** `move-rules/trapping.ts`.
+
+### 3.10 Stat moves (path for status moves, rider for damaging ones)
+
+- **Members:** dex `boosts` (Swords Dance, Growl, Screech), `self.boosts`
+  and secondaries' `boosts` / `self.boosts` (Close Combat, Overheat, Psycho
+  Boost, Ancient Power, Metal Claw), and the hand tables `MOVE_BOOSTS`,
+  `PLUS_MINUS_MOVES`, `ACUPRESSURE_*`, `POWER_TRICK_MOVE`,
+  `BELLY_DRUM_MOVE`, `STAGE_SWAP_MOVES`, `PSYCH_UP_*`, `HAZE_MOVE`,
+  `TOPSY_TURVY_MOVE`, `POISONED_ONLY_BOOSTS`, `TYPE_GATED_BOOSTS` and
+  `NON_GHOST_CURSE_BOOSTS`.
+- **Stages:** the dex numbers on EoS's stage scale (`neutralStatStage`
+  10, `maxStatStage` 20).
+- **Chance:** the usual order. A self-boost rider is not capped (it is the
+  user's own effect).
+- **Range:** a status move by canon range, `self` without one. A team boost
+  is `room` + `party`.
+- **Replaces:** the boost arm of `applySecondaryEffects` (~3391) and the
+  by-name stage tables above (they become rows in this file). `Haze`'s
+  by-name branch (~620) becomes the rule's room-plus-user target.
+- **File:** `move-rules/stat-change.ts`.
+
+### 3.11 Status (path for status moves, rider for damaging ones)
+
+- **Members:** dex `status` / `volatileStatus` (Thunder Wave, Will-O-Wisp,
+  Spore, Confuse Ray, Yawn, Leech Seed, Taunt, Encore, Torment, Disable),
+  secondaries' `status` (Thunderbolt's paralysis, Scald's burn), and
+  `MOVE_INFLICTED_STATUSES` (`move-support.ts` ~161), `TEAM_CURE_MOVES`,
+  `MOVE_HEALS`, `HEALING_WISH_MOVE`, `PURIFY_MOVE`, `PSYCHO_SHIFT_MOVE`,
+  `PAIN_SPLIT_MOVE`, `STRENGTH_SAP_MOVE`, `SPITE_MOVE`, `GRUDGE_MOVE`,
+  `NAPPING_MOVE`, `INGRAIN_MOVE` and `UPROAR_MOVE`.
+- **Chance:** a status move's own effect is its accuracy. A damaging move's
+  secondary status is the usual order, under §4.1's cap for non-EoS moves.
+- **Rule:** chain-disable (§5.1) for sleep and paralysis.
+- **Replaces:** the status arm of `applySecondaryEffects` (~3391), the
+  by-name status tables above, and the Healing Wish / Shed Tail / Teleport
+  branches (~709 to ~721), which become `self-cost.ts` and a `teleport` row
+  here.
+- **File:** `move-rules/status.ts`.
+
+### 3.12 Weather and field (rider on the floor)
+
+- **Members:** `WEATHER_SETTING_MOVES` (`move-support.ts` ~13),
+  `FLOOR_CONDITION_MOVES` (~492, terrains, Gravity, Mud Sport, Water Sport,
+  Wonder Room, Magic Room), `TOGGLED_CONDITIONS`, `TRICK_ROOM_MOVE`,
+  `DEFOG_MOVE`, `AURORA_VEIL_MOVE`, and hazards (Spikes, Toxic Spikes,
+  Stealth Rock, Sticky Web) as traps laid on tiles.
+- **Range:** `floor` for a weather or a floor condition (it is one floor
+  state, shared by every screen through `checkWeatherMove`). Hazards lay
+  traps in the user's room (§4.3).
+- **Replaces:** the weather/floor-condition branch (`combat-resolver.ts`
+  ~640) and the by-name Trick Room branch (~628). They become the rule's
+  `effect: 'floor-state'`.
+- **File:** `move-rules/field.ts`.
+
+### 3.13 Room and floor range (delivery)
+
+- **Members:** every move whose resolved range is `room`, `floor` or
+  `around-2`. From the dex fallback that is `target` `all`, `foeSide`,
+  `allySide`, `allyTeam`, `allAdjacent` / `allAdjacentFoes` status moves,
+  and sound status moves (`classifyMove` ~60 to ~75).
+- **Range:** canon, otherwise §4.3's mapping.
+- **Rule:** §5.2. Nothing reaches a body through a wall: `room` is the
+  user's room (or the corridor tiles in sight when the user is in a
+  corridor), and `floor` is the floor state (§3.12) plus, for a move that
+  touches bodies, the user's room only.
+- **Replaces:** `classifyMove`'s field-wide guesses and `RangeResolver`'s
+  `'floor'` case (`range-resolver.ts` ~100), which returns "all entities".
+  Perish Song's `getAllCombatants()` (`combat-resolver.ts` ~1330) takes the
+  room too.
+- **File:** `move-rules/area.ts`.
+
+### 3.14 Protection (path)
+
+- **Members:** the protecting rows of `DEFENSIVE_STATUS_MOVES`
+  (`move-support.ts` ~38: Protect, Detect, Spiky Shield, Baneful Bunker,
+  Obstruct, Silk Trap, Burning Bulwark, Max Guard, Reflect, Light Screen,
+  Safeguard, Mist), `DECOY_MOVE` (Substitute) and `SHED_TAIL_MOVE`. The
+  same table's Counter, Mirror Coat and Metal Burst rows are §3.15's.
+- **Duration:** the status engine's table. The rule says which state and on
+  whom (Safeguard per entity: doc 10 §2's replication rule, as now).
+- **Replaces:** the defensive-state branch (`combat-resolver.ts` ~655) and
+  the Substitute branch (~684). Both become one `effect: 'self-state'`
+  dispatch.
+- **File:** `move-rules/protection.ts`.
+
+### 3.15 Counters (path)
+
+- **Members:** Counter, Mirror Coat and Metal Burst (reactive states in
+  `DEFENSIVE_STATUS_MOVES` ~56), Bide, Comeuppance, Beat Up and Fling (all
+  `damageRule: 'resolver'`), Payback, Revenge, Avalanche, Assurance, and the
+  callers in `MOVE_CALLERS` (Metronome, Assist, Copycat, Me First).
+- **Power:** what was taken (Counter's reflected damage), the stored damage
+  (Bide), the roster (Beat Up), the held item (Fling).
+- **Calc:** the reactive damage is a `fixedDamage` with `fixedImmunityOnly`.
+  Beat Up calls the calc once per member, as a multi-hit strike.
+- **Replaces:** the four by-name branches (`combat-resolver.ts` ~604 to
+  ~615) and the caller branch (~620). They become one table from move to
+  handler in this file. The handlers stay where they are; only the dispatch
+  moves.
+- **File:** `move-rules/counter.ts`.
+
+### 3.16 Self-KO and HP cost (rider after the use)
+
+- **Members:** dex `selfdestruct: 'always'` (Explosion, Self-Destruct,
+  Misty Explosion), `selfdestruct: 'ifHit'` (Memento, Final Gambit, Healing
+  Wish, Lunar Dance), HP costs (Belly Drum, Curse for a Ghost, Substitute,
+  Shed Tail, Clangorous Soul, Fillet Away), and `mindBlownRecoil` (Mind
+  Blown and Steel Beam: half the user's max HP).
+- **Rule:** §4.5's self-KO limits. Damp still stops an explosion.
+- **Replaces:** the `selfdestruct === 'always'` read (`combat-resolver.ts`
+  ~843) and the by-name `BELLY_DRUM_MOVE` / `CURSE_MOVE` costs.
+- **File:** `move-rules/self-cost.ts`.
+
+### 3.17 Delayed (path)
+
+- **Members:** dex `flags.futuremove` (Future Sight, Doom Desire), and Wish
+  and Yawn as delayed effects.
+- **Today:** Future Sight and Doom Desire are plain damaging hits that land
+  at once. No turn-system file mentions them, which is a mislabeled move
+  under the no-mislabel rule. Yawn's delay is already the status engine's.
+- **Path:** the use marks the target with a `delayed` state carrying the
+  damage computed now (the calc runs at use time, on the host, so every peer
+  replays one number), and the state lands it after `BALANCE.delayedMoveTurns`
+  of the target's turns (EoS: Bulbapedia's Future Sight row). If the target
+  leaves the floor, the hit is lost.
+- **Replaces:** nothing; this is new behavior and its own child ticket.
+- **File:** `move-rules/delayed.ts`.
+
+**Behavior (decided): the by-name branches go, the handlers stay.** Each
+`if (moveName === X)` at `combat-resolver.ts` ~604 to ~721 becomes a lookup
+on `ResolvedMoveRule.effect`, and `move-support.ts` keeps only what is not a
+move rule (`isCallableMove`, `metronomeMoves`, `WITHHELD_MOVE_REASONS`,
+`isMoveImplemented`, which reads `resolveMoveRule` instead of its own table
+list). The resolver's handlers (`resolveCurse`, `resolveBide`, …) keep their
+code, so a migration child is a dispatch change that is safe to make
+mechanically.
+
+## 4. The balance system for moves EoS never had
+
+These rules apply only when §2 reaches step 3 for that field. An EoS row
+always wins, so no EoS move changes. Every number below lives in
+`balance.config.ts` under `BALANCE.moveRules`, not in a rule file.
+
+### 4.1 Effect chance caps
+
+- **Flinch (cringe):** a non-EoS move's flinch chance is
+  `min(dex chance, BALANCE.moveRules.flinchChanceCap)`. Default **20%**
+  (§6(c)). In the mainline games, a flinch only matters when the user moves
+  first. In a dungeon it always costs the target a turn, so it is worth more
+  per percent. Icicle Crash, Zing Zap and Heart Stamp (30% in the dex)
+  become 20%. Air Slash and Iron Head are EoS moves and keep 30%.
+- **Major status on a damaging move:** sleep, paralysis, freeze, confusion
+  and immobilize are capped at `statusChanceCap`, default **30%** (§6(c)).
+  Burn and poison are not capped (they do not cost turns). A non-EoS 100%
+  secondary (Nuzzle's paralysis) keeps 100% only through an override with a
+  reason. Otherwise the cap applies, because a sure paralysis on every hit
+  chains (§5.1).
+- **Serene Grace multiplies after the cap**, and the result is capped again
+  at `sereneGraceCap` (default 50%), so the ability still counts but cannot
+  make a flinch move a lock.
+
+### 4.2 Priority
+
+The dungeon has no in-turn order to move up, so priority becomes reach.
+Every damaging move with `priority > 0` and no canon range is `front-2`,
+the dash (the user closes one empty tile and strikes). This applies to
+physical and special moves alike, and does not cut corners, as the EoS
+dash group in `pmd-canon-ranges.ts` does not. Default: **+1 and +2 both
+map to `front-2`** (§6(d)), and +3 or more maps the same way. A mainline
+"first turn only" condition (First Impression) becomes "the user's first
+use on this floor". A negative priority means nothing and is dropped.
+
+### 4.3 Field-wide to room or floor
+
+| Dex target | Dungeon range | Bodies touched |
+|---|---|---|
+| `all` (weather, terrain, rooms, Gravity) | `floor` | none; one floor state |
+| `foeSide` (Spikes, Sticky Web, Stealth Rock) | `room` | traps on tiles in the user's room |
+| `allySide` / `allyTeam` (Reflect, Tailwind, Lucky Chant, Life Dew) | `room` + `party` | teammates in the user's room |
+| `all` on a damaging move (Earthquake, Surf, Discharge) | `room` (canon where a row exists) | everyone in the room, allies included (doc 07 §3.5) |
+| a status move that harms bodies (Haze, Teeter Dance, and Perish Song by override, §5.2) | `room` | everyone in the room |
+
+Default: **room** for anything that touches a body, **floor** only for a
+floor state (§6(e)). This is §5.2's rule in data form. EoS's floor-wide
+team moves (`FLOOR_PARTY`: Milk Drink, Moonlight, Morning Sun, Beat Up)
+keep their canon reach, because §5.2 is about harming a body, and these
+help the user's own team.
+
+### 4.4 Hit count caps
+
+- A non-EoS fixed count above `hitCap` (default **5**) is capped at 5, with
+  power unchanged. Today that is Population Bomb (10) alone. §6(f) offers
+  keeping 10 at reduced power instead.
+- `[2, 5]` keeps the 35/35/15/15 distribution. Skill Link's "always 5" is
+  `hitCap`.
+- Escalating moves (Triple Axel, Triple Kick) keep flat power unless an
+  override adds escalation.
+
+### 4.5 OHKO and self-KO limits
+
+- **OHKO:** it fails against a target of higher level (mainline's rule;
+  the child checks Bulbapedia's Explorers rows for Fissure and Sheer Cold
+  before shipping it). Bosses (`isBoss`, and the Colosseum's champions) are
+  immune and get the "unaffected" line. Accuracy is
+  `30 + (user level − target level)` clamped to [30, 50], so a level gap
+  cannot make it a sure kill.
+- **Self-KO:** Explosion and friends keep "the user faints, hit or miss".
+  Two limits are added. A self-KO move is never chosen by the ally AI unless
+  the tactic allows it (today's tactic gate), and a self-KO in a co-op party
+  counts as a faint for the run's revive and defeat rules, never as a free
+  sacrifice. The HP costs (Belly Drum's half, Clangorous Soul's third) fail
+  when the user's HP is at or below the cost (mainline's rule).
+
+### 4.6 Power and accuracy
+
+A non-EoS move keeps its dex power and accuracy (doc 16's decision, the
+generator's, and §6(a)'s default). The one rewrite is accuracy over 100 or
+`true` (sure hit), which stays a sure hit, the same as `pmdAccuracy: 0`.
+
+### 4.7 The per-move override escape hatch
+
+Any field of any move can be pinned in `PMD_MOVE_OVERRIDES` with a comment
+saying why: `hits`, `effectChance`, `rule`, and the existing `pmdPower`,
+`pmdAccuracy`, `range`, `target` and `damageRule`. An override beats the
+EoS row too, so it is also how this game deliberately differs from EoS. A
+spec (`move-rules/overrides.spec.ts`) fails if an override sets a field to
+the value it already resolves to without it, so the table only holds real
+deviations.
+
+## 5. Two cross-cutting rules
+
+### 5.1 Chain-disable
+
+No body can be held out of action indefinitely by one foe repeating one
+move. The turn-costing states are **cringe, sleep, paralysis's skipped turn,
+immobilize and Perish Song's count**:
+
+- **Cringe:** after a cringe ends, the body is immune to cringe for
+  `BALANCE.moveRules.cringeImmunityTurns` of its own turns (default 1,
+  §6(b)). Today a cringe is spent in one turn (`status-engine.ts` ~936,
+  `turn: 'lostOnce'`) and can land again on the very next strike, so a fast
+  flinch user locks its target.
+- **Sleep and immobilize:** a body that just woke or broke free cannot be
+  put back into the same state for one turn.
+- **Paralysis:** its skipped turns are rolled as now, but never two in a
+  row.
+- **Perish Song:** a body already counting down is not reset by a second
+  song (the count never restarts), and the song reaches the room, not the
+  floor (§4.3).
+
+The guard lives in the status engine's apply step, so every source (a
+move, an ability, a trap, an orb) obeys it. The rule files only declare
+which states are turn-costing.
+
+### 5.2 Nothing hits through walls or floors
+
+A move touches a body only if it has a path to it: a line not broken by a
+wall tile, a burst whose tiles are reachable from the user (`around-1` and
+`around-2` skip tiles behind a wall), or a room the user is in. `floor`
+range never means "every body on the floor". It means the floor's state,
+plus the user's room for any body effect. No move reaches another floor
+(a party member on a different floor in co-op is never a target). One
+spec per range in `range-resolver.spec.ts` puts a target behind a wall and
+asserts it is untouched.
+
+This overrides one EoS canon row on purpose. `pmd-canon-ranges.ts` files
+Perish Song under `FLOOR_ENEMIES` ("all enemies on the floor"), and
+`resolvePerishSong` reads `getAllCombatants()`, so today the song reaches
+every hostile body on the floor through any number of walls. It becomes a
+`PMD_MOVE_OVERRIDES` row (`range: 'room'`) with this section as its reason.
+The floor-wide team moves stay canon (§4.3).
+
+## 6. Questions for the owner
+
+Each has a recommended default. The children build the default, and every
+number is a `BALANCE.moveRules` entry.
+
+- **(a) Power scale for EoS moves.** Keep `@smogon` base power (doc 16's
+  and the generator's decision, and what damage and enemy tuning are built
+  on), or move to EoS power, which needs a formula change (EoS power is on
+  a different scale, so the whole damage formula and every enemy would need
+  retuning). **Recommend: keep `@smogon` base power.**
+- **(b) A cringe immunity after a cringe.** If EoS has none (pmdsky-debug
+  names no such check, and Bulbapedia's Cringe status page describes none),
+  do we add one anyway? **Recommend: yes, one turn**, as this game's
+  deliberate difference, because flinch moves are capped but EoS's own 100%
+  ones (Fake Out) and Serene Grace are not.
+- **(c) Flinch and status chance caps for non-EoS moves.** **Recommend:
+  flinch 20%, turn-costing status 30%, Serene Grace's result 50%.**
+  Alternative: no caps, with mainline chances as-is.
+- **(d) Priority mapping.** Do +1 and +2 both become the `front-2` dash?
+  **Recommend: yes, both.** Alternative: +1 is `front-2` and +2 also
+  ignores the dungeon's speed tiers (one free extra action), which is
+  stronger and harder to read.
+- **(e) Field-wide moves.** Room or floor? **Recommend: room for anything
+  that touches a body, floor only for a floor state (weather, terrain,
+  rooms).**
+- **(f) Very long hit counts (Population Bomb's 10).** **Recommend: cap at
+  5 with power unchanged.** Alternative: keep 10 at half power, or keep 10
+  as-is (200 total power at 20 each).
+
+## 7. Children
+
+The tickets under #5461. The parent issue's tracker was not readable from
+this job (the repository's token has no issue access), so numbers are left
+to the filer. This is the split the children follow, in landing order:
+
+1. **MR-0, rule resolver and table.** `move-rules/index.ts`,
+   `ResolvedMoveRule` with field sources, `EOS_MOVE_FACTS` (empty), and the
+   `BALANCE.moveRules` block. No behavior change, and the golden is
+   identical.
+2. **MR-1, multi-hit and hit cap** (§3.1, §4.4).
+3. **MR-2, secondaries:** flinch, status, stat and trapping riders out of
+   `applySecondaryEffects` (§3.6, §3.9 to §3.11), with the caps (§4.1).
+4. **MR-3, recoil, drain, charge and recharge** (§3.7, §3.8).
+5. **MR-4, self-KO, HP cost and OHKO limits** (§3.3, §3.16, §4.5).
+6. **MR-5, by-name dispatch:** protection, counters, field and the
+   remaining `move-support.ts` tables become rule rows (§3.12, §3.14,
+   §3.15).
+7. **MR-6, area and walls:** priority to dash, field-wide to room or floor,
+   and §5.2's specs (§3.5, §3.13, §4.2, §4.3).
+8. **MR-7, delayed moves:** Future Sight and Doom Desire (§3.17).
+9. **MR-8, the wiki and move-info panel** show each field's source.
+
+Two fixes are named in the brief as part of this work. Neither has a
+commit or branch in this checkout on 2026-12-03, so both are **in flight**:
+
+- **The cringe fix** (§5.1): the post-cringe immunity in the status
+  engine's apply step. Today a cringe is spent in one turn and can land
+  again on the very next strike.
+- **The Perish Song fix** (§5.1, §5.2): the song reaches the user's room,
+  not every hostile body on the floor through walls
+  (`resolvePerishSong`'s `getAllCombatants()`), and a second song does not
+  restart a count.

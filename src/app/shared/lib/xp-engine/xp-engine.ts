@@ -32,7 +32,9 @@ import { MAX_LEVEL } from '../../types/pokemon';
  *
  * The enemy level enters as `enemyLevel + BALANCE.xpYieldLevelOffset`: a
  * small offset that lifts the starved Lv 3–7 floors of the first dungeons
- * (a Lv 5 starter's Tiny Woods B1F kill 2 → 4 XP) and fades as levels rise.
+ * (a Lv 5 starter's Wingull kill at Lv 3, Tiny Woods B1F when it went in,
+ * 2 → 4 XP) and fades as levels rise. Since the opening ease B1F is Lv 2,
+ * where a kill pays that starter 2–7 XP by species (`odds-claims.spec.ts`).
  */
 export function xpYield(bst: number, enemyLevel: number, receiverLevel = enemyLevel): number {
     const baseExp = Math.round((bst * bst) / BALANCE.xpBstDivisor);

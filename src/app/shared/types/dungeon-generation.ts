@@ -25,6 +25,14 @@ export interface DungeonGenerationConfig {
      * every peer agrees on.
      */
     hiddenStairs?: boolean;
+    /**
+     * Would the trap on tile (x, y) carry the walker away? Read only by
+     * `generateReachableFloor`'s way-out pass, which moves such traps off
+     * the only way to the stairs. The scene answers from the floor's trap
+     * identities (`DungeonStateManager.trapTypeAt` + `trapBlocksWayOut`),
+     * which must already be armed; left out, every trap counts.
+     */
+    trapBlocksWay?: (x: number, y: number) => boolean;
     advancedSettings?: AdvancedGenerationSettings;
     generationConstants?: GenerationConstants;
     dungeonData?: Dungeon;

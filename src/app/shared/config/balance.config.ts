@@ -864,6 +864,24 @@ export const BALANCE = {
      * `restartRetryMs`, plus up to `restartJitterMs` so a pod's players do
      * not all knock on the same millisecond, for `restartWindowMs` after
      * the restart began, and only then gives up (`relay-restart`).
+     *
+     * The window's FIRST attempt (#5546) waits only `restartFirstRetryMs`
+     * plus up to `restartFirstJitterMs`, 0.25–1 s: during a rollout the
+     * standby relay already holds the lease and serves (doc 50 §3.3), so
+     * the 2 s wait alone would put players back later than the ~2 s target.
+     * Against a relay that is really down that attempt simply fails and the
+     * 2 s cadence takes over.
+     *
+     * The relay's sums for that first knock (pmd-world README, "The edge in
+     * front"): a full pod, 200 seats (50 × 4 worlds), spread uniformly over
+     * the 750 ms jitter is 200 / 0.75 ≈ 270 hellos a second. Each socket is
+     * pre-hello for one round trip (~50–150 ms) before its `welcome`, so
+     * about 270 × 0.15 ≈ 40 are pre-hello at once, against the relay's
+     * `preHelloCeiling` of 250 (200 seats + 50), and the whole house at once
+     * would still fit. One address still holds at most
+     * `PRE_HELLO_PER_CLIENT` (5) of them, as before; a sixth tab there gets
+     * a 429 and falls back to the 2 s cadence. If the seat count, those caps
+     * or this jitter change, redo the sums.
      */
     worldAvailability: {
         directoryTimeoutMs: 4_000,
@@ -872,6 +890,8 @@ export const BALANCE = {
         recheckMinMs: 15_000,
         recheckMaxMs: 60_000,
         transitionCap: 5,
+        restartFirstRetryMs: 250,
+        restartFirstJitterMs: 750,
         restartRetryMs: 2_000,
         restartJitterMs: 500,
         restartWindowMs: 120_000,
@@ -2664,11 +2684,11 @@ export const BALANCE = {
     /**
      * Perish Song: every hearer counts down from this and then faints, and
      * the countdown is the whole move — no damage, no resistance, no type
-     * immunity. Short enough that the singer lives to see it land, long
-     * enough that walking out of the floor (or a Wonder Tile) is a real
-     * answer rather than a formality.
+     * immunity. Explorers of Sky's own count (`PERISH_SONG_TURN_RANGE`,
+     * [3, 3) in the game's data): the faint lands on the third turn after
+     * the song, so the stairs or a Wonder Tile are still a real answer.
      */
-    perishSongTurns: 4,
+    perishSongTurns: 3,
     /**
      * Disable: the target's last move is sealed for this many turns. Torment
      * has no knob — EoS's Torment "persists as long as the target remains on
@@ -2843,6 +2863,16 @@ export const BALANCE = {
      */
     stenchTerrifyChance: 0.12,
     /**
+     * The most a flinch move Explorers of Sky never had (Upper Hand, Zing
+     * Zap, Mountain Gale …) may cringe for, 0 to 1: the highest chance EoS
+     * gives any ordinary flinch move (Rock Slide and six more share
+     * `ROCK_SLIDE_CRINGE_CHANCE`, 30%; Fake Out's 35% is its own rule, not
+     * an ordinary one). A dex chance under it stands. Provisional until
+     * doc 83's owner question settles the rule for non-EoS moves. The EoS
+     * moves' own chances are `EOS_CRINGE_PERCENT` (`pmd-move-overrides.ts`).
+     */
+    nonEosCringeChanceCap: 0.3,
+    /**
      * Run Away: a non-leader that falls under this share of its max HP is
      * Terrified. The leader is exempt (Run Away's line in
      * `pmd-ability-effects.ts` says so), which is the only thing that keeps
@@ -2883,6 +2913,29 @@ export const BALANCE = {
     moneyPileVariance: 0.4,
     /** No pile is ever more trivial than this. */
     moneyPileMin: 5,
+
+    // ─── Buried items (in walls) ───
+    /**
+     * The floor generator's `buried_item_density`: how many items a floor
+     * hides inside its walls. PIGO adds the spread itself
+     * (`RandRange(n - 2, n + 2)` in `shared/lib/floor-generator/dungeon.ts`),
+     * so 3 is about one to five buried items a floor. A dungeon can override
+     * it with `DungeonDef.buriedItemDensity` (the two Buried Relic rows do).
+     * What a buried item IS comes from `BURIED_LOOT_TABLE`
+     * (`buried-loot.config.ts`), never `FLOOR_LOOT_POOL`.
+     */
+    buriedItemDensity: 3,
+    /**
+     * Belly spent to break one wall tile, Explorers of Sky's Forge a Path
+     * price (one belly per tile dug).
+     */
+    wallBreakBellyCost: 1,
+    /**
+     * Belly drained each turn a walker spends inside a wall. Explorers of Sky
+     * charges 5; this starts lower, at 2, as the owner's brief allows, and can
+     * rise toward 5 once playtests show what the dig feels like.
+     */
+    inWallBellyPerTurn: 2,
 
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
     /** Free-roam/debug uses the midgame terrain profile. */
@@ -3409,6 +3462,18 @@ export const BALANCE = {
      * which is what it did before 2026-09-20.
      */
     wonderTileMaxStatusesCured: 99,
+    /**
+     * The spring beat (doc 30 §1.2): a trap or tile that goes off on a tile
+     * the leader can see pops there and plays its burst for this long
+     * BEFORE its effect lands (`trap-spring-animation.ts`). The turn engine
+     * awaits it at the one trap resolution point (`TurnEngine.onTrapSpring`),
+     * so it moves nothing in the round's order and draws nothing from the
+     * seeded stream. Reduced motion keeps the length and drops the motion.
+     */
+    trapSpringMs: 320,
+    /** Half the pop: the trap's sprite scales up to `trapSpringPopScale` in this, and back in this. */
+    trapSpringPopMs: 110,
+    trapSpringPopScale: 1.35,
 
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
@@ -3747,10 +3812,10 @@ export const BALANCE = {
     aiIngrainScore: 0.4,
     aiIngrainHpFraction: 0.5,
     /**
-     * Perish Song kills everything that hears it — including the singer's
-     * own side and, for an enemy, its whole pack. It scores high because the
-     * payoff is total, and it is scored like the other locks: 0 against a
-     * floor where every foe is already counting down.
+     * Perish Song kills every foe that hears it, anywhere on the floor. It
+     * scores high because the payoff is total (each foe's 15% roll is not
+     * weighed), and it is scored like the other locks: 0 against a floor
+     * where every foe it can reach is already counting down.
      */
     aiPerishSongScore: 0.7,
     /**

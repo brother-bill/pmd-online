@@ -94,6 +94,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
+import { secondaryChance } from './secondary-chance';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, floorMoveType, isGrounded, wonderRoomActive } from './floor-conditions';
 import {
@@ -125,7 +126,6 @@ import {
     NAPPING_MOVE,
     NON_GHOST_CURSE_BOOSTS,
     PAIN_SPLIT_MOVE,
-    PERISH_SONG_MOVE,
     PLUS_MINUS_MOVES,
     POISONED_ONLY_BOOSTS,
     POWER_TRICK_MOVE,
@@ -685,9 +685,6 @@ export class CombatResolver {
         }
         if (moveName === DECOY_MOVE) {
             return [this.resolveDecoy(attacker, moveData, context)];
-        }
-        if (moveName === PERISH_SONG_MOVE) {
-            return this.resolvePerishSong(attacker, moveData, context);
         }
 
         // Spit Up with nothing stored fails outright, before it aims (EoS).
@@ -1296,64 +1293,6 @@ export class CombatResolver {
             attackerPosition: { ...attacker.position },
             targetPosition: { ...attacker.position },
         };
-    }
-
-    /**
-     * Perish Song (doc 30 §1.1, G4c): everything hostile to the singer, on
-     * the whole FLOOR, starts counting down to a faint.
-     *
-     * Branched by name for two reasons at once — the dex gives it no
-     * volatile to map (it is an `onHitField` we don't run), and its canon
-     * range is the floor, which `RangeResolver` deliberately answers with an
-     * empty tile list. Both of those would otherwise read as "the move hit
-     * nothing".
-     *
-     * HOSTILE, not "the enemy roster": the same song sung by a wild Murkrow
-     * has to reach the player's team, and `areHostile` is the one predicate
-     * that answers that from either side. The singer never hears its own
-     * song — EoS's own description is "all ENEMIES on the floor", which is
-     * the one place this parts company with the mainline.
-     *
-     * One CombatResult per hearer, so the host replicates the countdown to
-     * puppet clients exactly as it does any other applied status (doc 10 §2).
-     */
-    private static resolvePerishSong(
-        attacker: DungeonEntity,
-        moveData: PMDMove | null,
-        context: TurnEngineContext,
-    ): CombatResult[] {
-        context.addMessage('dungeon.log.combat.used-move', {
-            level: attacker.stats.level,
-            name: who(attacker),
-            move: PERISH_SONG_MOVE,
-        });
-        const hearers = (context.getAllCombatants?.() ?? []).filter(
-            e => e.id !== attacker.id && e.stats.hp > 0 && areHostile(attacker, e),
-        );
-        const base = {
-            hit: true,
-            damage: 0,
-            targetDefeated: false,
-            ...moveVfx(moveData),
-            attackerPosition: { ...attacker.position },
-        };
-        const results: CombatResult[] = [];
-        for (const hearer of hearers) {
-            if (!context.applyStatusToEntity?.(hearer, 'perishSong', attacker)) continue;
-            results.push({
-                ...base,
-                messages: [],
-                targetId: hearer.id,
-                targetPosition: { ...hearer.position },
-                statusApplied: ['perishSong'],
-            });
-        }
-        if (results.length === 0) {
-            const failed = logLine('dungeon.log.combat.failed');
-            context.addMessage(failed);
-            return [{ ...base, messages: [failed] }];
-        }
-        return results;
     }
 
     /**
@@ -3383,7 +3322,9 @@ export class CombatResolver {
 
     /**
      * Roll dex secondary effects for a damaging hit (status procs, stat drops,
-     * self boosts). Thunderbolt gets its 10% paralysis for free from dex data.
+     * self boosts). Thunderbolt gets its 10% paralysis for free from dex data;
+     * a move with a dungeon chance of its own (`pmdEffectChance`, every EoS
+     * flinch move) rolls that instead.
      * Returns what actually landed on the TARGET so the host can replicate
      * the identical outcome to puppet clients (attacker self-boosts stay
      * host-local — puppets no longer resolve enemy combat).
@@ -3398,7 +3339,7 @@ export class CombatResolver {
         const gen = pmdGenerations.get(9);
         const moveData = gen.moves.get(moveName);
         const secondaries = moveData?.secondaries ?? [];
-        if (secondaries.length === 0) return applied;
+        if (!moveData || secondaries.length === 0) return applied;
 
         // Serene Grace multiplies the attacker's chances; Shield Dust refuses
         // whatever they roll. Shield Dust deliberately does NOT skip the loop:
@@ -3413,7 +3354,14 @@ export class CombatResolver {
         const messages: LogLine[] = [];
         let dusted = false;
         for (const secondary of secondaries) {
-            const chance = Math.min(1, ((secondary.chance ?? 100) / 100) * chanceScalar);
+            // The dungeon's chance, not mainline's: EoS's own per move and
+            // status (Fake Out cringes 35%, not 100%), a non-EoS flinch held
+            // to the cap (`secondaryChance`). Still one draw per
+            // secondary, whatever the chance.
+            const lays = secondary.volatileStatus ?? secondary.status;
+            const laid = lays ? mapDexStatus(String(lays)) : null;
+            const base = secondaryChance(moveData.id, laid, secondary.chance ?? 100);
+            const chance = Math.min(1, base * chanceScalar);
             if (gameplayRng() >= chance) continue;
 
             if (targetImmune) {

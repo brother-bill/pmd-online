@@ -145,8 +145,31 @@ Dockerfile, and JSON logs.
 - The US server that runs api-time has no memory to spare for another pod,
   and adding one there means a second US node.
 - An EU node the cluster already has does have room. **Decision: one EU
-  node, region `eu`, `replicas: 1`, strategy `Recreate`.** Two pods would
-  split one world in two. Estimated memory: 64 Mi request, 192 Mi limit.
+  node, region `eu`, one serving pod, plus a standby during a rollout
+  (#5546).** The Deployment is `RollingUpdate` with `maxSurge: 1` and
+  `maxUnavailable: 0`, so the new pod is up before the old one goes.
+  Estimated memory per pod: 64 Mi request, 192 Mi limit.
+  - **The split-town rule is held by a lease.** Two pods serving at once
+    would split one world in two, which is why this was `replicas: 1`,
+    `Recreate` until #5546 (a ~10 s gap on every deploy). Now only the pod
+    holding a single-owner Kubernetes `Lease` (`WORLD_LEASE_NAME` in
+    `WORLD_LEASE_NAMESPACE`, §14) seats anyone. A standby that does not
+    hold it answers every `hello` with `bye{restart}` before any `welcome`,
+    so a client the Service routes there retries as it would for a
+    restart (§12), and lands once the lease has moved.
+  - **The handoff.** The outgoing holder releases the lease on SIGTERM and
+    sends its players `bye{restart}`; the standby takes the lease and
+    seats them. The client's first retry after a restart comes 0.25–1 s
+    later (`restartFirstRetryMs`), so players are back in about 2 s. While
+    it waits, the standby's `/worlds` and `/health` mirror the holder's
+    counts, so the directory does not read an empty town.
+  - **When the API server cannot be reached**, the holder keeps serving
+    (fail-static) rather than empty the town over a control-plane blip.
+    A standby cannot take an unexpired lease, so in steady state that
+    cannot split anything. On a rollout it could (the lease expires, the
+    standby takes it, the old holder still serves), so a holder that has
+    been told to stop serves unconfirmed for at most 60 s: that is the
+    longest a town can be split.
 - **Latency cost.** A US player reaches FSN in about 90–150 ms each way. So
   a ghost's position arrives about 200–300 ms late, NA to NA. That is fine for
   walking and talking in a town: the square already interpolates ghosts
@@ -1027,7 +1050,7 @@ Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
 | World pod down, or tunnel down | The Zosma row reads "Zosma is unavailable". Parties work | `GET /worlds` fails, and so does the socket |
 | One slow or failed `GET /worlds` | The row keeps the last count, marked "(may be out of date)", for up to 60 s | A failed try (4 s timeout, an HTTP error, a bad body) is tried once more after 1 s; the last good directory stays, stale, for `directoryStaleMs` (`WorldDirectoryService`, owner 2026-12-02) |
 | The row reads "unavailable" for any cause | The same face, and it comes back by itself when the cause passes; Try again stays | `WorldAvailabilityService`: a connectivity breadcrumb each time, one Sentry warning "Town world unavailable" per cause per session (`directory-timeout`, `directory-http-<status>`, `directory-parse`, `directory-network`, `socket-lost`, `relay-restart`, `banned`) with the close code, tries, directory ms and `navigator.onLine`; a re-check after 15 s doubling to 60 s for the directory, a restart past its window and a socket the room gave up on (never a ban, `moved`, `abuse` or `idle`). The issue report carries the world state and its last five changes |
-| Pod restarts mid-session (a deploy) | Ghosts freeze briefly, then return; meanwhile the row reads "Zosma is restarting…" | `bye{restart}` or a socket closed 1012 (Service Restart): a reconnect with `resume` every 2 s (plus up to 0.5 s of jitter) for up to 2 minutes, past the usual five tries; only then "unavailable", reported as `relay-restart` (`WorldRoom`, owner 2026-12-02) |
+| Pod restarts mid-session (a deploy) | With a standby up: no notice, ghosts freeze for about 2 s and return. With none: "Zosma restarts in 30 seconds", then the row reads "Zosma is restarting…" until it is back | The outgoing holder hands the lease (§3.3) to the standby and sends `bye{restart}` at once; the 30 s `notice{restart}` (`WORLD_RESTART_NOTICE_MS`) is given only when no standby is up. On `bye{restart}` or a socket closed 1012 (Service Restart), `WorldRoom` reconnects with `resume`: the first try after 0.25–1 s (`restartFirstRetryMs` plus `restartFirstJitterMs`, #5546), then every 2 s (plus up to 0.5 s of jitter) for up to 2 minutes, past the usual five tries; only then "unavailable", reported as `relay-restart` (owner 2026-12-02). A standby that does not hold the lease answers `hello` with `bye{restart}` before any `welcome`, which reads the same. The standby's `/worlds` and `/health` counts are mirrored from the holder. If the API server is unreachable the holder keeps serving (fail-static); on a rollout that is capped at 60 s, the longest a town can be split |
 | Connection lost, and 5 reconnect attempts fail | A toast says "Lost connection to Zosma"; you are back to solo in the same spot | `mode` goes to `null`. Nothing to recover, because nothing is persisted |
 | api-time down | New joins fail with "Zosma is unavailable". Players already in stay, and reconnects work | `resume` needs no api-time |
 | World full | "Zosma is full" plus the next world's row; if all are full, "All worlds are full; start a party instead" | `refuse{full}` |
@@ -1121,7 +1144,9 @@ The contract also exports:
 | Image | `pmd-world`, tags `sha-<unix>-<singularity12>` (the same shape as the other apps' images) |
 | Port, health | `8080`; `/health` (population per world), `/version`, `/worlds` |
 | Hostname | `world.pmd-online.com` (a proxied CNAME to the Cloudflare Tunnel) |
-| k8s | namespace `pmd-world`, region `eu`, replicas 1, `Recreate`, 64Mi/192Mi |
+| k8s | namespace `pmd-world`, region `eu`, one serving pod plus a standby during a rollout, `RollingUpdate` `maxSurge: 1` / `maxUnavailable: 0`, a single-owner `Lease` (§3.3), 64Mi/192Mi per pod |
+| Env, the lease (#5546) | `WORLD_LEASE` (whether the relay takes part in the lease; off, it serves alone as before), `WORLD_LEASE_NAME` and `WORLD_LEASE_NAMESPACE` (the `coordination.k8s.io` Lease object), `WORLD_LEASE_IDENTITY` (this pod's holder name, the pod name), `WORLD_LEASE_API_URL` (the Kubernetes API server), `WORLD_HANDOFF_NOTICE_MS` (the notice before a handoff to a standby that is up; 0, the decided value, hands off with no notice, §12), beside `WORLD_RESTART_NOTICE_MS`, which stays the notice when no standby is up |
+| Client BALANCE (#5546) | `worldAvailability.restartFirstRetryMs` (250), `restartFirstJitterMs` (750); `restartRetryMs` (2 000), `restartJitterMs` (500), `restartWindowMs` (120 000) unchanged |
 | Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_BANS_FILE` (a re-read file of banned ids, audit WORLD-02), `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL`, `SENTRY_DSN` (optional; unset or empty sends nothing; errors only) |
 | Env, the café (doc 75) | `WORLD_CAFE` (`on` / `off`, default `on`; `off` sends no café snapshot, so clients show no café and the P2P party restaurant is untouched). `WORLD_CAFE_NAMES` (`free` / `preset`, default `free`; `preset` ignores every head chef's name and sends `''`, which clients draw as the theme's default name). `WORLD_CAFE_MIN_ACCOUNT_AGE_H` (hours, default `0` = off; needs a `ca` ticket claim that does not exist yet, doc 75 §5.4, so a non-zero value without it refuses to boot) |
 | api-time env | `PMD_WORLD_TICKET_SECRET`, `PMD_WORLD_ALLOWLIST` |

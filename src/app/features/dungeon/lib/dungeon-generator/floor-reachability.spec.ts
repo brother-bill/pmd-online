@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
-import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
+import { carveGroundPath, clearWayOut, isReachableOnFoot } from './floor-reachability';
+import type { GridPoint } from './floor-reachability';
 import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
@@ -166,5 +167,214 @@ describe('generateReachableFloor', () => {
                 .map(t => t.terrain_flags.terrain_type)
                 .join('');
         expect(tilesOf(a)).toBe(tilesOf(b));
+    });
+});
+
+/**
+ * A room fixture for the trap pass: '.' room ground, '#' wall, 'W' room
+ * ground with a trap that blocks the way (a Warp Trap), 't' room ground with
+ * a trap that does not, 'S' the stairs, '@' the spawn. Returns the tiles and
+ * where the stairs and spawn are.
+ */
+function roomFloor(rows: string[]): {
+    tiles: Tile[][];
+    spawn: GridPoint;
+    stairs: GridPoint;
+    warps: Set<string>;
+} {
+    const tiles: Tile[][] = [];
+    let spawn: GridPoint = { x: -1, y: -1 };
+    let stairs: GridPoint = { x: -1, y: -1 };
+    const warps = new Set<string>();
+    for (let x = 0; x < rows[0].length; x++) {
+        tiles[x] = [];
+        for (let y = 0; y < rows.length; y++) {
+            const ch = rows[y][x];
+            const tile = new Tile();
+            if (ch === '#') {
+                tile.terrain_flags.terrain_type = TerrainType.TERRAIN_WALL;
+            } else {
+                tile.terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                tile.room_index = 0;
+            }
+            if (ch === 'W' || ch === 't') tile.spawn_or_visibility_flags.f_trap = true;
+            if (ch === 'W') warps.add(`${x},${y}`);
+            if (ch === 'S') {
+                tile.spawn_or_visibility_flags.f_stairs = true;
+                tile.terrain_flags.f_stairs = true;
+                stairs = { x, y };
+            }
+            if (ch === '@') spawn = { x, y };
+            tiles[x][y] = tile;
+        }
+    }
+    return { tiles, spawn, stairs, warps };
+}
+
+const trapTiles = (tiles: Tile[][]): string[] =>
+    tiles.flatMap((column, x) =>
+        column.flatMap((tile, y) => (tile.spawn_or_visibility_flags.f_trap ? [`${x},${y}`] : [])),
+    );
+
+describe('clearWayOut (a trap on the only way to the stairs)', () => {
+    // The player report of 2026-12-03: the stairs in a dead-end nook of a
+    // room, one walkable tile into it, and a Warp Trap on that tile.
+    const NOOK = [
+        '#########',
+        '#@......#',
+        '#.......#',
+        '#.......#',
+        '#####W###',
+        '#####S###',
+        '#########',
+    ];
+
+    it('moves a Warp Trap off the single tile into the stairs, and the stairs open up', () => {
+        const { tiles, spawn, stairs, warps } = roomFloor(NOOK);
+        const blocks = (x: number, y: number) => warps.has(`${x},${y}`);
+        const walled = (x: number, y: number) =>
+            tiles[x][y].spawn_or_visibility_flags.f_trap;
+        expect(isReachableOnFoot(tiles, spawn, stairs, walled)).toBe(false);
+
+        const moved = clearWayOut(tiles, spawn, stairs, 0x5eed, blocks);
+
+        expect(moved).toHaveLength(1);
+        expect(moved[0].from).toEqual({ x: 5, y: 4 });
+        expect(tiles[5][4].spawn_or_visibility_flags.f_trap).toBe(false);
+        // Moved, not deleted: there is room for it, so the floor keeps its trap.
+        const to = moved[0].to!;
+        expect(to).not.toBeNull();
+        expect(tiles[to.x][to.y].spawn_or_visibility_flags.f_trap).toBe(true);
+        expect(tiles[to.x][to.y].terrain_flags.terrain_type).toBe(TerrainType.TERRAIN_NORMAL);
+        expect(to).not.toEqual(spawn);
+        expect(to).not.toEqual(stairs);
+        expect(trapTiles(tiles)).toHaveLength(1);
+        // Every trap counted as a wall now, whatever it turns out to be.
+        expect(isReachableOnFoot(tiles, spawn, stairs, walled)).toBe(true);
+    });
+
+    it('the same seed moves it to the same tile every time; the floor comes out identical', () => {
+        const run = (seed: number) => {
+            const { tiles, spawn, stairs } = roomFloor(NOOK);
+            const moved = clearWayOut(tiles, spawn, stairs, seed);
+            return { moved, traps: trapTiles(tiles) };
+        };
+        expect(run(0x5eed)).toEqual(run(0x5eed));
+        // And the seed is what picks: across a handful of seeds the trap
+        // does not always land in one place.
+        const landings = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(seed => run(seed).traps.join(';')));
+        expect(landings.size).toBeGreaterThan(1);
+    });
+
+    it('a trap that is not on a chokepoint is left where it is', () => {
+        const { tiles, spawn, stairs, warps } = roomFloor([
+            '#########',
+            '#@......#',
+            '#..W..W.#',
+            '#.......#',
+            '#####W###',
+            '#####S###',
+            '#########',
+        ]);
+        const moved = clearWayOut(tiles, spawn, stairs, 0x5eed, (x, y) => warps.has(`${x},${y}`));
+        expect(moved.map(m => m.from)).toEqual([{ x: 5, y: 4 }]);
+        expect(tiles[3][2].spawn_or_visibility_flags.f_trap).toBe(true);
+        expect(tiles[6][2].spawn_or_visibility_flags.f_trap).toBe(true);
+    });
+
+    it('a floor whose traps can all be walked around is not touched at all', () => {
+        const { tiles, spawn, stairs } = roomFloor([
+            '#########',
+            '#@......#',
+            '#..t..t.#',
+            '#.......#',
+            '#....S..#',
+            '#########',
+        ]);
+        const before = trapTiles(tiles);
+        expect(clearWayOut(tiles, spawn, stairs, 0x5eed)).toEqual([]);
+        expect(trapTiles(tiles)).toEqual(before);
+    });
+
+    it('a trap that does not carry the walker away may stay on the chokepoint', () => {
+        const { tiles, spawn, stairs } = roomFloor(NOOK.map(row => row.replace('W', 't')));
+        expect(clearWayOut(tiles, spawn, stairs, 0x5eed, () => false)).toEqual([]);
+        expect(tiles[5][4].spawn_or_visibility_flags.f_trap).toBe(true);
+    });
+
+    it('two traps that cut the way only together: one moves, and that is enough', () => {
+        const { tiles, spawn, stairs } = roomFloor([
+            '#########',
+            '#@......#',
+            '#.......#',
+            '####WW###',
+            '####..###',
+            '#####S###',
+            '#########',
+        ]);
+        const moved = clearWayOut(tiles, spawn, stairs, 0x5eed);
+        expect(moved).toHaveLength(1);
+        const walled = (x: number, y: number) => tiles[x][y].spawn_or_visibility_flags.f_trap;
+        expect(isReachableOnFoot(tiles, spawn, stairs, walled)).toBe(true);
+    });
+
+    it('a trap no other tile can take is removed rather than left on the way', () => {
+        const { tiles, spawn, stairs } = roomFloor(['#@WS#']);
+        expect(clearWayOut(tiles, spawn, stairs, 0x5eed)).toEqual([{ from: { x: 2, y: 0 }, to: null }]);
+        expect(trapTiles(tiles)).toEqual([]);
+    });
+
+    it('a trap on the stairs tile itself counts', () => {
+        const { tiles, spawn, stairs } = roomFloor(['#########', '#@......#', '#.....S.#', '#########']);
+        tiles[stairs.x][stairs.y].spawn_or_visibility_flags.f_trap = true;
+        const moved = clearWayOut(tiles, spawn, stairs, 0x5eed);
+        expect(moved.map(m => m.from)).toEqual([stairs]);
+        expect(tiles[stairs.x][stairs.y].spawn_or_visibility_flags.f_trap).toBe(false);
+    });
+});
+
+describe('generateReachableFloor: the way-out pass on a real layout', () => {
+    // Found by sweeping DL 1/8/20 x seeds 1-300 (2026-12-03): with every
+    // trap counted, 8 of 900 floors had one on the only way to the stairs,
+    // and this is the first. (With the scene's rule, only Warp, Gust and
+    // Random counting, 1 of the 900 did: this same floor, whose trap is a
+    // Random Trap under its salt.) If a generator change moves this floor,
+    // find another seed the same way rather than dropping the test.
+    const config = { seed: 194, floorProperties: floorGenerationProps(1) };
+    const finalTiles = (r: ReturnType<typeof DungeonGenerator.generateReachableFloor>) =>
+        r.result.generationSteps[r.result.generationSteps.length - 1];
+
+    it('moves the trap off the way, the stairs stay reachable with every trap walled, and it repeats', () => {
+        const a = DungeonGenerator.generateReachableFloor(config);
+        expect(a.movedTraps.length).toBeGreaterThan(0);
+        const step = finalTiles(a);
+        const tiles = step.dungeon_data.list_tiles;
+        const info = step.dungeon_generation_info;
+        for (const { from, to } of a.movedTraps) {
+            expect(tiles[from.x][from.y].spawn_or_visibility_flags.f_trap).toBe(false);
+            if (to) expect(tiles[to.x][to.y].spawn_or_visibility_flags.f_trap).toBe(true);
+        }
+        expect(
+            isReachableOnFoot(
+                tiles,
+                { x: info.player_spawn_x, y: info.player_spawn_y },
+                { x: info.stairs_spawn_x, y: info.stairs_spawn_y },
+                (x, y) => tiles[x][y].spawn_or_visibility_flags.f_trap,
+            ),
+        ).toBe(true);
+
+        const b = DungeonGenerator.generateReachableFloor(config);
+        expect(b.movedTraps).toEqual(a.movedTraps);
+        expect(trapTiles(finalTiles(b).dungeon_data.list_tiles)).toEqual(trapTiles(tiles));
+    });
+
+    it('a rule that says the trap is harmless leaves the floor as generated', () => {
+        const kept = DungeonGenerator.generateReachableFloor({ ...config, trapBlocksWay: () => false });
+        expect(kept.movedTraps).toEqual([]);
+        const moved = DungeonGenerator.generateReachableFloor(config);
+        const keptTiles = finalTiles(kept).dungeon_data.list_tiles;
+        for (const { from } of moved.movedTraps) {
+            expect(keptTiles[from.x][from.y].spawn_or_visibility_flags.f_trap).toBe(true);
+        }
     });
 });

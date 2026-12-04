@@ -354,6 +354,17 @@ export interface FloorSimState {
      * `floorStateHash` mixes it only when present.
      */
     scene?: FloorSceneState;
+    /**
+     * Walls the party has broken on this floor (`wallBroken`), as tile keys
+     * (`tileKey`), sorted and without repeats. The floor itself is seeded and
+     * identical everywhere, so only the DIFFERENCE travels, the way the item
+     * and trap ledgers work. ABSENT until the first wall breaks (and on an
+     * older snapshot), which reads as none, so `floorStateHash` mixes it only
+     * when present and every floor without a broken wall hashes the bytes it
+     * always did. Snapshots carry it, so a late joiner and a migrated host
+     * inherit it.
+     */
+    brokenWalls?: string[];
 }
 
 export function initialFloorState(
@@ -981,6 +992,23 @@ export function floorTrapLedger(
     });
 }
 
+/** Has the party broken the wall on this tile? */
+export function isWallBroken(state: FloorSimState, at: GridPos): boolean {
+    return (state.brokenWalls ?? []).includes(tileKey(at));
+}
+
+/**
+ * The broken walls as tiles, in the ledger's (sorted key) order. A joiner
+ * (or a client healing from a snapshot) walks this and opens each tile on
+ * its own floor, the twin of `floorItemLedger` / `floorTrapLedger`.
+ */
+export function brokenWallLedger(state: FloorSimState): GridPos[] {
+    return (state.brokenWalls ?? []).map(key => {
+        const [x, y] = key.split(',').map(Number);
+        return { x, y };
+    });
+}
+
 /** How far this peer's trap reports have been applied (doc 39 §2.3). */
 export function trapReportWatermark(state: FloorSimState, peerId: string): number {
     return state.trapReports?.[peerId] ?? 0;
@@ -1380,6 +1408,16 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
         }
 
+        case 'wallBroken': {
+            // Naturally idempotent: a wall already open stays open, and the
+            // repeat still consumes its seq (applied above) so the stream
+            // stays gap-free.
+            const key = tileKey(body.at);
+            const walls = next.brokenWalls ?? [];
+            if (walls.includes(key)) return next;
+            return { ...next, brokenWalls: [...walls, key].sort() };
+        }
+
         case 'peerLeftFloor': {
             const peers = { ...next.peers };
             delete peers[body.peerId];
@@ -1723,6 +1761,16 @@ export function floorStateHash(
         mixText(state.scene.sceneId);
         mixText(state.scene.phase);
         mix(state.scene.step);
+    }
+    // The broken walls have to agree: a hole on one screen and a wall on the
+    // other is a floor one player walks through and the other cannot. Mixed
+    // only when present (the `scene` rule above), so a floor nobody has
+    // broken a wall on hashes the bytes it always did (an empty list too,
+    // which only a hand-made snapshot can hold). A tag first, so the keys
+    // cannot be read as some other field's characters.
+    if (state.brokenWalls !== undefined && state.brokenWalls.length > 0) {
+        mix(0x77616c6c ^ state.brokenWalls.length);
+        for (const key of [...state.brokenWalls].sort()) mixText(key);
     }
     for (const peerId of Object.keys(state.intentSeen ?? {}).sort()) {
         for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));

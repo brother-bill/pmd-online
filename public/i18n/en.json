@@ -8512,6 +8512,13 @@
                 "confirm": "Turn the {{item}}",
                 "cancel": "Keep the {{item}}"
             },
+            "stairs": {
+                "title": "Stairs",
+                "body": "Proceed to the next floor?",
+                "proceed": "Proceed",
+                "cancel": "Cancel",
+                "vote": "The team leaves in {{seconds}}s either way."
+            },
             "boss": {
                 "intro": {
                     "swarm-1": "You've reached the heart of {{dungeon}}…",
@@ -9534,6 +9541,8 @@
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
+                        "attack-stage": "The attacking stat's stage: ×{{factor}} = {{value}}.",
+                        "defense-stage": "The defending stat's stage: ×{{factor}} = {{value}}.",
                         "attack-bonus": "A held item or vitamins add to the attacking stat: ×{{factor}} = {{value}}.",
                         "defense-bonus": "A held item or vitamins add to the defending stat: ×{{factor}} = {{value}}.",
                         "move-rule": "The move's own rule: ×{{factor}} = {{value}}."
@@ -17843,7 +17852,8 @@
                 "key-gone": "The Key is gone. The lock does not move.",
                 "key-turned": "The Key turned, and the seal broke with a crack!",
                 "sealed-somewhere": "A staircase on this floor is sealed shut…",
-                "mission-stayed": "You stayed on this floor to finish the job."
+                "mission-stayed": "You stayed on this floor to finish the job.",
+                "stayed": "You stayed on this floor."
             },
             "recruit": {
                 "offer": "Woah! {{name}} wants to join your team!",

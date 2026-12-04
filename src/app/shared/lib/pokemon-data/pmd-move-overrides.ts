@@ -1,4 +1,5 @@
 import type { MoveCategory } from '@pkmn/data';
+import type { StatusType } from '../../types/status';
 import type { MoveDamageRule } from './pmd-move-power';
 import type {
     PMDMoveRange,
@@ -40,6 +41,15 @@ export interface PMDMoveOverride {
     pmdPp?: number; // override PP for PMD
     /** This game's description, over the table in pmd-move-descriptions.ts and @pkmn's shortDesc. */
     pmdDescription?: string;
+    /**
+     * The dungeon's chance, in percent, for a dex secondary that lays this
+     * status, in place of the dex's mainline `chance`. Keyed by the status
+     * the secondary lays (`mapDexStatus` of its `status` or
+     * `volatileStatus`), so one move's effects can differ: Fire Fang's
+     * burn and its cringe are two rows. Read by the turn system's
+     * `secondaryChance`.
+     */
+    pmdEffectChance?: Partial<Record<StatusType, number>>;
 }
 
 /**
@@ -50,9 +60,10 @@ export interface PMDMoveOverride {
 export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy'>;
 
 /**
- * Known PMD move overrides. Keys are lowercased move IDs (@pkmn/data format).
+ * The hand-written rows of PMD_MOVE_OVERRIDES (below, where the EoS effect
+ * chances are folded in). Keys are lowercased move IDs (@pkmn/data format).
  */
-export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
+const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
     // Variable/fixed moves must opt into a rule. EoS values: each move's
     // Bulbapedia "Pokémon Mystery Dungeon series" table; see also docs/faq/movelist.txt.
     grassknot: { pmdPower: 1, damageRule: 'target-weight' },
@@ -256,6 +267,14 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // with a Sleepless status". With its canon party range, the dex version
     // hit the caster's own team for damage. See MOVE_INFLICTED_STATUSES.
     uproar: { pmdCategory: 'Status', pmdPower: 0 },
+
+    // ─── EoS accuracy the dex disagrees with ───
+    // Perish Song never misses in the mainline (`accuracy: true`), and the
+    // generated import only records sure hits. Explorers of Sky rolls 15 for
+    // each foe on the floor (its move data: accuracy 15, second accuracy 125,
+    // which is sure). That roll is what keeps the song from ending the
+    // whole floor: it reaches every foe, and about one in seven hears it.
+    perishsong: { pmdAccuracy: 15 },
 
     // ─── Beams (doc 30 §3.3, A5) ───
     // `Beam` / `Beam_Pink` / `Beam_2` are the head-body-tail sheets from
@@ -603,6 +622,63 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     nightshade: { damageRule: 'fixed', particleKey: 'Spite' }, // the frightening mirage
     silverwind: { particleKey: 'Gust.None' }, // the white whirlwind, one layer
 };
+
+/**
+ * Explorers of Sky's cringe chance for every flinch move it has, in percent.
+ * Mainline's are not EoS's: the dex gives Fake Out 100% (its first-turn rule
+ * never runs here), and a faster Fake Out user kept its target cringed every
+ * turn. Read from the ROM's constants as pmdsky-debug names them
+ * (`symbols/overlay10.yml`, the `*_CRINGE_CHANCE` rows; which moves share
+ * one is in `symbols/overlay29/move_effects.yml`, `DoMoveDamageCringe10/20/30`).
+ * Bulbapedia's move pages give only Headbutt's 25%, which agrees.
+ *
+ * A dex flinch move missing here is one EoS never had (Upper Hand, Zing Zap,
+ * Mountain Gale, Icicle Crash …), and `secondaryChance` (turn-system's
+ * `secondary-chance.ts`) holds it to
+ * `BALANCE.nonEosCringeChanceCap`. `cringe-moves.spec.ts` fails when a dex
+ * flinch move that IS in EoS (it has an EoS PP row) is missing a chance.
+ */
+const EOS_CRINGE_PERCENT: Readonly<Record<string, number>> = {
+    fakeout: 35, // FAKE_OUT_CRINGE_CHANCE
+    // ROCK_SLIDE_CRINGE_CHANCE (DoMoveDamageCringe30)
+    rockslide: 30,
+    astonish: 30,
+    ironhead: 30,
+    darkpulse: 30,
+    airslash: 30,
+    zenheadbutt: 30,
+    dragonrush: 30,
+    waterfall: 30, // WATERFALL_CRINGE_CHANCE
+    snore: 30, // SNORE_CRINGE_CHANCE
+    headbutt: 25, // HEADBUTT_CRINGE_CHANCE
+    skyattack: 25, // SKY_ATTACK_CRINGE_CHANCE
+    firefang: 25, // FIRE_FANG_CRINGE_CHANCE
+    icefang: 25, // ICE_FANG_CRINGE_CHANCE
+    thunderfang: 25, // THUNDER_FANG_CRINGE_CHANCE
+    // BITE_CRINGE_CHANCE (DoMoveDamageCringe20)
+    bite: 20,
+    needlearm: 20,
+    stomp: 20,
+    rollingkick: 20,
+    // EXTRASENSORY_CRINGE_CHANCE (DoMoveDamageCringe10)
+    extrasensory: 10,
+    hyperfang: 10,
+    boneclub: 10,
+    twister: 10, // TWISTER_CRINGE_CHANCE
+};
+
+/** The ids of the moves EoS has a cringe chance for (`EOS_CRINGE_PERCENT`). */
+export const EOS_CRINGE_MOVES: readonly string[] = Object.keys(EOS_CRINGE_PERCENT);
+
+/**
+ * Known PMD move overrides: the hand-written rows with each EoS cringe
+ * chance laid on its move's `pmdEffectChance`.
+ */
+export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = { ...HAND_OVERRIDES };
+for (const [id, cringe] of Object.entries(EOS_CRINGE_PERCENT)) {
+    const row = PMD_MOVE_OVERRIDES[id];
+    PMD_MOVE_OVERRIDES[id] = { ...row, pmdEffectChance: { ...row?.pmdEffectChance, cringe } };
+}
 
 /** EoS variable-damage tables. HP and PP tiers are inclusive; weight ceilings
  * are exclusive. Keep the fixed-damage values distinct from move power.
