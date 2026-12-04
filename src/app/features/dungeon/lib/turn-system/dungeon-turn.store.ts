@@ -222,9 +222,13 @@ export interface DungeonTurnState {
     hudBarCover: number;
     /**
      * Per-ally AI orders from the ground-menu Party page (doc 30 §1.5),
-     * keyed by the ally's roster id. Persists for the RUN: a floor rebuild
-     * and a mid-dungeon leader switch both re-spawn allies under the same
-     * ids, so the orders survive both. Missing entry = DEFAULT_ALLY_TACTIC.
+     * keyed by the ally's roster id: a floor rebuild and a mid-dungeon
+     * leader switch both re-spawn allies under the same ids, so the orders
+     * survive both. Missing entry = DEFAULT_ALLY_TACTIC.
+     *
+     * They outlive the run too (owner 2026-12-04): a new run starts empty
+     * here and `AllyOrdersSaveService` seeds it from the save
+     * (`ally-tactics-save.ts`), then writes each change back.
      */
     allyTactics: Record<string, AllyTactic>;
     /**
@@ -234,14 +238,14 @@ export interface DungeonTurnState {
      * AI leaves a switched-off move alone; the leader's own casts never read
      * it. Missing entry = every move on.
      *
-     * Unlike the tactics they outlive the run: a new run starts empty here
-     * and `AllyMoveSwitchService` seeds it from the save
+     * Like the tactics they outlive the run: a new run starts empty here
+     * and `AllyOrdersSaveService` seeds it from the save
      * (`ally-move-switch-save.ts`), then writes each change back.
      */
     allyMovesOff: Record<string, readonly string[]>;
     /**
      * Bumped by every `startDungeon`: the one signal that a NEW run (or a
-     * quicksave resume) began, which `AllyMoveSwitchService` seeds on.
+     * quicksave resume) began, which `AllyOrdersSaveService` seeds on.
      * `dungeonActive` cannot say it, because one run can start while the last
      * is still marked active.
      */
@@ -451,11 +455,10 @@ export const DungeonTurnStore = signalStore(
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
-                // Orders are RUN-scoped (doc 30 §1.5) — a new expedition
-                // starts everyone back on "Let's go together".
+                // Tactics and switched-off moves start empty and are seeded
+                // from the save (`AllyOrdersSaveService`), which keeps them
+                // between runs.
                 allyTactics: {} as Record<string, AllyTactic>,
-                // Switched-off moves start empty and are seeded from the save
-                // (`AllyMoveSwitchService`), which keeps them between runs.
                 allyMovesOff: {} as Record<string, readonly string[]>,
                 runStarts: store.runStarts() + 1,
                 leaderSwitchLocked: false,
@@ -606,7 +609,7 @@ export const DungeonTurnStore = signalStore(
             patchState(store, s => ({ allyMovesOff: { ...s.allyMovesOff, [allyId]: next } }));
         },
         /**
-         * The run's switches as the save holds them (`AllyMoveSwitchService`).
+         * The run's switches as the save holds them (`AllyOrdersSaveService`).
          * An ally the player already switched something for in THIS run keeps
          * what they chose: the save read lands a moment after the run began.
          */
@@ -617,6 +620,17 @@ export const DungeonTurnStore = signalStore(
             patchState(store, s => ({
                 allyMovesOff: { ...Object.fromEntries(fresh.map(([id, moves]) => [id, [...moves]])), ...s.allyMovesOff },
             }));
+        },
+        /**
+         * The run's tactics as the save holds them (`AllyOrdersSaveService`).
+         * An ally the player already gave an order in THIS run keeps it: the
+         * save read lands a moment after the run began.
+         */
+        seedAllyTactics(tactics: Readonly<Record<string, AllyTactic>>) {
+            const current = store.allyTactics();
+            const fresh = Object.entries(tactics).filter(([id]) => !(id in current));
+            if (fresh.length === 0) return;
+            patchState(store, s => ({ allyTactics: { ...Object.fromEntries(fresh), ...s.allyTactics } }));
         },
         /** The dungeon scene's verdict on whether a swap is possible at all. */
         setLeaderSwitchLocked(locked: boolean) {
