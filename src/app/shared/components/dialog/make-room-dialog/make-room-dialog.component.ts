@@ -14,8 +14,10 @@ import {
     type GrantSpace,
 } from '../../../../core/services/grant/grant-space';
 import {
+    STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
     copiesFreeing,
+    perPool,
     storagePoolFor,
     type StoragePool,
 } from '../../../lib/items/storage-pools';
@@ -416,7 +418,7 @@ export class MakeRoomDialogComponent {
         bag: [],
         bagCap: 0,
         storage: [],
-        storageCaps: { kangaskhan: 0, home: 0 },
+        storageCaps: perPool(0),
     });
     /** Still wanted, in arrival order. Leaving a row removes it from here. */
     private readonly kept = signal<MakeRoomIncoming[]>([...this.data.incoming]);
@@ -440,8 +442,8 @@ export class MakeRoomDialogComponent {
     });
 
     /**
-     * The limits the arrivals count toward, in counter order — both when the
-     * arrival mixes a berry and a chair. Read off everything the panel was
+     * The limits the arrivals count toward, in counter order — each of them
+     * when the arrival mixes a berry, a chair and a plank. Read off everything the panel was
      * opened with, so leaving the last chair behind does not pull the home
      * counter out from under the player.
      */
@@ -456,8 +458,8 @@ export class MakeRoomDialogComponent {
             const params = { used: storageUsed(space, pool), max: space.storageCaps[pool] };
             return {
                 pool,
-                label: this.t(pool === 'home' ? 'capacity.home' : 'capacity.kangaskhan', params),
-                aria: this.t(pool === 'home' ? 'capacity.aria.home' : 'capacity.aria.kangaskhan', params),
+                label: this.t(STORAGE_COUNTER_KEYS[pool].label, params),
+                aria: this.t(STORAGE_COUNTER_KEYS[pool].aria, params),
             };
         });
     });
