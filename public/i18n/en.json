@@ -17928,6 +17928,8 @@
                 "turn-timed-out": "{{name}} took too long. Their turn was skipped.",
                 "turn-timed-out-self": "You took too long. Your turn was skipped.",
                 "woke-on-new-floor": "You came to on the new floor. 1 HP, tread carefully!",
+                "carried-out": "{{name}} escaped and carried you out of the dungeon with them!",
+                "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
                 "caught-up": "You caught up with your team!",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",
