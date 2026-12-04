@@ -17844,7 +17844,13 @@
                 "bag_empty": "バッグは からっぽ",
                 "bag_empty_aria": "バッグ、からっぽ",
                 "menu": "メニュー",
-                "slot_aria": "{{item}}、{{count}}こ、{{key}}"
+                "slot_aria": "{{item}}、{{count}}こ、{{key}}",
+                "aria_paged": "クイックどうぐ、{{total}}ページちゅう {{page}}ページめ",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "どうぐ {{total}}ページちゅう {{page}}ページめ",
+                "prev": "まえの どうぐ",
+                "next": "つぎの どうぐ",
+                "page_hint": "{{label}}（{{key}} または {{pad}}）"
             },
             "leader": {
                 "aria": "{{name}}（きみ）",
