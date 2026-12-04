@@ -2993,6 +2993,48 @@ export const BALANCE = {
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
+     * Evolution items by rarity band (`evolution-band.config.ts`, owner
+     * 2026-12-04, #5498). Every number the evolution stall, the tier-2
+     * deposit box and the 5-star notice treasure read lives here, so none of
+     * those tickets edits this file. Explorers of Sky's numbers are the
+     * reference (`docs/faq/evolution.txt` §4.3).
+     */
+    evolutionItems: {
+        /**
+         * Share of a designated dungeon's Kecleon stalls that are evolution
+         * stalls instead. A floor builds a stall 20% of the time
+         * (`kecleon_shop_chance` in `dungeon-generator.ts`), so 0.4 puts an
+         * evolution stall on about 8% of that dungeon's floors: EoS's 8–9%
+         * per eligible floor, and better than even odds over a twenty-floor
+         * trip.
+         */
+        stallShare: 0.4,
+        /** Distinct items on an evolution stall (inclusive, seeded per floor). */
+        stallStockSize: { min: 3, max: 5 },
+        /**
+         * What an evolution stall prices an item from before the depth
+         * markup (`dungeonBuyPrice`), by band. NOT the registry's 3000: run
+         * money is only what the run found (~330 Poké a floor at DL 48), and
+         * at 3000 a DL-48 Water Stone costs 7320, a whole dungeon's piles.
+         * EoS sold every item at 1000; the special band costs twice that.
+         */
+        stallBasePrice: { common: 1000, special: 2000 },
+        /**
+         * Weight of ONE item of each band in the tier-2 deposit box. With 9
+         * common, 16 special and 3 treasure items that is ~51% / 45% / 4%
+         * of boxes opened by band, and each common item twice as likely as
+         * each special one.
+         */
+        boxWeight: { common: 4, special: 2, treasure: 1 },
+        /**
+         * Chance a daily board notice of `boardTreasureMinDifficulty` stars
+         * or more also pays a treasure-band item. EoS paid each of the three
+         * on 1.7–2.7% of its 5-star-and-up jobs.
+         */
+        boardTreasureChance: 0.06,
+        boardTreasureMinDifficulty: 5,
+    },
+    /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level
      * Up Stats FAQ (v1.01a), #352: 330 HP and 255 in every combat stat,
      * independent of floor depth. This is our chosen threat level, not a

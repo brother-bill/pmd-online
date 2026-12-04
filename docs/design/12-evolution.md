@@ -36,6 +36,48 @@ are met and evolves them on confirm.
 - **Uniqueness guard**: a boss recruit evolving is fine (Kubfu → Urshifu is
   the only legendary chain in range and stays unique by species-line).
 
+## Where evolution items come from
+
+Owner ruling 2026-12-04 (#5498), after a player could not work out how to
+get a Water Stone: Explorers of Sky's model, with variance. Some items are
+common, some are worth hunting for, and a few stay valuable because they
+are rare.
+
+**Bands.** Every evolution item has exactly one band, the `band` column of
+the evolution-item table in `item-registry.ts` (`ItemDef.evolutionBand`,
+type in `shared/config/evolution-band.config.ts`, a band's list from
+`evolutionItemsInBand` in `shared/lib/items/evolution-bands.ts`). The split
+is Explorers of Sky's own shop lists:
+
+| Band | Items | Explorers of Sky |
+|---|---|---|
+| common (9) | Fire, Water, Leaf, Moon and Sun Stone, Thunderstone, Link Cable, King's Rock, Metal Coat | Common Evolution Shop |
+| special (16) | Oval, Shiny, Dawn and Dusk Stone, Coronet, Mossy and Frozen Rock, Dragon Scale, DeepSeaTooth, DeepSeaScale, Reaper Cloth, Razor Claw, Razor Fang, Electirizer, Magmarizer, Protector | Special Evolution Shop (Upgrade and Dubious Disc do not exist here) |
+| treasure (3) | Sun Ribbon, Lunar Ribbon, Beauty Scarf | never sold: top-rank jobs and Deluxe Boxes only |
+
+**Sources.** Three, every number in `BALANCE.evolutionItems`:
+
+- **Evolution stalls in dungeons.** On designated mid- and late-game
+  dungeons, a share of the floor's Kecleon stalls sell evolution items
+  instead: the common band in the mid game, the special band later, never
+  treasure. A few items a stall, priced from a band base before the depth
+  markup.
+- **The tier-2 deposit box**, its draw weighted by band (about 51% common,
+  45% special and 4% treasure per box opened). The one box that can hold a
+  treasure-band item.
+- **5-star daily board notices**: a small chance of a treasure-band item on
+  top of the notice's reward.
+
+**No town counter.** Nothing in town stocks evolution items all the time:
+it would flatten every item to one price and remove the hunt.
+
+**Off the Post Vault.** Evolution items are not Vault goods, so the market
+does not trade them. A stall, box or notice find is minted on the client,
+and the Vault only holds what the server mints. The Post's trade table
+(`TRADE_RULES` / `isVaultEligible` in `@singularity/pmd-contracts`) leaves
+every evolution item out as progression-bound
+(`vault-eligibility.spec.ts`).
+
 ## UI
 
 Same overlay pattern as the other stations: list of eligible members with
