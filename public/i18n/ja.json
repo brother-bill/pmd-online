@@ -17530,7 +17530,8 @@
                 "starving": "おなかが ぺこぺこだ！ HPが 1 へった。"
             },
             "weather": {
-                "buffets": "{{weather}}が おそいかかる！ HPが 1 へった。",
+                "buffets": "{{weather}}が おそいかかる！ HPが {{amount}} へった。",
+                "buffets-ally": "{{weather}}が {{name}}に おそいかかる！ HPが {{amount}} へった。",
                 "fainted": "{{name}}は {{weather}}で たおれた！",
                 "changed": "てんきが {{weather}}に かわった！",
                 "flavor": {

@@ -17530,7 +17530,8 @@
                 "starving": "¡Te mueres de hambre! Perdiste 1 PS."
             },
             "weather": {
-                "buffets": "¡{{weather}} te azota! Perdiste 1 PS.",
+                "buffets": "¡{{weather}} te azota! Perdiste {{amount}} PS.",
+                "buffets-ally": "¡{{weather}} azota a {{name}}! Perdió {{amount}} PS.",
                 "fainted": "¡{{name}} se debilitó a causa de {{weather}}!",
                 "changed": "¡El tiempo cambió a {{weather}}!",
                 "flavor": {
