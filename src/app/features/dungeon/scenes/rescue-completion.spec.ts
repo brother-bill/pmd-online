@@ -220,7 +220,7 @@ describe('real rescue marker acknowledgment boundary', () => {
                 dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
-                getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp },
+                getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp, unstickAll: async () => 0 },
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
             cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), dialogService: { open },
         });
@@ -252,7 +252,7 @@ describe('real rescue marker acknowledgment boundary', () => {
                 dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
-                getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp: vi.fn() },
+                getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp: vi.fn(), unstickAll: async () => 0 },
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
             cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), dialogService: { open },
         });

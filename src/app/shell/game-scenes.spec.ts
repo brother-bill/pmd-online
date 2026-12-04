@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../testing/app-sources';
 import { Scenes } from '../shared/enums/scenes';
 import { SceneCatalog } from '../core/scenes/scene-catalog';
 import { GAME_SCENES, provideGameScenes } from './game-scenes';
@@ -10,12 +11,8 @@ const FRONT_DOOR: readonly Scenes[] = [Scenes.Boot, Scenes.Preloader, Scenes.Int
 
 const appRoot = join((globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '', 'src/app');
 
-function sources(dir: string): string[] {
-    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) return sources(path);
-        return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 describe('the scene catalog (shell/game-scenes.ts)', () => {
@@ -49,7 +46,7 @@ describe('the scene catalog (shell/game-scenes.ts)', () => {
     it('nothing outside the dungeon chunk imports dungeon.scene.ts by value', () => {
         const offenders = sources(appRoot)
             .filter(file => !file.endsWith('dungeon.scene.ts'))
-            .filter(file => /^import (?!type\b)[^;]*from '[^']*\/dungeon\.scene';/m.test(readFileSync(file, 'utf8')))
+            .filter(file => /^import (?!type\b)[^;]*from '[^']*\/dungeon\.scene';/m.test(appSourceText(file)))
             .map(file => file.slice(appRoot.length + 1));
         expect(offenders).toEqual([]);
         expect(readFileSync(join(appRoot, 'shell/game-scenes.ts'), 'utf8'))
@@ -80,7 +77,7 @@ describe('the scene catalog (shell/game-scenes.ts)', () => {
         const sceneFiles = sources(appRoot).filter(file => file.endsWith('.scene.ts'));
         const offenders: string[] = [];
         for (const file of sceneFiles) {
-            const text = readFileSync(file, 'utf8');
+            const text = appSourceText(file);
             // A base class is the one scene a scene may import (with its types).
             const imports = [...text.matchAll(/^import (?:type )?\{([^}]+)\} from '([^']+\.scene)';/gm)];
             for (const from of new Set(imports.map(match => match[2]))) {

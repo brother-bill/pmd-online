@@ -1209,8 +1209,11 @@ export class TurnEngine implements TurnEngineContext {
         this.spawnerLoader = pokemonLoader;
         this.spawnerPool = enemyPool;
         this.spawnerOptions = options;
-        // A new floor restarts the reinforcement clock (see turnsOnFloor).
+        // A new floor restarts the reinforcement clock (see turnsOnFloor),
+        // and the party's weather chip with it: the old floor's sandstorm
+        // owes the new floor's nothing.
         this.turnsOnFloor = 0;
+        this.weatherChipCounter = 0;
         this.prewarmSpawnPool();
     }
 
@@ -2343,11 +2346,12 @@ export class TurnEngine implements TurnEngineContext {
      * Which half of the world phase to run (doc 10 §3, 2026-07-27).
      *
      * The world phase is really TWO clocks that solo play conflates:
-     *  - `personal` — this body's own upkeep: belly, its status DoT, its
-     *    natural regen. Driven by what THIS player does.
-     *  - `shared`   — the floor's clock: enemy status ticks, weather duration
-     *    and chip, reinforcements, boss scripts. Must stay round-locked so
-     *    every client agrees.
+     *  - `personal` — this body's own upkeep: belly, its status DoT, the
+     *    damaging weather's chip on the party and its natural regen. Driven
+     *    by what THIS player does.
+     *  - `shared`   — the floor's clock: enemy status ticks, weather duration,
+     *    the weather's chip on the enemies, reinforcements, boss scripts.
+     *    Must stay round-locked so every client agrees.
      *
      * Solo runs both together ('all'), which is the classic PMD behaviour.
      * In a party they split: see `worldScopeForRoundTick`.
@@ -2458,7 +2462,93 @@ export class TurnEngine implements TurnEngineContext {
 
         await this.tickAllyStatuses();
 
+        if (!(await this.applyPartyWeatherChip())) return false;
         this.applyNaturalRegen();
+        return true;
+    }
+
+    /**
+     * Personal turns the party has spent in damaging weather since its last
+     * chip. ONE counter for the leader and its local allies (EoS keeps one
+     * per floor too, `weather_damage_counter`), so the whole party is
+     * chipped on the same turn and its log lines arrive together.
+     */
+    private weatherChipCounter = 0;
+
+    /**
+     * Damaging weather's chip on the local party (#5509), on the PERSONAL
+     * clock beside natural regen, so chip and regen count the same turns for
+     * every player whatever their engagement. On the shared round clock (as
+     * it was) a free-roamer standing still bled on a teammate's rounds while
+     * its regen, which counts its own turns, never moved.
+     *
+     * `damagingWeatherDamage` every `damagingWeatherTickEvery` turns, just
+     * under base regen, so
+     * a walking party that is not immune nets a little HP rather than losing
+     * it (owner: "you should just barely out-regen it"). `weatherChipImmune`
+     * still spares a type line. Owner-authoritative in MP like the regen:
+     * remote-peer mirrors are never chipped here. Returns false when the run
+     * ended under it.
+     */
+    private async applyPartyWeatherChip(): Promise<boolean> {
+        const weather = this.getWeather();
+        if (!isDamagingWeather(weather)) {
+            this.weatherChipCounter = 0;
+            return true;
+        }
+        this.weatherChipCounter++;
+        if (this.weatherChipCounter < BALANCE.damagingWeatherTickEvery) return true;
+        this.weatherChipCounter = 0;
+
+        const chip = BALANCE.damagingWeatherDamage;
+        const label = weather ?? '';
+        let moved = false;
+
+        // The leader. A downed spectator (0 HP) is not chipped again.
+        const leader = this.playerAdapter;
+        if (leader.stats.hp > 0 && !weatherChipImmune(leader.stats.types, weather)) {
+            moved = true;
+            this.recordFatalDamage(leader, {
+                source: weather ? { key: `dungeon.hud.weather.${weather}` } : DEFEAT_SOURCE.weather,
+                damage: chip,
+            });
+            leader.stats.hp -= chip;
+            this.addMessage('dungeon.log.weather.buffets', { weather: label, amount: chip });
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: leader.id,
+                damage: chip,
+                remainingHp: Math.max(0, leader.stats.hp),
+            });
+            if (leader.stats.hp <= 0) {
+                if (!(await this.handlePlayerDown())) return false;
+            }
+        }
+
+        // Local allies, the same chip on the same turn (they were never
+        // chipped at all before #5509, while their regen paused for it).
+        for (const ally of this.getAllAllies()) {
+            if (ally.stats.hp <= 0 || weatherChipImmune(ally.stats.types, weather)) continue;
+            moved = true;
+            ally.stats.hp -= chip;
+            this.addMessage('dungeon.log.weather.buffets-ally', {
+                weather: label,
+                name: who(ally),
+                amount: chip,
+            });
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: ally.id,
+                damage: chip,
+                remainingHp: Math.max(0, ally.stats.hp),
+            });
+            if (ally.stats.hp <= 0) {
+                ally.stats.hp = 0;
+                this.addMessage('dungeon.log.weather.fainted', { name: who(ally), weather: label });
+                // The ONE ally-defeat pipeline (Reviver Seed prompt, faint,
+                // removal, the annihilation check), as `tickAllyStatuses`.
+                await this.defeatEntity(ally);
+            }
+        }
+        if (moved) this.store.syncEntities(this.snapshotEntities());
         return true;
     }
 
@@ -2583,47 +2673,29 @@ export class TurnEngine implements TurnEngineContext {
         const weatherTick = this.store.tickWeather();
         if (
             isDamagingWeather(weatherTick) &&
-            this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0
-        ) {
-            // Chip everyone the weather does not spare (sandstorm spares
-            // Rock/Ground/Steel, hail AND snow spare Ice — weather-rules.ts)
-            const chip = BALANCE.damagingWeatherDamage;
-            const isImmune = (entity: DungeonEntity) =>
-                weatherChipImmune(entity.stats.types, weatherTick);
-
-            if (!isImmune(this.playerAdapter)) {
-                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ? { key: `dungeon.hud.weather.${weatherTick}` } : DEFEAT_SOURCE.weather, damage: chip });
-                this.playerAdapter.stats.hp -= chip;
-                this.addMessage('dungeon.log.weather.buffets', {
-                    weather: weatherTick ?? '',
-                });
-                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-                    entityId: this.playerAdapter.id,
-                    damage: chip,
-                    remainingHp: Math.max(0, this.playerAdapter.stats.hp),
-                });
-            }
-
+            this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0 &&
             // Puppets: enemy weather chip is host-authoritative (enemyHpSet)
-            if (!this.isPuppet()) {
-                for (const enemy of this.enemies) {
-                    if (!isImmune(enemy) && enemy.stats.hp > 0) {
-                        enemy.stats.hp -= chip;
-                        if (enemy.stats.hp <= 0) {
-                            enemy.stats.hp = 0;
-                            this.addMessage('dungeon.log.weather.fainted', {
-                                name: who(enemy),
-                                weather: weatherTick ?? '',
-                            });
-                            if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                            this.removeEntity(enemy);
-                        }
+            !this.isPuppet()
+        ) {
+            // The ENEMIES' chip only (sandstorm spares Rock/Ground/Steel, hail
+            // AND snow spare Ice — weather-rules.ts). The party's chip is on
+            // each player's personal clock beside its regen
+            // (`applyPartyWeatherChip`, #5509): here a free-roamer standing
+            // still bled on a teammate's rounds and never healed.
+            const chip = BALANCE.damagingWeatherDamage;
+            for (const enemy of this.enemies) {
+                if (!weatherChipImmune(enemy.stats.types, weatherTick) && enemy.stats.hp > 0) {
+                    enemy.stats.hp -= chip;
+                    if (enemy.stats.hp <= 0) {
+                        enemy.stats.hp = 0;
+                        this.addMessage('dungeon.log.weather.fainted', {
+                            name: who(enemy),
+                            weather: weatherTick ?? '',
+                        });
+                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
+                        this.removeEntity(enemy);
                     }
                 }
-            }
-
-            if (this.playerAdapter.stats.hp <= 0) {
-                if (!(await this.handlePlayerDown())) return false;
             }
         }
 
@@ -3333,8 +3405,10 @@ export class TurnEngine implements TurnEngineContext {
      * Natural walking regen (doc 01, classic PMD rates): the player and
      * allies heal 1 HP every naturalRegenEveryTurns turns. The counter only
      * advances on turns where healing is possible — an empty belly, a
-     * damaging status (poison/bad poison/burn), damaging weather the entity
-     * isn't immune to, or attacking all pause it. Local-only in MP by
+     * damaging status (poison/bad poison/burn) or attacking all pause it.
+     * Damaging weather does not (EoS, #5509): its chip runs beside this on
+     * the same personal clock, a little slower (`applyPartyWeatherChip`).
+     * Local-only in MP by
      * construction: each client heals its own player (stats are
      * client-authoritative) and presence carries the HP to teammates'
      * mirrors/HUD; remote-peer mirrors never tick here.
@@ -3364,9 +3438,6 @@ export class TurnEngine implements TurnEngineContext {
 
     private applyNaturalRegen(): void {
         const weather = this.getWeather();
-        const damagingWeather = isDamagingWeather(weather);
-        const weatherImmune = (entity: DungeonEntity) =>
-            weatherChipImmune(entity.stats.types, weather);
 
         let healed = false;
         const party: DungeonEntity[] = [
@@ -3386,7 +3457,6 @@ export class TurnEngine implements TurnEngineContext {
                 hasStatus(member, 'poison') ||
                 hasStatus(member, 'badPoison') ||
                 hasStatus(member, 'burn') ||
-                (damagingWeather && !weatherImmune(member)) ||
                 (member.isPlayer && this.playerAttackedThisTurn) ||
                 // Heal Block (EoS): "including natural HP recovery".
                 isHealBlocked(member);
@@ -6685,11 +6755,20 @@ export class TurnEngine implements TurnEngineContext {
      * MP spectator revive (doc 10 §5): a teammate's Reviver Seed (or the
      * team advancing a floor) stands the downed player back up. Re-adds
      * them to the grid — the enemy-attack faint path removed them.
+     *
+     * `refillBelly` is the seed's half: a Reviver Seed revive fills the
+     * Belly to max, as Explorers of Sky's does (`ApplyDamage` sets
+     * `belly = max_belly` on every revive, pret/pmd-sky
+     * `src/overlay_29_02308FBC.c`), so a teammate who starved is not
+     * starved again on their next turn. Only the teammate-seed revive
+     * (`DungeonScene.handleCoopRevive`) passes it; waking up on a new
+     * floor spends no seed and refills nothing.
      */
-    reviveDownedPlayer(hp: number): void {
+    reviveDownedPlayer(hp: number, opts: { refillBelly?: boolean } = {}): void {
         const adapter = this.playerAdapter;
         adapter.stats.hp = Math.max(1, Math.min(adapter.stats.maxHp, Math.floor(hp)));
         this.statusEngine.clearAll(adapter);
+        if (opts.refillBelly) this.refillBellyOnRevive();
         // Any revive brings moves back too — a revived body with dry PP
         // could only Struggle (2026-07-21). Teammate-seed / floor-advance
         // revives use the plain-seed half restore.
@@ -6802,6 +6881,18 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /**
+     * A Reviver Seed revive of the leader fills the team's Belly to max
+     * (Explorers of Sky: `ApplyDamage` sets `belly = max_belly` on the
+     * revive, pret/pmd-sky `src/overlay_29_02308FBC.c`). Without it a
+     * leader who starved stood up at full HP on an empty Belly and starved
+     * again on the next personal tick. The Belly is the team's (the store's),
+     * so an ally's revive does not call this: allies have none of their own.
+     */
+    private refillBellyOnRevive(): void {
+        this.store.restoreBelly(this.store.maxBelly());
+    }
+
     /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint.
      *  LEADER-ONLY since 2026-07-18 — ally faints route through the async
      *  defeat pipeline, which ASKS before spending a seed on an ally. */
@@ -6811,6 +6902,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!seed) return false;
         this.store.removeFromInventory(seed.itemKey);
         this.applyRevive(target, seed.full);
+        this.refillBellyOnRevive();
         this.addMessage(REVIVED, { item: seed.name, name: who(target) });
         this.store.syncEntities(this.snapshotEntities());
         return true;
@@ -7146,7 +7238,7 @@ export class TurnEngine implements TurnEngineContext {
      * it never lands in the middle of a round. False when nothing was said.
      */
     async talkTo(at: GridPosition): Promise<boolean> {
-        if (this.talking || this.halted || this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) {
+        if (this.talking || this.askingStairs || this.halted || this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) {
             return false;
         }
         const result = this.tileHandler.talkTo(this.playerAdapter.position, at, this);
@@ -7158,6 +7250,61 @@ export class TurnEngine implements TurnEngineContext {
         } finally {
             this.talking = false;
         }
+        return true;
+    }
+
+    /** A re-asked stairs question is open (`offerStairs`): a second press waits for it. */
+    private askingStairs = false;
+
+    /**
+     * What the staircase the leader stands on would ask now, or null: off
+     * the stairs, on a sealed one with no Key. The walk-up prompt and the
+     * ground menu's Stairs row read it, so neither offers a question
+     * `offerStairs` would refuse.
+     */
+    stairsOfferHere(): StairsOffer['kind'] | null {
+        return this.tileHandler.standingStairsOffer(this.playerAdapter.position)?.kind ?? null;
+    }
+
+    /**
+     * Ask the staircase's question again from where the leader stands
+     * (#5511 part 2, EoS: the stairs menu opens from the stairs). After a
+     * Cancel the only way to be asked was to step off and back on, two
+     * turns, and in a fight a real cost. The SAME question the step asks
+     * (`resolveStairsStep`): "leave anyway?" while a job is open, else
+     * Proceed / Cancel, and the hidden and sealed staircases their own
+     * offers. Asking is not an action, so no turn is spent either way.
+     *
+     * Only at the leader's own prompt, never mid-round, never while a talk
+     * or another stairs question is open. True when the floor is being
+     * left.
+     *
+     * A Proceed lands while the loop is parked in `waitForAction`, which
+     * would otherwise go on waiting for an action on a floor already left.
+     * The prompt is closed the way `suspendRounds` closes one: a synthetic
+     * wait. On a party floor the stairs wait has begun (`mpFloorDone`), and
+     * in round mode a synthetic wait with no world round queued is not a
+     * round, so the loop goes round to the stairs-wait idle exactly as the
+     * step's `continue` does. Anywhere else the loop is stopped first, so
+     * the woken prompt breaks it as the step's `break` does, and the
+     * advance tears the engine down.
+     */
+    async offerStairs(): Promise<boolean> {
+        if (this.askingStairs || this.talking || this.halted || !this.running) return false;
+        if (this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) return false;
+        const offer = this.tileHandler.standingStairsOffer(this.playerAdapter.position);
+        if (!offer) return false;
+        this.askingStairs = true;
+        let left: boolean;
+        try {
+            left = await this.resolveStairsStep(offer);
+        } finally {
+            this.askingStairs = false;
+        }
+        if (!left) return false;
+        this.store.syncEntities(this.snapshotEntities());
+        if (!(this.mpRoundMode?.() && this.mpFloorDone?.())) this.running = false;
+        this.playerAdapter.tickIdleWait?.();
         return true;
     }
 
@@ -7194,7 +7341,7 @@ export class TurnEngine implements TurnEngineContext {
                 // A job still open asks ONE question, "leave anyway?", and
                 // never the plain Proceed / Cancel on top of it.
                 if (this.floorMissionPending?.()) return this.offerLeaveUnfinishedMission(offer.at);
-                return this.offerStairs(offer.at);
+                return this.offerPlainStairs(offer.at);
         }
     }
 
@@ -7204,7 +7351,7 @@ export class TurnEngine implements TurnEngineContext {
      * the leader stays on the stairs with the step spent, free to walk off
      * and back, which asks again. Unwired leaves at once.
      */
-    private async offerStairs(at: GridPosition): Promise<boolean> {
+    private async offerPlainStairs(at: GridPosition): Promise<boolean> {
         if (this.onConfirmStairs && !(await this.onConfirmStairs())) {
             this.addMessage('dungeon.log.stairs.stayed');
             return false;
@@ -7867,8 +8014,9 @@ export class TurnEngine implements TurnEngineContext {
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
             const total = xpYield(bst, this.experienceYieldLevel ?? defeated.level, member.stats.level);
-            // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
             const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
+            // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
             // A bright café meal is the player's own (doc 75 §4.3): the
             // larger of it and Exp. Elite, never both.
             const xpMult = member.isPlayer

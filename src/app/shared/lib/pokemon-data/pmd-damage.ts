@@ -40,8 +40,11 @@ import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
  * This preserves all the complex ability/item/move interactions from @smogon/calc
  * while giving PMD-flavored damage numbers.
  * Declared immunity factors are a limitation: a mainline zero stays zero
- * through the ratio adjustment, then the final rolls are clamped to 1.
- * Neither a declared 0 nor 0.5 guarantees zero or half damage (see the wiki).
+ * through the ratio adjustment, then the final rolls are clamped to 1. So a
+ * main-series immunity declared ×0.5 does exactly 1 on every roll, never
+ * half. A declared true immunity (×0) also comes back as rolls of 1, but
+ * with `typeEffectiveness` 0, and both callers deal 0 for that: the combat
+ * resolver ("It doesn't affect…") and the wiki's damage calculator.
  */
 export function calculatePMDDamage(
     attackerName: string,
@@ -348,7 +351,8 @@ function computePMDDamage(
 
     // Replace mainline type effectiveness when the base factor is nonzero.
     // If a mainline immunity zeroed midDamage, multiplying by pmdTypeEff
-    // cannot recover a half-damage roll; the final minimum below makes it 1.
+    // cannot recover a half-damage roll; the final minimum below makes it 1
+    // (and a true immunity's 0 factor is what tells the callers to deal 0).
     const typeAdjustment = mainlineTypeEff > 0 ? pmdTypeEff / mainlineTypeEff : pmdTypeEff;
     const adjustedDamage = midDamage * typeAdjustment;
     if (trace) {
@@ -382,8 +386,9 @@ function computePMDDamage(
 
     // 3. PMD pinch abilities: below 25% HP, matching-type moves deal DOUBLE
     // damage (PMD rule — mainline is 1.5x below 1/3, which @smogon/calc
-    // can't apply anyway since we build the attacker without curHP; this
-    // explicit modifier is the single source of the pinch behavior).
+    // can't apply because a pinch holder's attacker is built without its
+    // real HP, above; this explicit modifier is the single source of the
+    // pinch behavior).
     const pinchType = PINCH_ABILITY_TYPES[normalizeAbility(context.attackerAbility)];
     if (
         pinchType === attackType &&
@@ -479,7 +484,8 @@ function computePMDDamage(
         }
     }
 
-    // 3. Generate PMD damage rolls with +/-12.5% variance (16 rolls)
+    // 7. The move's own rule (`resolved.scalar`), then the 16 rolls with
+    // +/-12.5% variance.
     if (resolved.scalar !== 1) {
         penalizedDamage *= resolved.scalar;
         traced('move-rule', resolved.scalar);

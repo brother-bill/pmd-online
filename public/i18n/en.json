@@ -4698,7 +4698,7 @@
                 "give_hint": "Pick one out of the bag",
                 "take": "Take the {{item}}",
                 "take_hint": "Back into the bag",
-                "take_refused": "Stuck fast: only a Cleanse Orb frees it",
+                "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
                 "feed": "Feed a Gummi",
                 "feed_hint": "Raises IQ"
             },
@@ -8140,6 +8140,7 @@
                 "base": "Base & garden",
                 "home_all": "All home",
                 "crafting": "Crafting materials & tools",
+                "materials": "Materials shelf",
                 "furniture": "Home furniture & garden"
             },
             "withdraw": "Withdraw",
@@ -8204,7 +8205,7 @@
             "sticky": {
                 "marker": "Stuck",
                 "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
-                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off. Find a Cleanse Orb.",
+                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off until a Cleanse Orb or the way out of the dungeon frees it.",
                 "cantDeposit": "Kangaskhan: “Mm. That one is stuck fast to your bag. A Cleanse Orb, then.”"
             },
             "target": {
@@ -9317,7 +9318,7 @@
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
                 "none": "No passive effect while held.",
-                "sticky": "Stuck fast: only a Cleanse Orb gets it off."
+                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off."
             },
             "reveal": {
                 "items": "items",
@@ -17888,7 +17889,8 @@
                 "starving": "You're starving! You lost 1 HP."
             },
             "weather": {
-                "buffets": "The {{weather}} buffets you! Lost 1 HP.",
+                "buffets": "The {{weather}} buffets you! Lost {{amount}} HP.",
+                "buffets-ally": "The {{weather}} buffets {{name}}! Lost {{amount}} HP.",
                 "fainted": "{{name}} fainted from the {{weather}}!",
                 "changed": "The weather changed to {{weather}}!",
                 "flavor": {
@@ -18150,7 +18152,8 @@
                 "rest": "Rest (save & leave)",
                 "use": "Use",
                 "give": "Give",
-                "sell": "Sell"
+                "sell": "Sell",
+                "stairs": "Stairs"
             },
             "buffer": {
                 "kind": {
@@ -18246,7 +18249,13 @@
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
                 "bag_empty": "The bag is empty",
-                "bag_empty_aria": "Bag, empty"
+                "bag_empty_aria": "Bag, empty",
+                "aria_paged": "Quick items, page {{page}} of {{total}}",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "Items page {{page}} of {{total}}",
+                "prev": "Previous items",
+                "next": "Next items",
+                "page_hint": "{{label}} ({{key}} or {{pad}})"
             },
             "team": {
                 "aria": "Team",
@@ -18336,7 +18345,8 @@
                     "floor": "open ground",
                     "unexplored": "unexplored"
                 }
-            }
+            },
+            "stairs_prompt": "Use the stairs"
         },
         "swap": {
             "title": "Bag full!",
@@ -18835,11 +18845,13 @@
         "bag": "Bag {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
         "home": "Home storage {{used}}/{{max}}",
+        "materials": "Materials shelf {{used}}/{{max}}",
         "locked": "🔒 {{n}} waiting over the limit",
         "aria": {
             "bag": "{{used}} of {{max}} bag slots used",
             "kangaskhan": "{{used}} of {{max}} Kangaskhan storage spaces used",
-            "home": "{{used}} of {{max}} home storage stacks used"
+            "home": "{{used}} of {{max}} home storage stacks used",
+            "materials": "{{used}} of {{max}} materials shelf stacks used"
         }
     },
     "purse": {

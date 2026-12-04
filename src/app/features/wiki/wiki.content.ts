@@ -284,7 +284,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Chestnut]: `A flat ${BALANCE.trapChestnutDamage} damage.`,
     [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.${wildNote(TrapType.Pokemon)}`,
     [TrapType.Random]: 'Fires another trap’s effect at random.',
-    [TrapType.Sticky]: 'Glues one bag pile, or the stepper’s held item, shut. Only a Cleanse Orb frees it.',
+    [TrapType.Sticky]: 'Glues one bag pile, or the stepper’s held item, shut. A Cleanse Orb frees it, and so does leaving the dungeon.',
     [TrapType.Trigger]: `Springs the floor’s Monster House if it has one. If not, one enemy appears beside the stepper.${wildNote(TrapType.Trigger)}`,
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
@@ -1107,7 +1107,7 @@ export const FLOOR_NUMBERS_TABLE: WikiTable = {
         ['Sight in a corridor', `${BALANCE.corridorSight} tiles around you`, 'Enemies see as far.'],
         ['Turns on a floor', commas(BALANCE.floorTurnLimit), 'Three warnings, then a wind sweeps the team out of the dungeon. Boss floors and dojo mats have no limit.'],
         ['A new enemy', `Every ${BALANCE.reinforcementIntervalTurns} turns`, 'Up to a limit.'],
-        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly, a damaging condition or damaging weather stops it.'],
+        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly or a damaging condition stops it; damaging weather does not.'],
     ],
 };
 
@@ -1128,8 +1128,8 @@ export const WEATHER_TABLE: WikiTable = {
     caption: 'What the weather does',
     headings: ['Weather', 'Effect'],
     rows: [
-        ['Sandstorm', `Chips 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist it.`],
-        ['Hail', `Chips 1 HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except the types that resist it.`],
+        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. Natural healing is a little faster, so a team that is walking still gains HP.`],
+        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. Natural healing is a little faster, so a team that is walking still gains HP.`],
         ['Sun', 'Boosts Fire.'],
         ['Rain', 'Boosts Water.'],
         ['Fog', 'Halves Electric damage and how far enemies see.'],
@@ -1585,12 +1585,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A stackable item fills a slot up to ${BALANCE.itemStackCap}. Held items, TMs, tools and furniture never stack.`,
                 'An item that does not fit is not lost. Town offers it back once.',
             ], more: { bullets: [
-                'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it.',
+                'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it. Leaving the dungeon frees everything, whichever way you leave.',
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
                 `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} dungeon items, by team rank, one per copy. Stacking throwing items (${STACKED_THROWABLES.join(', ')}) count one per stack of up to ${BALANCE.itemStackCap}.`,
-                `Furniture, materials and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
+                `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
+                `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
             ] },
             { title: 'Food, berries and drinks', paragraphs: [
@@ -1797,7 +1798,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'When a teammate goes down', paragraphs: [
                 'Falling in a party does not end your run. You stay on the floor, and the party is told.',
-                'A teammate revives you with a Reviver Seed from their own bag: walk onto you, pick you from the seed’s list, or throw it at you. You come back with half HP and half PP.',
+                'A teammate revives you with a Reviver Seed from their own bag: walk onto you, pick you from the seed’s list, or throw it at you. You come back with half HP, half PP and a full Belly.',
                 'If nobody does, reaching the next floor brings you back at 1 HP.',
                 'If a teammate escapes with an Escape Orb while you are down, they carry you out with them. If nobody on your team is left standing in the dungeon, your team is sent back as if you had all fainted.',
             ], note: 'Your own Reviver Seed cannot help once you are down. Carry seeds for your friends.' },

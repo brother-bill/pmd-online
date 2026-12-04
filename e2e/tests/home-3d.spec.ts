@@ -971,15 +971,16 @@ async function holdUntilBlocked(page: Page, key: string, label: string): Promise
 test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a yard table, a pickup, and back to 2D', async ({ game }, testInfo) => {
     // One journey through the camp's surfaces (2D, 3D, house, craft, pickup,
     // back; Settings → Video is the next test) on CI's software GL, where the
-    // open camp, drawing flat out, takes both CPUs. With Settings in it,
-    // `leanInto`'s bursts and one read a fact it took 138s under
-    // `taskset -c 0,1` (the 2-CPU CI runner runs this file ~2.2x slower, and timed it
-    // out at 180s in build-sites 41867545624); ~58s with in-page waits
-    // (`holdUntilBlocked`) and merged reads. It still timed out at 180s on
-    // 2026-11-05 (build-sites 42007713370, passed on re-run), so the camp
-    // is paced (`CAMP_PACE_FPS`) from the moment its drawing is proven to
-    // the way back, except for the bench. Keep its round trips few anyway.
-    test.setTimeout(180_000);
+    // open camp, drawing flat out, takes both CPUs. It ran under a 180s
+    // timeout, the suite's one, after `leanInto`'s bursts took it to 138s
+    // under `taskset -c 0,1` (the 2-CPU CI runner runs this file ~2.2x
+    // slower: build-sites 41867545624 and 42007713370 timed it out). Since
+    // then the walks are in-page waits (`holdUntilBlocked`), the camp is paced
+    // (`CAMP_PACE_FPS`) from the moment its drawing is proven to the way
+    // back, except for the bench, and each leg starts where it is about
+    // (`placeWalker` inside `arrange`) rather than walking there: 19.7s
+    // under `taskset -c 0,1` on 2026-12-04, about 43s at CI's rate, so the
+    // suite's 90s holds it. Keep its round trips few anyway.
     const { page } = game;
     await game.skipWithoutAssets();
     await page.evaluate(async () => {
@@ -1101,11 +1102,16 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     // ── Real arrow keys into the house's foot: beside the doorway gap, Up
     // stops on the house, and stays stopped. The 2D walker is the one
     // simulation; the 3D view draws it.
+    // The leg starts beside the door (`placeWalker`, inside `arrange` so the
+    // walker lands between two Phaser frames); the walk into the wall is the
+    // subject.
     const { door, placed: besideDoor, at } = await page.evaluate(() => {
         const api = (window as any).__pmdTestApi;
-        const door = api.plotBase().door as { x: number; y: number };
-        const placed = api.placeWalker(door.x - 18, door.y + 24) as boolean;
-        return { door, placed, at: api.playerPos() as { x: number; y: number } | null };
+        return api.arrange(async () => {
+            const door = api.plotBase().door as { x: number; y: number };
+            const placed = api.placeWalker(door.x - 18, door.y + 24) as boolean;
+            return { door, placed, at: api.playerPos() as { x: number; y: number } | null };
+        });
     });
     expect(besideDoor).toBe(true);
     const beside = at ?? await requirePlayerPos(page, 'beside the door');
@@ -1115,11 +1121,15 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(await holdUntilBlocked(page, 'ArrowUp', 'the house still holds')).toEqual(stopped);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('PlotScene');
 
-    // ── E at the yard's Crafting Table: walk up to it, then the real key.
+    // ── E at the yard's Crafting Table: the leg starts a few steps below
+    // it (`placeWalker` in `arrange`), Up walks the walker against it and
+    // leaves it facing the table, then the real key.
     expect(await page.evaluate(cell => {
         const api = (window as any).__pmdTestApi;
-        const origin = api.plotBase().yard.origin;
-        return api.placeWalker(origin.x + cell.x * 16 + 8, origin.y + (cell.y + 3) * 16 + 8);
+        return api.arrange(async () => {
+            const origin = api.plotBase().yard.origin;
+            return api.placeWalker(origin.x + cell.x * 16 + 8, origin.y + (cell.y + 3) * 16 + 8) as boolean;
+        });
     }, tableCell)).toBe(true);
     await holdUntilBlocked(page, 'ArrowUp', 'walk up to the Crafting Table');
     // The 2D scene's interaction, and the prompt it raised as the 3D view's

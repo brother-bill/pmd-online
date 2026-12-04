@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
 import { dirname, join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
@@ -52,14 +53,8 @@ const APP_ROOT = nodeProcess?.cwd() ?? '';
 const DIALOG_DIR = join(APP_ROOT, 'src/app/shared/components/dialog');
 
 /** All dialog component sources, recursively. */
-function dialogComponentFiles(dir: string): string[] {
-    const out: string[] = [];
-    for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) out.push(...dialogComponentFiles(full));
-        else if (entry.endsWith('.component.ts')) out.push(full);
-    }
-    return out;
+function dialogComponentFiles(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.component.ts'] });
 }
 
 /** A vertical scroller declaration: overflow-y: auto or the shorthand. */
@@ -205,7 +200,7 @@ describe('dialog scroll ownership', () => {
         });
 
         for (const file of files) {
-            const source = readFileSync(file, 'utf8');
+            const source = appSourceText(file);
             const usesFrame = source.includes('<app-pmd-dialog-frame');
             if (!usesFrame) continue;
             const name = dialogLabel(APP_ROOT, file);

@@ -221,6 +221,7 @@ describe('boss encounter scene wiring', () => {
                 earnMoney: vi.fn(), awardRp: vi.fn(),
                 getMissions: vi.fn(async () => []), completeMission: vi.fn(async () => undefined),
                 returnLootToBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+                unstickAll: vi.fn(async () => 0),
             },
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
             cleanupTurnSystem: vi.fn(), changeScene: vi.fn(),

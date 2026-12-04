@@ -19,7 +19,7 @@ import type { PmdPendingGrant } from '../database/database.service';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { stackCapFor } from '../../../shared/lib/items/item-stacking';
-import { homeStorageCap } from '../../../shared/lib/items/storage-pools';
+import { homeStorageCap, materialShelfCap } from '../../../shared/lib/items/storage-pools';
 
 /**
  * The full-bag / full-storage dead end (owner playtest, 2026-09-12) and the
@@ -39,7 +39,7 @@ import { homeStorageCap } from '../../../shared/lib/items/storage-pools';
  * what a page reload produces.
  */
 
-/** Rank 1 (0 RP): 16 bag stacks, 64 storage. */
+/** Rank 1 (0 RP): 16 bag stacks, 80 storage. */
 const TIER1 = rankForRp(0);
 
 function fill(count: number, prefix: string, qty = 1) {
@@ -190,6 +190,8 @@ describe('ItemGrantService — a grant that fits', () => {
 describe('ItemGrantService — base items go to storage first (doc 53 §1.5)', () => {
     /** Home storage with no pmdHome row: the campsite's number of stacks. */
     const HOME_CAP = homeStorageCap(undefined);
+    /** The materials shelf: one flat number of stacks (doc 57 §7). */
+    const SHELF_CAP = materialShelfCap();
 
     it('lands a material in home storage while the bag has room', async () => {
         const h = setup();
@@ -201,13 +203,23 @@ describe('ItemGrantService — base items go to storage first (doc 53 §1.5)', (
         expect(ledger(h)[0]).toMatchObject({ status: 'settled', outcome: 'storage' });
     });
 
-    it('falls back to the bag when home storage is full', async () => {
-        const h = setup({ storage: [{ itemId: 'iron_ore', qty: HOME_CAP * stackCapFor('iron_ore') }] });
-        expect((await h.save.getStorageUsage()).home).toMatchObject({ used: HOME_CAP, cap: HOME_CAP });
+    it('falls back to the bag when the materials shelf is full', async () => {
+        const h = setup({ storage: [{ itemId: 'iron_ore', qty: SHELF_CAP * stackCapFor('iron_ore') }] });
+        expect((await h.save.getStorageUsage()).materials).toMatchObject({ used: SHELF_CAP, cap: SHELF_CAP });
 
         await expect(h.grants.grant({ id: 'haul:w', itemId: 'wood', qty: 12 })).resolves.toBe('bag');
 
         expect(bagOf(h)).toEqual([{ itemId: 'wood', qty: 12 }]);
+    });
+
+    it('still shelves a material when home storage is full (doc 57 §7)', async () => {
+        const furniture = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!.id;
+        const h = setup({ storage: [{ itemId: furniture, qty: HOME_CAP }] });
+        expect((await h.save.getStorageUsage()).home).toMatchObject({ used: HOME_CAP, cap: HOME_CAP });
+
+        await expect(h.grants.grant({ id: 'haul:w', itemId: 'wood', qty: 12 })).resolves.toBe('storage');
+
+        expect(bagOf(h)).toEqual([]);
     });
 
     it('still puts a berry in the bag first', async () => {
@@ -760,7 +772,7 @@ describe('skip-owned grants across actual background session rejection', () => {
             });
             if (action === 'decline') {
                 await save.setBag(Array.from({ length: await save.getBagCap() }, (_, i) => ({ itemId: 'session_filler_' + i, qty: 1 })));
-                await save.bankToStorage('reviver_seed', 64);
+                await save.bankToStorage('reviver_seed', TIER1.storageCap);
             }
             const oldOperation = action === 'decline'
                 ? grants['resolveHomeless']()

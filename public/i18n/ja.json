@@ -6411,6 +6411,7 @@
                 "base": "ベースとにわ",
                 "home_all": "家のもの すべて",
                 "crafting": "素材と 道具",
+                "materials": "そざいの たな",
                 "furniture": "家具と にわ"
             },
             "withdraw": "ひきだす",
@@ -17530,7 +17531,8 @@
                 "starving": "おなかが ぺこぺこだ！ HPが 1 へった。"
             },
             "weather": {
-                "buffets": "{{weather}}が おそいかかる！ HPが 1 へった。",
+                "buffets": "{{weather}}が おそいかかる！ HPが {{amount}} へった。",
+                "buffets-ally": "{{weather}}が {{name}}に おそいかかる！ HPが {{amount}} へった。",
                 "fainted": "{{name}}は {{weather}}で たおれた！",
                 "changed": "てんきが {{weather}}に かわった！",
                 "flavor": {
@@ -17792,7 +17794,8 @@
                 "rest": "やすむ（セーブして でる）",
                 "use": "つかう",
                 "give": "わたす",
-                "sell": "うる"
+                "sell": "うる",
+                "stairs": "かいだん"
             },
             "buffer": {
                 "kind": {
@@ -17842,7 +17845,13 @@
                 "bag_empty": "バッグは からっぽ",
                 "bag_empty_aria": "バッグ、からっぽ",
                 "menu": "メニュー",
-                "slot_aria": "{{item}}、{{count}}こ、{{key}}"
+                "slot_aria": "{{item}}、{{count}}こ、{{key}}",
+                "aria_paged": "クイックどうぐ、{{total}}ページちゅう {{page}}ページめ",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "どうぐ {{total}}ページちゅう {{page}}ページめ",
+                "prev": "まえの どうぐ",
+                "next": "つぎの どうぐ",
+                "page_hint": "{{label}}（{{key}} または {{pad}}）"
             },
             "leader": {
                 "aria": "{{name}}（きみ）",
@@ -17978,7 +17987,8 @@
                     "floor": "通れる床",
                     "unexplored": "未探索"
                 }
-            }
+            },
+            "stairs_prompt": "かいだんを つかう"
         },
         "swap": {
             "title": "どうぐばこが いっぱい！",
@@ -18491,11 +18501,13 @@
         "bag": "どうぐばこ {{used}}/{{max}}",
         "kangaskhan": "ガルーラ {{used}}/{{max}}",
         "home": "いえの 倉庫 {{used}}/{{max}}",
+        "materials": "そざいの たな {{used}}/{{max}}",
         "locked": "🔒 {{n}}こ じょうげんを こえて まっている",
         "aria": {
             "bag": "どうぐばこ {{max}}スロット ちゅう {{used}}スロット しよう",
             "kangaskhan": "ガルーラの 倉庫 {{max}} ちゅう {{used}} しよう",
-            "home": "いえの 倉庫 {{max}}スタック ちゅう {{used}}スタック しよう"
+            "home": "いえの 倉庫 {{max}}スタック ちゅう {{used}}スタック しよう",
+            "materials": "そざいの たな {{max}}スタック ちゅう {{used}}スタック しよう"
         }
     },
     "purse": {

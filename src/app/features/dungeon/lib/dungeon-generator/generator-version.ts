@@ -26,6 +26,9 @@
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
  * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
  *   the trap pool and `trapIdentityAt`,
+ * - the buried items: `buryItems`, its stream salt, `BURIED_LOOT_TABLE`
+ *   and the buried-item density (`BALANCE.buriedItemDensity`, a dungeon's
+ *   own `buriedItemDensity`),
  * - the bonus Wonder Tile (`layBonusWonderTile`, `wonderTileFloorChance`),
  * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`.
  *
@@ -140,7 +143,19 @@
  *     rolls one, so their hashes did not move; the one floor in seven or so
  *     that does carries a Wonder Tile a v8 code's floor did not have.
  *
- * 10 — Poké rewards scale with dungeon level (owner, 2026-12-04, player
+ * 10 — buried items exist (2026-12-04), on top of v9. Until now the
+ *     generator flagged 8-12 wall tiles with `f_item` on every floor and the
+ *     state pass skipped walls, so nothing was ever buried. Now `buryItems`
+ *     rolls each flagged wall from `BURIED_LOOT_TABLE` on its own stream
+ *     (`mulberry32(mixSeed(floorSeed, BURIED_ITEM_STREAM_SALT))`), and the
+ *     density is `BALANCE.buriedItemDensity` (3, so one to four), or a
+ *     dungeon's own (the two Buried Relics). PIGO spends the same draws
+ *     whatever the density, so comparing the three pinned floors field by
+ *     field against v9, only the new `buried` field moved: terrain, stairs,
+ *     spawn tiles, floor items, traps and the gameplay stream are identical.
+ *     A rescue code promises the floor's loot, buried loot included.
+ *
+ * 11 — Poké rewards scale with dungeon level (owner, 2026-12-04, player
  *     feedback against farming Tiny Woods). A pile is now
  *     `moneyPilePerDL · DL · (1 + moneyPileDepthBonus · (floor − 1))`
  *     (`moneyPileCenter`), not 15 + 6·DL, so every pile's AMOUNT moved
@@ -148,7 +163,8 @@
  *     It draws exactly as before: comparing the pinned floors field by
  *     field, only the `poke_money` counts in `items` moved (Tiny Woods and
  *     Sky Tower); tiles, item identities, traps, spawn tiles and the rng
- *     stream are identical. A v9 code's floor promised other sums of money
- *     on the same squares.
+ *     stream are identical. Buried piles roll on the same curve on their
+ *     own stream. A v10 code's floor promised other sums of money on the
+ *     same squares.
  */
-export const GENERATOR_VERSION = 10;
+export const GENERATOR_VERSION = 11;

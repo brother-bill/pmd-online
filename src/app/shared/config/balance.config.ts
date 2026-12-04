@@ -2050,6 +2050,15 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
+    /**
+     * The dungeon HUD's quick item strip (doc 86 §4). A mouse wheel or a
+     * trackpad over it turns ONE page per gesture: a wheel event less than
+     * this long after the last one is the same gesture (a trackpad's
+     * inertia sends dozens), so it turns nothing and keeps the gesture open.
+     */
+    quickBarWheelGapMs: 180,
+    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
+    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all enemy outgoing damage vs player/allies.
@@ -2259,10 +2268,32 @@ export const BALANCE = {
     damagingWeatherTurns: 30,
     /**
      * Damaging weather hurts every Nth turn, not every step — a dungeon
-     * turn is one tile, so per-turn chip drains a whole HP bar per floor
-     * (belly-style cadence instead).
+     * turn is one tile, so per-turn chip drains a whole HP bar per floor.
+     *
+     * The rate sits JUST UNDER base natural regen (owner, #5509: "you should
+     * just barely out-regen it"): 1 HP every 7 turns against regen's 1 every
+     * `naturalRegenEveryTurns` (6), a 6:7 ratio. A walking party that is not
+     * immune nets +1 HP every 42 turns (+5 regen, -4 chip over the 30 turns
+     * a sandstorm lasts), so the weather is a drag on recovery and never a
+     * drain on its own; fighting (which pauses the leader's regen) or an
+     * empty belly is what turns it into a loss. Keep this above
+     * `naturalRegenEveryTurns`, or the weather bleeds the party again
+     * (`weather-regen-balance.spec.ts`).
+     *
+     * Explorers of Sky for comparison (pmdsky-debug): `BAD_WEATHER_DAMAGE`
+     * is 3 HP, dealt when the floor's `weather_damage_counter` comes round
+     * (9 to 0, "damage on 9"), so 3 HP every 10 turns, and natural regen
+     * keeps running through it (`TickStatusAndHealthRegen` only adds the
+     * weather abilities' bonuses). EoS regen scales with level and max HP,
+     * so whether its party out-heals that is a function of level; the
+     * owner's fixed target wins here, and the EoS half that carries over is
+     * the regen never pausing.
+     *
+     * The party is chipped on each player's PERSONAL clock beside regen;
+     * enemies on the floor's shared round clock (doc 10 §3). One rate for
+     * both, so the Status panel's number is the truth for everyone.
      */
-    damagingWeatherTickEvery: 3,
+    damagingWeatherTickEvery: 7,
     /**
      * HP a damaging weather takes off each tick from anyone its type line
      * does not spare (`weatherChipImmune`). Lived as a bare `1` in four
@@ -2349,7 +2380,9 @@ export const BALANCE = {
     /**
      * Natural regen (classic PMD): the team heals 1 HP every N turns while
      * walking. Paused by an empty belly, damaging statuses (poison/burn),
-     * damaging weather the entity isn't immune to, and attack turns.
+     * and attack turns. Damaging weather does NOT pause it (EoS, #5509): its
+     * chip runs on the same personal clock at a slightly slower rate
+     * (`damagingWeatherTickEvery`).
      */
     naturalRegenEveryTurns: 6,
     /**
@@ -4038,6 +4071,16 @@ export const BALANCE = {
     allyBuffMinHp: 0.5,
     allyBuffShare: 0.5,
     /**
+     * A partner's step toward a foe (#5608, `crowdSafeStep` in
+     * `ally-positioning.ts`) is refused when this many foes or more could
+     * strike its landing tile, if another step brings a foe into reach of a
+     * ranged move instead or holding keeps it beside the leader. A foe
+     * already beside the leader is not counted: stepping in there joins his
+     * fight (`EnemyAI.foesBeside`). Two: one foe at a time is a fair trade;
+     * two is the pocket a corridor mouth exists to avoid.
+     */
+    allyCrowdFoes: 2,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic
@@ -5102,12 +5145,23 @@ export const BALANCE = {
     homeFreeSnapTiles: 0.25,
     /**
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
-     * house, extension, yard. Furniture, materials and tools count here, a
-     * stack of up to 99 as one and a non-stackable piece as one; everything
-     * else counts toward Kangaskhan's `storageCap`. No home yet reads the
-     * campsite's number (`homeStorageCap`).
+     * house, extension, yard. Furniture and tools count here, a stack of up
+     * to 99 as one and a non-stackable piece as one; crafting materials go
+     * on their own shelf (`materialShelfStacks`) and everything else counts
+     * toward Kangaskhan's `storageCap`. No home yet reads the campsite's
+     * number (`homeStorageCap`).
      */
     homeStorageStacksByTier: [500, 500, 1000, 2000, 2000],
+    /**
+     * The materials shelf's limit, in STACKS of 99 (doc 57 §7): crafting
+     * materials only, the same at every rank and home tier. Owner
+     * 2026-12-04: "it should have a cap, but a high cap". 999 stacks is
+     * 98,901 copies, about 2,700 of each of today's 36 materials, where the
+     * dearest recipe spends 20 of one; it is twice the campsite's whole home
+     * limit, so a new player never meets it, and still a number, so a
+     * runaway grant cannot grow the save without end.
+     */
+    materialShelfStacks: 999,
     /**
      * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
      *

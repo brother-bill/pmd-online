@@ -77,7 +77,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false),
                 shopHostile: signal(false),
             } },
-            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false } },
+            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },

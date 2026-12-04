@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../testing/app-sources';
 
 /**
  * Every seam has its real side plugged in.
@@ -13,12 +14,8 @@ import { join } from 'node:path';
  */
 const appRoot = join((globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '', 'src/app');
 
-function sources(dir: string): string[] {
-    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) return sources(path);
-        return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 /** `export function provideX(): Provider | Provider[] | EnvironmentProviders`. */
@@ -33,7 +30,7 @@ const COMPONENT_SCOPED = ['provideHeldInputGlyphDevice'];
 
 describe('app seams', () => {
     const config = readFileSync(join(appRoot, 'app.config.ts'), 'utf8');
-    const files = sources(appRoot).map(file => readFileSync(file, 'utf8'));
+    const files = sources(appRoot).map(file => appSourceText(file));
     const declared = files.flatMap(text => [...text.matchAll(PROVIDER)].map(match => match[1]));
 
     it('finds the provider functions (the audit is not scanning a stub)', () => {
