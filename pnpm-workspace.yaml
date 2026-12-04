@@ -120,3 +120,12 @@ allowBuilds:
   msgpackr-extract: false
   rxdb: false
   unrs-resolver: false
+
+# Patches, each re-read on every upgrade of the package it patches (pnpm
+# refuses an install whose patch names a version no longer in the graph).
+#   @trystero-p2p/nostr: the clock behind its Nostr `created_at` and `since`
+#   is injectable (`setSignalingClock`), so a device whose own clock is off
+#   signals on the server's (doc 52 §8; `provideNostrClock`). Its spec,
+#   nostr-clock.spec.ts, drives the installed module.
+patchedDependencies:
+  '@trystero-p2p/nostr@0.26.0': patches/@trystero-p2p__nostr@0.26.0.patch

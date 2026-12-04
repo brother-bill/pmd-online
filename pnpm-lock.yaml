@@ -66,6 +66,9 @@ overrides:
   fast-uri: ^3.1.9
   undici@^6: ^6.29.1
 
+patchedDependencies:
+  '@trystero-p2p/nostr@0.26.0': 0cf32e5d8f5edddcbff66f020326640fb712f260cce3e66255de60499f17c7a8
+
 importers:
 
   .:
@@ -11881,7 +11884,7 @@ snapshots:
 
   '@trystero-p2p/core@0.26.0': {}
 
-  '@trystero-p2p/nostr@0.26.0':
+  '@trystero-p2p/nostr@0.26.0(patch_hash=0cf32e5d8f5edddcbff66f020326640fb712f260cce3e66255de60499f17c7a8)':
     dependencies:
       '@noble/secp256k1': 3.2.0
       '@trystero-p2p/core': 0.26.0
@@ -16949,7 +16952,7 @@ snapshots:
 
   trystero@0.26.0:
     dependencies:
-      '@trystero-p2p/nostr': 0.26.0
+      '@trystero-p2p/nostr': 0.26.0(patch_hash=0cf32e5d8f5edddcbff66f020326640fb712f260cce3e66255de60499f17c7a8)
 
   ts-api-utils@2.5.0(typescript@5.9.3):
     dependencies:

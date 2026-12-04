@@ -59,6 +59,11 @@
         "body": "This copy of the game plays fully offline. Your adventure is saved on this device.",
         "close": "Close"
     },
+    "device_clock": {
+        "slow": "Your device's clock is {{minutes}} min behind.",
+        "fast": "Your device's clock is {{minutes}} min ahead.",
+        "fix": "Parties can fail to connect while it is off. Turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
+    },
     "connection_health": {
         "slow_title": "Connection to the game servers is slow, retrying",
         "slow_description": "Your adventure keeps going on this device. Loading may take longer than usual.",
