@@ -1,7 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
@@ -141,12 +142,8 @@ describe('dialog scrollbar — at the frame edge, gutter held', () => {
         // The bleed is the custom property, the padding is a literal. A
         // consumer that pads the frame wider without restating it leaves the
         // bar short of the border; narrower, and the bar runs into it.
-        function sources(dir: string): string[] {
-            return readdirSync(dir).flatMap(name => {
-                const path = join(dir, name);
-                if (statSync(path).isDirectory()) return sources(path);
-                return name.endsWith('.component.ts') ? [path] : [];
-            });
+        function sources(dir: string): readonly string[] {
+            return appSourceFiles(dir, { extensions: ['.component.ts'] });
         }
 
         function frameClasses(source: string): string[] {
@@ -158,7 +155,7 @@ describe('dialog scrollbar — at the frame edge, gutter held', () => {
 
         const restyled: { file: string; selector: string; body: string }[] = [];
         for (const file of sources(join(APP_ROOT, 'src/app'))) {
-            const source = readFileSync(file, 'utf8');
+            const source = appSourceText(file);
             const classes = frameClasses(source);
             if (!classes.length) continue;
             const css = source.replace(/\/\*[\s\S]*?\*\//g, ' ');

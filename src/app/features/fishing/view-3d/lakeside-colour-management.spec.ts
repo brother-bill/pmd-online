@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -164,12 +164,8 @@ describe('three colour management and the lake (doc 44 §5.3)', () => {
 
     it('is the one place the switch is named: no source file under src/app writes it', () => {
         const appRoot = join((globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '', 'src/app');
-        const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-            const path = join(dir, entry.name);
-            if (entry.isDirectory()) return files(path);
-            return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
-        });
-        const writers = files(appRoot).filter(file => /ColorManagement\s*\.\s*enabled\s*=(?!=)/.test(readFileSync(file, 'utf8')));
+        const files = (dir: string): readonly string[] => appSourceFiles(dir, { extensions: ['.ts'] });
+        const writers = files(appRoot).filter(file => /ColorManagement\s*\.\s*enabled\s*=(?!=)/.test(appSourceText(file)));
         expect(writers).toEqual([]);
     });
 });

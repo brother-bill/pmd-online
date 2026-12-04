@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../../testing/app-sources';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { EMPTY } from 'rxjs';
@@ -188,19 +189,11 @@ describe('story dialogue typing SFX — the hub speaks like everywhere else', ()
 describe('UI blips are loaded once, game-globally', () => {
     const SRC = join(import.meta.dirname, '../../../../..');
 
-    function sourceFiles(dir: string): string[] {
-        return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-            const full = join(dir, entry.name);
-            if (entry.isDirectory()) return sourceFiles(full);
-            return entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
-                ? [full]
-                : [];
-        });
-    }
+    const sourceFiles = (dir: string): readonly string[] => appSourceFiles(dir, { extensions: ['.ts'] });
 
     it('no scene loads a UI blip into its own preload', () => {
         const offenders = sourceFiles(SRC).flatMap(file => {
-            const source = readFileSync(file, 'utf8');
+            const source = appSourceText(file);
             return Object.keys(UI_SFX_ASSETS)
                 .filter(key => source.includes(`load.audio('${key}'`))
                 .map(key => `${file.replace(`${SRC}/`, '')}: ${key}`);
