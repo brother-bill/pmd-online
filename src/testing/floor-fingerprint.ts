@@ -27,7 +27,6 @@
  */
 import {
     DungeonGenerator,
-    floorGenerationProps,
     floorHasHiddenStairs,
 } from '../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
 import type { Tile } from '../app/shared/lib/floor-generator';
@@ -128,7 +127,8 @@ export function fingerprintFloor(
         storeAllSteps: false,
         seed: floorSeed,
         hiddenStairs,
-        floorProperties: floorGenerationProps(dl, def),
+        dungeonLevel: dl,
+        dungeon: def,
         trapBlocksWay: (x, y) => trapBlocksWayOut(state.trapTypeAt(x, y)),
     });
     const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];

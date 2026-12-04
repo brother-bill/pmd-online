@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
+import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
 import { WIKI_MEDIA } from './wiki-media';
 import { WikiCommentsService } from './wiki-comments/wiki-comments.service';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
@@ -373,6 +374,26 @@ describe('WikiComponent', () => {
             expect(region.getAttribute('tabindex')).toBe('0');
             expect(region.getAttribute('aria-label')?.trim()).toBeTruthy();
         }
+        fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+    it('draws how floors are generated in the game\'s words: its table in the page\'s scroll region, its links, its own lang', async () => {
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const section = [...root.querySelectorAll('main > section')].find(s => s.querySelector('h2')?.id === FLOOR_GENERATION_SECTION_ID)!;
+        const block = section.querySelector<HTMLElement>('.floor-generation')!;
+        expect(block.getAttribute('lang')).toBe('en');
+        const region = block.querySelector<HTMLElement>('.table-scroll')!;
+        expect(region.getAttribute('tabindex')).toBe('0');
+        // The key-echo translation: each line is the key it was read from.
+        expect(region.getAttribute('aria-label')).toBe('story.wiki.floorGeneration.caption');
+        const table = region.querySelector('table')!;
+        expect([...table.querySelectorAll('thead th')]).toHaveLength(floorGenerationBands().length + 1);
+        expect([...table.querySelectorAll('tbody tr')]).toHaveLength(FLOOR_GENERATION_ROWS.length);
+        for (const row of table.querySelectorAll('tbody tr')) expect(row.children[0].getAttribute('scope')).toBe('row');
+        expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([DUNGEON_MYSTERY_URL, '/wiki#credits']);
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
     it('owns same-page hash scrolling and notifies the real discussion hash listener', async () => {

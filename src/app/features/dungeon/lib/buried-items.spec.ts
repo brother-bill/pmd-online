@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DungeonStateManager } from './dungeon-state';
-import { DungeonGenerator, floorGenerationProps } from './dungeon-generator/dungeon-generator';
+import { DungeonGenerator } from './dungeon-generator/dungeon-generator';
 import type { Tile } from '../../../shared/lib/floor-generator';
 import {
     floorSeedFrom,
@@ -42,7 +42,8 @@ function buildFloor(def: DungeonDef, floorSeed: number) {
     const { result } = DungeonGenerator.generateReachableFloor({
         storeAllSteps: false,
         seed: floorSeed,
-        floorProperties: floorGenerationProps(dl, def),
+        dungeonLevel: dl,
+        dungeon: def,
     });
     const tiles = result.generationSteps[result.generationSteps.length - 1].dungeon_data.list_tiles;
     const roll = (bury: boolean) => {

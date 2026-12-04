@@ -6494,7 +6494,8 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "shortcut": "{{key}} en el estante: {{action}}"
+                "shortcut": "{{key}} en el estante: {{action}}",
+                "fromBank": "Falta en la bolsa: el resto sale del Banco Persian"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -7847,6 +7848,74 @@
                     "stellar": "Astral",
                     "unknown": "???"
                 }
+            },
+            "floorGeneration": {
+                "intro": "Cada piso se crea de nuevo a partir de su semilla al llegar. Esta tabla se lee del propio generador de pisos del juego, así que cambia cuando cambia el juego. El nivel de una mazmorra es su nivel recomendado.",
+                "caption": "Ajustes de los pisos por nivel de mazmorra (cada cantidad es por piso)",
+                "settingHeading": "Ajuste",
+                "bandHeading": "Niveles {{min}}–{{max}}",
+                "notesHeading": "Conviene saber",
+                "note": {
+                    "ranges": "Un rango significa que cada piso sortea su propio número dentro de él.",
+                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo guarda sus propios objetos y trampas, además de las cantidades de arriba.",
+                    "money": "Más o menos el {{percent}}% de lo que hay en el suelo son montones de Poké.",
+                    "terrain": "Los lagos y ríos son el agua, la lava o el abismo de la propia mazmorra. Solo sustituyen roca, así que nunca inundan una sala ni el camino a la escalera.",
+                    "hiddenStairs": "Nunca hay escalera oculta en el piso anterior a un jefe.",
+                    "tutorial": "El piso del tutorial está hecho a mano: un piso pequeño sin trampas, tiendas, Casas Monstruo, lagos ni escaleras ocultas, donde la lección coloca sus propios objetos y Pokémon.",
+                    "roomFeatures": "Una sala puede recibir un detalle hecho con el agua, la lava o el abismo de la propia mazmorra: un laberinto, un tablero, un estanque, una línea que la divide o una isla rodeada de un foso con sus propios objetos y una trampa, además de las cantidades de arriba.",
+                    "monsterHouseSkipped": "Las Casas Monstruo están ajustadas a un {{percent}}% de probabilidad, pero por ahora el generador las omite en todos los pisos, así que todavía no aparece ninguna."
+                },
+                "lineageHeading": "De dónde viene el generador",
+                "lineage": "Los mapas de los pisos salen de dungeon-mystery, de EpicYoshiMaster, una versión en TypeScript del generador de pisos de Exploradores del Cielo (GPL-3.0), basada a su vez en pmdsky-debug, dungeon-eos de SkyTemple y las notas de End45. PMD Online le da la semilla para que todo el grupo tenga el mismo piso, y ajusta el tamaño, los objetos, los lagos y los ríos según el nivel de la mazmorra.",
+                "lineageLink": "dungeon-mystery en GitHub",
+                "creditsLink": "Créditos y origen de los recursos",
+                "dungeonHeading": "Cómo se generan sus pisos",
+                "dungeonIntro": "{{name}} es de nivel {{dl}}, así que sus pisos usan los ajustes de los niveles {{min}}–{{max}}.",
+                "dungeonCaption": "{{name}}: ajustes de los pisos en el nivel de mazmorra {{dl}} (cada cantidad es por piso)",
+                "pageLink": "Cómo se generan los pisos en cada nivel de mazmorra",
+                "row": {
+                    "dungeons": "Mazmorras de la historia",
+                    "size": "Tamaño del piso",
+                    "rooms": "Salas",
+                    "links": "Pasadas que unen salas",
+                    "hallways": "Pasillos extra",
+                    "deadEnds": "Pasillos sin salida",
+                    "wild": "Pokémon salvajes al llegar",
+                    "reinforcements": "Más Pokémon salvajes",
+                    "traps": "Trampas y losas maravilla",
+                    "monsterHouse": "Casa Monstruo",
+                    "shop": "Tienda de Kecleon",
+                    "items": "Objetos y Poké en el suelo",
+                    "buried": "Objetos enterrados en las paredes",
+                    "maze": "Sala laberinto",
+                    "lakes": "Lagos",
+                    "rivers": "Ríos",
+                    "hiddenStairs": "Escalera oculta",
+                    "roomFeatures": "Salas con agua o lava"
+                },
+                "value": {
+                    "dungeonsNone": "Ninguna todavía",
+                    "dungeonsOne": "{{first}}",
+                    "dungeonsSpan": "De {{first}} a {{last}} ({{count}} mazmorras)",
+                    "layoutSmall": "Pequeño",
+                    "layoutMedium": "Mediano",
+                    "layoutLarge": "Grande",
+                    "layoutOther": "Especial",
+                    "exact": "{{count}}",
+                    "range": "{{min}}–{{max}}",
+                    "upTo": "Hasta {{count}}",
+                    "allowed": "Permitidos",
+                    "removed": "Eliminados",
+                    "reinforcements": "Uno más cada {{turns}} turnos, hasta {{max}} a la vez",
+                    "chance": "{{percent}}% de probabilidad",
+                    "never": "Nunca",
+                    "none": "Ninguno",
+                    "buried": "{{range}}, fuera de alcance por ahora",
+                    "riversNone": "Ninguno en el {{percent}}% de los pisos",
+                    "riversSome": "{{count}} en el {{percent}}% de los pisos",
+                    "monsterHouseSkipped": "Ninguna por ahora (ajustada al {{percent}}%)"
+                },
+                "listSeparator": "; "
             }
         },
         "restaurant": {
@@ -15630,7 +15699,15 @@
             "deposited": "Persian: «{{amount}} Poké bien guardados, miau».",
             "deposit-short": "Persian: «No llevas tanto encima, miau».",
             "withdrawn": "Persian: «Aquí tienes tus {{amount}} Poké. ¡Gástalos con cabeza!».",
-            "withdraw-short": "Persian: «Tu cámara no guarda tanto, miau»."
+            "withdraw-short": "Persian: «Tu cámara no guarda tanto, miau».",
+            "pay": {
+                "title": "¿Pagar con el Banco Persian?",
+                "title-item": "¿Pagar {{item}} con el Banco Persian?",
+                "split": "Son {{price}} Poké. {{carried}} Poké salen de tu bolsa y {{bank}} Poké del Banco Persian.",
+                "all-bank": "Son {{price}} Poké. Tu bolsa está vacía, así que los {{bank}} Poké salen del Banco Persian.",
+                "yes": "Pagar",
+                "no": "No pagar"
+            }
         },
         "spring": {
             "title": "Manantial Luminoso",
@@ -17416,6 +17493,7 @@
                 "quiet-room": "Una sala tranquila, sin nadie más dentro…",
                 "shiny-nearby": "✨ Algo brilla en este piso…",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
+                "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}."
             },
             "stairs": {

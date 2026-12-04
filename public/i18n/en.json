@@ -8223,7 +8223,8 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "shortcut": "{{key}} on the shelf: {{action}}"
+                "shortcut": "{{key}} on the shelf: {{action}}",
+                "fromBank": "Short in the bag: the rest comes from the Persian Bank"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -9586,6 +9587,74 @@
                     "stellar": "Stellar",
                     "unknown": "???"
                 }
+            },
+            "floorGeneration": {
+                "intro": "Every floor is built fresh from its seed when you arrive. This table is read from the game's own floor generator, so it changes when the game does. A dungeon's level is its recommended level.",
+                "caption": "Floor settings by dungeon level (every count is per floor)",
+                "settingHeading": "Setting",
+                "bandHeading": "Levels {{min}}–{{max}}",
+                "notesHeading": "Good to know",
+                "note": {
+                    "ranges": "A range means each floor rolls its own number inside it.",
+                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House holds items and traps of its own on top of the counts above.",
+                    "money": "About {{percent}}% of the things lying on the ground are piles of Poké.",
+                    "terrain": "Lakes and rivers are the dungeon's own water, lava or chasm. They only ever replace rock, so they never flood a room or the way to the stairs.",
+                    "hiddenStairs": "Hidden stairs are never on the floor before a boss.",
+                    "tutorial": "The tutorial's floor is set by hand: a small floor with no traps, shops, Monster Houses, lakes or hidden stairs, where the lesson places its own items and Pokémon.",
+                    "roomFeatures": "A room can be given a feature of the dungeon's own water, lava or chasm: a maze, a checkerboard, a pool, a dividing line, or an island in a moat with items and a trap of its own, on top of the counts above.",
+                    "monsterHouseSkipped": "Monster Houses are set to a {{percent}}% chance, but the generator skips them on every floor for now, so none appear yet."
+                },
+                "lineageHeading": "Where the generator comes from",
+                "lineage": "Floor layouts come from dungeon-mystery by EpicYoshiMaster, a TypeScript port of the Explorers of Sky floor generator (GPL-3.0), itself built on pmdsky-debug, SkyTemple's dungeon-eos and End45's notes. PMD Online seeds it so everyone in a party gets the same floor, and scales floor size, items, lakes and rivers with dungeon level.",
+                "lineageLink": "dungeon-mystery on GitHub",
+                "creditsLink": "Credits and asset sources",
+                "dungeonHeading": "How its floors are generated",
+                "dungeonIntro": "{{name}} is dungeon level {{dl}}, so its floors use the settings for levels {{min}}–{{max}}.",
+                "dungeonCaption": "{{name}}: floor settings at dungeon level {{dl}} (every count is per floor)",
+                "pageLink": "How floors are generated at every dungeon level",
+                "row": {
+                    "dungeons": "Main-quest dungeons",
+                    "size": "Floor size",
+                    "rooms": "Rooms",
+                    "links": "Passes that join rooms",
+                    "hallways": "Extra hallways",
+                    "deadEnds": "Dead-end corridors",
+                    "wild": "Wild Pokémon when you arrive",
+                    "reinforcements": "More wild Pokémon",
+                    "traps": "Traps and Wonder Tiles",
+                    "monsterHouse": "Monster House",
+                    "shop": "Kecleon Shop",
+                    "items": "Items and Poké on the ground",
+                    "buried": "Items buried in walls",
+                    "maze": "Maze room",
+                    "lakes": "Lakes",
+                    "rivers": "Rivers",
+                    "hiddenStairs": "Hidden stairs",
+                    "roomFeatures": "Rooms with a water or lava feature"
+                },
+                "value": {
+                    "dungeonsNone": "None yet",
+                    "dungeonsOne": "{{first}}",
+                    "dungeonsSpan": "{{first}} to {{last}} ({{count}} dungeons)",
+                    "layoutSmall": "Small",
+                    "layoutMedium": "Medium",
+                    "layoutLarge": "Large",
+                    "layoutOther": "Special",
+                    "exact": "{{count}}",
+                    "range": "{{min}}–{{max}}",
+                    "upTo": "Up to {{count}}",
+                    "allowed": "Allowed",
+                    "removed": "Removed",
+                    "reinforcements": "One more every {{turns}} turns, up to {{max}} at once",
+                    "chance": "{{percent}}% chance",
+                    "never": "Never",
+                    "none": "None",
+                    "buried": "{{range}}, out of reach for now",
+                    "riversNone": "None on {{percent}}% of floors",
+                    "riversSome": "{{count}} on {{percent}}% of floors",
+                    "monsterHouseSkipped": "None yet (set to {{percent}}%)"
+                },
+                "listSeparator": "; "
             }
         },
         "restaurant": {
@@ -16967,7 +17036,15 @@
             "deposited": "Persian: “{{amount}} Poké tucked away safely, meow.”",
             "deposit-short": "Persian: “You aren’t carrying that much, meow.”",
             "withdrawn": "Persian: “Here's your {{amount}} Poké back. Spend it wisely!”",
-            "withdraw-short": "Persian: “Your vault doesn’t hold that much, meow.”"
+            "withdraw-short": "Persian: “Your vault doesn’t hold that much, meow.”",
+            "pay": {
+                "title": "Pay from the Persian Bank?",
+                "title-item": "Pay for {{item}} from the Persian Bank?",
+                "split": "That’s {{price}} Poké. {{carried}} Poké comes from your bag and {{bank}} Poké from the Persian Bank.",
+                "all-bank": "That’s {{price}} Poké. Your bag is empty, so all {{bank}} Poké comes from the Persian Bank.",
+                "yes": "Pay",
+                "no": "Don’t pay"
+            }
         },
         "spring": {
             "title": "Luminous Spring",
@@ -17774,6 +17851,7 @@
                 "quiet-room": "A quiet room, and nobody else in it…",
                 "shiny-nearby": "✨ Something on this floor is sparkling…",
                 "shop-here": "There is a Kecleon shop on this floor!",
+                "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here."
             },
             "stairs": {

@@ -6494,7 +6494,8 @@
                 "cantAfford": "ポケが たりない",
                 "allStuck": "ぜんぶ かばんに くっついている",
                 "actions-label": "{{item}}を どうする?",
-                "shortcut": "たなで {{key}}: {{action}}"
+                "shortcut": "たなで {{key}}: {{action}}",
+                "fromBank": "手持ちが足りない分はペルシアンぎんこうから払います"
             },
             "noArt": {
                 "marker": "えは まだ"
@@ -7847,6 +7848,74 @@
                     "stellar": "ステラ",
                     "unknown": "？？？"
                 }
+            },
+            "floorGeneration": {
+                "intro": "フロアは とうちゃくした ときに シードから あたらしく つくられます。この ひょうは ゲームじしんの フロアせいせいきから よみとっているので、ゲームが かわれば いっしょに かわります。ダンジョンの レベルは その すいしょうレベルです。",
+                "caption": "ダンジョンレベルべつの フロアの せってい（かずは すべて 1フロアあたり）",
+                "settingHeading": "せってい",
+                "bandHeading": "レベル {{min}}–{{max}}",
+                "notesHeading": "しっておくと いいこと",
+                "note": {
+                    "ranges": "はんいは、フロアごとに その なかから かずが きまる という いみです。",
+                    "shopFirst": "フロアは さきに カクレオンの みせを ちゅうせんし、みせの ある フロアには モンスターハウスは できません。モンスターハウスには うえの かずとは べつに、どうぐと ワナが あります。",
+                    "money": "ゆかに おちている ものの やく {{percent}}% は ポケの やまです。",
+                    "terrain": "みずうみと かわは、その ダンジョンの みず、ようがん、または たにです。いわを おきかえるだけなので、へやや かいだんへの みちを しずめる ことは ありません。",
+                    "hiddenStairs": "ボスの まえの フロアに かくし かいだんは ありません。",
+                    "tutorial": "チュートリアルの フロアは てづくりです。ワナ、みせ、モンスターハウス、みずうみ、かくし かいだんの ない ちいさな フロアで、どうぐと ポケモンは レッスンが おきます。",
+                    "roomFeatures": "へやには その ダンジョンの みず、ようがん、または たにで できた しかけが つく ことが あります。めいろ、いちまつもよう、いけ、へやを わける せん、または ほりに かこまれた しまで、しまには うえの かずとは べつに どうぐと ワナが あります。",
+                    "monsterHouseSkipped": "モンスターハウスは {{percent}}% の かくりつに せっていされていますが、いまは せいせいきが すべての フロアで とばしているので、まだ でてきません。"
+                },
+                "lineageHeading": "せいせいきの なりたち",
+                "lineage": "フロアの かたちは EpicYoshiMaster の dungeon-mystery から きています。これは 空の探検隊の フロアせいせいきを TypeScript に うつした もので（GPL-3.0）、pmdsky-debug、SkyTemple の dungeon-eos、End45 の メモを もとに しています。PMD Online は チームの みんなが おなじ フロアに なるように シードを わたし、フロアの おおきさ、どうぐ、みずうみ、かわを ダンジョンレベルに あわせて かえています。",
+                "lineageLink": "GitHub の dungeon-mystery",
+                "creditsLink": "クレジットと そざいの でどころ",
+                "dungeonHeading": "フロアの つくられかた",
+                "dungeonIntro": "{{name}}は ダンジョンレベル {{dl}} なので、フロアは レベル {{min}}–{{max}} の せっていで つくられます。",
+                "dungeonCaption": "{{name}}：ダンジョンレベル {{dl}} の フロアの せってい（かずは すべて 1フロアあたり）",
+                "pageLink": "すべての ダンジョンレベルの フロアの つくられかた",
+                "row": {
+                    "dungeons": "ストーリーの ダンジョン",
+                    "size": "フロアの おおきさ",
+                    "rooms": "へや",
+                    "links": "へやを つなぐ かいすう",
+                    "hallways": "ついかの つうろ",
+                    "deadEnds": "いきどまりの つうろ",
+                    "wild": "とうちゃく したときの やせいの ポケモン",
+                    "reinforcements": "あとから くる やせいの ポケモン",
+                    "traps": "ワナと ワンダータイル",
+                    "monsterHouse": "モンスターハウス",
+                    "shop": "カクレオンの みせ",
+                    "items": "ゆかの どうぐと ポケ",
+                    "buried": "かべに うまった どうぐ",
+                    "maze": "めいろの へや",
+                    "lakes": "みずうみ",
+                    "rivers": "かわ",
+                    "hiddenStairs": "かくし かいだん",
+                    "roomFeatures": "みずや ようがんの ある へや"
+                },
+                "value": {
+                    "dungeonsNone": "まだ ありません",
+                    "dungeonsOne": "{{first}}",
+                    "dungeonsSpan": "{{first}}から {{last}}まで（{{count}}か所）",
+                    "layoutSmall": "ちいさい",
+                    "layoutMedium": "ふつう",
+                    "layoutLarge": "おおきい",
+                    "layoutOther": "とくべつ",
+                    "exact": "{{count}}",
+                    "range": "{{min}}–{{max}}",
+                    "upTo": "さいだい {{count}}",
+                    "allowed": "あり",
+                    "removed": "なし",
+                    "reinforcements": "{{turns}}ターンごとに 1ひき、いちどに {{max}}ひきまで",
+                    "chance": "{{percent}}% の かくりつ",
+                    "never": "なし",
+                    "none": "なし",
+                    "buried": "{{range}}、いまは とれません",
+                    "riversNone": "{{percent}}% の フロアで なし",
+                    "riversSome": "{{percent}}% の フロアで {{count}}ほん",
+                    "monsterHouseSkipped": "いまは なし（せっていは {{percent}}%）"
+                },
+                "listSeparator": "、"
             }
         },
         "restaurant": {
@@ -15630,7 +15699,15 @@
             "deposited": "ペルシアン「{{amount}}ポケ、しっかり預かったニャ」",
             "deposit-short": "ペルシアン「そんなに持ってないニャ」",
             "withdrawn": "ペルシアン「{{amount}}ポケ、お返しするニャ。大事に使うニャ!」",
-            "withdraw-short": "ペルシアン「金庫にそんなに入ってないニャ」"
+            "withdraw-short": "ペルシアン「金庫にそんなに入ってないニャ」",
+            "pay": {
+                "title": "ペルシアンぎんこうから払う?",
+                "title-item": "{{item}}をペルシアンぎんこうから払う?",
+                "split": "{{price}}ポケです。手持ちから{{carried}}ポケ、ペルシアンぎんこうから{{bank}}ポケを払います。",
+                "all-bank": "{{price}}ポケです。手持ちがないので、{{bank}}ポケすべてをペルシアンぎんこうから払います。",
+                "yes": "払う",
+                "no": "やめる"
+            }
         },
         "spring": {
             "title": "ひかりのいずみ",
@@ -17416,6 +17493,7 @@
                 "quiet-room": "しずかな へや。 ほかには だれも いない…",
                 "shiny-nearby": "✨ この フロアで なにかが きらめいている…",
                 "shop-here": "この フロアには カクレオンの みせが ある！",
+                "evolution-shop-here": "この フロアには カクレオンの しんかの みせが ある！",
                 "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。"
             },
             "stairs": {

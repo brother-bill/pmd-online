@@ -11,9 +11,9 @@ the Colosseum HUD open them.
 
 Short plain sentences about what a player can do and how it works. No
 controls (the game shows its own prompts), no per-dungeon or per-floor
-numbers in the text, and no notes about how a feature used to work. The one
-place per-dungeon numbers live is the finder below, which reads them from
-the tables. The first section,
+numbers in the text, and no notes about how a feature used to work. The two
+places numbers by dungeon live are the finder and the floor generation
+table below, which read them from the game's own tables. The first section,
 `features`, lists everything the game offers, one linked line each. A topic
 can carry a `difference` (works, but not as in the main series or Explorers
 of Sky) and a `note` (not built, or only in part); the page labels each box
@@ -51,6 +51,33 @@ and Pokémon pages read their "How common" column from it.
 The `shiny` section's table (`SHINY_TABLE`) is every roll that can make a
 Pokémon shiny, each read from `BALANCE`; `wiki.content.spec.ts` holds it
 there. List a way to get a shiny only after finding the code that grants it.
+
+## How floors are generated
+
+The `floor-generation` section carries a topic with `finder:
+'floor-generation'`: the page draws the floor generator's settings
+(`floorGenerationView`) through its own table block as one table, a column per band of dungeon levels, then its notes
+and where the generator comes from (dungeon-mystery, as the `credits`
+section and `shared/lib/floor-generator/README.md` credit it). Its rows are
+`lib/floor-generation.ts`, read from `floorGenerationProfile`
+(`features/dungeon/lib/dungeon-generator/floor-generation-profile.ts`),
+the object `DungeonGenerator.generateDungeonSync` runs on, so the page and
+the game read the same settings. The bands are found by asking the profile
+for every level, never written down.
+
+A row states a count as players meet it ("2–4"), each mirroring the
+generator's own draw, and `lib/floor-generation.spec.ts` builds sixty floors
+per band and holds every stated range to them, both ends reached. The same
+spec fails when the generator reads a field the profile lacks. A Monster
+House shows the chance a floor really gets (`monsterHouseChance`), not the
+setting alone: today every floor is built as a fixed floor, which never
+gets one, and the page says so.
+
+Unlike the rest of the page its words are keys, `story.wiki.floorGeneration.*`
+in all three packs, shown in the player's language on a `lang` of their
+own. The static section page and each static dungeon page
+(`scripts/site-pages`) draw the same rows in English; a dungeon's page shows
+its own band.
 
 ## Tables come from the game
 

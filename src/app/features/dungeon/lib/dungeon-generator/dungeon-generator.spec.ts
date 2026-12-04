@@ -1,4 +1,4 @@
-import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
+import { DungeonGenerator, floorGenerationProfile, floorGenerationProps } from './dungeon-generator';
 import { FloorLayout } from '../../../../shared/lib/floor-generator';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -56,6 +56,13 @@ describe('floorGenerationProps', () => {
             );
             expect(floorGenerationProps(dl, relic).buried_item_density).toBe(relic.buriedItemDensity);
         }
+        // The profile the generator runs on carries it, and free roam buries
+        // the default.
+        expect(floorGenerationProfile(10, relic).floor.buried_item_density).toBe(
+            relic.buriedItemDensity,
+        );
+        expect(floorGenerationProfile(10).floor.buried_item_density).toBe(BALANCE.buriedItemDensity);
+        expect(floorGenerationProfile().floor.buried_item_density).toBe(BALANCE.buriedItemDensity);
         // The tutorial buries nothing.
         expect(tutorialFloorProperties().buried_item_density).toBe(0);
     });

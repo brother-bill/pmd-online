@@ -7,6 +7,13 @@ import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts
 import { WIKI_MEDIA, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
+import {
+    DUNGEON_MYSTERY_URL,
+    FLOOR_GENERATION_ROWS,
+    FLOOR_GENERATION_SECTION_ID,
+    FLOOR_GENERATION_TEXT,
+    floorGenerationBands,
+} from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import { buildSite } from '../../core/build.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
@@ -24,6 +31,7 @@ import {
     PARENT_PATH,
     READER_FIGURES,
     pages,
+    englishWords,
     readerHref,
     renderFigure,
     rewriteHref,
@@ -111,8 +119,8 @@ test('every page renders the summary and every topic as an h2, with its paragrap
 test('every table renders its caption, scoped headings and every row', () => {
     for (const section of WIKI_SECTIONS) {
         const tables = section.topics.flatMap(topic => [topic.table, topic.extraTable, topic.more?.table].filter(t => t !== undefined));
-        // The finder's tables are its own (the next test), not a topic's.
-        const rendered = [...docOf(section.id).querySelectorAll('main table')].filter(table => !table.closest('.spawn-finder'));
+        // The finders' tables are their own (the tests below), not a topic's.
+        const rendered = [...docOf(section.id).querySelectorAll('main table')].filter(table => !table.closest('.spawn-finder, .floor-generation'));
         assert.equal(rendered.length, tables.length, section.id);
         tables.forEach((table, i) => {
             const element = rendered[i];
@@ -304,4 +312,31 @@ test('the build writes every section, lists each in sitemap.xml, and its check p
     for (const section of WIKI_SECTIONS) {
         assert.ok(contents.querySelector(`main a[href="/wiki/${section.id}/"]`), `contents lists ${section.id}`);
     }
+});
+
+test('how floors are generated: one column per band and one row per setting, every cell the profile\'s words', () => {
+    const sections = WIKI_SECTIONS.filter(section => section.topics.some(topic => topic.finder === 'floor-generation'));
+    assert.deepEqual(sections.map(section => section.id), [FLOOR_GENERATION_SECTION_ID]);
+    const root = docOf(FLOOR_GENERATION_SECTION_ID).querySelector('.floor-generation')!;
+    const [table] = [...root.querySelectorAll('table')];
+    const bands = floorGenerationBands();
+    assert.equal(text(table.querySelector('caption')), englishWords(FLOOR_GENERATION_TEXT.caption));
+    const heads = [...table.querySelectorAll('thead th')];
+    for (const th of heads) assert.equal(th.getAttribute('scope'), 'col');
+    assert.deepEqual(heads.map(text), [englishWords(FLOOR_GENERATION_TEXT.settingHeading), ...bands.map(band => englishWords(FLOOR_GENERATION_TEXT.bandHeading(band)))]);
+    const rows = [...table.querySelectorAll('tbody tr')];
+    assert.equal(rows.length, FLOOR_GENERATION_ROWS.length);
+    rows.forEach((tr, r) => {
+        const spec = FLOOR_GENERATION_ROWS[r];
+        assert.equal(tr.children[0].getAttribute('scope'), 'row');
+        assert.equal(text(tr.children[0]), englishWords(spec.label));
+        bands.forEach((band, b) => assert.equal(text(tr.children[b + 1]), spec.cell(band).map(englishWords).join(' '), `${spec.id} ${band.minDl}`));
+    });
+    // The page's own words, and the lineage's two links: dungeon-mystery and the credits.
+    assert.ok(text(root).includes('Traps and Wonder Tiles'));
+    assert.ok(text(root).includes('EpicYoshiMaster'));
+    const hrefs = [...root.querySelectorAll('a')].map(a => a.getAttribute('href'));
+    assert.deepEqual(hrefs, [DUNGEON_MYSTERY_URL, sectionPath('credits')]);
+    assert.equal(root.querySelector('a[href^="https://"]')!.getAttribute('rel'), 'noopener');
+    assert.equal(root.querySelectorAll('h3').length, 2, 'notes and lineage sit under the topic heading');
 });

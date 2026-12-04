@@ -7,11 +7,22 @@
  * weather), its boss and the Pokémon found on its floors, each linked to its
  * page under `/wiki/pokemon/` with how common it is there (the wiki
  * finder's index, `liveSpawnIndex`: the dungeon gate's tier and share), and
- * the dungeons before and after it.
+ * how its floors are generated (the band of `floorGenerationProfile` its
+ * dungeon level falls in, `features/wiki/lib/floor-generation.ts`), and the
+ * dungeons before and after it.
  */
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
 import { TIER_WORDS, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
+import {
+    DUNGEON_FLOOR_ROWS,
+    FLOOR_GENERATION_SECTION_ID,
+    FLOOR_GENERATION_TEXT,
+    dungeonNameText,
+    floorGenerationBandFor,
+} from '../../../../src/app/features/wiki/lib/floor-generation.ts';
+import { dungeonLevel } from '../../../../src/app/shared/config/dungeon-registry.ts';
+import { englishWords, renderLines, sectionPath } from '../wiki-sections/page.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
@@ -114,6 +125,30 @@ ${dungeon.spawns.map(
 `;
 }
 
+/**
+ * How the dungeon's floors are built: the settings of the band its dungeon
+ * level falls in, the rows the wiki's "How floors are generated" table has,
+ * which the section links to.
+ */
+export function floorGenerationSection(dungeon: DungeonFacts, site: SiteContext): Html {
+    const dl = dungeonLevel(dungeon.def.index);
+    const band = floorGenerationBandFor(dl);
+    const name = dungeonNameText(dungeon.def);
+    const copy = FLOOR_GENERATION_TEXT;
+    return html`<section aria-labelledby="floor-generation">
+<h2 id="floor-generation">${englishWords(copy.dungeonHeading)}</h2>
+<p>${englishWords(copy.dungeonIntro(name, dl, band))}</p>
+<table>
+<caption>${englishWords(copy.dungeonCaption(name, dl))}</caption>
+<tbody>
+${DUNGEON_FLOOR_ROWS.map(row => html`<tr><th scope="row">${englishWords(row.label)}</th><td>${renderLines(row.cell(band))}</td></tr>
+`)}</tbody>
+</table>
+<p>${site.link(sectionPath(FLOOR_GENERATION_SECTION_ID), englishWords(copy.pageLink))}</p>
+</section>
+`;
+}
+
 function orderNav(dungeon: DungeonFacts, site: SiteContext): Html {
     const { previous, next } = dungeon;
     return html`<nav aria-label="Dungeon order">
@@ -139,7 +174,7 @@ function dungeonBody(dungeon: DungeonFacts, total: number) {
 <tr><th scope="row">Boss</th><td>${site.link(speciesPath(dungeon.boss.species), bossLabel(dungeon.boss))}</td></tr>
 </tbody>
 </table>
-${bossSection(dungeon, site)}${spawnSection(dungeon, site)}${orderNav(dungeon, site)}`;
+${bossSection(dungeon, site)}${spawnSection(dungeon, site)}${floorGenerationSection(dungeon, site)}${orderNav(dungeon, site)}`;
 }
 
 function hubBody(dungeons: readonly DungeonFacts[]) {

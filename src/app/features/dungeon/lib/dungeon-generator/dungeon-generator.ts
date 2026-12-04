@@ -2,7 +2,6 @@ import {
     AdvancedGenerationSettings,
     Dungeon,
     DungeonObjectiveType,
-    FloorLayout,
     GenerateDungeon,
     GenerationConstants,
     GenerationStepLevel,
@@ -18,14 +17,11 @@ import type {
 import { carveGroundPath, clearWayOut, isReachableOnFoot } from './floor-reachability';
 import type { MovedTrap } from './floor-reachability';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
-import {
-    BALANCE,
-    getFloorItemDensity,
-    getSecondaryTerrainDensity,
-    getSecondaryTerrainRiverAttempts,
-} from '../../../../shared/config/balance.config';
-import { buriedItemDensityFor } from '../../../../shared/config/dungeon-registry';
-import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { floorGenerationProfile } from './floor-generation-profile';
+
+export { floorGenerationProfile, floorGenerationProps } from './floor-generation-profile';
+export type { FloorGenerationProfile, FloorProfileDungeon } from './floor-generation-profile';
 
 /** How many fresh layouts to try before repairing the last one by carving. */
 const MAX_REACHABILITY_ATTEMPTS = 12;
@@ -38,63 +34,6 @@ export interface ReachableFloorResult {
     carved: boolean;
     /** Traps moved off the way to the stairs (empty = none stood on it). */
     movedTraps: MovedTrap[];
-}
-
-/**
- * Floor footprint by dungeon level (doc 02): early dungeons use the small
- * grid (4×2-3 cells) with fewer rooms so first runs aren't a hike; the map
- * grows with DL. LAYOUT_SMALL/MEDIUM also clamp the usable floor size
- * inside the generator, so this shrinks the whole walkable area — not just
- * the room count.
- *
- * `dungeon` sets how many items the floor buries in its walls
- * (`buriedItemDensityFor`: its own `buriedItemDensity`, else
- * `BALANCE.buriedItemDensity`). The density moves no layout: PIGO spends the
- * same draws on buried items whatever the count (one `RandRange`, a shuffle
- * of the wall list, one `RandInt`), and only flags wall tiles.
- */
-export function floorGenerationProps(
-    dl: number,
-    dungeon?: Pick<DungeonDef, 'buriedItemDensity'> | null,
-): Partial<FloorProperties> {
-    // Loot density ramps with DL on every layout — early dungeons used to
-    // pour out the same 4–7 items per floor as the endgame (see
-    // BALANCE.floorItemDensityByDL).
-    const item_density = getFloorItemDensity(dl);
-    // Lake density and river frequency both scale with dungeon level.
-    const secondary_terrain_density = getSecondaryTerrainDensity(dl);
-    const secondary_terrain_river_attempts = getSecondaryTerrainRiverAttempts(dl);
-    const buried_item_density = buriedItemDensityFor(dungeon);
-    if (dl <= 5) {
-        return {
-            layout: FloorLayout.LAYOUT_SMALL,
-            room_density: 4,
-            floor_connectivity: 10,
-            num_extra_hallways: 4,
-            item_density,
-            buried_item_density,
-            secondary_terrain_density,
-            secondary_terrain_river_attempts,
-        };
-    }
-    if (dl <= 14) {
-        return {
-            layout: FloorLayout.LAYOUT_MEDIUM,
-            room_density: 5,
-            num_extra_hallways: 6,
-            item_density,
-            buried_item_density,
-            secondary_terrain_density,
-            secondary_terrain_river_attempts,
-        };
-    }
-    // otherwise full-size LAYOUT_LARGE defaults
-    return {
-        item_density,
-        buried_item_density,
-        secondary_terrain_density,
-        secondary_terrain_river_attempts,
-    };
 }
 
 /**
@@ -193,49 +132,17 @@ export class DungeonGenerator {
         const steps: GenerationStep[] = [];
         let result: DungeonGenerationResult | null = null;
 
-        const overrides = config.floorProperties ?? {};
+        // The complete settings for this dungeon level (the wiki prints the
+        // same object), then this floor's hidden-stairs roll, then a caller's
+        // own overrides (the tutorial floor's), which win.
         const floorProps: FloorProperties = {
-            layout: FloorLayout.LAYOUT_LARGE,
-            room_density: 6,
-            item_density: 5,
-            // Items hidden in walls (PIGO adds ±2). A registry run sets its
-            // dungeon's own figure through floorGenerationProps.
-            buried_item_density: BALANCE.buriedItemDensity,
-            enemy_density: 4,
-            trap_density: 5,
-            floor_connectivity: 15,
-            num_extra_hallways: 10,
-            kecleon_shop_chance: 20,
-            monster_house_chance: 20,
-            itemless_monster_house_chance: 0,
-            maze_room_chance: 0,
-            allow_dead_ends: false,
-            secondary_structures_budget: 2,
-            room_flags: {
-                f_room_imperfections: true,
-                // Rivers and lakes ON (doc 30 §1.3). The pass only converts
-                // WALL tiles (`SetSecondaryTerrainOnWall`) and is reverted
-                // on stairs / shop / Monster House tiles, so it can never
-                // flood a room, a corridor or the way out — it opens
-                // shortcuts through the rock for whoever can cross them.
-                f_secondary_terrain_generation: true,
-            },
+            ...floorGenerationProfile(config.dungeonLevel, config.dungeon).floor,
             // The secret-room detour (doc 30 §1.3): a hidden staircase in
             // ADDITION to the real one, on floors the caller rolled one for.
             hidden_stairs_type: config.hiddenStairs
                 ? HiddenStairsType.HIDDEN_STAIRS_SECRET_ROOM
                 : HiddenStairsType.HIDDEN_STAIRS_NONE,
-            floor_number: 0,
-            fixed_room_id: 1,
-            // Free-roam/debug default: the mid-game full-size figure. A
-            // registry run overrides it per DL (floorGenerationProps).
-            secondary_terrain_density: getSecondaryTerrainDensity(BALANCE.secondaryTerrainDefaultDL),
-            secondary_terrain_river_attempts: getSecondaryTerrainRiverAttempts(
-                BALANCE.secondaryTerrainDefaultDL,
-            ),
-            hidden_stairs_spawn_chance: 100,
-            // Caller overrides (e.g. small early-dungeon layouts) win
-            ...overrides,
+            ...config.floorProperties,
         };
         config.dungeonData = {
             id: 1,

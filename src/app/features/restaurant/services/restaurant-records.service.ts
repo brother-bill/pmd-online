@@ -367,15 +367,18 @@ export class RestaurantRecordsService {
 
     /**
      * Buy a café cosmetic with Poké and wear it. The Poké goes first
-     * (`spendMoney` is the affordability check); if the owned set then
-     * refuses (bought in another tab meanwhile) the Poké is handed back.
+     * (`payFromBagOrBank` is the affordability check: the bag, then up to
+     * `maxFromBank` of the Persian Bank, the share the buyer agreed to); if
+     * the owned set then refuses (bought in another tab meanwhile) the Poké
+     * is handed back to the purses it came from.
      */
-    async buyCosmetic(id: string): Promise<CafeCosmeticResult> {
+    async buyCosmetic(id: string, maxFromBank = 0): Promise<CafeCosmeticResult> {
         const def = getCafeCosmetic(id);
         if (!def) return { ok: false, reason: 'unknown' };
         const before = addCafeCosmetic(this._record(), id);
         if (typeof before === 'string') return { ok: false, reason: before };
-        if (!(await this.save.spendMoney(def.price))) return { ok: false, reason: 'poor' };
+        const payment = await this.save.payFromBagOrBank(def.price, maxFromBank);
+        if (!payment) return { ok: false, reason: 'poor' };
         try {
             const result = await this.save.mutateTownRecords(current => {
                 const next = addCafeCosmetic(restaurantRecordOf(current.restaurant), id);
@@ -384,11 +387,11 @@ export class RestaurantRecordsService {
                 return { patch: { restaurant: next }, result: 'ok' as const };
             });
             if (result === 'ok') return { ok: true };
-            await this.save.earnMoney(def.price);
+            await this.save.refundPayment(payment);
             return { ok: false, reason: result };
         } catch (error) {
             this.crashReports.reportRejection('restaurant/buy-cosmetic')(error);
-            await this.save.earnMoney(def.price);
+            await this.save.refundPayment(payment);
             return { ok: false, reason: 'failed' };
         }
     }
