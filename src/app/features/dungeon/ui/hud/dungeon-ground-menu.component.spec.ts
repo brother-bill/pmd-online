@@ -47,7 +47,7 @@ function render(
     onCarpet = false,
     party: { leader?: unknown; allies?: unknown[]; downed?: Body[] } = {},
     inventory: InventoryItem[] = [{ itemKey, count: 2 }],
-    tutorialSkip = { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) },
+    tutorialSkip = { eligible: () => false, busy: () => false, visible: () => false, request: vi.fn(async () => undefined) },
 ) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
@@ -588,7 +588,7 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
 describe('tutorial-only ground menu skip', () => {
     it('adds one terminal row only while eligible and requests through the shared owner', () => {
         const eligible = signal(true), request = vi.fn(async () => undefined);
-        const view = render('oran-berry', false, {}, undefined, { eligible, busy: () => false, request });
+        const view = render('oran-berry', false, {}, undefined, { eligible, busy: () => false, visible: eligible, request });
         view.key('Escape'); view.key('Escape');
         view.click('story.tutorial.skip.label');
         expect(request).toHaveBeenCalledOnce();
