@@ -282,6 +282,28 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         policy: 'fight',
     },
     {
+        // The partner stands in a corridor mouth, the leader behind it, and
+        // three foes wait in the room two tiles off. The one step in is a
+        // tile two of them stand beside (#5608: `BALANCE.allyCrowdFoes`);
+        // its Ember reaches one tile, so the mouth is where it fights them
+        // one at a time. Run it under `go-after-foes` to see the step.
+        id: 'crowd-pocket',
+        title: 'crowd pocket: Ember partner in a corridor mouth, three foes in the room beyond',
+        board: [
+            '##########',
+            '####.....#',
+            '####.1...#',
+            '##@P..3..#',
+            '####.2...#',
+            '####.....#',
+            '##########',
+        ],
+        leader: { species: 'Machop', level: 9, moves: ['Karate Chop', 'Leer'] },
+        partner: { species: 'Charmander', level: 9, moves: ['Ember', 'Scratch'] },
+        foes: [{ species: 'Rattata', level: 7 }, { species: 'Sentret', level: 7 }, { species: 'Zigzagoon', level: 7 }],
+        policy: 'stand',
+    },
+    {
         // The engine lets Thunder Wave paralyze a Ground type, but a partner
         // declines it there (enemy-ai `statusMoveTypeShielded`, #5608); on
         // the Rattata it lands once.

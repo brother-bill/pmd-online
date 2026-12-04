@@ -9,7 +9,7 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
 import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
-import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
+import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
@@ -72,8 +72,14 @@ import {
 import { isOppositeGender } from './gender';
 import { weatherSightRange } from './weather-rules';
 import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
-import { bestAllyDamageOption, isScoredPartner, isSelfKoMove, type AllyDamageOption } from './ally-move-scoring';
-import { lowHpStepBack } from './ally-positioning';
+import {
+    allyDamageOptions,
+    bestAllyDamageOption,
+    isScoredPartner,
+    isSelfKoMove,
+    type AllyDamageOption,
+} from './ally-move-scoring';
+import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
 import { activeAbility } from './ability-engine';
 
 /**
@@ -102,6 +108,12 @@ import { activeAbility } from './ability-engine';
  *   team-support moves still get their shares of it and one weighted draw
  *   decides (`pickPartnerMove`). It never casts at a target its move cannot
  *   touch, and never a self-KO move.
+ *   When nothing reaches and its order lets it step toward a foe, the step
+ *   goes past the crowd rule (`avoidCrowd`, `crowdSafeStep` in
+ *   `ally-positioning.ts`): no tile `BALANCE.allyCrowdFoes` foes could
+ *   strike while another step gives it a ranged shot, or holding keeps it
+ *   beside the leader. A shot that already reaches is fired, with no look
+ *   ahead at what a step would score.
  */
 
 
@@ -831,9 +843,12 @@ export class EnemyAI {
         // engagement set, the foes beside it or beside the leader, and a
         // foe in that set outranks a nearer one outside it. Null for every
         // other order and for anyone without orders.
+        // Pinned to the tile the ally decides on, so a probe that borrows
+        // another tile (`avoidCrowd`) still asks about the same set.
+        const decidedAt = { ...entity.position };
         const engages =
             orders?.nearOnly
-                ? (foe: DungeonEntity) => this.inEngagementSet(entity, foe, leader, context, isWalkable)
+                ? (foe: DungeonEntity) => this.inEngagementSet(entity, foe, leader, context, isWalkable, decidedAt)
                 : null;
 
         // Try to detect the nearest hostile target
@@ -946,7 +961,11 @@ export class EnemyAI {
                     orders?.pursue !== false &&
                     !(orders && lowOnHp(entity, orders))
                 ) {
-                    return this.pursueTarget(entity, player.position, context, moveWalkable);
+                    // Into a crowd (#5608) it does not go: the turn falls
+                    // through to the ladder, which fires what reaches and
+                    // otherwise takes the pursue rung's crowd-safe step.
+                    const approach = this.pursueTarget(entity, player.position, context, moveWalkable);
+                    if (!this.landsInCrowd(entity, approach, context, isWalkable, leader)) return approach;
                 }
                 // 1. Try ranged attack. A partner scores every move and the
                 // regular attack in every facing (`ally-move-scoring.ts`) and
@@ -1037,10 +1056,18 @@ export class EnemyAI {
                             const strike = orders.nearOnly && !lowOnHp(entity, orders)
                                 ? this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable)
                                 : null;
-                            if (strike) return strike;
+                            if (strike) return this.avoidCrowd(entity, strike, context, moveWalkable, isWalkable, leader, engages);
                             return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
                         }
-                        return this.pursueTarget(entity, player.position, context, isWalkable);
+                        return this.avoidCrowd(
+                            entity,
+                            this.pursueTarget(entity, player.position, context, isWalkable),
+                            context,
+                            moveWalkable,
+                            isWalkable,
+                            leader,
+                            engages,
+                        );
                     }
                     const bestMove = this.pickBestMove(
                         entity,
@@ -1109,7 +1136,7 @@ export class EnemyAI {
                 // beside the leader (its engagement set, checked above).
                 if (orders.nearOnly && !lowOnHp(entity, orders)) {
                     const strike = this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable);
-                    if (strike) return strike;
+                    if (strike) return this.avoidCrowd(entity, strike, context, moveWalkable, isWalkable, leader, engages);
                 }
                 return this.holdStation(
                     entity,
@@ -1120,7 +1147,17 @@ export class EnemyAI {
                     lastResortWalkable,
                 );
             }
-            return this.pursueTarget(entity, player.position, context, moveWalkable);
+            // A partner's step toward the foe goes past the crowd rule
+            // (#5608); an enemy's, and a step under no order, as before.
+            return this.avoidCrowd(
+                entity,
+                this.pursueTarget(entity, player.position, context, moveWalkable),
+                context,
+                moveWalkable,
+                isWalkable,
+                leader,
+                engages,
+            );
         }
 
         // Player not visible — check memory
@@ -1220,10 +1257,11 @@ export class EnemyAI {
         leader: DungeonEntity | undefined,
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
+        from: GridPosition = entity.position,
     ): boolean {
         if (foe.stats.hp <= 0 || !areHostile(entity, foe)) return false;
-        if (strikeAdjacent(entity.position, foe.position, pos => !isWalkable(pos))) return true;
-        if (chebyshev(entity.position, foe.position) === 1 && this.hasCornerCutter(entity, context)) return true;
+        if (strikeAdjacent(from, foe.position, pos => !isWalkable(pos))) return true;
+        if (chebyshev(from, foe.position) === 1 && this.hasCornerCutter(entity, context)) return true;
         return this.besideLeader(foe, leader, entity, context);
     }
 
@@ -1290,6 +1328,134 @@ export class EnemyAI {
             direction: directionFromOffset(best.x - from.x, best.y - from.y),
             targetPosition: best,
         };
+    }
+
+    /**
+     * How many living foes of `entity` could strike a body standing on
+     * `pos` that the leader is not already fighting: hostile, beside it
+     * (on a diagonal only past open corners, the melee corner rule as
+     * `strikeAdjacent` reads it everywhere here), and not beside the leader.
+     *
+     * A foe beside the leader is left out because the leader is already in
+     * that fight: a partner stepping in beside him shares those blows, it
+     * does not walk into a pocket alone. Counting them held the partner back
+     * while two foes beat on the leader (the sim's `low-hp-finisher` under
+     * "Go after foes": leader faints 1 → 8 in 200 runs). It is also why
+     * "Let's go together"'s strike step, always at a foe beside the leader,
+     * is refused only for OTHER foes around its tile.
+     */
+    private static foesBeside(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+        leader: DungeonEntity | undefined,
+    ): number {
+        const blocks = (p: GridPosition) => !isWalkable(p);
+        let count = 0;
+        for (const offset of ALL_OFFSETS) {
+            const at = { x: pos.x + offset.x, y: pos.y + offset.y };
+            const body = context.getEntityAt(at);
+            if (
+                body &&
+                body.id !== entity.id &&
+                body.stats.hp > 0 &&
+                areHostile(entity, body) &&
+                strikeAdjacent(at, pos, blocks) &&
+                !this.besideLeader(body, leader, entity, context)
+            ) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Is `action` a partner's step onto a tile `BALANCE.allyCrowdFoes` foes could strike (`foesBeside`)? */
+    private static landsInCrowd(
+        entity: DungeonEntity,
+        action: EntityAction,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+        leader: DungeonEntity | undefined,
+    ): boolean {
+        if (action.type !== 'move' || !action.targetPosition || !isScoredPartner(entity, context)) return false;
+        return this.foesBeside(entity, action.targetPosition, context, isWalkable, leader) >= BALANCE.allyCrowdFoes;
+    }
+
+    /**
+     * A partner's step toward a foe, through the crowd rule (#5608,
+     * `crowdSafeStep`). Every other action, and anyone who is not a scored
+     * partner (an enemy, a Colosseum fighter, a teammate's mirror), passes
+     * through unchanged. Only the call sites where the order already lets
+     * the partner step toward a foe come here ("Go after foes"' pursuit and
+     * "Let's go together"'s one strike step), so "Avoid the front" and
+     * "Wait there" never gain a step from it.
+     *
+     * A replacement step is one that gives a ranged shot at a foe in the
+     * order's engagement set, scored by `allyDamageOptions` from that tile;
+     * under "Let's go together" it must also stay beside the leader.
+     */
+    private static avoidCrowd(
+        entity: DungeonEntity,
+        step: EntityAction,
+        context: TurnEngineContext,
+        moveWalkable: (pos: GridPosition) => boolean,
+        isWalkable: (pos: GridPosition) => boolean,
+        leader: DungeonEntity | undefined,
+        engages: ((foe: DungeonEntity) => boolean) | null,
+    ): EntityAction {
+        if (step.type !== 'move' || !step.targetPosition || !isScoredPartner(entity, context)) return step;
+        const from = { ...entity.position };
+        const blocker = movementWallBlocker(entity, context);
+        const leaderAt = leader && leader.id !== entity.id ? leader.position : undefined;
+        const pos = crowdSafeStep(from, step.targetPosition, {
+            crowd: BALANCE.allyCrowdFoes,
+            foesBeside: at => this.foesBeside(entity, at, context, isWalkable, leader),
+            canStep: at =>
+                moveWalkable(at) && context.canMoveTo(entity, at) && movementCornersClear(from, at, blocker),
+            rangedValueFrom: at => this.rangedValueFrom(entity, at, context, engages),
+            holdKeepsLeader: !!leaderAt && this.isEffectivelyAdjacent(from, leaderAt, blocker),
+            allows: engages && leaderAt ? at => chebyshev(at, leaderAt) <= 1 : undefined,
+        });
+        if (!pos) return { type: 'wait' };
+        if (pos.x === step.targetPosition.x && pos.y === step.targetPosition.y) return step;
+        return {
+            type: 'move',
+            direction: directionFromOffset(pos.x - from.x, pos.y - from.y),
+            targetPosition: pos,
+        };
+    }
+
+    /**
+     * The best value of a RANGED option the partner's scorer would find
+     * standing on `pos` (one that catches a foe more than a tile from it),
+     * or 0. The scorer sums every foe a move catches, so an area move that
+     * would catch two is worth both. Borrows the partner's tile for the
+     * probe and puts it back, as the scorer borrows its facing.
+     */
+    private static rangedValueFrom(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+        engages: ((foe: DungeonEntity) => boolean) | null,
+    ): number {
+        const was = entity.position;
+        entity.position = { ...pos };
+        try {
+            let best = 0;
+            const options = allyDamageOptions(
+                entity,
+                context,
+                (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+                engages ?? undefined,
+            );
+            for (const option of options) {
+                if (option.value > best && option.targets.some(t => chebyshev(pos, t.position) > 1)) best = option.value;
+            }
+            return best;
+        } finally {
+            entity.position = was;
+        }
     }
 
     /**

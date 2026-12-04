@@ -8140,6 +8140,7 @@
                 "base": "Base & garden",
                 "home_all": "All home",
                 "crafting": "Crafting materials & tools",
+                "materials": "Materials shelf",
                 "furniture": "Home furniture & garden"
             },
             "withdraw": "Withdraw",
@@ -18836,11 +18837,13 @@
         "bag": "Bag {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
         "home": "Home storage {{used}}/{{max}}",
+        "materials": "Materials shelf {{used}}/{{max}}",
         "locked": "🔒 {{n}} waiting over the limit",
         "aria": {
             "bag": "{{used}} of {{max}} bag slots used",
             "kangaskhan": "{{used}} of {{max}} Kangaskhan storage spaces used",
-            "home": "{{used}} of {{max}} home storage stacks used"
+            "home": "{{used}} of {{max}} home storage stacks used",
+            "materials": "{{used}} of {{max}} materials shelf stacks used"
         }
     },
     "purse": {

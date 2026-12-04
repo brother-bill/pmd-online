@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../app/shared/config/balance.config';
 import {
     PARTNER_SCENARIOS,
     dudReason,
@@ -97,6 +98,25 @@ describe('partner fight sim', () => {
         }
         const buff = (await runPartnerSeeds(scenario('self-buff'), 6)).summary;
         expect(buff.actions.buff).toBeGreaterThan(0);
+    });
+
+    it('keeps the partner out of the crowd pocket under "Go after foes" (#5608)', async () => {
+        // The rule off (`allyCrowdFoes` out of reach) is the partner from
+        // before it: it walked into the pocket and fainted there.
+        const pocket = scenario('crowd-pocket');
+        const seeds = 20;
+        const shipped = BALANCE.allyCrowdFoes;
+        (BALANCE as { allyCrowdFoes: number }).allyCrowdFoes = Number.POSITIVE_INFINITY;
+        let baseline;
+        try {
+            baseline = (await runPartnerSeeds(pocket, seeds, 'go-after-foes')).summary;
+        } finally {
+            (BALANCE as { allyCrowdFoes: number }).allyCrowdFoes = shipped;
+        }
+        const guarded = (await runPartnerSeeds(pocket, seeds, 'go-after-foes')).summary;
+        expect(guarded.partnerDamageTaken).toBeLessThan(baseline.partnerDamageTaken);
+        expect(guarded.partnerFaintRate).toBeLessThan(baseline.partnerFaintRate);
+        expect(guarded.turns).toBeLessThanOrEqual(baseline.turns * 1.05);
     });
 
     it('honors the order it is given', async () => {
