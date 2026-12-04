@@ -7603,8 +7603,8 @@
             },
             "state": {
                 "sleep": "めが さめるまで こうどう できない。",
-                "poison": "{{turns}}ターンごとに HPが {{damage}} へる。",
-                "badPoison": "{{turns}}ターンごとに HPが {{damage}} へる。",
+                "poison": "つぎのターンと その後 {{turns}}ターンごとに HPが {{damage}} へる。 HPが しぜんに かいふくしない。",
+                "badPoison": "つぎのターンと その後 {{turns}}ターンごとに HPが {{damage}} へる。 HPが しぜんに かいふくしない。",
                 "burn": "{{turns}}ターンごとに HPが {{damage}} へり、ぶつりわざの いりょくが ×{{scalar}}。",
                 "paralysis": "{{percent}}%の かくりつで ターンを うしなう。",
                 "freeze": "こおりが とけるまで こうどう できない。",

@@ -7603,8 +7603,8 @@
             },
             "state": {
                 "sleep": "No puede actuar hasta que despierte.",
-                "poison": "{{damage}} PS cada {{turns}} turnos.",
-                "badPoison": "{{damage}} PS cada {{turns}} turnos.",
+                "poison": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Sin recuperación natural de PS.",
+                "badPoison": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Sin recuperación natural de PS.",
                 "burn": "{{damage}} PS cada {{turns}} turnos, y los movimientos físicos hacen ×{{scalar}}.",
                 "paralysis": "{{percent}}% de probabilidad de perder el turno.",
                 "freeze": "No puede actuar hasta que se descongele.",

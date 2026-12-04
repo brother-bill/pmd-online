@@ -2516,15 +2516,39 @@ export const BALANCE = {
 
     // ─── Status odds (status-engine) ───
     /**
-     * Damage-over-time per status: `damage` HP every `everyTurns` world
-     * ticks. These lived as literals in `status-engine`'s own DOT_TABLE,
-     * which is the one tuning surface they must NOT live on — this file is.
-     * The numbers are unchanged by the move, and `combat-replay.golden`
-     * pins them, so a typo here is a red golden rather than silent drift.
+     * Damage-over-time per status: `damage` HP on world tick `firstTurn`,
+     * then every `everyTurns` ticks after it. With no `firstTurn` the first
+     * beat is on tick `everyTurns` (`dotBeatLands` in `status-engine`). These
+     * lived as literals in `status-engine`'s own DOT_TABLE, which is the one
+     * tuning surface they must NOT live on — this file is.
+     *
+     * The two poisons are Explorers of Sky's (#5509), read from the ROM.
+     * pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c`) ticks one countdown per body at the end
+     * of each turn, and the constants it reads are pmdsky-debug's
+     * `symbols/overlay10.yml` names, at the addresses that file gives
+     * (NA in brackets):
+     *  - Poisoned: `POISON_DAMAGE` 2 [0x22C44D8], `POISON_DAMAGE_COOLDOWN`
+     *    20 [0x22C46A8].
+     *  - Badly poisoned: `BAD_POISON_DAMAGE_COOLDOWN` 5 [0x22C4414], and the
+     *    damage is `BAD_POISON_DAMAGE_TABLE[n]` [0x22C4C9C], where n counts
+     *    the beats so far (capped at 29). That is the hook for an escalation,
+     *    but all 30 entries are 6, so bad poison never escalates in EoS: a
+     *    flat 6 every 5 turns, and nothing here models a ramp.
+     *  - The first beat lands at the end of the very next turn (Bulbapedia,
+     *    "Status condition (Mystery Dungeon)": "loses 2 HP at the end of its
+     *    next turn, and every 20 turns after that"), hence `firstTurn: 1`.
+     *    That page gives bad poison "every 2 turns". The ROM's 5 wins.
+     * Both poisons also stop natural HP regen in EoS (the same page), which
+     * `applyNaturalRegen` already does.
+     *
+     * Burn is left at our own numbers. The same ROM says 6 HP every 50
+     * turns (`BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN`) and Bulbapedia says
+     * every 20, and neither is this change's to make.
      */
     statusDot: {
-        poison: { damage: 1, everyTurns: 2 },
-        badPoison: { damage: 2, everyTurns: 2 },
+        poison: { damage: 2, everyTurns: 20, firstTurn: 1 },
+        badPoison: { damage: 6, everyTurns: 5, firstTurn: 1 },
         burn: { damage: 2, everyTurns: 3 },
     },
     /** Chance a sleeping entity wakes when hit. */

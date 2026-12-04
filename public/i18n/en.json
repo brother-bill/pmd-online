@@ -9343,8 +9343,8 @@
             },
             "state": {
                 "sleep": "Cannot act until it wakes.",
-                "poison": "{{damage}} HP every {{turns}} turns.",
-                "badPoison": "{{damage}} HP every {{turns}} turns.",
+                "poison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
+                "badPoison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
                 "burn": "{{damage}} HP every {{turns}} turns, and physical moves deal x{{scalar}}.",
                 "paralysis": "{{percent}}% chance to lose the turn.",
                 "freeze": "Cannot act until it thaws.",

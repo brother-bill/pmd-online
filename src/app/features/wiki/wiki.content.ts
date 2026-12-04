@@ -1523,7 +1523,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
                 'Bosses take halved durations, and petrification and holds never land on them.',
-                `Poison takes ${BALANCE.statusDot.poison.damage} HP every ${BALANCE.statusDot.poison.everyTurns} turns, bad poison ${BALANCE.statusDot.badPoison.damage} every ${BALANCE.statusDot.badPoison.everyTurns}, and burn ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns}.`,
+                `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
