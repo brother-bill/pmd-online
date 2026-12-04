@@ -70,7 +70,7 @@ or a full bag, and an operator who wants both sends two gifts.
 | Limit | Value | Why |
 |---|---|---|
 | `GIFT_LIMITS.moneyMin` | 1 | The owner's brief. |
-| `GIFT_LIMITS.moneyMax` | 1,000,000 per gift | Thirteen home deeds (77,500 each), ten times `wealth_jump`'s base. A typo of an extra zero or two is still refused. Far below `Number.MAX_SAFE_INTEGER`, so no sum of gifts can break the save's integer. |
+| `GIFT_LIMITS.moneyMax` | 1,000,000 per gift | About thirteen full sets of home deeds (77,500 for all four tiers, paid from the Persian Bank), ten times `wealth_jump`'s base. A typo of an extra zero or two is still refused. Far below `Number.MAX_SAFE_INTEGER`, so no sum of gifts can break the save's integer. |
 | `GIFT_LIMITS.itemKindsMax` | 5 item rows per gift | Fits one card. |
 | `GIFT_LIMITS.itemQtyMax` | 99 per row | The bag's stack size. |
 

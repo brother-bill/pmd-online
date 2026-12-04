@@ -151,8 +151,12 @@ export function rankBadgeView(tier: number, glyph = ''): RankBadgeView | null {
     return { tier: 0, name: '', badge: glyphBadge(glyph), label: '' };
 }
 
-/** RP award baselines (doc 04). Bulletin RP rides the mission payload
- * (board-gen REWARD_TABLE in @singularity/pmd-contracts). */
+/**
+ * RP award baselines (doc 04). Bulletin RP rides the mission payload: the
+ * board rolls it with `rollBoardReward` (board-rewards.ts in
+ * @singularity/pmd-contracts), a star's base RP scaled by the target floor
+ * and a seeded jitter, and api-time re-rolls the board to check it.
+ */
 export const RP_AWARDS = {
     /** Player-rescue job — the marquee co-op act. */
     playerRescue: 30,

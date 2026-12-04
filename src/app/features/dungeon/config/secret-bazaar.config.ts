@@ -120,9 +120,13 @@ export function bazaarWares(floorSeed: number, dungeonLevel: number): DungeonSho
  * pure function of (floor seed, item, how many of them) so two peers watching
  * the same trade see the same thing come back.
  *
- * Returns null only if nothing in the registry qualifies, which cannot happen
- * for a real item (an Oran Berry is always within reach of itself) but is the
- * honest answer for an item id the registry has never heard of.
+ * Returns null when nothing in the registry qualifies: an item id the
+ * registry has never heard of, or an item worth 0 Poké (the Watering Can),
+ * whose budget reaches nothing. The item given is never in the pool, so the
+ * cheapest floor items are within reach only of each other (Grimy Food and
+ * the Geo Pebble share the lowest sell price). The share is a CEILING over a
+ * uniform pick among everything cheaper, so even at 1.1 he trades down on
+ * average.
  */
 export function bazaarTradeReturn(
     floorSeed: number,

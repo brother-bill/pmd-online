@@ -27,23 +27,25 @@ PMD-canon ladder, 10 tiers. Points are cumulative rank points (RP).
 ¹ Friend Bow (+10% recruit) intentionally arrives at Gold, when revisit-
 recruiting bosses becomes a core loop.
 
-The ladder lives in `shared/config/rank.config.ts` (`RANK_TIER_ROWS`,
-`rank.config.ts:79`) — tuning must be data-only — EXCEPT the RP column, which
-is the server's: `RANK_TIER_RP` in `@singularity/pmd-contracts`
-(`libs/pmd-shared/pmd-contracts/src/register.ts:261`, the thresholds api-time attests
-ranks with). `RANK_TIERS` fills each row's `rpNeeded` from it
-(`rank.config.ts:97-99`), so the client never types a threshold. The Trade
-Post stall slots are the contracts' too (`stallSlotsForTier()`,
-`libs/pmd-shared/pmd-contracts/src/market.ts:204`). (Corrected 2026-10-12: this line
-said all numbers live in `rank.config.ts`.)
+The ladder lives in `shared/config/rank.config.ts` (`RANK_TIER_ROWS`) —
+tuning must be data-only — EXCEPT the RP column, which is the server's:
+`RANK_TIER_RP` in `@singularity/pmd-contracts`
+(`libs/pmd-shared/pmd-contracts/src/register.ts`, the thresholds api-time attests
+ranks with). `RANK_TIERS` fills each row's `rpNeeded` from it, so the client
+never types a threshold. The Trade Post stall slots are the contracts' too
+(`stallSlotsForTier()` over `MARKET_CONFIG.stallSlotsByTier`,
+`libs/pmd-shared/pmd-contracts/src/market.ts`): 3 / 4 / 5 / 6 / 7 / 8 / 8 / 9 / 9 / 10
+from Normal to Guildmaster. (Corrected 2026-10-12: this line said all numbers
+live in `rank.config.ts`. Line numbers dropped 2026-12-03: they had moved.)
 The recruit bonus column is the `rankRecruitBonus` referenced in doc 03.
 
 ## RP awards (baseline)
 
 | Source | RP |
 |---|---|
-| Bulletin mission | reward table by difficulty: 10/25/50/90/150 (board-gen `REWARD_TABLE`, carried on the mission payload — superlinear so hard missions stay worth it) |
-| Player-rescue job | 30 (they're the marquee co-op act) |
+| Bulletin mission | rolled per notice by `rollBoardReward` (`libs/pmd-shared/pmd-contracts/src/board-rewards.ts`) and carried on the mission payload: a base by difficulty of 10/25/50/90/150 (superlinear so hard missions stay worth it), times 1 + 0.12 per floor below B1F, times a seeded jitter of −15% to +25%, rounded, at least 1. A 5★ job on B5F pays 189–278. api-time re-rolls the board to check a claim. (Corrected 2026-12-03: this row gave the bases as flat awards from a `REWARD_TABLE` that no longer exists.) |
+| Player-rescue job | 30 (they're the marquee co-op act; `RP_AWARDS.playerRescue`, which `RESCUE_REWARD_RP` reads) |
+| Kecleon theft | **minus** 2 per 100 Poké stolen (the product rounded up), at most 60, docked when the run ends with the goods (`shopTheftRpPenalty`). RP can go down. |
 | Story quest | quest-defined (20–150) |
 | Dungeon first clear | 5 + floor DL ÷ 10, plus a DL-scaled first-clear item (`firstClearItem`) |
 
@@ -66,8 +68,9 @@ carry Explorers' rank badges. That one-off audit script was retired on
 2026-11-25, once every tier had commissioned art; `pnpm run audit:items`
 HEAD-checks the images `rank.config.ts` names.
 
-So the metadata half shipped and the art half did not. `RankTier.badge` is
-`{ glyph, sheet, frame }`, every tier is `sheet: null`, and **every** surface
+So the metadata half shipped first, and the art followed: six badges on
+2026-10-04 and the other four on 2026-11-18. `RankTier.badge` is now
+`{ glyph, image }`, every tier names an `item/` image, and **every** surface
 draws it through one component (`<app-rank-badge>`): hub menu, guild
 register, party sidebar, party dialog, home-visit directory, chat log,
 rank-up ceremony. A badge standing alone is a `role="img"` named for its tier
