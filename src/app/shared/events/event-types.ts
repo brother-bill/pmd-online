@@ -218,6 +218,8 @@ export interface EventMap {
         from: { x: number; y: number };
         to: { x: number; y: number };
         pierce: boolean;
+        /** The bodies' tiles it hits on the way, in flight order (`ItemThrowVisual.hits`). */
+        hits?: { x: number; y: number }[];
         /** Scene registers its flight so effects and floor drops wait for landing. */
         animate?: (animation: Promise<void>) => void;
     };

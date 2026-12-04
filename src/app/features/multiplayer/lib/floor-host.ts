@@ -29,6 +29,7 @@ import {
     isDowned,
     isEnemyDefeated,
     isSparring,
+    isWallBroken,
     peerAt,
     roundLaggards,
     roundShouldAdvance,
@@ -931,6 +932,20 @@ export class FloorHost {
                     }),
                 ];
             }
+
+            case 'breakWall':
+                // A REPORT, like `trapSprung`: costs no action, from anybody
+                // in this floor's roster. The host does not know terrain and
+                // must not pretend to: the breaker's client already checked
+                // `canBreakWall` on the same seeded floor every client has.
+                //
+                // A repeat for a wall already broken is answered with
+                // SILENCE, `trapSprung`'s answer and for its reason: the
+                // `wallBroken` that settled it is already ordered and on its
+                // way, and nobody lost anything that needs telling.
+                if (!state.peers[from]) return [];
+                if (isWallBroken(state, intent.at)) return [];
+                return [this.emit({ kind: 'wallBroken', at: { ...intent.at }, by: from })];
 
             case 'reviveTeammate':
                 // In-session co-op revive (doc 10 §5): the reviver consumed

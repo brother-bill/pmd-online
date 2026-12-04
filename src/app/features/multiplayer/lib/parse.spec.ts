@@ -252,6 +252,7 @@ describe('parse gate — floor intents', () => {
                 trapType: 'Wonder Tile',
                 outcome: 'revealed',
             },
+            { kind: 'breakWall', at: { x: 14, y: 3 } },
             { kind: 'wait', spd: 2 },
         ];
         for (const intent of intents) {
@@ -372,6 +373,24 @@ describe('parse gate — floor intents', () => {
         ]) {
             expect(parseFloorIntent({ kind: 'dropItem', at, itemKey: 'apple_red' })).toBeNull();
         }
+    });
+
+    it('refuses a wall break whose tile is not a tile on the floor', () => {
+        for (const at of [
+            { x: -1, y: 4 },
+            { x: 4, y: 2.5 },
+            { x: 257, y: 4 },
+            { x: '4', y: 4 },
+            { x: 4 },
+            [4, 4],
+            null,
+            undefined,
+        ]) {
+            expect(parseFloorIntent({ kind: 'breakWall', at })).toBeNull();
+        }
+        // Extra fields are not carried: the intent is the tile and nothing else.
+        expect(parseFloorIntent({ kind: 'breakWall', at: { x: 4, y: 4 }, by: 'someone-else' }))
+            .toEqual({ kind: 'breakWall', at: { x: 4, y: 4 } });
     });
 
     it('refuses a caught throw whose catcher is not a peer id', () => {
@@ -565,6 +584,7 @@ describe('parse gate — floor events', () => {
                     price: 120,
                 }],
             },
+            { kind: 'wallBroken', at: { x: 14, y: 3 }, by: 'p' },
             { kind: 'peerLeftFloor', peerId: 'p' },
             { kind: 'hostChanged', hostId: 'q' },
             { kind: 'stateHash', hash: 4294967295 },
@@ -607,6 +627,18 @@ describe('parse gate — floor events', () => {
         for (const ended of ['sleep', [7], [''], {}, null]) {
             expect(parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'h', ended } }))
                 .toBeNull();
+        }
+        // A broken wall names a tile on the floor and the peer who broke it.
+        for (const body of [
+            { kind: 'wallBroken', at: { x: 4, y: 4 } },
+            { kind: 'wallBroken', at: { x: 4, y: 4 }, by: '' },
+            { kind: 'wallBroken', at: { x: 4, y: 4 }, by: 7 },
+            { kind: 'wallBroken', at: { x: 4, y: 4 }, by: 'x'.repeat(65) },
+            { kind: 'wallBroken', at: { x: -1, y: 4 }, by: 'p' },
+            { kind: 'wallBroken', at: { x: 1.5, y: 4 }, by: 'p' },
+            { kind: 'wallBroken', by: 'p' },
+        ]) {
+            expect(parseFloorEvent({ seq: 1, floor: 1, body })).toBeNull();
         }
         // A forged drop of an item that does not exist dies at the boundary,
         // whether or not the sender bothered to pretend to be the host.
@@ -701,6 +733,43 @@ describe('parse gate — floor snapshots', () => {
         expect(floorStateHash(parsed)).toBe(
             floorStateHash({ ...state, freeMoves: undefined, enemies: undefined }),
         );
+    });
+
+    it('carries the broken walls, sorted once each, and refuses a list that is not tile keys', () => {
+        const state: FloorSimState = { ...sampleState(), brokenWalls: ['14,3', '2,9'] };
+        const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(parsed).toEqual(state);
+        expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+
+        // A host that sent them out of order, or twice, is read in the
+        // reducer's own shape, so the two floors hash as one.
+        const shuffled = parseFloorSnapshot({
+            ...JSON.parse(JSON.stringify(state)),
+            brokenWalls: ['2,9', '14,3', '2,9'],
+        });
+        expect(shuffled?.brokenWalls).toEqual(['14,3', '2,9']);
+        expect(floorStateHash(shuffled!)).toBe(floorStateHash(state));
+
+        for (const brokenWalls of [
+            '14,3',
+            { '14,3': true },
+            [14, 3],
+            [{ x: 14, y: 3 }],
+            ['14;3'],
+            ['14,3,1'],
+            ['-1,3'],
+            ['1.5,3'],
+            ['07,3'],
+            ['999,3'],
+            [''],
+            null,
+        ]) {
+            expect(parseFloorSnapshot({ ...JSON.parse(JSON.stringify(state)), brokenWalls }), String(brokenWalls))
+                .toBeNull();
+        }
+
+        // Absent stays absent: an older host's snapshot means no broken walls.
+        expect('brokenWalls' in parseFloorSnapshot(JSON.parse(JSON.stringify(sampleState())))!).toBe(false);
     });
 
     /**

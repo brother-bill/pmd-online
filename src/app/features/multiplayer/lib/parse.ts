@@ -48,6 +48,7 @@ import type {
     FloorPeerState,
     FloorSimState,
 } from './floor-state';
+import { tileKey } from './floor-state';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { PMD_VARIABLE_DAMAGE } from '../../../shared/lib/pokemon-data/pmd-move-overrides';
@@ -949,6 +950,10 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 boosts: stages ?? undefined,
             };
         }
+        case 'breakWall': {
+            const at = tile(raw['at']);
+            return at ? { kind: 'breakWall', at } : null;
+        }
         case 'wait': {
             const spd = optional(raw['spd'], num);
             if (bad(spd)) return null;
@@ -1566,6 +1571,11 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const scene = sceneState(raw);
             return scene ? { kind: 'scenePhase', ...scene } : null;
         }
+        case 'wallBroken': {
+            const at = tile(raw['at']);
+            const by = id(raw['by']);
+            return at && by ? { kind: 'wallBroken', at, by } : null;
+        }
         case 'peerLeftFloor': {
             const peerId = id(raw['peerId']);
             if (!peerId) return null;
@@ -1787,6 +1797,19 @@ const ledgerTileKey = (value: unknown): string | null => {
     const key = text(value, 16);
     return key !== null && /^\d+,\d+$/.test(key) ? key : null;
 };
+
+/**
+ * One broken wall's tile key (`FloorSimState.brokenWalls`): a tile `tile()`
+ * would accept, spelled exactly as `tileKey` spells it, so "07,3" cannot sit
+ * beside "7,3" as a second record of one wall.
+ */
+function wallTileKey(value: unknown): string | null {
+    const key = ledgerTileKey(value);
+    if (key === null) return null;
+    const [x, y] = key.split(',').map(Number);
+    const at = tile({ x, y });
+    return at && tileKey(at) === key ? key : null;
+}
 
 /**
  * One entry of the floor-item ledger (`FloorItemInstance`). This is the
@@ -2021,12 +2044,20 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     // The story scene's phase (owner report 2026-11-28): a client that
     // missed the host's `scenePhase` learns it here. Absent is no scene.
     const scene = optional(raw['scene'], sceneState);
+    // The broken walls (`wallBroken`): a joiner generated the walls itself
+    // from the seed, and what it cannot know is which ones are open since.
+    // Absent is none. Stored sorted and once each, the reducer's own shape,
+    // so a host that sent them in another order hashes the same.
+    const brokenWalls = optional(raw['brokenWalls'], v => {
+        const keys = list(v, MAX_TILE_KEYS, wallTileKey);
+        return keys ? [...new Set(keys)].sort() : null;
+    });
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(escorts) || bad(carriedEscorts) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
-    if (bad(atStairs) || bad(stairsTransitions) || bad(combat) || bad(scene)) return null;
+    if (bad(atStairs) || bad(stairsTransitions) || bad(combat) || bad(scene) || bad(brokenWalls)) return null;
     if (
         bad(enemyParticipants) ||
         bad(traps) ||
@@ -2073,6 +2104,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (shopTransactions !== undefined) state.shopTransactions = shopTransactions;
     if (combat !== undefined) state.combat = combat;
     if (scene !== undefined) state.scene = scene;
+    if (brokenWalls !== undefined) state.brokenWalls = brokenWalls;
     return state;
 }
 

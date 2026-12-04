@@ -3221,3 +3221,51 @@ describe('a host-resolved area move on host and peer (#3268)', () => {
         );
     });
 });
+
+describe('broken walls replay identically (wallBroken)', () => {
+    it('two peers replaying one log agree on the broken walls and the item ledger', () => {
+        // A wall with an item buried in it: once the wall breaks, the item is
+        // ordinary floor loot under the SAME tile key, so the existing snatch
+        // arbitration settles it with no new kind. The host's own pickup and a
+        // guest's late claim on that tile both go through it.
+        const host = new FloorHost(2);
+        let authoritative = seedState();
+        const log: FloorEvent[] = [];
+        const record = (events: FloorEvent[]) => {
+            for (const event of events) {
+                log.push(event);
+                authoritative = applyEvent(authoritative, event);
+            }
+        };
+        const buried = { x: 9, y: 4 };
+
+        record(host.validate(authoritative, PEER, { kind: 'breakWall', at: buried }));
+        record(host.validate(authoritative, PEER, { kind: 'breakWall', at: buried }));
+        record(host.validate(authoritative, HOST, { kind: 'breakWall', at: { x: 3, y: 11 } }));
+        record(host.validate(authoritative, HOST, { kind: 'claimItem', at: buried, itemKey: 'oran_berry' }));
+        record(host.validate(authoritative, PEER, { kind: 'claimItem', at: buried, itemKey: 'oran_berry' }));
+
+        expect(log.map(event => event.body.kind)).toEqual([
+            'wallBroken', 'wallBroken', 'itemClaimed', 'itemClaimRejected',
+        ]);
+
+        // Each peer receives the log over the wire and reduces it alone.
+        const received = log.map(event => parseFloorEvent(JSON.parse(JSON.stringify(event))));
+        expect(received.every(event => event !== null)).toBe(true);
+        const simA = replay(received as FloorEvent[], seedState());
+        const simB = replay(log, seedState());
+
+        expect(simA.brokenWalls).toEqual(['3,11', '9,4']);
+        expect(simB.brokenWalls).toEqual(simA.brokenWalls);
+        expect(simA.items).toEqual(simB.items);
+        expect(floorItemAt(simA, buried)?.by).toBe(HOST);
+        expect(floorStateHash(simA)).toBe(floorStateHash(simB));
+        expect(floorStateHash(simA)).toBe(floorStateHash(authoritative));
+
+        // A late joiner adopts the snapshot and lands on the same floor.
+        const joined = parseFloorSnapshot(JSON.parse(JSON.stringify(authoritative)))!;
+        expect(joined.brokenWalls).toEqual(simA.brokenWalls);
+        expect(joined.items).toEqual(simA.items);
+        expect(floorStateHash(joined)).toBe(floorStateHash(simA));
+    });
+});
