@@ -53,6 +53,11 @@ export function itemThrowPath(
     const targets: DungeonEntity[] = [];
     for (let step = 1; step <= range; step++) {
         const pos = tileAt(aim, step);
+        // A thrown ITEM is not its thrower: it stops at the first wall
+        // whoever throws it, a Ghost inside the rock included (EoS drops an
+        // item that hits a wall, pmdsky-debug's overlay29). So it never
+        // reaches a body inside a wall. A move does when its user could
+        // stand there (`reachFor`); an item has no traversal to lend it.
         if (!context.isWalkable(pos)) {
             if (!arc) break;
             continue;

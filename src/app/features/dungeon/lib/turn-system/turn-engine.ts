@@ -6069,7 +6069,9 @@ export class TurnEngine implements TurnEngineContext {
                 this.playerAdapter.position,
                 this.playerAdapter.direction,
                 move.range,
-                pos => this.isWalkable(pos),
+                // The resolver's reach, so a leader inside a wall counts the
+                // teammate beside it in the rock.
+                pos => this.isWalkable(pos) || this.isWalkableFor(this.playerAdapter, pos),
                 move.cutsCorners ?? false,
                 pos => this.getRoomIndex(pos),
             );

@@ -18,6 +18,7 @@ import { TradePromptService, type TradeBlock } from '../../../services/trade-pro
 import type { TradeRequestOutcome } from '../../../services/trade-session.service';
 import type { RequesterLedgerRow } from '../../../lib/trade-protocol';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 
 /**
  * "Play together": creating a party is a LOCAL act.
@@ -86,7 +87,7 @@ class FakeTrades {
     }
 }
 
-async function setup(opts: { confirm?: boolean } = {}) {
+async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number } = {}) {
     const session = new FakeSession();
     const trades = new FakeTrades();
     const confirm = vi.fn(async () => opts.confirm ?? false);
@@ -102,6 +103,7 @@ async function setup(opts: { confirm?: boolean } = {}) {
             // The Zosma row's services; with no world configured it renders nothing.
             { provide: WorldDirectoryService, useValue: { load: async () => null, worlds: signal(null), stale: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+            { provide: GAME_CLOCK, useValue: { deviceOffsetMs: () => opts.deviceOffsetMs ?? null, ensureSynced: async () => false } },
             { provide: DialogRef, useValue: { close } },
             {
                 provide: TranslationService,
@@ -109,7 +111,7 @@ async function setup(opts: { confirm?: boolean } = {}) {
                     // The dialog's own lines read as the English that ships
                     // (so a dropped key fails here); every other key echoes.
                     instant: (key: string, params?: Record<string, unknown>) =>
-                        key.startsWith('story.party.dialog.')
+                        key.startsWith('story.party.dialog.') || key.startsWith('device_clock.')
                             ? enInstant(key, params)
                             : params
                               ? `${key} ${JSON.stringify(params)}`
@@ -151,6 +153,30 @@ describe('PartyDialogComponent — keyed chrome', () => {
         expect(tabs).toEqual(['Party', 'Spar']);
         expect(ui.root.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('Play together sections');
         expect(ui.root.querySelector<HTMLInputElement>('.code-input')?.placeholder).toBe('e.g. QK7PW3');
+    });
+});
+
+/** A device whose clock is off (doc 52 §8): the first thing to fix when nobody connects. */
+describe('PartyDialogComponent — the device clock notice', () => {
+    it('says nothing about a clock that is right', async () => {
+        const ui = await setup({ deviceOffsetMs: 1_000 });
+        expect(ui.root.querySelector('.device-clock-notice')).toBeNull();
+    });
+
+    it('tells a player 47 minutes slow while nobody is connected, and not once a teammate is', async () => {
+        const ui = await setup({ deviceOffsetMs: 47 * 60_000 });
+        expect(ui.root.querySelector('.device-clock-notice')?.textContent).toContain(
+            enInstant('device_clock.slow', { minutes: 47 }),
+        );
+
+        ui.button('Create a party')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.device-clock-notice')).not.toBeNull();
+
+        ui.session.peers.set([{ peerId: 'p1', name: 'Pal', species: 'Pikachu', rankPoints: 0 }]);
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.device-clock-notice')).toBeNull();
     });
 });
 

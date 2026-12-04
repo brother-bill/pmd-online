@@ -50,6 +50,19 @@ export function gummiIqGain(gummiType: TypeName, monTypes: TypeName[]): number {
     return best;
 }
 
+/**
+ * The IQ an `iq-gain` item grants a mon of `monTypes`: its `flat` amount
+ * (Wonder Gummi, Nectar), else the type-derived gain, else 0. The one rule
+ * for a Gummi eaten in a dungeon, fed at the team desk, and used from the
+ * bag or storage in town.
+ */
+export function iqGainFor(
+    effect: { gummiType?: TypeName; flat?: number },
+    monTypes: TypeName[],
+): number {
+    return effect.flat ?? (effect.gummiType ? gummiIqGain(effect.gummiType, monTypes) : 0);
+}
+
 /** Clamp an IQ total to the valid range. */
 export function clampIq(iq: number): number {
     return Math.max(0, Math.min(MAX_IQ, Math.round(iq)));
