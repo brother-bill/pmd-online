@@ -1325,16 +1325,22 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.pendingPpRestore.clear();
 
-        // Deep Breather IQ (doc 16): +1 PP to a random not-full move on
-        // floor entry — after the snapshots, so it tops up carried PP
-        for (const msg of applyDeepBreatherOnEntry(this.ppTracker, [
-            this.playerAdapter,
-            ...this.entityGrid.getAllAllies(),
-        ])) {
-            this.addMessage(msg);
-        }
+        // What a floor does once, as the party walks in, waits for a real
+        // arrival: a leader switch (`continueFloor`) is the same floor, and
+        // each of these ran again on every one (a free PP, a free find, the
+        // IQ lines; 2026-12-04 audit).
+        if (!this.continuesFloor) {
+            // Deep Breather IQ (doc 16): +1 PP to a random not-full move on
+            // floor entry — after the snapshots, so it tops up carried PP
+            for (const msg of applyDeepBreatherOnEntry(this.ppTracker, [
+                this.playerAdapter,
+                ...this.entityGrid.getAllAllies(),
+            ])) {
+                this.addMessage(msg);
+            }
 
-        this.applyFloorEntryPickup();
+            this.applyFloorEntryPickup();
+        }
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
         // never feeds the belly; runs AFTER a resume so saved belly survives.
@@ -1356,7 +1362,14 @@ export class TurnEngine implements TurnEngineContext {
         this.markTilesAroundPlayer();
 
         // Floor-entry IQ skills (Map Surveyor / Stair Sensor / Acute Sniffer).
-        this.applyFloorEntryIqSkills();
+        if (this.continuesFloor) this.syncMinimapPois();
+        else this.applyFloorEntryIqSkills();
+
+        // The ground menu's Sell entry follows the tile the leader is on, and
+        // a switch puts the input on another tile without a step: it kept
+        // the OLD leader's answer until the new one moved.
+        const at = this.playerAdapter.position;
+        this.store.setOnShopCarpet?.(this.dungeonState.isShopTileAt?.(at.x, at.y) === true);
 
         this.store.syncEntities(this.snapshotEntities());
 

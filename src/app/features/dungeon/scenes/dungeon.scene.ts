@@ -133,6 +133,7 @@ import {
     switchDungeonLeader,
 } from '../lib/turn-system';
 import type {
+    BoardCarry,
     LeaderSwitchHost,
     PartyCarry,
     SwitchCandidate,
@@ -402,7 +403,6 @@ import {
     getPMDSpecies,
     iqGroupFor,
     clampIq,
-    DEFAULT_PMD_STAT_STAGES,
 } from '../../../shared/lib/pokemon-data';
 import {
     megaFormeFor,
@@ -2998,10 +2998,19 @@ export class DungeonScene extends BaseScene {
         );
     }
 
+    /**
+     * `sameFloor`: a rebuild on the floor the party is still standing on
+     * (`rebuildLeaderSprite`), not an arrival. Whatever a floor does once,
+     * when the party walks in, is left alone then: the weather roll, the
+     * mission staging, the story beats and room, the guest's heal and the
+     * engine's floor-entry effects (`TurnEngine.continueFloor`). Each of
+     * those ran again on a leader switch until 2026-12-04.
+     */
     private async initTurnSystem(
         _playerSpawnX: number,
         _playerSpawnY: number,
         freshEntry = true,
+        sameFloor = false,
     ): Promise<void> {
         if (!this.player) return;
 
@@ -3200,7 +3209,7 @@ export class DungeonScene extends BaseScene {
         let carriedPlayerPp: number[] | undefined;
         let carriedMoveLinks: boolean[] | undefined;
         /** A leader switch: the same floor goes on, so the party is kept as it stood. */
-        let continuesFloor = false;
+        let continuesFloor = sameFloor;
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset
             // per floor, and a leader switch keeps them (`statsAfterRebuild`)
@@ -3210,6 +3219,13 @@ export class DungeonScene extends BaseScene {
                 continuesFloor = true;
                 adapter.statuses = structuredClone(board.statuses);
                 adapter.direction = board.direction;
+                // What it held as it stood: the roster can lag the live slot
+                // (a Pickup find is never written there, an equip is written
+                // unawaited), and the carried stats hold the live item's bonus
+                if (board.held) {
+                    adapter.heldItem = board.held.item;
+                    adapter.heldItemSticky = board.held.sticky;
+                }
                 // Badges and stage arrows on the rebuilt sprite
                 adapter.updateStatusIndicator(adapter.statuses);
             }
@@ -3402,7 +3418,7 @@ export class DungeonScene extends BaseScene {
             // reinforcements never arrive either.
             this.enemies = [];
             this.enemyCarry = null;
-            if (!this.run.isTutorial?.()) this.dungeonTurnStore.addMessage(
+            if (!this.run.isTutorial?.() && !continuesFloor) this.dungeonTurnStore.addMessage(
                 this.bazaarStalls.length > 0
                     ? 'dungeon.log.floor.bazaar-lede'
                     : 'dungeon.log.floor.quiet-room',
@@ -3482,9 +3498,14 @@ export class DungeonScene extends BaseScene {
             this.turnsOnFloorCarry = undefined;
         }
 
-        // A1-5 first-graypatch (doc 15): d3 f3, once per profile
-        await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
-        if (superseded()) return;
+        // A1-5 first-graypatch (doc 15): d3 f3, once per profile. Floor
+        // entry only: the room, and the floor's story encounter, are the
+        // floor's, and re-arming them on a switch tore both down (a switch
+        // made inside the patch even played its exit).
+        if (!continuesFloor) {
+            await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
+            if (superseded()) return;
+        }
 
         // Z-targeting: enemies the player can currently see. The rule itself
         // is `canTarget` (visibility/target-sight.ts) — the darkness mask
@@ -3662,7 +3683,18 @@ export class DungeonScene extends BaseScene {
                 if (freshEntry) {
                     await this.loadActiveMissions();
                 }
-                await this.spawnMissionObjectives();
+                if (continuesFloor) {
+                    // Same floor: the clients and quest items are still where
+                    // they were staged, and the outlaw came back in the enemy
+                    // carry. Staging again put a second outlaw on the floor at
+                    // full HP, moved every client and laid the quest item
+                    // twice (again even after the job was done). Only the
+                    // walkers, who are bodies, are stood up again.
+                    await this.spawnEscortClients(this.dungeonTurnStore.floorNumber(), { sameFloor: true });
+                    await this.spawnStoryGuest(this.dungeonTurnStore.floorNumber(), { sameFloor: true });
+                } else {
+                    await this.spawnMissionObjectives();
+                }
             }
             // Kecleon behind his counter (doc 30 §1.3) — after the missions,
             // so he never takes the tile a client was placed on, and before
@@ -3674,7 +3706,9 @@ export class DungeonScene extends BaseScene {
             // counters would otherwise still open off invisible keepers
             // (doc 30 §1.3.2). Both are idempotent.
             await this.spawnBazaarKeepers();
-            this.rollFloorWeather();
+            // The sky is the floor's, rolled once on arrival: a switch rolled
+            // it again (a fresh storm, or a new one over the old).
+            if (!continuesFloor) this.rollFloorWeather();
         }
         // The profile, the guest, the missions and the keepers are loads
         if (superseded()) return;
@@ -4799,8 +4833,22 @@ export class DungeonScene extends BaseScene {
      * that stays on the same arena: a leader rebuild, or a run that ends
      * there and leaves the scene (results, Rest), whose shutdown retires it.
      * A new floor never preserves it.
+     *
+     * `sameFloor` is a mid-floor rebuild (`rebuildLeaderSprite`: a leader
+     * switch, the faint cascade, a species swap). It keeps what the FLOOR
+     * owns and only the floor build draws: Kecleon's carpet (owner report
+     * 2026-12-04: a switch left the wares lying on bare ground, since
+     * `stockKecleonShop` is the one place it is drawn) and the mission
+     * staging (the clients standing where they were placed and the quest
+     * items lying where they were laid), which `initTurnSystem` leaves as
+     * they are on a same-floor rebuild. Everything with a body still goes,
+     * and comes back from its carry.
      */
-    private cleanupTurnSystem(preserveMissionItemClaims = false, preserveBossBackdrop = false): void {
+    private cleanupTurnSystem(
+        preserveMissionItemClaims = false,
+        preserveBossBackdrop = false,
+        sameFloor = false,
+    ): void {
         if (!preserveBossBackdrop) {
             this.bossBackdrop?.destroy();
             this.bossBackdrop = undefined;
@@ -4844,12 +4892,14 @@ export class DungeonScene extends BaseScene {
         this.enemies = [];
         this.shopkeeper = undefined;
         this.shopHostilityApplied = false;
-        this.clearShopCarpet();
+        if (!sameFloor) {
+            this.clearShopCarpet();
+            this.clearFloorMissionStaging();
+        }
         // The bazaar's keepers are sprites, not entities, so the sweep above
         // never reaches them (doc 30 §1.3.2). Sprites only: this also runs
         // for a MID-FLOOR rebuild, which re-stages the same bazaar.
         this.clearBazaarStallSprites();
-        this.clearFloorMissionStaging();
         this.entityGrid?.clear();
         this.entityGrid = undefined;
     }
@@ -6322,8 +6372,14 @@ export class DungeonScene extends BaseScene {
             }
         }
 
-        // A leader swap keeps the same floor and its painting.
-        this.cleanupTurnSystem(true, true);
+        // The decoys standing on the board (Substitute, Decoy Maker). They
+        // are on neither roster, so no carry above holds them, and the
+        // teardown below destroys them with every other body.
+        const decoys = midRun ? standingDecoys(this.entityGrid) : [];
+
+        // A leader swap keeps the same floor, its painting, its carpet and
+        // its mission staging (`cleanupTurnSystem`'s `sameFloor`).
+        this.cleanupTurnSystem(true, true, midRun);
 
         const startX = opts.at?.x ?? this.player?.currentGridPosition.x ?? 0;
         const startY = opts.at?.y ?? this.player?.currentGridPosition.y ?? 0;
@@ -6370,7 +6426,9 @@ export class DungeonScene extends BaseScene {
         this.followLeader();
 
         // Re-initialize turn system with new player
-        await this.initTurnSystem(startX, startY, !midRun);
+        await this.initTurnSystem(startX, startY, !midRun, midRun);
+        // The board's decoys back on their tiles, with the HP they had left.
+        if (decoys.length > 0 && this.turnEngine) this.syncDecoys(decoys);
     }
 
     /**
@@ -7764,8 +7822,12 @@ export class DungeonScene extends BaseScene {
 
     // ─── Kecleon shop (doc 30 §1.3) ───
 
-    /** Carpet wash + marker tiles, torn down with the floor. */
-    private shopCarpetSprites: Phaser.GameObjects.GameObject[] = [];
+    /** Carpet wash + marker per shop tile, torn down with the floor. */
+    private shopCarpetSprites: {
+        at: GridPosition;
+        wash: Phaser.GameObjects.GameObject;
+        marker?: Phaser.GameObjects.GameObject;
+    }[] = [];
     /** The shopkeeper while he is still minding the counter. */
     private shopkeeper?: EnemyEntity;
     /** Separate from the ledger flag: committing theft sets that before its MP event arrives. */
@@ -7821,21 +7883,36 @@ export class DungeonScene extends BaseScene {
             const wash = this.add
                 .rectangle(x, y, size, size, SHOP_CARPET_TINT, 0.22)
                 .setDepth(0);
-            this.shopCarpetSprites.push(wash);
-            if (hasMarker) {
-                const marker = this.add
-                    .sprite(x, y, SHOP_CARPET_TEXTURE)
-                    .setOrigin(0.5)
-                    .setAlpha(0.85)
-                    .setDepth(0);
-                this.shopCarpetSprites.push(marker);
-            }
+            const marker = hasMarker
+                ? this.add
+                      .sprite(x, y, SHOP_CARPET_TEXTURE)
+                      .setOrigin(0.5)
+                      .setAlpha(0.85)
+                      .setDepth(0)
+                : undefined;
+            this.shopCarpetSprites.push({ at: { x: tile.x, y: tile.y }, wash, marker });
         }
     }
 
     private clearShopCarpet(): void {
-        for (const sprite of this.shopCarpetSprites) sprite.destroy();
+        for (const { wash, marker } of this.shopCarpetSprites) {
+            wash.destroy();
+            marker?.destroy();
+        }
         this.shopCarpetSprites = [];
+    }
+
+    /**
+     * The carpet as drawn (`__pmdTestApi.shopCarpet()`): the shop's tiles,
+     * and the tiles under a wash that is still alive on this scene's display
+     * list. A torn-down wash is destroyed, so it drops out of `drawn` while
+     * the tile stays in `tiles`, which is the owner's 2026-12-04 report.
+     */
+    shopCarpetReport(): { tiles: GridPosition[]; drawn: GridPosition[] } {
+        const drawn = this.shopCarpetSprites
+            .filter(({ wash }) => wash.active && this.children.exists(wash))
+            .map(({ at }) => ({ ...at }));
+        return { tiles: this.dungeonState.getShopTiles(), drawn };
     }
 
     /**
@@ -8474,16 +8551,14 @@ export class DungeonScene extends BaseScene {
         ally.isAlly = true;
         ally.isShiny = entry.shiny === true;
         ally.megaForme = mega?.forme;
-        if (carry?.board) {
-            // A leader switch: facing the way it faced, with its statuses,
-            // their badges and its stage arrows (the rig reads live stats)
-            ally.statuses = structuredClone(carry.board.statuses);
-            ally.warpTo(spot, carry.board.direction);
-            ally.updateStatusIndicator(ally.statuses);
-        }
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
-        this.applyHeldBonuses(ally);
+        // A carry's stats are the live ones, which already hold the held
+        // item's bonus: adding it again stacked a band's +10 on every floor
+        // and every leader switch. Only a fresh body gets it here, which is
+        // what the leader has always done (its carry replaces its stats).
+        if (!carry) this.applyHeldBonuses(ally);
+        if (carry?.board) this.restoreBoardState(ally, carry.board);
         if (!this.entityGrid.add(ally)) {
             ally.destroy();
             return false;
@@ -8590,6 +8665,21 @@ export class DungeonScene extends BaseScene {
     private rosterIdFor(entityId: string): string | undefined {
         if (entityId === 'player') return this.leaderEntry?.id;
         return this.allyRoster.has(entityId) ? entityId : undefined;
+    }
+
+    /**
+     * A leader switch puts a party body back as it stood (`BoardCarry`):
+     * facing the way it faced, holding what it held, with its statuses,
+     * their badges and its stage arrows (the rig reads live stats).
+     */
+    private restoreBoardState(body: EnemyEntity, board: BoardCarry): void {
+        body.statuses = structuredClone(board.statuses);
+        if (board.held) {
+            body.heldItem = board.held.item;
+            body.heldItemSticky = board.held.sticky;
+        }
+        body.warpTo(body.position, board.direction);
+        body.updateStatusIndicator(body.statuses);
     }
 
     /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5). */
@@ -11508,7 +11598,7 @@ export class DungeonScene extends BaseScene {
      * on reaching the target floor alive, and fails the run's attempt when
      * it faints (the mission stays accepted for a retry).
      */
-    private async spawnEscortClients(floor: number): Promise<void> {
+    private async spawnEscortClients(floor: number, opts: { sameFloor?: boolean } = {}): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
         const multiplayer = this.session.isActive();
         const reserved = new Set<string>();
@@ -11520,7 +11610,10 @@ export class DungeonScene extends BaseScene {
             const localCarry = multiplayer ? undefined : this.allyCarry.get(escortId);
             const sharedCarry = multiplayer ? this.floorSync.carriedEscort(escortId) : null;
             const carried = localCarry ?? sharedCarry;
-            if (floor > 1 && !carried) {
+            // Off floor 1, or on any floor across a leader switch, only a
+            // carried escort walks on: one that fainted stays down (floor 1
+            // stood it up again, fresh, on every switch)
+            if ((floor > 1 || opts.sameFloor) && !carried) {
                 continue;
             }
 
@@ -11542,9 +11635,13 @@ export class DungeonScene extends BaseScene {
                 continue;
             }
 
-            const pos = multiplayer
-                ? this.findFreeMissionTile(reserved)
-                : this.findAdjacentFreeTile(this.playerAdapter.position);
+            // A leader switch stands it back where it stood (`board`).
+            const stood = localCarry?.board?.position;
+            const pos = stood && !this.entityGrid.getAt(stood)
+                ? { ...stood }
+                : multiplayer
+                  ? this.findFreeMissionTile(reserved)
+                  : this.findAdjacentFreeTile(this.playerAdapter.position);
             if (!pos) continue;
             reserved.add(`${pos.x},${pos.y}`);
             const spriteInfo = getPMDSpriteInfo(mission.client);
@@ -11566,16 +11663,9 @@ export class DungeonScene extends BaseScene {
             );
             if (!manager) continue;
 
+            // The floor-scoped reset, except across a switch (`statsAfterRebuild`).
             const stats = localCarry
-                ? {
-                      ...localCarry.stats,
-                      statStages: { ...DEFAULT_PMD_STAT_STAGES },
-                      travelSpeed: 1,
-                      travelSpeedChanges: undefined,
-                      travelSpeedBase: undefined,
-                      charging: undefined,
-                      lastDamageTaken: undefined,
-                  }
+                ? statsAfterRebuild(localCarry)
                 : createEntityStats(mission.client, level);
             if (sharedCarry) {
                 stats.maxHp = sharedCarry.maxHp;
@@ -11595,6 +11685,7 @@ export class DungeonScene extends BaseScene {
             );
             escort.isAlly = true;
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
+            if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
             this.entityGrid.add(escort);
             if (floor === 1 && !carried) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
@@ -11611,7 +11702,10 @@ export class DungeonScene extends BaseScene {
      * with its join lines, then carried by the solo ally carry; one that
      * fainted is not respawned.
      */
-    private async spawnStoryGuest(floor: number, opts: { bossFloor?: boolean } = {}): Promise<void> {
+    private async spawnStoryGuest(
+        floor: number,
+        opts: { bossFloor?: boolean; sameFloor?: boolean } = {},
+    ): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
         if (this.run.isStoryRun?.() || this.run.isDojo()) return;
         const dungeonId = this.run.dungeon()?.id;
@@ -11629,9 +11723,12 @@ export class DungeonScene extends BaseScene {
         });
         if (!pick || !this.entityGrid || !this.playerAdapter) return;
         const { guest } = pick;
-        const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
-        if (!pos) return;
         const carry = this.allyCarry.get(guest.id);
+        const stood = carry?.board?.position;
+        const pos = stood && !this.entityGrid.getAt(stood)
+            ? { ...stood }
+            : this.findAdjacentFreeTile(this.playerAdapter.position);
+        if (!pos) return;
         const spriteInfo = getPMDSpriteInfo(guest.species);
         const level =
             carry?.stats.level ??
@@ -11642,17 +11739,7 @@ export class DungeonScene extends BaseScene {
             animations: storyGuestLoadAnimations(guest, moves),
         });
         if (!manager || !this.entityGrid) return;
-        const stats = carry
-            ? {
-                  ...carry.stats,
-                  statStages: { ...DEFAULT_PMD_STAT_STAGES },
-                  travelSpeed: 1,
-                  travelSpeedChanges: undefined,
-                  travelSpeedBase: undefined,
-                  charging: undefined,
-                  lastDamageTaken: undefined,
-              }
-            : createEntityStats(guest.species, level);
+        const stats = carry ? statsAfterRebuild(carry) : createEntityStats(guest.species, level);
         const entity = new EnemyEntity(
             guest.id,
             guest.species,
@@ -11664,7 +11751,11 @@ export class DungeonScene extends BaseScene {
             moves,
         );
         entity.isAlly = true;
+        if (carry?.board) this.restoreBoardState(entity, carry.board);
         this.entityGrid.add(entity);
+        // Its heal is a floor's, and a switch is no new floor: it healed the
+        // whole party again on every one.
+        if (opts.sameFloor) return;
         if (pick.mode === 'carry' && guest.support?.kind === 'heal-per-floor') {
             await this.storyGuestHeal(guest);
             return;
