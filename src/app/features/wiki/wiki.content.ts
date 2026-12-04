@@ -527,7 +527,6 @@ function itemLine(item: ItemDef): string {
     if (different) parts.push(different);
     const specs = specsLine(item);
     if (specs) parts.push(specs);
-    if (item.megaStone) parts.push('Held by its species, it enters dungeons already Mega Evolved.');
     if (item.evolutionItem) parts.push('Used at the Luminous Spring.');
     if (item.stackable === false) parts.push('Does not stack.');
     // The Post's own rule, not `ItemDef.vaultEligible`.
@@ -545,6 +544,25 @@ function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTabl
             .map(item => [item.name, itemLine(item)]),
     };
 }
+
+/**
+ * How Mega Evolution works, as the code does it (player report 2026-12-03:
+ * this page said a stone's holder "enters dungeons already Mega Evolved",
+ * and a player whose leader held its stone looked for that and never found
+ * the menu row). The rule is `megaEligibility` / `resolveMega`; the row is
+ * the dungeon menu's `canMega`; the transform is `megaEvolveLeader`; the
+ * stone coming off is `endMegaIfStoneGone`; the floor hint is
+ * `megaFloorHint`. `wiki.content.spec.ts` holds the row's name to en.json.
+ */
+export const MEGA_EVOLUTION_ROW = 'Mega Evolve';
+export const MEGA_EVOLUTION_TEXT: readonly string[] = [
+    `There are ${Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length} Mega stones. Each works for its own species only, never for a Pokémon that has not evolved into it yet: a Sceptilite does nothing for a Treecko or a Grovyle until it is a Sceptile.`,
+    `Only your leader can Mega Evolve. Give the leader its stone, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${MEGA_EVOLUTION_ROW}. The row is there only while the leader can Mega Evolve. It costs the turn, and the leader stays Mega for the rest of the expedition, floor after floor: its stats, types and ability become the Mega’s, and so does its sprite where there is Mega art (otherwise it keeps its own).`,
+    'Rayquaza needs no stone. A Rayquaza leader that knows Dragon Ascent can Mega Evolve the same way.',
+    'Take the stone off, or give the leader another item, and the Mega form ends at once. A new or resumed expedition always starts in the base form.',
+    'When a floor starts and your leader could Mega Evolve but has not, the dungeon log says so, once each expedition. A leader holding a stone meant for another species is told which species it is for.',
+    'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen. On your own, a partner that is not the leader and holds its own stone starts the dungeon in its Mega form; it has no menu row of its own.',
+];
 
 export const FOOD_TABLE = itemTable('Food, berries and drinks',
     i => i.category === 'food' || i.category === 'berry' || i.category === 'drink');
@@ -1609,10 +1627,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',
             ], difference: 'No item shows the stairs or unfound traps on the map. These glasses are PMD Online’s own.' },
-            { title: 'Mega stones and evolution items', paragraphs: [
-                `There are ${ITEM_COUNTS.stones} Mega stones. Give one to its species and that Pokémon enters every dungeon Mega Evolved, until you take the stone off.`,
-            ], table: STONE_TABLE,
-            difference: 'Mega Evolution is how you enter a dungeon, not a once-per-battle change. There is no Key Stone.' },
+            { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
+            difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.' },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and never sold.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',

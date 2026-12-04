@@ -4,8 +4,10 @@ import { pmdGenerations as gens } from './pmd-generations';
  * Mega evolution data (2026-07-16). Mega formes still live in the @pkmn
  * dex as `isNonstandard: 'Past'` species (kept by our pmdExists filter),
  * each carrying its own base stats / types / ability and a `requiredItem`
- * — the mega stone. We surface them as a held-item "mode switch": a party
- * Pokémon holding its stone enters dungeons in mega form, reversibly.
+ * — the mega stone. We surface them as a held-item "mode switch": the
+ * LEADER holding its own stone may Mega Evolve from the dungeon menu (the
+ * turn's action, for the rest of the run), and a party ally holding its own
+ * stone enters dungeons in mega form. Either ends if the stone comes off.
  *
  * Nothing here has a runtime cost beyond one dex sweep, on the first read
  * (not at module load: the dex is a chunk the front door awaits, PMD-04).
@@ -140,6 +142,16 @@ export function megaEligibility(
         }
     }
     return undefined;
+}
+
+/**
+ * The mega forme a stone is FOR, whoever holds it ("sceptilite" → Mega
+ * Sceptile). `resolveMega` answers "does this holder Mega Evolve"; this
+ * answers "whose stone is it", for the hint a holder of another species'
+ * stone gets (a Grovyle holding a Sceptilite). Undefined for a non-stone.
+ */
+export function megaFormeByStone(stoneId: string | null | undefined): MegaForme | undefined {
+    return stoneId ? megaTables().byStoneId.get(stoneId) : undefined;
 }
 
 /**

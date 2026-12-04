@@ -17184,7 +17184,8 @@
                 "stages-inverted": "{{name}}の のうりょくへんかが ひっくりかえった！",
                 "stages-swapped": "{{name}}は {{target}}と のうりょくへんかを いれかえた！",
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
-                "teleported": "{{name}}は ワープした！"
+                "teleported": "{{name}}は ワープした！",
+                "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。"
             },
             "stat": {
                 "rose": "{{name}}の {{stat}}が あがった！",
@@ -17574,7 +17575,9 @@
                 "shiny-nearby": "✨ この フロアで なにかが きらめいている…",
                 "shop-here": "この フロアには カクレオンの みせが ある！",
                 "evolution-shop-here": "この フロアには カクレオンの しんかの みせが ある！",
-                "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。"
+                "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。",
+                "mega-ready": "{{name}}は メガシンカ できる！ メニュー（Escキー・STARTボタン・Ⓧ）を ひらいて 「メガシンカ」を えらぼう。",
+                "mega-wrong-stone": "{{name}}は {{stone}}を もっているが、 それで メガシンカ できるのは {{species}}だけだ。"
             },
             "stairs": {
                 "hidden-revealed": "みたことの ない かいだんが ある…",
