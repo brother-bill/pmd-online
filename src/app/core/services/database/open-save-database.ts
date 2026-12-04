@@ -1,4 +1,5 @@
 import type { RxCollectionCreator, RxDatabase, RxDocumentData, RxStorage } from 'rxdb';
+import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import {
     INTERNAL_CONTEXT_MIGRATION_STATUS,
@@ -65,15 +66,14 @@ export const SAVE_DATABASE_LOCK_TIMEOUT_MS = 60_000;
 export const webLock: SaveDatabaseLock = async (name, work) => {
     const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
     if (!locks) return work();
+    // `timeoutSignal`, not `AbortSignal.timeout`: iOS 15's WebKit has Web
+    // Locks but not that, and the throw was the save-failed screen.
+    const signal = timeoutSignal(SAVE_DATABASE_LOCK_TIMEOUT_MS);
     try {
-        return await locks.request(
-            name,
-            { mode: 'exclusive', signal: AbortSignal.timeout(SAVE_DATABASE_LOCK_TIMEOUT_MS) },
-            () => work(),
-        );
+        return await locks.request(name, { mode: 'exclusive', signal }, () => work());
     } catch (error) {
         // Only the WAIT can time out; the signal is ignored once the lock is held.
-        if (error instanceof DOMException && error.name === 'TimeoutError') {
+        if ((error instanceof DOMException && error.name === 'TimeoutError') || (signal.aborted && error === signal.reason)) {
             throw new SaveDatabaseOpenError(LOCK_TIMEOUT_CODE, null, 'another tab held the save open', error);
         }
         throw error;
