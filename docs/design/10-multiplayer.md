@@ -572,6 +572,34 @@ running around them.
 > back with half HP and half PP, and reaching the next floor brings you back
 > at 1 HP. Its note says your own seed cannot help once you are down.
 
+**Nobody is ever left down on an empty floor (Discord report 2026-12-04).**
+A leader used an Escape Orb after a teammate fell, and the teammate stayed in
+the dungeon for good: down-not-out is only true while somebody can come back
+for you, and nothing re-asked once you were down. Two rules now
+(`features/dungeon/lib/coop-downed-exit.ts`):
+
+1. *An escape carries the fallen out.* A player who escapes on their own feet
+   (Escape Orb, a bazaar walk-out: any `endReason` of `escape`) sends
+   `pEscape` (`{ floor, dungeon }`, `parsePartyEscape`). A teammate lying down
+   on that floor of that dungeon leaves with them as an escape
+   (`dungeon.log.party.carried-out`), keeping what the escaper keeps.
+   Standing teammates are not pulled out: the orb is one player's, and a
+   friend mid-fight keeps their own run.
+2. *Nobody left standing is a defeat.* A downed player with no teammate on
+   their feet in the dungeon for `BALANCE.coopStrandedGraceMs` (15s) gets the
+   normal defeat and its rescue offer (`dungeon.log.party.stranded`). This is
+   the net under an escaper on an older build, a last teammate who collapsed,
+   quit or dropped, and the slack that lets a `pEscape` arrive before the
+   escaper's town presence does. `goDownNotOut` and this watch share one
+   test, `teammateStillStanding`, so they cannot disagree about who can help.
+
+**A revive keeps your moves (same report).** In a party a revived player's
+move slots were empty until the next floor. A combat KO runs the leader
+through `defeatEntity`, whose `removeEntity` dropped its PP slots, so the
+half-PP restore had nothing to restore. `removeEntity` now only takes the
+leader off the board (`leader-faint.spec.ts`). Solo never showed it: the
+faint ends the run there.
+
 ## Definition of done (M8)
 
 _Checked 2026-09-21 against the code. Every box below shipped in its
