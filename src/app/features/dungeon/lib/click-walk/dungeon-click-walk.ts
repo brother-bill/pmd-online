@@ -15,9 +15,10 @@ import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
  * - A click on a Pokémon walks up beside it and turns to face it; a click
  *   on a known trap walks up beside the trap.
  * - The walk stops the moment a new enemy comes into view, the leader takes
- *   damage, picks something up, or steps onto a staircase (stepping on one
- *   asks "Proceed?", #5511, so a walk that crossed or ended on them must not
- *   walk on after a Cancel).
+ *   damage, picks something up, a trap is found, the belly reaches a hunger
+ *   warning (owner 2026-12-04, with the minimap's walk), or the leader steps
+ *   onto a staircase (stepping on one asks "Proceed?", #5511, so a walk that
+ *   crossed or ended on them must not walk on after a Cancel).
  *
  * The path is planned as if nobody stood anywhere (bodies move every turn);
  * each step is then checked with bodies, and a body in the way gets one
@@ -63,6 +64,14 @@ export interface ClickWalkSnapshot {
     readonly pickupTally: number;
     /** The leader stands on a staircase (any kind, hidden ones included). */
     readonly onStairs: boolean;
+    /**
+     * How many traps the floor has given up (the minimap's crosses). A rise
+     * is a trap found: stepped on, sensed, or seen by a teammate. The plan
+     * was made before it was known, so the walk stops rather than walk on.
+     */
+    readonly knownTraps: number;
+    /** `bellyWarningLevel` of the belly: a rise is a hunger warning. */
+    readonly bellyWarning: number;
 }
 
 /** Why the scene dropped a walk. */
@@ -77,7 +86,7 @@ export type ClickWalkCancelCause =
     | 'replaced';
 
 /** Something the walk noticed that a player should stop for. */
-export type ClickWalkInterruption = 'enemy-in-view' | 'damaged' | 'picked-up' | 'stairs';
+export type ClickWalkInterruption = 'enemy-in-view' | 'damaged' | 'picked-up' | 'trap' | 'hungry' | 'stairs';
 
 /** How a walk ended. */
 export type ClickWalkEnd =
@@ -254,6 +263,41 @@ export function resolveClickGoal(from: GridPosition, clicked: GridPosition, grid
 }
 
 /**
+ * Where a press on the MINIMAP at `pressed` sends a leader on `from` (owner
+ * 2026-12-04: tap or click a spot on the map, or put the map's cursor on one
+ * and press Enter or Ⓐ). A map tile is a few pixels under a finger, so a
+ * press that `resolveClickGoal` refuses (a wall, the unexplored) takes the
+ * nearest tile within `snapTiles` that it accepts, nearest by distance from
+ * the press, then by row. The leader's own tile is nothing to walk to, and
+ * never snaps to a neighbor.
+ */
+export function resolveMapGoal(
+    from: GridPosition,
+    pressed: GridPosition,
+    grid: ClickWalkGrid,
+    snapTiles: number,
+): ClickGoal | null {
+    if (samePos(from, pressed)) return null;
+    const exact = resolveClickGoal(from, pressed, grid);
+    if (exact) return exact;
+    const near: GridPosition[] = [];
+    for (let dy = -snapTiles; dy <= snapTiles; dy++) {
+        for (let dx = -snapTiles; dx <= snapTiles; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            near.push({ x: pressed.x + dx, y: pressed.y + dy });
+        }
+    }
+    const distance = (tile: GridPosition) => (tile.x - pressed.x) ** 2 + (tile.y - pressed.y) ** 2;
+    near.sort((a, b) => distance(a) - distance(b) || a.y - b.y || a.x - b.x);
+    for (const tile of near) {
+        if (samePos(tile, from)) continue;
+        const goal = resolveClickGoal(from, tile, grid);
+        if (goal) return goal;
+    }
+    return null;
+}
+
+/**
  * One click walk at a time. The scene calls `nextStep` when the leader may
  * take a turn, makes the move it returns, then `observe`s the result.
  */
@@ -365,10 +409,14 @@ export class DungeonClickWalk {
      * The state after a step landed. Ends the walk `interrupted` when an
      * enemy that was not in view last time (nor when the walk began) is in
      * view now (`enemy-in-view`), the leader's HP dropped (`damaged`), the
-     * pickup tally rose (`picked-up`), or the step landed on a staircase the
-     * leader was not already standing on (`stairs`: the step there opens the
-     * stairs prompt, and the walk must be over before it is answered),
-     * checked in that order.
+     * pickup tally rose (`picked-up`), a trap was found (`trap`), the belly
+     * crossed a warning line (`hungry`), or the step landed on a staircase
+     * the leader was not already standing on (`stairs`: the step there opens
+     * the stairs prompt, and the walk must be over before it is answered),
+     * checked in that order. The scene calls it when a step lands and again
+     * before the next one, once the turn has played out, so what the turn
+     * did (a hit, a pickup, a trap) stops the walk before another step.
+     * Called twice on one state it notices nothing the second time.
      */
     observe(snapshot: ClickWalkSnapshot): void {
         const goal = this.current;
@@ -384,6 +432,10 @@ export class DungeonClickWalk {
             this.end({ reason: 'interrupted', cause: 'damaged', goal });
         } else if (snapshot.pickupTally > last.pickupTally) {
             this.end({ reason: 'interrupted', cause: 'picked-up', goal });
+        } else if (snapshot.knownTraps > last.knownTraps) {
+            this.end({ reason: 'interrupted', cause: 'trap', goal });
+        } else if (snapshot.bellyWarning > last.bellyWarning) {
+            this.end({ reason: 'interrupted', cause: 'hungry', goal });
         } else if (snapshot.onStairs && !last.onStairs) {
             this.end({ reason: 'interrupted', cause: 'stairs', goal });
         }

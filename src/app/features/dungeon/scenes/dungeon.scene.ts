@@ -113,6 +113,7 @@ import {
     resolveFloorWeatherSetter,
     isDamagingWeather,
     hasStatus,
+    bellyWarningLevel,
 } from '../lib/turn-system';
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine } from '../lib/turn-system/turn-engine';
@@ -121,6 +122,7 @@ import type {
     EntityStats,
     GridPosition,
     LogLine,
+    MapWalkRequest,
     SecondaryTerrainKind,
     WeatherType,
 } from '../lib/turn-system';
@@ -1542,7 +1544,11 @@ export class DungeonScene extends BaseScene {
         this.pointerWalk?.dispose();
         this.pointerWalk = new DungeonPointerWalk(this, this.pointerWalkHost());
         this.pointerWalk.install();
-        this.onFrame('update', () => this.pointerWalk?.tick());
+        // Then a tile picked on the minimap (owner 2026-12-04), after the tick.
+        this.onFrame('update', () => {
+            this.pointerWalk?.tick();
+            this.takeMapWalk();
+        });
         this.installTalkPrompt(prefersReducedMotion());
 
         // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
@@ -6649,14 +6655,37 @@ export class DungeonScene extends BaseScene {
                     const at = this.player?.currentGridPosition;
                     return !!at && !!tile(at.x, at.y)?.hasStairs;
                 })(),
+                knownTraps: this.dungeonTurnStore.minimapTraps().length,
+                bellyWarning: bellyWarningLevel(this.dungeonTurnStore.belly()),
             }),
             faceToggled: () => this.dungeonTurnStore.faceInPlaceToggled(),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
         };
     }
 
+    /**
+     * Start the walk the minimap asked for (`DungeonTurnStore.requestMapWalk`),
+     * one frame after the ask. Input counts as captured while an ask waits
+     * (`isDungeonInputCaptured`), so through that frame the leader's own pad
+     * poll takes the Ⓐ that picked the tile as held and never swings with it.
+     */
+    private takeMapWalk(): void {
+        const request = this.dungeonTurnStore.mapWalkRequest();
+        if (!request) return;
+        if (request !== this.mapWalkSeen) {
+            this.mapWalkSeen = request;
+            return;
+        }
+        this.dungeonTurnStore.takeMapWalkRequest();
+        this.pointerWalk?.walkToMapTile({ x: request.x, y: request.y });
+    }
+
+    /** The minimap ask `takeMapWalk` has held for a frame. */
+    private mapWalkSeen: MapWalkRequest | null = null;
+
     private isDungeonInputCaptured(): boolean {
         return this.cutsceneActive || this.floorEntry.card() !== null ||
+            this.dungeonTurnStore.mapWalkRequest() !== null ||
             this.dungeonTurnStore.groundMenuOpen() ||
             this.dungeonTurnStore.moveWheelOpen() ||
             this.dungeonTurnStore.hudFocusActive() ||

@@ -3842,6 +3842,11 @@ export const BALANCE = {
      *   scene re-reads the tile under the pointer and retargets the walk.
      * - `markerFadeMs`: how long the destination marker takes to fade once
      *   the walk ends (reduced motion removes it at once).
+     * - `mapSnapTiles`: a press on the MINIMAP (owner 2026-12-04) that lands
+     *   on a wall or the unexplored walks to the nearest tile a click would
+     *   take, up to this many tiles away. A map tile is 6 design px, a
+     *   couple of screen px on a phone, so a finger needs the slack; 2 is a
+     *   corridor's width either side, never the next room.
      */
     dungeonClickWalk: {
         maxSearchNodes: 10_608,
@@ -3849,6 +3854,7 @@ export const BALANCE = {
         pointerFaceDeadZonePx: 12,
         heldRetargetMs: 120,
         markerFadeMs: 250,
+        mapSnapTiles: 2,
     },
     /**
      * X-Ray Specs' reveal radius in TILES, measured chebyshev from the
