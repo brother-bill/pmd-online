@@ -472,6 +472,17 @@ export const BALANCE = {
      */
     stairsVoteMs: 10_000,
     /**
+     * How long a DOWNED co-op player waits with no teammate standing in the
+     * dungeon before their run ends as a defeat (doc 10 §5, Discord report
+     * 2026-12-04: a leader's Escape Orb left the fallen teammate alone on
+     * the floor for good). An escaper carries the fallen out at once with
+     * `pEscape`; this is the net under everything else (an older escaper, a
+     * last teammate who collapsed, quit or dropped) and the slack that lets
+     * a `pEscape` beat the escaper's town presence. Above a presence beat or
+     * three, so one late heartbeat never ends a run.
+     */
+    coopStrandedGraceMs: 15_000,
+    /**
      * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
      * seconds, it should just skip the player's turn to try to unsoftlock").
      * A player the round is waiting on who has not acted this long has the
