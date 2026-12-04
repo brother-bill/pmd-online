@@ -1623,7 +1623,8 @@ export class DebugMenuComponent {
      *
      * Room is made BEFORE granting, not apologised for after. Each id counts
      * toward its own limit (doc 57): furniture is home storage's, whose
-     * campsite number already holds the 97-row catalogue, but anything that
+     * campsite number already holds the 97-row catalogue, and materials go
+     * on their own high shelf, but anything that
      * counts toward Kangaskhan's limit is held to the rank (64 at Normal,
      * rank.config). That cap IS the rank, so when the ids would overflow it
      * the rank goes up — and the status line says it did, because a button

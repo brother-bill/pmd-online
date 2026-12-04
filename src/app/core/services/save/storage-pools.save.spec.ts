@@ -9,7 +9,7 @@ import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
 
 /**
- * The two storage limits as the save service keeps them (doc 57, ticket
+ * The three storage limits as the save service keeps them (doc 57, ticket
  * #1580 part 2): every deposit and grant is charged `storageCost` against
  * the item's OWN limit, and the balancer settles each limit on its own.
  *
@@ -20,6 +20,8 @@ describe('storage limits in the save (doc 57)', () => {
     /** Rank 1: Kangaskhan's limit is 64. */
     const KANGASKHAN = rankForRp(0).storageCap;
     const HOME_BY_TIER = BALANCE.homeStorageStacksByTier;
+    /** The materials shelf: one flat number of stacks (doc 57 §7). */
+    const SHELF = BALANCE.materialShelfStacks;
     const STACK = BALANCE.itemStackCap;
     /** A piece of furniture: not stackable, so every piece is one stack. */
     const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!.id;
@@ -72,7 +74,7 @@ describe('storage limits in the save (doc 57)', () => {
         expect(await save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 1, stickyQty: 0 }]);
     });
 
-    it("moves furniture and materials off Kangaskhan's limit, counted in stacks at home", async () => {
+    it("moves furniture and materials off Kangaskhan's limit, each counted in stacks on its own", async () => {
         const { save } = harness({
             storage: [
                 { itemId: 'oran_berry', qty: KANGASKHAN },
@@ -83,14 +85,41 @@ describe('storage limits in the save (doc 57)', () => {
 
         expect(await save.getStorageUsage()).toEqual({
             kangaskhan: { used: KANGASKHAN, cap: KANGASKHAN, locked: 0 },
-            // 150 Wood is two stacks; three chairs are three
-            home: { used: 2 + 3, cap: HOME_BY_TIER[0], locked: 0 },
+            // Three chairs are three stacks at home; 150 Wood is two on the shelf
+            home: { used: 3, cap: HOME_BY_TIER[0], locked: 0 },
+            materials: { used: 2, cap: SHELF, locked: 0 },
         });
         // A full Kangaskhan turns a berry away and takes a whole stack of wood.
         expect(await save.storeGranted('oran_berry', 1)).toBe(false);
         expect(await save.storeGranted('wood', STACK)).toBe(true);
         expect(await save.storeGranted(CHAIR, 1)).toBe(true);
-        expect((await save.getStorageUsage()).home.used).toBe(3 + 4);
+        const usage = await save.getStorageUsage();
+        expect(usage.home.used).toBe(4);
+        expect(usage.materials.used).toBe(3);
+    });
+
+    it('gives the materials shelf one flat cap, whatever the rank or home tier', async () => {
+        expect((await harness().save.getStorageCaps()).materials).toBe(SHELF);
+        expect((await harness({ home: [{ id: 'main', tier: 4 }] }).save.getStorageCaps()).materials).toBe(SHELF);
+        const master = harness({ profile: [{ ...PROFILE, rankPoints: 1_000_000 }] });
+        expect((await master.save.getStorageCaps()).materials).toBe(SHELF);
+    });
+
+    it('a full home still takes materials, and a full shelf still takes a chair', async () => {
+        const { save } = harness({
+            storage: [
+                { itemId: CHAIR, qty: HOME_BY_TIER[0] },
+                { itemId: 'stone', qty: SHELF * STACK },
+            ],
+        });
+        expect(await save.storeGranted(CHAIR, 1)).toBe(false);
+        expect(await save.storeGranted('wood', 1)).toBe(false);
+        expect(await save.storeGranted('oran_berry', 1)).toBe(true);
+
+        const roomyHome = harness({ storage: [{ itemId: CHAIR, qty: HOME_BY_TIER[0] }] });
+        expect(await roomyHome.save.storeGranted('wood', STACK)).toBe(true);
+        const roomyShelf = harness({ storage: [{ itemId: 'stone', qty: SHELF * STACK }] });
+        expect(await roomyShelf.save.storeGranted(CHAIR, 1)).toBe(true);
     });
 
     describe('the home limit follows the tier', () => {
@@ -147,8 +176,8 @@ describe('storage limits in the save (doc 57)', () => {
         });
 
         it('locks the fewest copies of a stacked pile: what makes a whole stack', async () => {
-            // 500 full stacks of Wood and 51 over: 501 stacks against 500
-            const wood = HOME_BY_TIER[0] * STACK + 51;
+            // A full shelf of Wood and 51 over: one stack more than the shelf holds
+            const wood = SHELF * STACK + 51;
             const { save } = harness({ storage: [{ itemId: 'wood', qty: wood }] });
             await save.normalizeStorageOverflow();
             expect(await save.getStorage()).toEqual([
@@ -177,6 +206,28 @@ describe('storage limits in the save (doc 57)', () => {
             expect(await save.getStorageUsage()).toEqual({
                 kangaskhan: { used: 1 + 40, cap: KANGASKHAN, locked: 0 },
                 home: { used: 30, cap: HOME_BY_TIER[0], locked: 0 },
+                materials: { used: 0, cap: SHELF, locked: 0 },
+            });
+        });
+
+        it("gives a returning save's materials the shelf, and the room they took at home back", async () => {
+            // Before §7 the wood and the chairs shared home's 500 stacks, and
+            // 20 chairs waited over it. The wood leaves for the shelf.
+            const { save } = harness({
+                storage: [
+                    { itemId: CHAIR, qty: HOME_BY_TIER[0] - 100, lockedQty: 20 },
+                    { itemId: 'wood', qty: 100 * STACK },
+                ],
+            });
+            const before = await totals(save);
+
+            await save.normalizeStorageOverflow();
+
+            expect(await totals(save)).toEqual(before);
+            expect(await save.getStorageUsage()).toEqual({
+                kangaskhan: { used: 0, cap: KANGASKHAN, locked: 0 },
+                home: { used: HOME_BY_TIER[0] - 80, cap: HOME_BY_TIER[0], locked: 0 },
+                materials: { used: 100, cap: SHELF, locked: 0 },
             });
         });
 
@@ -194,7 +245,7 @@ describe('storage limits in the save (doc 57)', () => {
                 qty: KANGASKHAN,
                 lockedQty: 15,
             });
-            // A full Kangaskhan does not hold back the home limit.
+            // A full Kangaskhan does not hold back the materials shelf.
             expect(once.find(r => r.itemId === 'wood')).toEqual({ itemId: 'wood', qty: 7, lockedQty: 0 });
 
             await save.normalizeStorageOverflow();
@@ -218,7 +269,7 @@ describe('storage limits in the save (doc 57)', () => {
                     { itemId: 'oran_berry', qty: 1 },
                     { itemId: 'wood', qty: 40 },
                 ],
-                leftover: { kangaskhan: 4 + 22, home: 0 },
+                leftover: { kangaskhan: 4 + 22, home: 0, materials: 0 },
                 sticky: 0,
             });
             expect(await save.getBag()).toEqual([
@@ -227,7 +278,7 @@ describe('storage limits in the save (doc 57)', () => {
             ]);
         });
 
-        it("the home chest's unpack moves only home items and counts no dungeon item as left over", async () => {
+        it("the home chest's unpack moves home items and materials and counts no dungeon item as left over", async () => {
             const { save } = harness({
                 bag: [
                     { itemId: 'oran_berry', qty: 5 },
@@ -236,13 +287,13 @@ describe('storage limits in the save (doc 57)', () => {
                     { itemId: 'gravelerock', qty: 22 },
                 ],
             });
-            const result = await save.depositBagToStorage('home');
+            const result = await save.depositBagToStorage(['home', 'materials']);
             expect(result).toEqual({
                 moves: [
                     { itemId: 'wood', qty: 40 },
                     { itemId: CHAIR, qty: 1 },
                 ],
-                leftover: { kangaskhan: 0, home: 0 },
+                leftover: { kangaskhan: 0, home: 0, materials: 0 },
                 sticky: 0,
             });
             expect(await save.getBag()).toEqual([
