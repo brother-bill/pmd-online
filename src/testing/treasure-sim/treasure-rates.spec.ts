@@ -22,15 +22,21 @@ import {
     CHAMBER_TIER_WEIGHTS,
     chamberTreasure,
     depositBoxPrizes,
+    depositBoxPrizesFor,
     openDepositBox,
+    tier2BoxWeightsAt,
 } from '../../app/shared/lib/items/deposit-box';
+import { evolutionItemsInBand } from '../../app/shared/lib/items/evolution-bands';
 import {
     TREASURE_RATES,
     chamberBoxOdds,
+    chamberPrizeOdds,
     chamberTierOdds,
     floorItemTileOdds,
     greenCounterOdds,
     importStallOdds,
+    tier2BoxOdds,
+    tier2BoxPrizeOdds,
     weightedDrawInclusion,
 } from '../../app/shared/lib/items/treasure-rates';
 import { Tile, TerrainType } from '../../app/shared/lib/floor-generator';
@@ -47,7 +53,8 @@ import { simulateChamber, simulateFloor } from './treasure-floor-sim';
  * real draw and compares. Where the draw is a pure function of a weight
  * table or a seed it is checked EXACTLY or over a fixed, deterministic set
  * of inputs (day keys, floor seeds), with no Monte Carlo: the box prize
- * draw, the floor loot bag, the chamber's box, both counters. Real floor
+ * draw, each box's pool, the tier-2 depth ramp, the floor loot bag, the
+ * chamber's box (sampled over seeds at three depths), both counters. Real floor
  * generation is sampled only for what only it can show: that the sealed
  * staircase always finds a tile, what a built floor and chamber hold, and
  * that no tier-2 or tier-3 box lies on one.
@@ -125,6 +132,9 @@ function dayKeys(count: number): string[] {
 }
 
 const EVOLUTION_ITEMS = Object.values(ITEM_REGISTRY).filter(item => item.evolutionItem).map(item => item.id);
+const TIER2_BOXES = DEPOSIT_BOXES.filter(box => box.tier === 2).map(box => box.id);
+const RAMP = BALANCE.evolutionItems.tier2BoxByDepth;
+const byId = (a: string, b: string) => a.localeCompare(b);
 const MEGA_STONES = Object.values(ITEM_REGISTRY).filter(item => item.megaStone).map(item => item.id);
 
 describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
@@ -324,44 +334,92 @@ describe('the box in a sealed chamber: chamberTreasure', () => {
         }
     });
 
-    it('draws each box at its configured odds over 40,000 floor seeds', () => {
-        const RUNS = 2000;
+    it('draws each box at its configured odds over 20,000 floor seeds at each of three depths', () => {
+        // Shallow end, mid-ramp and deep end. The seeds are the same at every
+        // depth, so the tier counts must come out identical across them too
+        // (depth only moves which tier-2 box a tier-2 draw holds).
+        const RUNS = 1000;
         const FLOORS = 20;
         const n = RUNS * FLOORS;
-        const boxes = new Map<string, number>();
-        for (let run = 0; run < RUNS; run++) {
-            for (let floor = 1; floor <= FLOORS; floor++) {
-                const box = chamberTreasure(floorSeedFrom(runSeed(0xb0bed, run), floor));
-                boxes.set(box, (boxes.get(box) ?? 0) + 1);
+        let tiersAtFirstDepth: number[] | undefined;
+        for (const dl of [1, 45, 100]) {
+            const boxes = new Map<string, number>();
+            for (let run = 0; run < RUNS; run++) {
+                for (let floor = 1; floor <= FLOORS; floor++) {
+                    const box = chamberTreasure(floorSeedFrom(runSeed(0xb0bed, run), floor), dl);
+                    boxes.set(box, (boxes.get(box) ?? 0) + 1);
+                }
+            }
+            const tiers = ([1, 2, 3] as const).map(tier =>
+                DEPOSIT_BOXES.filter(box => box.tier === tier).reduce((sum, box) => sum + (boxes.get(box.id) ?? 0), 0),
+            );
+            for (const tier of [1, 2, 3] as const) {
+                expectRate(tiers[tier - 1], n, chamberTierOdds(tier), `DL ${dl}: tier ${tier}`);
+            }
+            tiersAtFirstDepth ??= tiers;
+            expect(tiers, `DL ${dl}: tier counts moved with depth`).toEqual(tiersAtFirstDepth);
+            expectFit(
+                boxes,
+                new Map(DEPOSIT_BOXES.map(box => [box.id, n * chamberBoxOdds(box.id, dl)])),
+                `DL ${dl}: chamber boxes`,
+            );
+        }
+    });
+
+    it('ramps the tier-2 box from the shallow weights to the deep ones: DL 1, 10, 45, 80 and 100', () => {
+        // Exact. The shares are the config's weights normalized, held flat
+        // outside [shallowLevel, deepLevel] and linear inside it.
+        const share = (weights: Readonly<Record<string, number>>) => {
+            const total = TIER2_BOXES.reduce((sum, id) => sum + weights[id], 0);
+            return Object.fromEntries(TIER2_BOXES.map(id => [id, weights[id] / total]));
+        };
+        const shallow = share(RAMP.shallow);
+        const deep = share(RAMP.deep);
+        const mid = (RAMP.shallowLevel + RAMP.deepLevel) / 2;
+        const expected: [number, Record<string, number>][] = [
+            [1, shallow],
+            [RAMP.shallowLevel, shallow],
+            [mid, Object.fromEntries(TIER2_BOXES.map(id => [id, (shallow[id] + deep[id]) / 2]))],
+            [RAMP.deepLevel, deep],
+            [100, deep],
+        ];
+        // Today's ramp: the five levels the owner's ruling names.
+        expect(expected.map(([dl]) => dl), 'the ramp moved: update this list').toEqual([1, 10, 45, 80, 100]);
+        for (const [dl, want] of expected) {
+            const got = tier2BoxWeightsAt(dl);
+            expect(Object.keys(got).sort(byId), `DL ${dl}`).toEqual([...TIER2_BOXES].sort(byId));
+            for (const id of TIER2_BOXES) {
+                expect(got[id as keyof typeof got], `DL ${dl}: ${id}`).toBeCloseTo(want[id], 12);
+                expect(tier2BoxOdds(id, dl), `DL ${dl}: ${id}`).toBe(got[id as keyof typeof got]);
+                expect(chamberBoxOdds(id, dl), `DL ${dl}: ${id}`).toBeCloseTo(chamberTierOdds(2) * want[id], 12);
             }
         }
-        for (const tier of [1, 2, 3] as const) {
-            const inTier = DEPOSIT_BOXES.filter(box => box.tier === tier).reduce(
-                (sum, box) => sum + (boxes.get(box.id) ?? 0),
-                0,
+        expect(TREASURE_RATES.chamberBox.tier2Box.shallowLevel).toBe(RAMP.shallowLevel);
+        expect(TREASURE_RATES.chamberBox.tier2Box.deepLevel).toBe(RAMP.deepLevel);
+        expect(TREASURE_RATES.chamberBox.tier2Box.shallow).toEqual(tier2BoxWeightsAt(RAMP.shallowLevel));
+        expect(TREASURE_RATES.chamberBox.tier2Box.deep).toEqual(tier2BoxWeightsAt(RAMP.deepLevel));
+        // Tiers 1 and 3 do not move with depth.
+        for (const box of DEPOSIT_BOXES) {
+            if (box.tier === 2) continue;
+            expect(TREASURE_RATES.chamberBox.byBox.deep[box.id], box.id).toBe(
+                TREASURE_RATES.chamberBox.byBox.shallow[box.id],
             );
-            expectRate(inTier, n, chamberTierOdds(tier), `tier ${tier}`);
         }
-        expectFit(
-            boxes,
-            new Map(DEPOSIT_BOXES.map(box => [box.id, n * chamberBoxOdds(box.id)])),
-            'chamber boxes',
-        );
     });
 });
 
 describe('what a box holds: openDepositBox', () => {
-    it('gives each prize of its tier on 1/pool of [0,1), and never undefined', () => {
+    it('gives each prize of its box on 1/pool of [0,1), and never undefined', () => {
         // Exact, not sampled: prize k owns the rolls [k/P, (k+1)/P), up to
         // the rounding of roll × P at the two ends (a few ulps). Both ends
         // of every interval are checked, so each prize's share of the roll
         // range is 1/P to within 1e-12 and every prize can come out.
         const EDGE = 1e-12;
         for (const box of DEPOSIT_BOXES) {
-            const prizes = depositBoxPrizes(box.tier);
+            const prizes = depositBoxPrizesFor(box.id);
             const size = prizes.length;
-            expect(TREASURE_RATES.boxPrizes.poolSize[box.tier]).toBe(size);
-            expect(TREASURE_RATES.boxPrizes.perPrize[box.tier]).toBe(1 / size);
+            expect(TREASURE_RATES.boxPrizes.poolSize[box.id]).toBe(size);
+            expect(TREASURE_RATES.boxPrizes.perPrize[box.id]).toBe(1 / size);
             for (let k = 0; k < size; k++) {
                 const first = k === 0 ? 0 : k / size + EDGE;
                 const last = (k + 1) / size - EDGE;
@@ -372,19 +430,61 @@ describe('what a box holds: openDepositBox', () => {
         }
     });
 
-    it('draws tier 2 from every evolution item, so a Water Stone is 1/pool of a tier-2 box', () => {
-        expect(depositBoxPrizes(2)).toEqual([...EVOLUTION_ITEMS].sort((a, b) => a.localeCompare(b)));
-        expect(depositBoxPrizes(2)).toContain('water_stone');
-        expect(TREASURE_RATES.waterStone.perTier2Box).toBe(1 / EVOLUTION_ITEMS.length);
-        expect(TREASURE_RATES.waterStone.perChamber).toBeCloseTo(
-            chamberTierOdds(2) / EVOLUTION_ITEMS.length,
-            12,
-        );
+    it('fills each tier-2 box from its own bands, and the three together from every evolution item', () => {
+        // The old single 1/28 draw is gone on purpose (#5498 option 2).
+        const bands = BALANCE.evolutionItems.tier2BoxBands;
+        for (const id of TIER2_BOXES) {
+            const want = bands[id as keyof typeof bands].flatMap(band => evolutionItemsInBand(band)).sort(byId);
+            expect(depositBoxPrizesFor(id), id).toEqual(want);
+        }
+        // Today's pools by size: 9 common, 16 special, 16 special + 3 treasure.
+        expect(TIER2_BOXES.map(id => depositBoxPrizesFor(id).length)).toEqual([9, 16, 19]);
+        const union = new Set(TIER2_BOXES.flatMap(id => depositBoxPrizesFor(id)));
+        expect([...union].sort(byId)).toEqual([...EVOLUTION_ITEMS].sort(byId));
+        expect([...union].sort(byId)).toEqual(depositBoxPrizes(2));
+    });
+
+    it('puts a Water Stone in the Pretty Box only, 1/9 of one, and derives its odds by depth', () => {
+        const holders = TIER2_BOXES.filter(id => depositBoxPrizesFor(id).includes('water_stone'));
+        expect(holders).toEqual(['box_pretty']);
+        const pretty = depositBoxPrizesFor('box_pretty').length;
+        expect(TREASURE_RATES.waterStone.perPrettyBox).toBe(1 / pretty);
+        expect(pretty).toBe(9);
+        for (const [end, dl] of [['shallow', RAMP.shallowLevel], ['deep', RAMP.deepLevel]] as const) {
+            const perBox = tier2BoxWeightsAt(dl).box_pretty / pretty;
+            expect(TREASURE_RATES.waterStone.perTier2Box[end], end).toBeCloseTo(perBox, 12);
+            expect(TREASURE_RATES.waterStone.perChamber[end], end).toBeCloseTo(chamberTierOdds(2) * perBox, 12);
+            expect(chamberPrizeOdds('water_stone', dl), end).toBe(TREASURE_RATES.waterStone.perChamber[end]);
+        }
         // Evolution items are on no counter and no floor: tier-2 boxes are
         // where a Water Stone is found.
         expect(TREASURE_RATES.waterStone.greenCounter).toBe(0);
         expect(TREASURE_RATES.waterStone.importStall).toBe(0);
         expect(floorItemTileOdds('water_stone')).toBe(0);
+    });
+
+    it('puts a ribbon-type item in the Deluxe Box only, 3/19 of one: ~0.8% of a tier-2 box shallow, ~4.7% deep', () => {
+        const ribbons = evolutionItemsInBand('treasure');
+        expect(TREASURE_RATES.ribbonType.items).toEqual(ribbons);
+        for (const id of TIER2_BOXES) {
+            const held = depositBoxPrizesFor(id).filter(item => ribbons.includes(item)).sort(byId);
+            expect(held, id).toEqual(id === 'box_deluxe' ? ribbons : []);
+        }
+        const deluxe = depositBoxPrizesFor('box_deluxe').length;
+        expect(TREASURE_RATES.ribbonType.perDeluxeBox).toBeCloseTo(ribbons.length / deluxe, 12);
+        expect([ribbons.length, deluxe]).toEqual([3, 19]);
+        for (const [end, dl] of [['shallow', RAMP.shallowLevel], ['deep', RAMP.deepLevel]] as const) {
+            const perBox = (tier2BoxWeightsAt(dl).box_deluxe * ribbons.length) / deluxe;
+            expect(TREASURE_RATES.ribbonType.perTier2Box[end], end).toBeCloseTo(perBox, 12);
+            expect(tier2BoxPrizeOdds(ribbons, dl), end).toBe(TREASURE_RATES.ribbonType.perTier2Box[end]);
+            expect(TREASURE_RATES.ribbonType.perChamber[end], end).toBeCloseTo(chamberTierOdds(2) * perBox, 12);
+        }
+        // The two ends #2236 pins in its comment on `tier2BoxByDepth`.
+        expect(TREASURE_RATES.ribbonType.perTier2Box.shallow).toBeCloseTo(0.008, 3);
+        expect(TREASURE_RATES.ribbonType.perTier2Box.deep).toBeCloseTo(0.047, 3);
+        // And flat outside the ramp: DL 1 is the shallow end, DL 100 the deep one.
+        expect(tier2BoxPrizeOdds(ribbons, 1)).toBe(TREASURE_RATES.ribbonType.perTier2Box.shallow);
+        expect(tier2BoxPrizeOdds(ribbons, 100)).toBe(TREASURE_RATES.ribbonType.perTier2Box.deep);
     });
 
     it('draws tier 1 from the earn-only list, the Luminous Ribbon among it', () => {

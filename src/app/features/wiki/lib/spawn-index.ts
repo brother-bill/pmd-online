@@ -33,6 +33,7 @@ import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import type { FishTier } from '../../../shared/config/fishing/fishing.config';
 import { PMD_RECRUIT_DATA } from '../../dungeon/lib/progression/pmd-recruit-data.generated';
 import { bossRecruitChance, recruitBase, wildRecruitChance } from '../../dungeon/lib/progression/recruitment';
+import { FAST_FRIEND_RECRUIT_BONUS } from '../../dungeon/lib/turn-system/iq-skills';
 import { tierWildlife } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { evolutionLine } from './evolution-line';
@@ -181,13 +182,6 @@ function dungeonSpawns(def: DungeonDef, table: readonly SpawnEntry[]): DungeonSp
     };
 }
 
-/**
- * The Fast Friend IQ skill's recruit bonus (`iqFastFriendBonus`). A copy:
- * the engine's number is inline in that function, so this cannot read it.
- * `odds-claims.spec.ts` holds it, the engine's and the wiki's to one value.
- */
-const FAST_FRIEND_BONUS = 0.05;
-
 /** The best rank's recruit bonus. */
 const BEST_RANK_RECRUIT_BONUS = Math.max(...RANK_TIERS.map(tier => tier.recruitBonus));
 
@@ -205,7 +199,7 @@ export function recruitInfo(species: string): RecruitInfo {
     const best = wildRecruitChance(id, bst, MAX_LEVEL, PMD_RECRUIT_DATA, opts, {
         rankBonus: BEST_RANK_RECRUIT_BONUS,
         itemBonus: BEST_HELD_RECRUIT_BONUS,
-        iqBonus: FAST_FRIEND_BONUS,
+        iqBonus: FAST_FRIEND_RECRUIT_BONUS,
     });
     return {
         recruitable: best > 0,

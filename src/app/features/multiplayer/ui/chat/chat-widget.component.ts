@@ -274,6 +274,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.side-panel]="sidePanel() && !inDock"
             [class.dock-start]="inDock && dockSide() === 'start'"
             [class.idle]="logIdle() && !store.dungeonActive()"
+            [class.log-only]="logOnly()"
             tabindex="-1"
             data-lib-focus-target
             (keydown)="onPanelKeydown($event)"
@@ -388,7 +389,10 @@ const LOG_STICK_EPSILON_PX = 24;
 
             <!-- The footer IS the chat input, resting or composing: at rest a
                  click, tap or focus on it opens the composer where it
-                 stands (owner 2026-11-03), and nothing in it is a tab stop. -->
+                 stands (owner 2026-11-03), and nothing in it is a tab stop.
+                 A floor before chat unlocks has no footer at all (logOnly):
+                 the log is the whole panel there. -->
+            @if (!logOnly()) {
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
                     [attr.tabindex]="chat.panelOpen() ? null : -1"
@@ -486,6 +490,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 </button>
                 }
             </div>
+            }
 
             @if (keyboardOpen() && canTalk() && chat.panelOpen()) {
             <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
@@ -499,7 +504,9 @@ const LOG_STICK_EPSILON_PX = 24;
                  so the solo field's aria-describedby (the soloHint below)
                  always resolves; open, it is lifted into an overlay pane
                  (createLibOverlay), which gives it Esc, click-away and focus
-                 return to the info button. -->
+                 return to the info button. Log-only has no info button, so
+                 no help either. -->
+            @if (!logOnly()) {
             <div
                 #helpBox
                 class="chat-help"
@@ -537,6 +544,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     {{ t('dialog_frame.close') }}
                 </button>
             </div>
+            }
         </section>
         </ng-template>
 
@@ -1787,9 +1795,10 @@ export class ChatWidgetComponent {
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
     protected readonly transcript = signal<TranscriptLine[]>([]);
-    protected readonly panelTitle = computed(() =>
-        this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title'),
-    );
+    protected readonly panelTitle = computed(() => {
+        if (this.logOnly()) return this.t('dungeon.hud.log.panel_title');
+        return this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title');
+    });
 
     /**
      * `aria-describedby` target for the solo state's field: the one line
@@ -1848,9 +1857,28 @@ export class ChatWidgetComponent {
      */
     protected readonly visible = computed(
         () =>
-            this.chat.chatEnabled() &&
+            (this.chat.chatEnabled() || this.store.dungeonActive()) &&
             WORLD_SCENES.includes(this.sceneKey() ?? '') &&
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
+    );
+
+    /**
+     * A floor before chat is on the Charter: the dungeon log ALONE.
+     *
+     * The log is this widget, so gating the widget on the chat unlock (the
+     * guild induction, after Tiny Woods) left every solo player with no
+     * combat log on the tutorial floor and in Tiny Woods, and a player who
+     * skipped the induction with none anywhere (player reports, 2026-12-03
+     * and 2026-12-04: "to let me know what the hell I got hit by"). So a
+     * floor always shows the log, and until chat unlocks it is the log and
+     * nothing else: no footer (field, Quick Chat, keyboard, send), no T,
+     * Enter or SELECT into a composer, and no chat lines. Town and the
+     * districts keep the Charter gate, so the induction still gives chat.
+     * A party opens chat whatever the Charter says (`chatEnabled`), so a
+     * party floor is never log-only.
+     */
+    protected readonly logOnly = computed(
+        () => this.store.dungeonActive() && !this.chat.chatEnabled(),
     );
 
     /**
@@ -1922,18 +1950,19 @@ export class ChatWidgetComponent {
     );
 
     /** The empty log's line: what a first line would reach. */
-    protected readonly emptyKey = computed(
-        () =>
-            ({
-                solo: 'story.chat.emptySolo',
-                world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
-                party: 'story.chat.empty',
-                worldParty: this.teamChannel()
-                    ? 'story.chat.emptyTeamChannel'
-                    : this.worldTalk
-                      ? 'story.chat.emptyWorldPartyTalk'
-                      : 'story.chat.emptyWorldParty',
-            })[this.reach()],
+    protected readonly emptyKey = computed(() =>
+        this.logOnly()
+            ? 'dungeon.hud.log.empty'
+            : {
+                  solo: 'story.chat.emptySolo',
+                  world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
+                  party: 'story.chat.empty',
+                  worldParty: this.teamChannel()
+                      ? 'story.chat.emptyTeamChannel'
+                      : this.worldTalk
+                        ? 'story.chat.emptyWorldPartyTalk'
+                        : 'story.chat.emptyWorldParty',
+              }[this.reach()],
     );
 
     /** The Team / Town labels (doc 84), keyed by channel. */
@@ -1996,6 +2025,7 @@ export class ChatWidgetComponent {
     protected readonly enterOpensComposer = computed(
         () =>
             this.visible() &&
+            !this.logOnly() &&
             !this.pickerBlocked() &&
             !sceneClaimsEnter(this.sceneKey() ?? ''),
     );
@@ -2139,6 +2169,8 @@ export class ChatWidgetComponent {
                     this.toggleHeld = true;
                 }
                 if (event.type !== 'down' || !this.visible() || this.pickerBlocked()) return;
+                // Log-only: no composer to open or close (SELECT stays the report's).
+                if (this.logOnly()) return;
                 switch (event.action) {
                     case PAD_ACTIONS.TOGGLE:
                         if (this.chat.panelOpen()) this.closePanel();
@@ -2160,7 +2192,7 @@ export class ChatWidgetComponent {
 
         effect(() => {
             const lines = this.history.update(
-                this.chat.entries(),
+                this.logOnly() ? [] : this.chat.entries(),
                 this.store.dungeonActive() ? this.store.messages() : [],
             );
             this.transcript.set(lines);
@@ -2215,8 +2247,10 @@ export class ChatWidgetComponent {
         // Scene handoff (or the feature going away) mid-open: release the
         // input gate + close state. Not focus — the element that had it is
         // already gone, and there is no pill to hand it back to.
+        // So does a floor turning log-only under an open composer (a party
+        // ending on a floor before the induction): there is no footer left.
         effect(() => {
-            if (!this.visible()) {
+            if (!this.visible() || this.logOnly()) {
                 untracked(() => this.closeHelp(false));
                 this.chat.panelOpen.set(false);
                 this.quickOpen.set(false);
@@ -2247,7 +2281,9 @@ export class ChatWidgetComponent {
 
         // The exact gate the SELECT handler above applies, mirrored for the
         // report shortcut, which shares the button (ChatService).
-        effect(() => this.chat.selectToggleLive.set(this.visible() && !this.pickerBlocked()));
+        effect(() =>
+            this.chat.selectToggleLive.set(this.visible() && !this.logOnly() && !this.pickerBlocked()),
+        );
 
         // A click or tap anywhere outside the open panel puts the composer
         // away (owner playtest 2026-11-14: "when I click out of the chat log,
@@ -2281,7 +2317,8 @@ export class ChatWidgetComponent {
     }
 
     onDocumentKeydown(event: KeyboardEvent): void {
-        if (!this.visible() || this.dialogService.hasOpenDialogs()) return;
+        // Log-only: T and Enter are the game's, and no composer is ever open.
+        if (!this.visible() || this.logOnly() || this.dialogService.hasOpenDialogs()) return;
         if (
             event.defaultPrevented ||
             event.isComposing ||
@@ -2327,7 +2364,7 @@ export class ChatWidgetComponent {
     }
 
     protected openPanel(withKeyboard = false): void {
-        if (this.pickerBlocked()) return;
+        if (this.pickerBlocked() || this.logOnly()) return;
         this.keyboardOpen.set(withKeyboard && this.canTalk());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
@@ -2390,7 +2427,7 @@ export class ChatWidgetComponent {
     }
 
     protected openQuick(): void {
-        if (!this.chat.quickChatReady()) return;
+        if (this.logOnly() || !this.chat.quickChatReady()) return;
         this.keyboardOpen.set(false);
         this.quickGroup.set(null);
         this.quickIndex.set(0);

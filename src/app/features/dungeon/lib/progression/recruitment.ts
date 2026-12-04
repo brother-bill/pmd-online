@@ -69,19 +69,18 @@ export function recruitLevelBand(leaderLevel: number): number {
  * form takes 10 points off, so every evolved fallback starts negative and
  * needs boosts) — so gen 5+ mons stay on the same curve.
  *
- * `isLegendary` would give a flat 2%, but no caller passes it: a gen 5+
- * legendary, and Arceus, take the BST band like anyone else (-6% at BST
- * 541 and above). `odds-claims.spec.ts` pins both.
+ * There is no legendary case: a gen 5+ legendary or mythical, and Arceus,
+ * take the BST band like anyone else (-6% at BST 541 and above).
+ * `odds-claims.spec.ts` pins it.
  */
 export function recruitBase(
     speciesId: string,
     bst: number,
     table: Record<string, PMDRecruitData>,
-    opts: { isLegendary?: boolean; hasPrevo?: boolean } = {},
+    opts: { hasPrevo?: boolean } = {},
 ): PMDRecruitData {
     const eos = table[speciesId];
     if (eos) return eos;
-    if (opts.isLegendary) return { baseRate: 0.02, boostable: true };
     let base = bst <= 320 ? 0.082 : bst <= 420 ? 0.06 : bst <= 500 ? 0.04 : bst <= 540 ? 0.005 : -0.06;
     if (opts.hasPrevo) base -= 0.1; // evolved forms need boosts, like the EoS negatives
     return { baseRate: base, boostable: true };
@@ -106,7 +105,7 @@ export function wildRecruitChance(
     bst: number,
     leaderLevel: number,
     table: Record<string, PMDRecruitData>,
-    opts: { isLegendary?: boolean; hasPrevo?: boolean } = {},
+    opts: { hasPrevo?: boolean } = {},
     mods: RecruitModifiers = {},
 ): number {
     const rec = recruitBase(speciesId, bst, table, opts);

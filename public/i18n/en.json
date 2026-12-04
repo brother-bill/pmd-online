@@ -1541,13 +1541,16 @@
                 "label": "Skip tutorial",
                 "menu": "Tutorial menu",
                 "title": "Skip the tutorial?",
-                "warning": "You still get everything the tutorial gives: {{money}} Poké, {{rp}} RP, starter crafting materials ({{wood}} wood, {{twigs}} twigs, {{plantFiber}} plant fiber), its Apple, Oran Berry and Reviver Seed, and the experience its fights would have earned. You keep items, money, levels and moves already earned in the dungeon. Your partner will show you your new home and the road to town.",
+                "warning": "You will not get the tutorial's completion reward ({{money}} Poké, {{rp}} RP and starter crafting materials: {{wood}} wood, {{twigs}} twigs, {{plantFiber}} plant fiber). You keep only what you already found or earned in the dungeon: its items, money, levels and moves. Your partner will show you your new home and the road to town.",
                 "confirm": "Skip tutorial",
                 "cancel": "Keep playing",
                 "busy": "Finishing your tutorial skip…",
                 "recoveryFailed": "Your tutorial skip could not finish. Your saved progress is kept. Please try again before continuing.",
                 "padHint": "START: tutorial menu · A: select · B: back",
                 "keyHint": "Esc: tutorial menu · Enter: select · Esc: back"
+            },
+            "restart": {
+                "notice": "The tutorial starts over from the beach. The items and Poké you found in the dungeon before leaving were not kept. Finish the tutorial to get its completion reward ({{money}} Poké, {{rp}} RP and starter crafting materials). If you skip it, you will not get that reward."
             }
         },
         "rescue": {
@@ -17499,6 +17502,7 @@
                 "speed-normal": "{{name}}'s movement speed returned to normal!",
                 "speed-boost-faded": "{{name}}'s extra speed wore off!",
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
+                "mega-ended": "{{name}} is no longer {{forme}}: its Mega Stone came off.",
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
@@ -18258,7 +18262,9 @@
                 "collapse": "Collapse the log",
                 "expand": "Expand the log",
                 "input": "{{key}} to chat",
-                "input_touch": "Tap to chat"
+                "input_touch": "Tap to chat",
+                "empty": "Nothing has happened on this floor yet.",
+                "panel_title": "Dungeon log"
             },
             "state": {
                 "exploring": "Exploring",
