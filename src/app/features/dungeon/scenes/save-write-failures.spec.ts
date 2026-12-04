@@ -66,7 +66,7 @@ describe('a dungeon save write that rejects', () => {
             persistLeader: DungeonScene.prototype['persistLeader'],
             leaderEntry: { id: 'leader' },
             playerAdapter: { id: 'player', stats: createEntityStats('Pikachu', 10), moves: [] },
-            saveService: { updateRosterEntry },
+            saveService: { updateRosterEntry, unstickAll: async () => 0 },
             crashReports: reports,
             quicksaveRun,
             syncService: { pushSnapshot: async () => true },

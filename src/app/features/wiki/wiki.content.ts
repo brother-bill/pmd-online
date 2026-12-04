@@ -284,7 +284,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Chestnut]: `A flat ${BALANCE.trapChestnutDamage} damage.`,
     [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items on the floor into enemies.${wildNote(TrapType.Pokemon)}`,
     [TrapType.Random]: 'Fires another trap’s effect at random.',
-    [TrapType.Sticky]: 'Glues one bag pile, or the stepper’s held item, shut. Only a Cleanse Orb frees it.',
+    [TrapType.Sticky]: 'Glues one bag pile, or the stepper’s held item, shut. A Cleanse Orb frees it, and so does leaving the dungeon.',
     [TrapType.Trigger]: `Springs the floor’s Monster House if it has one. If not, one enemy appears beside the stepper.${wildNote(TrapType.Trigger)}`,
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
@@ -1585,7 +1585,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A stackable item fills a slot up to ${BALANCE.itemStackCap}. Held items, TMs, tools and furniture never stack.`,
                 'An item that does not fit is not lost. Town offers it back once.',
             ], more: { bullets: [
-                'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it.',
+                'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it. Leaving the dungeon frees everything, whichever way you leave.',
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
