@@ -1175,16 +1175,6 @@ bug, because it hand-rolled its buttons and focus CSS. So:
 - **Keyboard, controller and mouse/touch parity.** Every action works by
   all three; a prompt names the real key AND pad button. Two input worlds:
   LibGamepadService for Angular UI, gamepad-poll for Phaser gameplay.
-- **Input and focus standards: `docs/design/86-input-focus-standards.md`**
-  (owner and operator, 2026-12-04). Read it before building a list, a HUD
-  group or a pager. One Tab stop per composite widget (roving tabindex; F6 /
-  R3 between dungeon HUD groups). Arrows, Home/End, Enter/Space/A and
-  Escape/B inside it. An Enter / A opt-in where arrows would also walk.
-  LB/RB (Q/E) switch tabs and LT/RT (PageUp/PageDown) change pages, through
-  the existing `DIALOG_TAB_*` / `DIALOG_PAGE_*` bindings and
-  `PageOwnerService` (`appPmdPager`), never a new subscription to the
-  triggers. Visible arrows or a count wherever there is more. Its §6 lists
-  the surfaces that do not conform yet.
 - **Enter AND Space press every button-like control** (owner, 2026-11-06:
   the main menu and the ground menu answered Enter only, because the
   listbox under `lib-game-menu` canceled every Space keydown, and a browser
