@@ -82,9 +82,14 @@ describe('environments', () => {
         }
     });
 
-    it('the e2e build is a non-production build on the real CDN', () => {
+    it('the e2e build is a non-production build that reads the CDN\'s files on its own origin (epic 77)', () => {
+        // The CDN refuses an Origin that is not pmd-online.com, and the suite
+        // runs on localhost: its server and its disk mirror fetch the CDN for
+        // the page, by Node, with no Origin (scripts/lib/asset-proxy.mjs,
+        // e2e/helpers/asset-mirror.ts).
         expect(e2e.production).toBe(false);
-        expect(e2e.assetBaseUrl).toBe(prod.assetBaseUrl);
+        expect(e2e.assetBaseUrl).toBe('/assets-local');
+        expect(Object.values(e2e).join(' ')).not.toMatch(/assets\.tahatime\.com/);
     });
 
     it('the builds with a server keep their server, sign-in, tracker and CDN (the community build changes none of them)', () => {
@@ -92,9 +97,8 @@ describe('environments', () => {
             expect(env.apiBaseUrl).toBe('/api');
             expect(env.googleClientId).not.toBe('');
         }
-        for (const env of [e2e, prod]) {
-            expect(env.assetBaseUrl).toBe('https://assets.tahatime.com');
-        }
+        // The production build is the one build that loads the CDN itself.
+        expect(prod.assetBaseUrl).toBe('https://assets.tahatime.com');
     });
 
     it('the dev build reads assets from this machine, on the community build\'s path (owner, 2026-12-03)', () => {

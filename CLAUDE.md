@@ -285,6 +285,18 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     (`test.use({ assetSource: 'live' })`), and `PMD_E2E_ASSETS=live` turns
     the mirror off for a whole run. Unit spec:
     `src/testing/asset-mirror.spec.ts`.
+  - **The page never asks the CDN itself** (epic 77, 2026-12-04: the CDN
+    is to refuse any `Origin` but pmd-online.com, and a browser on
+    localhost sends one on every fetch and XHR). The e2e build reads
+    `/assets-local` on its own origin, like the dev and community builds.
+    The mirror answers that path, fetching the CDN by Node with the page's
+    `Origin`, `Referer` and cookies dropped. What it does not answer (a live
+    test, `PMD_E2E_ASSETS=live`, a browser with no mirror on it, a capture
+    script against `e2e:serve`) reaches `e2e:serve`, which fetches the CDN
+    the same way (`scripts/lib/asset-proxy.mjs`). A page request to
+    `assets.tahatime.com` is refused and fails its test (`directCdnGuard`
+    in `helpers/fixtures.ts`). Never point a spec at a CDN URL in the page;
+    `page.request` (Node, no `Origin`) is fine.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change
