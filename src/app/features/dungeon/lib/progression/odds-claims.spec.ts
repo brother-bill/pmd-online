@@ -457,7 +457,7 @@ describe('spawn selection (enemy-spawner.ts, wildlife-tiers.ts, the generated ta
         expect([1, 2, 3].map(f => dungeonEnemyLevel(woods, f))).toEqual([2, 4, 6]);
     });
 
-    it('the opening spawn fits an explicit table level to ±2 of the floor; a reinforcement ignores it', async () => {
+    it('every spawn path fits an explicit table level to ±2 of the floor: the opening spawn, a reinforcement and a trap summon', async () => {
         const hinted: PokemonConfig[] = [{ id: '0019', name: 'Rattata', level: 50 } as PokemonConfig];
         const opts = { levelMin: 12, levelMax: 12, dungeonLevel: 12, floorNumber: 1, totalFloors: 5 };
         const opening = await withConstantStream(0.5, () =>
@@ -467,7 +467,16 @@ describe('spawn selection (enemy-spawner.ts, wildlife-tiers.ts, the generated ta
         const reinforcement = await withConstantStream(0.01, () =>
             EnemySpawner.spawnSingleEnemy(scene, openFloor(), new EntityGrid(), loader, hinted, { x: 19, y: 19 }, 0, opts),
         );
-        expect(reinforcement?.stats.level).toBe(12);
+        expect(reinforcement?.stats.level).toBe(14);
+        const summoned = await withConstantStream(0.01, () =>
+            EnemySpawner.spawnEnemyNear(scene, openFloor(), new EntityGrid(), loader, hinted, { x: 10, y: 10 }, 2, 0, opts),
+        );
+        expect(summoned?.stats.level).toBe(14);
+        // An entry with no table level still spawns at the floor's own level
+        const plain = await withConstantStream(0.01, () =>
+            EnemySpawner.spawnSingleEnemy(scene, openFloor(), new EntityGrid(), loader, POOL, { x: 19, y: 19 }, 0, opts),
+        );
+        expect(plain?.stats.level).toBe(12);
     });
 });
 
