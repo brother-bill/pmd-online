@@ -33,6 +33,9 @@ function makeStore(inventoryItems: { itemKey: string; count: number }[] = []) {
                 .filter(i => i.count > 0);
         }),
         addMessage: pushLog(messages),
+        // A seed revive refills the Belly (EoS), so the intercept reads these.
+        maxBelly: () => 100,
+        restoreBelly: vi.fn(),
         setEndReason: vi.fn(),
         endDungeon: vi.fn(),
         syncEntities: vi.fn(),

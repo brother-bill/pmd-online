@@ -193,6 +193,7 @@ import { confirmStairs } from './stairs-prompt';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,
+    unstickReturnedRows,
     clearMoney,
     initialExpeditionResults,
     missionCredits,
@@ -2610,6 +2611,20 @@ export class DungeonScene extends BaseScene {
         );
     }
 
+    /**
+     * MP spectator revive (doc 10 §5): the team reaching a new floor brings
+     * its fallen back at 1 HP. No seed is spent, so the Belly is left as it
+     * was (only a seed revive refills it, `handleCoopRevive`).
+     */
+    private wakeDownedOnNewFloor(): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || !this.turnEngine) return;
+        if (this.session.isActive() && adapter.stats.hp <= 0) {
+            this.turnEngine.reviveDownedPlayer(1);
+            this.dungeonTurnStore.addMessage('dungeon.log.party.woke-on-new-floor');
+        }
+    }
+
     /** Fallen side: cancel the defeat and rejoin the floor at 50% HP (§5). */
     private handleCoopRevive(byPeerId: string): void {
         const adapter = this.playerAdapter;
@@ -2618,7 +2633,9 @@ export class DungeonScene extends BaseScene {
         // Spectator-down model (doc 10 §5): the engine kept running while
         // we were down — the revive just stands us back up mid-loop, on the
         // nearest free tile when our own was taken while we lay there.
-        this.turnEngine.reviveDownedPlayer(Math.floor(adapter.stats.maxHp / 2));
+        // A seed revive refills the Belly (Explorers of Sky), so a teammate
+        // who starved is not starved again next turn.
+        this.turnEngine.reviveDownedPlayer(Math.floor(adapter.stats.maxHp / 2), { refillBelly: true });
         const rescuer = this.session.peers().find(p => p.peerId === byPeerId);
         this.dungeonTurnStore.addMessage('dungeon.log.party.revived-by', {
             name: rescuer?.name ?? A_TEAMMATE,
@@ -4378,12 +4395,7 @@ export class DungeonScene extends BaseScene {
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
 
-        // MP spectator revive (doc 10 §5): the team reaching a new floor
-        // brings its fallen back at 1 HP
-        if (this.session.isActive() && adapter.stats.hp <= 0) {
-            this.turnEngine.reviveDownedPlayer(1);
-            this.dungeonTurnStore.addMessage('dungeon.log.party.woke-on-new-floor');
-        }
+        this.wakeDownedOnNewFloor();
 
         // Fire-and-forget: the turn loop runs until dungeon ends. A throw
         // inside it used to be an unhandled rejection: the engine halted,
@@ -5517,7 +5529,13 @@ export class DungeonScene extends BaseScene {
             void this.persistLeader().catch(
                 this.crashReports.reportRejection('dungeon/persist-leader'),
             );
+            // A Rest walks the team home, and leaving a dungeon frees every
+            // stuck item (owner, 2026-12-04; doc 30 §1.4): the parked bag
+            // and the team's held items alike.
+            this.dungeonTurnStore.cleanseStickyItems();
             await this.quicksaveRun();
+            await this.saveService.unstickAll()
+                .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
             void this.syncService.pushSnapshot();
             this.run.endRun();
             // A Rest on a boss arena fades out from the arena, never its
@@ -6131,24 +6149,19 @@ export class DungeonScene extends BaseScene {
             }
         }
         if (runFrozen) {
-            // Awaiting rescue: loot stays in the frozen run, not the bag
+            // Awaiting rescue: loot stays in the frozen run, not the bag.
+            // It is still in the dungeon, so it keeps its stickiness until
+            // that run's own exit.
         } else {
+            // Leaving the dungeon frees every stuck item (owner, 2026-12-04;
+            // doc 30 §1.4), whatever the way out: a clear, an escape or a
+            // collapse. The held items are freed with the save below.
+            inventory = unstickReturnedRows(inventory);
             if (endReason === 'defeat') {
                 // A collapse doesn't hand the haul back: what survived the
                 // loss cut is banked, not carried (anti-duplication rule).
-                //
-                // Except the STUCK share (doc 30 §1.4). Kangaskhan can't
-                // take an item that won't come off your bag, and a
-                // collapse keeps stickiness — so those copies come home
-                // to the bag, still stuck, cap-exempt because a forced
-                // return is not a player choice.
                 for (const entry of inventory) {
-                    const loose = entry.qty - entry.stickyQty;
-                    if (loose > 0) await this.saveService.bankToStorage(entry.itemId, loose);
-                    if (entry.stickyQty > 0) {
-                        await this.saveService.addToBag(entry.itemId, entry.stickyQty);
-                        await this.saveService.markBagSticky(entry.itemId, entry.stickyQty);
-                    }
+                    await this.saveService.bankToStorage(entry.itemId, entry.qty);
                 }
                 results.lootBanked = inventory;
             } else {
@@ -6174,6 +6187,12 @@ export class DungeonScene extends BaseScene {
                 this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id,
             );
         }
+        // Nothing comes home stuck (owner, 2026-12-04): the team's held
+        // items, and any stuck count the save still holds from before this
+        // rule. A frozen run's own bag is untouched (see above). A failed
+        // write is reported, never a reason to withhold the results.
+        await this.saveService.unstickAll()
+            .catch(this.crashReports.reportRejection('dungeon/unstick-on-exit'));
         // Checkpoint sync (doc 09 §2) — validated no-op until login lands
         void this.syncService.pushSnapshot();
         this.run.endRun();
@@ -6717,7 +6736,9 @@ export class DungeonScene extends BaseScene {
         }
         return { id: crypto.randomUUID(), runInstanceId: this.run.runInstanceId(),
             money: this.dungeonTurnStore.runMoney(), members,
-            goods: collapseStacks(this.dungeonTurnStore.inventory()).map(row => ({ ...row, stickyQty: row.stickyQty ?? 0 })),
+            // A skip leaves the dungeon too, so the goods come home unstuck
+            // (doc 30 §1.4); the held items are freed when the skip settles.
+            goods: unstickReturnedRows(collapseStacks(this.dungeonTurnStore.inventory())),
         };
     }
 
@@ -6828,13 +6849,16 @@ export class DungeonScene extends BaseScene {
             (!visitActive || visitActive());
         if (!live()) return;
         const settlement = tutorialSettlement(
-            collapseStacks(this.dungeonTurnStore.inventory()),
+            unstickReturnedRows(collapseStacks(this.dungeonTurnStore.inventory())),
             this.dungeonTurnStore.runMoney(),
             this.dungeonTurnStore.endReason(),
         );
         await this.persistLeader(live);
         if (!live()) return;
         await this.saveService.returnLootToBag(settlement.inventory, `tutorial:${seed}`, live);
+        if (!live()) return;
+        // The way home frees what a Sticky Trap glued on (doc 30 §1.4).
+        await this.saveService.unstickAll(live);
         if (!live()) return;
         if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned, live);
         if (!live()) return;

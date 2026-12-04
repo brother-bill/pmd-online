@@ -6685,11 +6685,20 @@ export class TurnEngine implements TurnEngineContext {
      * MP spectator revive (doc 10 §5): a teammate's Reviver Seed (or the
      * team advancing a floor) stands the downed player back up. Re-adds
      * them to the grid — the enemy-attack faint path removed them.
+     *
+     * `refillBelly` is the seed's half: a Reviver Seed revive fills the
+     * Belly to max, as Explorers of Sky's does (`ApplyDamage` sets
+     * `belly = max_belly` on every revive, pret/pmd-sky
+     * `src/overlay_29_02308FBC.c`), so a teammate who starved is not
+     * starved again on their next turn. Only the teammate-seed revive
+     * (`DungeonScene.handleCoopRevive`) passes it; waking up on a new
+     * floor spends no seed and refills nothing.
      */
-    reviveDownedPlayer(hp: number): void {
+    reviveDownedPlayer(hp: number, opts: { refillBelly?: boolean } = {}): void {
         const adapter = this.playerAdapter;
         adapter.stats.hp = Math.max(1, Math.min(adapter.stats.maxHp, Math.floor(hp)));
         this.statusEngine.clearAll(adapter);
+        if (opts.refillBelly) this.refillBellyOnRevive();
         // Any revive brings moves back too — a revived body with dry PP
         // could only Struggle (2026-07-21). Teammate-seed / floor-advance
         // revives use the plain-seed half restore.
@@ -6802,6 +6811,18 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /**
+     * A Reviver Seed revive of the leader fills the team's Belly to max
+     * (Explorers of Sky: `ApplyDamage` sets `belly = max_belly` on the
+     * revive, pret/pmd-sky `src/overlay_29_02308FBC.c`). Without it a
+     * leader who starved stood up at full HP on an empty Belly and starved
+     * again on the next personal tick. The Belly is the team's (the store's),
+     * so an ally's revive does not call this: allies have none of their own.
+     */
+    private refillBellyOnRevive(): void {
+        this.store.restoreBelly(this.store.maxBelly());
+    }
+
     /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint.
      *  LEADER-ONLY since 2026-07-18 — ally faints route through the async
      *  defeat pipeline, which ASKS before spending a seed on an ally. */
@@ -6811,6 +6832,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!seed) return false;
         this.store.removeFromInventory(seed.itemKey);
         this.applyRevive(target, seed.full);
+        this.refillBellyOnRevive();
         this.addMessage(REVIVED, { item: seed.name, name: who(target) });
         this.store.syncEntities(this.snapshotEntities());
         return true;
@@ -7867,8 +7889,9 @@ export class TurnEngine implements TurnEngineContext {
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
             const total = xpYield(bst, this.experienceYieldLevel ?? defeated.level, member.stats.level);
-            // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
             const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
+            // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
             // A bright café meal is the player's own (doc 75 §4.3): the
             // larger of it and Exp. Elite, never both.
             const xpMult = member.isPlayer
