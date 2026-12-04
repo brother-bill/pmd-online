@@ -323,7 +323,6 @@ import {
     floorHasSealedStairs,
     hiddenStairsDestination,
     sealedChamberShape,
-    sealedStairsIndex,
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
@@ -371,11 +370,10 @@ import {
     KECLEON_SPRITE_ID,
     SHOP_CARPET_TEXTURE,
     SHOP_CARPET_TINT,
-    dungeonShopPlacement,
-    dungeonShopStock,
     isPurpleStall,
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
+import { layShopWares, sealedStairsSite } from '../lib/floor-dressing';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
     KecleonCheckoutDialogComponent,
@@ -7247,23 +7245,10 @@ export class DungeonScene extends BaseScene {
         const listTiles = this.last(this.dungeonGenerationResult?.generationSteps)?.dungeon_data
             .list_tiles;
         if (!listTiles) return;
-        const candidates: { x: number; y: number }[] = [];
-        for (let x = 0; x < listTiles.length; x++) {
-            for (let y = 0; y < listTiles[x].length; y++) {
-                if (listTiles[x][y].terrain_flags.terrain_type !== 1) continue;
-                // Never on top of something that already owns the tile, and
-                // never in a Monster House (the seal is a reward, not a trap).
-                const state = this.dungeonState.getTileStateAt(x, y);
-                if (state?.hasStairs || state?.hasItem || state?.hasTrap) continue;
-                if (this.dungeonState.isShopTileAt(x, y)) continue;
-                if (this.dungeonState.isMonsterHouseAt(x, y)) continue;
-                candidates.push({ x, y });
-            }
-        }
-        if (candidates.length === 0) return;
-        // Sorted by construction (the scan is x-then-y), so this index is
-        // the same tile on every client.
-        const at = candidates[sealedStairsIndex(seed, candidates.length)];
+        // Never on top of something that already owns the tile, and never in
+        // a Monster House; the same tile on every client (`floor-dressing.ts`).
+        const at = sealedStairsSite(listTiles, this.dungeonState, seed);
+        if (!at) return;
         this.dungeonState.sealStairsAt(at.x, at.y);
         this.dungeonTurnStore.addMessage('dungeon.log.stairs.sealed-somewhere');
     }
@@ -7727,22 +7712,7 @@ export class DungeonScene extends BaseScene {
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
         this.shopIsPurple = isPurpleStall(floorSeed);
 
-        const stock = dungeonShopStock(floorSeed, dungeonLevel);
-        this.dungeonState.clearShopFloorItems();
-        const tiles = dungeonShopPlacement(
-            this.dungeonState.getShopTiles(),
-            floorSeed,
-            stock.length,
-        );
-        stock.slice(0, tiles.length).forEach((entry, i) => {
-            this.dungeonState.setShopItemAt(
-                tiles[i].x,
-                tiles[i].y,
-                entry.itemKey,
-                entry.count,
-                entry.buyPrice,
-            );
-        });
+        layShopWares(this.dungeonState, floorSeed, dungeonLevel);
         this.drawShopCarpet();
         this.dungeonTurnStore.addMessage('dungeon.log.floor.shop-here');
     }
