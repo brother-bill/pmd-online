@@ -26,6 +26,9 @@
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
  * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
  *   the trap pool and `trapIdentityAt`,
+ * - the buried items: `buryItems`, its stream salt, `BURIED_LOOT_TABLE`
+ *   and the buried-item density (`BALANCE.buriedItemDensity`, a dungeon's
+ *   own `buriedItemDensity`),
  * - the bonus Wonder Tile (`layBonusWonderTile`, `wonderTileFloorChance`),
  * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`.
  *
@@ -139,5 +142,17 @@
  *     and the enemy roster are untouched. None of the three pinned floors
  *     rolls one, so their hashes did not move; the one floor in seven or so
  *     that does carries a Wonder Tile a v8 code's floor did not have.
+ *
+ * 10 — buried items exist (2026-12-04), on top of v9. Until now the
+ *     generator flagged 8-12 wall tiles with `f_item` on every floor and the
+ *     state pass skipped walls, so nothing was ever buried. Now `buryItems`
+ *     rolls each flagged wall from `BURIED_LOOT_TABLE` on its own stream
+ *     (`mulberry32(mixSeed(floorSeed, BURIED_ITEM_STREAM_SALT))`), and the
+ *     density is `BALANCE.buriedItemDensity` (3, so one to four), or a
+ *     dungeon's own (the two Buried Relics). PIGO spends the same draws
+ *     whatever the density, so comparing the three pinned floors field by
+ *     field against v9, only the new `buried` field moved: terrain, stairs,
+ *     spawn tiles, floor items, traps and the gameplay stream are identical.
+ *     A rescue code promises the floor's loot, buried loot included.
  */
-export const GENERATOR_VERSION = 9;
+export const GENERATOR_VERSION = 10;

@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 9;
+const PINNED_GENERATOR_VERSION = 10;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -73,9 +73,13 @@ const PINNED: Record<string, number> = {
     // so no hash moved; the version did, for the floors that do. The
     // fingerprint does lay it: floor-dressing.spec.ts finds a seed that rolls
     // one and holds the fingerprint's traps to it.
-    'tiny-woods@3#123456789': 169227387,
-    'surrounded-sea@1#-42': 924629397,
-    'sky-tower@5#1592594996': 2387860825,
+    // v10: buried items exist (`buryItems`, rolled from BURIED_LOOT_TABLE on
+    // their own stream) and the fingerprint carries them; the density went
+    // 10 → `BALANCE.buriedItemDensity` (3). All three moved, and only in the
+    // new `buried` field: each hash with that field left out is v9's.
+    'tiny-woods@3#123456789': 2320356589,
+    'surrounded-sea@1#-42': 4143367762,
+    'sky-tower@5#1592594996': 932359377,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
@@ -129,6 +133,7 @@ describe('floor generation is a pure function of (dungeon, floor, seed)', () => 
         // report on itself.
         const print = fingerprintFloor('sky-tower', 5, 0x5eed1234);
         expect(print.items.length).toBeGreaterThan(0);
+        expect(print.buried.length).toBeGreaterThan(0);
         expect(print.spawnTiles.length).toBeGreaterThan(0);
         expect(print.stairTiles.length).toBeGreaterThan(0);
         expect(print.stream.split(',')).toHaveLength(32);

@@ -1,6 +1,9 @@
-import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
+import { DungeonGenerator, floorGenerationProfile, floorGenerationProps } from './dungeon-generator';
 import { FloorLayout } from '../../../../shared/lib/floor-generator';
 import type { Tile } from '../../../../shared/lib/floor-generator';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { tutorialFloorProperties } from '../tutorial/tutorial-floor';
 
 /**
  * Early-dungeon floor sizing (doc 02): low-DL runs use the small layout
@@ -42,6 +45,26 @@ describe('floorGenerationProps', () => {
         expect(floorGenerationProps(10).item_density).toBe(3);
         expect(floorGenerationProps(20).item_density).toBe(4);
         expect(floorGenerationProps(60).item_density).toBe(5);
+    });
+
+    it("buries the dungeon's own density in its walls, else the balance default", () => {
+        const relic = getDungeonById('buried-relic')!;
+        for (const dl of [3, 10, 20]) {
+            expect(floorGenerationProps(dl).buried_item_density).toBe(BALANCE.buriedItemDensity);
+            expect(floorGenerationProps(dl, getDungeonById('tiny-woods')).buried_item_density).toBe(
+                BALANCE.buriedItemDensity,
+            );
+            expect(floorGenerationProps(dl, relic).buried_item_density).toBe(relic.buriedItemDensity);
+        }
+        // The profile the generator runs on carries it, and free roam buries
+        // the default.
+        expect(floorGenerationProfile(10, undefined, relic).floor.buried_item_density).toBe(
+            relic.buriedItemDensity,
+        );
+        expect(floorGenerationProfile(10).floor.buried_item_density).toBe(BALANCE.buriedItemDensity);
+        expect(floorGenerationProfile().floor.buried_item_density).toBe(BALANCE.buriedItemDensity);
+        // The tutorial buries nothing.
+        expect(tutorialFloorProperties().buried_item_density).toBe(0);
     });
 
     it('generates a genuinely smaller floor for early dungeon levels', () => {

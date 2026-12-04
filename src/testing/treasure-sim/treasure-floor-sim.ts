@@ -16,6 +16,15 @@
  *     run's dungeon so a stall dungeon's stall can be an evolution stall;
  *  6. `floorHasSealedStairs`, then `sealedStairsSite` and `sealStairsAt`.
  *
+ * The scene's `buryItems` (between 3 and 4) is left out on purpose. Buried
+ * items roll on a stream of their own off the floor seed, never the
+ * gameplay stream, and nothing here reads one (no shop, seal or treasure
+ * count sees a buried item), so calling it would change nothing this sim
+ * measures. `buried-items.spec.ts` holds that line: a floor's items and
+ * money piles are identical with and without it. For the same reason step
+ * 2 passes no dungeon to `floorGenerationProps`: the buried-item density is
+ * the only thing the dungeon sets there, and it moves no layout.
+ *
  * A sealed chamber (`DungeonScene.buildDetourFloor` with `'chamber'`):
  * `buildSecretRoom(seed, sealedChamberShape())`, the gameplay stream seeded
  * from `seed ^ 0x53c7e7`, `processGenerationResult` over the room, and
