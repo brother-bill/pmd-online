@@ -619,6 +619,13 @@ export class TurnEngine implements TurnEngineContext {
      */
     mpSpectatorDown?: () => boolean;
     /**
+     * MP escape carry (doc 10 §5): the run just ended as an escape on our own
+     * feet (the Escape Orb, a bazaar walk-out). The scene tells the party, so
+     * a teammate lying down on this floor leaves with us rather than being
+     * stranded there. Called once, after the reason is set, before the stop.
+     */
+    onRunEscaped?: () => void;
+    /**
      * MP floor-done (doc 10 §5): true when the local player can't act this
      * floor for a reason OTHER than fainting — currently, waiting on the
      * stairs for the party. The player-phase idles (auto-wait) so the run
@@ -1513,6 +1520,7 @@ export class TurnEngine implements TurnEngineContext {
                     // the brothers get their word in before the run settles
                     // (doc 30 §1.3) — the run-end penalty reads the ledger.
                     commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
+                    this.onRunEscaped?.();
                     this.stop();
                     break;
                 }
@@ -4625,6 +4633,15 @@ export class TurnEngine implements TurnEngineContext {
      */
     removeEntity(entity: DungeonEntity, opts: { keepBody?: boolean } = {}): void {
         this.entityGrid.remove(entity);
+        // The leader only leaves the BOARD. Its body outlives the faint: in
+        // a party it goes down as a spectator and a teammate's seed stands
+        // it back up (`reviveDownedPlayer`, doc 10 §5). Dropping its PP
+        // slots here (the combat KO's `defeatEntity` reaches this, the
+        // upkeep deaths do not) revived it with no moves at all until the
+        // next floor re-registered them (Discord report 2026-12-04), and
+        // `destroy` unhooked its walk checks for the rest of the floor.
+        // Solo, the faint ends the run, so nothing reads either afterwards.
+        if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (!opts.keepBody) entity.destroy();
@@ -7206,6 +7223,7 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
+        this.onRunEscaped?.();
         this.stop();
         return true;
     }
