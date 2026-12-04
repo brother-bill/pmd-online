@@ -5298,7 +5298,16 @@
             "emptyWorldTalk": "まだ メッセージは ない。ここに いる みんなに ことばが みえる。",
             "emptyWorldPartyTalk": "まだ メッセージは ない。ここに いる みんなと パーティに ことばが みえる。",
             "openWorldTalk": "チャットを ひらく：いった ことは ここに いる みんなに みえる",
-            "startParty": "いっしょに あそぶ…"
+            "startParty": "いっしょに あそぶ…",
+            "channel": {
+                "team": "チーム",
+                "town": "まち",
+                "nowTeam": "チーム：パーティ だけに ことばが とどく。",
+                "nowTown": "まち：ここに いる みんなと パーティに ことばが とどく。",
+                "switchTo": "{{channel}}に きりかえる。",
+                "speech": "{{channel}}チャット、{{line}}"
+            },
+            "emptyTeamChannel": "まだ メッセージは ない。チームでは パーティ だけに ことばが みえる。"
         },
         "party": {
             "full": "パーティ {{code}} は まんいんです（もう {{max}}にん います）。だれかが ぬけたら もういちど ためしてね。",
@@ -18449,6 +18458,14 @@
             "bag": "どうぐばこ {{max}}スロット ちゅう {{used}}スロット しよう",
             "kangaskhan": "ガルーラの 倉庫 {{max}} ちゅう {{used}} しよう",
             "home": "いえの 倉庫 {{max}}スタック ちゅう {{used}}スタック しよう"
+        }
+    },
+    "purse": {
+        "carried": "所持金 {{amount}} P",
+        "banked": "預け {{amount}} P",
+        "aria": {
+            "carried": "所持金:{{amount}}ポケ",
+            "banked": "預け:{{amount}}ポケ"
         }
     },
     "zone": {

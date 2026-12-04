@@ -40,8 +40,8 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
-import { CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
-import type { ChatEntry } from '../../lib/chat/chat-protocol';
+import { CHAT_CHANNEL_KEYS, CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
+import type { ChatChannel, ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
 /**
  * Scenes the pill belongs in: the ones you can be standing in with a party.
@@ -235,6 +235,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 class="badge"
                 [rank]="rankBadge(entry)"
                 [decorative]="true" />
+            <!-- The line's channel in words (doc 84): Team or Town. Its
+                 colour repeats the word and carries nothing alone. -->
+            @let channel = chat.channelOf(entry);
+            @if (channel) {
+            <span class="channel" [attr.data-channel]="channel">{{ t(channelKeys[channel]) }}</span>
+            }
             <span class="name">{{ entry.name }}</span>
             <span class="text">{{ entry.text || entry.glyph }}</span>
             @if (isMutedEntry(entry)) {
@@ -284,6 +290,25 @@ const LOG_STICK_EPSILON_PX = 24;
                  footer has no close button. See cornerExpanded. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
+                @if (chat.channelChoice()) {
+                <!-- Team / Town (doc 84 §3): only with a party AND a world,
+                     the one case with two rooms to say a line to. Its word
+                     opens its name (2.5.3), which says who hears the next
+                     line and what a press does. A press keeps focus where it
+                     was, as the fold arrow's does, so a half-typed line
+                     survives a switch. -->
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="channel-btn"
+                    [attr.data-channel]="chat.channel()"
+                    [attr.tabindex]="chat.panelOpen() ? null : -1"
+                    [attr.aria-label]="channelLabel()"
+                    [attr.title]="channelLabel()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="toggleChannel()">
+                    {{ t(channelKeys[chat.channel()]) }}
+                </button>
+                }
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="log-fold"
@@ -1231,6 +1256,29 @@ const LOG_STICK_EPSILON_PX = 24;
                 text-transform: uppercase;
             }
 
+            /* Team / Town (doc 84): beside the fold arrow, its hit area the
+               24 CSS px floor (2.5.8). */
+            .channel-btn {
+                margin-left: auto;
+                min-height: max(24px, 1.1em);
+                padding: 0 0.5em;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                white-space: nowrap;
+            }
+
+            /* A line's channel tag: the word, in the colour of its channel,
+               the two accents this log already draws text in (an ally's
+               name and a peer's, .who below). */
+            .channel {
+                flex: none;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                color: var(--pmd-info);
+            }
+
+            .channel[data-channel='team'] {
+                color: var(--pmd-ok);
+            }
+
             /* The fold arrow: small in the corner, its hit area the 24 CSS
                px floor (2.5.8) at the least. */
             .log-fold {
@@ -1652,6 +1700,22 @@ const LOG_STICK_EPSILON_PX = 24;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
 
+            /* Team / Town (doc 84) rides the top edge too, just left of the
+               fold arrow, in the arrow's own type size so the two read as
+               one control strip. The head ignores the pointer, so this takes
+               it back as the arrow does. */
+            .chat-panel.dock-start .channel-btn {
+                position: absolute;
+                top: calc(max(24px, 1.1em) / -2);
+                right: calc(#{design-em(14px)} + max(24px, 1.1em) + #{design-em(6px)});
+                margin-left: 0;
+                display: inline-flex;
+                align-items: center;
+                line-height: 1;
+                pointer-events: auto;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
+            }
+
             .chat-panel.dock-start .chat-log {
                 flex: 1 1 auto;
                 min-height: 0;
@@ -1893,11 +1957,32 @@ export class ChatWidgetComponent {
                   solo: 'story.chat.emptySolo',
                   world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
                   party: 'story.chat.empty',
-                  worldParty: this.worldTalk
-                      ? 'story.chat.emptyWorldPartyTalk'
-                      : 'story.chat.emptyWorldParty',
+                  worldParty: this.teamChannel()
+                      ? 'story.chat.emptyTeamChannel'
+                      : this.worldTalk
+                        ? 'story.chat.emptyWorldPartyTalk'
+                        : 'story.chat.emptyWorldParty',
               }[this.reach()],
     );
+
+    /** The Team / Town labels (doc 84), keyed by channel. */
+    protected readonly channelKeys = CHAT_CHANNEL_KEYS;
+
+    /** Talking on the Team channel: two rooms held, the party picked. */
+    protected readonly teamChannel = computed(
+        () => this.chat.channelChoice() && this.chat.channel() === 'team',
+    );
+
+    /**
+     * The toggle's name: the channel's word first (2.5.3), who hears the next
+     * line, and what a press switches to.
+     */
+    protected readonly channelLabel = computed(() => {
+        const now = this.chat.channel();
+        const next: ChatChannel = now === 'team' ? 'town' : 'team';
+        const reach = this.t(now === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown');
+        return `${reach} ${this.t('story.chat.channel.switchTo', { channel: this.t(CHAT_CHANNEL_KEYS[next]) })}`;
+    });
 
     /**
      * The sender's rank badge. NAMED here (not decorative): a chat row shows
@@ -1983,6 +2068,8 @@ export class ChatWidgetComponent {
      * the `aria-describedby` notice under it carries the rest.
      */
     protected readonly talkPlaceholder = computed(() => {
+        // On the Team channel (doc 84) only the party reads it.
+        if (this.teamChannel()) return this.t('story.chat.teamtalk.placeholder');
         // In a world with world talk on, everyone standing here reads it.
         if (this.worldTalk && this.session.inWorld()) return this.t('story.chat.teamtalk.placeholderWorld');
         return this.inParty()
@@ -2153,7 +2240,7 @@ export class ChatWidgetComponent {
             const latest = entries[entries.length - 1];
             untracked(() => {
                 if (!latest || latest.peerId === CHAT_SELF) return;
-                this.announcement.set(chatLineSpeech(latest));
+                this.announcement.set(this.withChannel(latest, chatLineSpeech(latest)));
             });
         });
 
@@ -2522,13 +2609,30 @@ export class ChatWidgetComponent {
             : this.t('story.chat.reportLabel', { name: entry.name, text: entry.text });
     }
 
+    /**
+     * A line as a screen reader hears it, its channel first (doc 84: every
+     * line says its channel). A line nobody else heard has none.
+     */
+    private withChannel(entry: ChatEntry, line: string): string {
+        const channel = this.chat.channelOf(entry);
+        if (!channel) return line;
+        return this.t('story.chat.channel.speech', { channel: this.t(CHAT_CHANNEL_KEYS[channel]), line });
+    }
+
+    /** Team ↔ Town (doc 84 §3), said aloud: the toggle's name changes under focus. */
+    protected toggleChannel(): void {
+        const next: ChatChannel = this.chat.channel() === 'team' ? 'town' : 'team';
+        this.chat.setChannel(next);
+        this.announcement.set(this.t(next === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown'));
+    }
+
     protected muteLabel(entry: ChatEntry): string {
         // The tier, first, in the order the row draws it. The badge beside
         // the name is an image inside a labelled button, so this string is
         // the ONLY place a screen reader can learn the sender's rank.
         const rank = this.rankBadge(entry)?.label;
         const said = entry.text || entry.glyph;
-        const line = rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`;
+        const line = this.withChannel(entry, rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`);
         // A resting row is disabled (read-only history), so the name must
         // not offer an action the row cannot perform — 4.1.2, and the same
         // reason a self line never offers it either.
