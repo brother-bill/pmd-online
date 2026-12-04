@@ -68,8 +68,13 @@ describe('partner fight sim', () => {
     });
 
     it('measures what each scenario is about', async () => {
+        // A partner no longer casts at a target its move cannot touch
+        // (ally-move-scoring.ts): against the Ghost it swings the typeless
+        // regular attack, which the sim plays as the engine does (no PP).
         const immune = (await runPartnerSeeds(scenario('immune-target'), 3)).summary;
-        expect(immune.duds.immune).toBeGreaterThan(0);
+        expect(immune.duds.immune).toBe(0);
+        expect(immune.actions.regular).toBeGreaterThan(0);
+        expect(immune.partnerDamageDealt).toBeGreaterThan(0);
         // About one run in ten casts it (the partner declines Thunder Wave
         // on the Ground foe, #5608), so three seeds would be a coin toss.
         const status = (await runPartnerSeeds(scenario('status-kit'), 20)).summary;

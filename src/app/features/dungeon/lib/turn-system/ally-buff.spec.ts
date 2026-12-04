@@ -158,7 +158,9 @@ describe('partner buff rung — when it does not', () => {
         const w = world({ moves: ['Swords Dance', 'Scratch'], foes: [{ x: 3, y: 2 }] });
         const actions = decisions(w.engine, w.partner);
         expect(cast(actions, 'Swords Dance')).toBe(0);
-        expect(actions.every(a => a.type === 'attack' && a.moveName === 'Scratch')).toBe(true);
+        // The swing: Scratch, or the regular attack it ties with (a
+        // partner's tie goes to the one that spends no PP, ally-move-scoring).
+        expect(actions.every(a => a.type === 'attack' && (a.moveName === 'Scratch' || a.moveName === undefined))).toBe(true);
     });
 
     it('never with a foe adjacent while another approaches', () => {

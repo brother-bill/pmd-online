@@ -151,7 +151,10 @@ describe('a partner casts no status move when the turn is better spent', () => {
         const kit: BodySpec = { species: 'Bulbasaur', level: 30, moves: ['Leech Seed', 'Vine Whip'] };
         const picks = partnerPicks(kit, { species: 'Rattata', level: 3 });
         expect(picks.get('Leech Seed') ?? 0).toBe(0);
-        expect(picks.get('Vine Whip')).toBe(DECIDES);
+        // Both strikes knock it out, so the scorer's PP tie-break
+        // (ally-move-scoring.ts) may take the regular attack over Vine Whip:
+        // either way every turn is the KO.
+        expect((picks.get('Vine Whip') ?? 0) + (picks.get('(regular)') ?? 0)).toBe(DECIDES);
     });
 
     it('…and without the KO the same partner seeds', () => {

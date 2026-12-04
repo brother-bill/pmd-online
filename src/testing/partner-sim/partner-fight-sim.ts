@@ -378,7 +378,8 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
 
 /**
  * A partner turn: a cast by what the move is (`moveKind`), `regular` for
- * Struggle with every move out of PP, `move` a step, `wait` a turn spent
+ * the typeless regular attack or Struggle with every move out of PP, `move`
+ * a step, `wait` a turn spent
  * standing (or a step or cast refused), `none` a turn a status took.
  */
 export type PartnerActionKind = 'damage' | 'status' | 'buff' | 'heal' | 'other-move' | 'regular' | 'move' | 'wait' | 'none';
@@ -822,15 +823,18 @@ export class PartnerFightSim {
             return;
         }
         if (action.direction) entity.direction = action.direction;
-        // As the engine does for an AI body: no move named is its first slot.
-        const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
-        // Counted by the move that resolves; 'regular' is Struggle alone.
+        // No move named: for the team it is the typeless regular attack (no
+        // PP, the engine's `performEntityAttack`); for a foe it is its first
+        // slot, as the engine does for an enemy.
+        const regular = !action.moveName && (entity.isPlayer || entity.isAlly);
+        const moveName = regular ? undefined : (action.moveName ?? entity.moves[0] ?? 'Tackle');
+        // Counted by the move that resolves; 'regular' is the regular attack or Struggle.
         const kind = isPartner ? moveKind(moveName) : 'none';
         if (kind === 'buff' && this.living('wild').some(f => chebyshev(f.position, entity.position) <= 1)) {
             this.m.buffsBesideFoe++;
         }
         const before = new Map(this.living().map(e => [e.id, e.stats.hp]));
-        if (!action.chargedRelease) {
+        if (!action.chargedRelease && moveName) {
             if (!this.pp.hasAnyUsableMove(entity.id)) {
                 this.struggle(entity, before);
                 if (isPartner) this.m.actions.regular++;
@@ -850,7 +854,7 @@ export class PartnerFightSim {
             this.m.actions[kind]++;
             if (why) this.m.duds[why]++;
         }
-        this.options.trace?.(`t${this.turn} ${name} ${moveName} ${action.direction ?? ''}${why ? ` (wasted: ${why})` : ''}: ` +
+        this.options.trace?.(`t${this.turn} ${name} ${moveName ?? 'regular attack'} ${action.direction ?? ''}${why ? ` (wasted: ${why})` : ''}: ` +
             this.bodies.filter(b => before.has(b.entity.id) && before.get(b.entity.id) !== b.entity.stats.hp)
                 .map(b => `${b.entity.speciesName} ${before.get(b.entity.id)}→${b.entity.stats.hp}`).join(', '));
         this.settle(entity, before);
