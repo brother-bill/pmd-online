@@ -30,7 +30,7 @@ import { bossAlwaysShiny } from '../boss/boss-variant';
 import { EnemySpawner } from '../turn-system/enemy-spawner';
 import { EntityGrid } from '../turn-system/entity-grid';
 import type { DungeonEntity, EntityStats } from '../turn-system/entity-types';
-import { iqFastFriendBonus, iqXpMultiplier } from '../turn-system/iq-skills';
+import { FAST_FRIEND_RECRUIT_BONUS, iqFastFriendBonus, iqXpMultiplier } from '../turn-system/iq-skills';
 import { tierWildlife } from '../wildlife/wildlife-tiers';
 import { applyLevelUps } from './level-up';
 import { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
@@ -189,7 +189,8 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
     it('Fast Friend is +5% in all three places that state it: the engine, the spawn finder and the wiki', () => {
         expect(FAST_FRIEND).toBe(0.05);
         expect(iqFastFriendBonus(leaderWith())).toBe(0);
-        // spawn-index.ts's FAST_FRIEND_BONUS, read back through the best rate it computes
+        // spawn-index.ts imports FAST_FRIEND_RECRUIT_BONUS; read back through the best rate it computes
+        expect(FAST_FRIEND_RECRUIT_BONUS).toBe(FAST_FRIEND);
         const bulbasaur = recruitInfo('Bulbasaur');
         expect(bulbasaur.best).toBe(wildRecruitChance('bulbasaur', 318, MAX_LEVEL, T, { hasPrevo: false }, BEST_MODS));
         // wiki.content.ts writes it as a literal
