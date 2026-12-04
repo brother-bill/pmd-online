@@ -1590,7 +1590,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'Storage limits', bullets: [
                 `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} dungeon items, by team rank, one per copy. Stacking throwing items (${STACKED_THROWABLES.join(', ')}) count one per stack of up to ${BALANCE.itemStackCap}.`,
-                `Furniture, materials and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
+                `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
+                `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
             ] },
             { title: 'Food, berries and drinks', paragraphs: [

@@ -6411,6 +6411,7 @@
                 "base": "Base y jardín",
                 "home_all": "Todo del hogar",
                 "crafting": "Materiales y herramientas de artesanía",
+                "materials": "Estante de materiales",
                 "furniture": "Muebles del hogar y jardín"
             },
             "withdraw": "Retirar",
@@ -18491,11 +18492,13 @@
         "bag": "Bolsa {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
         "home": "Almacén de casa {{used}}/{{max}}",
+        "materials": "Estante de materiales {{used}}/{{max}}",
         "locked": "🔒 {{n}} esperando por encima del límite",
         "aria": {
             "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
             "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
-            "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas"
+            "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas",
+            "materials": "{{used}} de {{max}} pilas del estante de materiales ocupadas"
         }
     },
     "purse": {
