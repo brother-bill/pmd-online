@@ -3,7 +3,7 @@ import type { FlowerStage } from './flower-genetics';
 import type { ThemeTag } from './dungeon-registry';
 import type { EvolutionBand } from './evolution-band.config';
 import type { ReceiveBudgetTable } from '../lib/net/receive-budget';
-import type { FloorPropertiesOverride } from '../types/dungeon-generation';
+import type { FloorPropertiesOverride } from '../types/floor-properties-override';
 
 // ─── one walking pace, two movement systems ───
 //

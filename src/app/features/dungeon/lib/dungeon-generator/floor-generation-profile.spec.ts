@@ -6,7 +6,7 @@ import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeo
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { STORY_RUNS } from '../../../story/config/story-runs.config';
-import type { FloorPropertiesOverride } from '../../../../shared/types/dungeon-generation';
+import type { FloorPropertiesOverride } from '../../../../shared/types/floor-properties-override';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 
 /**

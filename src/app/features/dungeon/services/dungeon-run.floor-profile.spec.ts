@@ -4,7 +4,7 @@ import { floorGenerationProfile } from '../lib/dungeon-generator/floor-generatio
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { FloorPropertiesOverride } from '../../../shared/types/dungeon-generation';
+import type { FloorPropertiesOverride } from '../../../shared/types/floor-properties-override';
 
 /**
  * Which floor settings a run's floors are built from: the dungeon scene

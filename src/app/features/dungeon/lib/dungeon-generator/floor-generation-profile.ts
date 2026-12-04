@@ -1,6 +1,6 @@
 import { FloorLayout, HiddenStairsType } from '../../../../shared/lib/floor-generator/enums';
 import type { FloorProperties } from '../../../../shared/lib/floor-generator/key_types';
-import type { FloorPropertiesOverride } from '../../../../shared/types/dungeon-generation';
+import type { FloorPropertiesOverride } from '../../../../shared/types/floor-properties-override';
 import {
     BALANCE,
     getFloorItemDensity,
