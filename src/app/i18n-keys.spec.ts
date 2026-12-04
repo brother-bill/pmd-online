@@ -30,6 +30,7 @@ import { COACH_STEPS } from './features/restaurant/scenes/tutorial/tutorial-coac
 import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './features/dungeon/services/dungeon-run.service';
 import type { ExitDirection } from './core/scenes/district-kit/district-exit-signs';
+import type { MapCursorThing } from './features/dungeon/ui/hud/minimap-cursor';
 import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
 import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
@@ -354,6 +355,10 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'dungeon.name.*': one(DUNGEON_REGISTRY.map(dungeon => dungeon.id)),
     // The leader panel's weather chip (leader-panel/leader-panel-text.ts).
     'dungeon.hud.weather.*': one(STATUS_WEATHERS),
+    // What the minimap's walk-to cursor is over, said aloud (dungeon-minimap.component.ts).
+    'dungeon.hud.map.thing.*': one(members<MapCursorThing>()([
+        'leader', 'foe', 'ally', 'downed', 'stairs', 'hiddenStairs', 'item', 'trap', 'wall', 'floor', 'unexplored',
+    ])),
     // A way out's compass word for screen readers (district-exit-signs.ts `exitDirectionKey`).
     'story.district.exit.direction.*': one(members<ExitDirection>()(['left', 'right', 'up', 'down'])),
     // The loading curtain's status line (scene-loading-curtain.component.ts).
