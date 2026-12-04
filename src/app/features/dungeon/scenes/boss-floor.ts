@@ -721,7 +721,12 @@ export class BossFloor {
             prefersReducedMotion,
         );
         if (this.host.bossBackdrop !== backdrop) return; // the floor ended during the art load
-        this.host.dungeonState.setMoneyLevel(this.host.run.isActive() ? this.host.run.dl() : 1);
+        // The arena is the floor after the last regular one (advanceFloor is
+        // below), so a pile here is worth that depth; the Pit counts none.
+        this.host.dungeonState.setMoneyLevel(
+            this.host.run.isActive() ? this.host.run.dl() : 1,
+            this.host.run.isPit() ? 1 : this.host.dungeonTurnStore.floorNumber() + 1,
+        );
         this.host.dungeonState.processGenerationResult(this.host.bossArena.tiles);
         this.host.itemManager?.clear();
         this.host.objectManager?.clear();

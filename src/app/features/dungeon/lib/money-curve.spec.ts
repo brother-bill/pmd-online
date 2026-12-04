@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BOARD_REWARD_TUNING, generateDailyBoard } from '@singularity/pmd-contracts';
 import { BALANCE, getFloorItemDensity } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../shared/config/dungeon-registry';
 import { clearMoney } from '../scenes/expedition-settlement';
@@ -77,6 +78,36 @@ describe('money curve (moneyPileCenter, clearMoney)', () => {
         };
         for (let from = 11; from + 9 <= DUNGEON_REGISTRY.length; from += 10) {
             expect(mean(from, from + 9), `dungeons ${from}–${from + 9}`).toBeGreaterThan(mean(from - 10, from - 1));
+        }
+    });
+});
+
+/**
+ * Job rewards already follow the dungeon: a notice's star rating comes from
+ * its dungeon's place in the chain (`board-gen.ts` `difficultyFor`), and its
+ * base pay climbs 15× from 1★ to 5★. The board is shared with api-time,
+ * which re-runs it to check a claim, and is a fixed set of notices a day, so
+ * it cannot be farmed in Tiny Woods. This pins that it keeps scaling.
+ */
+describe('job rewards follow the dungeon (board-rewards.ts)', () => {
+    it('a deeper dungeon’s notice pays more, the first ten pay the least', () => {
+        const base = BOARD_REWARD_TUNING.base;
+        const stars = [1, 2, 3, 4, 5] as const;
+        for (let i = 1; i < stars.length; i++) {
+            expect(base[stars[i]].money).toBeGreaterThan(base[stars[i - 1]].money);
+        }
+        expect(base[5].money / base[1].money).toBeGreaterThanOrEqual(10);
+
+        const days = Array.from({ length: 60 }, (_, d) => new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10));
+        const byStar = new Map<number, number[]>();
+        for (const day of days) {
+            for (const m of generateDailyBoard(day)) {
+                byStar.set(m.difficulty, [...(byStar.get(m.difficulty) ?? []), m.reward.money]);
+            }
+        }
+        const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+        for (let i = 1; i < stars.length; i++) {
+            expect(mean(byStar.get(stars[i]) ?? [])).toBeGreaterThan(mean(byStar.get(stars[i - 1]) ?? []));
         }
     });
 });
