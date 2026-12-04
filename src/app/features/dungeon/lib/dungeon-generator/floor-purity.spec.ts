@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 7;
+const PINNED_GENERATOR_VERSION = 8;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -64,9 +64,14 @@ const PINNED: Record<string, number> = {
     // v7 (player report 2026-12-03): a Warp, Gust or Random Trap on the only
     // way to the stairs is moved off it. None of the three pinned floors has
     // one, so no hash moved; the version did, for the floors that do.
-    'tiny-woods@3#123456789': 3312070379,
-    'surrounded-sea@1#-42': 2979869243,
-    'sky-tower@5#1592594996': 2387860825,
+    // v8: buried items exist (`buryItems`, rolled from BURIED_LOOT_TABLE on
+    // their own stream) and the fingerprint carries them; the density went
+    // 10 → `BALANCE.buriedItemDensity` (3). All three moved, and only in the
+    // new `buried` field: terrain, stairs, spawns, floor items, traps and
+    // the rng stream are identical to v7's, field by field.
+    'tiny-woods@3#123456789': 3054361177,
+    'surrounded-sea@1#-42': 1828923510,
+    'sky-tower@5#1592594996': 932359377,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
@@ -120,6 +125,7 @@ describe('floor generation is a pure function of (dungeon, floor, seed)', () => 
         // report on itself.
         const print = fingerprintFloor('sky-tower', 5, 0x5eed1234);
         expect(print.items.length).toBeGreaterThan(0);
+        expect(print.buried.length).toBeGreaterThan(0);
         expect(print.spawnTiles.length).toBeGreaterThan(0);
         expect(print.stairTiles.length).toBeGreaterThan(0);
         expect(print.stream.split(',')).toHaveLength(32);
