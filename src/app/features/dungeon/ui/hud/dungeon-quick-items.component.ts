@@ -16,11 +16,12 @@ import { QUICK_SLOT_COUNT, quickItemSlots, type QuickSlot } from './quick-items'
  *
  * The slots fill themselves from the bag (`quickItemSlots`: berries, seeds,
  * orbs, then the rest, the bag's order inside each). Activating one (click,
- * tap, or Shift+1-8 through the overlay) asks the ground menu to use that
- * stack through its own Use path (`DungeonGroundMenuComponent.quickUse`),
- * so it is used on the leader, or asks "on whom?" where the bag would; a
- * throw-only stack opens the Throw page. Bag opens the menu on the bag,
- * Menu on its main page: the touch player's way to both.
+ * tap, Enter / Space / A on it, or Shift+1-8 through the overlay) asks the
+ * ground menu to open that stack's action list, the one the bag opens
+ * (`DungeonGroundMenuComponent.activateQuickSlot`), with Use (Throw for
+ * ammunition) under the cursor; Settings, Controls, "Quick slots use
+ * instantly" makes it the old one-press use. Bag opens the menu on the
+ * bag, Menu on its main page: the touch player's way to both.
  *
  * This component only reports which; the overlay owns the menu. Each slot
  * is a `libGameBtn` in a `libRovingToolbar` named "Quick items", named
@@ -50,7 +51,7 @@ import { QUICK_SLOT_COUNT, quickItemSlots, type QuickSlot } from './quick-items'
                 [attr.aria-label]="slotLabel(slot, $index)"
                 [title]="slotLabel(slot, $index)"
                 (mousedown)="$event.preventDefault()"
-                (click)="use.emit(slot.bagIndex)">
+                (click)="use.emit({ slot: $index, bagIndex: slot.bagIndex })">
                 <app-item-icon class="icon" [itemId]="slot.itemKey" />
                 <span class="count" aria-hidden="true">{{ slot.count }}</span>
             </button>
@@ -235,8 +236,11 @@ export class DungeonQuickItemsComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
 
-    /** Use the bag stack at this index (the ground menu's `quickUse`). */
-    readonly use = output<number>();
+    /**
+     * Quick slot `slot` (0-based) was activated, on the bag stack at
+     * `bagIndex` (the ground menu's `activateQuickSlot`).
+     */
+    readonly use = output<{ slot: number; bagIndex: number }>();
     readonly openBag = output<void>();
     readonly openMenu = output<void>();
 

@@ -467,6 +467,30 @@ import type { Provider } from '@angular/core';
                     {{ t('story.settings.controls.onScreen.hint') }}
                 </p>
             }
+            <!-- A dungeon HUD quick slot opens the stack's action list by
+                 default; on, it uses the stack in one press (owner report
+                 2026-12-04). Any device: Shift+1-8, a click and a tap all
+                 reach the slots. -->
+            <label libGameChoice class="toggle-row">
+                <input
+                    id="quick-slots-instant-toggle"
+                    type="checkbox"
+                    libGameCheckbox
+                    aria-describedby="quick-slots-instant-hint"
+                    [checked]="uiSettings.quickSlotsInstant()"
+                    (change)="onQuickSlotsInstantToggle($event)" />
+                <span class="toggle-label">{{ t('story.settings.controls.quickSlotsInstant.label') }}</span>
+                <span class="pct" aria-hidden="true">
+                    {{
+                        uiSettings.quickSlotsInstant()
+                            ? t('story.settings.interface.motionOn')
+                            : t('story.settings.interface.motionOff')
+                    }}
+                </span>
+            </label>
+            <p id="quick-slots-instant-hint" class="chat-hint">
+                {{ t('story.settings.controls.quickSlotsInstant.hint') }}
+            </p>
             <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
                 @for (row of controlReference; track row.label) {
                     <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
@@ -1069,6 +1093,11 @@ export class AudioSettingsDialogComponent {
 
     protected onAlwaysDaytimeToggle(event: Event): void {
         this.uiSettings.setAlwaysDaytime((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    protected onQuickSlotsInstantToggle(event: Event): void {
+        this.uiSettings.setQuickSlotsInstant((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

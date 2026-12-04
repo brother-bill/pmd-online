@@ -5826,7 +5826,11 @@
                     "always": "Siempre"
                 },
                 "referenceAria": "Referencia de controles",
-                "title": "Controles"
+                "title": "Controles",
+                "quickSlotsInstant": {
+                    "label": "Usar al instante desde los accesos rápidos",
+                    "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."
+                }
             },
             "version": {
                 "label": "Versión",

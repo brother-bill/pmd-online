@@ -180,6 +180,7 @@ describe('checkbox keyboard operability', () => {
         const optIn = signal(false);
         const reduceMotion = signal(false);
         const alwaysDaytime = signal(false);
+        const quickSlotsInstant = signal(false);
         let setOptIn: ReturnType<typeof vi.fn>;
         let setReduceMotion: ReturnType<typeof vi.fn<(on: boolean) => void>>;
         let setAlwaysDaytime: ReturnType<typeof vi.fn<(on: boolean) => void>>;
@@ -188,6 +189,7 @@ describe('checkbox keyboard operability', () => {
             optIn.set(false);
             reduceMotion.set(false);
             alwaysDaytime.set(false);
+            quickSlotsInstant.set(false);
             setOptIn = vi.fn((on: boolean) => {
                 optIn.set(on);
                 return Promise.resolve();
@@ -224,6 +226,8 @@ describe('checkbox keyboard operability', () => {
                             setLanguage: () => undefined,
                             readLogAloud: signal('important').asReadonly(),
                             setReadLogAloud: () => undefined,
+                            quickSlotsInstant: quickSlotsInstant.asReadonly(),
+                            setQuickSlotsInstant: (on: boolean) => quickSlotsInstant.set(on),
                         },
                     },
                     {
@@ -267,16 +271,30 @@ describe('checkbox keyboard operability', () => {
             expect(alwaysDaytime()).toBe(true);
         });
 
+        it('toggles Quick slots use instantly on SPACE', async () => {
+            openIn(AudioSettingsDialogComponent);
+            await settle();
+            const [box] = boxes('#quick-slots-instant-toggle');
+            expect(pressSpace(box)).toBe(true);
+            expect(quickSlotsInstant()).toBe(true);
+        });
+
         it('exposes checkbox role, checked state and a name', async () => {
             openIn(AudioSettingsDialogComponent);
             await settle();
             const found = boxes();
-            expect(found.map(box => box.id)).toEqual(['reduce-motion-toggle', 'always-daytime-toggle', 'team-talk-toggle']);
+            expect(found.map(box => box.id)).toEqual([
+                'reduce-motion-toggle',
+                'always-daytime-toggle',
+                'team-talk-toggle',
+                'quick-slots-instant-toggle',
+            ]);
             expect(found.every(box => !box.checked)).toBe(true);
             for (const box of found) expectCheckboxSemantics(box);
             optIn.set(true);
             reduceMotion.set(true);
             alwaysDaytime.set(true);
+            quickSlotsInstant.set(true);
             tick();
             expect(found.every(box => box.checked)).toBe(true);
         });

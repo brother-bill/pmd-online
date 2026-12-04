@@ -63,6 +63,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
@@ -235,7 +236,7 @@ function groundRow(
     template: `
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
-        <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
+        <div class="ground-menu-backdrop" aria-hidden="true" (click)="dismissMenu()"></div>
         <div class="ground-menu lib-game-focus-strong">
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
@@ -501,6 +502,7 @@ export class DungeonGroundMenuComponent {
     private readonly actionService = inject(DungeonActionService);
     private readonly crashReports = inject(CrashReportService);
     private readonly uiSfx = inject(UiSfxService);
+    private readonly uiSettings = inject(UiSettingsService);
     private readonly dialogService = inject(DialogService);
     /**
      * Enter/Space on a page whose cursor this menu keeps (not the list
@@ -1139,7 +1141,7 @@ export class DungeonGroundMenuComponent {
                     // A is the one pad confirm, B the one pad back: no
                     // direction is ever either (owner playtest 2026-10-07).
                     case PAD_ACTIONS.CONFIRM:
-                        this.confirmSelection();
+                        if (!this.padConfirmHeld) this.confirmSelection();
                         break;
                     case PAD_ACTIONS.BACK:
                         this.goBack();
@@ -1265,7 +1267,7 @@ export class DungeonGroundMenuComponent {
                 this.playSound('menuSelect');
             }
         } else {
-            this.closeMenu();
+            this.dismissMenu();
         }
     }
 
@@ -1283,18 +1285,33 @@ export class DungeonGroundMenuComponent {
             return;
         }
         this.toggleMenu();
+        if (this.menuState() !== 'closed') this.holdPadConfirmThisPress();
         if (page === 'items' && this.menuState() === 'main') this.openItems();
     }
 
     /**
-     * A quick slot (doc 69 §3 [I], ticket H4): the bag stack at `bagIndex`,
-     * through the menu's OWN Use path, so a quick slot can never use an
-     * item differently from the bag: an item that asks "on whom?" or "which
-     * move?" opens that question here, everything else is used on the
-     * leader at once. Throw-only ammunition opens the Throw page on it
-     * instead. Like the menu, only on the player's turn.
+     * A quick slot (doc 69 §3 [I], ticket H4): the bag stack at `bagIndex`.
+     *
+     * It opens that stack's action list, the SAME page the bag opens when
+     * the player picks the stack (`openItemActions`), so a quick slot can
+     * never offer something the bag does not (owner report 2026-12-04:
+     * pressing a slot used the item at once). The cursor rests on the
+     * default action, Use (Throw for throw-only ammunition), so the quick
+     * path is two presses: Shift+1 then Enter, or A then A. Backing out
+     * (Escape, Backspace, B, the backdrop) closes the menu to the floor
+     * rather than to the bag under it, and runs `returnFocus`, which the
+     * overlay passes when the slot held focus (WCAG 2.4.3).
+     *
+     * With Settings, Controls, "Quick slots use instantly" on
+     * (`UiSettingsService.quickSlotsInstant`), it is the old one-press use
+     * through the menu's OWN Use path: an item that asks "on whom?" or
+     * "which move?" opens that question, everything else is used on the
+     * leader at once, and throw-only ammunition opens the Throw page on it.
+     *
+     * A stuck stack is refused with the bag's reason either way, and like
+     * the menu it only opens on the player's turn.
      */
-    quickUse(bagIndex: number): void {
+    activateQuickSlot(bagIndex: number, { returnFocus }: { returnFocus?: () => void } = {}): void {
         if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
         const item = this.inventoryItems()[bagIndex];
         if (!item) return;
@@ -1309,6 +1326,13 @@ export class DungeonGroundMenuComponent {
             this.returnStack.length = 0;
             this.menuState.set('main');
         }
+        this.quickReturn = null;
+        if (!this.uiSettings.quickSlotsInstant()) {
+            this.holdPadConfirmThisPress();
+            this.openItemActions(item.itemKey, 'slot');
+            this.quickReturn = returnFocus ?? null;
+            return;
+        }
         const def = getItemDef(item.itemKey);
         if (def && isThrowOnlyItem(def)) {
             this.openThrow();
@@ -1318,6 +1342,27 @@ export class DungeonGroundMenuComponent {
         this.openItems();
         this.selectItem(bagIndex);
         this.useSelectedItem();
+    }
+
+    /**
+     * Where focus goes when the player backs out of a page a quick slot
+     * opened (`activateQuickSlot`); null once anything else closes the menu.
+     */
+    private quickReturn: (() => void) | null = null;
+
+    /**
+     * True for the rest of the pad press that opened the menu from the HUD.
+     * In HUD focus mode the overlay's A presses the focused slot (or Bag)
+     * first, and the same press then reaches this menu's own A, which used
+     * to pick the cursor row at once: Use on a quick slot's list, the first
+     * stack on the bag. Every action of one press fires in one go
+     * (`LibGamepadService` polls synchronously), so a microtask ends it.
+     */
+    private padConfirmHeld = false;
+
+    private holdPadConfirmThisPress(): void {
+        this.padConfirmHeld = true;
+        queueMicrotask(() => (this.padConfirmHeld = false));
     }
 
     /** Enter a submenu, remembering where the cursor was for the way back. */
@@ -2093,8 +2138,28 @@ export class DungeonGroundMenuComponent {
             this.store.addMessage(this.stickyRefusal(item.itemKey));
             return;
         }
-        this.pendingItemKey.set(item.itemKey);
-        this.pushMenu('item-action');
+        this.openItemActions(item.itemKey, 'bag');
+    }
+
+    /**
+     * The ONE item action list, the bag's and a quick slot's (`itemActions`).
+     * From the bag it is a submenu (Back returns to the stack, the cursor on
+     * the first row, as it always was). From a quick slot it is the first
+     * page (Back closes to the floor), and the cursor starts on the default
+     * action, Use, or Throw for throw-only ammunition, which has no Use, so
+     * the quick path is two presses.
+     */
+    private openItemActions(itemKey: string, from: 'bag' | 'slot'): void {
+        this.pendingItemKey.set(itemKey);
+        if (from === 'bag') {
+            this.pushMenu('item-action');
+            return;
+        }
+        this.menuState.set('item-action');
+        this.playSound('menuConfirm');
+        const def = getItemDef(itemKey);
+        const preferred = def && isThrowOnlyItem(def) ? 'Throw' : 'Use';
+        this.selectedIndex.set(Math.max(0, this.itemActions().indexOf(preferred)));
     }
 
     protected selectItemAction(action: 'Use' | 'Give' | 'Throw' | 'Sell'): void {
@@ -2338,8 +2403,20 @@ export class DungeonGroundMenuComponent {
 
     protected closeMenu(): void {
         this.returnStack.length = 0;
+        this.quickReturn = null;
         this.menuState.set('closed');
         this.playSound('menuCancel');
+    }
+
+    /**
+     * The player backed out of the menu (Back from its first page, START or
+     * Escape again, the backdrop) rather than acting: closed, and focus goes
+     * back to the quick slot that opened it, when one did.
+     */
+    protected dismissMenu(): void {
+        const back = this.quickReturn;
+        this.closeMenu();
+        back?.();
     }
 
     protected getItemName(itemKey: string): string {
@@ -2429,7 +2506,7 @@ export class DungeonGroundMenuComponent {
     protected goBack(): void {
         const previous = this.returnStack.pop();
         if (!previous || this.menuState() === 'main') {
-            this.closeMenu();
+            this.dismissMenu();
             return;
         }
         this.menuState.set(previous.state);

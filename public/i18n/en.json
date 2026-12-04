@@ -7640,6 +7640,10 @@
                     "hint": "Auto hides the touch buttons while you play with a controller or a keyboard, and brings them back as soon as you touch the screen. Always keeps them up.",
                     "auto": "Auto",
                     "always": "Always"
+                },
+                "quickSlotsInstant": {
+                    "label": "Quick slots use instantly",
+                    "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."
                 }
             },
             "version": {
