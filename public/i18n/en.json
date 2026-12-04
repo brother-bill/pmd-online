@@ -17089,6 +17089,39 @@
             "skyreach-bell": {
                 "name": "Skyreach Steps, at Night"
             }
+        },
+        "town_use": {
+            "use": "Use…",
+            "use-aria": "Use the {{item}} on a Pokémon",
+            "menu_hint": "Tap, Enter or Ⓐ to use it on a Pokémon.",
+            "in-party": "(party)",
+            "no-roster": "No Pokémon on your team yet.",
+            "left": {
+                "bag": "Usable in your bag: {{count}}",
+                "storage": "In storage: {{count}}"
+            },
+            "hint": {
+                "gummi": "Who eats it? A Gummi raises IQ here too. Only on an adventure does it fill the belly.",
+                "tm": "Who learns {{move}}? A Pokémon that knows four moves forgets one of them."
+            },
+            "fact": {
+                "iq": "IQ {{iq}}, +{{gain}}"
+            },
+            "done": {
+                "iq": "{{name}} ate the {{item}}. IQ +{{gain}} (now {{iq}}).",
+                "learned": "{{name}} learned {{move}}!",
+                "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!"
+            },
+            "none-left": "That was the last {{item}}.",
+            "refused": {
+                "knows": "It already knows {{move}}.",
+                "cannot": "It can't learn {{move}}.",
+                "kept": "It kept its moves. The {{item}} wasn't used.",
+                "stale": "Its moves changed meanwhile. The {{item}} wasn't used. Try again.",
+                "no-member": "That Pokémon isn't on your team anymore.",
+                "missing": "There's no {{item}} left there to use.",
+                "unusable": "The {{item}} can't be used here."
+            }
         }
     },
     "species": {

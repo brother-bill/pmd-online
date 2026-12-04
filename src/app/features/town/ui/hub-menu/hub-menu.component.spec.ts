@@ -29,6 +29,8 @@ import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-m
 import { WorldRosterDialogComponent } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { TeamNameDialogComponent } from '../dialog/team-name-dialog/team-name-dialog.component';
+import { TownItemUseDialogComponent } from '../dialog/town-item-use-dialog/town-item-use-dialog.component';
+import { tmItemId } from '../../../../shared/config/item-registry';
 import { PartySessionService, type WorldSessionState } from '../../../multiplayer/services/party-session.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { WorldMapService } from '../../services/world-map.service';
@@ -341,6 +343,84 @@ describe('hub menu — Bag pages', () => {
             const shut = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
             document.body.dispatchEvent(shut);
             expect(shut.defaultPrevented).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * A Gummi or a TM in the Bag is used from here, on any Pokémon on the
+ * roster (owner-approved request, 2026-12-04): Enter, the pad's A and a tap
+ * open the town's item use for it. Every other row stays view-only.
+ */
+describe('hub menu — using a Gummi or a TM from the Bag', () => {
+    it('Enter, A and a tap open the item use for that pile; an Oran Berry stays view-only', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const TM = tmItemId('Energy Ball');
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            pad,
+            openDialog,
+            bag: [
+                { itemId: 'oran_berry', qty: 2 },
+                { itemId: 'grass_gummi', qty: 1 },
+                { itemId: TM, qty: 1 },
+            ],
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const openBag = async () => {
+            key('Escape');
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+        };
+        const info = () => root.querySelector('.menu-info')?.textContent?.trim() ?? '';
+        try {
+            await openBag();
+            // The berry: its description alone, and Enter does nothing.
+            expect(info().startsWith('story.town_use.menu_hint')).toBe(false);
+            key('Enter');
+            expect(openDialog).not.toHaveBeenCalled();
+            expect(root.querySelector('.ground-menu')).not.toBeNull();
+
+            // The Gummi says it can be used, first, and Enter opens its use.
+            key('ArrowDown');
+            expect(info().startsWith('story.town_use.menu_hint')).toBe(true);
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
+                data: { itemId: 'grass_gummi', source: 'bag' },
+            });
+            // The menu is out of the way, so the dialog has the keys.
+            expect(root.querySelector('.ground-menu')).toBeNull();
+
+            // The pad's A on the TM.
+            await openBag();
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
+                data: { itemId: TM, source: 'bag' },
+            });
+
+            // A tap on the Gummi's row.
+            await openBag();
+            (root.querySelectorAll('.item-entry')[1] as HTMLButtonElement).click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

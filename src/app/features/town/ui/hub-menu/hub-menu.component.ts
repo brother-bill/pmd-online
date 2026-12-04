@@ -36,6 +36,8 @@ import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dia
 import { openLastRunLog } from '../../../dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { openWorldRoster } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { openTeamNameDialog } from '../dialog/team-name-dialog/team-name-dialog.component';
+import { openTownItemUse } from '../dialog/town-item-use-dialog/town-item-use-dialog.component';
+import { isTownUsable } from '../../services/item-use/town-item-use';
 import { zosmaShown } from '../../../restaurant/ui/dialog/zosma-row/zosma-row-view';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
@@ -870,7 +872,11 @@ export class HubMenuComponent {
         const entries = this.entries();
         if (entries.length === 0) return '';
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
-        return state === 'items' ? describeItem(entry.key) : describeMove(entry.key);
+        if (state === 'moves') return describeMove(entry.key);
+        // A usable item says so FIRST, so the 4-line box never clips the cue.
+        return isTownUsable(entry.key)
+            ? `${this.t('story.town_use.menu_hint')} ${describeItem(entry.key)}`
+            : describeItem(entry.key);
     });
 
     constructor() {
@@ -1329,9 +1335,22 @@ export class HubMenuComponent {
         list.pointTo(index);
     }
 
-    /** A row press: moves are usable, bag entries are view-only (doc 08). */
+    /**
+     * A row press: moves are usable, and so are a Gummi and a TM, on any
+     * Pokémon on the roster (`TownItemUseDialogComponent`). Every other bag
+     * entry stays view-only (doc 08): it is about a run, and the info line
+     * already describes it.
+     */
     protected activate(entry: MenuEntry): void {
         if (this.menuState() === 'moves') this.useMove(entry.key);
+        else if (this.menuState() === 'items' && isTownUsable(entry.key)) this.useItem(entry.key);
+    }
+
+    /** The menu closes first, so the dialog has the keys and the pad. */
+    protected useItem(itemId: string): void {
+        this.playSound('menuConfirm');
+        this.closeMenu();
+        openTownItemUse(this.dialogService, { itemId, source: 'bag' });
     }
 
     protected skipTutorial(): void {
@@ -1372,8 +1391,8 @@ export class HubMenuComponent {
             }
             return;
         }
-        // Items are view-only — the info panel already describes the row the
-        // cursor is on, which is the whole of that page.
+        // Most items are view-only: the info panel already describes the row
+        // the cursor is on. A Gummi or a TM opens its use (`activate`).
         const entries = this.entries();
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
         if (entry) this.activate(entry);
