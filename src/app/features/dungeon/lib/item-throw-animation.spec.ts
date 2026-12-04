@@ -16,6 +16,7 @@ import {
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { AppEvents, EventBus } from '../../../shared/events';
+import { floorItemArt } from './dungeon-item-manager/floor-item-art';
 import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from './particle/effect-depth';
 
 function setup(textureExists = true) {
@@ -75,6 +76,19 @@ describe('throw animation without a target', () => {
         const animation = animateItemThrow(fake.scene as unknown as Scene, data);
         expect(fake.scene.add.circle).toHaveBeenCalled();
         expect(fake.sprite.setVisible).toHaveBeenCalledWith(true);
+        fake.tween().onComplete();
+        await animation;
+    });
+
+    it('flies a furniture piece as the floor draws it once its art is loaded', async () => {
+        const fake = setup();
+        const artKey = floorItemArt('crate')!.key;
+        Object.assign(fake.scene.textures, {
+            get: () => ({ source: [{ width: 24, height: 24 }], has: () => false, add: vi.fn() }),
+        });
+        const animation = animateItemThrow(fake.scene as unknown as Scene, { ...data, itemKey: 'crate' });
+        expect(fake.scene.add.image).toHaveBeenCalledWith(tileToWorld(1), tileToWorld(1), artKey, undefined);
+        expect(fake.sprite.setScale).toHaveBeenCalledWith(BALANCE.throwSpriteScale * (BALANCE.floorItemArtPx / 24));
         fake.tween().onComplete();
         await animation;
     });

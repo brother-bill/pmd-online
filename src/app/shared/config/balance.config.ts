@@ -3487,6 +3487,13 @@ export const BALANCE = {
     throwArcHeightPx: 28,
     throwArcHeightPerPixel: 0.3,
     throwSpriteScale: 0.8,
+    /**
+     * The box a furniture piece's own art is contain-fitted into on a dungeon
+     * floor tile (and in flight when thrown): the size of an `item/` sprite,
+     * 16x16 on the CDN, so a Crate is a pickup's size and not a tile's
+     * (`floor-item-art.ts`).
+     */
+    floorItemArtPx: 16,
     throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons/sleeps the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
