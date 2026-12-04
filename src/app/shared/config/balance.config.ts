@@ -3868,6 +3868,25 @@ export const BALANCE = {
      */
     allyLowHpFightFraction: 0.15,
     /**
+     * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
+     * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
+     * foe closes in and nothing is adjacent yet.
+     *  - `allyBuffFoeRange`: the foe is at most this many tiles away
+     *    (Chebyshev). A foe farther off may never arrive, and a boost cast
+     *    for nothing is a turn the leader walked alone.
+     *  - `allyBuffMaxStage`: the raised stage is under this, on the PMD
+     *    0–20 scale (neutral 10, two per mainline stage): one Swords Dance,
+     *    or two Howls, and then it attacks.
+     *  - `allyBuffMinHp`: at least this share of max HP; a hurt partner's
+     *    turn is worth more on a heal or a step back.
+     *  - `allyBuffShare`: the chance it spends an eligible turn on it,
+     *    rolled once, like a setup row's share.
+     */
+    allyBuffFoeRange: 4,
+    allyBuffMaxStage: 14,
+    allyBuffMinHp: 0.5,
+    allyBuffShare: 0.5,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic
