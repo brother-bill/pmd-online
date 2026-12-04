@@ -56,6 +56,29 @@ Three facts that follow from it and are worth having in one place:
   seeded by `hash(dateUTC + 'shop')` — same rotation for everyone, matching
   the daily board; stock quality/size scales with team rank tier.
 - Buy/sell at registry prices. Money is the existing `Player.money`.
+- **Town shops reach into the Persian Bank** (phearow's list, approved by
+  the owner, 2026-12-04). When the carried Poké is short, the rest comes out
+  of `bankMoney`, after one prompt that says how much comes from each
+  ("That's 800 Poké. 300 Poké comes from your bag and 500 Poké from the
+  Persian Bank."), opening on Don't pay. The bag always pays first; the bank
+  pays only the shortfall; short of both is the keeper's short line with no
+  prompt. A ware the bag cannot cover but the bank can is not marked "Not
+  enough Poké"; the shelf says the bank pays the rest.
+  - One till: `TownPaymentService` (`core/services/town-payment/`), over
+    `splitPayment` (`shared/lib/poke-payment/`) and
+    `SaveService.payFromBagOrBank`, which is held to the bank share the
+    prompt named. If another tab spent from the bag meanwhile, nothing is
+    paid rather than more from the bank. A refund (`refundPayment`) goes back
+    to the purse each share came from.
+  - Where it pays: every Kecleon counter, the Mega and TM counters and
+    Sudowoodo's Wares (Buy, emotes, Wardrobe pieces, recipe scrolls, the
+    shelf Refresh, the Ground row's terrain picker, the Friend Areas camps),
+    the Dream Bar's Dream Juice, and Spinda's café cosmetics.
+  - Where it does not: dungeon Kecleon stalls and secret rooms (run money,
+    `features/dungeon/lib/kecleon-shop.ts`; the bank stays in town), the
+    Zosma café meal (paid when it is served, with no moment to ask), the
+    Move Relearner's fee and the Charter fee (services, not shops), and the
+    Trade Post (api-time's own Vault balance).
 - (In-dungeon Kecleon shops — PIGO already generates the tiles — reuse the
   same overlay with floor-local stock and the classic "pay before you leave
   the carpet" rule; thief mode = every enemy aggros, is a post-launch gag.)
