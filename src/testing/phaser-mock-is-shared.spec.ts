@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles } from './app-sources';
 import { TestEventEmitter, phaserModuleMock } from './phaser.mock';
 
 /**
@@ -23,12 +24,13 @@ describe('phaser mock — shared, and not inert', () => {
     // Split so this file does not match its own search.
     const MOCK_CALL = `vi.mock(${"'"}phaser${"'"}`;
 
-    function specFiles(dir: string): string[] {
-        return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-            const full = join(dir, entry.name);
-            if (entry.isDirectory()) return specFiles(full);
-            return entry.isFile() && entry.name.endsWith('.spec.ts') ? [full] : [];
-        });
+    /**
+     * The walk is the shared index's; the read stays this spec's own, as
+     * bytes (below): the index caches text, and spec text is what this
+     * spec keeps off the heap.
+     */
+    function specFiles(dir: string): readonly string[] {
+        return appSourceFiles(dir, { extensions: ['.spec.ts'], specs: true });
     }
 
     /**

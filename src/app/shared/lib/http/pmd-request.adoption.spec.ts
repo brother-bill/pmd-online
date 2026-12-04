@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 
 /**
  * A new api-time call is a route definition from `@singularity/pmd-contracts`
@@ -44,18 +44,15 @@ describe('api-time requests go through route definitions', () => {
     const APP = join(import.meta.dirname, '../../..');
     const HTTP = join(APP, 'shared/lib/http');
 
+    /** Every non-spec `.ts` under `dir`, but none under `shared/lib/http` (the seam itself). */
     function sources(dir: string): string[] {
-        return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-            const full = join(dir, entry.name);
-            if (entry.isDirectory()) return full === HTTP ? [] : sources(full);
-            return entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [full] : [];
-        });
+        return appSourceFiles(dir, { extensions: ['.ts'] }).filter(file => !file.startsWith(HTTP + sep));
     }
 
     it.each(Object.keys(FORMS) as (keyof Ceiling)[])('calls %s only from the listed files, and no more often than listed', form => {
         const over: string[] = [];
         for (const file of sources(APP)) {
-            const count = readFileSync(file, 'utf-8').match(FORMS[form])?.length ?? 0;
+            const count = appSourceText(file).match(FORMS[form])?.length ?? 0;
             const path = relative(APP, file);
             const ceiling = CEILINGS[path]?.[form] ?? 0;
             if (count > ceiling) over.push(`${path}: ${count} ${form}( calls, ceiling ${ceiling}`);

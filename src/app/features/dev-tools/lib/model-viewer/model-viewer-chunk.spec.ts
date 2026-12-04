@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -67,12 +68,8 @@ function staticGraph(entry: string): { files: Set<string>; packages: Set<string>
     return { files, packages };
 }
 
-function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sources(path);
-        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 const isThree = (specifier: string) => specifier === 'three' || specifier.startsWith('three/');
@@ -98,7 +95,7 @@ describe('the model viewer chunk', () => {
         const offenders: string[] = [];
         const dynamic = new Map<string, number>();
         for (const path of sources(SRC)) {
-            const source = readFileSync(path, 'utf-8');
+            const source = appSourceText(path);
             for (const specifier of specifiers(source, STATIC)) {
                 if (resolveLocal(path, specifier) === STAGE) offenders.push(`${relative(APP_ROOT, path)}: a static import of the stage`);
             }

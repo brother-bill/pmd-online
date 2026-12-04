@@ -1,6 +1,6 @@
 import { FRIEND_AREA_SLUGS } from '../../lib/camp-housing/camps.config';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -447,18 +447,12 @@ describe('checkbox keyboard operability', () => {
         const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
         const APP_DIR = join(nodeProcess?.cwd() ?? '', 'src/app');
 
-        function sources(dir: string): string[] {
-            const out: string[] = [];
-            for (const entry of readdirSync(dir)) {
-                const full = join(dir, entry);
-                if (statSync(full).isDirectory()) out.push(...sources(full));
-                else if (/\.(ts|html)$/.test(entry) && !entry.endsWith('.spec.ts')) out.push(full);
-            }
-            return out;
+        function sources(dir: string): readonly string[] {
+            return appSourceFiles(dir, { extensions: ['.ts', '.html'] });
         }
 
         const files = sources(APP_DIR)
-            .map(file => ({ file, source: readFileSync(file, 'utf8') }))
+            .map(file => ({ file, source: appSourceText(file) }))
             .filter(({ source }) => /role="checkbox"|type="checkbox"/.test(source));
 
         it('finds the checkbox-bearing sources (audit is not scanning nothing)', () => {

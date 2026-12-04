@@ -5,8 +5,9 @@ vi.mock('phaser', async () =>
 );
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BaseScene } from './base/base.scene';
@@ -128,18 +129,15 @@ const UNCURTAINED: readonly { file: string; method: string; count: number; why: 
     { file: 'features/fishing/view-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
 ];
 
-function sourceFiles(dir: string, found: string[] = []): string[] {
-    for (const entry of readdirSync(join(appRoot, 'src/app', dir), { withFileTypes: true })) {
-        const path = dir ? `${dir}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) sourceFiles(path, found);
-        else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) found.push(path);
-    }
-    return found;
+/** Every non-spec `.ts` under `src/app`, as a path relative to it. */
+function sourceFiles(): string[] {
+    const app = join(appRoot, 'src/app');
+    return appSourceFiles('src/app', { extensions: ['.ts'] }).map(file => relative(app, file).split('\\').join('/'));
 }
 
 /** Source with comments removed: prose naming a call is not a call. */
 function code(file: string): string {
-    return readFileSync(join(appRoot, 'src/app', file), 'utf8')
+    return appSourceText(join(appRoot, 'src/app', file))
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/\/\/[^\n]*/g, '');
 }
@@ -151,7 +149,7 @@ function count(text: string, pattern: RegExp): Map<string, number> {
 }
 
 describe('every scene handoff goes through the loading curtain', () => {
-    const files = sourceFiles('');
+    const files = sourceFiles();
 
     it('HANDOFFS lists every transitionTo / transitionToKey / transitionToLazy / restartVisit call', () => {
         const calls = /\.(transitionTo|transitionToKey|transitionToLazy|restartVisit)\(/g;

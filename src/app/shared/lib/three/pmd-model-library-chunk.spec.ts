@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -80,12 +81,8 @@ interface Output {
     text: string;
 }
 
-function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sources(path);
-        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 const LOADER = String.raw`three/(?:addons|examples/jsm)/loaders/(?:GLTF|DRACO|KTX2)Loader(?:\.js)?`;
@@ -97,7 +94,7 @@ describe('PmdModelLibrary loader chunk', () => {
         const barrel = /['"]three\/(?:addons|examples\/jsm\/Addons(?:\.js)?)['"]/;
         const offenders: string[] = [];
         for (const path of sources(join(APP_ROOT, 'src'))) {
-            const source = readFileSync(path, 'utf-8');
+            const source = appSourceText(path);
             const all = source.match(mentions)?.length ?? 0;
             const lazy = source.match(dynamic)?.length ?? 0;
             const where = relative(APP_ROOT, path);

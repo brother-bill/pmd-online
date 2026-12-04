@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { PHASER_EVENTS } from '../../../../testing/phaser.mock';
@@ -240,12 +240,8 @@ describe('one rumble', () => {
         'src/app/features/restaurant/scenes/fx/fx-layer.ts',
     ]);
 
-    function sources(dir: string): string[] {
-        return readdirSync(dir).flatMap(name => {
-            const path = join(dir, name);
-            if (statSync(path).isDirectory()) return sources(path);
-            return name.endsWith('.ts') && !name.endsWith('.spec.ts') ? [path] : [];
-        });
+    function sources(dir: string): readonly string[] {
+        return appSourceFiles(dir, { extensions: ['.ts'] });
     }
 
     it('no camera shakes except through camera-rumble.ts', () => {
@@ -253,7 +249,7 @@ describe('one rumble', () => {
         const raw = sources(join(root, 'src/app'))
             .map(path => relative(root, path).split('\\').join('/'))
             .filter(path => !ALLOWED.has(path))
-            .filter(path => /\.shake\(/.test(readFileSync(join(root, path), 'utf8')));
+            .filter(path => /\.shake\(/.test(appSourceText(join(root, path))));
         expect(raw).toEqual([]);
     });
 });

@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -76,14 +77,8 @@ const NO_X_FRAMES: Record<string, { component: string; openedIn: string }> = {
 };
 
 /** Every non-spec component source (and template file) under src/app. */
-function templateSources(dir: string): string[] {
-    const out: string[] = [];
-    for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) out.push(...templateSources(full));
-        else if (/\.(ts|html)$/.test(entry) && !entry.endsWith('.spec.ts')) out.push(full);
-    }
-    return out;
+function templateSources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts', '.html'] });
 }
 
 interface FrameUse {
@@ -353,7 +348,7 @@ describe('dialog frame: a header row never holds only the X', () => {
      * projects its heading as a top-level `[pmdDialogHeader]` child.
      */
     const uses = templateSources(join(APP_ROOT, 'src/app')).flatMap(file => {
-        const source = readFileSync(file, 'utf8');
+        const source = appSourceText(file);
         if (!source.includes('<app-pmd-dialog-frame')) return [];
         const name = relative(APP_ROOT, file);
         return inlineTemplates(source, file).flatMap(t => frameUses(t).map(use => ({ file: name, ...use })));
