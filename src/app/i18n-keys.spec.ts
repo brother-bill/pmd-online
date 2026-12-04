@@ -7,8 +7,9 @@ import { storyCampaigns } from './features/story/lib/campaign-registry';
 import { isBeatBuilt } from './features/story/lib/campaign';
 import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
 import { GROUNDS_TOUR_STOPS } from './features/town/scenes/district/guild-tour-cutscene';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../testing/app-sources';
 import {
     FRIEND_ERROR_CODES,
     FRIEND_PLOT_ERROR_CODES,
@@ -164,14 +165,8 @@ function resolve(key: string, pack: Tree = EN): unknown {
 // ─── the scan ──────────────────────────────────────────────────────────────
 
 /** What ships: every `.ts` and `.html` under src/app except specs and test doubles. */
-function sourceFiles(dir: string, out: string[] = []): string[] {
-    for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) sourceFiles(path, out);
-        else if (/\.(spec|testing|fixture)\.ts$/.test(name)) continue;
-        else if (name.endsWith('.ts') || name.endsWith('.html')) out.push(path);
-    }
-    return out;
+function sourceFiles(dir: string): string[] {
+    return appSourceFiles(dir, { extensions: ['.ts', '.html'] }).filter(path => !/\.(spec|testing|fixture)\.ts$/.test(path));
 }
 
 /**
@@ -181,7 +176,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
  * none of them reach a player.
  */
 function code(path: string): string {
-    return readFileSync(path, 'utf8')
+    return appSourceText(path)
         .split('\n')
         .map(line => (/^\s*(\*|\/\*|\/\/|<!--)/.test(line) ? '' : line))
         .join('\n');

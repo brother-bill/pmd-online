@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -142,12 +143,8 @@ function measureLakesideChunk(): { raw: number; gzip: number; inputs: string[] }
     return JSON.parse(out) as { raw: number; gzip: number; inputs: string[] };
 }
 
-function sourceFiles(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sourceFiles(path);
-        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-    });
+function sourceFiles(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
@@ -169,7 +166,7 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         const offenders = sourceFiles(appDir)
             .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => !path.startsWith(SPEC_HELPERS_DIR + sep))
-            .filter(path => importsThree.test(readFileSync(path, 'utf-8')))
+            .filter(path => importsThree.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
     });
@@ -181,7 +178,7 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
             .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => !path.startsWith(SPEC_HELPERS_DIR + sep))
             .filter(path => !MAIN_CHUNK_GATES.includes(path))
-            .filter(path => importsLib.test(readFileSync(path, 'utf-8')))
+            .filter(path => importsLib.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
     });
@@ -206,7 +203,7 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         const appDir = join(APP_ROOT, 'src');
         const importers = sourceFiles(appDir)
             .filter(path => dirname(path) !== FEATURE_DIR)
-            .filter(path => /view-3d\/lakeside-(view\.component|scene|shaders)['"]/.test(readFileSync(path, 'utf-8')))
+            .filter(path => /view-3d\/lakeside-(view\.component|scene|shaders)['"]/.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
         expect(importers).toEqual([
             join('src', 'app', 'features', 'fishing', 'ui', 'pond', 'pond-overlay.component.ts'),

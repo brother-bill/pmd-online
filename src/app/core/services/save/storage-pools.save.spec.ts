@@ -17,7 +17,7 @@ import { rankForRp } from '../../../features/dungeon/lib/progression';
  * `qty + lockedQty` is the same after every step, which `totals` checks.
  */
 describe('storage limits in the save (doc 57)', () => {
-    /** Rank 1: Kangaskhan's limit is 64. */
+    /** Rank 1: Kangaskhan's limit is 80. */
     const KANGASKHAN = rankForRp(0).storageCap;
     const HOME_BY_TIER = BALANCE.homeStorageStacksByTier;
     /** The materials shelf: one flat number of stacks (doc 57 §7). */
@@ -151,7 +151,7 @@ describe('storage limits in the save (doc 57)', () => {
         it("moves each limit's overflow down into lockedQty, by itemId, and keeps every total", async () => {
             const { save } = harness({
                 storage: [
-                    { itemId: 'oran_berry', qty: 50 },
+                    { itemId: 'oran_berry', qty: 66 },
                     { itemId: 'reviver_seed', qty: 30, lockedQty: 2 },
                     { itemId: 'gravelerock', qty: 120 },
                     { itemId: CHAIR, qty: HOME_BY_TIER[0] + 5 },
@@ -166,10 +166,10 @@ describe('storage limits in the save (doc 57)', () => {
             expect(usage.kangaskhan.used).toBe(KANGASKHAN);
             expect(usage.home.used).toBe(HOME_BY_TIER[0]);
             const rows = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r]));
-            // 2 + 50 + 30 = 82 against 64: the 18 come off in itemId order —
+            // 2 + 66 + 30 = 98 against 80: the 18 come off in itemId order —
             // the Gravelerocks' two stacks, then 16 berries.
             expect(rows['gravelerock']).toEqual({ itemId: 'gravelerock', qty: 0, lockedQty: 120 });
-            expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 34, lockedQty: 16 });
+            expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 50, lockedQty: 16 });
             expect(rows['reviver_seed']).toEqual({ itemId: 'reviver_seed', qty: 30, lockedQty: 2 });
             // The chairs are home storage's, and only home storage's overflow.
             expect(rows[CHAIR]).toEqual({ itemId: CHAIR, qty: HOME_BY_TIER[0], lockedQty: 5 });
@@ -187,7 +187,7 @@ describe('storage limits in the save (doc 57)', () => {
 
         it('moves locked copies back up once the new rule frees the room', async () => {
             // Before doc 57 the chairs and the Gravelerocks took 60 of
-            // Kangaskhan's 64 and the berries waited over the limit. Now the chairs count
+            // Kangaskhan's room and the berries waited over the limit. Now the chairs count
             // at home and the stones are one stack, so the berries come up.
             const { save } = harness({
                 storage: [

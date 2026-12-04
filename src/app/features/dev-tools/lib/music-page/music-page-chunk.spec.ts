@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -62,12 +63,8 @@ function staticGraph(entry: string): Set<string> {
     return files;
 }
 
-function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sources(path);
-        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 describe('the Music page chunk', () => {
@@ -75,7 +72,7 @@ describe('the Music page chunk', () => {
         const readers: string[] = [];
         const reachPass: string[] = [];
         for (const path of sources(SRC)) {
-            for (const specifier of specifiers(readFileSync(path, 'utf-8'), STATIC)) {
+            for (const specifier of specifiers(appSourceText(path), STATIC)) {
                 const local = resolveLocal(path, specifier);
                 if (local === PASS_JSON) readers.push(relative(APP_ROOT, path));
                 if (local === PASS) reachPass.push(relative(APP_ROOT, path));

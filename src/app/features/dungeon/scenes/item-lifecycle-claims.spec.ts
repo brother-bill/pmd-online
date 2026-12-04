@@ -298,8 +298,8 @@ describe('rank caps and the storage limits', () => {
         expect(RANK_TIERS.map(tier => tier.bagSlots)).toEqual([16, 20, 24, 28, 32, 36, 40, 44, 48, 56]);
     });
 
-    it('doc 57 §2 (STALE TEXT, fixed): Kangaskhan runs 64 at Normal to 999 at Guildmaster, not "512 at Master"', () => {
-        expect(RANK_TIERS[0].storageCap).toBe(64);
+    it('doc 57 §2 (STALE TEXT, fixed): Kangaskhan runs 80 at Normal to 999 at Guildmaster, not "512 at Master"', () => {
+        expect(RANK_TIERS[0].storageCap).toBe(80);
         expect(RANK_TIERS.find(tier => tier.name === 'Master')?.storageCap).toBe(512);
         expect(RANK_TIERS[RANK_TIERS.length - 1]).toMatchObject({ name: 'Guildmaster', storageCap: 999 });
     });

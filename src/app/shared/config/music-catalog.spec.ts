@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import AUDIO from '../../../../public/asset-attribution/audio.json';
 import { gameplayRng, seedGameplayRng } from '../lib/util/rng';
 import { BALANCE } from './balance.config';
@@ -113,12 +114,8 @@ const SCORE_ROW_TABLES: Readonly<Record<string, string>> = {
     STORY_SCORE_BGM: 'src/app/features/story/config/story-score.config.ts',
 };
 
-function sourceFiles(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sourceFiles(path);
-        return name.endsWith('.ts') && !name.endsWith('.spec.ts') ? [path] : [];
-    });
+function sourceFiles(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 /**
@@ -148,7 +145,7 @@ function fixedChoices(): Map<string, string[]> {
             }
         } else {
             const dir = SHARED_SCORE_TABLES[name];
-            const files = dir ? sourceFiles(join(process.cwd(), dir)).map(path => [path, readFileSync(path, 'utf-8')]) : [];
+            const files = dir ? sourceFiles(join(process.cwd(), dir)).map(path => [path, appSourceText(path)]) : [];
             for (const [key, track] of Object.entries(value as Record<string, string>)) {
                 const slot = `${name}.${key}`;
                 const users = files.filter(([, text]) => new RegExp(`\\b${name}\\.${key}\\b`).test(text));
@@ -326,7 +323,7 @@ describe('enforced variety (owner 2026-11-28)', () => {
         const literal = /['"](rescue_team_dx|explorers_of_sky|blue_rescue_team)\/[a-z0-9-]+['"]/;
         const offenders = sourceFiles(join(process.cwd(), 'src/app'))
             .map(path => relative(process.cwd(), path))
-            .filter(path => !allowed.has(path) && literal.test(readFileSync(join(process.cwd(), path), 'utf-8')));
+            .filter(path => !allowed.has(path) && literal.test(appSourceText(join(process.cwd(), path))));
         expect(offenders).toEqual([]);
     });
 });

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, relative as relativePath } from 'node:path';
+import { appSourceFiles } from '../../../testing/app-sources';
 import {
     MAX_UI_MAGNIFICATION,
     MIN_UI_MAGNIFICATION,
@@ -502,7 +503,7 @@ function compareSpecificity(a: readonly number[], b: readonly number[]): number 
 const DIALOG_DIRS = dialogDirs(APP_ROOT).map(dir => relative(APP_ROOT, dir));
 /** Every file in a dialog folder, app-root relative. */
 const dialogFiles = () =>
-    DIALOG_DIRS.flatMap(dir => readdirSync(join(APP_ROOT, dir), { recursive: true }).map(name => join(dir, String(name))));
+    DIALOG_DIRS.flatMap(dir => appSourceFiles(dir, { specs: true }).map(file => relative(APP_ROOT, file)));
 
 describe('UI magnification — the CSS reads the model rather than restating it', () => {
     const globalStyles = read('src/styles.scss');
@@ -749,10 +750,8 @@ describe('UI magnification — the CSS reads the model rather than restating it'
                     value.replace(/max\(\s*(?:[\d.]+px|var\(--pmd-hud-text-floor, 12px\))\s*,/g, 'max('),
                 ));
 
-        const componentFiles = readdirSync(join(APP_ROOT, 'src/app'), { recursive: true })
-            .map(String)
-            .filter(name => name.endsWith('.component.ts'))
-            .map(name => join('src/app', name));
+        const componentFiles = appSourceFiles('src/app', { extensions: ['.component.ts'] })
+            .map(file => relativePath(APP_ROOT, file));
         const bySelector = new Map<string, string>();
         for (const file of componentFiles) {
             const selector = /selector:\s*'([^']+)'/.exec(read(file))?.[1];
@@ -2087,10 +2086,8 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
 
     it('floors every small font size in a pane stylesheet at --ui-text-floor', () => {
         const files = PANE_STYLE_ROOTS.flatMap(root =>
-            readdirSync(join(APP_ROOT, root), { recursive: true })
-                .map(String)
-                .filter(name => /\.(ts|scss)$/.test(name) && !name.endsWith('.spec.ts'))
-                .map(name => join(root, name)),
+            appSourceFiles(root, { extensions: ['.ts', '.scss'] })
+                .map(file => relative(APP_ROOT, file)),
         );
         expect(files.length, 'pane stylesheets found').toBeGreaterThan(100);
         const offenders: string[] = [];

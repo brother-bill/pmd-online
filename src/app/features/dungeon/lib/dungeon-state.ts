@@ -1,6 +1,8 @@
 import type { Tile } from '../../../shared/lib/floor-generator';
 import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../../shared/config/item-registry';
-import { gameplayRng } from '../../../shared/lib/util/rng';
+import { gameplayRng, mixSeed } from '../../../shared/lib/util/rng';
+import { mulberry32 } from '@singularity/pmd-contracts';
+import { pickBuriedLoot } from '../../../shared/config/buried-loot.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
@@ -19,6 +21,14 @@ export interface TileState {
          */
         shopPrice?: number;
     };
+    /**
+     * An item buried in this WALL tile, rolled from `BURIED_LOOT_TABLE` by
+     * `buryItems`. Apart from `hasItem` on purpose: nothing that reads floor
+     * items (sprites, the minimap, `getItemLocations`, pickup, the shop and
+     * seal placement, the party's ledger) can see one. It becomes a floor
+     * item only when it is dug out (`digOutBuriedItem`).
+     */
+    hasBuriedItem?: BuriedItem;
     hasStairs?: {
         direction: 'up' | 'down';
         /** The secret-room staircase (doc 30 §1.3), not the floor's exit. */
@@ -82,6 +92,27 @@ export interface TileState {
     };
     // Add other tile features as needed
 }
+/** What lies buried in a wall tile: an item id (or Poké) and how many. */
+export interface BuriedItem {
+    itemKey: string;
+    count: number;
+}
+
+/** A buried item and the wall tile it is in. */
+export interface BuriedItemLocation extends BuriedItem {
+    x: number;
+    y: number;
+}
+
+/**
+ * Salt for the buried-item stream, `mulberry32(mixSeed(floorSeed, salt))`.
+ * Its own stream, never `gameplayRng`: a buried roll drawn from the gameplay
+ * stream would shift every floor item, money pile and enemy roll after it on
+ * every seed. Changing it re-rolls every buried item (a `GENERATOR_VERSION`
+ * bump).
+ */
+export const BURIED_ITEM_STREAM_SALT = 0x6b0e1ed5;
+
 export interface StairLocation {
     x: number;
     y: number;
@@ -145,8 +176,8 @@ export class DungeonStateManager {
                 const tile = listTiles[x][y];
                 const state: TileState = {};
 
-                // Skip walls (terrain_type 0)
-                // todo update this since items can be buried in walls whenever adding ability to break walls
+                // Skip walls (terrain_type 0): a wall's f_item is a BURIED
+                // item, rolled on its own stream by `buryItems`, never here
                 if (tile.terrain_flags.terrain_type !== 0) {
                     // Check for items — a share of item tiles spawn as
                     // Poké piles instead (one pile = the whole DL-scaled
@@ -216,6 +247,114 @@ export class DungeonStateManager {
     }
 
     /**
+     * Roll what is buried in this floor's walls: every WALL tile the
+     * generator flagged `f_item` gets one item from `BURIED_LOOT_TABLE`
+     * (`pickBuriedLoot`), and a Poké result a pile on the money-pile curve.
+     *
+     * Call it right after `processGenerationResult` (which clears the
+     * floor), on a regular seeded floor. Every draw comes from a stream of
+     * its own, `mulberry32(mixSeed(floorSeed, BURIED_ITEM_STREAM_SALT))`,
+     * walked in scan order, so every peer derives the same buried items from
+     * the floor seed alone, and the gameplay stream is spent exactly as if
+     * nothing were buried. Returns how many it buried.
+     */
+    buryItems(listTiles: Tile[][], floorSeed: number): number {
+        const rng = mulberry32(mixSeed(floorSeed, BURIED_ITEM_STREAM_SALT));
+        let buried = 0;
+        for (let x = 0; x < listTiles.length; x++) {
+            for (let y = 0; y < listTiles[x].length; y++) {
+                const tile = listTiles[x][y];
+                if (tile.terrain_flags.terrain_type !== 0) continue;
+                if (!tile.spawn_or_visibility_flags.f_item) continue;
+                const itemKey = pickBuriedLoot(rng());
+                const count =
+                    itemKey === POKE_MONEY_ITEM_ID
+                        ? this.rollMoneyAmount(rng)
+                        : this.rollItemCount(itemKey, rng);
+                const key = `${x},${y}`;
+                const state = this.tileStates.get(key) ?? {};
+                state.hasBuriedItem = { itemKey, count };
+                this.tileStates.set(key, state);
+                buried++;
+            }
+        }
+        return buried;
+    }
+
+    /** The item buried in this wall tile, or undefined. A copy. */
+    getBuriedItemAt(x: number, y: number): BuriedItem | undefined {
+        const buried = this.tileStates.get(`${x},${y}`)?.hasBuriedItem;
+        return buried ? { ...buried } : undefined;
+    }
+
+    hasBuriedItemAt(x: number, y: number): boolean {
+        return !!this.tileStates.get(`${x},${y}`)?.hasBuriedItem;
+    }
+
+    /** Every item still buried on this floor, in scan order. */
+    getBuriedItemLocations(): BuriedItemLocation[] {
+        const locations: BuriedItemLocation[] = [];
+        this.tileStates.forEach((state, key) => {
+            if (!state.hasBuriedItem) return;
+            const [x, y] = key.split(',').map(Number);
+            locations.push({ x, y, ...state.hasBuriedItem });
+        });
+        return locations;
+    }
+
+    /**
+     * The wall broke: its buried item is an ordinary floor item now, lying
+     * on the tile for anyone to pick up (`hasItem`). Returns it, or null when
+     * nothing was buried there. A wall holds no floor item of its own, so
+     * nothing is overwritten.
+     */
+    digOutBuriedItem(x: number, y: number): BuriedItem | null {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key);
+        const buried = state?.hasBuriedItem;
+        if (!state || !buried) return null;
+        delete state.hasBuriedItem;
+        state.hasItem = { itemKey: buried.itemKey, count: buried.count, pickedUp: false };
+        this.changes.add(key);
+        return { ...buried };
+    }
+
+    /**
+     * Take a buried item straight out of the wall without breaking it.
+     * Returns it and clears the tile, or null when nothing was buried there.
+     */
+    takeBuriedItem(x: number, y: number): BuriedItem | null {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key);
+        const buried = state?.hasBuriedItem;
+        if (!state || !buried) return null;
+        delete state.hasBuriedItem;
+        this.changes.add(key);
+        return { ...buried };
+    }
+
+    /**
+     * Put a buried item back (a party rollback: the host refused the dig or
+     * the take). An unpicked floor item of the same key still on the tile is
+     * the dug-out copy of this one, so it goes back into the wall with it.
+     */
+    restoreBuriedItem(x: number, y: number, item: BuriedItem): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        if (
+            state.hasItem &&
+            !state.hasItem.pickedUp &&
+            state.hasItem.itemKey === item.itemKey &&
+            state.hasItem.shopPrice === undefined
+        ) {
+            delete state.hasItem;
+        }
+        state.hasBuriedItem = { itemKey: item.itemKey, count: item.count };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /**
      * The walkable ring around the carpet: the generator lays the shop on
      * the room's interior and leaves a one-tile border (dungeon.ts:2192), so
      * the border IS the doorway the shopkeeper stands in. Scanned over the
@@ -261,13 +400,15 @@ export class DungeonStateManager {
     }
 
     /** One pile = the whole roll, on the balance curve ± variance, seeded
-     *  RNG (MP-safe: every peer's copy of the floor rolls the same pile). */
-    private rollMoneyAmount(): number {
+     *  RNG (MP-safe: every peer's copy of the floor rolls the same pile).
+     *  `rng` is the gameplay stream for a floor pile, the buried stream for
+     *  a buried one. */
+    private rollMoneyAmount(rng: () => number = gameplayRng): number {
         const base = BALANCE.moneyPileBase + this.moneyLevel * BALANCE.moneyPilePerDL;
         const spread = BALANCE.moneyPileVariance;
         return Math.max(
             BALANCE.moneyPileMin,
-            Math.round(base * (1 - spread + 2 * spread * gameplayRng())),
+            Math.round(base * (1 - spread + 2 * spread * rng())),
         );
     }
 
@@ -276,9 +417,9 @@ export class DungeonStateManager {
      * a single rock is a dead pick-up (doc 06 §2). gameplayRng keeps the
      * seeded MP floors identical across peers.
      */
-    private rollItemCount(itemKey: string): number {
+    private rollItemCount(itemKey: string, rng: () => number = gameplayRng): number {
         return getItemDef(itemKey)?.category === 'throwable'
-            ? 3 + Math.floor(gameplayRng() * 3)
+            ? 3 + Math.floor(rng() * 3)
             : 1;
     }
 

@@ -17848,7 +17848,13 @@
                 "bag_empty": "La bolsa está vacía",
                 "bag_empty_aria": "Bolsa, vacía",
                 "menu": "Menú",
-                "slot_aria": "{{item}}, {{count}}, {{key}}"
+                "slot_aria": "{{item}}, {{count}}, {{key}}",
+                "aria_paged": "Objetos rápidos, página {{page}} de {{total}}",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "Objetos, página {{page}} de {{total}}",
+                "prev": "Objetos anteriores",
+                "next": "Objetos siguientes",
+                "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
                 "aria": "{{name}}, tú",
