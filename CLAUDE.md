@@ -415,10 +415,9 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     district collider outlines, the click logger and the damage trace are
     Dev tools switches now (off by default, `docs/debug-tools.md`).
 - **One timeout, 90s, in `playwright.config.ts` — `test.setTimeout()`
-  calls do not get added.** None is left: the last, `home-3d.spec.ts`'s
-  180s Forest camp walk, went on 2026-12-04 once each leg started through
-  `placeWalker` in `arrange` (19.7s under `taskset -c 0,1`; its comment
-  carries the measurements). 66 of them
+  calls do not get added.** One exists, `home-3d.spec.ts`'s 180s camp walk,
+  whose comment carries its measurements; it is the exception to remove,
+  not a precedent. 66 of them
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
