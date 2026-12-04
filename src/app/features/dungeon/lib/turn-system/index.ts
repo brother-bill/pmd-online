@@ -55,8 +55,10 @@ export type {
     DungeonEndReason,
     MinimapStair,
     MinimapTrap,
+    MapWalkRequest,
     DownedTeammate,
 } from './dungeon-turn.store';
+export { bellyWarningLevel } from './belly-warning';
 // The engine's CLASS is not re-exported, only its type: the dungeon HUD
 // imports this barrel at boot, and esbuild puts a file in a chunk by static
 // reachability, so a value re-export here kept turn-engine.ts (~90 KB) on the
@@ -70,6 +72,7 @@ export { RangeResolver } from './range-resolver';
 export {
     createEntityStats,
     createRosterStats,
+    reformStats,
     createKecleonStats,
     applyPermanentBoosts,
     getDefaultMoveset,

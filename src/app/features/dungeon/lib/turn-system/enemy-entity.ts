@@ -77,7 +77,7 @@ export class EnemyEntity implements DungeonEntity {
         public readonly pokemonId: string,
         public position: GridPosition,
         private readonly scene: Scene,
-        private readonly animationDriver: IDungeonAnimationDriver,
+        private animationDriver: IDungeonAnimationDriver,
         stats: EntityStats,
         moves: string[],
     ) {
@@ -163,6 +163,41 @@ export class EnemyEntity implements DungeonEntity {
         this.sprite.setPosition(worldX, worldY);
         this.shadow.setPosition(worldX, worldY);
         this.animationDriver.setIdle(this.direction);
+    }
+
+    /**
+     * Redraw this body from another animation driver, in place: an ally's
+     * Mega form ending when its stone comes off (2026-12-04). Same tile and
+     * facing, settled on its tile (any walk in flight is ended there), the
+     * accessories and the sleep pose carried over. The badge row and a
+     * nameplate were glued to the old sprite, so they go with it, and the
+     * statuses are redrawn on the new one. Grid, stats and turn state are
+     * untouched. Nothing happens to a body that is already gone.
+     */
+    swapVisual(driver: IDungeonAnimationDriver): void {
+        const old = this.sprite;
+        const oldShadow = this.shadow;
+        if (!old?.scene) return;
+        this.cancelWalk?.();
+        this.endCoast(false);
+        this.clearPendingIdle();
+        this.scene.tweens.killTweensOf(old);
+        this.scene.tweens.killTweensOf(oldShadow);
+        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? []);
+        driver.setAsleep?.(showsSleepPose(this.statuses ?? []));
+        this.badges?.destroy();
+        this.badges = undefined;
+        this.nameplate?.destroy();
+        this.nameplate = null;
+        this.animationDriver = driver;
+        const { sprite, shadow } = driver.initSprites(tileToWorld(this.position.x), tileToWorld(this.position.y));
+        this.sprite = sprite;
+        this.shadow = shadow;
+        driver.ensureAnimations();
+        driver.setIdle(this.direction);
+        old.destroy();
+        if (oldShadow?.scene) oldShadow.destroy();
+        this.updateStatusIndicator(this.statuses ?? []);
     }
 
     private async executeMove(action: EntityAction, engine: TurnEngineContext): Promise<void> {

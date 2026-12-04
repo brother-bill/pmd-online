@@ -32,6 +32,8 @@ interface StoredSettings {
     readLogAloud?: ReadLogAloud;
     /** Absent until the player picks Always — see `onScreenControls`. */
     onScreenControls?: OnScreenControls;
+    /** Written only while on — see `quickSlotsInstant`. */
+    quickSlotsInstant?: boolean;
 }
 
 /**
@@ -98,6 +100,7 @@ export class UiSettingsService {
     private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
+    private readonly _quickSlotsInstant = signal(false);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -154,6 +157,15 @@ export class UiSettingsService {
      */
     readonly onScreenControls = this._onScreenControls.asReadonly();
 
+    /**
+     * Settings → Controls, "Quick slots use instantly" (owner report
+     * 2026-12-04). Off, the default: a dungeon HUD quick slot opens its
+     * stack's action list (Use / Give / Throw …), as the bag does. On: the
+     * slot uses the stack in one press, asking "on whom?" only where the
+     * bag's Use would. Read by `DungeonGroundMenuComponent.activateQuickSlot`.
+     */
+    readonly quickSlotsInstant = this._quickSlotsInstant.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -179,6 +191,9 @@ export class UiSettingsService {
                 }
                 if (isOnScreenControls(stored.onScreenControls)) {
                     this._onScreenControls.set(stored.onScreenControls);
+                }
+                if (stored.quickSlotsInstant === true) {
+                    this._quickSlotsInstant.set(true);
                 }
             }
         } catch {
@@ -220,6 +235,11 @@ export class UiSettingsService {
     setOnScreenControls(value: OnScreenControls): void {
         if (!isOnScreenControls(value)) return;
         this._onScreenControls.set(value);
+        this.persist();
+    }
+
+    setQuickSlotsInstant(value: boolean): void {
+        this._quickSlotsInstant.set(value === true);
         this.persist();
     }
 
@@ -273,6 +293,7 @@ export class UiSettingsService {
                     ...(this._onScreenControls() === ON_SCREEN_CONTROLS_DEFAULT
                         ? {}
                         : { onScreenControls: this._onScreenControls() }),
+                    ...(this._quickSlotsInstant() ? { quickSlotsInstant: true } : {}),
                 } satisfies StoredSettings),
             );
         } catch {

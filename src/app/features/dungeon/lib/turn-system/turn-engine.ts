@@ -1,5 +1,5 @@
 import {
-    cafeMealBellyInterval,
+    cafeMealBellyDrainScale,
     cafeMealXpMultiplier,
     type CafeMealEffect,
 } from '../../../../shared/lib/cafe-meal/cafe-meal';
@@ -18,7 +18,9 @@ import { replicatedHitsFromResults } from './replicated-hits';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
+import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
 import type { DungeonStateManager } from '../dungeon-state';
+import { groundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -115,7 +117,7 @@ import {
     PP_SAVER_CHANCE,
     iqExtraStrikeChance,
     tickPracticeSwinger,
-    iqBellyDepleteInterval,
+    iqBellyDrainScale,
     iqFastFriendBonus,
     iqMultitalentBonus,
     iqMapSurveyor,
@@ -176,6 +178,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { who } from './log-ref';
+import { BELLY_WARNING_THRESHOLD_HIGH, BELLY_WARNING_THRESHOLD_LOW } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
 /**
@@ -199,8 +202,6 @@ export interface DebugDefeatOptions {
 const DEBUG_DEFEAT_MAX_ROUNDS = 16;
 
 const STRUGGLE_POWER = 1;
-const BELLY_WARNING_THRESHOLD_HIGH = 20;
-const BELLY_WARNING_THRESHOLD_LOW = 10;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
 const STATUS_SKIP_DELAY_MS = 350;
 
@@ -378,7 +379,12 @@ export class TurnEngine implements TurnEngineContext {
     private readonly heldStages = new Set<DungeonEntity>();
 
     private lastBellyWarning: number | null = null;
-    private bellyTurnCounter = 0;
+    /**
+     * Thousandths of a belly point drained but not yet taken from the store,
+     * whose belly is a whole number (the run quicksave, presence, the rescue
+     * snapshot). Always under 1000 after a personal tick.
+     */
+    private bellyDrainThousandths = 0;
 
     /** Animation-stall tally — see TurnPacingReport / awaitAnimation. */
     private animationAwaits = 0;
@@ -618,6 +624,13 @@ export class TurnEngine implements TurnEngineContext {
      * Reviver Seed, or the team advancing a floor (1 HP).
      */
     mpSpectatorDown?: () => boolean;
+    /**
+     * MP escape carry (doc 10 §5): the run just ended as an escape on our own
+     * feet (the Escape Orb, a bazaar walk-out). The scene tells the party, so
+     * a teammate lying down on this floor leaves with us rather than being
+     * stranded there. Called once, after the reason is set, before the stop.
+     */
+    onRunEscaped?: () => void;
     /**
      * MP floor-done (doc 10 §5): true when the local player can't act this
      * floor for a reason OTHER than fainting — currently, waiting on the
@@ -1513,6 +1526,7 @@ export class TurnEngine implements TurnEngineContext {
                     // the brothers get their word in before the run settles
                     // (doc 30 §1.3) — the run-end penalty reads the ledger.
                     commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
+                    this.onRunEscaped?.();
                     this.stop();
                     break;
                 }
@@ -2367,17 +2381,23 @@ export class TurnEngine implements TurnEngineContext {
      * (handlePlayerDown collapsed the team), matching the old early-returns.
      */
     private async processPersonalWorldPhase(): Promise<boolean> {
-        // Belly depletion — once every 3 turns (4 with the leader's Energy
-        // Saver, or a hearty café meal: the larger, never both, doc 75 §4.3).
-        // Dojo bouts have no belly clock: a hunger timer in a bagless room
-        // is a loss condition with no counterplay, not a resource.
-        this.bellyTurnCounter += this.bellyDisabled ? 0 : 1;
-        if (
-            this.bellyTurnCounter >=
-            cafeMealBellyInterval(iqBellyDepleteInterval(this.playerAdapter), this.cafeMeal?.buff ?? null)
-        ) {
-            this.bellyTurnCounter = 0;
-            this.store.depleteBelly(1);
+        // Belly drain: Explorers of Sky's 0.1 a turn
+        // (`BALANCE.bellyDrainPerTurnThousandths`), scaled by the leader's
+        // Energy Saver or a hearty café meal: the larger slow-down, never
+        // both, doc 75 §4.3. Carried in thousandths so the store's belly
+        // stays whole. Dojo bouts have no belly clock: a hunger timer in a
+        // bagless room is a loss condition with no counterplay, not a resource.
+        if (!this.bellyDisabled) {
+            const scale = cafeMealBellyDrainScale(
+                iqBellyDrainScale(this.playerAdapter),
+                this.cafeMeal?.buff ?? null,
+            );
+            this.bellyDrainThousandths += Math.round(BALANCE.bellyDrainPerTurnThousandths * scale);
+            const points = Math.floor(this.bellyDrainThousandths / 1000);
+            if (points > 0) {
+                this.bellyDrainThousandths -= points * 1000;
+                this.store.depleteBelly(points);
+            }
         }
 
         const belly = this.store.belly();
@@ -3478,6 +3498,7 @@ export class TurnEngine implements TurnEngineContext {
         const width = 56;
         const height = 32;
         const maxAttempts = 200;
+        const landing = this.warpLandingRegion(width);
 
         for (let i = 0; i < maxAttempts; i++) {
             const x = randInt(width);
@@ -3489,11 +3510,44 @@ export class TurnEngine implements TurnEngineContext {
                   // arrive; keep warps on open tiles for everyone.
                   this.isWalkable(pos)
                 : this.isWalkable(pos);
-            if (standable && !this.getEntityAt(pos)) {
+            if (standable && (!landing || landing.has(x, y)) && !this.getEntityAt(pos)) {
                 return pos;
             }
         }
         return null;
+    }
+
+    /**
+     * Where a warp may land (player report 2026-12-04: a Water-type leader
+     * stepped on a Warp Trap and came down inside a room walled by water,
+     * with no way out on foot). A warp lands only on plain ground a walker
+     * can reach the stairs from: the flood from the stairs over floor tiles
+     * (`groundRegion`, the check that keeps the stairs reachable from the
+     * spawn). It never reads the warped Pokémon's traversal, for the same
+     * reasons the generator's check does not: the leader can change on the
+     * floor, and every peer has to agree on the same set (a switch to a
+     * walker must not leave anyone stranded where the swimmer landed). So a
+     * water, lava or chasm tile, or ground cut off by one, is never a
+     * landing, and a sealed room is out of every warp's reach.
+     *
+     * The flood reads the LIVE floor, so a wall broken open since the
+     * floor was built joins the region at once. The stairs it starts from
+     * are the open ones (not hidden, not locked), then any staircase. A
+     * floor with no stairs at all (a boss arena, the dojo) returns null,
+     * and the warp keeps its old rule there: any open tile the warped
+     * Pokémon can stand on.
+     */
+    private warpLandingRegion(width: number): GroundRegion | null {
+        const stairs = this.dungeonState.getStairLocations();
+        const open = stairs.filter(s => !s.hidden && !s.sealed);
+        const starts = open.length > 0 ? open : stairs;
+        if (starts.length === 0) return null;
+        const region = groundRegion(
+            width,
+            (x, y) => this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR,
+            starts,
+        );
+        return region.size > 0 ? region : null;
     }
 
     /**
@@ -4625,6 +4679,15 @@ export class TurnEngine implements TurnEngineContext {
      */
     removeEntity(entity: DungeonEntity, opts: { keepBody?: boolean } = {}): void {
         this.entityGrid.remove(entity);
+        // The leader only leaves the BOARD. Its body outlives the faint: in
+        // a party it goes down as a spectator and a teammate's seed stands
+        // it back up (`reviveDownedPlayer`, doc 10 §5). Dropping its PP
+        // slots here (the combat KO's `defeatEntity` reaches this, the
+        // upkeep deaths do not) revived it with no moves at all until the
+        // next floor re-registered them (Discord report 2026-12-04), and
+        // `destroy` unhooked its walk checks for the rest of the floor.
+        // Solo, the faint ends the run, so nothing reads either afterwards.
+        if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (!opts.keepBody) entity.destroy();
@@ -7206,6 +7269,7 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
+        this.onRunEscaped?.();
         this.stop();
         return true;
     }

@@ -3,6 +3,7 @@ import {
     DungeonClickWalk,
     planClickWalk,
     resolveClickGoal,
+    resolveMapGoal,
     type ClickGoal,
     type ClickWalkEnd,
     type ClickWalkGrid,
@@ -94,6 +95,8 @@ const snap = (over: Partial<ClickWalkSnapshot> = {}): ClickWalkSnapshot => ({
     leaderHp: 30,
     pickupTally: 0,
     onStairs: false,
+    knownTraps: 0,
+    bellyWarning: 0,
     ...over,
 });
 
@@ -327,6 +330,50 @@ describe('resolveClickGoal', () => {
     });
 });
 
+describe('resolveMapGoal: a press on the minimap (owner 2026-12-04)', () => {
+    const snapTiles = BALANCE.dungeonClickWalk.mapSnapTiles;
+
+    it('takes the pressed tile when a click would', () => {
+        const f = floor(['@..G']);
+        expect(resolveMapGoal(f.leader, only(f, 'G'), f.grid, snapTiles)?.tile).toEqual(only(f, 'G'));
+    });
+
+    it('takes the nearest open tile off a wall a finger landed on', () => {
+        const f = floor([
+            '#####', //
+            '#@..#',
+            '#####',
+        ]);
+        // (3,0) is the wall right over (3,1).
+        expect(resolveMapGoal(f.leader, { x: 3, y: 0 }, f.grid, snapTiles)?.tile).toEqual({ x: 3, y: 1 });
+    });
+
+    it('takes the nearest explored tile off the unexplored', () => {
+        const f = floor(['@...??']);
+        expect(resolveMapGoal(f.leader, { x: 5, y: 0 }, f.grid, snapTiles)?.tile).toEqual({ x: 3, y: 0 });
+    });
+
+    it('walks up beside somebody pressed, as a click does', () => {
+        const f = floor(['@...E']);
+        const goal = resolveMapGoal(f.leader, only(f, 'E'), f.grid, snapTiles);
+        expect(goal?.kind).toBe('occupant');
+        expect(goal?.tile).toEqual({ x: 3, y: 0 });
+    });
+
+    it('is nothing on the leader’s own tile, and never snaps to a neighbor of it', () => {
+        const f = floor(['.@.']);
+        expect(resolveMapGoal(f.leader, f.leader, f.grid, snapTiles)).toBeNull();
+    });
+
+    it('is nothing when no tile within the snap is a goal', () => {
+        const f = floor([
+            '@.#####', //
+            '..#####',
+        ]);
+        expect(resolveMapGoal(f.leader, { x: 6, y: 0 }, f.grid, snapTiles)).toBeNull();
+    });
+});
+
 describe('DungeonClickWalk', () => {
     it('walks to the goal and ends arrived, once', () => {
         const f = floor([
@@ -424,6 +471,34 @@ describe('DungeonClickWalk', () => {
             walkOut(f, walk, i => snap({ pickupTally: i >= 0 ? 5 : 4 }));
             expect(f.leader).toEqual({ x: 1, y: 0 });
             expect(ends).toEqual([expect.objectContaining({ reason: 'interrupted', cause: 'picked-up' })]);
+        });
+
+        it('stops when a trap is found (owner 2026-12-04)', () => {
+            const f = corridor();
+            const { walk, ends } = recordingWalk();
+            walk.start(tileGoal(only(f, 'G')), snap({ knownTraps: 2 }));
+            walkOut(f, walk, i => snap({ knownTraps: i >= 1 ? 3 : 2 }));
+            expect(f.leader).toEqual({ x: 2, y: 0 });
+            expect(ends).toEqual([expect.objectContaining({ reason: 'interrupted', cause: 'trap' })]);
+        });
+
+        it('stops at a hunger warning, and not for a belly that is only lower (owner 2026-12-04)', () => {
+            const f = corridor();
+            const { walk, ends } = recordingWalk();
+            walk.start(tileGoal(only(f, 'G')), snap({ bellyWarning: 1 }));
+            walkOut(f, walk, i => snap({ bellyWarning: i >= 2 ? 2 : 1 }));
+            expect(f.leader).toEqual({ x: 3, y: 0 });
+            expect(ends).toEqual([expect.objectContaining({ reason: 'interrupted', cause: 'hungry' })]);
+        });
+
+        it('notices nothing the second time it is told the same state', () => {
+            const f = corridor();
+            const { walk, ends } = recordingWalk();
+            walk.start(tileGoal(only(f, 'G')), snap());
+            walk.observe(snap());
+            walk.observe(snap());
+            expect(walk.active).toBe(true);
+            expect(ends).toEqual([]);
         });
 
         it('does nothing when no walk is going', () => {

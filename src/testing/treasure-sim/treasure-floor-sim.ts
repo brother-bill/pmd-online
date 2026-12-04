@@ -11,8 +11,9 @@
  *     `floorGenerationProps(dl)` and the floor's hidden-staircase roll;
  *  3. `DungeonStateManager.processGenerationResult`, which rolls every item
  *     tile (a Poké pile or one `FLOOR_LOOT_POOL` draw);
- *  4. `layShopWares` (the Kecleon stall, when the floor has one);
- *  5. `floorHasSealedStairs`, then `sealedStairsSite` and `sealStairsAt`.
+ *  4. `layBonusWonderTile` (`BALANCE.wonderTileFloorChance`);
+ *  5. `layShopWares` (the Kecleon stall, when the floor has one);
+ *  6. `floorHasSealedStairs`, then `sealedStairsSite` and `sealStairsAt`.
  *
  * The scene's `buryItems` (between 3 and 4) is left out on purpose. Buried
  * items roll on a stream of their own off the floor seed, never the
@@ -26,7 +27,7 @@
  * A sealed chamber (`DungeonScene.buildDetourFloor` with `'chamber'`):
  * `buildSecretRoom(seed, sealedChamberShape())`, the gameplay stream seeded
  * from `seed ^ 0x53c7e7`, `processGenerationResult` over the room, and
- * `chamberTreasure(seed)` set on the builder's treasure tile.
+ * `chamberTreasure(seed, dl)` set on the builder's treasure tile.
  *
  * Seeded throughout; nothing reads `Math.random`. Each build reseeds the
  * gameplay stream itself, as the scene does, so the order floors are built
@@ -45,7 +46,7 @@ import {
     floorHasHiddenStairs,
 } from '../../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
 import { DungeonStateManager } from '../../app/features/dungeon/lib/dungeon-state';
-import { layShopWares, sealedStairsSite } from '../../app/features/dungeon/lib/floor-dressing';
+import { layBonusWonderTile, layShopWares, sealedStairsSite } from '../../app/features/dungeon/lib/floor-dressing';
 import { buildSecretRoom } from '../../app/features/dungeon/lib/secret-room/secret-room-builder';
 
 /** One item on the ground (a Poké pile included), as `getItemLocations` reports it. */
@@ -101,6 +102,7 @@ export function simulateFloor(floorSeed: number, dl: number, stairsLeadToBoss = 
             : undefined,
     );
     const rolled = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
+    layBonusWonderTile(tiles, state, floorSeed, { x: info.player_spawn_x, y: info.player_spawn_y });
     const wares = layShopWares(state, floorSeed, dl);
     const sealRolled = floorHasSealedStairs(floorSeed);
     const sealSite = sealedStairsSite(tiles, state, floorSeed);
@@ -115,7 +117,7 @@ export interface SimChamber {
     items: SimItem[];
     /** The builder's treasure tile (null when the footprint left none). */
     treasure: GridPosition | null;
-    /** `chamberTreasure(seed)`, the box set on the treasure tile. */
+    /** `chamberTreasure(seed, dl)`, the box set on the treasure tile. */
     box: string;
 }
 
@@ -128,7 +130,7 @@ export function simulateChamber(floorSeed: number, dl: number): SimChamber {
     state.setTrapSalt(salted);
     state.setMoneyLevel(dl);
     state.processGenerationResult(room.tiles);
-    const box = chamberTreasure(floorSeed);
+    const box = chamberTreasure(floorSeed, dl);
     if (room.treasure) state.setItemAt(room.treasure.x, room.treasure.y, box);
     const items = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
     return { items, treasure: room.treasure, box };

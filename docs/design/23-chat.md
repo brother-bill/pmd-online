@@ -59,6 +59,12 @@ section is unchanged.
   other. Zosma, which has no code gate, has a Report action on a typed line
   (doc 50 §10.4).
 
+**Channels (doc 84, 2026-12-04).** A player holding a party and a Zosma world
+picks where a line goes with a Team / Town toggle: Team keeps it in the
+party room, Town sends it to the world room and the party as before. Every
+line says its channel. Direct messages to friends are planned there, not
+built.
+
 ---
 
 ## §2 Transport
@@ -892,6 +898,18 @@ and gated on the Charter once T0 merges (say so in the PR).
 > from and written to `pmdTownRecords.quickChatUnlocked`, with the old
 > `profile.settings.quickChatUnlocked` string still read (never written) so a
 > save from before the move keeps its phrases.
+>
+> **As changed (2026-12-04):** the dungeon log no longer waits for chat. The
+> log is this widget, so the gate above left every solo player without a
+> combat log on the tutorial floor and in Tiny Woods (the induction comes
+> after both), and a player who never walked into the guild without one in
+> every dungeon (player reports, 2026-12-03 and 2026-12-04). On a floor the
+> widget is now always up (still hidden for a dungeon cutscene). While chat
+> is locked it is log-only (`ChatWidgetComponent.logOnly`): combat and event
+> lines only, with no footer (field, Quick Chat, keyboard, send), no help, no
+> T, Enter or SELECT into a composer, and no chat lines. Town and the
+> districts keep the Charter gate, so the induction still gives chat. A
+> party opens chat as before, so a party floor is never log-only.
 
 **Touches (narrow, so it serializes only where it must):**
 `src/app/features/multiplayer/services/party-session.service.ts`,

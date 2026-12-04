@@ -14,7 +14,6 @@ import { DungeonTurnStore } from './dungeon-turn.store';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';
-import { BALANCE } from '../../../../shared/config/balance.config';
 import { ALLY_TACTICS, DEFAULT_ALLY_TACTIC, allyTacticRules, isAllyTactic } from './ally-tactics';
 import type { AllyTactic } from './ally-tactics';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
@@ -37,13 +36,20 @@ import type { GridPosition } from '../../../../shared/types/grid';
  *   y=2    . . . . . . . . . .  .  .
  *   y=3    . . . . . . . . . .  .  .
  * ```
- * Leader at (2,2), ally at (3,2), and one foe placed per case.
+ * Leader at (2,2), ally at (3,2), and one foe placed per case. The
+ * engagement-set cases ("Let's go together", #5608) open the room further
+ * west (`minX`) so the leader has six tiles to walk away in.
  */
 
 const FLOOR_MIN_X = 1;
 const FLOOR_MAX_X = 12;
 const FLOOR_MIN_Y = 1;
 const FLOOR_MAX_Y = 3;
+/** Well outside "Let's go together"'s engagement set, and still in sight. */
+const FAR_FOE_X = 10;
+
+const chebyshev = (a: GridPosition, b: GridPosition) =>
+    Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 function makeEntity(
     id: string,
@@ -77,6 +83,12 @@ interface Board {
     foe: DungeonEntity;
     /** Run `turns` ally decisions, committing each move to the grid. */
     run(turns: number): EntityAction;
+    /**
+     * One turn of the leader walking west a tile (setting the tile he left
+     * as the one to trail onto), then the ally's decision, then — when
+     * `foeFollows` — the foe stepping a tile toward the leader.
+     */
+    walkWest(opts?: { foeFollows?: boolean }): EntityAction;
 }
 
 function makeBoard(opts: {
@@ -84,17 +96,24 @@ function makeBoard(opts: {
     allyAt: GridPosition;
     foeAt: GridPosition;
     leaderAt?: GridPosition;
+    /** West edge of the open room (default FLOOR_MIN_X). */
+    minX?: number;
+    /** More foes, beyond the one every case has. */
+    moreFoesAt?: GridPosition[];
 }): Board {
     const leader = makeEntity('player', opts.leaderAt ?? { x: 2, y: 2 }, { isPlayer: true });
     const ally = makeEntity('ally-1', opts.allyAt, { isAlly: true, species: 'Bulbasaur' });
     const foe = makeEntity('enemy-1', opts.foeAt, { species: 'Rattata' });
-    const entities = [leader, ally, foe];
+    const more = (opts.moreFoesAt ?? []).map((pos, i) => makeEntity(`enemy-${i + 2}`, pos, { species: 'Rattata' }));
+    const entities = [leader, ally, foe, ...more];
+    const minX = opts.minX ?? FLOOR_MIN_X;
+    let vacated: GridPosition | null = null;
 
     const grid = new EntityGrid();
     for (const e of entities) grid.add(e);
 
     const isWalkable = (pos: GridPosition) =>
-        pos.x >= FLOOR_MIN_X &&
+        pos.x >= minX &&
         pos.x <= FLOOR_MAX_X &&
         pos.y >= FLOOR_MIN_Y &&
         pos.y <= FLOOR_MAX_Y;
@@ -109,6 +128,7 @@ function makeBoard(opts: {
             return !occupant || occupant.id === entity.id;
         },
         getAllyTactic: (entityId: string) => (entityId === ally.id ? opts.tactic : undefined),
+        leaderVacatedTile: () => vacated,
     } as unknown as TurnEngineContext;
 
     const run = (turns: number): EntityAction => {
@@ -123,50 +143,61 @@ function makeBoard(opts: {
         return last;
     };
 
-    return { context, grid, leader, ally, foe, run };
+    const walkWest = (walk: { foeFollows?: boolean } = {}): EntityAction => {
+        const from = { ...leader.position };
+        const to = { x: from.x - 1, y: from.y };
+        expect(context.canMoveTo(leader, to)).toBe(true);
+        grid.moveEntity(leader, from, to);
+        vacated = from;
+        const action = run(1);
+        vacated = null;
+        if (walk.foeFollows) {
+            const step = { x: foe.position.x - Math.sign(foe.position.x - leader.position.x), y: foe.position.y };
+            if (context.canMoveTo(foe, step)) grid.moveEntity(foe, { ...foe.position }, step);
+        }
+        return action;
+    };
+
+    return { context, grid, leader, ally, foe, run, walkWest };
 }
 
 /** Seeded before every case: move choice is a weighted RNG draw. */
 beforeEach(() => seedGameplayRng(20260914));
 
 describe('ally tactics — where the ally ends up after four turns', () => {
-    it("'Let's go together' clears the room you are in, then comes back", () => {
-        // Foe three tiles off, well inside the leash — the ally closes, and
-        // once adjacent it attacks rather than walking past.
+    it("'Let's go together' leaves a foe across a gap alone and stays at your side", () => {
+        // Foe three tiles off with two empty tiles between: in plain sight,
+        // beside neither the ally nor the leader, so outside the engagement
+        // set. The ally does not close on it (owner report 2026-12-04: it
+        // used to, then fought there).
         const board = makeBoard({
             tactic: 'together',
             allyAt: { x: 3, y: 2 },
             foeAt: { x: 6, y: 2 },
         });
         const last = board.run(4);
-        expect(board.ally.position).toEqual({ x: 5, y: 2 });
-        expect(last.type).toBe('attack');
+        expect(board.ally.position).toEqual({ x: 3, y: 2 });
+        expect(last.type).toBe('wait');
     });
 
-    it("'Let's go together' will NOT chase past the leash — it stays with you", () => {
-        // Foe beyond BALANCE.allyLeashRange of the leader at (2,2): the ally
-        // sees it (open room) and deliberately declines the chase, closing
-        // on the leader instead. This is the whole difference between this
-        // order and "Go after foes".
-        const foeX = 2 + BALANCE.allyLeashRange + 2;
+    it("'Let's go together' walks back to you past a far foe", () => {
         const board = makeBoard({
             tactic: 'together',
             allyAt: { x: 6, y: 2 },
-            foeAt: { x: foeX, y: 2 },
+            foeAt: { x: FAR_FOE_X, y: 2 },
         });
         board.run(4);
         expect(board.ally.position).toEqual({ x: 3, y: 2 });
     });
 
-    it("'Go after foes' chases the same far foe the leash refused", () => {
-        const foeX = 2 + BALANCE.allyLeashRange + 2;
+    it("'Go after foes' chases the same far foe 'Let's go together' leaves alone", () => {
         const board = makeBoard({
             tactic: 'go-after-foes',
             allyAt: { x: 6, y: 2 },
-            foeAt: { x: foeX, y: 2 },
+            foeAt: { x: FAR_FOE_X, y: 2 },
         });
         const last = board.run(4);
-        expect(board.ally.position).toEqual({ x: foeX - 1, y: 2 });
+        expect(board.ally.position).toEqual({ x: FAR_FOE_X - 1, y: 2 });
         expect(last.type).toBe('attack');
     });
 
@@ -249,12 +280,118 @@ describe('ally tactics — where the ally ends up after four turns', () => {
     });
 });
 
+/**
+ * "Let's go together" (#5608, owner report 2026-12-04): the partner fights
+ * only its ENGAGEMENT SET, the foes adjacent to it or to the leader, and
+ * otherwise walks with the leader. Before, the order pursued anything within
+ * six tiles of the leader, so a leader walking away from a foe a tile or two
+ * off lost the partner to it.
+ */
+describe("ally tactics — 'Let's go together' fights only what is beside you or it", () => {
+    const walkAway = (foeX: number, foeFollows: boolean) => {
+        const board = makeBoard({
+            tactic: 'together',
+            leaderAt: { x: 4, y: 2 },
+            allyAt: { x: 5, y: 2 },
+            foeAt: { x: foeX, y: 2 },
+            minX: -3,
+        });
+        for (let turn = 0; turn < 6; turn++) {
+            const before = board.ally.position.x;
+            const action = board.walkWest({ foeFollows });
+            expect(action.type, `turn ${turn + 1}`).not.toBe('attack');
+            expect(board.ally.position.x, `turn ${turn + 1}: stepped east`).toBeLessThanOrEqual(before);
+            expect(
+                chebyshev(board.ally.position, board.leader.position),
+                `turn ${turn + 1}: left the leader`,
+            ).toBeLessThanOrEqual(1);
+        }
+        return board;
+    };
+
+    it('the leader walks away from a foe across a one-tile gap: the partner comes along', () => {
+        const board = walkAway(7, false);
+        expect(board.leader.position).toEqual({ x: -2, y: 2 });
+    });
+
+    it('…across a two-tile gap', () => {
+        walkAway(8, false);
+    });
+
+    it('…with the foe following the leader', () => {
+        const board = walkAway(7, true);
+        // The foe kept pace (one tile a turn), so it was in sight throughout.
+        expect(board.foe.position.x).toBe(1);
+    });
+
+    it('a foe beside the leader but not beside the partner is struck within 2 turns', () => {
+        // Foe directly behind the leader: two tiles from the partner. One
+        // step puts the partner beside both, and the next turn it swings.
+        const board = makeBoard({
+            tactic: 'together',
+            leaderAt: { x: 4, y: 2 },
+            allyAt: { x: 5, y: 2 },
+            foeAt: { x: 3, y: 2 },
+        });
+        const actions = [board.run(1), board.run(1)];
+        expect(actions.map(a => a.type)).toContain('attack');
+        expect(chebyshev(board.ally.position, board.foe.position)).toBe(1);
+        expect(chebyshev(board.ally.position, board.leader.position)).toBe(1);
+    });
+
+    it('a foe beside the partner is attacked, not walked away from', () => {
+        const board = makeBoard({
+            tactic: 'together',
+            leaderAt: { x: 4, y: 2 },
+            allyAt: { x: 5, y: 2 },
+            foeAt: { x: 6, y: 2 },
+            minX: -3,
+        });
+        const action = board.walkWest();
+        expect(action.type).toBe('attack');
+        expect(action.direction).toBe('right');
+        expect(board.ally.position).toEqual({ x: 5, y: 2 });
+    });
+
+    it('a foe beside the leader outranks a nearer one beside neither', () => {
+        // Partner two tiles behind the leader; one foe at the leader's far
+        // side (three tiles off), one two tiles off the other way. The
+        // nearer is outside the set, so the partner heads for the leader
+        // rather than for it.
+        const board = makeBoard({
+            tactic: 'together',
+            leaderAt: { x: 3, y: 2 },
+            allyAt: { x: 5, y: 2 },
+            foeAt: { x: 2, y: 2 },
+            moreFoesAt: [{ x: 7, y: 2 }],
+        });
+        board.run(1);
+        expect(board.ally.position.x).toBe(4);
+    });
+
+    it('a remembered foe out of sight is not chased', () => {
+        const remembered = (tactic: AllyTactic) => {
+            seedGameplayRng(20260914);
+            const board = makeBoard({ tactic, allyAt: { x: 3, y: 2 }, foeAt: { x: 7, y: 2 } });
+            board.run(1);
+            // Seen, so remembered — then gone from view.
+            expect((board.ally as { lastKnownPlayerPos?: GridPosition }).lastKnownPlayerPos).toBeDefined();
+            board.grid.remove(board.foe);
+            board.run(3);
+            return board.ally.position;
+        };
+        expect(remembered('together')).toEqual({ x: 3, y: 2 });
+        // The same memory IS chased under "Go after foes" — the case has teeth.
+        expect(remembered('go-after-foes').x).toBeGreaterThan(3);
+    });
+});
+
 describe('ally tactics — the default and the table', () => {
     it('an ally with no order given behaves as "Let\'s go together"', () => {
         const ordered = makeBoard({
             tactic: DEFAULT_ALLY_TACTIC,
             allyAt: { x: 6, y: 2 },
-            foeAt: { x: 2 + BALANCE.allyLeashRange + 2, y: 2 },
+            foeAt: { x: FAR_FOE_X, y: 2 },
         });
         ordered.run(4);
         const orderedTile = { ...ordered.ally.position };
@@ -265,7 +402,7 @@ describe('ally tactics — the default and the table', () => {
             // "no order given" path the store's default backs.
             tactic: 'together',
             allyAt: { x: 6, y: 2 },
-            foeAt: { x: 2 + BALANCE.allyLeashRange + 2, y: 2 },
+            foeAt: { x: FAR_FOE_X, y: 2 },
         });
         (unordered.context as { getAllyTactic?: unknown }).getAllyTactic = () => undefined;
         unordered.run(4);
@@ -341,8 +478,9 @@ describe('ally tactics — the order reaches the AI, and lifting it lets go', ()
 
     it("'Wait there' holds while the leader walks four tiles off; 'together' brings it back", () => {
         // Ally BESIDE the leader, the way a partner spawns. The one foe is
-        // parked past the leash from where the leader ends up, so the release
-        // half reads as following rather than as a chase.
+        // parked away from where the leader ends up, outside "together"'s
+        // engagement set, so the release half reads as following rather
+        // than as a fight.
         const board = makeBoard({
             tactic: 'wait-there',
             leaderAt: { x: 6, y: 2 },
@@ -350,8 +488,6 @@ describe('ally tactics — the order reaches the AI, and lifting it lets go', ()
             foeAt: { x: FLOOR_MAX_X, y: 3 },
         });
         const rooted = { ...board.ally.position };
-        const chebyshev = (a: GridPosition, b: GridPosition) =>
-            Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
         // The leader walks west one tile a turn; the ally decides after each.
         while (chebyshev(board.leader.position, rooted) < 4) {
@@ -361,9 +497,7 @@ describe('ally tactics — the order reaches the AI, and lifting it lets go', ()
         }
         expect(chebyshev(board.leader.position, rooted)).toBe(4);
         expect(board.ally.position).toEqual(rooted);
-        expect(chebyshev(board.foe.position, board.leader.position)).toBeGreaterThan(
-            BALANCE.allyLeashRange,
-        );
+        expect(chebyshev(board.foe.position, board.leader.position)).toBeGreaterThan(1);
 
         // Lift the order. The leader stands still; the partner closes.
         (board.context as { getAllyTactic?: unknown }).getAllyTactic = () => 'together';

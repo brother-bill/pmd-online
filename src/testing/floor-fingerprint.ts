@@ -31,6 +31,7 @@ import {
 } from '../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
 import type { Tile } from '../app/shared/lib/floor-generator';
 import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
+import { layBonusWonderTile } from '../app/features/dungeon/lib/floor-dressing';
 import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/shared/lib/util/rng';
 import { BALANCE } from '../app/shared/config/balance.config';
 import { dungeonLevel, getDungeonById } from '../app/shared/config/dungeon-registry';
@@ -148,6 +149,10 @@ export function fingerprintFloor(
             : undefined,
     );
     state.buryItems(tiles, floorSeed);
+    // The bonus Wonder Tile, which the scene lays next (before the stall and
+    // the seal, neither of which this fingerprint builds). It reads only the
+    // generator's flags, so it is part of what a rescue code promises.
+    layBonusWonderTile(tiles, state, floorSeed, { x: info.player_spawn_x, y: info.player_spawn_y });
 
     let terrain = 2166136261;
     let walkable = 0;

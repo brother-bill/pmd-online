@@ -29,6 +29,7 @@
  * - the buried items: `buryItems`, its stream salt, `BURIED_LOOT_TABLE`
  *   and the buried-item density (`BALANCE.buriedItemDensity`, a dungeon's
  *   own `buriedItemDensity`),
+ * - the bonus Wonder Tile (`layBonusWonderTile`, `wonderTileFloorChance`),
  * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`.
  *
  * You do not have to remember that list. `floor-purity.spec.ts` pins the
@@ -131,7 +132,18 @@
  *     override layer (`BALANCE.floorPropertyOverrides`), whose one row (the
  *     Pit's) is empty, so it moved nothing.
  *
- * 9 — buried items exist (2026-12-04), on top of v8. Until now the
+ * 9 — a seeded share of floors lays one extra Wonder Tile (owner,
+ *     2026-12-04: more Wonder Tiles, never one on every floor).
+ *     `layBonusWonderTile` (floor-dressing.ts) rolls
+ *     `BALANCE.wonderTileFloorChance` off the floor seed's own hash and
+ *     puts the tile on a plain room tile picked the same way, after
+ *     `processGenerationResult`, and the fingerprint lays it in the same
+ *     place. It draws nothing from the gameplay stream, so items, traps
+ *     and the enemy roster are untouched. None of the three pinned floors
+ *     rolls one, so their hashes did not move; the one floor in seven or so
+ *     that does carries a Wonder Tile a v8 code's floor did not have.
+ *
+ * 10 — buried items exist (2026-12-04), on top of v9. Until now the
  *     generator flagged 8-12 wall tiles with `f_item` on every floor and the
  *     state pass skipped walls, so nothing was ever buried. Now `buryItems`
  *     rolls each flagged wall from `BURIED_LOOT_TABLE` on its own stream
@@ -139,8 +151,8 @@
  *     density is `BALANCE.buriedItemDensity` (3, so one to four), or a
  *     dungeon's own (the two Buried Relics). PIGO spends the same draws
  *     whatever the density, so comparing the three pinned floors field by
- *     field against v8, only the new `buried` field moved: terrain, stairs,
+ *     field against v9, only the new `buried` field moved: terrain, stairs,
  *     spawn tiles, floor items, traps and the gameplay stream are identical.
  *     A rescue code promises the floor's loot, buried loot included.
  */
-export const GENERATOR_VERSION = 9;
+export const GENERATOR_VERSION = 10;

@@ -232,6 +232,7 @@ import {
     parsePresence,
     parseRunStart,
     parseRhythmMessage,
+    parsePartyEscape,
     parseStairsVote,
     parseTradeMessage,
     parseTableBye,
@@ -593,6 +594,20 @@ export interface StairsVotePayload {
      * `detourFromWireCode`. Always 0 on readiness.
      */
     secret: number;
+}
+
+/**
+ * "I escaped, and I carried our fallen out with me" (doc 10 §5). An Escape
+ * Orb (or a bazaar walk-out) ends the user's run; a teammate lying DOWN on
+ * that floor leaves with them as an escape instead of being stranded there
+ * with nobody left to revive them (Discord report 2026-12-04). `dungeon` is
+ * the presence `dungeonId` ('' when none), so a stale message cannot carry
+ * anybody out of a different run that happens to share the floor number.
+ */
+export interface PartyEscapePayload {
+    [key: string]: string | number;
+    floor: number;
+    dungeon: string;
 }
 
 const APP_ID = 'pmd-online';
@@ -1116,6 +1131,8 @@ export class PartySessionService {
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member reached the stairs during the window. */
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
+    /** A party member escaped the dungeon (Escape Orb), carrying the fallen. */
+    onPartyEscape?: (payload: PartyEscapePayload, fromPeerId: string) => void;
     /**
      * A party member (or, in the world, anyone in our room) flourished a move
      * in town — animate their ghost. `via` is `'world'` for the world room and
@@ -1245,6 +1262,7 @@ export class PartySessionService {
     private sendFloorHistoryPageAction?: (payload: FloorHistoryPage, to: string) => void;
     private sendStairsVoteAction?: (payload: StairsVotePayload) => void;
     private sendStairsReadyAction?: (payload: StairsVotePayload) => void;
+    private sendPartyEscapeAction?: (payload: PartyEscapePayload) => void;
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
@@ -1648,6 +1666,16 @@ export class PartySessionService {
             const ready = parseStairsVote(payload);
             if (ready) this.onStairsReady?.(ready, context.peerId);
         };
+        // Escape carry (doc 10 §5): the escaper takes the floor's fallen out
+        const partyEscape = makeAction<PartyEscapePayload>('pEscape');
+        this.sendPartyEscapeAction = payload => {
+            if (isCurrentRoom()) void partyEscape.send(payload);
+        };
+        partyEscape.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const escape = parsePartyEscape(payload);
+            if (escape) this.onPartyEscape?.(escape, context.peerId);
+        };
 
         // Hub move flourish (doc 08): cosmetic, fire-and-forget
         const emote = makeAction<{ move: string }>('emote');
@@ -1983,6 +2011,7 @@ export class PartySessionService {
         this.sendVoteAction = undefined;
         this.sendStairsVoteAction = undefined;
         this.sendStairsReadyAction = undefined;
+        this.sendPartyEscapeAction = undefined;
         this.sendFloorHistoryRequestAction = undefined;
         this.sendFloorHistoryPageAction = undefined;
         this.sendSnapshotRequestAction = undefined;
@@ -2489,9 +2518,16 @@ export class PartySessionService {
         return species && species !== 'Unknown' ? species : null;
     }
 
-    /** A world peer's pseudonym (§9): their presence, or failing that the roster. */
+    /**
+     * A world peer's name as this player sees it (§9): a party-mate's team
+     * name, through their presence `wid` (owner, 2026-12-04: party members
+     * see team names), else the pseudonym, from their world presence or
+     * failing that the roster.
+     */
     worldPeerName(worldPeerId: string): string | null {
+        const teamName = this.peers().find(peer => peer.wid === worldPeerId)?.name.trim();
         return (
+            teamName ||
             this._worldPeers().get(worldPeerId)?.name ||
             this._worldRoster().find(entry => entry.id === worldPeerId)?.alias ||
             null
@@ -2863,6 +2899,11 @@ export class PartySessionService {
         this.sendStairsReadyAction?.({ floor, secret: 0 });
     }
 
+    /** Escaper → everyone: I left floor `floor` by escape; my fallen come with me. */
+    announcePartyEscape(payload: PartyEscapePayload): void {
+        this.sendPartyEscapeAction?.(payload);
+    }
+
     /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
     sendEmote(moveName: string): void {
         this.sendEmoteAction?.({ move: moveName });
@@ -2912,8 +2953,10 @@ export class PartySessionService {
      */
     sendChat(payload: ChatPayload): void {
         // Strangers standing here hear what the world carries — Quick Chat,
-        // emotes and, with the world-talk flag on, Team Talk (§10.4 B).
-        if (worldCarriesChatKind(payload.k)) {
+        // emotes and, with the world-talk flag on, Team Talk (§10.4 B) —
+        // unless the line was said to the party only (`c: 'p'`, the Team
+        // channel, doc 84 §3), which never goes on the world room.
+        if (payload.c !== 'p' && worldCarriesChatKind(payload.k)) {
             this.sendWorldChatAction?.(payload);
         }
         if (!this.sendChatAction) return;

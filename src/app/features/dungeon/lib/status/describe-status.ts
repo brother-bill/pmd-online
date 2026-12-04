@@ -371,6 +371,9 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
     switch (status.type) {
         case 'poison':
         case 'badPoison':
+            // The sentence carries the rest of the EoS rule in words: the
+            // first beat on the next turn (`firstTurn: 1`), and no natural
+            // regen while it holds (`applyNaturalRegen`).
             return {
                 damage: BALANCE.statusDot[status.type].damage,
                 turns: BALANCE.statusDot[status.type].everyTurns,

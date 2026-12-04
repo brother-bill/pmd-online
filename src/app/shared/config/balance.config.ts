@@ -472,6 +472,17 @@ export const BALANCE = {
      */
     stairsVoteMs: 10_000,
     /**
+     * How long a DOWNED co-op player waits with no teammate standing in the
+     * dungeon before their run ends as a defeat (doc 10 §5, Discord report
+     * 2026-12-04: a leader's Escape Orb left the fallen teammate alone on
+     * the floor for good). An escaper carries the fallen out at once with
+     * `pEscape`; this is the net under everything else (an older escaper, a
+     * last teammate who collapsed, quit or dropped) and the slack that lets
+     * a `pEscape` beat the escaper's town presence. Above a presence beat or
+     * three, so one late heartbeat never ends a run.
+     */
+    coopStrandedGraceMs: 15_000,
+    /**
      * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
      * seconds, it should just skip the player's turn to try to unsoftlock").
      * A player the round is waiting on who has not acted this long has the
@@ -2505,15 +2516,39 @@ export const BALANCE = {
 
     // ─── Status odds (status-engine) ───
     /**
-     * Damage-over-time per status: `damage` HP every `everyTurns` world
-     * ticks. These lived as literals in `status-engine`'s own DOT_TABLE,
-     * which is the one tuning surface they must NOT live on — this file is.
-     * The numbers are unchanged by the move, and `combat-replay.golden`
-     * pins them, so a typo here is a red golden rather than silent drift.
+     * Damage-over-time per status: `damage` HP on world tick `firstTurn`,
+     * then every `everyTurns` ticks after it. With no `firstTurn` the first
+     * beat is on tick `everyTurns` (`dotBeatLands` in `status-engine`). These
+     * lived as literals in `status-engine`'s own DOT_TABLE, which is the one
+     * tuning surface they must NOT live on — this file is.
+     *
+     * The two poisons are Explorers of Sky's (#5509), read from the ROM.
+     * pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c`) ticks one countdown per body at the end
+     * of each turn, and the constants it reads are pmdsky-debug's
+     * `symbols/overlay10.yml` names, at the addresses that file gives
+     * (NA in brackets):
+     *  - Poisoned: `POISON_DAMAGE` 2 [0x22C44D8], `POISON_DAMAGE_COOLDOWN`
+     *    20 [0x22C46A8].
+     *  - Badly poisoned: `BAD_POISON_DAMAGE_COOLDOWN` 5 [0x22C4414], and the
+     *    damage is `BAD_POISON_DAMAGE_TABLE[n]` [0x22C4C9C], where n counts
+     *    the beats so far (capped at 29). That is the hook for an escalation,
+     *    but all 30 entries are 6, so bad poison never escalates in EoS: a
+     *    flat 6 every 5 turns, and nothing here models a ramp.
+     *  - The first beat lands at the end of the very next turn (Bulbapedia,
+     *    "Status condition (Mystery Dungeon)": "loses 2 HP at the end of its
+     *    next turn, and every 20 turns after that"), hence `firstTurn: 1`.
+     *    That page gives bad poison "every 2 turns". The ROM's 5 wins.
+     * Both poisons also stop natural HP regen in EoS (the same page), which
+     * `applyNaturalRegen` already does.
+     *
+     * Burn is left at our own numbers. The same ROM says 6 HP every 50
+     * turns (`BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN`) and Bulbapedia says
+     * every 20, and neither is this change's to make.
      */
     statusDot: {
-        poison: { damage: 1, everyTurns: 2 },
-        badPoison: { damage: 2, everyTurns: 2 },
+        poison: { damage: 2, everyTurns: 20, firstTurn: 1 },
+        badPoison: { damage: 6, everyTurns: 5, firstTurn: 1 },
         burn: { damage: 2, everyTurns: 3 },
     },
     /** Chance a sleeping entity wakes when hit. */
@@ -2945,6 +2980,30 @@ export const BALANCE = {
      * rise toward 5 once playtests show what the dig feels like.
      */
     inWallBellyPerTurn: 2,
+    /**
+     * Belly the local player's own turn costs, in THOUSANDTHS of a point
+     * (#5509, EoS parity). Explorers of Sky drains 0.1 a turn: pmdsky-debug,
+     * `symbols/overlay29.yml`, `BELLY_LOST_PER_TURN` (NA 0x2310A70), "the
+     * base value by which belly is decreased every turn", raw 0x199A, "the
+     * closest approximation to 0.1" in its 16-fraction-bit fixed point. EoS
+     * keeps belly as a whole part plus thousandths (`belly` /
+     * `belly_thousandths` in `headers/types/dungeon_mode/dungeon_mode.h`).
+     * Ours stays a whole number in the store (the run quicksave, presence,
+     * the rescue snapshot), so the turn engine carries the thousandths
+     * itself and takes a point each time they reach 1000: 100 turns cost 10.
+     * It runs on the personal clock only (doc 10 §3). Until #5509 it was 1
+     * every 3 turns, 33 per 100.
+     */
+    bellyDrainPerTurnThousandths: 100,
+    /**
+     * Energy Saver [Leader]: the drain above, scaled. EoS only says the Belly
+     * "empties slower" (the skill is `IQ_ENERGY_SAVER = 16` in pmdsky-debug's
+     * `headers/types/common/enums.h`, and no source found gives its number),
+     * so this keeps the game's old relative slow-down, 1 every 4 turns
+     * against 3: x3/4. A scale, never an interval, so it can never drain
+     * faster than no skill at all.
+     */
+    energySaverBellyDrainScale: 0.75,
 
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
     /** Free-roam/debug uses the midgame terrain profile. */
@@ -3522,6 +3581,31 @@ export const BALANCE = {
      */
     wonderTileMaxStatusesCured: 99,
     /**
+     * The chance that a floor lays one EXTRA Wonder Tile on top of its traps
+     * (owner, 2026-12-04, answering phearow's "at least one Wonder Tile per
+     * floor" from Discord: raise it, but never guarantee one).
+     *
+     * How Explorers of Sky places them: a Wonder Tile is a trap. Its floor
+     * build (`SpawnNonEnemies`, ported in `floor-generator/dungeon.ts`) lays
+     * `RandRange(trap_density / 2, trap_density)` trap tiles, and each one's
+     * type is drawn from that floor's trap weights in mappa_s.bin, where the
+     * Wonder Tile is one entry among the traps (SkyTemple's wiki, "Dungeon
+     * Floor": Wonder Tiles count as traps and toward the trap density).
+     * Nothing in EoS guarantees one, and a floor with trap density 0 lays
+     * none. Ours does the same through `trapIdentityAt` (weight 4 in
+     * every band of `trap-table.ts`), so before this knob a floor at DL 1-11
+     * never had one (`floorHazardsByDL` lays no traps there) and a floor
+     * from DL 15 had about 8-9%.
+     *
+     * This roll is the step past EoS: a seeded per-floor chance, independent
+     * of trap density, of one more Wonder Tile on a plain room tile
+     * (`layBonusWonderTile`, floor-dressing.ts). At 0.15 an early floor has
+     * a 15% chance of one and a deep floor about 22% with the trap pool's;
+     * a three-floor Tiny Woods run sees one on about 39% of runs. 0 turns it
+     * off; 1 would be the guarantee the owner declined.
+     */
+    wonderTileFloorChance: 0.15,
+    /**
      * The spring beat (doc 30 §1.2): a trap or tile that goes off on a tile
      * the leader can see pops there and plays its burst for this long
      * BEFORE its effect lands (`trap-spring-animation.ts`). The turn engine
@@ -3783,6 +3867,11 @@ export const BALANCE = {
      *   scene re-reads the tile under the pointer and retargets the walk.
      * - `markerFadeMs`: how long the destination marker takes to fade once
      *   the walk ends (reduced motion removes it at once).
+     * - `mapSnapTiles`: a press on the MINIMAP (owner 2026-12-04) that lands
+     *   on a wall or the unexplored walks to the nearest tile a click would
+     *   take, up to this many tiles away. A map tile is 6 design px, a
+     *   couple of screen px on a phone, so a finger needs the slack; 2 is a
+     *   corridor's width either side, never the next room.
      */
     dungeonClickWalk: {
         maxSearchNodes: 10_608,
@@ -3790,6 +3879,7 @@ export const BALANCE = {
         pointerFaceDeadZonePx: 12,
         heldRetargetMs: 120,
         markerFadeMs: 250,
+        mapSnapTiles: 2,
     },
     /**
      * X-Ray Specs' reveal radius in TILES, measured chebyshev from the
@@ -3819,13 +3909,38 @@ export const BALANCE = {
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
     /**
-     * How far from the leader an ally under a LEASHED order ("Let's go
-     * together", doc 30 §1.5) will chase a foe. Deliberately just inside
-     * roomSight: a partner clears the room you are standing in and does not
-     * vanish down the corridor after the one Zubat at the far edge of it.
-     * "Go after foes" ignores this — that order is the opposite choice.
+     * A partner at or under this share of its max HP stops trading blows
+     * (enemy-ai `lowHpAction`, #5608): a heal that reaches it outranks an
+     * attack, and with none it steps back beside the leader, out of every
+     * foe's reach. The same share of the LEADER's HP makes a team heal that
+     * reaches the leader outrank an attack. Above Escapist's quarter, so a
+     * holder heals or steps back first and only breaks off lower down.
      */
-    allyLeashRange: 6,
+    allyLowHpFraction: 1 / 3,
+    /**
+     * "Go after foes" is the order to fight: a partner under it keeps
+     * swinging down to this share, and only then heals or steps back.
+     */
+    allyLowHpFightFraction: 0.15,
+    /**
+     * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
+     * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
+     * foe closes in and nothing is adjacent yet.
+     *  - `allyBuffFoeRange`: the foe is at most this many tiles away
+     *    (Chebyshev). A foe farther off may never arrive, and a boost cast
+     *    for nothing is a turn the leader walked alone.
+     *  - `allyBuffMaxStage`: the raised stage is under this, on the PMD
+     *    0–20 scale (neutral 10, two per mainline stage): one Swords Dance,
+     *    or two Howls, and then it attacks.
+     *  - `allyBuffMinHp`: at least this share of max HP; a hurt partner's
+     *    turn is worth more on a heal or a step back.
+     *  - `allyBuffShare`: the chance it spends an eligible turn on it,
+     *    rolled once, like a setup row's share.
+     */
+    allyBuffFoeRange: 4,
+    allyBuffMaxStage: 14,
+    allyBuffMinHp: 0.5,
+    allyBuffShare: 0.5,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
@@ -5694,7 +5809,9 @@ export const BALANCE = {
      *  - `buffs`: the one meal buff slot's two buffs. Each is taken as the
      *    LARGER of it and its IQ skill, never the product, so a meal never
      *    stacks past what Energy Saver or Exp. Elite already give.
-     *    `hearty`: belly drops every `bellyDepleteInterval` turns.
+     *    `hearty`: the belly drain (`bellyDrainPerTurnThousandths`) is
+     *    scaled by `bellyDrainScale`, Energy Saver's x3/4. The smaller
+     *    scale of the two wins (the larger slow-down), never their product.
      *    `bright`: the player's own EXP ×`xpMult`.
      */
     cafeMeal: {
@@ -5705,7 +5822,7 @@ export const BALANCE = {
         validGameDays: 2,
         maxBellyBonus: { byTier: [10, 10, 15, 15] as readonly number[], max: 15 },
         buffs: {
-            hearty: { bellyDepleteInterval: 4 },
+            hearty: { bellyDrainScale: 0.75 },
             bright: { xpMult: 1.05 },
         },
     },
@@ -6453,6 +6570,22 @@ export const BALANCE = {
          * the ware you want comes up. Two, at 100 and 150 Poké.
          */
         maxRefreshesPerDay: 2,
+    },
+    /**
+     * The green counter's free food delivery after every dungeon clear
+     * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add
+     * a free refresh of food only after a clear, "very minimal", and
+     * "sometimes it can be a bad hit too"). Read by `foodRestockStock`.
+     */
+    shopFoodRestock: {
+        /**
+         * Rows one delivery can bring, one entry per value of its size draw,
+         * so each entry is equally likely. The 0 is the bad hit: one clear in
+         * six brings nothing. The mean is a row and a half.
+         */
+        sizes: [0, 1, 1, 2, 2, 3],
+        /** Copies of each row. One, so a delivery tops up a bag rather than fills it. */
+        qty: 1,
     },
     // ─── Spinda's Café (doc 45 §2.8) ───
     /**

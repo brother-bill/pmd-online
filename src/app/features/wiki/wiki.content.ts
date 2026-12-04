@@ -1323,7 +1323,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Sight and the clock', bullets: [
                 'Enemies see the same way you do. Lingering costs you.',
-                'The Belly drops as you take turns. At zero you lose HP every turn instead. Eat to refill it.',
+                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. A leader with Energy Saver or a hearty café meal slows it (the two do not add up). At zero you lose HP every turn instead. Eat to refill it.`,
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
@@ -1523,7 +1523,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
                 'Bosses take halved durations, and petrification and holds never land on them.',
-                `Poison takes ${BALANCE.statusDot.poison.damage} HP every ${BALANCE.statusDot.poison.everyTurns} turns, bad poison ${BALANCE.statusDot.badPoison.damage} every ${BALANCE.statusDot.badPoison.everyTurns}, and burn ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns}.`,
+                `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
@@ -1799,6 +1799,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Falling in a party does not end your run. You stay on the floor, and the party is told.',
                 'A teammate revives you with a Reviver Seed from their own bag: walk onto you, pick you from the seed’s list, or throw it at you. You come back with half HP and half PP.',
                 'If nobody does, reaching the next floor brings you back at 1 HP.',
+                'If a teammate escapes with an Escape Orb while you are down, they carry you out with them. If nobody on your team is left standing in the dungeon, your team is sent back as if you had all fainted.',
             ], note: 'Your own Reviver Seed cannot help once you are down. Carry seeds for your friends.' },
             { title: 'Zosma, the public town', paragraphs: [
                 'Sign in, open Play Together and press Join. The square, the districts, the Stadium and the café fill with other players. Leave takes you out without touching your party.',

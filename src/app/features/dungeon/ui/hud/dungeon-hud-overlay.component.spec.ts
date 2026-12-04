@@ -314,6 +314,79 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(document.activeElement).toBe(game);
     });
 
+    /**
+     * The minimap's walk-to cursor (owner 2026-12-04). The stub minimap gets
+     * the plate and button its template draws, so the group can take focus.
+     */
+    function withMap(view: ReturnType<typeof setup>) {
+        const minimap = view.host.querySelector('app-dungeon-minimap')!;
+        const plate = document.createElement('div');
+        plate.dataset['hudGroup'] = 'map';
+        const mapButton = document.createElement('button');
+        mapButton.className = 'map-button';
+        plate.append(mapButton);
+        minimap.append(plate);
+        return mapButton;
+    }
+
+    it('F6 reaches the map second, after the toolbar (owner 2026-12-04)', () => {
+        const view = setup();
+        const mapButton = withMap(view);
+        view.f6();
+        expect(view.overlay.activeFocusGroup()).toBe('toolbar');
+        view.f6();
+        expect(view.overlay.activeFocusGroup()).toBe('map');
+        expect(document.activeElement).toBe(mapButton);
+        view.f6();
+        expect(document.activeElement).toBe(view.card);
+    });
+
+    it('Shift+M and the pad\'s L3 go straight to the map, and again hand the game back', () => {
+        const view = setup();
+        const mapButton = withMap(view);
+        const sizeBefore = TestBed.inject(UiSettingsService).dungeonHudPrefs(false).minimap;
+        const shiftM = new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', shiftKey: true, bubbles: true, cancelable: true });
+        document.dispatchEvent(shiftM);
+        expect(shiftM.defaultPrevented).toBe(true);
+        expect(view.store.hudFocusActive()).toBe(true);
+        expect(view.overlay.activeFocusGroup()).toBe('map');
+        expect(document.activeElement).toBe(mapButton);
+        // M's map size did not cycle on the same press.
+        expect(TestBed.inject(UiSettingsService).dungeonHudPrefs(false).minimap).toBe(sizeBefore);
+        view.overlay.onFocusPad(HUD_FOCUS_PAD.MAP);
+        expect(view.store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(view.game);
+        view.overlay.onFocusPad(HUD_FOCUS_PAD.MAP);
+        expect(document.activeElement).toBe(mapButton);
+        // From another group, it moves to the map rather than leaving.
+        view.f6();
+        expect(view.overlay.activeFocusGroup()).toBe('moves');
+        view.overlay.onFocusPad(HUD_FOCUS_PAD.MAP);
+        expect(view.overlay.activeFocusGroup()).toBe('map');
+    });
+
+    it('a spot picked on the map asks the scene for the walk and hands the game back', () => {
+        const view = setup();
+        withMap(view);
+        view.overlay.toggleMapFocus();
+        expect(view.store.hudFocusActive()).toBe(true);
+        // The stub is a plain element, so the binding's $event is the DOM
+        // event itself: it carries the tile as the real output's value would.
+        view.host.querySelector('app-dungeon-minimap')!.dispatchEvent(Object.assign(new Event('walk'), { x: 7, y: 3 }));
+        view.fixture.detectChanges();
+        expect(view.store.mapWalkRequest()).toEqual({ x: 7, y: 3 });
+        expect(view.store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(view.game);
+        expect(view.store.takeMapWalkRequest()).toEqual({ x: 7, y: 3 });
+        expect(view.store.mapWalkRequest()).toBeNull();
+    });
+
+    it('the map is not reached while it cannot take focus (hidden, folded, the leader blinded)', () => {
+        const view = setup();
+        view.overlay.toggleMapFocus();
+        expect(view.store.hudFocusActive()).toBe(false);
+    });
+
     it('F6 lands on Skip tutorial while it is offered, the key its glyph names (R70)', () => {
         const { store, host, map, f6 } = setup();
         // Put after the group's other buttons, so landing on it is the
@@ -425,6 +498,61 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         coop.addEventListener('keydown', e => e.preventDefault());
         overlay.onFocusPad(HUD_FOCUS_PAD.UP);
         expect(document.activeElement).toBe(coop);
+    });
+
+    /**
+     * A quick slot pressed from the mode (Enter, Space or A on the focused
+     * slot) opens the ground menu's action list; backing out of it puts the
+     * mode back on THAT slot (WCAG 2.4.3). Pressed from the floor, it never
+     * held focus, and nothing is handed back. The ground menu is stubbed,
+     * so its call is caught here; its own spec drives the real list.
+     */
+    function withQuickSlots(view: ReturnType<typeof setup>) {
+        const group = document.createElement('div');
+        group.dataset['hudGroup'] = 'items';
+        const slots = [1, 2].map(n => {
+            const b = document.createElement('button');
+            b.dataset['quickSlot'] = String(n);
+            group.append(b);
+            return b;
+        });
+        view.host.querySelector('.bottom-bar')!.append(group);
+        const calls: { bagIndex: number; returnFocus?: () => void }[] = [];
+        const menu = {
+            activateQuickSlot: (bagIndex: number, opts: { returnFocus?: () => void } = {}) =>
+                calls.push({ bagIndex, returnFocus: opts.returnFocus }),
+        };
+        (view.overlay as unknown as { groundMenu: () => unknown }).groundMenu = () => menu;
+        return { slots, calls };
+    }
+
+    it('a quick slot pressed in the mode opens the list, and backing out hands focus back to that slot', () => {
+        const view = setup();
+        const { store, game, overlay } = view;
+        const { slots, calls } = withQuickSlots(view);
+        view.f6();
+        slots[1].focus();
+        expect(overlay.activeFocusGroup()).toBe('items');
+        (overlay as unknown as { onQuickSlot(slot: number, bagIndex: number): void }).onQuickSlot(1, 4);
+        expect(store.hudFocusActive()).toBe(false);
+        expect(calls).toHaveLength(1);
+        expect(calls[0].bagIndex).toBe(4);
+        // The menu takes focus, then the player backs out
+        game.focus();
+        calls[0].returnFocus!();
+        expect(store.hudFocusActive()).toBe(true);
+        expect(document.activeElement).toBe(slots[1]);
+        expect(overlay.activeFocusGroup()).toBe('items');
+        // …and the mode still hands the game back where it was before F6
+        overlay.leaveFocusMode(true);
+        expect(document.activeElement).toBe(game);
+    });
+
+    it('a quick slot pressed from the floor (Shift+1, a click) hands nothing back', () => {
+        const view = setup();
+        const { calls } = withQuickSlots(view);
+        (view.overlay as unknown as { onQuickSlot(slot: number, bagIndex: number): void }).onQuickSlot(0, 2);
+        expect(calls).toEqual([{ bagIndex: 2, returnFocus: undefined }]);
     });
 
     it('focus leaving every group ends the mode; a floor going down ends it too', () => {

@@ -722,9 +722,11 @@ export class DungeonStateManager {
     }
 
     /**
-     * Lay a specific trap on a tile (debug/test API, doc 11) — the identity
-     * is written directly rather than hashed, so a probe can put a known trap
-     * under a known foot.
+     * Lay a specific trap on a tile — the identity is written directly
+     * rather than hashed. The debug/test API uses it (doc 11), so a probe can
+     * put a known trap under a known foot, and so does the floor's bonus
+     * Wonder Tile (`layBonusWonderTile`, floor-dressing.ts), which is laid
+     * after the generator's traps and so has no hashed identity of its own.
      */
     setTrapAt(x: number, y: number, trapType: string, revealed = false): void {
         const key = `${x},${y}`;

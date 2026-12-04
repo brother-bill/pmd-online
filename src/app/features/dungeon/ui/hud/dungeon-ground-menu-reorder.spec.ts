@@ -71,6 +71,8 @@ function render(initialMoves: string[], initialLinks: boolean[]) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
+                // The main page's purse: Poké picked up on this run
+                runMoney: () => 0,
                 inventory: signal([]),
                 looseCount: () => 0,
                 playerEntity: player,

@@ -67,7 +67,7 @@ function fakeScene() {
         syncPartyPresence: frameWork.syncPartyPresence,
         syncDarknessLayer: frameWork.syncDarknessLayer,
         updateTurnClocks: frameWork.updateTurnClocks,
-        dungeonTurnStore: { currentWeather: () => null },
+        dungeonTurnStore: { currentWeather: () => null, mapWalkRequest: () => null },
         pollMonsterHouseCleared: vi.fn(),
         floorEncounterController: { poll: vi.fn() },
         pollTutorialMoments: vi.fn(),
@@ -94,7 +94,7 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
 
         await phases.onCreate();
         const first = { update: count(events, 'update'), postupdate: count(events, 'postupdate') };
-        // The pinch, the click walk's cancel poll (#4540), the walk-up
+        // The pinch, the click walk's cancel poll and minimap ask (#4540), the walk-up
         // prompt, the presence, the room poll, the weather, the darkness and
         // the detour framing; the bubbles' glue and the turn clocks.
         expect(first).toEqual({ update: 8, postupdate: 2 });

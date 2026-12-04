@@ -57,7 +57,7 @@ const onScreenStrings = en.story.settings.controls.onScreen;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -219,6 +219,57 @@ describe('Settings Always daytime', () => {
  * side, over stubbed services: which rows a device gets, and what a refused
  * full-screen request tells the player.
  */
+describe('Settings Quick slots use instantly', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let box: HTMLInputElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        box = document.querySelector<HTMLInputElement>('#quick-slots-instant-toggle')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        localStorage.removeItem('pmd:ui-settings');
+        vi.restoreAllMocks();
+    });
+
+    it('is a native checkbox under Controls, off by default, named and described in shipped English', () => {
+        expect(box).not.toBeNull();
+        expect(box.type).toBe('checkbox');
+        expect(box.classList).toContain('lib-game-checkbox');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(nameFromLabel(box)).toBe(enText('story.settings.controls.quickSlotsInstant.label'));
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(enText('story.settings.controls.quickSlotsInstant.hint'));
+        // In the Controls section, after its heading
+        const headings = [...document.querySelectorAll('h2.controls-title')];
+        const controls = headings.find(h => h.textContent?.trim() === enText('story.settings.controls.title'))!;
+        expect(controls.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(box.checked).toBe(false);
+    });
+
+    it('a press turns it on and off, and the store follows', () => {
+        box.click();
+        expect(settings.quickSlotsInstant()).toBe(true);
+        TestBed.tick();
+        expect(box.checked).toBe(true);
+        expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('On');
+        box.click();
+        expect(settings.quickSlotsInstant()).toBe(false);
+    });
+});
+
 describe('Settings screen options', () => {
     const controls = onScreenStrings;
     let dialogs: DialogService;
@@ -1147,6 +1198,7 @@ describe('Settings opens on the account', () => {
             ['Move', 'Arrow keys / WASD'],
             ['Attack', 'Space'],
             ['Talk / Interact', 'E or Space, or click the prompt'],
+            ['Walk on the map', 'Click a spot, or Shift+M → arrows → Enter'],
             ['Quick moves', 'Hold Q → direction'],
             ['Menu / Items', 'Esc'],
             ['Aim / target', 'Hold Z / C / R'],
@@ -1159,6 +1211,7 @@ describe('Settings opens on the account', () => {
             'Left stick / d-pad',
             'Ⓐ',
             'Ⓧ in town · Ⓐ in a dungeon',
+            'L3 → d-pad → Ⓐ',
             'Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ',
             'START / Ⓧ',
             'Ⓨ',
