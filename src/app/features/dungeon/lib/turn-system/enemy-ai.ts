@@ -1,6 +1,12 @@
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { Direction8 } from '../../../../shared/types/grid';
-import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import {
+    calculatePMDDamage,
+    calcPMDTypeEffectiveness,
+    getPMDMove,
+    moveDamageRule,
+    pmdGenerations,
+} from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
 import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
@@ -63,6 +69,8 @@ import {
 import { isOppositeGender } from './gender';
 import { weatherSightRange } from './weather-rules';
 import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
+import { lowHpStepBack } from './ally-positioning';
+import { activeAbility } from './ability-engine';
 
 /**
  * PMD-faithful enemy AI.
@@ -524,6 +532,64 @@ function getAdjacentPositions(pos: GridPosition): { pos: GridPosition; dir: Dire
     return result;
 }
 
+/** Is this body alive and at or under `share` of its max HP? */
+function isAtOrUnder(body: DungeonEntity, share: number): boolean {
+    return body.stats.hp > 0 && body.stats.hp <= body.stats.maxHp * share;
+}
+
+/**
+ * Is this partner low enough on HP to stop trading blows (#5608)? At or
+ * under `BALANCE.allyLowHpFraction`, or `allyLowHpFightFraction` under an
+ * order that fights on ("Go after foes").
+ */
+function lowOnHp(entity: DungeonEntity, orders: AllyTacticRules): boolean {
+    return isAtOrUnder(entity, orders.fightsLow ? BALANCE.allyLowHpFightFraction : BALANCE.allyLowHpFraction);
+}
+
+/** A move the dex heals with: Recover and Roost on the user, Milk Drink on the team. */
+function isDexHeal(moveName: string): boolean {
+    return !!pmdGenerations.get(9).moves.get(moveName)?.heal;
+}
+
+/**
+ * The lowest of the sixteen damage rolls `moveName` would deal `foe`, from
+ * the inputs the resolver's damage calc reads off the two bodies (no crit,
+ * no variable-power context). 0 when the calc cannot answer, so a move it
+ * cannot price is never counted as a knockout.
+ */
+function sureDamage(
+    attacker: DungeonEntity,
+    foe: DungeonEntity,
+    moveName: string,
+    context: TurnEngineContext,
+): number {
+    try {
+        const result = calculatePMDDamage(attacker.speciesName, foe.speciesName, moveName, {
+            attackerHp: attacker.stats.hp,
+            defenderHp: foe.stats.hp,
+            attackerLevel: attacker.stats.level,
+            defenderLevel: foe.stats.level,
+            attackerStatStages: attacker.stats.statStages,
+            defenderStatStages: foe.stats.statStages,
+            attackerAbility: activeAbility(attacker),
+            defenderAbility: activeAbility(foe),
+            attackerHpFraction: attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
+            defenderHpFraction: foe.stats.maxHp > 0 ? foe.stats.hp / foe.stats.maxHp : 1,
+            attackerHasStatus: hasAfflictingStatus(attacker),
+            defenderHasStatus: hasAfflictingStatus(foe),
+            isCritical: false,
+            isTeamMember: true,
+            weather: context.getWeather?.() ?? undefined,
+            attackerCombatBonuses: attacker.stats.combatBonuses,
+            defenderCombatBonuses: foe.stats.combatBonuses,
+            attackerIq: attacker.stats.iq ?? 0,
+        });
+        return Math.min(...result.damageRolls, result.damage[0]);
+    } catch {
+        return 0;
+    }
+}
+
 export class EnemyAI {
     /**
      * Main decision entry point. Called once per enemy OR ally per turn —
@@ -675,6 +741,15 @@ export class EnemyAI {
                 if (away) return away;
             }
 
+            // Low HP (#5608): a heal that reaches the partner (or the hurt
+            // leader) outranks a swing, and with none it steps back beside
+            // the leader rather than trade blows. Orders are null for an
+            // enemy and in the Colosseum, so neither reaches this.
+            if (orders && !movementOnly) {
+                const low = this.lowHpAction(entity, context, orders, leader, isWalkable, moveWalkable);
+                if (low) return low;
+            }
+
             if (!movementOnly) {
                 // "Avoid the front": fire from where it stands, and refuse to
                 // share a tile edge with anything. Tried BEFORE the ranged
@@ -691,7 +766,8 @@ export class EnemyAI {
                     entity.isAlly &&
                     dist > 1 &&
                     iqDedicatedTraveler(entity) &&
-                    orders?.pursue !== false
+                    orders?.pursue !== false &&
+                    !(orders && lowOnHp(entity, orders))
                 ) {
                     return this.pursueTarget(entity, player.position, context, moveWalkable);
                 }
@@ -786,7 +862,10 @@ export class EnemyAI {
             // 4. Pursue — move toward player with diagonal preference.
             // Orders decide whether the gap may be closed at all, and how far
             // from the leader the chase is allowed to wander.
-            if (orders && !this.mayChase(player.position, orders, leader)) {
+            // A low partner with no heal (#5608: `lowHpAction` already cast
+            // any it had) does not walk into the trade it just stepped out
+            // of; it stays by the leader and lets the foe come.
+            if (orders && (!this.mayChase(player.position, orders, leader) || lowOnHp(entity, orders))) {
                 return this.holdStation(
                     entity,
                     context,
@@ -1683,6 +1762,185 @@ export class EnemyAI {
 
         // Score-weighted random pick
         return candidates[weightedIndex(candidates.map(c => c.score))].name;
+    }
+
+    // ─── Low HP (#5608) ───
+
+    /**
+     * What a partner does at low HP instead of trading blows, or null to
+     * take its turn as usual. Two rules, in order:
+     *
+     *  1. A heal that reaches it, when its own HP is at or under its share
+     *     (`BALANCE.allyLowHpFraction`, or `allyLowHpFightFraction` under
+     *     "Go after foes"), or a team heal that reaches the leader, when
+     *     the leader's is at or under `allyLowHpFraction`. Not when one of
+     *     its damaging moves would knock out the only foe next to it: then
+     *     that move, since a foe that is gone hits nobody.
+     *  2. With no heal and a foe next to it, one step to a tile next to no
+     *     foe and still beside the leader (`lowHpStepBack`). "Wait there"
+     *     never takes it, and a cornered partner fights.
+     *
+     * Items are not here: Item Master's held item is eaten by the engine
+     * (`useHeldItemIfNeeded`), and the bag is the leader's, as in EoS.
+     * Draws no RNG, so a replay steps through the identical stream.
+     */
+    private static lowHpAction(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        orders: AllyTacticRules,
+        leader: DungeonEntity | undefined,
+        isWalkable: (pos: GridPosition) => boolean,
+        moveWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        const selfLow = lowOnHp(entity, orders);
+        const hurtLeader =
+            leader && leader.id !== entity.id && isAtOrUnder(leader, BALANCE.allyLowHpFraction) ? leader : undefined;
+        if (!selfLow && !hurtLeader) return null;
+
+        const foeAt = (pos: GridPosition): boolean => {
+            const occupant = context.getEntityAt(pos);
+            return !!occupant && occupant.stats.hp > 0 && areHostile(entity, occupant);
+        };
+        const adjacentFoes = getAdjacentPositions(entity.position)
+            .filter(({ pos }) => foeAt(pos))
+            .map(({ pos }) => context.getEntityAt(pos)!);
+
+        const heal = this.lowHpHeal(entity, context, selfLow, hurtLeader);
+        if (heal) {
+            if (adjacentFoes.length === 1) {
+                const finisher = this.knockoutStrike(entity, adjacentFoes[0]!, context, isWalkable);
+                if (finisher) return finisher;
+            }
+            return heal;
+        }
+
+        if (!selfLow || adjacentFoes.length === 0 || !orders.roam) return null;
+        const blocker = movementWallBlocker(entity, context);
+        const step = lowHpStepBack(
+            entity.position,
+            leader && leader.id !== entity.id ? leader.position : undefined,
+            pos =>
+                moveWalkable(pos) &&
+                movementCornersClear(entity.position, pos, blocker) &&
+                context.canMoveTo(entity, pos),
+            foeAt,
+        );
+        if (!step) return null;
+        return {
+            type: 'move',
+            direction: directionFromOffset(step.x - entity.position.x, step.y - entity.position.y),
+            targetPosition: step,
+        };
+    }
+
+    /**
+     * The first heal in the moveset that reaches who needs it: the user
+     * (when `selfLow`) or the hurt leader. A heal is a MOVE_HEALS row
+     * (Swallow only with something stored) or a status move the dex heals
+     * with (Recover, Roost, Milk Drink), Rest and Healing Wish left out: one
+     * puts the user to sleep and the other knocks it down to 1 HP. A heal
+     * aimed ahead (Heal Pulse) is tried facing the way the user faces, then
+     * facing the leader.
+     */
+    private static lowHpHeal(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        selfLow: boolean,
+        hurtLeader: DungeonEntity | undefined,
+    ): EntityAction | null {
+        const facings: Direction8[] = [entity.direction];
+        if (hurtLeader) {
+            const toward = directionFromOffset(
+                hurtLeader.position.x - entity.position.x,
+                hurtLeader.position.y - entity.position.y,
+            );
+            if (toward !== entity.direction) facings.push(toward);
+        }
+        for (const moveName of entity.moves) {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            if (context.isMoveSwitchedOff?.(entity.id, moveName) === true) continue;
+            if (moveName === NAPPING_MOVE || moveName === HEALING_WISH_MOVE) continue;
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+            const selfCast = move.range === 'self' || move.target === 'self';
+            const tabled = MOVE_HEALS[moveName];
+            if (tabled) {
+                if (tabled.kind === 'stockpile' && !(entity.stats.stockpile ?? 0)) continue;
+            } else if (!(move.category === 'Status' && isDexHeal(moveName))) {
+                continue;
+            }
+            for (const direction of selfCast ? [entity.direction] : facings) {
+                const reach = selfCast ? [entity] : this.reachFacing(entity, moveName, direction, context);
+                const reachesSelf = selfLow && reach.some(t => t.id === entity.id);
+                const reachesLeader = !!hurtLeader && reach.some(t => t.id === hurtLeader.id);
+                if (reachesSelf || reachesLeader) return { type: 'attack', direction, moveName };
+            }
+        }
+        return null;
+    }
+
+    /** Who `moveName` reaches with the user turned to `direction` (facing restored). */
+    private static reachFacing(
+        entity: DungeonEntity,
+        moveName: string,
+        direction: Direction8,
+        context: TurnEngineContext,
+    ): DungeonEntity[] {
+        const original = entity.direction;
+        entity.direction = direction;
+        try {
+            return RangeResolver.findTargetsInRange(entity, moveName, context);
+        } catch {
+            return [];
+        } finally {
+            entity.direction = original;
+        }
+    }
+
+    /**
+     * A damaging move that surely knocks out `foe` from here, or null: one
+     * that reaches it, is not thrown into a wall corner it cannot cut, and
+     * whose LOWEST damage roll is at least the foe's HP. Accuracy is not
+     * weighed and a one-hit KO never counts; both are a gamble, and this is
+     * the case for skipping a heal. Reads the damage calc only, no RNG.
+     */
+    private static knockoutStrike(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        const dx = foe.position.x - entity.position.x;
+        const dy = foe.position.y - entity.position.y;
+        const faceDir = directionFromOffset(dx, dy);
+        const cornerBlocked =
+            dx !== 0 &&
+            dy !== 0 &&
+            (!isWalkable({ x: entity.position.x + dx, y: entity.position.y }) ||
+                !isWalkable({ x: entity.position.x, y: entity.position.y + dy }));
+        for (const moveName of entity.moves) {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            if (context.isMoveSwitchedOff?.(entity.id, moveName) === true) continue;
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+            if (move.category === 'Status' || DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (moveDamageRule(move.id) === 'ohko') continue;
+            if (cornerBlocked && !move.cutsCorners) continue;
+            if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
+            if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;
+            if (sureDamage(entity, foe, moveName, context) >= foe.stats.hp) {
+                return { type: 'attack', direction: faceDir, moveName };
+            }
+        }
+        return null;
     }
 
     // ─── Movement ───
