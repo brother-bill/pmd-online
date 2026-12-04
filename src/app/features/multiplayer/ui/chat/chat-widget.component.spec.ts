@@ -22,6 +22,8 @@ import {
     UI_SHORT_SCREEN_QUERY,
 } from '../../../../shared/config/ui-scale.config';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
+import { MediaMatcher } from '@angular/cdk/layout';
+import { PORTRAIT_QUERY } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
@@ -2583,7 +2585,7 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then a side pan
         floor.store.startDungeon();
         floor.detect();
         expect(icon(floor)).toBeNull();
-        // The floor keeps the phone's two-line fold beside its bar.
+        // The floor keeps the phone's fold beside its bar.
         expect(floor.panel()!.classList.contains('log-folded')).toBe(true);
     });
 
@@ -2606,6 +2608,157 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then a side pan
         expect(css).toMatch(/\.chat-panel\.side-panel \.chat-log \{[^}]*flex: 1 1 auto;[^}]*max-height: none;/);
         // The one row is gone with the mode it drew.
         expect(css).not.toContain('one-row');
+    });
+});
+
+/**
+ * Player feedback 2026-12-04 (an Ayn Thor, an iPhone 16e after rotating):
+ * "the corner arrow does not collapse the log" on a touch screen held
+ * sideways. The chevron flipped and the panel did not change, because the
+ * fold drew the newest two lines and the deck's room had already capped the
+ * panel at about that. Folded on its side the log is now the chat bar alone.
+ *
+ * jsdom lays nothing out, so this reads which of the widget's emitted rules
+ * apply to each element on a given screen (its media blocks evaluated
+ * against that screen), and counts the rows a player would see. The pixel
+ * half, the panel's real height before and after each tap on a phone turned
+ * both ways, is `e2e/tests/ui-scale-probe.spec.ts`'s portrait phone.
+ */
+describe('ChatWidgetComponent — the corner arrow on a touch screen turned either way (player feedback 2026-12-04)', () => {
+    type Screen = Readonly<Record<string, string>>;
+    const SIDEWAYS: Screen = { hover: 'none', pointer: 'coarse', orientation: 'landscape' };
+    const UPRIGHT: Screen = { hover: 'none', pointer: 'coarse', orientation: 'portrait' };
+
+    /** A media list against a screen: every feature of one of its queries must be the screen's. */
+    const mediaApplies = (mediaText: string, screen: Screen): boolean =>
+        mediaText.split(',').some(query =>
+            query
+                .trim()
+                .split(/\s+and\s+/)
+                .every(part => {
+                    const feature = /^\(\s*([\w-]+)\s*:\s*([\w-]+)\s*\)$/.exec(part.trim());
+                    return !!feature && screen[feature[1]] === feature[2];
+                }),
+        );
+
+    /** The widget's style rules that apply on `screen`, in source order. */
+    function rulesOn(screen: Screen): CSSStyleRule[] {
+        const rules: CSSStyleRule[] = [];
+        const walk = (list: CSSRuleList) => {
+            for (const rule of Array.from(list)) {
+                if (rule instanceof CSSStyleRule) rules.push(rule);
+                else if (rule instanceof CSSMediaRule && mediaApplies(rule.media.mediaText, screen)) walk(rule.cssRules);
+            }
+        };
+        for (const sheet of Array.from(document.styleSheets)) {
+            if ((sheet.ownerNode?.textContent ?? '').includes('.talk-open')) walk(sheet.cssRules);
+        }
+        expect(rules.length, 'the chat widget emitted no stylesheet').toBeGreaterThan(0);
+        return rules;
+    }
+
+    /** The last value `property` is given on `el` by a rule that applies on `screen`. */
+    function declared(el: Element, property: string, screen: Screen): string {
+        let value = '';
+        for (const rule of rulesOn(screen)) {
+            const own = rule.style.getPropertyValue(property);
+            if (own && el.matches(rule.selectorText)) value = own;
+        }
+        return value;
+    }
+
+    /** How many transcript rows a player sees on `screen`. */
+    function drawnRows(ui: Awaited<ReturnType<typeof setup>>, screen: Screen): number {
+        const log = ui.panel()!.querySelector('.chat-log')!;
+        if (declared(log, 'display', screen) === 'none') return 0;
+        return Array.from(log.children).filter(row => declared(row, 'display', screen) !== 'none').length;
+    }
+
+    /** A phone held sideways (short), on a floor with five lines in its log. */
+    async function sidewaysOnAFloor() {
+        const ui = await setup(Scenes.Dungeon, { touch: true, short: true });
+        ui.store.startDungeon();
+        for (const line of ['One', 'Two', 'Three', 'Four', 'Five']) ui.store.addMessage(`${line} happened.`);
+        ui.detect();
+        const media = TestBed.inject(MediaMatcher) as unknown as FakeMediaMatcher;
+        const touch = TestBed.inject(TouchDeviceService) as unknown as {
+            isPortraitTouch: ReturnType<typeof signal<boolean>>;
+        };
+        /** Turn the phone: upright it is no longer short, and the deck's band is under the canvas. */
+        const turn = (screen: Screen) => {
+            const upright = screen === UPRIGHT;
+            media.set(PORTRAIT_QUERY, upright);
+            media.set(UI_SHORT_SCREEN_QUERY, !upright);
+            touch.isPortraitTouch.set(upright);
+            ui.detect();
+        };
+        return { ui, turn };
+    }
+
+    const arrow = (ui: Awaited<ReturnType<typeof setup>>) =>
+        ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold')!;
+
+    it('folds the log to the chat bar on its side, the arrow at the bar\'s end', async () => {
+        const { ui } = await sidewaysOnAFloor();
+        const total = ui.panel()!.querySelector('.chat-log')!.children.length;
+        expect(total).toBeGreaterThan(2);
+        // A phone starts with the log folded.
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(true);
+        expect(arrow(ui).getAttribute('aria-expanded')).toBe('false');
+        expect(drawnRows(ui, SIDEWAYS)).toBe(0);
+        expect(declared(ui.panel()!.querySelector('.log-title')!, 'display', SIDEWAYS)).toBe('none');
+        // One row: the footer, then the head with the arrow in it.
+        expect(declared(ui.panel()!, 'flex-direction', SIDEWAYS)).toBe('row');
+        expect(declared(ui.panel()!.querySelector('.log-head')!, 'order', SIDEWAYS)).toBe('1');
+
+        arrow(ui).click();
+        ui.detect();
+        expect(arrow(ui).getAttribute('aria-expanded')).toBe('true');
+        expect(drawnRows(ui, SIDEWAYS)).toBe(total);
+        expect(declared(ui.panel()!, 'flex-direction', SIDEWAYS)).toBe('column');
+    });
+
+    it('keeps the two-line fold upright, where the band under the canvas has room for it', async () => {
+        const { ui, turn } = await sidewaysOnAFloor();
+        turn(UPRIGHT);
+        const total = ui.panel()!.querySelector('.chat-log')!.children.length;
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(true);
+        expect(drawnRows(ui, UPRIGHT)).toBe(2);
+        expect(declared(ui.panel()!, 'flex-direction', UPRIGHT)).toBe('column');
+        arrow(ui).click();
+        ui.detect();
+        expect(drawnRows(ui, UPRIGHT)).toBe(total);
+    });
+
+    it('collapses and expands on every press, turned either way any number of times, aria-expanded saying what is drawn', async () => {
+        const { ui, turn } = await sidewaysOnAFloor();
+        const total = ui.panel()!.querySelector('.chat-log')!.children.length;
+        for (const screen of [SIDEWAYS, UPRIGHT, SIDEWAYS, UPRIGHT, SIDEWAYS]) {
+            turn(screen);
+            for (let press = 0; press < 2; press++) {
+                const was = arrow(ui).getAttribute('aria-expanded');
+                arrow(ui).click();
+                ui.detect();
+                const expanded = arrow(ui).getAttribute('aria-expanded');
+                const where = `${screen['orientation']}, press ${press + 1}`;
+                expect(expanded, where).not.toBe(was);
+                const drawn = drawnRows(ui, screen);
+                if (expanded === 'true') expect(drawn, where).toBe(total);
+                else expect(drawn, where).toBe(screen === SIDEWAYS ? 0 : 2);
+            }
+        }
+    });
+
+    it('still closes the composer from the arrow on its side, the fold kept', async () => {
+        const { ui } = await sidewaysOnAFloor();
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(drawnRows(ui, SIDEWAYS)).toBe(ui.panel()!.querySelector('.chat-log')!.children.length);
+        arrow(ui).click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(arrow(ui).getAttribute('aria-expanded')).toBe('false');
+        expect(drawnRows(ui, SIDEWAYS)).toBe(0);
     });
 });
 

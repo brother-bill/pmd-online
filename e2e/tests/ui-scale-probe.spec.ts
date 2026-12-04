@@ -946,6 +946,73 @@ async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
         .toEqual([]);
 }
 
+/** A phone on its side, then upright, as many turns as a player makes. */
+const LOG_ARROW_TURNS = [
+    { width: 844, height: 390, sideways: true },
+    { width: 390, height: 844, sideways: false },
+    { width: 844, height: 390, sideways: true },
+    { width: 390, height: 844, sideways: false },
+    { width: 844, height: 390, sideways: true },
+] as const;
+
+/**
+ * The floor log's corner arrow, by touch, on a phone turned each way (player
+ * feedback 2026-12-04, an Ayn Thor and an iPhone 16e: "the corner arrow does
+ * not collapse the log" in landscape). The chevron flipped and the panel
+ * kept its height, because on its side the deck's room capped the panel at
+ * about the two lines the fold kept. Folded on its side it is the chat bar
+ * alone now: the transcript gone and the panel shorter, every time, however
+ * often the phone turns. Upright the fold still draws the newest two lines,
+ * so there the panel is only held to never grow on a collapse (the floor's
+ * log may hold two lines or fewer). Each turn ends unfolded, and the fold the
+ * player had is put back at the end. Which rows a fold draws on each screen
+ * is `chat-widget.component.spec.ts`'s.
+ */
+async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
+    const panel = page.locator('app-hud-dock .chat-panel.resting');
+    const arrow = panel.locator('.log-fold');
+    const read = () =>
+        panel.evaluate(el => ({
+            h: el.getBoundingClientRect().height,
+            expanded: el.querySelector('.log-fold')?.getAttribute('aria-expanded') === 'true',
+        }));
+    const press = async (where: string, expanded: boolean) => {
+        await arrow.tap();
+        await expect(arrow, `${where}: aria-expanded after the press`).toHaveAttribute('aria-expanded', String(expanded));
+    };
+    await expect(arrow, 'the floor log\'s corner arrow').toBeVisible();
+    const startedExpanded = (await read()).expanded;
+    for (const { width, height, sideways } of LOG_ARROW_TURNS) {
+        const where = `${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        await expect(arrow, `${where}: the corner arrow`).toBeVisible();
+        if (!(await read()).expanded) await press(where, true);
+        await expect(panel.locator('.chat-log'), `${where}: the expanded log`).toBeVisible();
+        // The deck publishes its room a frame or two after a turn: the
+        // expanded height is the one two reads agree on.
+        let expandedH = -1;
+        await expect
+            .poll(async () => {
+                const before = expandedH;
+                expandedH = (await read()).h;
+                return expandedH === before;
+            }, { message: `${where}: the expanded panel settles` })
+            .toBe(true);
+        await press(where, false);
+        if (sideways) {
+            await expect(panel.locator('.chat-log'), `${where}: the collapsed log`).toBeHidden();
+            await expect
+                .poll(async () => (await read()).h, { message: `${where}: the collapsed panel is shorter than ${expandedH.toFixed(0)} px` })
+                .toBeLessThan(expandedH - 20);
+        } else {
+            expect((await read()).h, `${where}: a collapse never grows the panel`).toBeLessThanOrEqual(expandedH + 1);
+        }
+        await press(where, true);
+        await expect(panel.locator('.chat-log'), `${where}: the log back`).toBeVisible();
+    }
+    if (!startedExpanded) await press('the end', false);
+}
+
 /** Where the story box is held clear of the touch deck: two phones upright, one sideways. */
 const STORY_DECK_VIEWPORTS = [
     { width: 360, height: 640 },
@@ -1205,6 +1272,10 @@ test.describe('portrait phone, 390x844', () => {
         // reaches it 1:1.
         const phoneGrid = await settledGrid(page, await page.evaluate(() => window.devicePixelRatio));
         expectCrisp(phoneGrid, 'portrait phone');
+
+        // ─── the log's corner arrow, by touch, the phone turned both ways ───
+        await expectLogArrowFoldsByTouch(page);
+        await page.setViewportSize(VIEWPORT);
 
         // ─── the move wheel, by touch, on the same floor ───
         // Last because it casts: the floor's turn moves on after it.

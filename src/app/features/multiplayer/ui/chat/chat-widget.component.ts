@@ -1431,6 +1431,45 @@ const LOG_STICK_EPSILON_PX = 24;
                     min-height: 0;
                     max-height: none;
                 }
+
+                /*
+                 * Folded on its side: the chat bar alone, the arrow at its
+                 * end (player feedback 2026-12-04, an Ayn Thor and an iPhone
+                 * 16e: "the corner arrow does not collapse the log"). Up here
+                 * the panel covers the playfield, and on a short screen the
+                 * deck's room caps it at the head's 44px row, about one line
+                 * and the footer. Folding to the newest two lines (the rule
+                 * that serves a desktop and a phone held upright) could
+                 * neither shrink nor grow a panel that small, so the chevron
+                 * flipped and nothing else did. Folded, the transcript and
+                 * the log's name go, and the head's row joins the footer's,
+                 * so the arrow always changes what the panel shows.
+                 * display: none takes the log out of the a11y tree and the
+                 * tab order with it, which is what the arrow's
+                 * aria-expanded="false" says.
+                 */
+                .chat-panel.log-folded {
+                    flex-direction: row;
+                    align-items: center;
+                }
+
+                .chat-panel.log-folded .chat-log,
+                .chat-panel.log-folded .log-title {
+                    display: none;
+                }
+
+                .chat-panel.log-folded .input-row {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    padding-top: 0;
+                    border-top-color: transparent;
+                }
+
+                .chat-panel.log-folded .log-head {
+                    order: 1;
+                    flex: none;
+                    min-height: 0;
+                }
             }
 
             /*
