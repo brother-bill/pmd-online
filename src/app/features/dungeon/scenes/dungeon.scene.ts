@@ -7208,7 +7208,7 @@ export class DungeonScene extends BaseScene {
         if (!tutorial) this.placeSealedStairs(floorNumber);
 
         if (this.itemManager) {
-            await this.itemManager.ensureItemTexturesLoaded();
+            await this.itemManager.ensureItemTexturesLoaded(this.dungeonState.getItemLocations().map(loc => loc.itemKey));
             this.itemManager.clear();
             console.info(
                 '[Items] exists?',
@@ -7376,7 +7376,7 @@ export class DungeonScene extends BaseScene {
         }
 
         if (this.itemManager) {
-            await this.itemManager.ensureItemTexturesLoaded();
+            await this.itemManager.ensureItemTexturesLoaded(this.dungeonState.getItemLocations().map(loc => loc.itemKey));
             this.itemManager.clear();
             this.itemManager.renderItems(this.dungeonState.getItemLocations());
         }
