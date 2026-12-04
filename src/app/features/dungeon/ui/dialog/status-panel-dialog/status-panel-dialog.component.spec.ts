@@ -125,6 +125,24 @@ describe('the Status panel', () => {
         }
     });
 
+    for (const type of ['poison', 'badPoison'] as const) {
+        it(`writes ${type}'s EoS rule: next turn, then every ${BALANCE.statusDot[type].everyTurns}`, () => {
+            const poisoned: StatusPanelData = {
+                ...LEADER,
+                subject: { ...LEADER.subject, statuses: [{ type, turnsLeft: -1 }] },
+            };
+            const { fixture, text } = render(poisoned);
+            try {
+                const rule = BALANCE.statusDot[type];
+                expect(text()).toContain(
+                    `${rule.damage} HP next turn, then every ${rule.everyTurns} turns. No natural healing.`,
+                );
+            } finally {
+                fixture.destroy();
+            }
+        });
+    }
+
     it('renders a town leader with no dungeon-only sections', () => {
         const town: StatusPanelData = {
             subject: {

@@ -248,6 +248,39 @@ export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number
     'Magnetic Flux': { def: 2, spd: 2 },
 };
 
+/**
+ * The self stat boosts a PARTNER may spend a turn on (#5608), and which
+ * attacking stages each one raises on its user: `atk` feeds a Physical
+ * move, `spAtk` a Special one. Read by ONE caller, the partner AI's buff
+ * rung (`EnemyAI.tryAllyBuff`), which casts one only when the raised stage
+ * feeds the partner's best damaging move. Like INGRAIN_MOVE this is not a
+ * whitelist: every row rides the dex's own `boosts` through the generic
+ * status path, and `ally-buff.spec.ts` holds each row to them.
+ *
+ * Deliberately left out: the boosts that charge for themselves in a way
+ * the rung does not weigh (Shell Smash's lowered defenses, Belly Drum,
+ * Fillet Away, Clangorous Soul, No Retreat), Geomancy's charge turn, and
+ * the stages no damage roll reads (Iron Defense, Agility, Amnesia).
+ */
+export const SELF_ATTACK_BOOSTS: Readonly<Record<string, readonly Extract<StageKey, 'atk' | 'spAtk'>[]>> = {
+    'Swords Dance': ['atk'],
+    'Bulk Up': ['atk'],
+    'Dragon Dance': ['atk'],
+    Howl: ['atk'],
+    'Hone Claws': ['atk'],
+    Meditate: ['atk'],
+    Sharpen: ['atk'],
+    Coil: ['atk'],
+    'Shift Gear': ['atk'],
+    'Victory Dance': ['atk'],
+    'Nasty Plot': ['spAtk'],
+    'Calm Mind': ['spAtk'],
+    'Quiver Dance': ['spAtk'],
+    'Tail Glow': ['spAtk'],
+    Growth: ['atk', 'spAtk'],
+    'Work Up': ['atk', 'spAtk'],
+};
+
 /** The MOVE_BOOSTS rows that reach only a Pokémon with Plus or Minus. */
 export const PLUS_MINUS_MOVES: ReadonlySet<string> = new Set(['Gear Up', 'Magnetic Flux']);
 

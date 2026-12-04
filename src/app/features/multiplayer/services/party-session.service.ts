@@ -2518,9 +2518,16 @@ export class PartySessionService {
         return species && species !== 'Unknown' ? species : null;
     }
 
-    /** A world peer's pseudonym (§9): their presence, or failing that the roster. */
+    /**
+     * A world peer's name as this player sees it (§9): a party-mate's team
+     * name, through their presence `wid` (owner, 2026-12-04: party members
+     * see team names), else the pseudonym, from their world presence or
+     * failing that the roster.
+     */
     worldPeerName(worldPeerId: string): string | null {
+        const teamName = this.peers().find(peer => peer.wid === worldPeerId)?.name.trim();
         return (
+            teamName ||
             this._worldPeers().get(worldPeerId)?.name ||
             this._worldRoster().find(entry => entry.id === worldPeerId)?.alias ||
             null

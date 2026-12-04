@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` since the EoS stage table, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` since the EoS poisons, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,15 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `4c24a7e6` today. Damage reading stat stages off the EoS table
+- It is `43879917` today. The poisons ticking at Explorers of Sky's rates
+  (2026-12-04, #5509) moved it from `4c24a7e6`: poison is 2 HP at the end
+  of the next turn and every 20 after, bad poison 6 HP the same way every 5
+  (it was 1 and 2 HP every 2 turns), so a poisoned fighter loses a
+  different amount on different turns. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion 43879917: 111 rows,
+  84608 sims, 339 candidates"), and `bank.v4c24a7e6.json` is gone. §9.5's
+  curve was not re-measured on it.
+- It was `4c24a7e6` before that. Damage reading stat stages off the EoS table
   (2026-12-03) moved it from `d2420d4e`: a stage used to reach damage as a
   mainline boost (+10 was ×4), and is now `stageToMultiplier`'s factor (+10
   is ×2.25, −10 ×0.25), so every Growl, Tail Whip, Screech and Swords Dance

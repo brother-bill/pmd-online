@@ -81,6 +81,17 @@ describe('partner fight sim', () => {
         expect(heal.partnerDamageTaken + heal.partnerDamageDealt).toBeGreaterThan(0);
     });
 
+    it('counts a partner self buff, and never one cast beside a foe (#5608)', async () => {
+        for (const id of ['self-buff', 'buff-kit']) {
+            const { runs, summary } = await runPartnerSeeds(scenario(id), 6);
+            expect(summary.buffsBesideFoe, id).toBe(0);
+            expect(runs.every(m => m.buffsBesideFoe === 0), id).toBe(true);
+            expect(summary.damagePerPartnerTurn, id).toBeGreaterThan(0);
+        }
+        const buff = (await runPartnerSeeds(scenario('self-buff'), 6)).summary;
+        expect(buff.actions.buff).toBeGreaterThan(0);
+    });
+
     it('honors the order it is given', async () => {
         const m = await runPartnerScenario(scenario('mixed-types'), { seed: 1, tactic: 'avoid-trouble' });
         expect(m.tactic).toBe('avoid-trouble');

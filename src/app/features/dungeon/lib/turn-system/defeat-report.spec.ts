@@ -94,9 +94,10 @@ describe('defeat evidence', () => {
         const { store, player, internals } = harness();
         player.stats.hp = 1;
         player.stats.ability = '';
-        player.statuses = [{ type: 'poison', turnsLeft: 1, data: { tickCounter: 1 } }];
+        // A fresh poison: its first beat lands on the first tick (EoS).
+        player.statuses = [{ type: 'poison', turnsLeft: 1 }];
         await internals.processPersonalWorldPhase();
-        expect(store.fatalDamage()).toMatchObject({ source: { key: 'dungeon.status.name.poison' }, damage: 1, statuses: ['poison'] });
+        expect(store.fatalDamage()).toMatchObject({ source: { key: 'dungeon.status.name.poison' }, damage: BALANCE.statusDot.poison.damage, statuses: ['poison'] });
         expect(logTexts(store.defeatMessages()).some(text => text.includes('poison hurt'))).toBe(
             true,
         );
