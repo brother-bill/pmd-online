@@ -178,7 +178,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { who } from './log-ref';
-import { BELLY_WARNING_THRESHOLD_HIGH, BELLY_WARNING_THRESHOLD_LOW } from './belly-warning';
+import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
 /**
@@ -378,7 +378,13 @@ export class TurnEngine implements TurnEngineContext {
     /** Bodies whose persistent stage arrows read a held reading (`showStatStageChange`). */
     private readonly heldStages = new Set<DungeonEntity>();
 
-    private lastBellyWarning: number | null = null;
+    /**
+     * The belly's warning level at the last personal tick
+     * (`bellyWarningLevel`): a warning line prints when it rises past a
+     * line, and falls back when the leader eats, so the next drain warns
+     * again. Starts at 0, so a floor entered already hungry warns once.
+     */
+    private lastBellyWarning: BellyWarningLevel = 0;
     /**
      * Thousandths of a belly point drained but not yet taken from the store,
      * whose belly is a whole number (the run quicksave, presence, the rescue
@@ -2406,29 +2412,23 @@ export class TurnEngine implements TurnEngineContext {
 
         const belly = this.store.belly();
 
-        // Belly warnings
-        if (
-            belly <= BELLY_WARNING_THRESHOLD_LOW &&
-            belly > 0 &&
-            this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_LOW
-        ) {
-            this.addMessage('dungeon.log.belly.very-hungry');
-            this.lastBellyWarning = BELLY_WARNING_THRESHOLD_LOW;
-        } else if (
-            belly <= BELLY_WARNING_THRESHOLD_HIGH &&
-            belly > BELLY_WARNING_THRESHOLD_LOW &&
-            this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_HIGH
-        ) {
-            this.addMessage('dungeon.log.belly.getting-empty');
-            this.lastBellyWarning = BELLY_WARNING_THRESHOLD_HIGH;
+        // Belly warnings: a line the turn the belly drops below each of
+        // `BALANCE.bellyWarningBelow` (Explorers of Sky's 20 and 10). An
+        // empty belly says so through the starvation line below instead.
+        const warning = bellyWarningLevel(belly);
+        if (warning > this.lastBellyWarning && warning < 3) {
+            this.addMessage(warning === 2 ? 'dungeon.log.belly.very-hungry' : 'dungeon.log.belly.getting-empty');
         }
+        this.lastBellyWarning = warning;
 
-        // Starvation damage at 0 belly (spectator-downed players are spared
-        // the repeat faint-loop — they're already at 0)
+        // Starvation damage at 0 belly, `BALANCE.starvationDamagePerTurn` a
+        // personal turn (EoS: 1). Spectator-downed players are spared the
+        // repeat faint-loop: they're already at 0.
         if (belly <= 0 && this.playerAdapter.stats.hp > 0) {
-            this.recordFatalDamage(this.playerAdapter, { source: DEFEAT_SOURCE.starvation, damage: 1 });
-            this.playerAdapter.stats.hp -= 1;
-            this.addMessage('dungeon.log.belly.starving');
+            const damage = BALANCE.starvationDamagePerTurn;
+            this.recordFatalDamage(this.playerAdapter, { source: DEFEAT_SOURCE.starvation, damage });
+            this.playerAdapter.stats.hp -= damage;
+            this.addMessage('dungeon.log.belly.starving', { amount: damage });
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;

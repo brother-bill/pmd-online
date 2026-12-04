@@ -1,10 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { DungeonHudMeterComponent } from './leader-panel/hud-meter.component';
+import { bellyWarningLevel } from '../../lib/turn-system/belly-warning';
+import { DungeonHudMeterComponent, type HudMeterAlert } from './leader-panel/hud-meter.component';
 import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
 import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 import { expProgress } from './leader-panel/exp-progress';
+
+/** The belly meter's spoken reading at each `bellyWarningLevel`. */
+const BELLY_ARIA = [
+    'dungeon.hud.belly_aria',
+    'dungeon.hud.belly_aria_hungry',
+    'dungeon.hud.belly_aria_very_hungry',
+    'dungeon.hud.belly_aria_starving',
+] as const;
 
 /**
  * The leader's row, at the head of the top-left party panel (doc 69 §3 [A],
@@ -77,7 +86,8 @@ import { expProgress } from './leader-panel/exp-progress';
                     [key]="t('dungeon.hud.belly')"
                     [value]="store.belly()"
                     [max]="store.maxBelly()"
-                    [label]="t('dungeon.hud.belly_aria', { belly: store.belly(), max: store.maxBelly() })" />
+                    [alert]="bellyAlert()"
+                    [label]="bellyLabel()" />
             </div>
         </section>
     `,
@@ -184,6 +194,23 @@ export class DungeonStatusPanelComponent {
         const stats = this.player()?.stats;
         return stats ? expProgress(stats) : { percent: 0, next: null };
     });
+
+    /**
+     * The belly below Explorers of Sky's hunger lines (#5509, owner
+     * 2026-12-04: a visible critical-hunger state, not only a log line):
+     * hatched below the first, segmented below the second and empty.
+     */
+    protected readonly bellyWarning = computed(() => bellyWarningLevel(this.store.belly()));
+    protected readonly bellyAlert = computed((): HudMeterAlert | null => {
+        const level = this.bellyWarning();
+        return level === 0 ? null : level === 1 ? 'warn' : 'low';
+    });
+
+    /** The belly's spoken reading, with its hunger state. Read at render, like `expLabel`. */
+    protected bellyLabel(): string {
+        const key = BELLY_ARIA[this.bellyWarning()];
+        return this.t(key, { belly: this.store.belly(), max: this.store.maxBelly() });
+    }
 
     /** Read at render so a language switch re-reads it. */
     protected expLabel(): string {
