@@ -249,6 +249,47 @@ const MAX_STOCK = 10;
 const TM_MIN_STOCK = 4;
 const TM_MAX_STOCK = 6;
 
+/** The two rolled Kecleon counters (the mega counter carries its whole catalog). */
+export type RolledShopKind = Exclude<KecleonShopKind, 'megas'>;
+
+/**
+ * Every stock size a rolled counter's day can have, one entry per value of
+ * its size draw, so each entry is equally likely (a size the cap reaches
+ * twice is listed twice). `rankTier` adds one entry per three tiers, held to
+ * the counter's maximum (doc 04). `dailyShopStock` indexes this with its
+ * first draw; `treasure-rates.ts` reads it for the odds.
+ */
+export function dailyShopStockSizes(kind: RolledShopKind, rankTier: number): number[] {
+    const [minStock, maxStock, rankStep] =
+        kind === 'tms' ? [TM_MIN_STOCK, TM_MAX_STOCK, 3] : [MIN_STOCK, MAX_STOCK, 3];
+    const bonus = Math.floor(rankTier / rankStep);
+    return Array.from({ length: maxStock - minStock + 1 }, (_, i) =>
+        Math.min(maxStock, minStock + i + bonus),
+    );
+}
+
+/**
+ * What a rolled counter draws from, with each row's weight, in the order the
+ * draw walks them. Each counter carries exactly its own category: green
+ * Kecleon consumables + ordinary held items, purple TMs. Furniture is
+ * Sudowoodo's, from api-time's stock, never rolled here. Mega stones always
+ * sit at their own counter (`dailyShopStock`'s `megas` branch). Crafting
+ * materials and tools are never a daily roll: they are sold from a fixed
+ * workshop shelf (doc 53 §2.3). `shopWeight: 0` already keeps them out; this
+ * filter stops a later weight from putting a Saw in the rotation. Evolution
+ * items are kept off by their `shopWeight: 0` alone (`treasure-rates.spec.ts`
+ * holds that).
+ */
+export function dailyShopCandidates(kind: RolledShopKind): [string, ShopPricing][] {
+    return Object.entries(SHOP_PRICING).filter(([key, p]) => {
+        const item = ITEM_REGISTRY[key];
+        if (!item || p.shopWeight <= 0 || item.megaStone) return false;
+        if (item.category === 'material' || item.category === 'tool') return false;
+        if (item.category === 'furniture') return false;
+        return (item.category === 'tm') === (kind === 'tms');
+    });
+}
+
 /**
  * A Kecleon counter's day stock, seeded by hash(dateUtc + 'shop') so every
  * player sees the same rotation (doc 08 §3). `rankTier` grows stock size
@@ -292,27 +333,9 @@ export function dailyShopStock(
     const suffix = kind === 'tms' ? '-tm' : '';
     const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
     const rng = mulberry32(hashString(`${dateUtc}shop${suffix}${seedSuffix}`));
-    const [minStock, maxStock, rankStep] =
-        kind === 'tms' ? [TM_MIN_STOCK, TM_MAX_STOCK, 3] : [MIN_STOCK, MAX_STOCK, 3];
-    const size = Math.min(
-        maxStock,
-        minStock + Math.floor(rng() * (maxStock - minStock + 1)) + Math.floor(rankTier / rankStep),
-    );
-
-    // Each counter carries exactly its own category: green Kecleon
-    // consumables + ordinary held items, purple TMs. Furniture is
-    // Sudowoodo's, from api-time's stock, never rolled here.
-    // Mega stones always sit at their own counter (handled above). Crafting
-    // materials and tools are never a daily roll: they are sold from a fixed
-    // workshop shelf (doc 53 §2.3). `shopWeight: 0` already keeps them out;
-    // this line stops a later weight from putting a Saw in the rotation.
-    const candidates = Object.entries(SHOP_PRICING).filter(([key, p]) => {
-        const item = ITEM_REGISTRY[key];
-        if (!item || p.shopWeight <= 0 || item.megaStone) return false;
-        if (item.category === 'material' || item.category === 'tool') return false;
-        if (item.category === 'furniture') return false;
-        return (item.category === 'tm') === (kind === 'tms');
-    });
+    const sizes = dailyShopStockSizes(kind, rankTier);
+    const size = sizes[Math.floor(rng() * sizes.length)];
+    const candidates = dailyShopCandidates(kind);
     const stock: ShopStockEntry[] = [];
     const picked = new Set<string>();
 

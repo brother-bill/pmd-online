@@ -69,13 +69,27 @@ export function openDepositBox(itemId: string, roll: number): string | null {
 }
 
 /**
+ * Each box's weight in a sealed chamber's draw, by the box's tier.
+ *
+ * The weight is applied PER BOX, not per tier: every box of a tier sits in
+ * the bag this many times. With three tier-1, three tier-2 and two tier-3
+ * boxes (`DEPOSIT_BOXES`) that is 3x2 : 3x3 : 2x2 = 6 : 9 : 4 out of 19, so
+ * a chamber holds a tier-1 box 6/19 of the time (~32%), tier 2 9/19 (~47%)
+ * and tier 3 4/19 (~21%). Each tier-1 or tier-3 box is 2/19 and each tier-2
+ * box 3/19. `TREASURE_RATES` (`treasure-rates.ts`) derives these from this
+ * table, and `treasure-rates.spec.ts` holds `chamberTreasure` to them.
+ */
+export const CHAMBER_TIER_WEIGHTS: Readonly<Record<DepositBoxTier, number>> = { 1: 2, 2: 3, 3: 2 };
+
+/**
  * Which box is sitting in this floor's sealed chamber (doc 30 §1.3.3).
  *
  * Weighted toward the tiers a floor never drops: only the three tier-1 boxes
  * are floor loot, so a chamber is where the good ones come from and the
- * weights say so — 2 parts tier 1, 3 parts tier 2, 2 parts tier 3. A tier-1
- * box is still possible, because a Key that guaranteed a mega stone would
- * make every other reward in the game look like a rounding error.
+ * weights say so (`CHAMBER_TIER_WEIGHTS`: 2 per tier-1 box, 3 per tier-2
+ * box, 2 per tier-3 box, which makes the tiers 6 : 9 : 4). A tier-1 box is
+ * still possible, because a Key that guaranteed a mega stone would make
+ * every other reward in the game look like a rounding error.
  *
  * Depth is deliberately NOT a term. A Key is already rare and a chamber
  * rarer; making the reward depend on WHERE the Key was spent would push
@@ -87,9 +101,8 @@ export function openDepositBox(itemId: string, roll: number): string | null {
  * walks in on one box.
  */
 export function chamberTreasure(floorSeed: number): string {
-    const TIER_WEIGHTS: Record<DepositBoxTier, number> = { 1: 2, 2: 3, 3: 2 };
     const bag = DEPOSIT_BOXES.flatMap(box =>
-        Array<string>(TIER_WEIGHTS[box.tier]).fill(box.id),
+        Array<string>(CHAMBER_TIER_WEIGHTS[box.tier]).fill(box.id),
     ).sort((a, b) => a.localeCompare(b));
     return bag[hash32(floorSeed ^ 0xb0bed) % bag.length];
 }

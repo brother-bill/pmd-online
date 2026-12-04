@@ -1,0 +1,126 @@
+/**
+ * A dungeon floor's treasure, built headless: the same calls, in the same
+ * order, as `DungeonScene`'s regular floor build and its sealed-chamber
+ * detour, with the renderer, sprites and scene left out
+ * (`treasure-rates.spec.ts`).
+ *
+ * A regular floor (`DungeonScene.buildDungeon`'s seeded-run branch):
+ *  1. the gameplay stream seeded from the floor seed
+ *     (`gameplaySeedForFloor`), and the trap salt and DL-weighted pool;
+ *  2. `DungeonGenerator.generateReachableFloor` with the run's
+ *     `floorGenerationProps(dl)` and the floor's hidden-staircase roll;
+ *  3. `DungeonStateManager.processGenerationResult`, which rolls every item
+ *     tile (a Poké pile or one `FLOOR_LOOT_POOL` draw);
+ *  4. `layShopWares` (the Kecleon stall, when the floor has one);
+ *  5. `floorHasSealedStairs`, then `sealedStairsSite` and `sealStairsAt`.
+ *
+ * A sealed chamber (`DungeonScene.buildDetourFloor` with `'chamber'`):
+ * `buildSecretRoom(seed, sealedChamberShape())`, the gameplay stream seeded
+ * from `seed ^ 0x53c7e7`, `processGenerationResult` over the room, and
+ * `chamberTreasure(seed)` set on the builder's treasure tile.
+ *
+ * Seeded throughout; nothing reads `Math.random`. Each build reseeds the
+ * gameplay stream itself, as the scene does, so the order floors are built
+ * in changes nothing.
+ */
+import { BALANCE } from '../../app/shared/config/balance.config';
+import { trapBandForDl, trapPoolForBand } from '../../app/shared/config/trap-table';
+import type { DungeonShopEntry } from '../../app/shared/config/shops/kecleon-shop.config';
+import { floorHasSealedStairs, sealedChamberShape } from '../../app/shared/lib/dungeon-detour/dungeon-detour';
+import { chamberTreasure } from '../../app/shared/lib/items/deposit-box';
+import { gameplaySeedForFloor, seedGameplayRng } from '../../app/shared/lib/util/rng';
+import type { GridPosition } from '../../app/shared/types/grid';
+import {
+    DungeonGenerator,
+    floorGenerationProps,
+    floorHasHiddenStairs,
+} from '../../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
+import { DungeonStateManager } from '../../app/features/dungeon/lib/dungeon-state';
+import { layShopWares, sealedStairsSite } from '../../app/features/dungeon/lib/floor-dressing';
+import { buildSecretRoom } from '../../app/features/dungeon/lib/secret-room/secret-room-builder';
+
+/** One item on the ground (a Poké pile included), as `getItemLocations` reports it. */
+export interface SimItem {
+    x: number;
+    y: number;
+    itemKey: string;
+}
+
+export interface SimFloor {
+    /** The generator's item tiles, as rolled (before the stall clears its carpet). */
+    rolled: SimItem[];
+    /** Kecleon's wares, when the floor has a stall. */
+    wares: DungeonShopEntry[];
+    /** What lies on the floor once it is built: rolled loot off the carpet, and the wares. */
+    ground: SimItem[];
+    /** `floorHasSealedStairs` said yes. */
+    sealRolled: boolean;
+    /** The tile `sealedStairsSite` picks (computed on EVERY floor, so each one tests the pick). */
+    sealSite: GridPosition | null;
+    /** A sealed staircase was placed: rolled AND a site found. */
+    sealed: boolean;
+}
+
+/**
+ * Build one regular floor of a seeded run.
+ *
+ * @param stairsLeadToBoss - the floor's stairs lead to the boss arena (the
+ *   dungeon's last regular floor), which never rolls a hidden staircase.
+ */
+export function simulateFloor(floorSeed: number, dl: number, stairsLeadToBoss = false): SimFloor {
+    seedGameplayRng(gameplaySeedForFloor(floorSeed));
+    const state = new DungeonStateManager();
+    state.setTrapSalt(
+        floorSeed,
+        trapPoolForBand(trapBandForDl(dl, BALANCE.trapBandMidDl, BALANCE.trapBandLateDl)),
+    );
+    const hiddenStairs = !stairsLeadToBoss && floorHasHiddenStairs(floorSeed);
+    const { result } = DungeonGenerator.generateReachableFloor({
+        storeAllSteps: false,
+        seed: floorSeed,
+        hiddenStairs,
+        floorProperties: floorGenerationProps(dl),
+    });
+    const last = result.generationSteps[result.generationSteps.length - 1];
+    const info = last.dungeon_generation_info;
+    const tiles = last.dungeon_data.list_tiles;
+    state.setMoneyLevel(dl);
+    state.processGenerationResult(
+        tiles,
+        hiddenStairs && info.hidden_stairs_spawn_x >= 0
+            ? { x: info.hidden_stairs_spawn_x, y: info.hidden_stairs_spawn_y }
+            : undefined,
+    );
+    const rolled = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
+    const wares = layShopWares(state, floorSeed, dl);
+    const sealRolled = floorHasSealedStairs(floorSeed);
+    const sealSite = sealedStairsSite(tiles, state, floorSeed);
+    const sealed = sealRolled && sealSite !== null;
+    if (sealed) state.sealStairsAt(sealSite.x, sealSite.y);
+    const ground = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
+    return { rolled, wares, ground, sealRolled, sealSite, sealed };
+}
+
+export interface SimChamber {
+    /** Every item in the chamber, the box included. */
+    items: SimItem[];
+    /** The builder's treasure tile (null when the footprint left none). */
+    treasure: GridPosition | null;
+    /** `chamberTreasure(seed)`, the box set on the treasure tile. */
+    box: string;
+}
+
+/** Build the sealed chamber a floor of seed `floorSeed` leads to. */
+export function simulateChamber(floorSeed: number, dl: number): SimChamber {
+    const room = buildSecretRoom(floorSeed, sealedChamberShape());
+    const salted = floorSeed ^ 0x53c7e7;
+    seedGameplayRng(gameplaySeedForFloor(salted));
+    const state = new DungeonStateManager();
+    state.setTrapSalt(salted);
+    state.setMoneyLevel(dl);
+    state.processGenerationResult(room.tiles);
+    const box = chamberTreasure(floorSeed);
+    if (room.treasure) state.setItemAt(room.treasure.x, room.treasure.y, box);
+    const items = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));
+    return { items, treasure: room.treasure, box };
+}
