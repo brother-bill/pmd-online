@@ -75,6 +75,7 @@ function makeScene(leaderEntry: PmdRosterEntry | undefined) {
             restedBellyBonus: () => 0,
             cafeMealOn: () => null,
             isTutorial: () => false,
+            isPit: () => false,
         },
         dungeonActionService: {},
         dungeonTurnStore: { floorNumber: () => 2 },
