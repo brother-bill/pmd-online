@@ -135,6 +135,10 @@ export class TutorialSkipService {
             return await this.save.finishTutorialSkip(pending, generation, active, { stamp: false }) ? 'done' : 'finish';
         }
         if (!(await this.save.settleTutorialSkipGoods(pending, generation, active, { salvage, unpaid })) || !active()) return 'goods';
+        // A skip leaves the dungeon, which frees every stuck item (doc 30
+        // §1.4). Clearing flags is idempotent, so a replayed pass is safe.
+        await this.save.unstickAll(active);
+        if (!active()) return 'goods';
         // HomeDeeds owns its own save barrier. Never call it inside another.
         try {
             await this.deeds.grantTutorialPlot(active);

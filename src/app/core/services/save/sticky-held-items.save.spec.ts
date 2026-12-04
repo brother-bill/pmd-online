@@ -81,6 +81,42 @@ describe('sticky held items — persistence (doc 30 §1.4)', () => {
         });
     });
 
+    describe('leaving a dungeon (owner, 2026-12-04)', () => {
+        it('unstickAll frees every stuck bag count and every stuck held item, and says how many', async () => {
+            const { save } = harness({
+                roster: [
+                    rosterRow({ heldItemSticky: true }),
+                    rosterRow({ id: 'eevee-1', species: 'Eevee', dexNo: 133, heldItem: 'oran_berry', partySlot: -1, heldItemSticky: true }),
+                    rosterRow({ id: 'clean-1', heldItemSticky: false }),
+                ],
+                bag: [
+                    { itemId: 'oran_berry', qty: 5, stickyQty: 2 },
+                    { itemId: 'apple_red', qty: 3 },
+                ],
+            });
+            expect(await save.unstickAll()).toBe(4);
+            expect((await save.getRoster()).map(m => m.heldItemSticky === true)).toEqual([false, false, false]);
+            expect(await save.getBag()).toEqual([
+                { itemId: 'oran_berry', qty: 5, stickyQty: 0 },
+                { itemId: 'apple_red', qty: 3, stickyQty: 0 },
+            ]);
+            // The copies are spendable now: the bag's own refusal is gone.
+            expect(await save.removeFromBag('oran_berry', 5)).toBe(true);
+        });
+
+        it('is a no-op on a save with nothing stuck', async () => {
+            const { save } = harness({ roster: [rosterRow()], bag: [{ itemId: 'apple_red', qty: 3 }] });
+            expect(await save.unstickAll()).toBe(0);
+            expect(await save.getBag()).toEqual([{ itemId: 'apple_red', qty: 3, stickyQty: 0 }]);
+        });
+
+        it('writes nothing for a visit that is no longer live', async () => {
+            const { save } = harness({ roster: [rosterRow({ heldItemSticky: true })] });
+            expect(await save.unstickAll(() => false)).toBe(0);
+            expect((await save.getRoster())[0].heldItemSticky).toBe(true);
+        });
+    });
+
     describe('the wire contract', () => {
         /** The smallest blob the server accepts, with one roster member. */
         function blob(member: Record<string, unknown>) {
