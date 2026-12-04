@@ -2946,8 +2946,10 @@ export class PartySessionService {
      */
     sendChat(payload: ChatPayload): void {
         // Strangers standing here hear what the world carries — Quick Chat,
-        // emotes and, with the world-talk flag on, Team Talk (§10.4 B).
-        if (worldCarriesChatKind(payload.k)) {
+        // emotes and, with the world-talk flag on, Team Talk (§10.4 B) —
+        // unless the line was said to the party only (`c: 'p'`, the Team
+        // channel, doc 84 §3), which never goes on the world room.
+        if (payload.c !== 'p' && worldCarriesChatKind(payload.k)) {
             this.sendWorldChatAction?.(payload);
         }
         if (!this.sendChatAction) return;
