@@ -63,10 +63,10 @@ export interface WalkExtrasInput {
     readonly ghostAnimation?: (peerId: string) => string | undefined;
     /**
      * Where a ghost's 2D body is drawn this frame, by peer id
-     * (`DistrictScene.peerGhostDrawn`): the 2D room eases each body toward
-     * its peer's last report every frame (`easeGhostToward`) and a warp
-     * snaps it, so a 3D view placing the same body there glides exactly as
-     * 2D does. Undefined while 2D has no body for that peer (its sheet still
+     * (`DistrictScene.peerGhostDrawn`): the 2D room draws each body between
+     * its peer's reports every frame (`GhostTrack`) and a warp snaps it, so
+     * a 3D view placing the same body there glides exactly as 2D does.
+     * Undefined while 2D has no body for that peer (its sheet still
      * loading): the raw report stands in.
      */
     readonly ghostDrawn?: (peerId: string) => DrawnGhostPose | undefined;

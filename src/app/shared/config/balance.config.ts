@@ -796,6 +796,17 @@ export const BALANCE = {
      */
     partyPresenceMinGapMs: 200,
     /**
+     * The same gap for WORLD presence (Zosma's relay, doc 50 §5.2): the
+     * relay's tick, `WORLD_TICK_MS` in `@singularity/pmd-contracts`
+     * (`balance.config.spec.ts` holds them equal). A WebSocket has no
+     * intents queued behind presence, and the relay coalesces onto that
+     * tick whatever we send, so pacing slower than it only starves ticks:
+     * at 200 ms every other tick carried nothing for a walker, and each
+     * stranger's ghost ran out of reports and lurched (owner 2026-12-03,
+     * 30+ players). Well inside the relay's presence bucket (30/s).
+     */
+    worldPresenceMinGapMs: 100,
+    /**
      * A peer whose data channel holds more than this unsent is skipped by
      * presence (replaceable state; the next send carries it) instead of
      * queueing more in front of the intents and snapshots that cannot be
@@ -961,22 +972,55 @@ export const BALANCE = {
      */
     ghostStepDriftMs: 1_000,
     /**
-     * A town ghost (`PeerGhostLayer`: the districts, the plot, the Stadium,
-     * and through the plot the camp's and the house's 3D views) eases toward
-     * its peer's last reported position. It closes this share of the gap per
-     * `townGhostEaseFrameMs` of game time, applied as
-     * `1 - (1 - share) ^ (dt / frame)` (`easeGhostToward`), so a phone at
-     * 30 fps and a desktop at 144 trace the same curve. 0.25 at 60 fps is the
-     * per-frame lerp the 2D rooms always had (a time constant of ~58 ms over
-     * the 50 ms presence send).
+     * One 60 fps frame: the game time a town ghost layer (`PeerGhostLayer`:
+     * the districts, the plot, the Stadium) steps its clock by when a caller
+     * gives it none.
      */
-    townGhostEaseShare: 0.25,
-    townGhostEaseFrameMs: 1000 / 60,
+    townGhostFrameMs: 1000 / 60,
     /**
      * A town ghost further than this (world px) from its peer's report is
      * warped (a scene change, a visit swap): it snaps instead of sliding.
      */
     townGhostWarpPx: 160,
+    /**
+     * How often a town ghost's floating label is re-derived when no new
+     * report has come in, for what the label shows that is not in the
+     * record: the peer joining our party, our own party tag, a language
+     * switch. Every report re-derives it at once.
+     */
+    townGhostLabelRefreshMs: 500,
+    /**
+     * How far in the past a peer's ghost is drawn (`GhostTrack`,
+     * `features/town/lib/ghost-motion`): the square's and every district's,
+     * the plot's and the Stadium's. Entity interpolation needs the next
+     * report in hand before the body gets there, so the delay follows the
+     * reports actually arriving: `multiple` times the running median of the
+     * last `window` gaps between reports of a WALKING peer (a gap over
+     * `maxGapMs` is a pause, not the link's rhythm), never under `floorMs`
+     * nor over `ceilMs`. Until `minSamples` gaps are in, `initialMs`.
+     *
+     * Over Zosma's relay a walker reports every 100 ms tick (delay 200);
+     * over a party's P2P link every 200 ms (`partyPresenceMinGapMs`, delay
+     * 400). The fixed 120 it replaces was tuned for a 50 ms send and ran
+     * dry at both (owner 2026-12-03).
+     *
+     * A change of delay is eased, never jumped (a jump moves every ghost at
+     * once): it moves at most `slewUp` (or `slewDown`) ms per ms, so a ghost
+     * plays at 75% to 110% speed for a moment while it settles.
+     */
+    ghostInterp: {
+        floorMs: 120,
+        ceilMs: 600,
+        initialMs: 250,
+        multiple: 2,
+        window: 15,
+        minSamples: 3,
+        maxGapMs: 1_000,
+        slewUp: 0.25,
+        slewDown: 0.1,
+        /** Reports kept per ghost; at 10 Hz two seconds, far past any delay. */
+        maxSnaps: 20,
+    },
     /**
      * A non-host that could not build an enemy body the shared roster names
      * (a sprite load failed) asks again after this long, rather than on the

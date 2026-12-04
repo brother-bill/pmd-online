@@ -2,6 +2,7 @@ import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene, GHOST_LABEL_DY_PX } from '../district/district.scene';
 import { drawnGhostBox, ghostAtPoint } from '../district/peer-ghosts';
@@ -485,10 +486,14 @@ export class HubWorldScene extends DistrictScene {
             /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
             labelColour: string;
             driver: PMDAnimationDriver;
-            /** Timestamped position+facing reports — rendered INTERP_DELAY in the past. */
-            snaps: { t: number; x: number; y: number; dir?: Direction8; mv?: number }[];
+            /** Timestamped position+facing reports, drawn an adaptive delay in the past (`GhostTrack`). */
+            track: GhostTrack;
             /** lastSeen of the newest snapshot, to dedupe presence reports. */
             lastSeen: number;
+            /** The accessories string last put on the body (re-parsed only on a change). */
+            accessories: string;
+            /** When the label was last re-derived (a new report, or `townGhostLabelRefreshMs`). */
+            labelAt: number;
             walking: boolean;
             flourishUntil: number;
             direction: Direction8;
@@ -500,6 +505,11 @@ export class HubWorldScene extends DistrictScene {
     /** Latest row per peer, so a late pre-evolution atlas cannot mount. */
     private hubGhostsWanted = new Map<string, PeerPresence>();
     private lastHubPresenceSync = 0;
+    /** The list `reconcileHubGhosts` last went through, and when. */
+    private hubPeersSwept?: PeerPresence[];
+    private hubPeersSweptAt = 0;
+    /** `peersHere`'s last base list, the layout it was mapped for, and the mapped list. */
+    private peersHereMapped?: { from: PeerPresence[]; layout: SquareLayout; peers: PeerPresence[] };
 
     /** The river's moving surface (W6), so a visit takes its water with it. */
     private river?: MountedAnimLayer;
@@ -2529,23 +2539,19 @@ export class HubWorldScene extends DistrictScene {
 
     // ─── presence and ghosts (doc 10 §2) ───
 
-    /** Render ghosts this far in the past — buys jitter room over the ~50ms send tick. */
-    private static readonly GHOST_INTERP_DELAY_MS = 120;
     /**
      * Position broadcast tick — with the interp delay this is the felt
      * latency floor. The base class has the same number for its own simpler
      * ghosts; this one belongs to `syncPresence` below, which replaces it.
      */
     private static readonly SQUARE_PRESENCE_SEND_MS = 50;
-    /** A jump larger than this between reports is a warp — snap, don't glide. */
-    private static readonly GHOST_TELEPORT_DIST = 160;
 
     /**
      * The square answers `__pmdTestApi.worldGhosts()` from its OWN map.
      *
      * It does not use `DistrictScene`'s ghost layer — it overrides
      * `syncPresence` outright, because the square renders its mirrors from an
-     * interpolation buffer rather than a direct lerp (`hubGhosts.snaps`). The
+     * interpolation buffer rather than a direct lerp (`hubGhosts.track`). The
      * inherited `debugGhosts` would therefore report an empty square, which
      * reads as "nobody is here" to a harness rather than "wrong hook". One
      * question, one answer, for every shared room.
@@ -2577,7 +2583,12 @@ export class HubWorldScene extends DistrictScene {
     protected override peersHere(): PeerPresence[] {
         const peers = super.peersHere();
         if (this.layout.presence === IDENTITY_PRESENCE) return peers;
-        return peers.map(peer => ({ ...peer, ...this.layout.presence.fromWire(peer) }));
+        // The base list is kept while nothing changed, and so is this map of it.
+        const memo = this.peersHereMapped;
+        if (memo?.from === peers && memo.layout === this.layout) return memo.peers;
+        const mapped = peers.map(peer => ({ ...peer, ...this.layout.presence.fromWire(peer) }));
+        this.peersHereMapped = { from: peers, layout: this.layout, peers: mapped };
+        return mapped;
     }
 
     /**
@@ -2587,9 +2598,10 @@ export class HubWorldScene extends DistrictScene {
      * Deliberately NOT the base class's ghosts. A district is a place where
      * people stand and talk and a direct lerp reads fine there; the square is
      * where a party actually forms up and walks to the gate together, so its
-     * ghosts render the peer's timestamped snapshot stream a fixed delay in
-     * the past (netcode-style entity interpolation) and remote motion is as
-     * steady as local motion.
+     * ghosts render the peer's timestamped snapshot stream a little in the
+     * past (netcode-style entity interpolation, `GhostTrack`, the delay
+     * following the reports' own rhythm) and remote motion is as steady as
+     * local motion.
      */
     protected override syncPresence(): void {
         if (!this.session.hasCompany()) {
@@ -2599,28 +2611,9 @@ export class HubWorldScene extends DistrictScene {
 
         this.reconcileHubGhosts();
 
-        const renderT = Date.now() - HubWorldScene.GHOST_INTERP_DELAY_MS;
+        const now = Date.now();
         for (const ghost of this.hubGhosts.values()) {
-            const snaps = ghost.snaps;
-            if (snaps.length === 0) continue;
-            // Drop history well behind the render time (keep one anchor)
-            while (snaps.length > 2 && snaps[1].t <= renderT) snaps.shift();
-
-            const s0 = snaps[0];
-            const s1 = snaps.length > 1 ? snaps[1] : undefined;
-            let x = s0.x;
-            let y = s0.y;
-            let moving = false;
-            if (s1 && renderT > s0.t) {
-                const f = Math.min(1, (renderT - s0.t) / Math.max(1, s1.t - s0.t));
-                x = s0.x + (s1.x - s0.x) * f;
-                y = s0.y + (s1.y - s0.y) * f;
-                moving = f < 1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 0.5;
-            }
-            // Sender-reported walk state beats the positional guess: it can't
-            // flap idle/walk on buffer underruns or sub-pixel segments
-            const segMv = (s1 ?? s0).mv;
-            if (segMv !== undefined) moving = s0.mv === 1 || s1?.mv === 1;
+            const { x, y, moving, dir, dx, dy } = ghost.track.sample(now);
             ghost.sprite.setPosition(x, y);
             ghost.shadow.setPosition(x, y);
             ghost.label.setPosition(x, y - GHOST_LABEL_DY_PX);
@@ -2630,15 +2623,10 @@ export class HubWorldScene extends DistrictScene {
 
             // Face what the segment we're rendering reported; fall back to
             // inferring from the segment delta for peers without dir
-            const segDir =
-                (s1 ?? s0).dir ??
-                (s1
-                    ? this.hubDirectionFrom(s1.x - s0.x, s1.y - s0.y, ghost.direction)
-                    : ghost.direction);
-            updateHubGhostAnimation(ghost, moving, segDir, Date.now());
+            const segDir = dir ?? this.hubDirectionFrom(dx, dy, ghost.direction);
+            updateHubGhostAnimation(ghost, moving, segDir, now);
         }
 
-        const now = Date.now();
         if (now - this.lastHubPresenceSync < HubWorldScene.SQUARE_PRESENCE_SEND_MS) return;
         this.lastHubPresenceSync = now;
 
@@ -2657,7 +2645,14 @@ export class HubWorldScene extends DistrictScene {
     }
 
     private reconcileHubGhosts(): void {
+        const now = Date.now();
         const inHub = this.peersHere();
+        // The same list as last frame (`peersHere` keeps it while nothing
+        // changed): nobody arrived, left or reported, so only the labels'
+        // slow refresh is left to do, and that not every frame.
+        if (inHub === this.hubPeersSwept && now - this.hubPeersSweptAt < BALANCE.townGhostLabelRefreshMs) return;
+        this.hubPeersSwept = inHub;
+        this.hubPeersSweptAt = now;
         const present = new Set(inHub.map(p => p.peerId));
         for (const peer of inHub) this.hubGhostsWanted.set(peer.peerId, peer);
         for (const peerId of this.hubGhostsWanted.keys()) {
@@ -2684,37 +2679,41 @@ export class HubWorldScene extends DistrictScene {
                 existing.label.destroy();
                 this.hubGhosts.delete(peer.peerId);
             } else if (existing) {
-                existing.driver.setAccessories(parseAccessoryIds(peer.accessories));
-                // One snapshot per presence report (lastSeen = receive time)
-                if (peer.lastSeen !== existing.lastSeen) {
+                // Only a changed string is re-parsed and re-dressed: 30+
+                // ghosts did both every frame (owner 2026-12-03).
+                const accessories = peer.accessories ?? '';
+                if (accessories !== existing.accessories) {
+                    existing.accessories = accessories;
+                    existing.driver.setAccessories(parseAccessoryIds(accessories));
+                }
+                // One snapshot per presence report: lastSeen is the receive
+                // time over a party link, the relay tick's over the world.
+                // A jump wider than a walk is a warp (station exit, scene
+                // staging) and the track snaps instead of gliding.
+                const fresh = peer.lastSeen !== existing.lastSeen;
+                if (fresh) {
                     existing.lastSeen = peer.lastSeen;
-                    const prev = existing.snaps[existing.snaps.length - 1];
-                    const snap = {
+                    existing.track.push({
                         t: peer.lastSeen,
                         x: peer.x,
                         y: peer.y,
                         // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
                         dir: peerFacing(peer),
                         mv: peer.mv,
-                    };
-                    if (
-                        prev &&
-                        Math.hypot(snap.x - prev.x, snap.y - prev.y) >
-                            HubWorldScene.GHOST_TELEPORT_DIST
-                    ) {
-                        // Warp (station exit, scene staging): jump, don't glide
-                        existing.snaps.length = 0;
-                    }
-                    existing.snaps.push(snap);
-                    if (existing.snaps.length > 20) existing.snaps.shift();
+                    });
                 }
                 // Cutscene marker (doc 13): teammates see why this player is idle.
-                // The party tag follows presence too (doc 50 §7a.3).
-                const label = this.hubGhostLabel(peer);
-                existing.label.setText(label.text);
-                if (label.colour !== existing.labelColour) {
-                    existing.labelColour = label.colour;
-                    existing.label.setColor(label.colour);
+                // The party tag follows presence too (doc 50 §7a.3). Re-derived
+                // on a new report, and now and then for what is not in the
+                // record (joining their party, a language switch).
+                if (fresh || now - existing.labelAt >= BALANCE.townGhostLabelRefreshMs) {
+                    existing.labelAt = now;
+                    const label = this.hubGhostLabel(peer);
+                    if (label.text !== existing.label.text) existing.label.setText(label.text);
+                    if (label.colour !== existing.labelColour) {
+                        existing.labelColour = label.colour;
+                        existing.label.setColor(label.colour);
+                    }
                 }
                 // Splash edge (fs 2 = bite/landing): same '!' the owner sees
                 const fs = peer.fs ?? 0;
@@ -2810,8 +2809,10 @@ export class HubWorldScene extends DistrictScene {
                 label,
                 labelColour: labelView.colour,
                 driver,
-                snaps: [{ t: Date.now(), x: latest.x, y: latest.y, dir }],
-                lastSeen: 0,
+                track: new GhostTrack({ t: latest.lastSeen || Date.now(), x: latest.x, y: latest.y, dir, mv: latest.mv }),
+                lastSeen: latest.lastSeen,
+                accessories: latest.accessories ?? '',
+                labelAt: Date.now(),
                 walking: false,
                 flourishUntil: 0,
                 direction: dir,
@@ -2854,6 +2855,8 @@ export class HubWorldScene extends DistrictScene {
         this.hubGhosts.clear();
         this.hubGhostsLoading.clear();
         this.hubGhostsWanted.clear();
+        // The next list is swept whatever it is, even the same one.
+        this.hubPeersSwept = undefined;
     }
 
     // ─── VFX channels and the gallery stage (doc 30 §3/§4) ───

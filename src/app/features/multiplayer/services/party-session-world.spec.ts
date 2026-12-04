@@ -378,6 +378,59 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
         });
     });
 
+    describe('pacing: the world at its relay tick, the party at its own gap (owner 2026-12-03)', () => {
+        it('walking for 5 s: about ten world states a second, the party link still at most five', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceMinGapMs);
+            const worldBefore = h.worldFrames().filter(f => f['t'] === 'state').length;
+            const partyBefore = h.party.sent.filter(s => s.name === 'presence').length;
+            // The square pushes every 50 ms while walking.
+            for (let i = 0; i < 100; i++) {
+                h.session.updateLocalStatus({ location: 'hub', x: 100 + i, y: 50, hd: 90, mv: 1 });
+                await vi.advanceTimersByTimeAsync(50);
+            }
+            const world = h.worldFrames().filter(f => f['t'] === 'state').length - worldBefore;
+            const party = h.party.sent.filter(s => s.name === 'presence').length - partyBefore;
+            const heartbeats = Math.ceil(5_000 / BALANCE.partyPresenceIntervalMs);
+            expect(world).toBeGreaterThanOrEqual((5_000 / BALANCE.worldPresenceMinGapMs) * 0.9);
+            expect(world).toBeLessThanOrEqual(5_000 / BALANCE.worldPresenceMinGapMs + heartbeats + 1);
+            expect(party).toBeLessThanOrEqual(5_000 / BALANCE.partyPresenceMinGapMs + heartbeats + 1);
+            // The last world state carries where we stopped.
+            await vi.advanceTimersByTimeAsync(BALANCE.worldPresenceMinGapMs);
+            const last = h.worldFrames().filter(f => f['t'] === 'state').at(-1)!['d'] as { x?: number };
+            expect(last.x).toBe(199);
+        });
+
+        it('hands the square a tick of 30 strangers in ONE peer-map write, stamped on the tick grid', async () => {
+            const h = harness();
+            const crowd = Array.from({ length: 30 }, (_, i) => ({ id: `w-${i}`, d: worldRecord(`Calm Oddish #${String(i).padStart(4, '0')}`) }));
+            await h.enterWorld(crowd);
+            const maps = new Set<unknown>();
+            const writes = () => {
+                const key = h.session.townPeersKey()[1];
+                maps.add(key);
+                return maps.size;
+            };
+            const before = writes();
+            const start = Date.now();
+            h.socket().frame({ t: 'tick', s: Object.fromEntries(crowd.map(({ id }) => [id, { x: 7, mv: 1 }])) });
+            expect(writes()).toBe(before + 1);
+            const town = h.session.townPeersIn('hub');
+            expect(town).toHaveLength(30);
+            expect(town.every(peer => peer.x === 7)).toBe(true);
+            // One stamp for the lot.
+            expect(new Set(town.map(peer => peer.lastSeen)).size).toBe(1);
+            // The next tick lands 40 ms late: its stamp stays near a tick on.
+            await vi.advanceTimersByTimeAsync(140);
+            h.socket().frame({ t: 'tick', s: { 'w-0': { x: 8 } } });
+            const stamped = h.session.townPeersIn('hub').find(peer => peer.peerId === 'w-0')!.lastSeen;
+            expect(stamped - town[0].lastSeen).toBeLessThan(110);
+            expect(stamped - start).toBeLessThanOrEqual(140);
+        });
+    });
+
     describe('what the world delivers', () => {
         it.each([false, true])('tags chat and emotes with the room they came by — Team Talk from strangers only with world talk on (%s)', async on => {
             const flags = BALANCE as { worldTeamTalk: boolean };

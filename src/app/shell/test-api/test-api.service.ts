@@ -4409,7 +4409,10 @@ export class TestApiService implements TestApiHookSink {
                                 y: number;
                                 anims?: { currentAnim?: { key: string } | null };
                             };
-                            snaps: { t: number; x: number; y: number }[];
+                            track: {
+                                latest(): { t: number; x: number; y: number };
+                                delay: { target(): number };
+                            };
                             walking: boolean;
                             direction: string;
                             label: { text: string };
@@ -4419,13 +4422,15 @@ export class TestApiService implements TestApiHookSink {
                 };
                 if (!scene?.hubGhosts) return [];
                 return [...scene.hubGhosts.entries()].map(([peerId, g]) => {
-                    const latest = g.snaps[g.snaps.length - 1];
+                    const latest = g.track.latest();
                     return {
                         peerId,
                         x: g.sprite.x,
                         y: g.sprite.y,
-                        targetX: latest?.x ?? g.sprite.x,
-                        targetY: latest?.y ?? g.sprite.y,
+                        targetX: latest.x,
+                        targetY: latest.y,
+                        /** The delay this ghost is drawn at (`GhostTrack`), what its reports' gaps ask for. */
+                        interpDelayMs: g.track.delay.target(),
                         walking: g.walking,
                         direction: g.direction,
                         anim: g.sprite.anims?.currentAnim?.key ?? null,

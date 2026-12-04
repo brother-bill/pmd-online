@@ -524,6 +524,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private chatLayer?: SceneChatLayer;
     private lastPresenceSync = 0;
+    /** `visiblePeersIn`'s last answer per location, and what it was computed from. */
+    private visiblePeersMemo?: Map<PresenceLocation, { key: readonly unknown[]; peers: PeerPresence[] }>;
     /** The save-level evolution prompt for the currently mounted walker. */
     private rosterIdentitySubscription?: Subscription;
     /** Coalesces close/event bursts while a replacement atlas is loading. */
@@ -2950,9 +2952,28 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return this.visiblePeersIn(this.descriptor.presence);
     }
 
-    /** `visibleTownPeers` for any town location — the café sign counts the one next door. */
+    /**
+     * `visibleTownPeers` for any town location — the café sign counts the one
+     * next door. Asked every frame, so the last answer per location is kept
+     * while nothing it reads has changed (`townPeersKey`, the mute list): with
+     * 30+ players in Zosma it rebuilt the same arrays and sets 60 times a
+     * second (owner 2026-12-03). A double without those keys is never kept.
+     */
     protected visiblePeersIn(location: PresenceLocation): PeerPresence[] {
-        return visibleTownPeers(this.session, location, name => this.chatCapture.isMuted(name));
+        const key = this.townPeersMemoKey();
+        const memo = key ? this.visiblePeersMemo?.get(location) : undefined;
+        if (key && memo && sameKeys(memo.key, key)) return memo.peers;
+        const peers = visibleTownPeers(this.session, location, name => this.chatCapture.isMuted(name));
+        if (key) (this.visiblePeersMemo ??= new Map()).set(location, { key, peers });
+        return peers;
+    }
+
+    /** See `visiblePeersIn`; null when the session or chat cannot say (a spec's double). */
+    private townPeersMemoKey(): readonly unknown[] | null {
+        const session = this.session as Partial<Pick<PartySessionService, 'townPeersKey'>>;
+        const chat = this.chatCapture as Partial<Pick<ChatService, 'mutesKey'>> | undefined;
+        if (typeof session.townPeersKey !== 'function' || typeof chat?.mutesKey !== 'function') return null;
+        return [...session.townPeersKey(), chat.mutesKey()];
     }
 
     /** A ghost's floating label: the name, and its party tag (doc 50 §7a.3). */
@@ -4167,4 +4188,9 @@ export function standArrivalAt(
     const x = Math.min(Math.max(standAt.at.x, 0), mounted.data.widthPx);
     const y = Math.min(Math.max(standAt.at.y, 0), mounted.data.heightPx);
     return { ...mounted, spawn: { x, y }, facing: standAt.facing };
+}
+
+/** Two memo keys of the same length whose entries are the same objects. */
+function sameKeys(a: readonly unknown[], b: readonly unknown[]): boolean {
+    return a.length === b.length && a.every((value, index) => value === b[index]);
 }

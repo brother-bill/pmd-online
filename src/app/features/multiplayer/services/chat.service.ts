@@ -745,6 +745,11 @@ export class ChatService {
 
     // ─── mutes (stored by team-name hash — selfId is per page load) ───
 
+    /** The mute list's identity: a new object whenever a mute changes (`DistrictScene.visiblePeersIn`). */
+    mutesKey(): unknown {
+        return this.mutedHashes();
+    }
+
     isMuted(name: string): boolean {
         return this.mutedHashes().has(hashTeamName(name));
     }
