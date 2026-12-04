@@ -18247,7 +18247,9 @@
                 "collapse": "Collapse the log",
                 "expand": "Expand the log",
                 "input": "{{key}} to chat",
-                "input_touch": "Tap to chat"
+                "input_touch": "Tap to chat",
+                "empty": "Nothing has happened on this floor yet.",
+                "panel_title": "Dungeon log"
             },
             "state": {
                 "exploring": "Exploring",
