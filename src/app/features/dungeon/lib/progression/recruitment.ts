@@ -62,10 +62,16 @@ export function recruitLevelBand(leaderLevel: number): number {
 }
 
 /**
- * Resolve a species' base recruit data. Uses the authored EoS table (gen 1-4)
- * when present; otherwise a BST/evolution-stage band that mirrors the EoS
- * distribution (unevolved ≈ 8.2%, evolved forms go negative and need boosts,
- * legendaries low-but-boostable) — so gen 5+ mons stay on the same curve.
+ * Resolve a species' base recruit data. Uses the authored EoS table (every
+ * gen 1-4 species but Arceus, which Explorers of Sky lacks) when present;
+ * otherwise a BST/evolution-stage band that mirrors the EoS distribution
+ * (BST ≤ 320 8.2%, ≤ 420 6%, ≤ 500 4%, ≤ 540 0.5%, above that -6%; an evolved
+ * form takes 10 points off, so every evolved fallback starts negative and
+ * needs boosts) — so gen 5+ mons stay on the same curve.
+ *
+ * `isLegendary` would give a flat 2%, but no caller passes it: a gen 5+
+ * legendary, and Arceus, take the BST band like anyone else (-6% at BST
+ * 541 and above). `odds-claims.spec.ts` pins both.
  */
 export function recruitBase(
     speciesId: string,
