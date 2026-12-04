@@ -43,8 +43,8 @@ export interface CafeMarkEvent {
 
 /**
  * The café's order book as the crew sees it (doc 75 §2.5): each open order,
- * who placed it (by pseudonym, from the world roster), its state in words,
- * and a button for each next state. A plain list of native buttons, so Tab,
+ * who placed it (a party-mate by team name, anyone else by pseudonym), its
+ * state in words, and a button for each next state. A plain list of native buttons, so Tab,
  * the pad's walk and a tap all reach each one, and every button's name says
  * which order it moves and where ("Mark Steak for Bea as cooking"), so a
  * screen reader never hears three bare "Cooking" buttons in a row.
@@ -130,7 +130,7 @@ export class ZosmaCafeOrdersComponent {
     private readonly trans = inject(TranslationService);
 
     readonly orders = input.required<readonly CafeOrder[]>();
-    /** A world peer's pseudonym. */
+    /** A world peer's name: a party-mate's team name, anyone else's pseudonym. */
     readonly aliasOf = input.required<(peer: string) => string>();
     readonly markOrder = output<CafeMarkEvent>();
 

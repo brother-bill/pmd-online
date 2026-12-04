@@ -42,7 +42,7 @@ export class EnemyEntity implements DungeonEntity {
     heldItemSticky?: boolean;
     /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
     isBoss = false;
-    /** Weekly raid boss: steeper damage scalar plus a low-HP enrage phase. */
+    /** Weekly raid boss: steeper damage scalar, a low-HP enrage phase, and a Haze reset of a stacked foe. */
     isRaidBoss = false;
     isShiny = false;
     /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */

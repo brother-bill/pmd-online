@@ -1088,11 +1088,35 @@ export function showsSleepPose(statuses: readonly Pick<EntityStatus, 'type'>[]):
 export const SLEEPLESS_BLOCKS: readonly StatusType[] = [...SLEEP_STATUSES, 'yawn'];
 
 /**
- * Damage-over-time cadence: deal `damage` every `everyTurns` world ticks.
- * The numbers are BALANCE knobs (`statusDot`) — this table only says WHICH
- * states bleed, which is a rule, not a magnitude.
+ * One damage-over-time rule: `damage` HP on tick `firstTurn` of the state's
+ * own counter, then every `everyTurns` ticks after it. Leaving `firstTurn`
+ * out puts the first beat on tick `everyTurns`, so burn and nightmare wait a
+ * whole period, while the EoS poisons hit at the end of the next turn
+ * (`BALANCE.statusDot`).
  */
-const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number }>> = {
+export interface DotRule {
+    readonly damage: number;
+    readonly everyTurns: number;
+    readonly firstTurn?: number;
+}
+
+/**
+ * Does a beat of `rule` land on `tick`, the state's own counter (1 on its
+ * first tick)? The counter lives in `status.data`, so it starts again from 0
+ * whenever the state is cured and laid again.
+ */
+export function dotBeatLands(rule: DotRule, tick: number): boolean {
+    const every = Math.max(1, rule.everyTurns);
+    const first = rule.firstTurn ?? every;
+    return tick >= first && (tick - first) % every === 0;
+}
+
+/**
+ * Damage-over-time cadence (`DotRule`, read by `dotBeatLands`). The numbers
+ * are BALANCE knobs (`statusDot`) — this table only says WHICH states bleed,
+ * which is a rule, not a magnitude.
+ */
+const DOT_TABLE: Partial<Record<StatusType, DotRule>> = {
     poison: BALANCE.statusDot.poison,
     badPoison: BALANCE.statusDot.badPoison,
     burn: BALANCE.statusDot.burn,
@@ -1735,7 +1759,7 @@ export class StatusEngine {
             if (dot) {
                 status.data ??= {};
                 status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
-                if (status.data.tickCounter % dot.everyTurns === 0) {
+                if (dotBeatLands(dot, status.data.tickCounter)) {
                     const dealt = scaleTickDamage(dot.damage, scale);
                     damage += dealt;
                     // A beat scaled to nothing stays silent — "the poison

@@ -14,6 +14,10 @@
  * Keyed by ROSTER id, which is also the ally's entity id, so a tactic
  * survives a floor rebuild and a mid-dungeon leader switch (the old leader
  * becomes an ally again under the id its tactic was stored against).
+ *
+ * The orders outlive the run (owner 2026-12-04): the save keeps them per
+ * roster member (`../ally-tactics-save.ts`, `AllyOrdersSaveService`), and
+ * each run start seeds the store from there.
  */
 export type AllyTactic =
     /** Let's go together — follow the leader, hit what comes adjacent to either of you. */

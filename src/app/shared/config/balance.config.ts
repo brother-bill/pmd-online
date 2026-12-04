@@ -2156,6 +2156,22 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
+    /**
+     * Raid mechanic — stat reset (owner 2026-12-03). A co-op team can stack
+     * Helping Hand and Attack / Sp. Atk boosts on one teammate until a single
+     * hit takes a raid boss's bar in chunks. Boosts are not nerfed; instead a
+     * raid boss answers them with Haze's effect (`EnemyAI.raidStageReset`)
+     * when a foe Haze reaches carries at least this many POSITIVE Attack plus
+     * Sp. Atk stages over neutral (PMD stages: three Helping Hands, or about
+     * three mainline stages). Never below it, so nobody boosted means no reset.
+     */
+    raidBossResetStageThreshold: 6,
+    /**
+     * Engine turns after a reset before the raid boss may reset again, so it
+     * answers a stack rather than spending every turn on Haze. The team gets
+     * that window to re-boost and strike, which is the counterplay to learn.
+     */
+    raidBossResetCooldownTurns: 8,
     // ─── Marowak Dojo (dojo-config) ───
     /**
      * Tickets paid for a won bout — the dojo's currency, EARNED in the
@@ -2516,15 +2532,39 @@ export const BALANCE = {
 
     // ─── Status odds (status-engine) ───
     /**
-     * Damage-over-time per status: `damage` HP every `everyTurns` world
-     * ticks. These lived as literals in `status-engine`'s own DOT_TABLE,
-     * which is the one tuning surface they must NOT live on — this file is.
-     * The numbers are unchanged by the move, and `combat-replay.golden`
-     * pins them, so a typo here is a red golden rather than silent drift.
+     * Damage-over-time per status: `damage` HP on world tick `firstTurn`,
+     * then every `everyTurns` ticks after it. With no `firstTurn` the first
+     * beat is on tick `everyTurns` (`dotBeatLands` in `status-engine`). These
+     * lived as literals in `status-engine`'s own DOT_TABLE, which is the one
+     * tuning surface they must NOT live on — this file is.
+     *
+     * The two poisons are Explorers of Sky's (#5509), read from the ROM.
+     * pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c`) ticks one countdown per body at the end
+     * of each turn, and the constants it reads are pmdsky-debug's
+     * `symbols/overlay10.yml` names, at the addresses that file gives
+     * (NA in brackets):
+     *  - Poisoned: `POISON_DAMAGE` 2 [0x22C44D8], `POISON_DAMAGE_COOLDOWN`
+     *    20 [0x22C46A8].
+     *  - Badly poisoned: `BAD_POISON_DAMAGE_COOLDOWN` 5 [0x22C4414], and the
+     *    damage is `BAD_POISON_DAMAGE_TABLE[n]` [0x22C4C9C], where n counts
+     *    the beats so far (capped at 29). That is the hook for an escalation,
+     *    but all 30 entries are 6, so bad poison never escalates in EoS: a
+     *    flat 6 every 5 turns, and nothing here models a ramp.
+     *  - The first beat lands at the end of the very next turn (Bulbapedia,
+     *    "Status condition (Mystery Dungeon)": "loses 2 HP at the end of its
+     *    next turn, and every 20 turns after that"), hence `firstTurn: 1`.
+     *    That page gives bad poison "every 2 turns". The ROM's 5 wins.
+     * Both poisons also stop natural HP regen in EoS (the same page), which
+     * `applyNaturalRegen` already does.
+     *
+     * Burn is left at our own numbers. The same ROM says 6 HP every 50
+     * turns (`BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN`) and Bulbapedia says
+     * every 20, and neither is this change's to make.
      */
     statusDot: {
-        poison: { damage: 1, everyTurns: 2 },
-        badPoison: { damage: 2, everyTurns: 2 },
+        poison: { damage: 2, everyTurns: 20, firstTurn: 1 },
+        badPoison: { damage: 6, everyTurns: 5, firstTurn: 1 },
         burn: { damage: 2, everyTurns: 3 },
     },
     /** Chance a sleeping entity wakes when hit. */
@@ -3557,6 +3597,31 @@ export const BALANCE = {
      */
     wonderTileMaxStatusesCured: 99,
     /**
+     * The chance that a floor lays one EXTRA Wonder Tile on top of its traps
+     * (owner, 2026-12-04, answering phearow's "at least one Wonder Tile per
+     * floor" from Discord: raise it, but never guarantee one).
+     *
+     * How Explorers of Sky places them: a Wonder Tile is a trap. Its floor
+     * build (`SpawnNonEnemies`, ported in `floor-generator/dungeon.ts`) lays
+     * `RandRange(trap_density / 2, trap_density)` trap tiles, and each one's
+     * type is drawn from that floor's trap weights in mappa_s.bin, where the
+     * Wonder Tile is one entry among the traps (SkyTemple's wiki, "Dungeon
+     * Floor": Wonder Tiles count as traps and toward the trap density).
+     * Nothing in EoS guarantees one, and a floor with trap density 0 lays
+     * none. Ours does the same through `trapIdentityAt` (weight 4 in
+     * every band of `trap-table.ts`), so before this knob a floor at DL 1-11
+     * never had one (`floorHazardsByDL` lays no traps there) and a floor
+     * from DL 15 had about 8-9%.
+     *
+     * This roll is the step past EoS: a seeded per-floor chance, independent
+     * of trap density, of one more Wonder Tile on a plain room tile
+     * (`layBonusWonderTile`, floor-dressing.ts). At 0.15 an early floor has
+     * a 15% chance of one and a deep floor about 22% with the trap pool's;
+     * a three-floor Tiny Woods run sees one on about 39% of runs. 0 turns it
+     * off; 1 would be the guarantee the owner declined.
+     */
+    wonderTileFloorChance: 0.15,
+    /**
      * The spring beat (doc 30 §1.2): a trap or tile that goes off on a tile
      * the leader can see pops there and plays its burst for this long
      * BEFORE its effect lands (`trap-spring-animation.ts`). The turn engine
@@ -3818,6 +3883,11 @@ export const BALANCE = {
      *   scene re-reads the tile under the pointer and retargets the walk.
      * - `markerFadeMs`: how long the destination marker takes to fade once
      *   the walk ends (reduced motion removes it at once).
+     * - `mapSnapTiles`: a press on the MINIMAP (owner 2026-12-04) that lands
+     *   on a wall or the unexplored walks to the nearest tile a click would
+     *   take, up to this many tiles away. A map tile is 6 design px, a
+     *   couple of screen px on a phone, so a finger needs the slack; 2 is a
+     *   corridor's width either side, never the next room.
      */
     dungeonClickWalk: {
         maxSearchNodes: 10_608,
@@ -3825,6 +3895,7 @@ export const BALANCE = {
         pointerFaceDeadZonePx: 12,
         heldRetargetMs: 120,
         markerFadeMs: 250,
+        mapSnapTiles: 2,
     },
     /**
      * X-Ray Specs' reveal radius in TILES, measured chebyshev from the
@@ -3874,6 +3945,25 @@ export const BALANCE = {
      * turn the foe gets to swing back. Enemies do not read it.
      */
     allyStatusMinTargetHp: 0.25,
+    /**
+     * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
+     * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
+     * foe closes in and nothing is adjacent yet.
+     *  - `allyBuffFoeRange`: the foe is at most this many tiles away
+     *    (Chebyshev). A foe farther off may never arrive, and a boost cast
+     *    for nothing is a turn the leader walked alone.
+     *  - `allyBuffMaxStage`: the raised stage is under this, on the PMD
+     *    0–20 scale (neutral 10, two per mainline stage): one Swords Dance,
+     *    or two Howls, and then it attacks.
+     *  - `allyBuffMinHp`: at least this share of max HP; a hurt partner's
+     *    turn is worth more on a heal or a step back.
+     *  - `allyBuffShare`: the chance it spends an eligible turn on it,
+     *    rolled once, like a setup row's share.
+     */
+    allyBuffFoeRange: 4,
+    allyBuffMaxStage: 14,
+    allyBuffMinHp: 0.5,
+    allyBuffShare: 0.5,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
@@ -6503,6 +6593,22 @@ export const BALANCE = {
          * the ware you want comes up. Two, at 100 and 150 Poké.
          */
         maxRefreshesPerDay: 2,
+    },
+    /**
+     * The green counter's free food delivery after every dungeon clear
+     * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add
+     * a free refresh of food only after a clear, "very minimal", and
+     * "sometimes it can be a bad hit too"). Read by `foodRestockStock`.
+     */
+    shopFoodRestock: {
+        /**
+         * Rows one delivery can bring, one entry per value of its size draw,
+         * so each entry is equally likely. The 0 is the bad hit: one clear in
+         * six brings nothing. The mean is a row and a half.
+         */
+        sizes: [0, 1, 1, 2, 2, 3],
+        /** Copies of each row. One, so a delivery tops up a bag rather than fills it. */
+        qty: 1,
     },
     // ─── Spinda's Café (doc 45 §2.8) ───
     /**

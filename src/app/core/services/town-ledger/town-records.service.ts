@@ -31,6 +31,7 @@ import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { pickupStamps } from '../../../shared/lib/camp-pickups/camp-pickups';
 import type { PickupStamps } from '../../../shared/types/records/pickups';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { foodRestockOf, withFoodRestock } from '../../../shared/lib/records/food-restock';
 import { DOJO_BELTS } from '../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
 
@@ -236,6 +237,25 @@ export class TownRecordsService {
             const stored = storedDojo(current);
             const record = refundDojoTickets(dojoRecordForDay(stored, now), count);
             return { patch: record === stored ? {} : { dojo: record }, result: record };
+        });
+    }
+
+    // ─── the Kecleon Mart's food delivery (owner 2026-12-04) ───
+
+    /**
+     * A dungeon clear brings the green counter a new food delivery
+     * (`food-restock.ts`), replacing the last one. `runSeed` is the cleared
+     * run's: it seeds the delivery, and a second call for the same run
+     * writes nothing. Kept on `shopRefreshes.food`, beside the paid
+     * refreshes' day counts, which it leaves as they are.
+     */
+    async recordFoodRestock(runSeed: number): Promise<void> {
+        await this.save.mutateTownRecords(current => {
+            const before = foodRestockOf(current.shopRefreshes);
+            const food = withFoodRestock(before, runSeed);
+            if (food === before) return { patch: {}, result: undefined };
+            const refreshes = current.shopRefreshes ?? { dateUtc: '', counts: {} };
+            return { patch: { shopRefreshes: { ...refreshes, food } }, result: undefined };
         });
     }
 
