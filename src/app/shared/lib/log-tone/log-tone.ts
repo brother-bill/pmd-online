@@ -76,6 +76,7 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'exp.level-up-banked': 'levelUp',
     'item.heal-hp': 'heal',
     'item.heal-belly': 'heal',
+    'item.belly-side': 'heal',
     'item.gummi': 'heal',
     'item.pp-all': 'heal',
     'item.pp-one': 'heal',

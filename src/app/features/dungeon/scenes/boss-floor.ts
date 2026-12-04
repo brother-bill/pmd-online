@@ -23,6 +23,7 @@ import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import { pickRaidRecruit } from '../../../shared/config/raid-config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import { HAZE_MOVE } from '../lib/turn-system/move-support';
 import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -892,13 +893,15 @@ export class BossFloor {
         // A boss fights with its real kit (getBossMoveset), and that kit is
         // what its sprite has to be able to play — a guardian rendering a
         // frozen frame mid-fight is the failure this narrowing must not cause.
+        // A raid boss also casts Haze outside its kit (`EnemyAI.raidStageReset`).
+        const casts = opts.isRaid ? [...opts.moves, HAZE_MOVE] : opts.moves;
         const sprite = getPMDSpriteInfo(species);
         const form = bossFormeForm(species);
         const manager = await this.host.pokemonLoader.loadPokemon(
             this.host.stage,
             sprite.spriteId,
             species,
-            { shiny: opts.shiny, animations: animationsForMoves(opts.moves), ...(form ? { form } : {}) },
+            { shiny: opts.shiny, animations: animationsForMoves(casts), ...(form ? { form } : {}) },
         );
         if (!manager || !opts.alive()) return null;
 

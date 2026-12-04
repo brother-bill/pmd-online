@@ -2156,6 +2156,22 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
+    /**
+     * Raid mechanic — stat reset (owner 2026-12-03). A co-op team can stack
+     * Helping Hand and Attack / Sp. Atk boosts on one teammate until a single
+     * hit takes a raid boss's bar in chunks. Boosts are not nerfed; instead a
+     * raid boss answers them with Haze's effect (`EnemyAI.raidStageReset`)
+     * when a foe Haze reaches carries at least this many POSITIVE Attack plus
+     * Sp. Atk stages over neutral (PMD stages: three Helping Hands, or about
+     * three mainline stages). Never below it, so nobody boosted means no reset.
+     */
+    raidBossResetStageThreshold: 6,
+    /**
+     * Engine turns after a reset before the raid boss may reset again, so it
+     * answers a stack rather than spending every turn on Haze. The team gets
+     * that window to re-boost and strike, which is the counterplay to learn.
+     */
+    raidBossResetCooldownTurns: 8,
     // ─── Marowak Dojo (dojo-config) ───
     /**
      * Tickets paid for a won bout — the dojo's currency, EARNED in the
@@ -3031,6 +3047,30 @@ export const BALANCE = {
      * faster than no skill at all.
      */
     energySaverBellyDrainScale: 0.75,
+    /**
+     * Belly a berry, seed or drink restores when it is eaten from the bag, on
+     * top of its own effect (#5509, EoS parity). Explorers of Sky gives every
+     * one of them "Fullness: +5" and the line "It also slightly fills the
+     * Pokémon's Belly": Mystery Dungeon Wiki, `Explorers_of_Sky:Oran_Berry`,
+     * `Explorers_of_Sky:Sleep_Seed`, `Explorers_of_Sky:Pure_Seed`,
+     * `Explorers_of_Sky:Max_Elixir` and `Explorers_of_Sky:Protein` (read
+     * 2026-12-04). The rule is `fillsBellyWhenEaten` (item-registry.ts):
+     * an item whose effect is already `heal-belly` keeps its own amount, and
+     * a Reviver Seed is never eaten from the bag. Applied once per bag use in
+     * `ItemUseHandler.useItem`, so Nature Gifter's shares and Item Master's
+     * held-item eats add nothing, and a thrown one fills nobody.
+     */
+    eatenItemBelly: 5,
+    /**
+     * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
+     * and Nectar) restores when it is eaten in a dungeon, on top of its IQ.
+     * Explorers of Sky's varies with the eater's type (Mystery Dungeon Wiki,
+     * `Explorers_of_Sky:Blue_Gummi`, "Fullness: Varies"); this is the game's
+     * one flat amount, unchanged since Gummis shipped. Read through
+     * `GUMMI_DUNGEON_BELLY` (item-registry.ts) by the handler and the Info
+     * text, so the two cannot drift.
+     */
+    gummiDungeonBelly: 20,
 
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
     /** Free-roam/debug uses the midgame terrain profile. */
@@ -3935,6 +3975,35 @@ export const BALANCE = {
     zTargetSight: 6,
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
+    /**
+     * Partner move scoring (`ally-move-scoring.ts`, #5608). A partner values
+     * a damaging move by what it is expected to take off each foe it
+     * catches, as a share of that foe's max HP (capped at the HP the foe has
+     * left), so these numbers are in "foes' worth of HP".
+     *
+     * - `allyKoBonus`: added per foe the move would knock out if it lands,
+     *   times the odds it lands. A KO ends that foe's turns, which no share
+     *   of HP says; half a foe makes a sure finisher beat a stronger move
+     *   that may miss.
+     * - `allyPpTieShare`: two values within this share of the better one are
+     *   a tie, and the move with more PP left wins it (the regular attack
+     *   spends none, so it wins every tie it is in).
+     * - `allyChargeMoveShare`: a two-turn move's worth per turn spent
+     *   (Solar Beam, Fly, Dig: one turn charging, one striking).
+     * - `allyRecoilWeight`: recoil taken, as a share of the user's own max
+     *   HP, is subtracted at this weight.
+     * - `allyWeakTypePickerLean`: Weak-Type Picker's extra lean on a
+     *   super-effective hit (×1.5 on that foe's value).
+     * - `allyIqTargetLean`: Efficiency Expert's lean toward a hurt foe
+     *   (up to ×1.5 at no HP left) and Exp. Go-Getter's toward a
+     *   high-level one (×1.5 at the partner's own level, more above it).
+     */
+    allyKoBonus: 0.5,
+    allyPpTieShare: 0.1,
+    allyChargeMoveShare: 0.5,
+    allyRecoilWeight: 1,
+    allyWeakTypePickerLean: 0.5,
+    allyIqTargetLean: 0.5,
     /**
      * A partner at or under this share of its max HP stops trading blows
      * (enemy-ai `lowHpAction`, #5608): a heal that reaches it outranks an

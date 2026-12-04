@@ -1595,11 +1595,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Food, berries and drinks', paragraphs: [
                 'Berries can be thrown at a teammate to help them. Gummis raise IQ (see Recruitment & IQ).',
+                `Eating a berry, seed or drink from the bag also fills the team’s Belly by ${BALANCE.eatenItemBelly}, as in Explorers of Sky. A thrown one fills nobody’s.`,
             ], table: FOOD_TABLE },
             { title: 'Seeds and orbs', paragraphs: [
                 'Seeds and orbs marked “Same as in Explorers of Sky” work as they do there. Eating or throwing a status seed gives its effect to whoever eats or is hit by it.',
-            ], table: SEED_ORB_TABLE, links: [EXPLORERS_ITEM_PAGES.seed, EXPLORERS_ITEM_PAGES.orb],
-            difference: 'Seeds here do not fill your Belly.' },
+            ], table: SEED_ORB_TABLE, links: [EXPLORERS_ITEM_PAGES.seed, EXPLORERS_ITEM_PAGES.orb] },
             { title: 'Held items', table: HELD_TABLE },
             { title: 'Throwing items and TMs', table: THROWABLE_TM_TABLE, links: [EXPLORERS_ITEM_PAGES.throwing] },
             { title: 'The Specs', paragraphs: [
