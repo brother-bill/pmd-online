@@ -115,17 +115,15 @@ describe('TileInteractionHandler — stepping onto a staircase', () => {
         return { result, advanced, state };
     }
 
-    it('the real stairs still leave the floor immediately', () => {
+    it('the real stairs are an offer too: the engine asks Proceed / Cancel (#5511)', () => {
         const { result, advanced } = step(REAL_STAIRS);
-        expect(result.type).toBe('stairs');
-        expect(result.haltTurnLoop).toBe(true);
-        expect(advanced).toHaveBeenCalledWith({ floor: 5 });
+        expect(result.stairs).toEqual({ kind: 'plain', at: REAL_STAIRS });
+        expect(advanced).not.toHaveBeenCalled();
     });
 
-    it('the hidden staircase asks instead: no FLOOR_ADVANCED, no halt', () => {
+    it('the hidden staircase asks instead: no FLOOR_ADVANCED', () => {
         const { result, advanced } = step(HIDDEN_STAIRS);
-        expect(result.type).toBe('hidden-stairs');
-        expect(result.haltTurnLoop).toBeFalsy();
+        expect(result.stairs).toEqual({ kind: 'hidden', at: HIDDEN_STAIRS });
         expect(advanced).not.toHaveBeenCalled();
     });
 

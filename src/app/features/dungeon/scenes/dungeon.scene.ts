@@ -186,6 +186,7 @@ import { mayFieldLocalAllies } from './coop-allies';
 import { resolveHostedStrike, type StrikeIntent } from './host-strike';
 import { deliverPrompt } from './deliver-prompt';
 import { leaveMissionPrompt } from './leave-mission-prompt';
+import { confirmStairs } from './stairs-prompt';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,
@@ -3493,6 +3494,20 @@ export class DungeonScene extends BaseScene {
             }
         };
 
+        // The floor's own staircase (#5511): "Proceed to the next floor?",
+        // asked after anything on the stairs was picked up. Solo only for
+        // now: with a teammate on this floor it answers Proceed with no
+        // dialog, and the step proposes the stairs vote as it always has
+        // (ticket stairs-prompt-party asks there too).
+        this.turnEngine.onConfirmStairs = async () =>
+            confirmStairs({
+                partyOnFloor: () =>
+                    this.session.isActive() &&
+                    this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length > 0,
+                confirm: data => this.dialogService.confirm(data, STORY_DIALOG_BACKDROP),
+                t: (key, params) => this.promptText(key, params),
+            });
+
         // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
         // it never takes it. Declining costs nothing and leaves the (now
         // visible) staircase where it stands.
@@ -6513,6 +6528,12 @@ export class DungeonScene extends BaseScene {
                 visibleEnemyIds: this.visibleEnemies().map(e => e.id),
                 leaderHp: this.dungeonTurnStore.playerEntity()?.stats.hp ?? 0,
                 pickupTally: pickupTally(this.dungeonTurnStore.inventory(), this.dungeonTurnStore.runMoney()),
+                // The sprite's tile, not the engine's: a landed step is heard
+                // here before the engine has committed it.
+                onStairs: (() => {
+                    const at = this.player?.currentGridPosition;
+                    return !!at && !!tile(at.x, at.y)?.hasStairs;
+                })(),
             }),
             faceToggled: () => this.dungeonTurnStore.faceInPlaceToggled(),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),

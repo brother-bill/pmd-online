@@ -185,9 +185,7 @@ describe('TileInteractionHandler — stepping onto the seal', () => {
 
     it('with a Key it OFFERS the chamber — it never takes it, or the Key', () => {
         const { result, advanced, store } = step(1);
-        expect(result.type).toBe('sealed-stairs');
-        expect(result.at).toEqual(SEALED_STAIRS);
-        expect(result.haltTurnLoop).toBeFalsy();
+        expect(result.stairs).toEqual({ kind: 'sealed', at: SEALED_STAIRS });
         expect(advanced).not.toHaveBeenCalled();
         expect(store.removeFromInventory, 'the engine spends it on a yes').not.toHaveBeenCalled();
     });
@@ -201,8 +199,7 @@ describe('TileInteractionHandler — stepping onto the seal', () => {
             REAL_STAIRS,
             { addMessage: store.addMessage } as never,
         );
-        expect(result.type).toBe('stairs');
-        expect(result.haltTurnLoop).toBe(true);
+        expect(result.stairs).toEqual({ kind: 'plain', at: REAL_STAIRS });
     });
 });
 

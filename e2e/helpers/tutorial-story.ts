@@ -5,6 +5,7 @@ import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
 import { awaitStoryLine, lineState, storyTurnState, type EncounterEnd } from './story-line-state';
 import EN from '../../public/i18n/en.json';
 import { closeDialog } from './close-dialog';
+import { answerStairsPrompt, STAIRS_PROMPT_TITLE } from './stairs-prompt';
 import { plainStoryText as plainBoxText } from '../../src/app/features/story/ui/dialog/story-text-dialog/story-markup';
 
 /**
@@ -349,40 +350,66 @@ export class WalkClock {
 }
 
 /**
- * Has the leader left floor one by its stairs? Floor two is built, or the
- * leader stands on the visible staircase, which is where the store leaves
- * them from the step until the rebuild (the stairs halt the turn loop and
- * sync entities first). The second half is what a walk must recognise: a
- * route from ON the stairs to the stairs is the empty step '', and
- * `tutorial-rescue:86` read exactly that (2026-10-17, load ~26) when the
- * step's own report had come back too early to see the advance.
+ * Has the leader left floor one by its stairs? Floor two is built, the
+ * stairs prompt is up ("Proceed to the next floor?", #5511), or the leader
+ * stands on the visible staircase, which is where the store leaves them
+ * from the step until the rebuild. The walk means to leave, so
+ * `awaitFloorTwo` answers the prompt Proceed. The last half is what a walk
+ * must recognise: a route from ON the stairs to the stairs is the empty
+ * step '', and `tutorial-rescue:86` read exactly that (2026-10-17, load ~26)
+ * when the step's own report had come back too early to see the advance.
  */
 export function stairsTaken(page: Page): Promise<boolean> {
-    return page.evaluate(() => {
+    return page.evaluate(title => {
         const api = (window as any).__pmdTestApi;
         if (api.tutorialState()?.floor === 2) return true;
+        // The stairs prompt (`helpers/stairs-prompt.ts`).
+        if ([...document.querySelectorAll('app-confirm-dialog h2.title')]
+            .some(heading => heading.textContent?.trim() === title)) return true;
         const at = api.dungeonState().player?.position;
         return !!at && api.stairs().some((tile: { x: number; y: number; hidden: boolean }) =>
             !tile.hidden && tile.x === at.x && tile.y === at.y);
-    });
+    }, STAIRS_PROMPT_TITLE);
 }
 
-/** The stairs were taken: wait for floor two, reporting if the test's budget runs out first. */
+/**
+ * The stairs were taken: answer their prompt Proceed when it comes, and wait
+ * for floor two, reporting if the test's budget runs out first. One in-page
+ * wait for either; the prompt is answered at most once, since Proceed is
+ * the floor's last turn.
+ */
 export async function awaitFloorTwo(page: Page): Promise<void> {
-    const built = await page.waitForFunction(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2,
-        undefined, { timeout: waitBudget() }).then(() => true, () => false);
-    if (!built) await throwIfOutOfTime(page, 'waiting for floor two after the stairs');
-    if (!built) throw new Error('floor two was not built: ' + JSON.stringify(await floorReport(page), null, 1));
+    let answered = false;
+    for (;;) {
+        const seen = await page.waitForFunction(({ title, answered }) => {
+            if ((window as any).__pmdTestApi.tutorialState()?.floor === 2) return 'floor';
+            // The stairs prompt (`helpers/stairs-prompt.ts`).
+            const prompt = [...document.querySelectorAll('app-confirm-dialog h2.title')]
+                .some(heading => heading.textContent?.trim() === title);
+            return prompt && !answered ? 'prompt' : false;
+        }, { title: STAIRS_PROMPT_TITLE, answered }, { timeout: waitBudget() })
+            .then(handle => handle.jsonValue() as Promise<'floor' | 'prompt'>, () => null);
+        if (seen === 'prompt') {
+            await answerStairsPrompt(page, 'proceed');
+            answered = true;
+            continue;
+        }
+        if (!seen) await throwIfOutOfTime(page, 'waiting for floor two after the stairs');
+        if (!seen) throw new Error('floor two was not built: ' + JSON.stringify(await floorReport(page), null, 1));
+        return;
+    }
 }
 
 /**
  * Press the step from the tile beside the stairs onto them, and say what the
  * floor did with it.
  *
- * Not `takeTurn`: the stairs halt this floor's turn loop before its round
- * ends, so no turn counter says the step landed. The floor does, through
- * `stairsTaken`, which is asked FIRST at every point here: whatever else the
- * press appears to have done, a leader on the stairs is a floor being left.
+ * Not `takeTurn`: the stairs prompt holds this floor's turn loop, and the
+ * stairs halt it before its round ends, so no turn counter says the step
+ * landed. The floor does, through `stairsTaken` (the prompt up, or the
+ * leader on the stairs), which is asked FIRST at every point here: whatever
+ * else the press appears to have done, a leader on the stairs is a floor
+ * being left, and `awaitFloorTwo` answers the prompt Proceed.
  * The press can also spend some other turn (a confused stumble) or never be
  * taken (a refused step, or a press that has not registered within the
  * retry bound on a loaded box). So this answers rather than waits:
@@ -411,15 +438,19 @@ export async function stepOntoStairs(page: Page, key: string): Promise<'floor' |
     // The action resolves into one of: the stairs taken, this floor's round
     // ended (or a box opened), the same prompt back (a refused step), or the
     // run over.
-    const resolved = await page.waitForFunction(turn => {
+    const resolved = await page.waitForFunction(({ turn, title }) => {
         const api = (window as any).__pmdTestApi;
         const state = api.dungeonState();
         const at = state.player?.position;
         const onStairs = !!at && api.stairs().some((tile: { x: number; y: number; hidden: boolean }) =>
             !tile.hidden && tile.x === at.x && tile.y === at.y);
-        return api.tutorialState()?.floor === 2 || onStairs || !!document.querySelector('app-story-text-dialog') ||
+        // The stairs prompt (`helpers/stairs-prompt.ts`).
+        const stairsPrompt = [...document.querySelectorAll('app-confirm-dialog h2.title')]
+            .some(heading => heading.textContent?.trim() === title);
+        return api.tutorialState()?.floor === 2 || onStairs || stairsPrompt ||
+            !!document.querySelector('app-story-text-dialog') ||
             state.turnNumber !== turn || !state.dungeonActive || api.playerPromptOpen();
-    }, before, { timeout: waitBudget() }).then(() => true, () => false);
+    }, { turn: before, title: STAIRS_PROMPT_TITLE }, { timeout: waitBudget() }).then(() => true, () => false);
     if (!resolved) await throwIfOutOfTime(page, 'the stairs step never resolved');
     if (await stairsTaken(page)) {
         await awaitFloorTwo(page);

@@ -64,7 +64,7 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
         blocked: null as ClickWalkCancelCause | null,
         faceToggle: false,
         levelUp: false,
-        snapshot: { visibleEnemyIds: [], leaderHp: 30, pickupTally: 0 } as ClickWalkSnapshot,
+        snapshot: { visibleEnemyIds: [], leaderHp: 30, pickupTally: 0, onStairs: false } as ClickWalkSnapshot,
     };
     const host: PointerWalkHost = {
         blockedBy: () => state.blocked,

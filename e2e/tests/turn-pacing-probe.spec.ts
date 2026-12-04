@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 import { enterDungeon } from '../helpers/boot';
+import { answerStairsPrompt, STAIRS_PROMPT_TITLE } from '../helpers/stairs-prompt';
 
 /**
  * Turn-pacing probe + regression guard.
@@ -105,8 +106,10 @@ test.describe('turn pacing probe', () => {
         // One trip for everything the walk loop steers on. `pacing` is the
         // stall tally, cumulative for the ENGINE's life — and the engine is
         // per floor, which is why `floor` is sampled alongside it.
+        // `stairsPrompt`: the walk landed on the stairs and they asked
+        // "Proceed?" (#5511), which holds the turn loop until answered.
         const probeState = () =>
-            page.evaluate(() => {
+            page.evaluate(title => {
                 const api = (window as any).__pmdTestApi;
                 const s = api.dungeonState();
                 return {
@@ -114,8 +117,11 @@ test.describe('turn pacing probe', () => {
                     floor: s.floorNumber as number,
                     active: s.dungeonActive as boolean,
                     pacing: api.turnPacing() as PacingReport | null,
+                    // The stairs prompt (`helpers/stairs-prompt.ts`).
+                    stairsPrompt: [...document.querySelectorAll('app-confirm-dialog h2.title')]
+                        .some(heading => heading.textContent?.trim() === title),
                 };
-            });
+            }, STAIRS_PROMPT_TITLE);
 
         const start = await probeState();
         const pacingBefore = start.pacing;
@@ -201,6 +207,18 @@ test.describe('turn pacing probe', () => {
             }
             if (now.floor !== start.floor) {
                 endedEarly = `the leader took the stairs to B${now.floor}F`;
+                break;
+            }
+            // The stairs asked before leaving (#5511). Nothing more comes out
+            // of the loop until they are answered, so the window ends here:
+            // Cancel, and what this engine has measured so far is the
+            // answer. (Pressing on would only spend the press budget on a
+            // dialog and read as a wedged loop.)
+            if (now.stairsPrompt) {
+                await answerStairsPrompt(page, 'cancel');
+                last = now;
+                roundsWalked = now.turn - start.turn;
+                endedEarly = 'the leader reached the stairs';
                 break;
             }
             last = now;
