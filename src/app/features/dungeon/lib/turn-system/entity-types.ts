@@ -6,7 +6,7 @@ import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { AddMessage, LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
 import type { AppEvents, EventMap } from '../../../../shared/events/event-types';
-import type { CombatResult } from './combat-resolver';
+import type { CombatResult } from './combat-result';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
