@@ -16,7 +16,7 @@ import { PmdCursorListDirective } from '../../../../../shared/components/cursor-
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { HomeTerrainService } from '../../../services/home-terrain.service';
-import { TownPaymentService } from '../../../../../core/services/town-payment/town-payment.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -253,8 +253,7 @@ export class TerrainPickerDialogComponent {
     });
     private readonly trans = inject(TranslationService);
     private readonly terrains = inject(HomeTerrainService);
-    /** The Wares' price is a town price: the bag, then the Persian Bank after a line. */
-    private readonly till = inject(TownPaymentService);
+    private readonly save = inject(SaveService);
     private readonly document = inject(DOCUMENT);
 
     private readonly groundList = viewChild<PmdCursorListDirective<TerrainRow>>('groundList');
@@ -337,20 +336,14 @@ export class TerrainPickerDialogComponent {
      * Move the base. Money first, ground second — a failure between them
      * costs the player nothing they can see, and the reverse order moves
      * bases for free (`HomeDeedsService.buy` states the same rule).
-     * The money is the till's (`TownPaymentService`): a short bag is topped
-     * up from the Persian Bank once the player agrees to the line; a
-     * declined line moves nothing and says nothing.
      */
     async pick(row: TerrainRow): Promise<void> {
         if (this.busy() || row.current) return;
         this.busy.set(true);
         try {
-            if (this.price > 0) {
-                const paid = await this.till.payAtCounter(this.price, row.name);
-                if (!paid.ok) {
-                    if (paid.reason === 'short') this.message.set(this.t('story.home.terrain.too-poor'));
-                    return;
-                }
+            if (this.price > 0 && !(await this.save.spendMoney(this.price))) {
+                this.message.set(this.t('story.home.terrain.too-poor'));
+                return;
             }
             await this.terrains.choose(row.id);
             this.picked.set(row.id);

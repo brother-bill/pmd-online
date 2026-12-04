@@ -62,7 +62,6 @@ import { MusicService } from '../../../core/services/music/music.service';
 import { RhythmEffectsService } from '../services/rhythm-effects.service';
 import { RhythmService } from '../services/rhythm.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { TownPaymentService } from '../../../core/services/town-payment/town-payment.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { nearestWithin } from '../../../core/scenes/district-kit/district-map';
 import { ClickWalk, isWalkPress, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
@@ -454,8 +453,6 @@ export class ClubScene extends BaseScene {
     private readonly storySay = inject(StorySayService);
     private readonly storyState = inject(StoryStateService);
     private readonly save = inject(SaveService);
-    /** The bar's till: the bag, then the Persian Bank after a line. */
-    private readonly till = inject(TownPaymentService);
     private readonly appearance = inject(AppearanceService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly session = inject(PartySessionService);
@@ -2417,8 +2414,7 @@ export class ClubScene extends BaseScene {
      * Buy a Dream Juice (doc 26 §10.4b).
      *
      * Money first, then the bag, in the order `KecleonShopDialog` uses and
-     * for the same reason: the till's debit (`TownPaymentService.pay`, the
-     * bag and then the Persian Bank) is the atomic one, so a player who is
+     * for the same reason: `spendMoney` is the atomic one, so a player who is
      * short is never handed the bottle. Room in the bag is checked BEFORE the
      * charge, so nobody is charged for a drink that has nowhere to go — and
      * if the bag fills between the two (it cannot today, but the check and
@@ -2434,17 +2430,12 @@ export class ClubScene extends BaseScene {
         this.ordering = true;
         try {
             const name = this.drinkName();
-            // A town price: the bag, then the Persian Bank. When the bank
-            // would pay part, the one prompt says how much from each.
-            const quote = await this.till.quote(CLUB_BAR.price);
-            const bankLine = this.till.bankLine(quote);
-            const ask: string = this.trans.instant('story.rhythm.club.drinkBody', {
-                item: name,
-                price: CLUB_BAR.price,
-            });
             const wanted = await this.dialogs.confirm({
                 title: this.trans.instant('story.rhythm.club.drinkTitle', { item: name }),
-                body: bankLine ? `${ask} ${bankLine}` : ask,
+                body: this.trans.instant('story.rhythm.club.drinkBody', {
+                    item: name,
+                    price: CLUB_BAR.price,
+                }),
                 confirmLabel: this.trans.instant('story.rhythm.club.drinkYes'),
                 cancelLabel: this.trans.instant('story.rhythm.club.drinkNo'),
                 defaultTo: 'cancel',
@@ -2455,13 +2446,12 @@ export class ClubScene extends BaseScene {
                 this.say('story.rhythm.club.drinkNoRoom');
                 return;
             }
-            const payment = await this.till.pay(quote);
-            if (!payment) {
+            if (!(await this.save.spendMoney(CLUB_BAR.price))) {
                 this.say('story.rhythm.club.drinkBroke');
                 return;
             }
             if (!(await this.save.addToBag(CLUB_BAR.itemId, 1, { enforceCap: true }))) {
-                await this.till.refund(payment);
+                await this.save.earnMoney(CLUB_BAR.price);
                 this.say('story.rhythm.club.drinkNoRoom');
                 return;
             }

@@ -23,7 +23,6 @@ import {
 import { WARES_SEASON_IDS, WARES_WEEKDAYS } from '@singularity/pmd-contracts';
 import EN from '../../../../../../../public/i18n/en.json';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { TownPaymentService } from '../../../../../core/services/town-payment/town-payment.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -125,13 +124,9 @@ describe('KecleonShopDialogComponent', () => {
                         getBag: async () => BAG,
                         canAddToBag: async () => true,
                         spendMoney: async () => true,
-                        payFromBagOrBank: async (price: number) => ({ carried: price, bank: 0 }),
                         addToBag: async () => true,
                         removeFromBag: async () => true,
                         earnMoney: async () => undefined,
-                        // A bought ware books its sale (only the bank test buys here).
-                        mutateTownRecords: async <T>(mutate: (current: PmdTownRecords) => TownRecordsMutation<T>) =>
-                            mutate({ id: 'main' } as PmdTownRecords).result,
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
@@ -513,55 +508,6 @@ describe('KecleonShopDialogComponent', () => {
         expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.short');
     });
 
-    /**
-     * A town counter tops a short bag up from the Persian Bank (phearow's
-     * list, 2026-12-04): a ware the bag cannot cover but the bank can is NOT
-     * "Not enough Poké", the shelf says the bank pays the rest, and Buy goes
-     * to the till (`TownPaymentService`), which asks with both shares named.
-     */
-    it('lets the Persian Bank pay what the bag is short, through the till', async () => {
-        const save = TestBed.inject(SaveService);
-        vi.spyOn(save, 'getProfile').mockResolvedValue({
-            money: 0,
-            bankMoney: 1_000_000,
-            rankPoints: 0,
-        } as Awaited<ReturnType<SaveService['getProfile']>>);
-        const addToBag = vi.spyOn(save, 'addToBag');
-        const payAtCounter = vi
-            .spyOn(TestBed.inject(TownPaymentService), 'payAtCounter')
-            .mockImplementation(async price => ({ ok: true, payment: { carried: 0, bank: price } }));
-        const el = await render();
-        const cell = cellButton(el, 0);
-        expect(cell.querySelector('.mark')?.textContent?.trim() ?? '').not.toBe('⚠');
-        expect(cell.getAttribute('aria-label')).not.toContain('story.shop.grid.cantAfford');
-        expect(cell.getAttribute('aria-label')).toContain('story.shop.grid.fromBank');
-
-        await openCell(el, 0);
-        panelButton(el).click();
-        await settle();
-        expect(payAtCounter).toHaveBeenCalledOnce();
-        const [price, item] = payAtCounter.mock.calls[0];
-        expect(price).toBeGreaterThan(0);
-        expect(typeof item).toBe('string');
-        expect(addToBag).toHaveBeenCalled();
-    });
-
-    it('buys nothing and says nothing when the bank line is declined', async () => {
-        const save = TestBed.inject(SaveService);
-        const addToBag = vi.spyOn(save, 'addToBag');
-        vi.spyOn(TestBed.inject(TownPaymentService), 'payAtCounter').mockResolvedValue({
-            ok: false,
-            reason: 'declined',
-        });
-        const el = await render();
-        await openCell(el, 0);
-        const before = el.querySelector('.notice')?.textContent ?? '';
-        panelButton(el).click();
-        await settle();
-        expect(addToBag).not.toHaveBeenCalled();
-        expect(el.querySelector('.notice')?.textContent ?? '').toBe(before);
-    });
-
     it('names an empty shelf explicitly and keeps a focus destination', async () => {
         vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([]);
         const el = await render();
@@ -835,8 +781,6 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         getBag = async () => [];
         canAddToBag = async () => true;
         addToBag = async () => true;
-        /** The till (`TownPaymentService`) pays through here: this fake has no bank. */
-        payFromBagOrBank = async (amount: number) => ((await this.spendMoney(amount)) ? { carried: amount, bank: 0 } : null);
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1045,8 +989,6 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         getStorage = async () => [];
         getHome = async () => ({ id: 'main' });
         addToBag = vi.fn(async () => true);
-        /** The till (`TownPaymentService`) pays through here: this fake has no bank. */
-        payFromBagOrBank = async (amount: number) => ((await this.spendMoney(amount)) ? { carried: amount, bank: 0 } : null);
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1196,8 +1138,6 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
             else this.bag.push({ itemId, qty });
             return true;
         });
-        /** The till (`TownPaymentService`) pays through here: this fake has no bank. */
-        payFromBagOrBank = async (amount: number) => ((await this.spendMoney(amount)) ? { carried: amount, bank: 0 } : null);
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1401,8 +1341,6 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
             else this.bag.push({ itemId, qty, stickyQty: 0 });
             return true;
         });
-        /** The till (`TownPaymentService`) pays through here: this fake has no bank. */
-        payFromBagOrBank = async (amount: number) => ((await this.spendMoney(amount)) ? { carried: amount, bank: 0 } : null);
         spendMoney = vi.fn(async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1572,8 +1510,6 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         addToBag = vi.fn(async () => true);
         removeFromBag = vi.fn(async () => true);
         earnMoney = vi.fn(async () => undefined);
-        /** The till (`TownPaymentService`) pays through here: this fake has no bank. */
-        payFromBagOrBank = async (amount: number) => ((await this.spendMoney(amount)) ? { carried: amount, bank: 0 } : null);
         spendMoney = vi.fn(async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -2409,7 +2345,6 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                         getHome: async () => ({ id: 'main', rooms: [] }),
                         canAddToBag: async () => true,
                         spendMoney: async () => true,
-                        payFromBagOrBank: async (price: number) => ({ carried: price, bank: 0 }),
                         addToBag: vi.fn(async (itemId: string, qty = 1) => {
                             bag.push({ itemId, qty, stickyQty: 0 });
                             return true;

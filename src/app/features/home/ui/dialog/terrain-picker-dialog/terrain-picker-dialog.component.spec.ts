@@ -6,7 +6,7 @@ import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../services/home-terrain.service';
-import { TownPaymentService, type TownPaymentResult } from '../../../../../core/services/town-payment/town-payment.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
 import { CAMPS, CAMP_IDS } from '../../../../../shared/config/terrain-registry';
 import { FRIEND_AREA_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
@@ -28,8 +28,7 @@ function translated(locale: object, key: string): string {
 interface Options {
     price?: number;
     moved?: boolean;
-    /** What the till answers: paid, short of bag and bank, or a declined bank line. */
-    canPay?: boolean | 'declined';
+    canPay?: boolean;
     locale?: object;
     current?: BaseTerrainId;
     choose?: (id: string) => Promise<unknown>;
@@ -37,11 +36,7 @@ interface Options {
 
 function configure({ price = 0, moved, canPay = true, locale, current = 'forest', choose: chooseImpl }: Options = {}) {
     const choose = vi.fn().mockImplementation(chooseImpl ?? (async (id: string) => id));
-    const answer: TownPaymentResult =
-        canPay === true
-            ? { ok: true, payment: { carried: price, bank: 0 } }
-            : { ok: false, reason: canPay === 'declined' ? 'declined' : 'short' };
-    const payAtCounter = vi.fn().mockResolvedValue(answer);
+    const spendMoney = vi.fn().mockResolvedValue(canPay);
     const close = vi.fn();
     TestBed.configureTestingModule({
         providers: [
@@ -59,7 +54,7 @@ function configure({ price = 0, moved, canPay = true, locale, current = 'forest'
                 provide: HomeTerrainService,
                 useValue: { terrain: () => current, options: () => HomeTerrainService.prototype.options(), choose },
             },
-            { provide: TownPaymentService, useValue: { payAtCounter } },
+            { provide: SaveService, useValue: { spendMoney } },
             // Only the rendered cases reach these: the frame and the lists.
             { provide: DialogService, useValue: { walkFocus: vi.fn(), inputPane: () => null } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -73,7 +68,7 @@ function configure({ price = 0, moved, canPay = true, locale, current = 'forest'
             },
         ],
     });
-    return { choose, payAtCounter, close };
+    return { choose, spendMoney, close };
 }
 
 /** The component without a view: rows and `pick` only. */
@@ -138,14 +133,14 @@ describe('the terrain picker offers the seven camps (owner 2026-11-05)', () => {
     });
 
     it('says why it is asking, and asks nothing for it, on the free re-pick an old ground is owed', async () => {
-        const { component, choose, payAtCounter, close } = setup({ moved: true, price: 500, current: 'spring' });
+        const { component, choose, spendMoney, close } = setup({ moved: true, price: 500, current: 'spring' });
         expect(component.price).toBe(0);
         expect(component.notice()).toBe(
             `story.home.terrain.intro.moved ${JSON.stringify({ camp: 'story.home.terrain.spring.name' })}`,
         );
         const garden = component.rows().find(row => row.id === 'garden')!;
         await component.pick(garden);
-        expect(payAtCounter).not.toHaveBeenCalled();
+        expect(spendMoney).not.toHaveBeenCalled();
         expect(choose).toHaveBeenCalledExactlyOnceWith('garden');
         expect(close).toHaveBeenCalledExactlyOnceWith('garden');
     });
@@ -185,10 +180,10 @@ describe('the terrain picker keyboard', () => {
     });
 
     it('a tap on the current ground does nothing', async () => {
-        const { fixture, choose, close, payAtCounter } = await render({ current: 'canyon', price: 500 });
+        const { fixture, choose, close, spendMoney } = await render({ current: 'canyon', price: 500 });
         (document.activeElement as HTMLButtonElement).click();
         await settle(fixture);
-        expect(payAtCounter).not.toHaveBeenCalled();
+        expect(spendMoney).not.toHaveBeenCalled();
         expect(choose).not.toHaveBeenCalled();
         expect(close).not.toHaveBeenCalled();
     });
@@ -200,21 +195,20 @@ describe('the terrain picker pick', () => {
     }
 
     it('allows the deed\'s first pick for free', async () => {
-        const { component, choose, payAtCounter, close } = setup();
+        const { component, choose, spendMoney, close } = setup();
         await component.pick(spring(component));
-        expect(payAtCounter).not.toHaveBeenCalled();
+        expect(spendMoney).not.toHaveBeenCalled();
         expect(choose).toHaveBeenCalledExactlyOnceWith('spring');
         expect(close).toHaveBeenCalledExactlyOnceWith('spring');
     });
 
     it('takes the price at Wares, then moves the base', async () => {
-        const { component, choose, payAtCounter, close } = setup({ price: 500 });
+        const { component, choose, spendMoney, close } = setup({ price: 500 });
         expect(component.notice()).toBe(`story.home.terrain.intro.paid ${JSON.stringify({ price: '500' })}`);
         await component.pick(spring(component));
-        // The till pays (bag, then bank after its line), naming the ground in its prompt.
-        expect(payAtCounter).toHaveBeenCalledExactlyOnceWith(500, spring(component).name);
+        expect(spendMoney).toHaveBeenCalledExactlyOnceWith(500);
         expect(choose).toHaveBeenCalledExactlyOnceWith('spring');
-        expect(payAtCounter.mock.invocationCallOrder[0]).toBeLessThan(choose.mock.invocationCallOrder[0]);
+        expect(spendMoney.mock.invocationCallOrder[0]).toBeLessThan(choose.mock.invocationCallOrder[0]);
         expect(close).toHaveBeenCalledExactlyOnceWith('spring');
     });
 
@@ -224,16 +218,6 @@ describe('the terrain picker pick', () => {
         expect(choose).not.toHaveBeenCalled();
         expect(close).not.toHaveBeenCalled();
         expect(component.notice()).toBe('story.home.terrain.too-poor');
-    });
-
-    it('moves nothing and says nothing when the bank line is declined', async () => {
-        const { component, choose, close } = setup({ price: 500, canPay: 'declined' });
-        const before = component.notice();
-        await component.pick(spring(component));
-        expect(choose).not.toHaveBeenCalled();
-        expect(close).not.toHaveBeenCalled();
-        expect(component.notice()).toBe(before);
-        expect(component.busy()).toBe(false);
     });
 
     it('says failed and stays open when the save refuses the move', async () => {
