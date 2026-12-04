@@ -36,6 +36,53 @@ are met and evolves them on confirm.
 - **Uniqueness guard**: a boss recruit evolving is fine (Kubfu → Urshifu is
   the only legendary chain in range and stays unique by species-line).
 
+## Where evolution items come from
+
+Owner ruling 2026-12-04 (#5498), after a player could not work out how to
+get a Water Stone: Explorers of Sky's model, with variance. Some items are
+common, some are worth hunting for, and a few stay valuable because they
+are rare.
+
+**Bands.** Every evolution item has exactly one band, the `band` column of
+the evolution-item table in `item-registry.ts` (`ItemDef.evolutionBand`,
+type in `shared/config/evolution-band.config.ts`, a band's list from
+`evolutionItemsInBand` in `shared/lib/items/evolution-bands.ts`). The split
+is Explorers of Sky's own shop lists:
+
+| Band | Items | Explorers of Sky |
+|---|---|---|
+| common (9) | Fire, Water, Leaf, Moon and Sun Stone, Thunderstone, Link Cable, King's Rock, Metal Coat | Common Evolution Shop |
+| special (16) | Oval, Shiny, Dawn and Dusk Stone, Coronet, Mossy and Frozen Rock, Dragon Scale, DeepSeaTooth, DeepSeaScale, Reaper Cloth, Razor Claw, Razor Fang, Electirizer, Magmarizer, Protector | Special Evolution Shop (Upgrade and Dubious Disc do not exist here) |
+| treasure (3) | Sun Ribbon, Lunar Ribbon, Beauty Scarf | never sold: top-rank jobs and Deluxe Boxes only |
+
+**Sources.** Three, every number in `BALANCE.evolutionItems`:
+
+- **Evolution stalls in dungeons.** On designated mid- and late-game
+  dungeons, a share of the floor's Kecleon stalls sell evolution items
+  instead: the common band in the mid game, the special band later, never
+  treasure. A few items a stall, 1000 Poké before the depth markup, every
+  band alike, as in EoS.
+- **The tier-2 deposit boxes**, one band each: a Pretty Box holds a common
+  item, a Shiny Box a special one, a Deluxe Box a special or treasure one
+  (the only box that can hold a ribbon-type item). The box itself cannot
+  know its floor once it is in the bag, so the dungeon level decides WHICH
+  box a floor places: mostly Pretty in shallow dungeons, more Shiny and
+  Deluxe deep. Every box stays possible at every depth, so a jackpot can
+  turn up early (owner, 2026-12-04); a ribbon-type item is about 0.8% of
+  tier-2 boxes in the shallowest dungeons and about 4.7% in the deepest.
+- **5-star daily board notices**: a small chance of a treasure-band item on
+  top of the notice's reward.
+
+**No town counter.** Nothing in town stocks evolution items all the time:
+it would flatten every item to one price and remove the hunt.
+
+**Off the Post Vault.** Evolution items are not Vault goods, so the market
+does not trade them. A stall, box or notice find is minted on the client,
+and the Vault only holds what the server mints. The Post's trade table
+(`TRADE_RULES` / `isVaultEligible` in `@singularity/pmd-contracts`) leaves
+every evolution item out as progression-bound
+(`vault-eligibility.spec.ts`).
+
 ## UI
 
 Same overlay pattern as the other stations: list of eligible members with
