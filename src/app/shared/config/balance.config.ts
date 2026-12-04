@@ -5382,7 +5382,7 @@ export const BALANCE = {
          * Rolls are `rollsBase` plus one per `floorsPerExtraRoll` floors
          * cleared, capped at `rollsMax`; each roll is `qtyMin`–`qtyMax` units.
          * So a 5-floor Tiny Woods clear is 3 rolls of about 2 wood or twigs —
-         * roughly 18 Poké at sell price against its 125-Poké `clearMoney`. The
+         * roughly 18 Poké at sell price against its 75-Poké `clearMoney`. The
          * haul is worth crafting, never worth farming for the till.
          */
         haul: {

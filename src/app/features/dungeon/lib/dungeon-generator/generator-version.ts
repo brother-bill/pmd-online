@@ -139,5 +139,16 @@
  *     and the enemy roster are untouched. None of the three pinned floors
  *     rolls one, so their hashes did not move; the one floor in seven or so
  *     that does carries a Wonder Tile a v8 code's floor did not have.
+ *
+ * 10 — Poké rewards scale with dungeon level (owner, 2026-12-04, player
+ *     feedback against farming Tiny Woods). A pile is now
+ *     `moneyPilePerDL · DL · (1 + moneyPileDepthBonus · (floor − 1))`
+ *     (`moneyPileCenter`), not 15 + 6·DL, so every pile's AMOUNT moved
+ *     (lower in the early dungeons, a little higher deep in the long ones).
+ *     It draws exactly as before: comparing the pinned floors field by
+ *     field, only the `poke_money` counts in `items` moved (Tiny Woods and
+ *     Sky Tower); tiles, item identities, traps, spawn tiles and the rng
+ *     stream are identical. A v9 code's floor promised other sums of money
+ *     on the same squares.
  */
-export const GENERATOR_VERSION = 9;
+export const GENERATOR_VERSION = 10;
