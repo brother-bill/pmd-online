@@ -104,6 +104,7 @@ import {
     captureEnemyCarry,
     createEntityStats,
     createRosterStats,
+    reformStats,
     createKecleonStats,
     addCombatBonus,
     getDefaultMoveset,
@@ -403,6 +404,7 @@ import {
     getPMDSpecies,
     iqGroupFor,
     clampIq,
+    megaFormeByName,
 } from '../../../shared/lib/pokemon-data';
 import {
     megaFormeFor,
@@ -5227,6 +5229,7 @@ export class DungeonScene extends BaseScene {
                         heldItemSticky: false,
                     });
                 }
+                this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
@@ -5234,6 +5237,7 @@ export class DungeonScene extends BaseScene {
                     heldItem: data.itemKey,
                     heldItemSticky: false,
                 });
+                this.endMegaIfStoneGone(data.targetId);
             }
         });
 
@@ -5251,10 +5255,12 @@ export class DungeonScene extends BaseScene {
                     this.leaderEntry = { ...this.leaderEntry, ...emptied };
                     void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
                 }
+                this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
                 void this.saveService.updateRosterEntry(data.targetId, emptied);
+                this.endMegaIfStoneGone(data.targetId);
             }
         });
 
@@ -8200,6 +8206,7 @@ export class DungeonScene extends BaseScene {
                 this.allyCarry.set(ally.id, {
                     ...(opts.board ? { board: captureBoard(ally) } : {}),
                     stats: { ...ally.stats },
+                    ...(ally.megaForme ? { megaForme: ally.megaForme } : {}),
                     moves: [...ally.moves],
                     pp: this.turnEngine?.getPpSnapshot(ally.id),
                 });
@@ -8509,9 +8516,12 @@ export class DungeonScene extends BaseScene {
     ): Promise<boolean> {
         if (!this.entityGrid) return false;
         const spriteId = String(entry.dexNo).padStart(4, '0');
-        // Mega (2026-07-16): an ally holding its stone enters in mega form
-        const mega = megaFormeFor(entry, 'held-stone');
         const carry = this.allyCarry.get(entry.id);
+        // Mega (2026-07-16): an ally holding its stone enters in mega form.
+        // What it holds is the board's after a leader switch: the roster
+        // entry can lag the live slot (see `BoardCarry.held`).
+        const held = carry?.board?.held ? carry.board.held.item : entry.heldItem;
+        const mega = megaFormeFor({ ...entry, heldItem: held }, 'held-stone');
         // An ally's own moves decide its animation set the same way an
         // enemy's do, so they are resolved BEFORE the sprite: the carried
         // set first (it survives a floor change), then the roster entry's,
@@ -8522,13 +8532,13 @@ export class DungeonScene extends BaseScene {
               ? [...entry.moves]
               : await getDefaultMoveset(entry.species, entry.level);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
-            ...spriteVariantFor(entry, 'held-stone'),
+            ...spriteVariantFor({ ...entry, heldItem: held }, 'held-stone'),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
 
         const stats = carry
-            ? statsAfterRebuild(carry)
+            ? this.carriedAllyStats(entry, carry, mega)
             : createRosterStats(entry, mega?.megaSpecies);
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
@@ -8690,6 +8700,23 @@ export class DungeonScene extends BaseScene {
         }
         body.warpTo(body.position, board.direction);
         body.updateStatusIndicator(body.statuses);
+    }
+
+    /**
+     * An ally's carried stats on the next floor, in the forme it enters
+     * that floor in. The forme follows what it holds there (`held-stone`),
+     * so a stone handed to it mid-run makes it Mega from the next floor and
+     * the carry's base numbers become Mega ones (2026-12-04: it used to wear
+     * the Mega sprite and forme on its base stats). The same forme as the
+     * carry is the carry as it was.
+     */
+    private carriedAllyStats(entry: PmdRosterEntry, carry: PartyCarry, mega: MegaForme | undefined): EntityStats {
+        const stats = statsAfterRebuild(carry);
+        if (carry.megaForme === mega?.forme) return stats;
+        const from = carry.megaForme
+            ? (megaFormeByName(entry.species, carry.megaForme)?.megaSpecies ?? entry.species)
+            : entry.species;
+        return reformStats(stats, from, mega?.megaSpecies ?? entry.species);
     }
 
     /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5). */
@@ -11024,19 +11051,14 @@ export class DungeonScene extends BaseScene {
             /* keep the base sprite; stats still transform */
         }
 
-        // Recompute stats from the mega species, preserving live vitals
-        const oldHp = adapter.stats.hp;
-        const oldMax = Math.max(1, adapter.stats.maxHp);
-        const megaStats = createEntityStats(forme.megaSpecies, adapter.stats.level);
-        megaStats.hp = Math.max(1, Math.round(megaStats.maxHp * (oldHp / oldMax)));
-        megaStats.xp = adapter.stats.xp;
-        // A capped body stays capped in mega form (doc 02 §3.1) — without the
-        // mark its banked XP would read as twenty levels owed at once.
-        if (adapter.stats.levelCap !== undefined) megaStats.levelCap = adapter.stats.levelCap;
-        megaStats.statStages = adapter.stats.statStages;
-        adapter.stats = megaStats;
+        // The same body in its Mega forme (`reformStats`): the species'
+        // share of each stat becomes the Mega's, and everything earned on top
+        // of it stays — HP's fraction, XP, a level cap (doc 02 §3.1), stat
+        // stages, vitamins, IQ and its stat skills, gender. A fresh build of
+        // the Mega species used to drop the last four, and a Mega that ends
+        // (`endMegaIfStoneGone`) gives back exactly what it had before.
+        adapter.stats = reformStats(adapter.stats, adapter.speciesName, forme.megaSpecies);
         adapter.megaForme = forme.forme;
-        this.applyHeldBonuses(adapter); // mega stones carry no bonuses — no-op, but keep parity
         // The badge rig was glued to the sprite `swapVisual` just replaced;
         // this is what rebuilds it on the new one. Without it a mega that is
         // still asleep — or still at -2 Defence — carries no indicator until
@@ -11051,6 +11073,90 @@ export class DungeonScene extends BaseScene {
             name: adapter.speciesName,
             forme: forme.displayName,
         });
+    }
+
+    /**
+     * A Mega's held item just changed (a give, a take, a held item eaten):
+     * when what it holds now no longer makes that Mega, the Mega form ends
+     * at once (player report 2026-12-04: swapping the stone for another
+     * item kept the form, and its stats, until the next floor). The held
+     * stone is the "mode switch" `pmd-mega.ts` describes, reversible, so the
+     * stone coming off is the switch turning off; refusing the swap instead
+     * would make the item menu lie about a slot that is free.
+     *
+     * The leader's forme is the one it may Mega Evolve into (`'evolved'`:
+     * Rayquaza knowing Dragon Ascent keeps it, whatever it holds), an ally's
+     * the one its stone gives (`'held-stone'`). A Charizard swapping
+     * Charizardite X for Y ends Mega X too, and may Mega Evolve again.
+     *
+     * Stats, types and ability change here, before the engine reads the
+     * body again; the sprite follows when its load comes back. Presence and
+     * the combat sheet read `megaForme`, so teammates see the base forme
+     * from the next frame.
+     */
+    private endMegaIfStoneGone(targetId: string): void {
+        const leader = this.playerAdapter;
+        if (leader && targetId === leader.id) {
+            const entry = this.leaderEntry;
+            if (!leader.megaForme || !entry) return;
+            const holder = { ...entry, heldItem: leader.heldItem ?? null, moves: leader.moves };
+            if (megaFormeFor(holder, 'evolved')?.forme === leader.megaForme) return;
+            this.leaderMegaActive = false;
+            this.revertMegaBody(leader, leader.speciesName);
+            this.redrawLeaderBaseForme(leader).catch(this.crashReports.reportRejection('dungeon/mega-end'));
+            return;
+        }
+        const ally = this.entityGrid?.getAllAllies().find(a => a.id === targetId);
+        const entry = this.allyRoster.get(targetId);
+        if (!(ally instanceof EnemyEntity) || !ally.megaForme || !entry) return;
+        const holder = { ...entry, heldItem: ally.heldItem ?? null };
+        if (megaFormeFor(holder, 'held-stone')?.forme === ally.megaForme) return;
+        this.revertMegaBody(ally, entry.species);
+        this.redrawAllyBaseForme(ally, holder).catch(this.crashReports.reportRejection('dungeon/mega-end'));
+    }
+
+    /** The numbers half of a Mega's end: base stats, types and ability, and the log line. */
+    private revertMegaBody(body: DungeonEntity, baseSpecies: string): void {
+        const forme = body.megaForme ? megaFormeByName(baseSpecies, body.megaForme) : undefined;
+        body.megaForme = undefined;
+        if (forme) body.stats = reformStats(body.stats, forme.megaSpecies, baseSpecies);
+        body.updateStatusIndicator?.(body.statuses ?? []);
+        this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-ended', {
+            name: body.speciesName,
+            forme: forme?.displayName ?? baseSpecies,
+        });
+    }
+
+    /** The leader's sprite back in its base coat, unless the floor moved on meanwhile. */
+    private async redrawLeaderBaseForme(adapter: PlayerEntityAdapter): Promise<void> {
+        let manager: PokemonSpriteManager | undefined;
+        try {
+            manager = await this.pokemonLoader.loadPokemon(this, this.currentPokemonId, adapter.speciesName, {
+                ...this.leaderSpriteVariant(),
+                animations: this.leaderAnimations(),
+            });
+        } catch {
+            return; // the Mega art stays drawn; the body is already its base forme
+        }
+        if (!manager || this.playerAdapter !== adapter || adapter.megaForme || !this.player) return;
+        this.leaderManager = manager;
+        this.player.swapVisual(this.leaderDriver());
+        adapter.updateStatusIndicator(adapter.statuses ?? []);
+    }
+
+    /** An ally's sprite back in its base coat, unless it left the floor meanwhile. */
+    private async redrawAllyBaseForme(ally: EnemyEntity, holder: PmdRosterEntry): Promise<void> {
+        let manager: PokemonSpriteManager | undefined;
+        try {
+            manager = await this.pokemonLoader.loadPokemon(this, ally.pokemonId, ally.speciesName, {
+                ...spriteVariantFor(holder, 'held-stone'),
+                animations: animationsForMoves(ally.moves),
+            });
+        } catch {
+            return;
+        }
+        if (!manager || ally.megaForme || !this.entityGrid?.getAllAllies().includes(ally)) return;
+        ally.swapVisual(new PMDAnimationDriver(this, manager));
     }
 
     /** Load this run's missions — the shared (starter's) list in a party,

@@ -17132,6 +17132,7 @@
                 "speed-normal": "¡La velocidad de movimiento de {{name}} volvió a la normalidad!",
                 "speed-boost-faded": "¡La velocidad extra de {{name}} se desvaneció!",
                 "speed-slow-faded": "¡{{name}} ya no se mueve tan lento!",
+                "mega-ended": "{{name}} ya no es {{forme}}: se le quitó la megapiedra.",
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
