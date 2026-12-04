@@ -17826,11 +17826,13 @@
             },
             "log": {
                 "collapse": "Contraer el registro",
+                "empty": "Todavía no ha pasado nada en este piso.",
                 "expand": "Expandir el registro",
                 "fold": "Registro del combate",
                 "fold_hint": "{{label}} ({{key}})",
                 "input": "{{key}} para chatear",
                 "input_touch": "Toca para chatear",
+                "panel_title": "Registro de mazmorra",
                 "title": "Registro"
             },
             "moves": {

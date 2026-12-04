@@ -17826,11 +17826,13 @@
             },
             "log": {
                 "collapse": "ログを たたむ",
+                "empty": "この フロアでは まだ なにも おきていない。",
                 "expand": "ログを ひろげる",
                 "fold": "バトルログ",
                 "fold_hint": "{{label}}（{{key}}）",
                 "input": "{{key}}で チャット",
                 "input_touch": "タップで チャット",
+                "panel_title": "ダンジョンログ",
                 "title": "ログ"
             },
             "moves": {

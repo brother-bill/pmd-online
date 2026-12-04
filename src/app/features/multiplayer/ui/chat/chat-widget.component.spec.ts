@@ -1210,6 +1210,135 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
 });
 
 /**
+ * Player reports, 2026-12-03 and 2026-12-04: no dungeon log on a floor. The
+ * log is this widget, and the widget waited for chat, which the Charter opens
+ * at the guild induction, after Tiny Woods. So the tutorial floor and Tiny
+ * Woods had no combat log for anyone playing alone, and a player who never
+ * walked into the guild had none anywhere. A floor now always shows the log,
+ * and before the induction it is the log alone (`logOnly`).
+ */
+describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
+    async function lockedFloor() {
+        const ui = await setup(Scenes.Dungeon, { chatRemembered: false });
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        return ui;
+    }
+
+    it('shows the floor\'s log with chat still locked, combat lines and all', async () => {
+        const ui = await lockedFloor();
+        const panel = ui.panel();
+        expect(panel).not.toBeNull();
+        expect(panel?.classList.contains('log-only')).toBe(true);
+        expect(panel?.getAttribute('aria-label')).toBe('dungeon.hud.log.panel_title');
+        expect(panel?.querySelector('.log-title')?.textContent).toContain('dungeon.hud.log.title');
+        expect(ui.root.querySelector('[role="log"] .message')?.getAttribute('aria-label')).toContain(
+            'Pikachu used Thunder Shock!',
+        );
+    });
+
+    it('has no composer: no field, no Quick Chat, no keyboard, no send, no notice', async () => {
+        const ui = await lockedFloor();
+        expect(ui.root.querySelector('.input-row')).toBeNull();
+        expect(ui.input()).toBeNull();
+        expect(ui.pill()).toBeNull();
+        for (const selector of ['.quick-btn', '.talk-open', '.keyboard-toggle', '.send-btn', '.off-notice', '.help-btn']) {
+            expect(ui.root.querySelector(selector)).toBeNull();
+        }
+        // The fold arrow is the one control, and it folds, never composes.
+        expect(ui.buttonLabels()).toHaveLength(1);
+        ui.root.querySelector<HTMLButtonElement>('.log-fold')!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('takes no T, Enter or SELECT: those stay the game\'s', async () => {
+        const ui = await lockedFloor();
+        for (const key of ['t', 'Enter', 'y', '/']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            document.body.dispatchEvent(event);
+            ui.detect();
+            expect(event.defaultPrevented).toBe(false);
+            expect(ui.chat.panelOpen()).toBe(false);
+        }
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.SELECT);
+        pad.release(LibGamepadButton.SELECT);
+        pad.press(LibGamepadButton.RB);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        // SELECT is not chat's to claim, so the issue report keeps it.
+        expect(ui.chat.selectToggleLive()).toBe(false);
+    });
+
+    it('keeps the log\'s screen-reader behavior: a role=log region, combat not spoken', async () => {
+        const ui = await lockedFloor();
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]')!;
+        expect(log.getAttribute('aria-live')).toBe('off');
+        expect(log.getAttribute('aria-label')).toBe('dungeon.hud.log.panel_title');
+        expect(ui.root.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    });
+
+    it('says the floor is quiet, not who would hear a chat line, while empty', async () => {
+        const ui = await setup(Scenes.Dungeon, { chatRemembered: false });
+        ui.store.startDungeon();
+        ui.detect();
+        expect(ui.root.querySelector('[role="log"] .empty')?.textContent).toContain('dungeon.hud.log.empty');
+    });
+
+    it('stays hidden in town until the induction', async () => {
+        const ui = await lockedFloor();
+        expect(ui.panel()).not.toBeNull();
+        // Back in the square: the Charter gate again.
+        ui.store.endDungeon();
+        ui.sceneNow.set({ scene: { key: Scenes.HubWorld } });
+        ui.detect();
+        expect(ui.panel()).toBeNull();
+    });
+
+    it('hides for a dungeon cutscene, as with chat unlocked', async () => {
+        const ui = await lockedFloor();
+        ui.store.setCutsceneActive(true);
+        ui.detect();
+        expect(ui.panel()).toBeNull();
+        ui.store.setCutsceneActive(false);
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(true);
+    });
+
+    it('is the full log and chat on a floor once chat is unlocked', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(false);
+        expect(ui.panel()?.getAttribute('aria-label')).toBe('story.chat.dungeonTitle');
+        expect(ui.input()).not.toBeNull();
+        expect(ui.root.querySelector('.quick-btn')).not.toBeNull();
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('gives the footer back the moment the induction lands, and takes it away if a party ends', async () => {
+        const ui = await lockedFloor();
+        ui.session.join('QK7PW3');
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(false);
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        // The party ends on the floor with the row still forgotten: the
+        // composer closes rather than linger with no footer under it.
+        ui.session.isActive.set(false);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()?.classList.contains('log-only')).toBe(true);
+        expect(ui.input()).toBeNull();
+    });
+});
+
+/**
  * The 2026-09-20 follow-up, in the owner's words: "The chat feels a little
  * too large. But the text feels like there is too much padding between
  * rows/spacing between text. need to compact space more".
