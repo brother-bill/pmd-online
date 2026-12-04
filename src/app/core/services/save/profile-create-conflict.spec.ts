@@ -10,7 +10,8 @@ import { SaveService } from './save.service';
 /**
  * PMD-ONLINE-4A: `RxError (CONFLICT)` from `readOrCreateProfile`'s insert,
  * eight times in six seconds from one browser, each a Play whose tutorial
- * skip grant reads the profile first (`TutorialSkipGrantService.settle`).
+ * skip grant read the profile first (`TutorialSkipGrantService.settle`, since
+ * withdrawn: owner 2026-12-04).
  *
  * The find-or-insert is queued, but the queue serializes ONE tab's writers.
  * `findOne('main')` can miss while storage holds a live `main`: another tab's

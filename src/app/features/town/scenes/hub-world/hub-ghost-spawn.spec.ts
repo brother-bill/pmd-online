@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import { withDestroyEvents } from '../../../../../testing/sprite-destroy-events.fake';
 import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { HubWorldScene } from './hub-world.scene';
@@ -23,10 +24,13 @@ const peer: PeerPresence = {
 interface SpawnDouble {
     spawnHubGhost(peer: PeerPresence): Promise<void>;
     debugGhosts(): { peerId: string; accessories: string[] }[];
+    peerGhostAt(at: { x: number; y: number }): string | null;
+    hubGhosts: Map<string, { sprite: { destroy(): void; getBounds?(): unknown }; label: { destroy(): void } }>;
 }
 
 async function square(wanted: PeerPresence) {
     const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk']));
+    withDestroyEvents(fake.scene);
     const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: ['Idle', 'Walk'] });
     await manager.loadStandalone();
     const image = {
@@ -46,7 +50,7 @@ async function square(wanted: PeerPresence) {
         text: '',
         setOrigin() { return this; }, setDepth() { return this; },
         setPosition() { return this; }, setText() { return this; },
-        setColor() { return this; }, destroy() {},
+        setColor() { return this; }, destroy: vi.fn(),
     };
     const double = Object.assign(Object.create(HubWorldScene.prototype) as SpawnDouble, fake.scene, {
         pokemonLoader: { loadPokemon: vi.fn(async () => manager) },
@@ -74,5 +78,20 @@ describe('HubWorldScene: a teammate in the square', () => {
         const double = await square({ ...peer, accessories: '' });
         await double.spawnHubGhost(peer);
         expect(double.debugGhosts()[0].accessories).toEqual([]);
+    });
+
+    // Sentry PMD-ONLINE 7879826284: the click-walk cursor hit-tests these
+    // bodies on every pointer move, and a dead one threw out of `getBounds`.
+    it('lets go of a body destroyed under it: the pointer over it hits nothing and throws nothing', async () => {
+        const double = await square(peer);
+        await double.spawnHubGhost(peer);
+        const ghost = double.hubGhosts.get('peer');
+        expect(ghost).toBeDefined();
+        ghost!.sprite.getBounds = () => { throw new TypeError('can\'t access property "sourceSize", this.data is null'); };
+        ghost!.sprite.destroy();
+        expect(double.hubGhosts.size).toBe(0);
+        expect(ghost!.label.destroy).toHaveBeenCalled();
+        expect(() => double.peerGhostAt({ x: 10, y: 10 })).not.toThrow();
+        expect(double.peerGhostAt({ x: 10, y: 10 })).toBeNull();
     });
 });

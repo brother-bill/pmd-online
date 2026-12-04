@@ -375,9 +375,14 @@ export function iqSurvivalist(entity: DungeonEntity): boolean {
     return active(entity, 'Survivalist');
 }
 
-/** Fast Friend [Leader] — +5% wild recruit chance (folded into iqBonus; the boss roll passes none). */
+/**
+ * Fast Friend [Leader] — +5% wild recruit chance (folded into iqBonus; the
+ * boss roll passes none). Named so the wiki's spawn finder (`spawn-index.ts`)
+ * reads the engine's number instead of keeping a copy.
+ */
+export const FAST_FRIEND_RECRUIT_BONUS = 0.05;
 export function iqFastFriendBonus(leader: DungeonEntity): number {
-    return active(leader, 'Fast Friend') ? 0.05 : 0;
+    return active(leader, 'Fast Friend') ? FAST_FRIEND_RECRUIT_BONUS : 0;
 }
 
 /**

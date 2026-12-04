@@ -12,7 +12,10 @@ import { TUTORIAL_DUNGEON_ID } from '../../story/config/tutorial.config';
 import { RASCAL_CHASE_ID } from '../../story/config/story-runs.config';
 import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/types/turn-message';
-import { dungeonLevel, enemyLevelForFloor, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { dungeonLevel, enemyLevelForFloor, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
+import { FeatureGateService } from '../../town/services/feature-gate.service';
+import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -653,5 +656,50 @@ describe('expedition vote identity', () => {
         starter.setRunInstanceId(first);
         expect(starter.describeForParty(2)?.runId).toBe(first);
         TestBed.resetTestingModule();
+    });
+});
+
+/**
+ * The hub's "Last Expedition" page for a run before the guild induction
+ * (player reports 2026-12-03/04: no dungeon log until after Tiny Woods). The
+ * floor's log waited for chat; this copy never has: `endDungeon` records it
+ * whatever the Charter says. Pinned with chat's row forgotten, for the two
+ * runs every new player dies in first.
+ */
+describe('the last run log before chat unlocks', () => {
+    let service: DungeonRunService;
+    let store: InstanceType<typeof DungeonTurnStore>;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [{ provide: FeatureGateService, useValue: fakeFeatureGates([]) }],
+        });
+        service = TestBed.inject(DungeonRunService);
+        store = TestBed.inject(DungeonTurnStore);
+        service.clearLastRunLog();
+    });
+
+    afterEach(() => service.clearLastRunLog());
+
+    function dieOnTheFloor(name: string): void {
+        expect(TestBed.inject(FeatureGateService).remembered().chat).toBe(false);
+        store.startDungeon(name);
+        store.addMessage('dungeon.log.combat.fainted', { name: 'Pikachu' });
+        store.setEndReason('defeat');
+        store.endDungeon();
+    }
+
+    it('keeps a tutorial death', () => {
+        service.startTutorialRun(42);
+        dieOnTheFloor('Tutorial');
+        expect(service.lastRunLog()).toMatchObject({ dungeonName: 'Tutorial', outcome: 'defeat' });
+        expect(service.lastRunLog()!.lines.map(line => line.key)).toContain('dungeon.log.combat.fainted');
+    });
+
+    it('keeps a Tiny Woods death', () => {
+        service.startRun(getDungeonById('tiny-woods')!);
+        dieOnTheFloor('Tiny Woods');
+        expect(service.lastRunLog()).toMatchObject({ dungeonName: 'Tiny Woods', outcome: 'defeat' });
+        expect(service.lastRunLog()!.lines.map(line => line.key)).toContain('dungeon.log.combat.fainted');
     });
 });

@@ -831,6 +831,15 @@ describe('tutorial skip warning', () => {
         expect(warning.replace(/{{(\w+)}}/g, (_match, key: keyof typeof values) => String(values[key]))).not.toContain('{{');
         expect(resolve('story.tutorial.skip.cancel', pack)).not.toBe(resolve('story.tutorial.skip.confirm', pack));
     });
+
+    // A reload mid-tutorial restarts it at the plea (owner 2026-12-04): the
+    // notice names the reward finishing pays, with the warning's numbers.
+    it.each(['en', 'es', 'ja'])('has the restart notice with the reward it names in %s', lang => {
+        const notice = resolve('story.tutorial.restart.notice', readPack(lang)) as string;
+        expect(notice).toEqual(expect.any(String));
+        for (const key of ['money', 'rp']) expect(notice).toContain(`{{${key}}}`);
+        expect(notice.replace(/{{(money|rp)}}/g, '')).not.toContain('{{');
+    });
 });
 
 /**

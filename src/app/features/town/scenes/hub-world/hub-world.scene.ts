@@ -5,7 +5,7 @@ import { parseAccessoryIds } from '../../../../shared/config/accessories.config'
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene, GHOST_LABEL_DY_PX } from '../district/district.scene';
-import { drawnGhostBox, ghostAtPoint } from '../district/peer-ghosts';
+import { drawnGhostBox, ghostAtPoint, onGhostDestroyed } from '../district/peer-ghosts';
 import type { GhostBox } from '../district/peer-ghosts';
 import type { DistrictPromptTarget, DistrictStationNpc } from '../district/district.scene';
 import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -2801,7 +2801,7 @@ export class HubWorldScene extends DistrictScene {
             )
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);
-            this.hubGhosts.set(peerId, {
+            const ghost = {
                 species,
                 identity,
                 sprite: sprites.sprite,
@@ -2817,6 +2817,17 @@ export class HubWorldScene extends DistrictScene {
                 flourishUntil: 0,
                 direction: dir,
                 fs: 0,
+            };
+            this.hubGhosts.set(peerId, ghost);
+            // However the body dies (a peer leaving, a rebuild, the display
+            // list at shutdown), the map lets go of it with it: the click-walk
+            // cursor hit-tests these bodies on every pointer move, and a dead
+            // one threw out of `getBounds` (Sentry PMD-ONLINE 7879826284).
+            onGhostDestroyed(sprites.sprite, () => {
+                if (this.hubGhosts.get(peerId) !== ghost) return;
+                this.hubGhosts.delete(peerId);
+                ghost.shadow.destroy();
+                ghost.label.destroy();
             });
         } catch {
             /* ghost sprite is flavor — presence still shows in the sidebar */
