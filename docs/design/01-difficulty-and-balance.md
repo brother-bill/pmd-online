@@ -43,7 +43,7 @@ export const BALANCE = {
   bossHpPerExtraMember: 1.5,        // added per ally/peer beyond the leader at spawn
   bossDamageScalar: 0.7,            // above the 0.65 mob scalar, no ranged penalty; 1.0 two-shot on-curve players
   bossMoveBpCap: 60,                // bosses read their own BP cap (never below the mob tier)
-  damagingWeatherTickEvery: 3,      // sandstorm/hail chip every Nth turn (a turn = one step)
+  damagingWeatherTickEvery: 7,      // sandstorm/hail chip every Nth turn, just under regen's 6 (#5509)
   // Player-side safety valves
   minPlayerHpAfterFullHit: 0,       // set to 1 to enable a "endure first lethal hit per floor" mercy rule; off by default
 } as const;

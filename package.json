@@ -119,7 +119,7 @@
         "validate:patch-notes": "node scripts/patch-notes/validate.mjs",
         "test:patch-notes": "node --test scripts/patch-notes/*.test.mjs",
         "test:library-resolution": "node --test scripts/library-resolution.test.mjs",
-        "test:e2e-config": "node --test scripts/e2e-build.test.mjs scripts/e2e-csp.test.mjs scripts/e2e-serve.test.mjs scripts/playwright-ci-policy.test.mjs",
+        "test:e2e-config": "node --test scripts/e2e-build.test.mjs scripts/e2e-csp.test.mjs scripts/e2e-serve.test.mjs scripts/lib/asset-proxy.test.mjs scripts/playwright-ci-policy.test.mjs",
         "test:ng-test": "node --test scripts/ng-test.test.mjs",
         "test:dev": "node --test scripts/dev.test.mjs",
         "test:boot-js": "node --test scripts/boot-js.test.mjs",

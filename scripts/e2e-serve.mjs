@@ -36,6 +36,17 @@
 // `pnpm run test:e2e:smoke:csp` is the smoke tier that way (deploy/pages/
 // README.md, "Before enforcing" step 3).
 //
+// The asset path (epic 77, the CDN's origin guard). The e2e build reads its
+// assets from `/assets-local` on this origin (`environment.e2e.ts`), and this
+// server answers that path from `assets.tahatime.com`, fetched by Node with
+// no `Origin` header (`lib/asset-proxy.mjs`), so a page on localhost never
+// makes a cross-origin request to the CDN. The suite's disk mirror
+// (`e2e/helpers/asset-mirror.ts`) answers most of those requests before they
+// get here; this is the path for the rest (`assetSource: 'live'`,
+// `PMD_E2E_ASSETS=live`, a browser with no mirror on it, a capture script).
+// `--community` does not mount it: that build must reach nobody, and its
+// spec answers `/assets-local` in the browser context itself.
+//
 // Usage (from apps/pmd-online/): node scripts/e2e-serve.mjs [--community]
 // Tests: node --test scripts/e2e-serve.test.mjs (also `test:e2e-config`)
 
@@ -45,6 +56,7 @@ import { fileURLToPath } from 'node:url';
 import httpServer from 'http-server';
 import { COMMUNITY_E2E_DIST, E2E_DIST, checkBuilt } from './e2e-build.mjs';
 import { CSP_REPORT_PATH, E2E_CSP_ENFORCE, E2E_CSP_ENV, describeCspReport, loadEnforcedE2ePolicy } from './e2e-csp.mjs';
+import { CDN_ORIGIN, LOCAL_ASSET_PATH, proxyAssetPath } from './lib/asset-proxy.mjs';
 
 /** The `_headers` production ships, in the superproject beside this app. */
 export const SITE_HEADERS = join(dirname(fileURLToPath(import.meta.url)), '../../../deploy/pages/pmd-online/_headers');
@@ -138,13 +150,27 @@ export function enforceCsp(policy, reports, log = () => {}) {
  * passed (the CLI this replaced), plus the gate: the trailing `?` makes the
  * proxied path the query string, so every unresolved GET is index.html.
  * `csp` (a policy string) turns the enforced header on; the reports it takes
- * land in `cspReports`.
+ * land in `cspReports`. `assetUpstream` (an origin, or null for none) answers
+ * `/assets-local/*` from that host (`lib/asset-proxy.mjs`); `assetFetch`
+ * replaces Node's `fetch` for it in the tests.
  */
-export function createE2eServer({ root = E2E_DIST, port = E2E_PORT, csp = null, cspReports = [], log } = {}) {
+export function createE2eServer({
+    root = E2E_DIST,
+    port = E2E_PORT,
+    csp = null,
+    cspReports = [],
+    log,
+    assetUpstream = null,
+    assetFetch,
+} = {}) {
+    const before = [];
+    if (csp) before.push(enforceCsp(csp, cspReports, log));
+    before.push(refuseUnservedMethods);
+    if (assetUpstream) before.push(proxyAssetPath({ upstream: assetUpstream, prefix: LOCAL_ASSET_PATH, fetchImpl: assetFetch }));
     return httpServer.createServer({
         root,
         proxy: `http://localhost:${port}?`,
-        before: csp ? [enforceCsp(csp, cspReports, log), refuseUnservedMethods] : [refuseUnservedMethods],
+        before,
     });
 }
 
@@ -170,9 +196,13 @@ function main(argv) {
         csp = loaded.policy;
     }
     const log = line => process.stderr.write(`[e2e:serve] CSP violation: ${line}\n`);
-    const server = createE2eServer({ root, port, csp, log });
+    const assetUpstream = community ? null : CDN_ORIGIN;
+    const server = createE2eServer({ root, port, csp, log, assetUpstream });
     server.listen(port, '0.0.0.0', () => {
         process.stdout.write(`[e2e:serve] Listening on http://localhost:${port} (GET and HEAD only).\n`);
+        if (assetUpstream) {
+            process.stdout.write(`[e2e:serve] ${LOCAL_ASSET_PATH}/* is fetched from ${assetUpstream} by this server, with no Origin header.\n`);
+        }
         if (csp) process.stdout.write(`[e2e:serve] Enforcing Content-Security-Policy: ${csp}\n`);
     });
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit());
