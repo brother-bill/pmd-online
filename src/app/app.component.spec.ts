@@ -19,6 +19,7 @@ import { AssetService } from './core/services/asset.service';
 import { BOOT_WATCH_CLOCK, BootWatchService } from './core/services/boot-watch/boot-watch.service';
 import { TEST_API_LOADER } from './features/dev-tools/services/debug-tools.service';
 import { GardenService } from './features/home/services/garden.service';
+import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 
 describe('AppComponent', () => {
     const mockAssetService = {
@@ -27,12 +28,23 @@ describe('AppComponent', () => {
 
     const testApiLoader = vi.fn(() => new Promise<never>(() => undefined));
 
+    const saveDatabaseFailureHost = { installHost: vi.fn() };
+
     beforeEach(async () => {
         testApiLoader.mockClear();
+        saveDatabaseFailureHost.installHost.mockClear();
         await TestBed.configureTestingModule({
             imports: [AppComponent, RouterModule.forRoot([])],
             providers: [
                 { provide: AuthFlowHostService, useValue: { installHost: vi.fn() } },
+                // jsdom has no IndexedDB, so the real DatabaseService's open
+                // fails (MissingAPIError) a moment after the component is
+                // built. The real host would then open its failure dialog on
+                // the next effect pass, whose TranslatePipe has no
+                // TranslateStore here: an unhandled NG0201 whenever that
+                // frame fired before teardown (pointer bump 47269851914).
+                // The host's behavior is save-database-failure-host.service.spec.ts's.
+                { provide: SaveDatabaseFailureHostService, useValue: saveDatabaseFailureHost },
                 // The packs are initialised before bootstrap (provideGameLanguage),
                 // not by the component; the test API still injects the service.
                 { provide: TranslationService, useValue: {} },
@@ -87,6 +99,8 @@ describe('AppComponent', () => {
         }
         // index.html's inline notice steps down for the app's own.
         expect(handOver).toHaveBeenCalledTimes(1);
+        // A save database that will not open is put on screen from boot.
+        expect(saveDatabaseFailureHost.installHost).toHaveBeenCalledTimes(1);
         expect(TestBed.inject(BootWatchService).phase()).toBe('quiet');
         delete (window as { __pmdBoot?: unknown }).__pmdBoot;
     });
