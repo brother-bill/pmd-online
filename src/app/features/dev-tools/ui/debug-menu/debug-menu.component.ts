@@ -1462,7 +1462,7 @@ export class DebugMenuComponent {
     /**
      * Jump to the top rank tier. This is the debug menu's answer to the
      * storage cap as much as to the badge: rank decides `bagSlots` and
-     * `storageCap` (rank.config), so a Normal-rank save has 64 storage
+     * `storageCap` (rank.config), so a Normal-rank save has 80 storage
      * slots and cannot hold the furniture catalogue below. Several town
      * features gate on a rank tier too (town-features.ts).
      *
@@ -1625,7 +1625,7 @@ export class DebugMenuComponent {
      * toward its own limit (doc 57): furniture is home storage's, whose
      * campsite number already holds the 97-row catalogue, and materials go
      * on their own high shelf, but anything that
-     * counts toward Kangaskhan's limit is held to the rank (64 at Normal,
+     * counts toward Kangaskhan's limit is held to the rank (80 at Normal,
      * rank.config). That cap IS the rank, so when the ids would overflow it
      * the rank goes up — and the status line says it did, because a button
      * that silently promotes your team is worse than one that refuses.
