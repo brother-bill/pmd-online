@@ -129,8 +129,9 @@ const TIER2_BOX_IDS: readonly Tier2BoxId[] = DEPOSIT_BOXES.filter(box => box.tie
  * Each tier-2 box's share of a tier-2 chamber draw at `dungeonLevel`, the
  * depth ramp (`BALANCE.evolutionItems.tier2BoxByDepth`): the `shallow`
  * weights at `shallowLevel` and every shallower level, moving linearly to
- * the `deep` weights at `deepLevel` and every deeper one. Returned as shares summing to 1,
- * so the rate table and the wiki read odds, not raw weights.
+ * the `deep` weights at `deepLevel` and every deeper one. Returned as
+ * shares summing to 1, so the rate table and the wiki read odds, not raw
+ * weights.
  *
  * Pure, and the one place the ramp is computed: `chamberTreasure` draws
  * from it and `treasure-rates.ts` reports it. A non-finite level reads as
