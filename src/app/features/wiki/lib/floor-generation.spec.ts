@@ -43,7 +43,7 @@ const CWD = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? ''
 const ROOT = [CWD, join(CWD, 'apps/pmd-online')].find(dir => existsSync(join(dir, 'public/i18n/en.json'))) ?? CWD;
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
-type Pack = { [key: string]: Pack | string };
+interface Pack { [key: string]: Pack | string }
 const PACKS: Record<'en' | 'es' | 'ja', Pack> = {
     en: JSON.parse(source('public/i18n/en.json')) as Pack,
     es: JSON.parse(source('public/i18n/es.json')) as Pack,
