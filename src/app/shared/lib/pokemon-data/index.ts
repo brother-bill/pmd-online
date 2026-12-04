@@ -69,6 +69,7 @@ export {
     GUMMI_TYPES,
     MAX_IQ,
     gummiIqGain,
+    iqGainFor,
     clampIq,
     iqStars,
     iqLabel,

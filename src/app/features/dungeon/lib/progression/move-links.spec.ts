@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     canLinkAt,
+    canMoveSlot,
+    chainBlockAt,
     chainForMove,
+    chainGlyph,
     chainFrom,
     linkAccuracyScale,
     linkBoxRequiredAt,
     linksAfterAppend,
+    moveSlot,
     normalizeMoveLinks,
+    reorderParallel,
+    storedMovesetAfterStep,
     toggleMoveLink,
 } from './move-links';
 
@@ -184,5 +190,185 @@ describe('linkBoxRequiredAt (the Link Box, owner 2026-09-22)', () => {
             flags.linkBoxRequiredInDungeon = dungeon;
             flags.linkBoxRequiredAtCounter = counter;
         }
+    });
+});
+
+describe('moveSlot (reordering, owner 2026-12-04)', () => {
+    const PP = [25, 35, 40, 20];
+
+    it('swaps two unlinked neighbors, PP travelling with each move', () => {
+        const moved = moveSlot(MOVES, [false, false, false], PP, 2, -1);
+        expect(moved?.moves).toEqual(['Ember', 'Growl', 'Scratch', 'Smokescreen']);
+        expect(moved?.pp).toEqual([25, 40, 35, 20]);
+        expect(moved?.links).toEqual([false, false, false]);
+        expect(moved?.to).toBe(1);
+        expect(moved?.order).toEqual([0, 2, 1, 3]);
+    });
+
+    it('moves down as well as up', () => {
+        const moved = moveSlot(MOVES, [], PP, 0, 1);
+        expect(moved?.moves).toEqual(['Scratch', 'Ember', 'Growl', 'Smokescreen']);
+        expect(moved?.pp).toEqual([35, 25, 40, 20]);
+        expect(moved?.to).toBe(1);
+    });
+
+    it('refuses a step off either end of the list', () => {
+        expect(moveSlot(MOVES, [], PP, 0, -1)).toBeNull();
+        expect(moveSlot(MOVES, [], PP, 3, 1)).toBeNull();
+        expect(moveSlot(MOVES, [], PP, -1, 1)).toBeNull();
+        expect(moveSlot(MOVES, [], PP, 4, -1)).toBeNull();
+        expect(moveSlot([], [], undefined, 0, 1)).toBeNull();
+        expect(moveSlot(['Ember'], [], undefined, 0, 1)).toBeNull();
+    });
+
+    it('carries a whole chain when any move of it is moved', () => {
+        // Scratch + Growl are linked; asking to move EITHER of them up moves
+        // both, and the link comes along.
+        const links = [false, true, false];
+        for (const from of [1, 2]) {
+            const moved = moveSlot(MOVES, links, PP, from, -1);
+            expect(moved?.moves).toEqual(['Scratch', 'Growl', 'Ember', 'Smokescreen']);
+            expect(moved?.links).toEqual([true, false, false]);
+            expect(moved?.pp).toEqual([35, 40, 25, 20]);
+            expect(moved?.to).toBe(from - 1);
+        }
+    });
+
+    it('jumps a single move over a whole chain in one step', () => {
+        // Ember steps down past the Scratch + Growl chain, not into it.
+        const moved = moveSlot(MOVES, [false, true, false], PP, 0, 1);
+        expect(moved?.moves).toEqual(['Scratch', 'Growl', 'Ember', 'Smokescreen']);
+        expect(moved?.links).toEqual([true, false, false]);
+        expect(moved?.to).toBe(2);
+        // And back up over it from below.
+        const back = moveSlot(MOVES, [true, true, false], PP, 3, -1);
+        expect(back?.moves).toEqual(['Smokescreen', 'Ember', 'Scratch', 'Growl']);
+        expect(back?.links).toEqual([false, true, true]);
+        expect(back?.pp).toEqual([20, 25, 35, 40]);
+        expect(back?.to).toBe(0);
+    });
+
+    it('swaps two chains whole, keeping both links', () => {
+        const moved = moveSlot(MOVES, [true, false, true], PP, 2, -1);
+        expect(moved?.moves).toEqual(['Growl', 'Smokescreen', 'Ember', 'Scratch']);
+        expect(moved?.links).toEqual([true, false, true]);
+        expect(moved?.pp).toEqual([40, 20, 25, 35]);
+        expect(moved?.to).toBe(0);
+    });
+
+    it('never breaks or makes a link: every chain keeps its members in order', () => {
+        const chainsOf = (moves: readonly string[], links: readonly boolean[]) => {
+            const chains: string[] = [];
+            let current = moves[0] ?? '';
+            for (let i = 1; i < moves.length; i++) {
+                if (links[i - 1]) current += `+${moves[i]}`;
+                else {
+                    chains.push(current);
+                    current = moves[i];
+                }
+            }
+            chains.push(current);
+            return chains.sort();
+        };
+        const all: boolean[][] = [];
+        for (let mask = 0; mask < 8; mask++) all.push([0, 1, 2].map(bit => (mask & (1 << bit)) !== 0));
+        for (const links of all) {
+            const legal = normalizeMoveLinks(MOVES, links);
+            for (let from = 0; from < MOVES.length; from++) {
+                for (const step of [-1, 1] as const) {
+                    const moved = moveSlot(MOVES, legal, PP, from, step);
+                    expect(moved !== null).toBe(canMoveSlot(MOVES, legal, from, step));
+                    if (!moved) continue;
+                    expect(chainsOf(moved.moves, moved.links)).toEqual(chainsOf(MOVES, legal));
+                    expect(moved.moves[moved.to]).toBe(MOVES[from]);
+                    // PP stays with its move, whatever moved.
+                    moved.moves.forEach((name, i) => expect(moved.pp?.[i]).toBe(PP[MOVES.indexOf(name)]));
+                }
+            }
+        }
+    });
+
+    it('cannot step a chain that already touches the end it is moving towards', () => {
+        // Growl is the middle of a chain that starts at the top: no room above.
+        expect(canMoveSlot(MOVES, [true, true, false], 1, -1)).toBe(false);
+        expect(moveSlot(MOVES, [true, true, false], PP, 1, -1)).toBeNull();
+        expect(canMoveSlot(MOVES, [true, true, false], 1, 1)).toBe(true);
+    });
+
+    it('reads the chain the cap left, not the raw flags', () => {
+        // Four raw links over the cap of three: the last gap is cut, so
+        // Smokescreen is its own move and can step up past the chain.
+        const moved = moveSlot(MOVES, [true, true, true], PP, 3, -1);
+        expect(moved?.moves).toEqual(['Smokescreen', 'Ember', 'Scratch', 'Growl']);
+        expect(moved?.links).toEqual([false, true, true]);
+    });
+
+    it('leaves PP absent when none was given, and never mutates its inputs', () => {
+        const moves = [...MOVES];
+        const links = [true, false, false];
+        const pp = [...PP];
+        const moved = moveSlot(moves, links, undefined, 3, -1);
+        expect(moved?.pp).toBeUndefined();
+        moveSlot(moves, links, pp, 3, -1);
+        expect(moves).toEqual(MOVES);
+        expect(links).toEqual([true, false, false]);
+        expect(pp).toEqual(PP);
+    });
+
+    it('reorders any other parallel data (the ally switches, a flag per move) by `order`', () => {
+        const flags = [true, false, false, true];
+        const moved = moveSlot(MOVES, [], PP, 3, -1);
+        expect(reorderParallel(flags, moved?.order ?? [])).toEqual([true, false, true, false]);
+        expect(reorderParallel(MOVES, moved?.order ?? [])).toEqual(moved?.moves);
+    });
+});
+
+describe('chainBlockAt', () => {
+    it('reads both ways from any slot of a chain', () => {
+        expect(chainBlockAt(MOVES, [false, true, true], 2)).toEqual({ start: 1, end: 3 });
+        expect(chainBlockAt(MOVES, [false, true, true], 0)).toEqual({ start: 0, end: 0 });
+    });
+});
+
+describe('storedMovesetAfterStep (the team desk, owner 2026-12-04)', () => {
+    const maxPpOf = (move: string) => ({ Ember: 25, Scratch: 35, Growl: 40, Smokescreen: 20 })[move] ?? 10;
+
+    it('reorders moves, links and PP together', () => {
+        const patch = storedMovesetAfterStep(
+            { moves: MOVES, pp: [1, 2, 3, 4], moveLinks: [false, false, true] },
+            0,
+            1,
+            maxPpOf,
+        );
+        expect(patch).toEqual({
+            moves: ['Scratch', 'Ember', 'Growl', 'Smokescreen'],
+            moveLinks: [false, false, true],
+            pp: [2, 1, 3, 4],
+        });
+    });
+
+    it('leaves PP absent for a rested Pokémon, and no links as no links', () => {
+        const patch = storedMovesetAfterStep({ moves: MOVES }, 3, -1, maxPpOf);
+        expect(patch).toEqual({
+            moves: ['Ember', 'Scratch', 'Smokescreen', 'Growl'],
+            moveLinks: [false, false, false],
+        });
+    });
+
+    it('fills a short PP array with each missing move\'s full PP before it moves', () => {
+        // Slot 3 (Smokescreen) has no saved PP: it is rested, so 20, wherever it lands.
+        const patch = storedMovesetAfterStep({ moves: MOVES, pp: [5, 6, 7] }, 3, -1, maxPpOf);
+        expect(patch?.pp).toEqual([5, 6, 20, 7]);
+    });
+
+    it('refuses a step off the end', () => {
+        expect(storedMovesetAfterStep({ moves: MOVES }, 0, -1, maxPpOf)).toBeNull();
+    });
+});
+
+describe('chainGlyph', () => {
+    it('draws the top, middle and foot of a chain, and nothing outside one', () => {
+        const links = [false, true, true];
+        expect([0, 1, 2, 3].map(i => chainGlyph(links, i))).toEqual(['', '┌', '├', '└']);
     });
 });

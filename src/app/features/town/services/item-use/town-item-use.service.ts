@@ -1,0 +1,220 @@
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialog';
+import { getItemDef, type ItemDef } from '../../../../shared/config/item-registry';
+import { clampIq, getPMDMove } from '../../../../shared/lib/pokemon-data';
+import type { TmLearnability } from '../../../../shared/lib/items/item-target';
+import { canLearnMove, normalizeMoveLinks, teachMoveFromTm } from '../../../dungeon/lib/progression';
+import { ppAfterTm, townUseKind, type TownItemSource } from './town-item-use';
+
+/** Why a use did nothing. Nothing is spent for any of these. */
+export type TownUseRefusal =
+    /** Not a Gummi or a TM. */
+    | 'unusable'
+    /** The Pokémon is not on the roster any more. */
+    | 'no-member'
+    /** The TM's move is already known. */
+    | 'knows'
+    /** The species cannot learn the TM's move. */
+    | 'cannot'
+    /** A full moveset, and the player chose to keep it. */
+    | 'kept'
+    /** No copy left where it was taken from (used up, moved, all stuck). */
+    | 'missing'
+    /** The Pokémon's moves changed while the keep-4 prompt was up. */
+    | 'stale';
+
+export type TownUseOutcome =
+    | { kind: 'iq'; name: string; gain: number; iq: number }
+    | { kind: 'learned'; name: string; move: string; forgot: string | null }
+    | { kind: 'refused'; reason: TownUseRefusal };
+
+/** Asks which move to forget for `move`; null keeps the moveset. */
+export type ChooseForget = (member: PmdRosterEntry, move: string) => Promise<string | null>;
+
+/**
+ * Uses a Gummi or a TM on one roster member from town: the bag, storage or
+ * storage's locked bin (`town-item-use.ts` says why only those two, and
+ * whose rules they follow).
+ *
+ * ## The order of the writes
+ *
+ * One `SaveService.spendItems` per use, with the roster write as its
+ * `record`: the copy is checked against a fresh read, then the Pokémon is
+ * changed, then the copy leaves. A refusal at any step writes nothing. RxDB
+ * has no transaction across the roster and the bag, so the order decides
+ * which way a tab dying between the two errs, and this one errs toward the
+ * player (the change made, the copy kept) rather than a Gummi eaten for
+ * nothing, as crafting does with its output.
+ *
+ * The keep-4 prompt is asked BEFORE that, never inside it: the spend runs on
+ * the save's storage queue, and a dialog waiting on a player would hold every
+ * bag and storage write behind it. So the record re-reads the member and
+ * refuses (`stale`) when its moves are not the ones the prompt showed.
+ */
+@Injectable({ providedIn: 'root' })
+export class TownItemUseService {
+    private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
+    private readonly dialogs = inject(DialogService);
+
+    /** The IQ this Gummi gives this member: the dungeon's own math. */
+    gainFor(member: PmdRosterEntry, itemId: string): number {
+        return this.save.gummiGainFor(member, itemId);
+    }
+
+    /** Copies `source` holds that a use may spend (stuck bag copies cannot be). */
+    async available(itemId: string, source: TownItemSource): Promise<number> {
+        if (source === 'bag') {
+            const row = (await this.save.getBag()).find(entry => entry.itemId === itemId);
+            return row ? Math.max(0, row.qty - row.stickyQty) : 0;
+        }
+        const row = (await this.save.getStorage()).find(entry => entry.itemId === itemId);
+        if (!row) return 0;
+        return source === 'storage' ? row.qty : row.lockedQty;
+    }
+
+    /**
+     * Which members can learn this TM's move, by member id. One learnset
+     * read per SPECIES, so a register of two hundred Pokémon with forty
+     * species costs forty. Anything else answers an empty map.
+     */
+    async learnability(def: ItemDef, roster: readonly PmdRosterEntry[]): Promise<TmLearnability> {
+        const effect = def.effect;
+        if (effect.kind !== 'teach-move') return {};
+        const bySpecies = new Map<string, Promise<boolean>>();
+        const answers = await Promise.all(
+            roster.map(async entry => {
+                let read = bySpecies.get(entry.species);
+                if (!read) {
+                    read = canLearnMove(entry.species, effect.move);
+                    bySpecies.set(entry.species, read);
+                }
+                return [entry.id, await read] as const;
+            }),
+        );
+        return Object.fromEntries(answers);
+    }
+
+    /**
+     * Use one copy of `itemId` from `source` on `memberId`. `chooseForget` is
+     * the keep-4 prompt (doc 03 §5); the default opens the dungeon's own.
+     */
+    async use(
+        itemId: string,
+        source: TownItemSource,
+        memberId: string,
+        chooseForget: ChooseForget = (member, move) => this.askForget(member, move),
+    ): Promise<TownUseOutcome> {
+        const def = getItemDef(itemId);
+        const kind = townUseKind(def);
+        if (!def || !kind) return refused('unusable');
+        const member = (await this.save.getRoster()).find(entry => entry.id === memberId);
+        if (!member) return refused('no-member');
+        if (kind === 'gummi') return this.eatGummi(itemId, source, member);
+        if (def.effect.kind !== 'teach-move') return refused('unusable');
+        return this.teach(itemId, source, member, def.effect.move, chooseForget);
+    }
+
+    /**
+     * A Gummi: IQ only. Its belly in a dungeon (`GUMMI_DUNGEON_BELLY`) is
+     * the run's, and there is no run here.
+     */
+    private async eatGummi(
+        itemId: string,
+        source: TownItemSource,
+        member: PmdRosterEntry,
+    ): Promise<TownUseOutcome> {
+        let gain = 0;
+        let iq = member.iq ?? 0;
+        // Until the record runs, a refusal is the spend's own: no copy.
+        let reason: TownUseRefusal = 'missing';
+        const spent = await this.save.spendItems([{ itemId, from: source, qty: 1 }], {
+            record: async () => {
+                const fresh = await this.member(member.id);
+                if (!fresh) {
+                    reason = 'no-member';
+                    return false;
+                }
+                // The roster write a Gummi eaten mid-run goes through.
+                gain = await this.save.applyGummiIq(fresh.id, itemId);
+                iq = clampIq((fresh.iq ?? 0) + gain);
+                reason = 'unusable';
+                return gain > 0;
+            },
+        });
+        if (!spent) return refused(reason);
+        this.sync.markDirty();
+        return { kind: 'iq', name: member.species, gain, iq };
+    }
+
+    private async teach(
+        itemId: string,
+        source: TownItemSource,
+        member: PmdRosterEntry,
+        move: string,
+        chooseForget: ChooseForget,
+    ): Promise<TownUseOutcome> {
+        // Nothing asked when there is no copy to spend: a prompt that ends in
+        // "it was gone" is a question for nothing.
+        if ((await this.available(itemId, source)) < 1) return refused('missing');
+        const outcome = await teachMoveFromTm(
+            { speciesName: member.species, moves: member.moves },
+            move,
+            () => chooseForget(member, move),
+        );
+        if (outcome.kind !== 'learned') return refused(outcome.kind);
+
+        let stale = false;
+        const spent = await this.save.spendItems([{ itemId, from: source, qty: 1 }], {
+            record: async () => {
+                const fresh = await this.member(member.id);
+                if (!fresh || !sameMoves(fresh.moves, member.moves)) {
+                    stale = true;
+                    return false;
+                }
+                const moves = outcome.moves;
+                const forgotIndex = outcome.forgot ? fresh.moves.indexOf(outcome.forgot) : -1;
+                const pp = ppAfterTm(fresh.pp, forgotIndex, getPMDMove(move).pp);
+                await this.save.updateRosterEntry(fresh.id, {
+                    moves,
+                    // Replaced in place, so the links the player set stay
+                    // on their gaps; `normalizeMoveLinks` trims the rest.
+                    moveLinks: normalizeMoveLinks(moves, fresh.moveLinks),
+                    ...(pp ? { pp } : {}),
+                });
+                return true;
+            },
+        });
+        if (!spent) return refused(stale ? 'stale' : 'missing');
+        this.sync.markDirty();
+        return { kind: 'learned', name: member.species, move, forgot: outcome.forgot };
+    }
+
+    /** The dungeon's keep-4 prompt, by key, with the confirm grace a prompt gets. */
+    private async askForget(member: PmdRosterEntry, move: string): Promise<string | null> {
+        const ref = this.dialogs.openDialog(
+            MOVE_REPLACE_DIALOG,
+            { data: { speciesName: member.species, newMove: move, currentMoves: [...member.moves] } },
+            // The A that picked the Pokémon may still be down when it opens.
+            { prompt: true },
+        );
+        return (await firstValueFrom(ref.closed)) ?? null;
+    }
+
+    private async member(id: string): Promise<PmdRosterEntry | undefined> {
+        return (await this.save.getRoster()).find(entry => entry.id === id);
+    }
+}
+
+function refused(reason: TownUseRefusal): TownUseOutcome {
+    return { kind: 'refused', reason };
+}
+
+function sameMoves(a: readonly string[], b: readonly string[]): boolean {
+    return a.length === b.length && a.every((move, i) => move === b[i]);
+}

@@ -77,6 +77,19 @@ export class PPTracker {
         slots.push({ name: moveName, currentPp: move.pp, maxPp: move.maxPp });
     }
 
+    /**
+     * Put an entity's slots in a new order (`moveSlot`'s `order`: `order[i]`
+     * is the slot the move now in slot `i` came from), so each move keeps
+     * its own PP. A permutation that does not cover the slots is ignored.
+     */
+    reorder(entityId: string, order: readonly number[]): void {
+        const slots = this.entityMoves.get(entityId);
+        if (!slots || order.length !== slots.length) return;
+        const next = order.map(old => slots[old]);
+        if (next.some(slot => slot === undefined) || new Set(order).size !== order.length) return;
+        this.entityMoves.set(entityId, next);
+    }
+
     /** Remaining PP in slot order (quicksave snapshot, doc 09 §1). */
     snapshotPp(entityId: string): number[] | undefined {
         return this.entityMoves.get(entityId)?.map(s => s.currentPp);

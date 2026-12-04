@@ -310,6 +310,47 @@ describe('enemy carry across a mid-run rebuild', () => {
         expect(carry[0].position.x).toBe(9);
         expect(carry[0].moves).toEqual(['Water Gun']);
     });
+
+    // A leader switch is a rebuild on the SAME floor, so a foe comes back as
+    // it stood (2026-12-04 audit): a switch used to wake every sleeper, undo
+    // every stat drop, rebuild an outlaw without its mission edge, drop a
+    // held item and send Kecleon to the nearest ring tile instead of his own.
+    it('restores what a foe is on this floor: stats and stages, statuses, held item, post and memory', async () => {
+        vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockReturnValue({ sprite: {}, shadow: {} } as never);
+        vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
+        const live = enemy('outlaw-m1', 30, { x: 6, y: 2 }) as DungeonEntity & {
+            lastKnownPlayerPos?: { x: number; y: number };
+            turnsSinceLastSeen?: number;
+        };
+        // The outlaw's +10% (spawnOutlaw), a lowered Defense, asleep, holding
+        live.stats.atk = Math.round(live.stats.atk * 1.1);
+        live.stats.statStages = { ...live.stats.statStages, def: -2 };
+        live.statuses = [{ type: 'sleep', turnsLeft: 3 }];
+        live.heldItem = 'oran_berry';
+        live.shopPost = { x: 7, y: 2 };
+        live.lastKnownPlayerPos = { x: 4, y: 4 };
+        live.turnsSinceLastSeen = 2;
+
+        const carry = captureEnemyCarry([live]);
+        // Deep copies: the body they came off is destroyed by the teardown
+        live.statuses[0].turnsLeft = 0;
+        live.stats.statStages.def = 0;
+
+        const [restored] = await EnemySpawner.respawnCarried(
+            {} as never, new EntityGrid(), { loadPokemon: async () => ({}) } as never, carry,
+        );
+        const fresh = createEntityStats('Starmie', 16);
+        expect(restored.stats.atk).toBe(Math.round(fresh.atk * 1.1));
+        expect(restored.stats.statStages.def).toBe(-2);
+        expect(restored.stats.hp).toBe(30);
+        expect(restored.statuses).toEqual([{ type: 'sleep', turnsLeft: 3 }]);
+        expect(restored.heldItem).toBe('oran_berry');
+        expect(restored.shopPost).toEqual({ x: 7, y: 2 });
+        expect(restored.lastKnownPlayerPos).toEqual({ x: 4, y: 4 });
+        expect(restored.turnsSinceLastSeen).toBe(2);
+        vi.restoreAllMocks();
+    });
 });
 
 

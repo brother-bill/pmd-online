@@ -1,8 +1,11 @@
 import { FloorLayout, HiddenStairsType } from '../../../../shared/lib/floor-generator/enums';
 import type { FloorProperties } from '../../../../shared/lib/floor-generator/key_types';
+import type { FloorPropertiesOverride } from '../../../../shared/types/floor-properties-override';
 import {
     BALANCE,
     getFloorItemDensity,
+    getFloorTrapDensity,
+    getMonsterHouseChance,
     getSecondaryTerrainDensity,
     getSecondaryTerrainRiverAttempts,
 } from '../../../../shared/config/balance.config';
@@ -40,16 +43,25 @@ export function floorGenerationProps(
     const secondary_terrain_density = getSecondaryTerrainDensity(dl);
     const secondary_terrain_river_attempts = getSecondaryTerrainRiverAttempts(dl);
     const buried_item_density = buriedItemDensityFor(dungeon);
+    // Traps and Monster Houses start at none in the first dungeons and reach
+    // the old flat values by DL 15 (BALANCE.floorHazardsByDL).
+    const trap_density = getFloorTrapDensity(dl);
+    const monster_house_chance = getMonsterHouseChance(dl);
+    const byDl = {
+        item_density,
+        buried_item_density,
+        trap_density,
+        monster_house_chance,
+        secondary_terrain_density,
+        secondary_terrain_river_attempts,
+    };
     if (dl <= 5) {
         return {
             layout: FloorLayout.LAYOUT_SMALL,
             room_density: 4,
             floor_connectivity: 10,
             num_extra_hallways: 4,
-            item_density,
-            buried_item_density,
-            secondary_terrain_density,
-            secondary_terrain_river_attempts,
+            ...byDl,
         };
     }
     if (dl <= 14) {
@@ -57,24 +69,31 @@ export function floorGenerationProps(
             layout: FloorLayout.LAYOUT_MEDIUM,
             room_density: 5,
             num_extra_hallways: 6,
-            item_density,
-            buried_item_density,
-            secondary_terrain_density,
-            secondary_terrain_river_attempts,
+            ...byDl,
         };
     }
     // otherwise full-size LAYOUT_LARGE defaults
-    return {
-        item_density,
-        buried_item_density,
-        secondary_terrain_density,
-        secondary_terrain_river_attempts,
-    };
+    return byDl;
+}
+
+/**
+ * A dungeon's or mode's own settings (`BALANCE.floorPropertyOverrides`)
+ * laid over a profile: the row's fields win, `room_flags` flag by flag.
+ * No id, or an id with no row, leaves the profile as it is.
+ */
+function withOverride(floor: FloorProperties, profileId: string | undefined): FloorProperties {
+    const override: FloorPropertiesOverride | undefined =
+        profileId === undefined ? undefined : BALANCE.floorPropertyOverrides[profileId];
+    if (!override) return floor;
+    const { room_flags, ...fields } = override;
+    return { ...floor, ...fields, room_flags: { ...floor.room_flags, ...room_flags } };
 }
 
 /**
  * The settings every floor starts from: dungeon-mystery's Explorers of Sky
- * fields as this game sets them. A floor with no dungeon level (free roam,
+ * fields as this game sets them. Trap density and the Monster House chance
+ * here are the free-roam figures; a dungeon level replaces both
+ * (`BALANCE.floorHazardsByDL`). A floor with no dungeon level (free roam,
  * the dev generator) runs on exactly these.
  */
 function defaultFloorProperties(): FloorProperties {
@@ -124,6 +143,11 @@ export interface FloorGenerationProfile {
     /** The dungeon level it was built for; `undefined` is free roam. */
     readonly dl: number | undefined;
     /**
+     * The `BALANCE.floorPropertyOverrides` row it carries, by floor profile
+     * id (`DungeonRunService.floorProfileId`); `undefined` is the curve alone.
+     */
+    readonly profileId: string | undefined;
+    /**
      * Every field the generator reads, exactly as `generateDungeonSync`
      * hands it to dungeon-mystery for an ordinary floor (no hidden stairs)
      * before a caller's own overrides (the tutorial's).
@@ -138,27 +162,33 @@ export interface FloorGenerationProfile {
 }
 
 /**
- * The complete effective floor settings for a dungeon level: the defaults
- * with that level's own values laid over them. The generator runs on this
- * object (`DungeonGenerator.generateDungeonSync`, given `dungeonLevel`), and
- * the wiki prints it, so the two cannot disagree.
+ * The complete effective floor settings for a dungeon level: the defaults,
+ * that level's own values laid over them, and then the dungeon's or mode's
+ * own row of `BALANCE.floorPropertyOverrides` (`profileId`) over both. The
+ * generator runs on this object (`DungeonGenerator.generateDungeonSync`,
+ * given `dungeonLevel` and `floorProfileId`), and the wiki prints it, so the
+ * two cannot disagree.
  *
  * `dungeon` is read for one field, the buried-item density (the two Buried
- * Relics bury more); without it a level's profile buries the balance
- * default, which is what the wiki prints per band.
+ * Relics bury more), laid in with the level's values and so under the
+ * override row; without it a level's profile buries the balance default,
+ * which is what the wiki prints per band.
  *
  * A fresh object every call: the generator is handed it to keep.
  */
 export function floorGenerationProfile(
     dl?: number,
+    profileId?: string,
     dungeon?: FloorProfileDungeon | null,
 ): FloorGenerationProfile {
+    const base = {
+        ...defaultFloorProperties(),
+        ...(dl === undefined ? {} : floorGenerationProps(dl, dungeon)),
+    };
     return {
         dl,
-        floor: {
-            ...defaultFloorProperties(),
-            ...(dl === undefined ? {} : floorGenerationProps(dl, dungeon)),
-        },
+        profileId,
+        floor: withOverride(base, profileId),
         hiddenStairsChance: BALANCE.hiddenStairsChance,
     };
 }

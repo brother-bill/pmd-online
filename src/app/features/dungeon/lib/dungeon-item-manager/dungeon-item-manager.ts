@@ -8,6 +8,7 @@ import { addReadableWorldText } from '../../../../shared/lib/canvas-text/screen-
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { capQueuedFileTimeouts } from '../../../../core/boot/boot-file-retry';
 import { inject } from '@angular/core';
+import { type FloorItemArt, floorItemArt, ownArtImage } from './floor-item-art';
 
 export interface PlacedItem {
     sprite: Phaser.GameObjects.Sprite;
@@ -15,6 +16,11 @@ export interface PlacedItem {
     count: number;
     /** Stack-count label — owned by the item, destroyed with it. */
     countText?: Phaser.GameObjects.Text;
+    /**
+     * The piece's own art this item is waiting for, while it shows its
+     * `item/` stand-in (`floor-item-art.ts`). Cleared once it settles.
+     */
+    awaitingArt?: FloorItemArt;
 }
 
 export class DungeonItemManager {
@@ -22,6 +28,10 @@ export class DungeonItemManager {
 
     private assetService = inject(AssetService);
     private readonly logger = inject(LoggerService);
+    /** Own-art keys queued on the loader and not yet settled. */
+    private readonly pendingArt = new Set<string>();
+    /** Own-art keys that failed (a 404, a timeout): the stand-in stays, and is not asked again. */
+    private readonly failedArt = new Set<string>();
 
     constructor(private scene: Scene, private tileSize: number = DungeonConfig.TILE.TILE_SIZE) {}
 
@@ -37,24 +47,40 @@ export class DungeonItemManager {
         return this.assetService.getAssetUrl(`item/${config.texture}.png`);
     }
 
-    async ensureItemTexturesLoaded(): Promise<void> {
+    /**
+     * Load every item sprite, and the own art of each item in
+     * `floorItemKeys` (the floor about to be drawn), in one bounded pass.
+     * Own art is loaded only for what lies on a floor: there are ~250
+     * furniture rows, and a floor holds one or two of them at most.
+     */
+    async ensureItemTexturesLoaded(floorItemKeys: Iterable<string> = []): Promise<void> {
         // Find any item textures that aren't in the Texture Manager yet
         const missing = Object.values(ITEM_CONFIGS).filter(
             cfg => !this.scene.textures.exists(cfg.texture),
         );
+        const arts = new Map<string, FloorItemArt>();
+        for (const itemKey of floorItemKeys) {
+            const art = floorItemArt(itemKey);
+            if (art && this.wantsArt(art)) arts.set(art.key, art);
+        }
 
-        if (missing.length === 0) return;
+        if (missing.length === 0 && arts.size === 0) return;
 
-        // Debug: see which ones we were missing
-        console.warn(
-            '[Items] Missing textures at ensure time:',
-            missing.map(m => m.texture),
-        );
+        if (missing.length > 0) {
+            // Debug: see which ones we were missing
+            console.warn(
+                '[Items] Missing textures at ensure time:',
+                missing.map(m => m.texture),
+            );
+        }
 
         // Queue the missing files (idempotent)
         for (const cfg of missing) {
             this.scene.load.image(cfg.texture, this.getItemTexturePath(cfg));
         }
+        // Queued before the pass's own COMPLETE listener below, so each art
+        // has settled by the time this resolves and the floor is drawn.
+        for (const art of arts.values()) this.requestArt(art, false);
 
         // A mid-scene pass gets no request bound from Phaser (`timeout: 0`),
         // unlike the scene's preload (`BaseScene.preload`), so cap it here:
@@ -111,6 +137,18 @@ export class DungeonItemManager {
             count,
         };
 
+        // A furniture piece shows its own art, as the bag does. Not loaded
+        // yet (an item dropped mid-floor): the stand-in shows until it is.
+        const art = floorItemArt(itemKey);
+        if (art && !this.failedArt.has(art.key)) {
+            if (this.scene.textures.exists(art.key)) {
+                this.showArt(placedItem, art);
+            } else {
+                placedItem.awaitingArt = art;
+                this.requestArt(art, true);
+            }
+        }
+
         const key = `${x},${y}`;
         this.items.set(key, placedItem);
 
@@ -119,6 +157,53 @@ export class DungeonItemManager {
         }
 
         return placedItem;
+    }
+
+    private wantsArt(art: FloorItemArt): boolean {
+        return !this.scene.textures.exists(art.key) && !this.failedArt.has(art.key) && !this.pendingArt.has(art.key);
+    }
+
+    private showArt(item: PlacedItem, art: FloorItemArt): void {
+        const image = ownArtImage(this.scene, art);
+        item.sprite.setTexture(image.key, image.frame).setScale(image.scale);
+    }
+
+    /**
+     * Queue one piece's own art. `start` begins a pass when the loader is
+     * idle (a mid-floor drop); a floor build leaves that to its own pass.
+     * Whatever settles it (the file, its error, or the pass ending without
+     * either) settles it once, and every item waiting on it is redrawn.
+     */
+    private requestArt(art: FloorItemArt, start: boolean): void {
+        if (!this.wantsArt(art)) return;
+        const load = this.scene.load;
+        if (!load) return;
+        this.pendingArt.add(art.key);
+        const fileEvent = `filecomplete-image-${art.key}`;
+        const settle = (): void => {
+            if (!this.pendingArt.delete(art.key)) return;
+            load.off(fileEvent, settle);
+            load.off('loaderror', onError);
+            load.off('complete', settle);
+            const ok = this.scene.textures.exists(art.key);
+            if (!ok) this.failedArt.add(art.key);
+            for (const item of this.items.values()) {
+                if (item.awaitingArt?.key !== art.key) continue;
+                item.awaitingArt = undefined;
+                if (ok && item.sprite.active) this.showArt(item, art);
+            }
+        };
+        // `loaderror` is per loader, not per file: another file's 404 is not ours.
+        const onError = (file?: { key?: string }): void => {
+            if (file?.key === art.key) settle();
+        };
+        load.once(fileEvent, settle);
+        load.on('loaderror', onError);
+        load.once('complete', settle);
+        load.image(art.key, this.assetService.getAssetUrl(art.path));
+        if (!start) return;
+        capQueuedFileTimeouts(load.list, BALANCE.sceneLoading.fileTimeoutMs);
+        if (!load.isLoading()) load.start();
     }
 
     private updateStackDisplay(item: PlacedItem) {

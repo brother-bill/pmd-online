@@ -6,7 +6,7 @@ import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { AddMessage, LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
 import type { AppEvents, EventMap } from '../../../../shared/events/event-types';
-import type { CombatResult } from './combat-resolver';
+import type { CombatResult } from './combat-result';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
@@ -492,6 +492,13 @@ export interface TurnEngineContext {
     isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
     /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
     hasTrapAt?(pos: GridPosition): boolean;
+    /**
+     * A trap the team can SEE sits on this tile (its record is `revealed`).
+     * Partners route around these by default, Trap Avoider or not; a partner
+     * whose only way to the leader crosses one still takes it as a last
+     * resort (`EnemyAI.decide`). Hidden traps stay `hasTrapAt`'s alone.
+     */
+    hasRevealedTrapAt?(pos: GridPosition): boolean;
     /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */
     isLavaAt?(pos: GridPosition): boolean;
     /** MP: replicate an ITEM-inflicted enemy status (sleep seed, orbs) —

@@ -20,7 +20,9 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { PlotLoansService } from '../../../../home/services/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
-import { Subject, NEVER } from 'rxjs';
+import { Subject, NEVER, of } from 'rxjs';
+import { TownItemUseDialogComponent } from '../town-item-use-dialog/town-item-use-dialog.component';
+import { tmItemId } from '../../../../../shared/config/item-registry';
 import { logText } from '../../../../../../testing/log-text';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
@@ -427,6 +429,68 @@ describe('StorageDialogComponent', () => {
         await settle();
         expect(locked).toHaveBeenCalledWith('reviver-seed', 4);
         expect(regular).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * A Gummi or a TM is used on a Pokémon from either side (owner-approved
+     * request, 2026-12-04): one more button in the pane, after the moves, and
+     * only for those two. It takes the copy from the side it is on, the
+     * locked bin included, and the counter reads everything again after.
+     */
+    it('offers Use for a Gummi or a TM on either side, from that side', async () => {
+        const save = TestBed.inject(SaveService);
+        const TM = tmItemId('Energy Ball');
+        vi.spyOn(save, 'getBag').mockResolvedValue([
+            { itemId: 'oran-berry', qty: 2, stickyQty: 0 },
+            { itemId: 'grass_gummi', qty: 2, stickyQty: 0 },
+            { itemId: 'nectar', qty: 1, stickyQty: 1 },
+        ]);
+        vi.spyOn(save, 'getStorage').mockResolvedValue([
+            { itemId: TM, qty: 1, lockedQty: 0 },
+            { itemId: 'wonder_gummi', qty: 0, lockedQty: 2 },
+        ]);
+        const dialogs = TestBed.inject(DialogService);
+        const open = vi
+            .spyOn(dialogs, 'open')
+            .mockReturnValue({ closed: of(undefined) } as unknown as ReturnType<DialogService['open']>);
+        const useButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('.panel-actions button.action.use');
+        const el = await render();
+
+        // An Oran Berry is about a run: no Use.
+        await openCell(el, 0);
+        expect(useButton(el)).toBeNull();
+
+        await openCell(el, 1);
+        const gummi = useButton(el)!;
+        expect(gummi.textContent!.trim()).toBe('story.town_use.use');
+        expect(gummi.getAttribute('aria-label')).toBe('story.town_use.use-aria');
+        // After the moves: Deposit stays the pane's first button and F / Y.
+        expect(actions(el).indexOf(gummi)).toBe(actions(el).length - 1);
+        const reads = vi.mocked(save.getBag).mock.calls.length;
+        gummi.click();
+        await settle();
+        expect(open).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
+            data: { itemId: 'grass_gummi', source: 'bag' },
+        });
+        expect(vi.mocked(save.getBag).mock.calls.length).toBeGreaterThan(reads);
+
+        // All of it stuck: shown, and refused, as its Deposit is.
+        await openCell(el, 2);
+        expect(useButton(el)!.disabled).toBe(true);
+
+        await openSide(el, 'vault');
+        await openCell(el, 0);
+        useButton(el)!.click();
+        await settle();
+        expect(open).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
+            data: { itemId: TM, source: 'storage' },
+        });
+        await openCell(el, 1);
+        useButton(el)!.click();
+        await settle();
+        expect(open).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
+            data: { itemId: 'wonder_gummi', source: 'storageLocked' },
+        });
     });
 
     /** The picker's number, and a key pressed on whatever holds it. */

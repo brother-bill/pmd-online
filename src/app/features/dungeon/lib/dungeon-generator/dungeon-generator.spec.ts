@@ -58,7 +58,7 @@ describe('floorGenerationProps', () => {
         }
         // The profile the generator runs on carries it, and free roam buries
         // the default.
-        expect(floorGenerationProfile(10, relic).floor.buried_item_density).toBe(
+        expect(floorGenerationProfile(10, undefined, relic).floor.buried_item_density).toBe(
             relic.buriedItemDensity,
         );
         expect(floorGenerationProfile(10).floor.buried_item_density).toBe(BALANCE.buriedItemDensity);

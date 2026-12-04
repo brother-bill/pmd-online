@@ -1,14 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import type { Provider } from '@angular/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe } from '@ngx-translate/core';
+import { MOVE_REPLACE_DIALOG } from '../../../../../core/dialogs/move-replace.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 
-export interface MoveReplaceData {
-    speciesName: string;
-    newMove: string;
-    currentMoves: string[];
-}
+export type { MoveReplaceData } from '../../../../../core/dialogs/move-replace.dialog';
 
 /**
  * Keep-4 move learning prompt (doc 03 §5): pick a move to forget for the
@@ -84,6 +82,16 @@ export interface MoveReplaceData {
     ],
 })
 export class MoveReplaceDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<string | null>>(DialogRef);
-    protected readonly data = inject<MoveReplaceData>(DIALOG_DATA);
+    static readonly dialogKey = MOVE_REPLACE_DIALOG;
+
+    protected readonly dialogRef = injectDialogRef(MOVE_REPLACE_DIALOG);
+    protected readonly data = injectDialogData(MOVE_REPLACE_DIALOG);
+}
+
+/**
+ * `MOVE_REPLACE_DIALOG` is this component (the town's item use opens it by
+ * key). Provided once, in `app.config.ts`.
+ */
+export function provideMoveReplaceDialog(): Provider {
+    return provideDialog(MoveReplaceDialogComponent, { role: 'alertdialog', disableClose: true });
 }

@@ -141,6 +141,54 @@ export async function canLearnMove(
     }
 }
 
+/** Who a TM is taught to: the species the learnset is read by, and its moves. */
+export interface TmLearner {
+    speciesName: string;
+    moves: readonly string[];
+}
+
+/**
+ * What a TM did, or why it did nothing. `learned` carries the moveset
+ * after it (the forgotten move's slot replaced IN PLACE, which keeps move
+ * links pointing at the gaps the player arranged; an append otherwise).
+ * Every other outcome leaves the disc unspent.
+ */
+export type TmTeachOutcome =
+    | { kind: 'knows' }
+    | { kind: 'cannot' }
+    | { kind: 'kept' }
+    | { kind: 'learned'; moves: string[]; forgot: string | null };
+
+/**
+ * The TM rule (doc 03 §5), asked once for both places a TM is used: the
+ * dungeon's `ItemUseHandler.teachMove` and the town's item use. A move
+ * already known is refused, then the learnset (`canLearnMove`, the same
+ * predicate the bag's picker greys a row with), then a full moveset asks
+ * `chooseForget` which move to give up. A null, an unknown move or a move
+ * the learner no longer has is "kept": nothing learned, nothing spent.
+ *
+ * Pure: it writes nothing. Each caller applies `learned` to what it owns
+ * (the live entity and its PP tracker, or the roster entry).
+ */
+export async function teachMoveFromTm(
+    learner: TmLearner,
+    move: string,
+    chooseForget: () => Promise<string | null | undefined>,
+): Promise<TmTeachOutcome> {
+    if (learner.moves.includes(move)) return { kind: 'knows' };
+    if (!(await canLearnMove(learner.speciesName, move))) return { kind: 'cannot' };
+    const moves = [...learner.moves];
+    if (moves.length < 4) {
+        moves.push(move);
+        return { kind: 'learned', moves, forgot: null };
+    }
+    const forget = (await chooseForget()) ?? null;
+    const index = forget ? moves.indexOf(forget) : -1;
+    if (!forget || index === -1) return { kind: 'kept' };
+    moves[index] = move;
+    return { kind: 'learned', moves, forgot: forget };
+}
+
 /**
  * The egg moves this Pokémon can be taught (doc 30 §1.5).
  *

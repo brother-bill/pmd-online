@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 8;
+const PINNED_GENERATOR_VERSION = 9;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -64,13 +64,16 @@ const PINNED: Record<string, number> = {
     // v7 (player report 2026-12-03): a Warp, Gust or Random Trap on the only
     // way to the stairs is moved off it. None of the three pinned floors has
     // one, so no hash moved; the version did, for the floors that do.
-    // v8: buried items exist (`buryItems`, rolled from BURIED_LOOT_TABLE on
+    // v8 (owner 2026-12-04): traps and Monster Houses scale with dungeon
+    // level (BALANCE.floorHazardsByDL). Tiny Woods (DL 3, no traps, no
+    // houses) and Surrounded Sea (DL 12, trap density 3, 15% houses) moved;
+    // Sky Tower (DL 21) keeps the old 5 and 20, and its hash did not.
+    // v9: buried items exist (`buryItems`, rolled from BURIED_LOOT_TABLE on
     // their own stream) and the fingerprint carries them; the density went
     // 10 → `BALANCE.buriedItemDensity` (3). All three moved, and only in the
-    // new `buried` field: terrain, stairs, spawns, floor items, traps and
-    // the rng stream are identical to v7's, field by field.
-    'tiny-woods@3#123456789': 3054361177,
-    'surrounded-sea@1#-42': 1828923510,
+    // new `buried` field: each hash with that field left out is v8's.
+    'tiny-woods@3#123456789': 2320356589,
+    'surrounded-sea@1#-42': 4143367762,
     'sky-tower@5#1592594996': 932359377,
 };
 

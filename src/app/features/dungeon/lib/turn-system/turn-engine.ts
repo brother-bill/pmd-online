@@ -95,6 +95,7 @@ import {
     linkBoxRequiredAt,
     linksAfterAppend,
     movesLearnedAtLevel,
+    moveSlot,
     normalizeMoveLinks,
     shareXp,
     toggleMoveLink,
@@ -1325,16 +1326,22 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.pendingPpRestore.clear();
 
-        // Deep Breather IQ (doc 16): +1 PP to a random not-full move on
-        // floor entry — after the snapshots, so it tops up carried PP
-        for (const msg of applyDeepBreatherOnEntry(this.ppTracker, [
-            this.playerAdapter,
-            ...this.entityGrid.getAllAllies(),
-        ])) {
-            this.addMessage(msg);
-        }
+        // What a floor does once, as the party walks in, waits for a real
+        // arrival: a leader switch (`continueFloor`) is the same floor, and
+        // each of these ran again on every one (a free PP, a free find, the
+        // IQ lines; 2026-12-04 audit).
+        if (!this.continuesFloor) {
+            // Deep Breather IQ (doc 16): +1 PP to a random not-full move on
+            // floor entry — after the snapshots, so it tops up carried PP
+            for (const msg of applyDeepBreatherOnEntry(this.ppTracker, [
+                this.playerAdapter,
+                ...this.entityGrid.getAllAllies(),
+            ])) {
+                this.addMessage(msg);
+            }
 
-        this.applyFloorEntryPickup();
+            this.applyFloorEntryPickup();
+        }
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
         // never feeds the belly; runs AFTER a resume so saved belly survives.
@@ -1356,7 +1363,14 @@ export class TurnEngine implements TurnEngineContext {
         this.markTilesAroundPlayer();
 
         // Floor-entry IQ skills (Map Surveyor / Stair Sensor / Acute Sniffer).
-        this.applyFloorEntryIqSkills();
+        if (this.continuesFloor) this.syncMinimapPois();
+        else this.applyFloorEntryIqSkills();
+
+        // The ground menu's Sell entry follows the tile the leader is on, and
+        // a switch puts the input on another tile without a step: it kept
+        // the OLD leader's answer until the new one moved.
+        const at = this.playerAdapter.position;
+        this.store.setOnShopCarpet?.(this.dungeonState.isShopTileAt?.(at.x, at.y) === true);
 
         this.store.syncEntities(this.snapshotEntities());
 
@@ -2981,6 +2995,34 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Step the leader's move in slot `index` one place up (-1) or down (+1)
+     * (owner, 2026-12-04: links only join neighboring moves, so a player who
+     * wants slots 1 and 4 linked has to bring them together first).
+     *
+     * `moveSlot` decides the new order: the slot's whole linked chain moves
+     * as one block, and a move stepping past a chain jumps all of it, so a
+     * link the player paid a Link Box for is never broken. The moveset, its
+     * PP (`PPTracker.reorder`) and its links change together, then the HUD
+     * hears it in the same sync, so the move cards and their 1-4 keys follow
+     * at once. Free, and no turn: like arranging links, it is menu work.
+     *
+     * The switched-off ally moves need nothing: they are kept by move NAME
+     * (`ally-move-switch.ts`) and belong to partners, never the leader.
+     * Returns where the moved slot landed, or null for a refused step (the
+     * end of the list), which changes nothing.
+     */
+    moveMoveSlot(index: number, step: -1 | 1): number | null {
+        const adapter = this.playerAdapter;
+        const moved = moveSlot(adapter.moves, this.playerMoveLinks, undefined, index, step);
+        if (!moved) return null;
+        adapter.moves = moved.moves;
+        this.ppTracker.reorder(adapter.id, moved.order);
+        this.playerMoveLinks = moved.links;
+        this.store.syncEntities(this.snapshotEntities());
+        return moved.to;
+    }
+
+    /**
      * The chain a player cast fires, as move names — the picked move alone
      * unless linking is on AND the slot it came from chains forward.
      *
@@ -4172,6 +4214,11 @@ export class TurnEngine implements TurnEngineContext {
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+    }
+
+    /** A revealed trap occupies this tile — partners route around it by default. */
+    hasRevealedTrapAt(pos: GridPosition): boolean {
+        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap?.revealed;
     }
 
     /** Unsprung Monster House tile — drives the House Avoider IQ ally-pathing skill. */
@@ -6069,7 +6116,9 @@ export class TurnEngine implements TurnEngineContext {
                 this.playerAdapter.position,
                 this.playerAdapter.direction,
                 move.range,
-                pos => this.isWalkable(pos),
+                // The resolver's reach, so a leader inside a wall counts the
+                // teammate beside it in the rock.
+                pos => this.isWalkable(pos) || this.isWalkableFor(this.playerAdapter, pos),
                 move.cutsCorners ?? false,
                 pos => this.getRoomIndex(pos),
             );
@@ -7361,6 +7410,7 @@ export class TurnEngine implements TurnEngineContext {
             isWalkable: pos => this.isWalkable(pos),
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
+            hasRevealedTrapAt: pos => this.hasRevealedTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
             isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),
             reportEnemyItemEffect: (enemyId, statuses) =>

@@ -1,4 +1,4 @@
-import { movementCornersClear, movementWallBlocker } from './movement-corners';
+import { movementCornersClear, movementWallBlocker, reachFor } from './movement-corners';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
@@ -574,13 +574,20 @@ export class EnemyAI {
         // a Magikarp paths through pools, a Geodude paths around them.
         const isWalkable = (pos: GridPosition) =>
             context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
-        // Movement-only overlay: the Trap Avoider / Lava Evader IQ skills steer
-        // an ally's PATHING around hazards without blinding its sight/room
-        // checks (those keep the plain isWalkable, so it still sees past a trap).
-        const avoid = this.buildHazardAvoider(entity, context);
-        const moveWalkable = avoid
-            ? (pos: GridPosition) => isWalkable(pos) && !avoid(pos)
+        // Movement-only overlay: the Trap Avoider / Lava Evader IQ skills, and
+        // a partner's own care around a trap it can see, steer an ally's
+        // PATHING around hazards without blinding its sight/room checks (those
+        // keep the plain isWalkable, so it still sees past a trap).
+        const hazards = this.buildHazardAvoider(entity, context);
+        const moveWalkable = hazards
+            ? (pos: GridPosition) => isWalkable(pos) && !hazards.avoid(pos)
             : isWalkable;
+        // What a walk back to the leader may still use when the overlay leaves
+        // it no route at all: the seen trap, never an IQ skill's hazard.
+        const lastResortAvoid = hazards?.lastResortAvoid;
+        const lastResortWalkable = lastResortAvoid
+            ? (pos: GridPosition) => isWalkable(pos) && !lastResortAvoid(pos)
+            : null;
         const inRoom = this.isInRoom(entity.position, isWalkable);
         // Fog halves what the MOBS can see (doc 17) — an ally keeps its full
         // range, so a foggy floor is one the player can sneak through rather
@@ -615,7 +622,7 @@ export class EnemyAI {
             leader &&
             !this.isEffectivelyAdjacent(entity.position, leader.position, movementWallBlocker(entity, context))
         ) {
-            return this.pursueTarget(entity, leader.position, context, moveWalkable);
+            return this.pursueTarget(entity, leader.position, context, moveWalkable, lastResortWalkable);
         }
 
         // Try to detect the nearest hostile target
@@ -654,7 +661,7 @@ export class EnemyAI {
         // a turn with it.
         if (player && orders && !orders.engage) {
             this.updateMemory(entity, player.position, true);
-            return this.holdStation(entity, context, moveWalkable, orders, leader);
+            return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
         }
 
         if (player) {
@@ -763,6 +770,7 @@ export class EnemyAI {
                                         moveWalkable,
                                         orders,
                                         leader,
+                                        lastResortWalkable,
                                     );
                                 }
                                 return this.pursueTarget(
@@ -793,6 +801,7 @@ export class EnemyAI {
                     moveWalkable,
                     orders,
                     leader,
+                    lastResortWalkable,
                 );
             }
             return this.pursueTarget(entity, player.position, context, moveWalkable);
@@ -823,6 +832,7 @@ export class EnemyAI {
                 moveWalkable,
                 orders ?? allyTacticRules(undefined),
                 leader,
+                lastResortWalkable,
             );
         }
 
@@ -876,7 +886,8 @@ export class EnemyAI {
      * What an ally does with a turn it refuses to spend fighting: close on
      * the leader if it has drifted, otherwise stand. "Wait there" does not
      * even do that — it holds the tile it was left on, which is the whole
-     * point of the order.
+     * point of the order. `lastResortWalkable` is the overlay the walk back
+     * may fall back on when `moveWalkable` leaves no route (see `pursueTarget`).
      */
     private static holdStation(
         entity: DungeonEntity,
@@ -884,13 +895,14 @@ export class EnemyAI {
         moveWalkable: (pos: GridPosition) => boolean,
         orders: AllyTacticRules,
         leader: DungeonEntity | undefined,
+        lastResortWalkable: ((pos: GridPosition) => boolean) | null = null,
     ): EntityAction {
         if (!orders.roam) return { type: 'wait' };
         if (
             leader &&
             !this.isEffectivelyAdjacent(entity.position, leader.position, movementWallBlocker(entity, context))
         ) {
-            return this.pursueTarget(entity, leader.position, context, moveWalkable);
+            return this.pursueTarget(entity, leader.position, context, moveWalkable, lastResortWalkable);
         }
         return { type: 'wait' };
     }
@@ -1001,24 +1013,45 @@ export class EnemyAI {
     }
 
     /**
-     * Build a hazard-avoidance predicate for the ally-pathing IQ skills, or null
-     * when the entity has none (enemies always → null, so their pathing and the
-     * combat goldens are untouched). Returns true for tiles the ally should route
-     * around. Only overlays MOVEMENT — sight/room checks keep the plain walkable
-     * so the ally still perceives the floor past a hazard.
+     * Build the hazard overlay for an ally's pathing, or null when it has
+     * nothing to avoid (enemies always → null, so their pathing and the combat
+     * goldens are untouched). `avoid` is true for tiles the ally should route
+     * around. Only overlays MOVEMENT — sight/room checks keep the plain
+     * walkable so the ally still perceives the floor past a hazard.
+     *
+     * Two layers. The IQ skills (Trap Avoider: every trap, hidden ones too;
+     * Lava Evader; House Avoider) are firm. Under them, a partner keeps off a
+     * trap the team can SEE with no skill at all (#5608): before, it walked
+     * onto an armed, revealed trap exactly as the leader would. That layer is
+     * soft: `lastResortAvoid` is the overlay without it, which a walk back to
+     * the leader falls back on when every route crosses a seen trap (a
+     * one-tile corridor), so the partner follows over it rather than stand
+     * stuck. Null `lastResortAvoid` means there is no soft layer to drop:
+     * Trap Avoider already covers every trap, and a Colosseum fighter
+     * (`neutralSides`) has no leader and no partner rules.
      */
     private static buildHazardAvoider(
         entity: DungeonEntity,
         context: TurnEngineContext,
-    ): ((pos: GridPosition) => boolean) | null {
+    ): { avoid: (pos: GridPosition) => boolean; lastResortAvoid: ((pos: GridPosition) => boolean) | null } | null {
         const avoidTraps = iqTrapAvoider(entity) && !!context.hasTrapAt;
         const avoidLava = iqLavaEvader(entity) && !!context.isLavaAt;
         const avoidHouse = iqHouseAvoider(entity) && !!context.isArmedMonsterHouseAt;
-        if (!avoidTraps && !avoidLava && !avoidHouse) return null;
-        return (pos: GridPosition) =>
-            (avoidTraps && context.hasTrapAt!(pos)) ||
-            (avoidLava && context.isLavaAt!(pos)) ||
-            (avoidHouse && context.isArmedMonsterHouseAt!(pos));
+        const avoidSeenTraps =
+            entity.isAlly && !context.neutralSides && !avoidTraps && !!context.hasRevealedTrapAt;
+        const firm =
+            avoidTraps || avoidLava || avoidHouse
+                ? (pos: GridPosition) =>
+                      (avoidTraps && context.hasTrapAt!(pos)) ||
+                      (avoidLava && context.isLavaAt!(pos)) ||
+                      (avoidHouse && context.isArmedMonsterHouseAt!(pos))
+                : null;
+        if (!avoidSeenTraps) return firm && { avoid: firm, lastResortAvoid: null };
+        const seen = (pos: GridPosition) => context.hasRevealedTrapAt!(pos);
+        return {
+            avoid: firm ? (pos: GridPosition) => firm(pos) || seen(pos) : seen,
+            lastResortAvoid: firm ?? (() => false),
+        };
     }
 
     // ─── Detection ───
@@ -1075,6 +1108,7 @@ export class EnemyAI {
          * either gate. A remaining tie keeps the scan's first.
          */
         const symmetricTies = context.neutralSides === true && !priority;
+        const reach = reachFor(entity, context);
         const facingX = DIRECTION_OFFSETS[entity.direction]?.x ?? 0;
         let bestDx = 0;
         let bestDy = 0;
@@ -1099,10 +1133,12 @@ export class EnemyAI {
                 !target ||
                 target.stats.hp <= 0 ||
                 !areHostile(entity, target) ||
-                // A target phased INTO a wall is unattackable (EoS:
-                // nothing hits into walls). Reject it here, rather than
-                // after selection, so another valid body can be chosen.
-                !context.isWalkable(target.position) ||
+                // A target phased INTO a wall is out of reach unless this
+                // hunter could stand in that wall too (`reachFor`, the
+                // resolver's own rule): a Ghost in the rock hunts the Ghost
+                // beside it, a grounded foe does not. Rejected here, rather
+                // than after selection, so another valid body can be chosen.
+                !reach(target.position) ||
                 // Invisible (doc 30 §1.1, G4d): the search walks past it.
                 // Here and nowhere else — a move that already covers the
                 // tile it is standing on still hits it, because being
@@ -1727,11 +1763,20 @@ export class EnemyAI {
         return null;
     }
 
+    /**
+     * Close on `target` under the `isWalkable` overlay. `lastResortWalkable`
+     * is a looser overlay (a partner's walk back to the leader, which drops
+     * the seen-trap layer): it is tried only when the first overlay finds no
+     * step at all, neither direct nor by A*. A step that exists but is taken
+     * this turn still waits, so a detour another partner holds never turns
+     * into a walk onto the trap.
+     */
     private static pursueTarget(
         entity: DungeonEntity,
         target: GridPosition,
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
+        lastResortWalkable: ((pos: GridPosition) => boolean) | null = null,
     ): EntityAction {
         // First try direct diagonal-first approach (PMD preference)
         const directStep = this.diagonalFirstStep(entity, target, context, isWalkable);
@@ -1763,6 +1808,9 @@ export class EnemyAI {
             pathWalkable,
             movementWallBlocker(entity, context),
         );
+        if (!nextStep && lastResortWalkable) {
+            return this.pursueTarget(entity, target, context, lastResortWalkable);
+        }
         // In the Colosseum the only obstacles are bodies, and A*'s way round
         // a wall of them can lead AWAY from the foe: from the stands that
         // reads as running off (owner, 2026-10-26). A step that keeps the

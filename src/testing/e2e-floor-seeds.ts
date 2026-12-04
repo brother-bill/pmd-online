@@ -46,7 +46,7 @@ export const SECONDARY_TERRAIN_RUN_SEED = 20260905;
 
 /**
  * `e2e/tests/turn-pacing-probe.spec.ts` — a floor with somewhere to pace.
- * Floor 1: six clear ground tiles east AND west of the spawn, stairs 13 tiles
+ * Floor 1: five clear ground tiles east AND west of the spawn, stairs 16 tiles
  * away.
  *
  * That probe walks the leader right-right-right-right, left-left-left-left and
@@ -58,9 +58,15 @@ export const SECONDARY_TERRAIN_RUN_SEED = 20260905;
  * works needs a floor worth pinning.
  *
  * `e2e/tests/dungeon-run.spec.ts` pins it too: its three-turn smoke needs an
- * open tile beside the spawn, which the six clear tiles each way guarantee.
+ * open tile beside the spawn, which the clear tiles each way guarantee.
+ *
+ * Re-picked 2026-12-04 (was 20260987) when the first dungeons stopped laying
+ * traps and Monster Houses (`BALANCE.floorHazardsByDL`): the generator draws
+ * fewer numbers there, so every DL-3 floor moved. The first run seed from the
+ * old one whose floor 1 has four or more clear tiles each way and the stairs
+ * more than eight away.
  */
-export const TURN_PACING_RUN_SEED = 20260987;
+export const TURN_PACING_RUN_SEED = 20261057;
 
 /** Presses the pacing probe spends walking one way before turning back. */
 export const TURN_PACING_LEG = 4;

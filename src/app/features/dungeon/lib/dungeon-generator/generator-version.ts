@@ -119,16 +119,28 @@
  *     carry the same trap on a different square, which is still a
  *     different floor from the one a v6 code promised.
  *
- * 8 — buried items exist (2026-12-04). Until now the generator flagged 8-12
- *     wall tiles with `f_item` on every floor and the state pass skipped
- *     walls, so nothing was ever buried. Now `buryItems` rolls each flagged
- *     wall from `BURIED_LOOT_TABLE` on its own stream
+ * 8 — traps and Monster Houses scale with dungeon level (owner,
+ *     2026-12-04, after player feedback that the first dungeons should lay
+ *     no traps). `floorGenerationProps` now carries `trap_density` and
+ *     `monster_house_chance` from `BALANCE.floorHazardsByDL`: none of
+ *     either through DL 5, then 0/5%, 1/10%, 3/15%, and from DL 15 the old
+ *     flat 5 and 20%. Fewer traps lays fewer trap tiles, and a chance of 0
+ *     skips the Monster House roll's draw, so every floor below DL 15
+ *     moved (Tiny Woods and Surrounded Sea of the pinned three). Sky Tower
+ *     (DL 21) is unchanged. The profile also gained the per-dungeon
+ *     override layer (`BALANCE.floorPropertyOverrides`), whose one row (the
+ *     Pit's) is empty, so it moved nothing.
+ *
+ * 9 — buried items exist (2026-12-04), on top of v8. Until now the
+ *     generator flagged 8-12 wall tiles with `f_item` on every floor and the
+ *     state pass skipped walls, so nothing was ever buried. Now `buryItems`
+ *     rolls each flagged wall from `BURIED_LOOT_TABLE` on its own stream
  *     (`mulberry32(mixSeed(floorSeed, BURIED_ITEM_STREAM_SALT))`), and the
- *     density is `BALANCE.buriedItemDensity` (3, so one to five), or a
+ *     density is `BALANCE.buriedItemDensity` (3, so one to four), or a
  *     dungeon's own (the two Buried Relics). PIGO spends the same draws
  *     whatever the density, so comparing the three pinned floors field by
- *     field, only the new `buried` field moved: terrain, stairs, spawn
- *     tiles, floor items, traps and the gameplay stream are identical to
- *     v7's. A rescue code promises the floor's loot, buried loot included.
+ *     field against v8, only the new `buried` field moved: terrain, stairs,
+ *     spawn tiles, floor items, traps and the gameplay stream are identical.
+ *     A rescue code promises the floor's loot, buried loot included.
  */
-export const GENERATOR_VERSION = 8;
+export const GENERATOR_VERSION = 9;

@@ -89,6 +89,8 @@ import { PmdCursorListDirective } from '../../../../shared/components/cursor-lis
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
+import { MoveReorderListComponent } from '../move-reorder/move-reorder-list.component';
+import type { MoveReorderRow, MoveReorderStep } from '../move-reorder/move-reorder-list.component';
 
 type MenuState =
     | 'closed'
@@ -134,7 +136,13 @@ type MenuState =
      */
     | 'ally-moves'
     /** One row per GAP between move slots: chain it, or break it (doc 30 §1.6). */
-    | 'link-moves';
+    | 'link-moves'
+    /**
+     * The leader's moves with up / down controls (owner, 2026-12-04): pick a
+     * move up, move it, put it down (`MoveReorderListComponent`). A chain
+     * moves as one block, and it is free: no turn, no item.
+     */
+    | 'reorder-moves';
 
 /**
  * Gamepad actions for the ground menu, registered on LibGamepadService.
@@ -222,6 +230,7 @@ function groundRow(
         PmdCursorListDirective,
         PmdCursorRailComponent,
         PmdCursorRowDirective,
+        MoveReorderListComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -279,6 +288,21 @@ function groundRow(
                 </ul>
                 <app-pmd-cursor-rail [list]="itemList" />
             </div>
+            } @else if (menuState() === 'reorder-moves') {
+            <div class="menu-title">{{ listTitle() }}</div>
+            <!-- Reorder (owner 2026-12-04): its own list, not the listbox,
+                 because each row carries up / down arrow buttons a listbox
+                 option may not hold. The pad reaches it through padStep /
+                 confirmSelection / goBack; keys pressed inside it are its own. -->
+            <app-move-reorder-list
+                #reorderList
+                class="reorder-rows"
+                [rows]="reorderRows()"
+                [links]="reorderLinks()"
+                [label]="listTitle()"
+                [autoFocus]="ownsInput()"
+                (moved)="onReorderStep($event)"
+                (done)="goBack()" />
             } @else {
             <div class="menu-title">{{ listTitle() }}</div>
             <!-- Every other page is ONE lib-game-menu (@angular/aria Listbox):
@@ -383,6 +407,15 @@ function groundRow(
 
             .ground-rows {
                 display: block;
+            }
+
+            /* The reorder list in design space: the rows' type size, and its
+               arrows' 24 and 44 CSS px floors said over the scale. */
+            .reorder-rows {
+                --move-reorder-font-size: calc(14px * var(--ui-font-scale, 1));
+                --move-reorder-target: var(--pmd-ground-row-h);
+                --move-reorder-touch-target: calc(44px / var(--ui-scale, 1));
+                padding: 0 8px;
             }
             /* The bag window owns a definite design-space box so its
                pageSize="auto" list can measure available rows rather than
@@ -577,6 +610,9 @@ export class DungeonGroundMenuComponent {
         }
         if (state === 'link-moves') {
             return this.linkHint();
+        }
+        if (state === 'reorder-moves') {
+            return this.t('story.moves.reorder.hint');
         }
         if (state === 'restore-move') {
             // What the move DOES, exactly as the Moves page describes it —
@@ -955,6 +991,9 @@ export class DungeonGroundMenuComponent {
         if (this.canArrangeLinks()) {
             rows.push(groundRow(this.t('story.moves.link.open'), () => this.openLinkMoves()));
         }
+        if (this.canReorder()) {
+            rows.push(groundRow(this.t('story.moves.reorder.open'), () => this.openReorderMoves()));
+        }
         return rows;
     });
 
@@ -968,6 +1007,7 @@ export class DungeonGroundMenuComponent {
             case 'ally-moves': return this.t('story.party.moves.title');
             case 'moves': return this.t('dungeon.hud.menu.moves');
             case 'link-moves': return this.t('story.moves.link.title');
+            case 'reorder-moves': return this.t('story.moves.reorder.title');
             case 'item-action': return this.getItemName(this.pendingItemKey());
             case 'use-target': return this.useTargetTitle();
             case 'restore-move': return this.t('story.bag.restore.title');
@@ -1020,6 +1060,8 @@ export class DungeonGroundMenuComponent {
     }
 
     private readonly rowList = viewChild('rowList', { read: ElementRef });
+    private readonly reorderList = viewChild(MoveReorderListComponent);
+    private readonly reorderHost = viewChild(MoveReorderListComponent, { read: ElementRef });
     private readonly itemList = viewChild<PmdCursorListDirective<InventoryItem>>('itemList');
     private readonly browseRestore = signal<number | null>(null);
 
@@ -1327,6 +1369,7 @@ export class DungeonGroundMenuComponent {
         // (no 2.1.1 keyboard trap); Left/Right too, which the list leaves
         // alone (crossAxisNav off).
         if (this.rowListOwns(event)) return;
+        if (this.menuState() === 'reorder-moves' && this.reorderListOwns(event)) return;
 
         // The page keys come from the binding the bag's page cue is labelled
         // from (DIALOG_PAGE_*), so a remap cannot make the cue lie. Left
@@ -1588,6 +1631,46 @@ export class DungeonGroundMenuComponent {
         }
         EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index: gap.index });
         this.playSound('menuConfirm');
+    }
+
+    // ─── Reordering moves (owner, 2026-12-04) ───
+
+    /** Two moves at least: one move has no order to change. */
+    protected readonly canReorder = computed(() => this.moveSlots().length > 1);
+
+    /** The reorder page's rows: the Moves page's name, PP and bracket. */
+    protected readonly reorderRows = computed((): MoveReorderRow[] =>
+        this.moveSlots().map((slot, i) => ({
+            name: slot.name,
+            fact: `${slot.currentPp}/${slot.maxPp}`,
+            glyph: this.linkGlyph(i) || undefined,
+        })),
+    );
+
+    /** The leader's link flags, off the same snapshot (one per gap). */
+    protected readonly reorderLinks = computed(() =>
+        this.moveSlots().slice(0, -1).map(slot => slot.linkedToNext === true),
+    );
+
+    protected openReorderMoves(): void {
+        if (!this.canReorder()) return;
+        this.pushMenu('reorder-moves');
+    }
+
+    /**
+     * The list asked for a step. The engine owns the moveset, its PP and its
+     * links, and re-validates the step (`TurnEngine.moveMoveSlot`); the page
+     * re-renders off the entity sync that follows, which also moves the
+     * bottom HUD's cards and their 1-4 keys. Free and no turn, like links.
+     */
+    protected onReorderStep(step: MoveReorderStep): void {
+        EventBus.emit(AppEvents.MOVE_MOVE_SLOT, { index: step.index, step: step.step });
+    }
+
+    /** A key pressed inside the reorder list is the list's (see onGlobalKeydown). */
+    private reorderListOwns(event: KeyboardEvent): boolean {
+        const host = this.reorderHost()?.nativeElement as HTMLElement | undefined;
+        return !!host && event.target instanceof Node && host.contains(event.target);
     }
 
     protected openItems(): void {
@@ -2264,6 +2347,10 @@ export class DungeonGroundMenuComponent {
     }
 
     private navigateUp(): void {
+        if (this.menuState() === 'reorder-moves') {
+            this.reorderList()?.press('up');
+            return;
+        }
         if (this.menuState() === 'items' || this.menuState() === 'throw') {
             const list = this.itemList();
             if (list) {
@@ -2282,6 +2369,10 @@ export class DungeonGroundMenuComponent {
     }
 
     private navigateDown(): void {
+        if (this.menuState() === 'reorder-moves') {
+            this.reorderList()?.press('down');
+            return;
+        }
         if (this.menuState() === 'items' || this.menuState() === 'throw') {
             const list = this.itemList();
             if (list) {
@@ -2321,6 +2412,10 @@ export class DungeonGroundMenuComponent {
             case 'throw':
                 this.throwSlot(idx);
                 break;
+            case 'reorder-moves':
+                // Pick the cursor's move up, or put it down.
+                this.reorderList()?.confirm();
+                break;
             default: {
                 // The row's own action, the one its click runs. A disabled
                 // row (an empty bag's Items, a move out of PP) does nothing;
@@ -2331,7 +2426,7 @@ export class DungeonGroundMenuComponent {
         }
     }
 
-    private goBack(): void {
+    protected goBack(): void {
         const previous = this.returnStack.pop();
         if (!previous || this.menuState() === 'main') {
             this.closeMenu();

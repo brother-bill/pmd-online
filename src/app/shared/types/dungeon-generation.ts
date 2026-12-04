@@ -19,6 +19,13 @@ export interface DungeonGenerationConfig {
      */
     dungeonLevel?: number;
     /**
+     * Which row of `BALANCE.floorPropertyOverrides` is laid over that
+     * profile (`DungeonRunService.floorProfileId`: the Pit's and a raid's
+     * mode id, otherwise the dungeon's id). Absent, or with no row: the
+     * dungeon level's profile alone.
+     */
+    floorProfileId?: string;
+    /**
      * The dungeon the floor belongs to, read with `dungeonLevel` for its
      * buried-item density (`floorGenerationProfile`). Absent: the balance
      * default. Ignored without a dungeon level.

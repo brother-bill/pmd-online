@@ -53,6 +53,13 @@ export interface BoardCarry {
     direction: Direction8;
     /** Sleep, poison, confusion… with their turn counters and data. */
     statuses: EntityStatus[];
+    /**
+     * The held slot as it was on the board. The roster entry the rebuild
+     * reads can lag it: an ally's Pickup find is never written there, and an
+     * equip is written without being awaited. The carried stats already
+     * hold this item's bonus, so the rebuilt body must hold this item.
+     */
+    held?: { item: string | null; sticky: boolean };
 }
 
 /** What a switch captures a member from: the live entity on the board. */
@@ -60,6 +67,8 @@ export interface BoardMember {
     position: GridPosition;
     direction: Direction8;
     statuses?: EntityStatus[];
+    heldItem?: string | null;
+    heldItemSticky?: boolean;
 }
 
 /** Snapshot a member's place and statuses (deep copies: the body is destroyed). */
@@ -68,6 +77,7 @@ export function captureBoard(member: BoardMember): BoardCarry {
         position: { x: member.position.x, y: member.position.y },
         direction: member.direction,
         statuses: structuredClone(member.statuses ?? []),
+        held: { item: member.heldItem ?? null, sticky: member.heldItemSticky === true },
     };
 }
 
