@@ -61,7 +61,7 @@ import {
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
-    gummiIqGain,
+    iqGainFor,
     clampIq,
     rollGender,
     speciesGenders,
@@ -1706,14 +1706,12 @@ export class SaveService {
     }
 
     /** Type-derived (or flat) IQ a Gummi grants this member; 0 if invalid. */
-    private gummiGainFor(member: PmdRosterEntry, itemId: string): number {
+    gummiGainFor(member: PmdRosterEntry, itemId: string): number {
         const def = getItemDef(itemId);
         if (def?.effect.kind !== 'iq-gain') return 0;
         const species = getPMDSpecies(member.species);
-        return (
-            def.effect.flat ??
-            (def.effect.gummiType && species ? gummiIqGain(def.effect.gummiType, species.types) : 0)
-        );
+        if (def.effect.flat === undefined && !species) return 0;
+        return iqGainFor(def.effect, species?.types ?? []);
     }
 
     /**
@@ -1730,11 +1728,11 @@ export class SaveService {
         return bag
             .map(({ itemId }) => getItemDef(itemId))
             .filter((d): d is NonNullable<typeof d> => d?.effect.kind === 'iq-gain')
-            .map(d => {
-                const e = d.effect as { kind: 'iq-gain'; gummiType?: string; flat?: number };
-                const gain = e.flat ?? (e.gummiType ? gummiIqGain(e.gummiType as never, types) : 0);
-                return { itemId: d.id, name: d.name, gain };
-            })
+            .map(d => ({
+                itemId: d.id,
+                name: d.name,
+                gain: d.effect.kind === 'iq-gain' ? iqGainFor(d.effect, types) : 0,
+            }))
             .sort((a, b) => b.gain - a.gain);
     }
 

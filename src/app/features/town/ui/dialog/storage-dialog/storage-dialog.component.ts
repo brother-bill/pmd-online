@@ -67,6 +67,9 @@ import { STORAGE_DIALOG } from '../../../../../core/dialogs/storage.dialog';
 import type { StorageScope } from '../../../../../core/dialogs/storage.dialog';
 import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { openTownItemUse } from '../town-item-use-dialog/town-item-use-dialog.component';
+import { isTownUsable, type TownItemSource } from '../../../services/item-use/town-item-use';
 
 /**
  * The dialog's tabs: the two lists it moves items between, and the
@@ -575,6 +578,20 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                         [attr.aria-label]="move.aria"
                         (click)="act(cell, move.qty)">
                         {{ move.label }}
+                    </button>
+                    }
+                    <!-- A Gummi or a TM is used on a Pokémon from here too,
+                         either side (TownItemUseDialogComponent). After the
+                         moves, which stay the pane's first button and the
+                         F / Y shortcut. -->
+                    @if (usable(cell)) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action use"
+                        [disabled]="movableOf(cell) <= 0"
+                        [attr.aria-label]="t('story.town_use.use-aria', { item: cell.name })"
+                        (click)="useOn(cell)">
+                        {{ t('story.town_use.use') }}
                     </button>
                     }
                     }
@@ -1537,8 +1554,29 @@ export class StorageDialogComponent {
               };
     }
 
+    /** Is this pile a Gummi or a TM, which can be used on a Pokémon here? */
+    protected usable(cell: StorageCell): boolean {
+        return isTownUsable(cell.itemId);
+    }
+
+    /**
+     * Use one of this pile on a Pokémon (`TownItemUseDialogComponent`), from
+     * the side it is on: the bag, storage, or storage's locked bin. Read
+     * again when it closes, however many were used.
+     */
+    protected async useOn(cell: StorageCell): Promise<void> {
+        if (this.moving) return;
+        const source: TownItemSource =
+            this.side() === 'bag' ? 'bag' : cell.locked ? 'storageLocked' : 'storage';
+        const ref = openTownItemUse(this.dialog, { itemId: cell.itemId, source });
+        await firstValueFrom(ref.closed);
+        if (this.destroyRef.destroyed) return;
+        await this.refresh();
+        this.settlePane(cell);
+    }
+
     /** Copies of a cell this counter can move: stuck ones stay in the bag. */
-    private movableOf(cell: StorageCell): number {
+    protected movableOf(cell: StorageCell): number {
         return this.side() === 'bag' ? cell.qty - cell.stickyQty : cell.qty;
     }
 

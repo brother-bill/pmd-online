@@ -796,3 +796,87 @@ pair on ONE network ended relay↔relay. What the code did, and what changed:
   snapshots on Trystero's one ordered channel. The ping through that channel
   stays in the diagnostics as "behind queued game traffic", beside the ICE
   round trip.
+
+## §8 A device whose clock is off cannot pair (2026-12-04)
+
+A player on Windows whose system clock was about 47 minutes slow (stuck after
+a power outage) was invited from Zosma into a party, landed in it alone, and
+the host never saw them. The cause is in Trystero's Nostr strategy
+(`@trystero-p2p/nostr` 0.26.0): every event it publishes is stamped with the
+SENDER's clock (`created_at: now()`), and every subscription asks the relays
+only for events at or after the SUBSCRIBER's clock (`since: now()`).
+
+**Measured** on the six pinned relays with `docs/audit/probe-signaling-skew.mjs`
+(one signed ephemeral event per relay and skew; a subscription from "now" and
+one from two hours ago):
+
+| Sender's clock | strfry relays (data.haus, uid.ovh, schnorr.me) | the other three |
+|---|---|---|
+| 90 s to 47 min slow | refused: `invalid: ephemeral event expired` | accepted, delivered only to the two-hour subscription |
+| right, or up to 5 min fast | accepted, delivered | accepted, delivered |
+| 47 min fast | data.haus and uid.ovh refuse `created_at too late`; schnorr.me accepts | corb.net and coracle accept; zombi refuses |
+
+A slow device's offers and answers therefore reach nobody: half the relays
+refuse them, and the rest pass them only to a subscription at least as old as
+the skew, while every other player subscribed at "now". A fast device's events
+get through some relays, but its OWN `since` is in the future, so it hears
+nobody until the real time catches up with it.
+
+**Widening `since`** on every client would not fix it. A strfry relay refuses
+the stale event before any filter sees it, and a fast device's future `since`
+is its own. Only the skewed device can correct itself.
+
+**As built.**
+
+- `patches/@trystero-p2p__nostr@0.26.0.patch` (pnpm `patchedDependencies` in
+  `pnpm-workspace.yaml`) makes the clock behind `created_at` and `since`
+  injectable: `setSignalingClock(() => epochMs)`, re-exported by `trystero`.
+  `null`, or a clock that returns a non-finite number, is `Date.now` again.
+  Nothing else in the package changes. **Re-read it on every Trystero
+  upgrade**: pnpm refuses an install whose patch names a version no longer in
+  the graph, and `nostr-clock.spec.ts` drives the installed module (the
+  patched export, `created_at`, `since`, and that the event is still signed),
+  so a patch that no longer applies fails there. Upstream has no such option
+  in 0.26; filing one is the way to drop the patch.
+- `provideNostrClock()` (`features/multiplayer/services/nostr-clock.ts`, in
+  `app.config.ts`) hands it `GAME_CLOCK.now()`: api-time's instant once
+  `ServerClock` has synced (advancing on `performance.now()`, so winding the
+  device clock mid-session moves nothing), the device's own before that or
+  offline, which is exactly what it was before.
+- A subscription takes its `since` when it is made, so `joinParty` waits for
+  the clock's first answer when it has none yet (`clockSettled`, at most
+  `BALANCE.partyClockSyncWaitMs`, beside the TURN wait). Normally the hub
+  entry has synced it long before; a reload's rejoin can get there first.
+- **The notice.** `ServerClock.deviceOffsetMs` (server minus device at the
+  last answer) and `deviceClockSkew` say when the device is off by at least
+  `DAILY.deviceClockSkewNoticeMs` (2 min). `DeviceClockNoticeComponent` then
+  says "Your device's clock is 47 min behind" (or ahead) and how to set it
+  automatically (`device_clock.*`, en/es/ja), in Settings and in Play
+  Together while nobody is connected. It asks the clock to sync when it
+  renders (`ensureSynced`, a no-op once synced), since Settings opens from
+  the main menu before the hub entry's first sync.
+- **e2e.** `helpers/nostr-relay.ts` now checks time as strfry does (refuses an
+  ephemeral event over 60 s old or over 15 min ahead, and filters `since` /
+  `until`), against the real clock. `party-clock-skew.spec.ts` skews one page
+  47 minutes slow with no server and shows the relay refuse its offers and
+  nobody pair, then lets the server answer and pairs it, then pairs a third
+  page 47 minutes fast.
+
+**Other places a skewed clock breaks** (audited 2026-12-04; none fixed here):
+
+| Where | What | Slow / fast device |
+|---|---|---|
+| `core/services/minecraft-link/minecraft-link.store.ts` `armExpiry` | the server's 5-minute challenge `expiresAt` against `Date.now()` | slow: a dead code stays up to 47 min; **fast: every challenge is expired on arrival, linking is impossible** |
+| `core/services/sync/sync.service.ts`, `sync-decision.ts` | `savedAt` stamped by the device, ordered against another device's (#5525) | slow: its pushes are refused or conflict; fast: its saves outrank newer ones |
+| `features/multiplayer/lib/dojo-seal.ts`, `core/services/registry/registry.service.ts`, `dojo-session.service.ts` | the server-signed attestation's 24 h `expiresAt` against `Date.now()` | a 47-minute window a day where a seat is refused, or its own attestation lapses early |
+| `features/multiplayer/lib/chat/chat-log.ts` | chat lines sorted by the sender's `ts`, then trimmed to the cap | a slow sender's lines sort old and are trimmed first in a busy room (cosmetic) |
+| `shared/lib/home-snapshot/home-snapshot.ts` | a bed's `plantedAt` capped at the device clock + 5 min | a slow visitor sees recent beds further grown (cosmetic) |
+| wiki comments' "x ago", the Post Vault's expiry labels, `zone.scene.ts`'s UTC day | server times rendered against the device clock | cosmetic |
+| run reports' `startedAt` | a device stamp api-time accepts for 48 h | the window shifts by the skew; whether api-time refuses a future one is unverified |
+
+Safe, because they measure on one device or read the server clock: party
+presence and pings (receive times only), invites (local timers), the Zosma
+resume and tickets (elapsed time, the client never reads `exp`), TURN
+credentials (relative TTL), floor sync, votes, trades, the café (`ServerClock`
+against the relay's times), rescue and SOS deadlines, the daily board and raid
+week, and rhythm (server time when trusted, otherwise its own offset).

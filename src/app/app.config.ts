@@ -49,6 +49,7 @@ import { provideLocalTeamCard } from './features/settings/services/local-team-ca
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
+import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -57,6 +58,7 @@ import { provideAllyMoveSwitches } from './features/dungeon/services/ally-move-s
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
+import { provideNostrClock } from './features/multiplayer/services/nostr-clock';
 import { deviceReportInterceptor } from './core/services/device-report/device-report.interceptor';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
@@ -136,6 +138,9 @@ export const appConfig: ApplicationConfig = {
         provideInputGlyphDevice(),
         // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.
         provideGameClock(),
+        // Trystero's Nostr timestamps read that clock too, so a device whose
+        // own clock is off can still pair (`setSignalingClock`, doc 52 §8).
+        provideNostrClock(),
         // Scenes draw physics bodies while the dev tools say so (`COLLIDER_MARKERS`).
         provideColliderMarkers(),
         // Scenes and menus ask the developer tools through `DEV_TOOLS`.
@@ -160,6 +165,7 @@ export const appConfig: ApplicationConfig = {
         provideControlsDialog(),
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
+        provideMoveReplaceDialog(),
         // What an online-only dialog opens as in the community build (`online-only.ts`).
         provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).

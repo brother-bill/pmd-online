@@ -6,6 +6,7 @@ import { AppEvents, EventBus } from '../../../shared/events';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { GridPosition } from '../../../shared/types/grid';
+import { floorItemImage } from './dungeon-item-manager/floor-item-art';
 import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from './particle/effect-depth';
 
 export interface ItemThrowVisual {
@@ -115,10 +116,13 @@ export function animateItemThrow(
         const fromY = tileToWorld(data.from.y);
         const toX = tileToWorld(data.to.x);
         const toY = tileToWorld(data.to.y);
-        const sprite = def && scene.textures.exists(def.texture)
-            ? scene.add.image(fromX, fromY, def.texture)
+        // The picture the floor draws for it (a furniture piece's own art
+        // once this floor has loaded it, `floor-item-art.ts`).
+        const image = floorItemImage(scene, data.itemKey);
+        const sprite = image
+            ? scene.add.image(fromX, fromY, image.key, image.frame)
             : scene.add.circle(fromX, fromY, BALANCE.throwFallbackRadiusPx, 0xffffff);
-        sprite.setDepth(EFFECT_DEPTH_UNDER).setScale(BALANCE.throwSpriteScale).setVisible(false);
+        sprite.setDepth(EFFECT_DEPTH_UNDER).setScale(BALANCE.throwSpriteScale * (image?.scale ?? 1)).setVisible(false);
         const distance = Math.hypot(toX - fromX, toY - fromY);
         const duration = itemThrowFlightMs(data.from, data.to);
         const arcHeight = !reduced && (def?.throwable?.arc || !data.pierce)

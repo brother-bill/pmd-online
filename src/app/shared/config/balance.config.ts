@@ -830,6 +830,14 @@ export const BALANCE = {
      * valid. api-time throttles the mint at 10 a minute per user.
      */
     turnCredentialsTimeoutMs: 1_500,
+    /**
+     * A party join waits at most this for `ServerClock`'s first answer when
+     * it has none yet (`clockSettled`, doc 52 §8), alongside the TURN wait
+     * above: Trystero's signaling runs on that clock, and a room opened
+     * before it is corrected keeps the device's `since`. Offline, the room
+     * opens on the device's clock after it, as it always did.
+     */
+    partyClockSyncWaitMs: 1_500,
     turnCredentialsFetchTimeoutMs: 8_000,
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
@@ -3487,6 +3495,13 @@ export const BALANCE = {
     throwArcHeightPx: 28,
     throwArcHeightPerPixel: 0.3,
     throwSpriteScale: 0.8,
+    /**
+     * The box a furniture piece's own art is contain-fitted into on a dungeon
+     * floor tile (and in flight when thrown): the size of an `item/` sprite,
+     * 16x16 on the CDN, so a Crate is a pickup's size and not a tile's
+     * (`floor-item-art.ts`).
+     */
+    floorItemArtPx: 16,
     throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons/sleeps the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
@@ -7393,6 +7408,15 @@ export const DAILY = {
      * count) before the server corrects it.
      */
     clockResyncIntervalMs: 30 * 60_000,
+    /**
+     * How far this device's own clock may be from the server's before the
+     * game says so (`deviceClockSkew`, the clock notice in Settings and in
+     * Play Together; doc 52 §8). Two minutes: well above what a sync's round
+     * trip can mis-measure, and past the 60 s strfry relays allow an
+     * ephemeral signaling event, which is where an uncorrected clock first
+     * stops a party from pairing.
+     */
+    deviceClockSkewNoticeMs: 2 * 60_000,
 } as const;
 
 /**
