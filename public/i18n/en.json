@@ -8512,6 +8512,13 @@
                 "confirm": "Turn the {{item}}",
                 "cancel": "Keep the {{item}}"
             },
+            "stairs": {
+                "title": "Stairs",
+                "body": "Proceed to the next floor?",
+                "proceed": "Proceed",
+                "cancel": "Cancel",
+                "vote": "The team leaves in {{seconds}}s either way."
+            },
             "boss": {
                 "intro": {
                     "swarm-1": "You've reached the heart of {{dungeon}}…",
@@ -17777,7 +17784,8 @@
                 "key-gone": "The Key is gone. The lock does not move.",
                 "key-turned": "The Key turned, and the seal broke with a crack!",
                 "sealed-somewhere": "A staircase on this floor is sealed shut…",
-                "mission-stayed": "You stayed on this floor to finish the job."
+                "mission-stayed": "You stayed on this floor to finish the job.",
+                "stayed": "You stayed on this floor."
             },
             "recruit": {
                 "offer": "Woah! {{name}} wants to join your team!",

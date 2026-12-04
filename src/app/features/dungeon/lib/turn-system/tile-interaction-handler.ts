@@ -23,16 +23,6 @@ export { TrapType };
 
 export interface TileInteractionResult {
     type:
-        | 'stairs'
-        | 'hidden-stairs'
-        /** A sealed staircase the party has a Key for (doc 30 §1.3.3). */
-        | 'sealed-stairs'
-        /**
-         * The floor's exit, with a mission objective on this floor still
-         * unfinished: the engine asks before `leaveByStairs` (owner
-         * 2026-10-05).
-         */
-        | 'mission-stairs'
         /** The leader stepped up to a Secret Bazaar counter (doc 30 §1.3.2). */
         | 'bazaar-stall'
         | 'item'
@@ -40,7 +30,6 @@ export interface TileInteractionResult {
         | 'full-bag'
         | 'shop-checkout'
         | 'none';
-    haltTurnLoop?: boolean;
     trapType?: string;
     itemKey?: string;
     /** How many the tile held — the full-bag swap must trade for the PILE. */
@@ -58,6 +47,27 @@ export interface TileInteractionResult {
      * the engine asks "Give it?" through `resolveDelivery`.
      */
     delivery?: DeliveryOffer;
+    /**
+     * The leader's tile holds a staircase that can be taken now. Rides
+     * ALONGSIDE the tile's item result, like `delivery`: the item on the
+     * stairs is picked up (or the full-bag prompt raised) first, and only
+     * then does the engine ask about leaving (#5511). The handler never
+     * leaves the floor itself; every staircase is a question the engine
+     * asks (`TurnEngine.resolveStairsStep`).
+     */
+    stairs?: StairsOffer;
+}
+
+/**
+ * A staircase under the leader. `plain` is the floor's exit (the engine asks
+ * "leave anyway?" instead when a job on the floor is still open, read at the
+ * moment it asks); `hidden` is the secret-room detour (doc 30 §1.3) and
+ * `sealed` the chamber behind a seal the party holds a Key for (§1.3.3).
+ * A sealed staircase with no Key is no offer at all and never appears here.
+ */
+export interface StairsOffer {
+    kind: 'plain' | 'hidden' | 'sealed';
+    at: GridPosition;
 }
 
 /** "Give <item> to <client>?" — the question a deliver client poses. */
@@ -73,7 +83,8 @@ export interface DeliveryOffer {
 
 /**
  * Checks what's on a tile when an entity steps on it.
- * Priority: stairs → item → trap. Pure logic, no Phaser.
+ * Priority: item → stairs (an offer the engine asks about) → trap; a tile
+ * with stairs never springs a trap. Pure logic, no Phaser.
  */
 export class TileInteractionHandler {
     constructor(
@@ -172,85 +183,101 @@ export class TileInteractionHandler {
         const tileState = this.dungeonState.getTileStateAt(pos.x, pos.y);
         if (!tileState) return { type: 'none' };
 
-        // Priority 1: Stairs
-        if (tileState.hasStairs) {
-            // The hidden staircase (doc 30 §1.3) is an OFFER, not an exit:
-            // the engine prompts and only leaves if the player says yes, so
-            // this must not halt the loop or emit FLOOR_ADVANCED itself.
-            // Stepping on it also always reveals it — declining leaves a
-            // visible staircase you can come back to.
-            //
-            // Deliberately BEFORE the theft commit: a staircase you refuse
-            // is not a floor you left, and charging a player for walking
-            // over one and saying no would be a shakedown. The engine
-            // commits the theft on ACCEPT instead (offerHiddenStairs).
-            if (tileState.hasStairs.hidden) {
-                this.dungeonState.revealHiddenStairs(pos.x, pos.y);
-                return { type: 'hidden-stairs' };
-            }
-            // A SEALED staircase (doc 30 §1.3.3) is an offer too, and the
-            // same "declining costs nothing" rule holds — so no theft commit
-            // here either, and no FLOOR_ADVANCED. Without a Key it is not
-            // even an offer: the log says what would open it and the step is
-            // spent, exactly as walking onto a locked door is.
-            if (tileState.hasStairs.sealed) {
-                // `?.` on the store's own method, like the shop ledger reads
-                // above: spec harnesses hand this handler partial stubs.
-                if ((this.store.looseCount?.(SEALED_KEY_ITEM_ID) ?? 0) <= 0) {
-                    context.addMessage('dungeon.log.tile.stairs-sealed');
-                    return { type: 'none' };
-                }
-                return { type: 'sealed-stairs', at: { x: pos.x, y: pos.y } };
-            }
-            // A job on this floor still open (a client waiting, an outlaw
-            // loose, a quest item on the ground) turns the exit into a
-            // question, asked by the engine — and, like the two staircases
-            // above, BEFORE the theft commit: a floor you decided not to
-            // leave is not one you walked out of with the goods.
-            if (context.floorMissionPending?.()) {
-                return { type: 'mission-stairs', at: { x: pos.x, y: pos.y } };
-            }
-            this.leaveByStairs(pos, context);
-            return { type: 'stairs', haltTurnLoop: true };
-        }
+        // Priority 1: the item on the tile, stairs or not. Until #5511 the
+        // stairs came first and left the floor at once, so anything lying on
+        // them (a generator item, an enemy's drop, a full-bag swap, a throw
+        // that landed there) could never be taken.
+        const item = this.pickUpTileItem(tileState, pos, context);
 
-        // Priority 2: Item pickup
-        if (tileState.hasItem && !tileState.hasItem.pickedUp) {
-            const itemKey = tileState.hasItem.itemKey;
-            const count = tileState.hasItem.count ?? 1;
-            const missionId = tileState.hasItem.missionId;
-            // A ware on the carpet is held for purchase, not owned. Once the
-            // brothers are hostile the shelf is just floor loot — there is
-            // nobody left behind the counter to charge you.
-            if (tileState.hasItem.shopPrice !== undefined && !this.store.shopHostile?.()) {
-                return this.holdShopItem(pos, itemKey, count, tileState.hasItem.shopPrice, context);
-            }
-            // Poké piles bypass the bag entirely: the whole pile lands in
-            // run-locked money (banked on a successful exit, doc 03)
-            if (itemKey === POKE_MONEY_ITEM_ID) {
-                this.dungeonState.pickUpItem(pos.x, pos.y);
-                this.store.earnRunMoney(count);
-                context.addMessage('dungeon.log.tile.poke-picked-up', { amount: count });
-                EventBus.emit(AppEvents.ITEM_PICKED_UP, {
-                    x: pos.x, y: pos.y, itemKey, count, missionId,
-                });
-                return { type: 'item', itemKey };
-            }
-            if (!this.store.addToInventory(itemKey, count)) {
-                // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
-                return { type: 'full-bag', itemKey, itemCount: count, missionId };
-            }
+        // Priority 2: the stairs, as an offer the engine asks about.
+        if (tileState.hasStairs) {
+            const stairs = this.stairsOffer(tileState.hasStairs, pos, context);
+            const base = item ?? { type: 'none' as const };
+            return stairs ? { ...base, stairs } : base;
+        }
+        if (item) return item;
+
+        // Priority 3: Trap
+        return this.checkTrapTile(entity, pos, context);
+    }
+
+    /**
+     * The item lying on the leader's tile: a ware held for purchase, a Poké
+     * pile, a bag add, or the full-bag prompt's `full-bag` (the engine runs
+     * the swap). Null when there is nothing to take.
+     */
+    private pickUpTileItem(
+        tileState: TileState,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult | null {
+        if (!tileState.hasItem || tileState.hasItem.pickedUp) return null;
+        const itemKey = tileState.hasItem.itemKey;
+        const count = tileState.hasItem.count ?? 1;
+        const missionId = tileState.hasItem.missionId;
+        // A ware on the carpet is held for purchase, not owned. Once the
+        // brothers are hostile the shelf is just floor loot — there is
+        // nobody left behind the counter to charge you. (Wares never sit on
+        // the stairs: the shop builder keeps them off.)
+        if (tileState.hasItem.shopPrice !== undefined && !this.store.shopHostile?.()) {
+            return this.holdShopItem(pos, itemKey, count, tileState.hasItem.shopPrice, context);
+        }
+        // Poké piles bypass the bag entirely: the whole pile lands in
+        // run-locked money (banked on a successful exit, doc 03)
+        if (itemKey === POKE_MONEY_ITEM_ID) {
             this.dungeonState.pickUpItem(pos.x, pos.y);
-            context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
+            this.store.earnRunMoney(count);
+            context.addMessage('dungeon.log.tile.poke-picked-up', { amount: count });
             EventBus.emit(AppEvents.ITEM_PICKED_UP, {
                 x: pos.x, y: pos.y, itemKey, count, missionId,
             });
             return { type: 'item', itemKey };
         }
+        if (!this.store.addToInventory(itemKey, count)) {
+            // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
+            return { type: 'full-bag', itemKey, itemCount: count, missionId };
+        }
+        this.dungeonState.pickUpItem(pos.x, pos.y);
+        context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+            x: pos.x, y: pos.y, itemKey, count, missionId,
+        });
+        return { type: 'item', itemKey };
+    }
 
-
-        // Priority 3: Trap
-        return this.checkTrapTile(entity, pos, context);
+    /**
+     * What the staircase under the leader offers. Never leaves the floor
+     * and never commits a shop theft: a staircase the player says no to is
+     * not a floor they left, and charging a player for walking over one and
+     * saying no would be a shakedown. Whoever takes the stairs commits the
+     * theft on the way out (`leaveByStairs`, or the detours' own offers).
+     */
+    private stairsOffer(
+        stairs: NonNullable<TileState['hasStairs']>,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): StairsOffer | null {
+        const at = { x: pos.x, y: pos.y };
+        // The hidden staircase (doc 30 §1.3) is the secret-room detour.
+        // Stepping on it always reveals it — declining leaves a visible
+        // staircase you can come back to.
+        if (stairs.hidden) {
+            this.dungeonState.revealHiddenStairs(pos.x, pos.y);
+            return { kind: 'hidden', at };
+        }
+        // A SEALED staircase (doc 30 §1.3.3). Without a Key it is not even an
+        // offer: the log says what would open it and the step is spent,
+        // exactly as walking onto a locked door is.
+        if (stairs.sealed) {
+            // `?.` on the store's own method, like the shop ledger reads
+            // above: spec harnesses hand this handler partial stubs.
+            if ((this.store.looseCount?.(SEALED_KEY_ITEM_ID) ?? 0) <= 0) {
+                context.addMessage('dungeon.log.tile.stairs-sealed');
+                return null;
+            }
+            return { kind: 'sealed', at };
+        }
+        return { kind: 'plain', at };
     }
 
     /**
