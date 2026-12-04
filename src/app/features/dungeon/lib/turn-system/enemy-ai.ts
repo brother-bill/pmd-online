@@ -1,4 +1,4 @@
-import { movementCornersClear, movementWallBlocker } from './movement-corners';
+import { movementCornersClear, movementWallBlocker, reachFor } from './movement-corners';
 import type { Direction8 } from '../../../../shared/types/grid';
 import {
     calculatePMDDamage,
@@ -1154,6 +1154,7 @@ export class EnemyAI {
          * either gate. A remaining tie keeps the scan's first.
          */
         const symmetricTies = context.neutralSides === true && !priority;
+        const reach = reachFor(entity, context);
         const facingX = DIRECTION_OFFSETS[entity.direction]?.x ?? 0;
         let bestDx = 0;
         let bestDy = 0;
@@ -1178,10 +1179,12 @@ export class EnemyAI {
                 !target ||
                 target.stats.hp <= 0 ||
                 !areHostile(entity, target) ||
-                // A target phased INTO a wall is unattackable (EoS:
-                // nothing hits into walls). Reject it here, rather than
-                // after selection, so another valid body can be chosen.
-                !context.isWalkable(target.position) ||
+                // A target phased INTO a wall is out of reach unless this
+                // hunter could stand in that wall too (`reachFor`, the
+                // resolver's own rule): a Ghost in the rock hunts the Ghost
+                // beside it, a grounded foe does not. Rejected here, rather
+                // than after selection, so another valid body can be chosen.
+                !reach(target.position) ||
                 // Invisible (doc 30 §1.1, G4d): the search walks past it.
                 // Here and nowhere else — a move that already covers the
                 // tile it is standing on still hits it, because being

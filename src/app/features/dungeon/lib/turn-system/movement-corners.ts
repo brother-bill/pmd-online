@@ -15,10 +15,31 @@ export function movementCornersClear(
     return !blocksWall({ x: to.x, y: from.y }) && !blocksWall({ x: from.x, y: to.y });
 }
 
+/**
+ * The tiles an entity's body could occupy, by terrain alone: open ground
+ * (`isWalkable`, the context's non-wall read) plus whatever its own
+ * traversal opens, which for a Ghost or an Absolute Mover is a wall. Not
+ * per-entity standability: a Pokémon that cannot swim still reaches a foe
+ * in a pond.
+ *
+ * It is also what an attack from that entity reaches. EoS's
+ * `CanAttackInDirection` (pmdsky-debug, overlay29) refuses a tile that is
+ * impassable for the ATTACKER's mobility, so a Pokémon inside a wall hits a
+ * Pokémon in the next wall tile when it could walk there itself, and a
+ * grounded one never reaches into a wall (owner report 2026-12-04).
+ */
+export function reachFor(
+    entity: DungeonEntity,
+    context: TurnEngineContext,
+): (pos: GridPosition) => boolean {
+    return pos => context.isWalkable(pos) || (context.isWalkableFor?.(entity, pos) ?? false);
+}
+
 /** isWalkable is the context's terrain-only non-wall read, not per-entity standability. */
 export function movementWallBlocker(
     entity: DungeonEntity,
     context: TurnEngineContext,
 ): (pos: GridPosition) => boolean {
-    return pos => !context.isWalkable(pos) && !(context.isWalkableFor?.(entity, pos) ?? false);
+    const reach = reachFor(entity, context);
+    return pos => !reach(pos);
 }
