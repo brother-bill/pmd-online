@@ -16,7 +16,7 @@
  * becomes an ally again under the id its tactic was stored against).
  */
 export type AllyTactic =
-    /** Let's go together — follow the leader, hit what comes adjacent. */
+    /** Let's go together — follow the leader, hit what comes adjacent to either of you. */
     | 'together'
     /** Go after foes — hunt anything in sight, leader be damned. */
     | 'go-after-foes'
@@ -65,9 +65,17 @@ export function allyTacticHintKey(tactic: AllyTactic): string {
  * tactic is adding a row, never a branch in the decision code.
  *
  * - `engage`   — may spend a turn attacking a hostile at all.
- * - `pursue`   — may spend a turn closing the distance to a hostile.
- * - `leash`    — pursuit is abandoned once it would take the ally further
- *                than `BALANCE.allyLeashRange` from the leader.
+ * - `pursue`   — may spend a turn closing the distance to a hostile (and
+ *                chasing where one was last seen). "Go after foes" only.
+ * - `nearOnly` — fights only its ENGAGEMENT SET: the living hostiles
+ *                adjacent to itself or to the leader (adjacency by the
+ *                corner rule, though a move that cuts corners reaches a
+ *                diagonal from the ally's own tile). Anything else it sees
+ *                is left alone and the ally follows the leader instead —
+ *                no setup-state turn against it, and it outranks a nearer
+ *                foe outside the set as the target. It may take ONE step
+ *                to strike a foe adjacent to the leader. "Let's go
+ *                together" (owner report 2026-12-04, #5608).
  * - `flee`     — steps AWAY from a visible hostile before anything else.
  * - `keepBack` — refuses to stand next to a hostile: attacks from range,
  *                and backs off when something reaches melee.
@@ -81,7 +89,7 @@ export function allyTacticHintKey(tactic: AllyTactic): string {
 export interface AllyTacticRules {
     engage: boolean;
     pursue: boolean;
-    leash: boolean;
+    nearOnly: boolean;
     flee: boolean;
     keepBack: boolean;
     roam: boolean;
@@ -92,8 +100,8 @@ export interface AllyTacticRules {
 const RULES: Record<AllyTactic, AllyTacticRules> = {
     together: {
         engage: true,
-        pursue: true,
-        leash: true,
+        pursue: false,
+        nearOnly: true,
         flee: false,
         keepBack: false,
         roam: true,
@@ -103,7 +111,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
     'go-after-foes': {
         engage: true,
         pursue: true,
-        leash: false,
+        nearOnly: false,
         flee: false,
         keepBack: false,
         roam: true,
@@ -113,7 +121,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
     'avoid-front': {
         engage: true,
         pursue: false,
-        leash: true,
+        nearOnly: false,
         flee: false,
         keepBack: true,
         roam: true,
@@ -123,7 +131,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
     'get-away': {
         engage: true, // only when cornered — `flee` is tried first
         pursue: false,
-        leash: true,
+        nearOnly: false,
         flee: true,
         keepBack: false,
         roam: true,
@@ -133,7 +141,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
     'wait-there': {
         engage: true,
         pursue: false,
-        leash: true,
+        nearOnly: false,
         flee: false,
         keepBack: false,
         roam: false,
@@ -143,7 +151,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
     'avoid-trouble': {
         engage: false,
         pursue: false,
-        leash: true,
+        nearOnly: false,
         flee: false,
         keepBack: false,
         roam: true,
@@ -153,7 +161,7 @@ const RULES: Record<AllyTactic, AllyTacticRules> = {
     'group-safety': {
         engage: true,
         pursue: false,
-        leash: true,
+        nearOnly: false,
         flee: false,
         keepBack: false,
         roam: true,
