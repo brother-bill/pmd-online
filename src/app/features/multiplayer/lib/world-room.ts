@@ -4,6 +4,7 @@ import {
     WORLD_ACTIONS,
     WORLD_MAX_FRAME_BYTES,
     WORLD_PROTOCOL_VERSION,
+    WORLD_TICK_MS,
     WorldAwaySchema,
     WorldCafeClientFrameSchema,
     WorldPayloadSchema,
@@ -36,6 +37,7 @@ import type {
     Room,
 } from 'trystero';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { TickClock } from './tick-clock';
 
 /**
  * A Trystero `Room` look-alike over one WebSocket to the Zosma relay
@@ -80,6 +82,12 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * record and `tick` deltas are merged back into a FULL record before the
  * `presence` receiver sees it, so `parsePresence` is untouched.
  */
+
+/** One peer's full presence record, as `onPresenceBatch` hands it over. */
+export interface WorldPresenceRecord {
+    readonly peerId: string;
+    readonly record: WorldPayload;
+}
 
 /** Why a `WorldRoom` stopped for good. `restart` is absent: that one reconnects. */
 export type WorldCloseReason =
@@ -218,6 +226,16 @@ export class WorldRoom implements Room {
     onCafe: ((cafe: WorldCafeServerFrame | null) => void) | null = null;
     /** Called with every restart notice the relay sends this session (after `welcome`). */
     onNotice: ((notice: WorldNoticeFrame) => void) | null = null;
+    /**
+     * Every presence record one frame brought (a `peers` join, a `tick`),
+     * merged full, delivered ONCE per frame instead of once per peer through
+     * the `presence` action's `onMessage`: with 30+ peers in a room, a
+     * receiver that copies its peer map per call did 30 copies of a 30-entry
+     * map ten times a second (owner 2026-12-03). `at` is the frame's time:
+     * a tick's is its place on the relay's 100 ms grid (`TickClock`), a
+     * join's its arrival. While unset, each record goes to `onMessage`.
+     */
+    onPresenceBatch: ((batch: readonly WorldPresenceRecord[], at: number) => void) | null = null;
 
     private readonly _status = signal<WorldRoomStatus>({ state: 'connecting' });
     readonly status: Signal<WorldRoomStatus> = this._status.asReadonly();
@@ -241,6 +259,8 @@ export class WorldRoom implements Room {
     private readonly actions = new Map<string, MessageAction>();
     /** Each peer in our room, with its merged FULL presence record. */
     private readonly members = new Map<string, WorldPayload>();
+    /** Where each `tick` sits on the relay's grid (see `onPresenceBatch`). */
+    private readonly tickClock = new TickClock(WORLD_TICK_MS);
 
     private socket: WorldSocket | null = null;
     /** Bumped by every connection attempt and by `finish`, so a stale one stops. */
@@ -743,6 +763,8 @@ export class WorldRoom implements Room {
         this.worldChoice = frame.world.id;
         this.resumeToken = frame.resume;
         this.resumeAt = Date.now();
+        // A new socket, perhaps a new relay process: its ticks keep their own grid.
+        this.tickClock.reset();
         this.stopRtt();
         // Peers still shown from before a reconnect: kept (ghosts freeze, then
         // return), and reconciled against the snapshot the room frame brings.
@@ -774,23 +796,42 @@ export class WorldRoom implements Room {
         }
         // Leaves first: a room change reads as the old room going, then the new one arriving.
         for (const id of leaving) this.dropMember(id);
+        const joined: string[] = [];
         for (const { id, d } of frame.join) {
             if (id === this.self) continue;
             const known = this.members.has(id);
             this.members.set(id, d);
             if (!known) this.onPeerJoin?.(id);
-            this.deliverPresence(id);
+            if (this.onPresenceBatch) joined.push(id);
+            else this.deliverPresence(id);
         }
+        this.deliverBatch(joined, Date.now());
     }
 
     private tick(frame: Extract<WorldServerFrame, { t: 'tick' }>): void {
+        const at = this.tickClock.stamp(Date.now());
+        const changed: string[] = [];
         for (const [id, delta] of Object.entries(frame.s)) {
             const record = this.members.get(id);
             // No full record to merge into: not in our room, or ourselves.
             if (!record) continue;
             this.members.set(id, { ...record, ...delta });
-            this.deliverPresence(id);
+            if (this.onPresenceBatch) changed.push(id);
+            else this.deliverPresence(id);
         }
+        this.deliverBatch(changed, at);
+    }
+
+    /** One frame's records to `onPresenceBatch`, in one call. */
+    private deliverBatch(ids: readonly string[], at: number): void {
+        const receive = this.onPresenceBatch;
+        if (!receive || ids.length === 0) return;
+        const batch: WorldPresenceRecord[] = [];
+        for (const peerId of ids) {
+            const record = this.members.get(peerId);
+            if (record) batch.push({ peerId, record: { ...record } });
+        }
+        if (batch.length > 0) receive(batch, at);
     }
 
     /**

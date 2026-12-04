@@ -15,6 +15,7 @@ import { parseAccessoryIds } from '../../../../shared/config/accessories.config'
 import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { GhostLabelView } from './town-peers';
+import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 
 /**
  * A peer's body, drawn in the room you are BOTH standing in (doc 10 §2) — a
@@ -158,6 +159,16 @@ interface PeerGhost {
     walking: boolean;
     /** What this body is WEARING, as the driver accepted it — see `snapshot`. */
     accessories: string[];
+    /** The accessories string those came from (re-parsed only on a change). */
+    accessoriesWire: string;
+    /** The peer's reports on the layer's clock, drawn an adaptive delay behind (`GhostTrack`). */
+    track: GhostTrack;
+    /** The last report pushed, to tell a new one from the same one read again next frame. */
+    report: { lastSeen: number; x: number; y: number; mv: number | undefined; dir: Direction8 | undefined };
+    /** The layer clock when the label was last re-derived. */
+    labelAt: number;
+    /** The record the label was last derived from (a session hands the same object until it changes). */
+    labelRecord: PeerPresence;
 }
 
 /** What a room says about its own ghosts. */
@@ -209,40 +220,6 @@ export interface PeerGhostOptions {
 const GHOST_ALPHA = 0.85;
 const GHOST_SHADOW_ALPHA = 0.4;
 
-/** Where a ghost stands after one frame of easing, and whether it got there by a warp. */
-export interface GhostEaseStep {
-    readonly x: number;
-    readonly y: number;
-    readonly warped: boolean;
-}
-
-/**
- * One frame of a town ghost's glide toward its peer's last report: the share
- * of the gap `BALANCE.townGhostEaseShare` closes per
- * `townGhostEaseFrameMs`, scaled to this frame's `deltaMs` so the glide is
- * the same at any frame rate. A gap wider than `townGhostWarpPx` is a warp (a
- * scene change, a visit swap moves a peer further in one presence tick than
- * any walk can, and easing across that reads as a body skating over the map),
- * and the ghost snaps there instead. World px, so it is the same distance in
- * a district, the plot and the club.
- *
- * Pure and exported for its spec: the 2D body is placed with it, and the
- * camp's and the house's 3D views draw that same body's position
- * (`PeerGhostLayer.drawn`), so there is one glide, not two.
- */
-export function easeGhostToward(
-    from: { readonly x: number; readonly y: number },
-    to: { readonly x: number; readonly y: number },
-    deltaMs: number,
-): GhostEaseStep {
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    if (dx * dx + dy * dy > BALANCE.townGhostWarpPx * BALANCE.townGhostWarpPx) return { x: to.x, y: to.y, warped: true };
-    const frames = Number.isFinite(deltaMs) && deltaMs > 0 ? deltaMs / BALANCE.townGhostEaseFrameMs : 0;
-    const share = 1 - Math.pow(1 - BALANCE.townGhostEaseShare, frames);
-    return { x: from.x + dx * share, y: from.y + dy * share, warped: false };
-}
-
 /** A ghost's body as it is drawn this frame: what a 3D view of the same room draws for it. */
 export interface DrawnGhost {
     readonly x: number;
@@ -269,6 +246,12 @@ export class PeerGhostLayer {
     private readonly failed = new Map<string, string>();
     /** A re-entered room must never adopt a previous visit's pending load. */
     private generation = 0;
+    /**
+     * The layer's own clock: the game time `render` has been given, so the
+     * tracks run on the scene's frame rate and a spec steps them with
+     * `deltaMs` alone.
+     */
+    private clock = 0;
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -325,15 +308,20 @@ export class PeerGhostLayer {
     /**
      * Reconcile the bodies on screen against the peers reported HERE.
      *
-     * Deliberately simpler than the dungeon's interpolation buffer: a room you
-     * stand and talk in is not a floor where a mispredicted step costs a turn,
-     * so a direct lerp reads fine and is a third of the code.
+     * Each body is drawn between two of its peer's reports, a little in the
+     * past (`GhostTrack`, the square's interpolation too). It used to ease
+     * toward the newest report with a ~58 ms time constant, tuned for a
+     * 50 ms send: with reports 100 to 200 ms apart (#2159's pacer, Zosma's
+     * tick) it got there long before the next one and stood, then set off
+     * again (owner 2026-12-03). A jump wider than `townGhostWarpPx` (a scene
+     * change, a visit swap) still snaps.
      *
      * `deltaMs` is the game time since the last call (the scene's `update`
-     * delta), which keeps the glide frame-rate independent
-     * (`easeGhostToward`); left out, it is one 60 fps frame.
+     * delta), which drives the layer's clock; left out, it is one 60 fps
+     * frame.
      */
-    render(peers: readonly PeerPresence[], deltaMs: number = BALANCE.townGhostEaseFrameMs): void {
+    render(peers: readonly PeerPresence[], deltaMs: number = BALANCE.townGhostFrameMs): void {
+        if (Number.isFinite(deltaMs) && deltaMs > 0) this.clock += deltaMs;
         const present = new Set(peers.map(peer => peer.peerId));
         for (const peer of peers) this.wanted.set(peer.peerId, peer);
         for (const peerId of this.wanted.keys()) {
@@ -373,23 +361,51 @@ export class PeerGhostLayer {
         }
     }
 
-    /** One body, one presence tick. */
+    /**
+     * One body, one frame. A new report (a new `lastSeen`, or a pose that
+     * changed under the same one, as a spec's double does) goes onto the
+     * track, stamped on the layer's clock: this frame, less how long ago it
+     * landed (`lastSeen`, at most one frame back). The body is drawn where
+     * the track says it was a delay ago. The accessories are re-parsed only
+     * when their string changes, and the label re-derived only for a new
+     * record object or every `townGhostLabelRefreshMs` (what it shows that
+     * the record does not carry): 30+ ghosts did all of it every frame.
+     */
     private step(ghost: PeerGhost, peer: PeerPresence, deltaMs: number): void {
-        ghost.accessories = ghost.driver.setAccessories(parseAccessoryIds(peer.accessories));
-        // Ease toward the last reported position; a warp snaps instead.
-        const { x, y } = easeGhostToward(ghost.sprite, peer, deltaMs);
-        ghost.sprite.setPosition(x, y);
-        ghost.shadow.x = x;
-        ghost.shadow.y = y;
-        ghost.label.setPosition(x, y - this.opts.labelDy);
-        this.relabel(ghost, peer);
+        const accessories = peer.accessories ?? '';
+        if (accessories !== ghost.accessoriesWire) {
+            ghost.accessoriesWire = accessories;
+            ghost.accessories = ghost.driver.setAccessories(parseAccessoryIds(accessories));
+        }
+        // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
+        const facing = peerFacing(peer);
+        const report = ghost.report;
+        const fresh =
+            peer.lastSeen !== report.lastSeen ||
+            peer.x !== report.x ||
+            peer.y !== report.y ||
+            peer.mv !== report.mv ||
+            facing !== report.dir;
+        if (fresh) {
+            ghost.report = { lastSeen: peer.lastSeen, x: peer.x, y: peer.y, mv: peer.mv, dir: facing };
+            ghost.track.push({ t: this.stampOf(peer, deltaMs), x: peer.x, y: peer.y, dir: facing, mv: peer.mv });
+        }
+        const at = ghost.track.sample(this.clock);
+        ghost.sprite.setPosition(at.x, at.y);
+        ghost.shadow.x = at.x;
+        ghost.shadow.y = at.y;
+        ghost.label.setPosition(at.x, at.y - this.opts.labelDy);
+        if (peer !== ghost.labelRecord || this.clock - ghost.labelAt >= BALANCE.townGhostLabelRefreshMs) {
+            ghost.labelAt = this.clock;
+            ghost.labelRecord = peer;
+            this.relabel(ghost, peer);
+        }
         // A teammate who walks past you has to pass BEHIND you and then in
         // front, the same as you do past them (W8).
         this.opts.sort(ghost.sprite, ghost.shadow);
 
-        // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
-        const dir = peerFacing(peer) ?? ghost.direction;
-        const moving = peer.mv === 1;
+        const dir = at.dir ?? ghost.direction;
+        const moving = at.moving;
         if (moving && (!ghost.walking || dir !== ghost.direction)) {
             ghost.driver.playWalk(dir);
             ghost.walking = true;
@@ -398,6 +414,17 @@ export class PeerGhostLayer {
             ghost.walking = false;
         }
         ghost.direction = dir;
+    }
+
+    /**
+     * A report's time on the layer clock: now, less how long ago it landed
+     * by the wall clock, never more than this frame back (it was not here
+     * last frame) and never ahead.
+     */
+    private stampOf(peer: PeerPresence, deltaMs: number): number {
+        const age = Date.now() - peer.lastSeen;
+        const frame = Number.isFinite(deltaMs) && deltaMs > 0 ? deltaMs : 0;
+        return this.clock - Math.min(frame, Math.max(0, Number.isFinite(age) ? age : 0));
     }
 
     private labelView(peer: PeerPresence): GhostLabelView {
@@ -459,7 +486,8 @@ export class PeerGhostLayer {
             const direction = peerFacing(latest) ?? 'down';
             driver.setIdle(direction);
             // Dressed before it is ever drawn.
-            const accessories = driver.setAccessories(parseAccessoryIds(latest.accessories));
+            const accessoriesWire = latest.accessories ?? '';
+            const accessories = driver.setAccessories(parseAccessoryIds(accessoriesWire));
             const scale = this.opts.scale ?? 1;
             if (scale !== 1) {
                 sprites.sprite.setScale(scale);
@@ -482,6 +510,11 @@ export class PeerGhostLayer {
                 direction,
                 walking: false,
                 accessories,
+                accessoriesWire,
+                track: new GhostTrack({ t: this.clock, x: latest.x, y: latest.y, dir: peerFacing(latest), mv: latest.mv }),
+                report: { lastSeen: latest.lastSeen, x: latest.x, y: latest.y, mv: latest.mv, dir: peerFacing(latest) },
+                labelAt: this.clock,
+                labelRecord: latest,
             });
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */

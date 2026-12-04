@@ -6,8 +6,22 @@ import {
     isMoveBpAllowedForEnemy,
 } from './balance.config';
 import { HOME_TIER_COUNT } from './home.config';
+import { WORLD_TICK_MS } from '@singularity/pmd-contracts';
 
 describe('balance.config', () => {
+    it('paces world presence at the relay tick, and draws a ghost at least two reports behind', () => {
+        expect(BALANCE.worldPresenceMinGapMs).toBe(WORLD_TICK_MS);
+        // The party link keeps #2159's wider gap; the world never paces slower than it.
+        expect(BALANCE.worldPresenceMinGapMs).toBeLessThanOrEqual(BALANCE.partyPresenceMinGapMs);
+        const interp = BALANCE.ghostInterp;
+        expect(interp.multiple).toBeGreaterThanOrEqual(2);
+        expect(interp.floorMs).toBeLessThanOrEqual(interp.initialMs);
+        expect(interp.initialMs).toBeLessThanOrEqual(interp.ceilMs);
+        // Room for two P2P reports, the slower of the two links.
+        expect(interp.ceilMs).toBeGreaterThanOrEqual(interp.multiple * BALANCE.partyPresenceMinGapMs);
+        expect(interp.window).toBeGreaterThanOrEqual(interp.minSamples);
+    });
+
     it('bounds zone ambience resources and supplies shared water and biome defaults', () => {
         const { limits, water, biome, maxDeltaMs } = BALANCE.zoneAmbience;
         expect(limits.maxTotalVertices).toBeGreaterThanOrEqual(limits.maxVerticesPerPolygon);

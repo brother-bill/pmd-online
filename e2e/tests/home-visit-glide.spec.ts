@@ -12,8 +12,8 @@ import { playerPos, waitForPlayerControl, walkerRested } from '../helpers/walk';
  * 2026-12-01, on 2026.12.01+0cc5503: "the peer player's movement is very
  * choppy/laggy. It's not smooth like it is in 2d view").
  *
- * The 2D rooms ease each ghost toward its peer's last presence report every
- * frame (`easeGhostToward`); the 3D frame used to copy the raw report, so
+ * The 2D rooms draw each ghost between its peer's presence reports, a
+ * little in the past (`GhostTrack`); the 3D frame used to copy the raw report, so
  * the billboard stood still between reports and jumped on each one. It now
  * draws the 2D body's own position (`PeerGhostLayer.drawn`). Here a host and
  * a guest stand on the host's camp, both in 3D, and each samples the
@@ -58,10 +58,11 @@ const BEATS = [...HUB_ENTRY_BEATS, 'square.plot', 'home.arrival'];
 /** `BALANCE.walkerRunPxPerSecond`: the fastest a walker's report can move. */
 const SPRINT_PX_PER_SECOND = 240;
 /**
- * Headroom over a sprint for one frame of the glide. It runs behind the
- * reports and catches up after each, peaking near (τ + send) / τ ≈ 1.9× the
- * walker's own speed at a high frame rate (τ ≈ 58 ms, the send 50 ms). The
- * raw report it replaced moved a whole send's worth, 3× a 60 fps frame.
+ * Headroom over a sprint for one frame of the glide. Drawn between reports
+ * (`GhostTrack`) a body moves at the walker's own speed, faster only over a
+ * segment whose reports landed closer together than they were sent (a
+ * link's bunching), or by a tenth while its delay settles down. The raw
+ * report it replaced moved a whole send's worth, 3× a 60 fps frame.
  */
 const GLIDE_HEADROOM = 2.5;
 /** How far each leg walks, plot px: from below the door it stays on open ground (128 ran into the camp's edge). */

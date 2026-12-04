@@ -772,8 +772,16 @@ export class PartySessionService {
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
-    /** Presence on change, the latest record at most once per `partyPresenceMinGapMs`. */
-    private readonly presencePacer = new PresencePacer(BALANCE.partyPresenceMinGapMs, () => this.broadcastPresence());
+    /** Party presence on change, the latest record at most once per `partyPresenceMinGapMs`. */
+    private readonly presencePacer = new PresencePacer(BALANCE.partyPresenceMinGapMs, () => this.broadcastPartyPresence());
+    /**
+     * World presence on change, at most once per `worldPresenceMinGapMs`
+     * (the relay's own tick). Its own pacer because the world is not the
+     * party's ordered data channel: the relay coalesces onto a 100 ms tick
+     * anyway, and a 200 ms gap there left every stranger's ghost a report
+     * short every other tick (owner 2026-12-03, 30+ players in Zosma).
+     */
+    private readonly worldPresencePacer = new PresencePacer(BALANCE.worldPresenceMinGapMs, () => this.sendWorldPresence());
     /** Presence sends withheld from a backed-up peer (`partyPresenceBacklogBytes`), this session. */
     private presenceSkips = 0;
     private sendRttProbeAction?: (payload: RttProbePayload, to: string) => void;
@@ -2301,23 +2309,39 @@ export class PartySessionService {
             else void rhythm.send(payload, { target });
         };
 
-        presence.onMessage = (payload, context) => {
+        // A frame's presence records land together (a tick, a join): parsed
+        // one by one, then ONE map copy and one signal write for the lot.
+        // Per record it was a copy of the whole map per peer per tick, 30
+        // copies of 30 entries ten times a second at 30 players (owner
+        // 2026-12-03). Each record still goes through `parsePresence`.
+        room.onPresenceBatch = (batch, at) => {
             if (!isCurrentWorld()) return;
-            const parsed = parsePresence(fromWorldPresence(payload));
-            if (!parsed) return;
-            const before = this._worldPeers().get(context.peerId)?.location;
-            const next = new Map(this._worldPeers());
-            next.set(context.peerId, {
-                ...parsed,
-                accessories: parseAccessoryIds(parsed.accessories).join(','),
-                peerId: context.peerId,
-                lastSeen: Date.now(),
-            });
+            const current = this._worldPeers();
+            let next: Map<string, PeerPresence> | null = null;
+            const moves: { peerId: string; before: string | undefined; after: string | undefined }[] = [];
+            for (const { peerId, record } of batch) {
+                this.eventLog.recv('world', 'presence', record, peerId);
+                const parsed = parsePresence(fromWorldPresence(record));
+                if (!parsed) continue;
+                const before = (next ?? current).get(peerId)?.location;
+                next ??= new Map(current);
+                next.set(peerId, {
+                    ...parsed,
+                    accessories: parseAccessoryIds(parsed.accessories).join(','),
+                    peerId,
+                    // The relay tick's place on its grid, not our receive time.
+                    lastSeen: at,
+                });
+                if (parsed.location !== before) moves.push({ peerId, before, after: parsed.location });
+            }
+            if (!next) return;
             this._worldPeers.set(next);
             // On the Stadium floor from their first presence there, so the
             // join already has a name to check against the mute list.
-            if (parsed.location === 'club' && before !== 'club') this.onWorldRhythmPeerJoin?.(context.peerId);
-            else if (before === 'club' && parsed.location !== 'club') this.onWorldRhythmPeerLeave?.(context.peerId);
+            for (const { peerId, before, after } of moves) {
+                if (after === 'club' && before !== 'club') this.onWorldRhythmPeerJoin?.(peerId);
+                else if (before === 'club' && after !== 'club') this.onWorldRhythmPeerLeave?.(peerId);
+            }
         };
         chat.onMessage = (payload, context) => {
             if (!isCurrentWorld()) return;
@@ -2405,6 +2429,16 @@ export class PartySessionService {
      * ourselves. The party copy wins — it is P2P, so it arrives sooner, and it
      * carries the team name a party-mate is entitled to (§9).
      */
+    /**
+     * What `townPeersIn` reads, as identities: while every entry is the same
+     * object, its answer for any location is the same too. A town scene asks
+     * for the people standing in it every frame, and keeps the last answer
+     * while this holds (`DistrictScene.visiblePeersIn`).
+     */
+    townPeersKey(): readonly unknown[] {
+        return [this._peers(), this._worldPeers(), this._worldSelfId()];
+    }
+
     townPeersIn(location: PresenceLocation): PeerPresence[] {
         const party = this.peersIn(location);
         const worldPeers = this._worldPeers();
@@ -2600,11 +2634,12 @@ export class PartySessionService {
         this.worldEpoch += 1;
         this.eventLog.system('world', 'leave');
         room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
-        room.onCafe = room.onNotice = null;
+        room.onCafe = room.onNotice = room.onPresenceBatch = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();
         this.sendWorldPresenceAction = undefined;
+        this.worldPresencePacer.stop();
         this.sendWorldChatAction = undefined;
         this.sendWorldEmoteAction = undefined;
         this.sendPartyInviteAction = undefined;
@@ -2696,6 +2731,7 @@ export class PartySessionService {
     }
 
     private sendWorldPresence(): void {
+        this.worldPresencePacer.noteSent();
         this.sendWorldPresenceAction?.(this.worldPresence());
     }
 
@@ -2768,6 +2804,7 @@ export class PartySessionService {
         this.localStatus = next;
         this.localPresenceRevision.update(value => value + 1);
         this.presencePacer.request();
+        if (this.sendWorldPresenceAction) this.worldPresencePacer.request();
         // After the record, so arriving in a room announces where we now are
         // rather than the last record from wherever we came from.
         this.syncWorldRoom();
@@ -3234,10 +3271,16 @@ export class PartySessionService {
         return this.peersOnPlot(selfId);
     }
 
+    /** Our record to the party AND the world: the heartbeat, a newcomer's welcome, a new identity. */
     private broadcastPresence(): void {
+        this.broadcastPartyPresence();
+        this.sendWorldPresence();
+    }
+
+    /** Our record to the party alone (its pacer's send; the world has its own). */
+    private broadcastPartyPresence(): void {
         this.presencePacer.noteSent();
         this.sendPresenceAction?.(this.localStatus);
-        this.sendWorldPresence();
     }
 
     /** Presence sends withheld from a backed-up peer this session (the connection report). */
