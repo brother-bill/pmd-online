@@ -400,6 +400,16 @@ function stageNet(body: DungeonEntity, keys: readonly StageKey[]): number {
 }
 
 /**
+ * Positive Attack plus Sp. Atk stages over neutral: what a teammate stacked
+ * with Helping Hand and attack boosts carries. A lowered stat counts 0, so a
+ * debuffed Attack never hides a boosted Sp. Atk.
+ */
+function attackBoostTotal(body: DungeonEntity): number {
+    const stages = body.stats.statStages as Record<StageKey, number>;
+    return Math.max(0, (stages.atk ?? 10) - 10) + Math.max(0, (stages.spAtk ?? 10) - 10);
+}
+
+/**
  * Dungeon moves 2/2's foe-facing moves that are not a state, scored by the
  * one thing that makes each worth a turn (a share of the best damaging
  * move, like every status move), or null for a move that is none of them,
@@ -788,6 +798,11 @@ export class EnemyAI {
             }
 
             if (!movementOnly) {
+                // A raid boss answers a stacked teammate before anything
+                // else (owner 2026-12-03): Haze's effect, on a cooldown.
+                const reset = this.raidStageReset(entity, context);
+                if (reset) return reset;
+
                 // "Avoid the front": fire from where it stands, and refuse to
                 // share a tile edge with anything. Tried BEFORE the ranged
                 // attack so backing off wins over a point-blank shot.
@@ -955,6 +970,44 @@ export class EnemyAI {
 
         // No target — wander (corridor-aware)
         return this.wander(entity, context, moveWalkable);
+    }
+
+    /**
+     * The raid boss's counterplay to stacked boosts (owner 2026-12-03): co-op
+     * teams pile Helping Hand and Attack / Sp. Atk boosts on one teammate and
+     * one-shot the boss. Boosts are not nerfed. Instead, when a foe Haze
+     * reaches carries `BALANCE.raidBossResetStageThreshold` positive attack
+     * stages or more, the boss casts Haze, through the resolver's one Haze
+     * path (`resolveHaze`: the room and the boss itself back to neutral, one
+     * "stat changes were removed" line per body, replicated like any strike).
+     *
+     * A raid-only behavior, not a fifth move: the boss keeps its real kit
+     * (`getBossMoveset`), Haze costs no PP (the PP tracker does not hold it),
+     * and the generic Haze scoring, which fires on any +1, never reads it.
+     * Raid bosses only: a story guardian, a Pit trial and every ordinary foe
+     * return null at the first line. A Taunt shuts it like any status move
+     * (`canEntityUseMove`), and it waits out
+     * `BALANCE.raidBossResetCooldownTurns` engine turns after each cast.
+     */
+    private static raidStageReset(entity: DungeonEntity, context: TurnEngineContext): EntityAction | null {
+        if (!entity.isRaidBoss || entity.isAlly) return null;
+        const now = context.getTurnNumber();
+        const last = entity.stats.stageResetTurn;
+        if (last !== undefined && now - last < BALANCE.raidBossResetCooldownTurns) return null;
+        if (context.canEntityUseMove?.(entity.id, HAZE_MOVE) === false) return null;
+        let reach: DungeonEntity[];
+        try {
+            reach = RangeResolver.findTargetsInRange(entity, HAZE_MOVE, context);
+        } catch {
+            return null;
+        }
+        const threshold = Math.max(1, BALANCE.raidBossResetStageThreshold);
+        const stacked = reach.some(
+            foe => foe.stats.hp > 0 && areHostile(entity, foe) && attackBoostTotal(foe) >= threshold,
+        );
+        if (!stacked) return null;
+        entity.stats.stageResetTurn = now;
+        return { type: 'attack', direction: entity.direction, moveName: HAZE_MOVE };
     }
 
     /**
