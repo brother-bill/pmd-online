@@ -61,7 +61,7 @@ function render(bag: InventoryItem[]) {
         ],
     });
     const fixture = TestBed.createComponent(DungeonQuickItemsComponent);
-    const used: number[] = [];
+    const used: { slot: number; bagIndex: number }[] = [];
     let bag$ = 0;
     let menu$ = 0;
     fixture.componentInstance.use.subscribe(i => used.push(i));
@@ -99,10 +99,10 @@ describe('the quick item slots', () => {
         expect(view.slot(1).querySelector('.count')?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('a click asks to use THAT bag stack, and the overlay’s key reaches the same slot', () => {
+    it('a click names its slot and THAT bag stack, and the overlay’s key reaches the same slot', () => {
         const view = render([stack(ORB), stack(BERRY, 2)]);
         view.slot(1).click();
-        expect(view.used).toEqual([1]);
+        expect(view.used).toEqual([{ slot: 0, bagIndex: 1 }]);
         expect(view.fixture.componentInstance.bagIndexFor(1)).toBe(0);
         expect(view.fixture.componentInstance.bagIndexFor(5)).toBeNull();
     });

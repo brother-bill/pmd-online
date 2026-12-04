@@ -10793,6 +10793,8 @@
         "story.settings.controls.onScreen.auto": ["0286249762f7c943","0286249762f7c943"],
         "story.settings.controls.onScreen.hint": ["46ac0fb3c45f4c09","46ac0fb3c45f4c09"],
         "story.settings.controls.onScreen.label": ["77aa83ddc9d20734","77aa83ddc9d20734"],
+        "story.settings.controls.quickSlotsInstant.hint": ["2a36e82f8bb761e8","2a36e82f8bb761e8"],
+        "story.settings.controls.quickSlotsInstant.label": ["fa1cd01f81f13d57","fa1cd01f81f13d57"],
         "story.settings.controls.ref.aim.gamepad": ["9e90197b95545f8f","9e90197b95545f8f"],
         "story.settings.controls.ref.aim.keyboard": ["8bc331dd64447c3a","8bc331dd64447c3a"],
         "story.settings.controls.ref.aim.label": ["12ccc9e514f8f977","12ccc9e514f8f977"],
