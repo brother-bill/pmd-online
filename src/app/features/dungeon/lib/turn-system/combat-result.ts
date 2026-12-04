@@ -1,0 +1,54 @@
+import type { PMDBeamShape, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+
+/**
+ * What one strike did to one target. Its own file, apart from the resolver
+ * that builds it, so the engine's context type (`entity-types.ts`) can name
+ * it without importing the resolver.
+ */
+export interface CombatResult {
+    hit: boolean;
+    damage: number;
+    /** i18n log lines (doc 30 §1.7), never finished sentences. */
+    messages: LogLine[];
+    targetDefeated: boolean;
+    targetId?: string;
+    particleKey?: string;
+    /** Played when `particleKey` has no sheet (doc 30 §1.7) — the move's
+     *  TYPE burst, so a move the manifest never shipped still reads as an
+     *  attack of the right element instead of rendering nothing. */
+    particleFallbackKey?: string;
+    animationType?: string;
+    /** Beam drawn along the hit line under the particle (doc 30 §3.3). */
+    beamKey?: string;
+    /** Beam drawn in place of the type burst when `particleKey` has no sheet. */
+    beamFallbackKey?: string;
+    /** `column` = a strike from above rather than a cast along the line. */
+    beamShape?: PMDBeamShape;
+    /** `user`: the particle plays on the attacker, not here (`inferVfxAnchor`). */
+    vfxAnchor?: PMDVfxAnchor;
+    attackerPosition?: { x: number; y: number };
+    targetPosition?: { x: number; y: number };
+    /** Multiplayer replication (doc 10 §2): what this resolution actually
+     *  applied, so the host can broadcast identical numbers to puppets. */
+    isCritical?: boolean;
+    typeEffectiveness?: number;
+    statusApplied?: string[];
+    /** PMD stat-stage deltas applied to the TARGET (post-clamp), by key. */
+    boostDeltas?: Record<string, number>;
+    healed?: number;
+    /**
+     * Statuses this resolution took OFF the target (a Heal Bell, Refresh,
+     * Healing Wish): `ReplicatedHit.cured` on the wire, removed on every copy
+     * before `statusApplied` lands.
+     */
+    cured?: string[];
+    /**
+     * This target's place in its strike's order, 0-based (doc 07 §3.5): an
+     * area move resolves its targets one at a time, and playback staggers
+     * each hit by `aoeHitStaggerMs(hitIndex)`. Absent on a result that is
+     * not one of a strike's targets (a charge turn, a whiff at nothing, the
+     * moves `resolveStrike` branches by name).
+     */
+    hitIndex?: number;
+}

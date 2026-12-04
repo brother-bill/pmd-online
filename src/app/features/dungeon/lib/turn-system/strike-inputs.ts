@@ -1,0 +1,317 @@
+/**
+ * The numbers one strike is resolved with, as pure functions of the two
+ * bodies and the floor: the hit chance the accuracy roll draws against, and
+ * the context the damage calc reads.
+ *
+ * `CombatResolver` resolves every strike through these, and anything that
+ * ESTIMATES a strike (the partner's expected-damage scorer) reads the same
+ * ones, so an estimate and the hit it predicts cannot drift apart. Nothing
+ * here draws from the gameplay RNG or writes to a body: the draws stay in
+ * the resolver, in the order they always had.
+ */
+import {
+    getPMDMove,
+    moveDamageRule,
+    pmdGenerations,
+    stageToMultiplier,
+    variableMoveType,
+} from '../../../../shared/lib/pokemon-data';
+import type { PMDDamageContext, PMDMove } from '../../../../shared/lib/pokemon-data';
+import type { TypeName } from '@pkmn/data';
+import { getItemDef } from '../../../../shared/config/item-registry';
+import { clamp01 } from '../../../../shared/lib/util/clamp';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { FloorConditionType } from './floor-condition-type';
+import { hasAfflictingStatus, hasStatus, hasSureShot, statusAccuracyStages } from './status-engine';
+import {
+    abilityAccuracyStageBonus,
+    abilityEvasionStageBonus,
+    abilityPairSpecialScalar,
+    activeAbility,
+} from './ability-engine';
+import { genderOf } from './gender';
+import {
+    CHEERLEADER_ATK_STAGES,
+    iqAccuracyMultiplier,
+    iqAccuracyPenalty,
+    iqCheerleader,
+    iqErraticPlayer,
+    iqSureHit,
+} from './iq-skills';
+import { floorMoveType, wonderRoomActive } from './floor-conditions';
+
+/** What one use of a move settled before it reached any target. */
+export interface StrikeUse {
+    /** Magnitude's level, rolled once on the resolving client. */
+    magnitudeLevel?: number;
+    /** Spit Up's stocks, already taken off the user. */
+    stockpileCount?: number;
+    /** Present's gift: a power, or 0 for the heal (`rollPresent`). */
+    presentPower?: number;
+    /** Psywave's share of the user's level, in percent (`rollPsywave`). */
+    psywavePercent?: number;
+    /** Me First's factor on the called move's damage (`EntityAction.damageScale`). */
+    damageScale?: number;
+}
+
+/**
+ * True when the strike cannot miss, so the resolver draws NO accuracy roll
+ * for it: a PMD sure-hit move (accuracy 0), the Sure-Hit Attacker IQ skill,
+ * or Sure Shot (Lock-On, Mind Reader). Kept apart from `strikeHitChance`
+ * because the draw is skipped only for these, never for a chance that the
+ * stages merely push to 1 or above.
+ */
+export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity): boolean {
+    // "Sure hit" moves (accuracy === 0 means always hits in PMD)
+    if (moveAccuracy === 0) return true;
+    // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
+    if (iqSureHit(attacker)) return true;
+    // Sure Shot (Lock-On, Mind Reader, EoS): the same, for a while.
+    return hasSureShot(attacker);
+}
+
+/**
+ * The probability, in [0, 1], that `attacker`'s move with `moveAccuracy`
+ * (already scaled by any linked-chain tax) lands on `target`: 1 for a sure
+ * hit (`strikeIsSureHit`), otherwise the PMD formula over accuracy and
+ * evasion stages, the stage abilities and the accuracy IQ skills.
+ *
+ * Held to 1 at the top. The roll is `rng() < p` with `rng()` in [0, 1), so a
+ * chance above 1 and a chance of exactly 1 always hit alike.
+ */
+export function strikeHitChance(
+    moveAccuracy: number,
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    weather?: string | null,
+): number {
+    if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
+
+    // Compound Eyes: a permanent accuracy stage bonus (PMD +2). Whiffer
+    // (doc 30 §1.1): the holder's own state takes stages OFF, in the same
+    // units and at the same place — it never touches `statStages`, so it
+    // ends with the state. Clamped to the 0–20 PMD stage range both ways.
+    const accStage = Math.max(
+        0,
+        Math.min(
+            20,
+            (attacker.stats.statStages?.accuracy ?? 10) +
+                abilityAccuracyStageBonus(attacker) +
+                statusAccuracyStages(attacker),
+        ),
+    );
+    // Sand Veil (its weather) and Tangled Feet (its confusion) are
+    // conditional evasion stages the holder carries but never OWNS in
+    // `statStages` — see abilityEvasionStageBonus for why they are added
+    // here instead of written into the stat.
+    const evaStage = Math.min(
+        20,
+        (target.stats.statStages?.evasion ?? 10) +
+            abilityEvasionStageBonus(target, weather, hasStatus(target, 'confusion')),
+    );
+    const accMultiplier = stageToMultiplier(accStage);
+    const evaMultiplier = stageToMultiplier(evaStage);
+
+    // PMD accuracy: moveAcc * (accMultiplier / evaMultiplier) / 100, then
+    // the attacker's Concentrator raises it and the target's evasion IQ
+    // skills (Quick Dodger / Clutch Performer / Concentrator) adjust it.
+    return clamp01(
+        ((moveAccuracy * accMultiplier) / evaMultiplier / 100) *
+            iqAccuracyMultiplier(attacker) *
+            iqAccuracyPenalty(target),
+    );
+}
+
+/** The type a strike carries this use, and what it was worked out from. */
+export interface StrikeMoveType {
+    dungeonId: string | undefined;
+    /** The attacker's held item by NAME, for Natural Gift. */
+    naturalGiftItem: string | null;
+    /** What Hidden Power / Natural Gift are this use (pmd-move-power.ts). */
+    variableType: TypeName | undefined;
+    conditions: readonly FloorConditionType[];
+    /** The floor's retype (Ion Deluge), when it applies. */
+    floorType: TypeName | undefined;
+    /** The type every type-keyed reaction reads; none for a typeless swing. */
+    effectType: TypeName | undefined;
+}
+
+/**
+ * The type `attacker`'s `move` has on this floor. Hidden Power and Natural
+ * Gift take theirs from the dungeon and the held item; Ion Deluge then
+ * retypes a Normal move (after the variable types, so a Hidden Power that
+ * rolled Normal is caught too). A typeless regular attack has no type at
+ * all, so Volt Absorb can't drink it and Type-Advantage Master can't sharpen
+ * it — Tackle's Normal typing is an implementation detail of the damage
+ * roll, not a property of the swing.
+ */
+export function strikeMoveType(
+    attacker: DungeonEntity,
+    move: PMDMove | null | undefined,
+    context: TurnEngineContext,
+    typeless = false,
+): StrikeMoveType {
+    const dungeonId = context.getDungeonId?.();
+    const naturalGiftItem = attacker.heldItem ? (getItemDef(attacker.heldItem)?.name ?? null) : null;
+    const variableType = move ? variableMoveType(move.id, { dungeonId, naturalGiftItem }) : undefined;
+    const conditions = context.getFloorConditions?.() ?? [];
+    const floorType = typeless ? undefined : floorMoveType(variableType ?? move?.type, conditions);
+    const effectType = typeless ? undefined : (floorType ?? variableType ?? move?.type);
+    return { dungeonId, naturalGiftItem, variableType, conditions, floorType, effectType };
+}
+
+/**
+ * The attacker's stat stages, raised for the Cheerleader IQ aura: if a
+ * living SAME-SIDE ally on one of the 8 neighbouring tiles holds Cheerleader,
+ * Attack & Sp. Atk go up CHEERLEADER_ATK_STAGES. Returns the original object
+ * when there's no boost (no clone, so the common path is allocation-free and
+ * a Cheerleader-less fight — e.g. the combat goldens — is byte-identical).
+ */
+export function cheerleaderAdjustedStages(
+    attacker: DungeonEntity,
+    context: TurnEngineContext,
+): DungeonEntity['stats']['statStages'] {
+    const stages = attacker.stats.statStages;
+    const attackerIsTeam = attacker.isPlayer || attacker.isAlly;
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+            if (dx === 0 && dy === 0) continue;
+            const ally = context.getEntityAt({
+                x: attacker.position.x + dx,
+                y: attacker.position.y + dy,
+            });
+            if (
+                ally &&
+                ally.id !== attacker.id &&
+                ally.stats.hp > 0 &&
+                (ally.isPlayer || ally.isAlly) === attackerIsTeam &&
+                iqCheerleader(ally)
+            ) {
+                return {
+                    ...stages,
+                    atk: Math.min(20, stages.atk + CHEERLEADER_ATK_STAGES),
+                    spAtk: Math.min(20, stages.spAtk + CHEERLEADER_ATK_STAGES),
+                };
+            }
+        }
+    }
+    return stages;
+}
+
+/**
+ * Who counts as "an ally on the floor" for `entity` — the Plus/Minus
+ * pairing, and nothing else so far. Floor-WIDE (the pair's lines say "on
+ * its side of the floor", not "next to it"), so it asks the context for the whole side
+ * rather than walking the eight neighbours the way Cheerleader does.
+ *
+ * A hostile's companions are the other hostiles; a team member's are the
+ * party — the LEADER included, which is why the leader is asked for
+ * separately: `getAllAllies` deliberately excludes them, so without this
+ * a Minus ally would never find the Plus on the Pokémon walking in front
+ * of it while the leader found the ally fine. Returns an empty list when
+ * the context offers neither hook, which is the right answer for a bare
+ * spec harness: no partner, no boost.
+ */
+export function floorCompanionsOf(
+    entity: DungeonEntity,
+    context: TurnEngineContext,
+): readonly DungeonEntity[] {
+    if (!entity.isPlayer && !entity.isAlly) return context.getAllEnemies?.() ?? [];
+    const leader = context.getTeamLeader?.();
+    const allies = context.getAllAllies?.() ?? [];
+    return leader ? [leader, ...allies] : allies;
+}
+
+/** `getPMDMove`, with an unknown move as `null` the way the resolver reads it. */
+function moveOrNull(moveName: string): PMDMove | null {
+    try {
+        return getPMDMove(moveName);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Everything `calculatePMDDamage` reads about this strike beyond the two
+ * species and the move: the real bodies' HP, level, stages and abilities,
+ * the floor's weather and conditions, the variable-power inputs `use`
+ * settled, and the type this use carries (`strikeMoveType`). `isCritical`
+ * is the crit roll's outcome, which the resolver draws before asking.
+ */
+export function strikeDamageContext(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    moveName: string,
+    use: StrikeUse,
+    context: TurnEngineContext,
+    isCritical: boolean,
+    /** This is the typeless regular attack wearing Tackle's stats. */
+    typeless = false,
+): Partial<PMDDamageContext> {
+    const move = moveOrNull(moveName);
+    const rule = move ? moveDamageRule(move.id) : undefined;
+    const { dungeonId, naturalGiftItem, conditions, floorType } = strikeMoveType(attacker, move, context, typeless);
+    const dexMove = pmdGenerations.get(9).moves.get(moveName);
+    return {
+        // Variable-power context (pmd-move-power.ts). Each field is
+        // read only by the moves whose rule names it.
+        magnitudeLevel: use.magnitudeLevel,
+        stockpileCount: use.stockpileCount,
+        presentPower: use.presentPower,
+        psywavePercent: use.psywavePercent,
+        dungeonId,
+        naturalGiftItem,
+        // The real bodies' HP, for the fixed-damage family — the
+        // calc's own Pokemon has species HP, never these.
+        attackerHp: attacker.stats.hp,
+        defenderHp: target.stats.hp,
+        // Dig's charge turn is this engine's "underground".
+        defenderDigging: target.stats.charging?.moveName === 'Dig',
+        attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
+        // A body with no roster IQ (a wild Pokémon, an escort) has 0.
+        attackerIq: attacker.stats.iq ?? 0,
+        movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
+        hitsOverride: dexMove?.multihit ? 1 : undefined,
+        attackerLevel: attacker.stats.level,
+        defenderLevel: target.stats.level,
+        // Cheerleader IQ: an adjacent ally raises the attacker's offenses.
+        attackerStatStages: cheerleaderAdjustedStages(attacker, context),
+        defenderStatStages: target.stats.statStages,
+        // Gastro Acid (dungeon moves 2/2): a suppressed ability is
+        // no ability to the calc either.
+        attackerAbility: activeAbility(attacker),
+        defenderAbility: activeAbility(target),
+        // Live HP + status state: pinch abilities (Torrent etc.),
+        // engine-side HP gates (Defeatist/Multiscale), and the PMD
+        // Guts/Marvel Scale modifiers all read these — the full-HP/
+        // no-status defaults kept them permanently inert (or, for
+        // Multiscale, permanently ON)
+        attackerHpFraction: attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
+        defenderHpFraction: target.stats.maxHp > 0 ? target.stats.hp / target.stats.maxHp : 1,
+        // Guts / Marvel Scale want "is something WRONG with it" —
+        // the defensive half lives in the same array, and a Reflect
+        // is not a burn to profit from.
+        attackerHasStatus: hasAfflictingStatus(attacker),
+        defenderHasStatus: hasAfflictingStatus(target),
+        isCritical,
+        isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
+        weather: context.getWeather?.() ?? undefined,
+        attackerCombatBonuses: attacker.stats.combatBonuses,
+        defenderCombatBonuses: target.stats.combatBonuses,
+        // Erratic Player IQ sharpens type match-ups in the damage roll.
+        iqSkills: iqErraticPlayer(attacker) ? ['Erratic Player'] : [],
+        typeless,
+        // Rivalry's gender term (doc 16). Derived, never rolled —
+        // `genderOf` reads the id, so asking costs no seeded draw
+        // and every peer gets the same answer for the same mob.
+        attackerGender: genderOf(attacker),
+        defenderGender: genderOf(target),
+        // Plus / Minus: live only while the other half of the pair is
+        // on the floor, which is a board question the calc can't ask.
+        pairSpecialScalar: abilityPairSpecialScalar(attacker, floorCompanionsOf(attacker, context)),
+        // The floor conditions the calc has to know (floor-conditions.ts).
+        ...(conditions.includes('gravity') ? { gravity: true } : {}),
+        ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
+        ...(floorType ? { moveType: floorType } : {}),
+    };
+}
