@@ -7,6 +7,7 @@ import { signalStore, withState, withComputed, withMethods, patchState } from '@
 import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
+import type { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { TurnPhase, DungeonEntitySnapshot, DamageTrace } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
@@ -1123,6 +1124,26 @@ export const DungeonTurnStore = signalStore(
         },
         setTerrainData(terrain: number[][]) {
             patchState(store, { terrainData: terrain });
+        },
+        /**
+         * One cell's terrain changed mid-floor (a broken wall,
+         * `lib/wall-break`). Patches a NEW `terrainData` (a new outer array
+         * and a new column), never the old one in place: the minimap's wall
+         * layer is cached on the array's identity, and an in-place write
+         * would never redraw it. A no-op (same array) when there is no
+         * terrain, the cell is off the map or the terrain is unchanged.
+         */
+        setTerrainAt(x: number, y: number, terrainType: TerrainType) {
+            patchState(store, s => {
+                const terrain = s.terrainData;
+                const column = terrain?.[x];
+                if (!terrain || !column || y < 0 || y >= column.length) return {};
+                if (column[y] === terrainType) return {};
+                const next = [...terrain];
+                next[x] = [...column];
+                next[x][y] = terrainType;
+                return { terrainData: next };
+            });
         },
         /** Declare this floor's darkness (doc 30 §1.3) — scene, per build. */
         setFloorDarkness(level: DarknessLevel) {
