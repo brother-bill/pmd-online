@@ -16,6 +16,7 @@ import { isMoveImplemented, SELF_ATTACK_BOOSTS } from './move-support';
 import { getPMDMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';
+import type { AllyTactic } from './ally-tactics';
 import type { DungeonEntity, EntityAction } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 
@@ -65,12 +66,17 @@ function world(opts: {
     species?: string;
     foes?: GridPosition[];
     partnerIsEnemy?: boolean;
+    /** The partner's order (default the shipped default, "Let's go together"). */
+    tactic?: AllyTactic;
+    /** Where the partner starts (default (2,2), beside the leader). */
+    partnerAt?: GridPosition;
 }) {
     TestBed.resetTestingModule();
     const store = TestBed.configureTestingModule({}).inject(DungeonTurnStore);
     store.startDungeon();
     const leader = body('player', { x: 1, y: 2 }, { species: 'Squirtle', moves: ['Tackle'], isPlayer: true });
-    const partner = body(opts.partnerIsEnemy ? 'enemy-buffer' : PARTNER, { x: 2, y: 2 }, {
+    if (opts.tactic) store.setAllyTactic(PARTNER, opts.tactic);
+    const partner = body(opts.partnerIsEnemy ? 'enemy-buffer' : PARTNER, opts.partnerAt ?? { x: 2, y: 2 }, {
         species: opts.species ?? 'Charmander',
         moves: opts.moves,
         isAlly: !opts.partnerIsEnemy,
@@ -122,8 +128,13 @@ describe('partner buff rung — when it casts', () => {
         const swords = cast(actions, 'Swords Dance');
         expect(swords).toBeGreaterThan(TURNS * BALANCE.allyBuffShare * 0.5);
         expect(swords).toBeLessThan(TURNS * Math.min(1, BALANCE.allyBuffShare * 1.5));
-        // The turns it did not buff, it walked toward the foe.
-        expect(actions.filter(a => a.type === 'move')).toHaveLength(TURNS - swords);
+        // The turns it did not buff, it stayed with the leader at (1,2)
+        // ("Let's go together" never closes on a foe outside its
+        // engagement set): no swing, and no step off his side.
+        expect(actions.filter(a => a.type === 'attack' && a.moveName !== 'Swords Dance')).toHaveLength(0);
+        for (const a of actions.filter(a => a.type === 'move')) {
+            expect(Math.max(Math.abs(a.targetPosition!.x - 1), Math.abs(a.targetPosition!.y - 2))).toBeLessThanOrEqual(1);
+        }
     });
 
     it('casts Nasty Plot for a special attacker', () => {
@@ -155,12 +166,19 @@ describe('partner buff rung — when it does not', () => {
         expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
     });
 
-    it('never for a foe nearer the leader than the partner (the leader\'s fight, joined instead)', () => {
-        // (0,1) is beside the leader at (1,2) and two tiles from the partner.
-        const w = world({ moves: ['Swords Dance', 'Scratch'], foes: [{ x: 0, y: 1 }] });
-        const actions = decisions(w.engine, w.partner);
-        expect(cast(actions, 'Swords Dance')).toBe(0);
-        expect(actions.some(a => a.type === 'move')).toBe(true);
+    it.each(['go-after-foes', 'group-safety'] as const)(
+        'under %s, never for a foe nearer the leader than the partner (the leader\'s fight, joined instead)',
+        tactic => {
+            // (0,1) is beside the leader at (1,2) and two tiles from the partner.
+            const w = world({ moves: ['Swords Dance', 'Scratch'], foes: [{ x: 0, y: 1 }], tactic });
+            expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
+        },
+    );
+
+    it('under go-after-foes, casts with a foe 3 tiles off wherever the leader stands', () => {
+        // The partner two tiles from the leader: that order keeps no one close.
+        const w = world({ moves: ['Swords Dance', 'Scratch'], tactic: 'go-after-foes', partnerAt: { x: 3, y: 2 }, foes: [{ x: 6, y: 3 }] });
+        expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBeGreaterThan(0);
     });
 
     it('never past the cap', () => {
@@ -220,6 +238,36 @@ describe('partner buff rung — when it does not', () => {
         w.partner.position = { x: 3, y: 3 };
         expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
         expect(EnemyAI.mayChoose('Swords Dance')).toBe(false);
+    });
+});
+
+describe('partner buff rung — "Let\'s go together" (#2277)', () => {
+    // The foe at (5,3) is outside the engagement set (beside neither the
+    // partner nor the leader), so the partner fights it not at all: it may
+    // only spend a turn buffing for it, and only without leaving the leader.
+
+    it('casts beside a leader who stands still, and otherwise stays with him', () => {
+        const w = world({ moves: ['Swords Dance', 'Scratch'], tactic: 'together' });
+        const actions = decisions(w.engine, w.partner);
+        expect(cast(actions, 'Swords Dance')).toBeGreaterThan(0);
+        // Never a step toward the foe: every move it makes is a follow.
+        expect(actions.filter(a => a.type === 'attack' && a.moveName !== 'Swords Dance')).toHaveLength(0);
+    });
+
+    it('never when it is not beside the leader: it walks back to him instead', () => {
+        const w = world({ moves: ['Swords Dance', 'Scratch'], tactic: 'together', partnerAt: { x: 3, y: 2 } });
+        const action = EnemyAI.decide(w.partner, w.engine);
+        expect(action.type).toBe('move');
+        expect(Math.abs((action.targetPosition?.x ?? 99) - 1)).toBeLessThanOrEqual(1);
+        expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
+    });
+
+    it('never on a round the leader stepped away: it follows him', () => {
+        const w = world({ moves: ['Swords Dance', 'Scratch'], tactic: 'together' });
+        // The leader walked off (2,1) this round, so standing still would
+        // drop behind him.
+        vi.spyOn(w.engine, 'leaderVacatedTile').mockReturnValue({ x: 2, y: 1 });
+        expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
     });
 });
 

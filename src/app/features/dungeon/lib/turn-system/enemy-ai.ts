@@ -787,6 +787,14 @@ export class EnemyAI {
             // 2026-12-04: the partner left a retreating leader to fight a foe
             // a tile or two off).
             if (orders && engages && !engages(player)) {
+                // The one turn it may spend on that foe without leaving the
+                // leader: a self stat boost, cast standing beside a leader
+                // who did not step away this round (#5608). Casting moves
+                // nobody, so the partner is still beside him after it.
+                if (!movementOnly && this.staysWithLeader(entity, leader, context)) {
+                    const buff = this.tryAllyBuff(entity, player, context, true);
+                    if (buff) return buff;
+                }
                 return this.followLeader(entity, context, moveWalkable, orders, leader, lastResortWalkable);
             }
 
@@ -1562,6 +1570,10 @@ export class EnemyAI {
      *    (a foe the leader meets first is the leader's fight, and the
      *    partner's turn is worth more joining it; the sim's `buff-kit`,
      *    where buffing behind a leader who charges cost damage per turn);
+     *    under "Let's go together" a foe outside the engagement set is
+     *    buffed against only from beside a leader who stood still this
+     *    round (`staysWithLeader`), and the nearer-the-leader test is
+     *    skipped there, because that partner never goes to join anyway;
      *  - HP is at least `BALANCE.allyBuffMinHp` of max;
      *  - the move raises the stage that feeds the category of the partner's
      *    best damaging move against that foe (no Swords Dance for a
@@ -1576,6 +1588,8 @@ export class EnemyAI {
         entity: DungeonEntity,
         foe: DungeonEntity,
         context: TurnEngineContext,
+        /** "Let's go together" beside the leader: the foe comes at the pair. */
+        besideLeader = false,
     ): EntityAction | null {
         if (!entity.isAlly || context.neutralSides) return null;
         if (!entity.moves.some(name => SELF_ATTACK_BOOSTS[name])) return null;
@@ -1584,8 +1598,17 @@ export class EnemyAI {
         if (foeDist > BALANCE.allyBuffFoeRange) return null;
         // The foe has to be coming at the PARTNER. One nearer the leader is
         // the leader's fight already, and the turn is better spent joining it.
+        // A "Let's go together" partner beside the leader never joins a fight
+        // outside its engagement set, so for it the foe is coming at both.
         const leader = context.getEntitiesById?.('player');
-        if (leader && leader.stats.hp > 0 && chebyshev(leader.position, foe.position) < foeDist) return null;
+        if (
+            !besideLeader &&
+            leader &&
+            leader.stats.hp > 0 &&
+            chebyshev(leader.position, foe.position) < foeDist
+        ) {
+            return null;
+        }
         const foeAdjacent = getAdjacentPositions(entity.position).some(({ pos }) => {
             const occupant = context.getEntityAt(pos);
             return !!occupant && occupant.stats.hp > 0 && areHostile(entity, occupant);
@@ -1602,6 +1625,22 @@ export class EnemyAI {
         );
         if (!moveName || !chance(BALANCE.allyBuffShare)) return null;
         return { type: 'attack', direction: entity.direction, moveName };
+    }
+
+    /**
+     * Would a turn spent in place keep this ally with the leader? It stands
+     * beside him (Chebyshev 1) and he did not walk this round, so he is not
+     * on his way somewhere. A leader who just stepped is followed, never
+     * buffed behind (#2277: the partner must not leave a retreating leader).
+     */
+    private static staysWithLeader(
+        entity: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        context: TurnEngineContext,
+    ): boolean {
+        if (!leader || leader.id === entity.id || leader.stats.hp <= 0) return false;
+        if (chebyshev(entity.position, leader.position) > 1) return false;
+        return !context.leaderVacatedTile?.();
     }
 
     /**
