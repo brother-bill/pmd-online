@@ -50,16 +50,35 @@ describe('evolution bands (item-registry)', () => {
 describe('BALANCE.evolutionItems', () => {
     const tuning = BALANCE.evolutionItems;
 
-    it('gives the box the ~51% / 45% / 4% band split its comment states', () => {
-        const mass = EVOLUTION_BANDS.map(band => evolutionItemsInBand(band).length * tuning.boxWeight[band]);
-        const total = mass.reduce((sum, m) => sum + m, 0);
-        const [common, special, treasure] = mass.map(m => m / total);
-        expect(common).toBeCloseTo(0.51, 2);
-        expect(special).toBeCloseTo(0.45, 2);
-        expect(treasure).toBeCloseTo(0.04, 2);
-        // Commonest band first, and each common item worth more draws than each special one.
-        expect(tuning.boxWeight.common).toBeGreaterThan(tuning.boxWeight.special);
-        expect(tuning.boxWeight.special).toBeGreaterThan(tuning.boxWeight.treasure);
+    it('gives every tier-2 box its bands, and every band a box', () => {
+        expect(Object.keys(tuning.tier2BoxBands).sort((a, b) => a.localeCompare(b))).toEqual([
+            'box_deluxe',
+            'box_pretty',
+            'box_shiny',
+        ]);
+        expect(new Set(Object.values(tuning.tier2BoxBands).flat())).toEqual(new Set(EVOLUTION_BANDS));
+        // Only the Deluxe Box can hold a ribbon-type item.
+        expect(tuning.tier2BoxBands.box_deluxe).toContain('treasure');
+        expect(tuning.tier2BoxBands.box_pretty).not.toContain('treasure');
+        expect(tuning.tier2BoxBands.box_shiny).not.toContain('treasure');
+    });
+
+    it('ramps the tier-2 box toward the rarer boxes with depth, never ruling one out', () => {
+        const { shallowLevel, deepLevel, shallow, deep } = tuning.tier2BoxByDepth;
+        expect(deepLevel).toBeGreaterThan(shallowLevel);
+        for (const weights of [shallow, deep]) {
+            for (const w of Object.values(weights)) expect(w).toBeGreaterThan(0);
+        }
+        const share = (w: typeof shallow, box: keyof typeof shallow) =>
+            w[box] / (w.box_pretty + w.box_shiny + w.box_deluxe);
+        expect(share(deep, 'box_deluxe')).toBeGreaterThan(share(shallow, 'box_deluxe'));
+        expect(share(deep, 'box_shiny')).toBeGreaterThan(share(shallow, 'box_shiny'));
+        expect(share(deep, 'box_pretty')).toBeLessThan(share(shallow, 'box_pretty'));
+        // The ribbon odds the comment states: Deluxe share x 3 treasure of its 19 items.
+        const deluxeItems = tuning.tier2BoxBands.box_deluxe.reduce((n, band) => n + evolutionItemsInBand(band).length, 0);
+        const ribbons = evolutionItemsInBand('treasure').length / deluxeItems;
+        expect(share(shallow, 'box_deluxe') * ribbons).toBeCloseTo(0.008, 3);
+        expect(share(deep, 'box_deluxe') * ribbons).toBeCloseTo(0.047, 3);
     });
 
     it('keeps the stall and notice numbers in range', () => {
@@ -69,7 +88,8 @@ describe('BALANCE.evolutionItems', () => {
         expect(tuning.stallStockSize.max).toBeGreaterThanOrEqual(tuning.stallStockSize.min);
         // A stall never shows more than its band holds.
         expect(tuning.stallStockSize.max).toBeLessThanOrEqual(evolutionItemsInBand('common').length);
-        expect(tuning.stallBasePrice.special).toBeGreaterThan(tuning.stallBasePrice.common);
+        // EoS's one price for every evolution item (owner, 2026-12-04).
+        expect(tuning.stallBasePrice).toEqual({ common: 1000, special: 1000 });
         expect(tuning.boardTreasureChance).toBeGreaterThan(0);
         expect(tuning.boardTreasureChance).toBeLessThan(1);
         expect(tuning.boardTreasureMinDifficulty).toBe(5);

@@ -1,6 +1,7 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
 import type { FlowerStage } from './flower-genetics';
 import type { ThemeTag } from './dungeon-registry';
+import type { EvolutionBand } from './evolution-band.config';
 import type { ReceiveBudgetTable } from '../lib/net/receive-budget';
 
 // ─── one walking pace, two movement systems ───
@@ -2995,7 +2996,7 @@ export const BALANCE = {
     /**
      * Evolution items by rarity band (`evolution-band.config.ts`, owner
      * 2026-12-04, #5498). Every number the evolution stall, the tier-2
-     * deposit box and the 5-star notice treasure read lives here, so none of
+     * deposit boxes and the 5-star notice treasure read lives here, so none of
      * those tickets edits this file. Explorers of Sky's numbers are the
      * reference (`docs/faq/evolution.txt` §4.3).
      */
@@ -3016,16 +3017,39 @@ export const BALANCE = {
          * markup (`dungeonBuyPrice`), by band. NOT the registry's 3000: run
          * money is only what the run found (~330 Poké a floor at DL 48), and
          * at 3000 a DL-48 Water Stone costs 7320, a whole dungeon's piles.
-         * EoS sold every item at 1000; the special band costs twice that.
+         * EoS sold every item at 1000, and so do we (owner, 2026-12-04):
+         * the special band's rarity comes from where its stalls are, not
+         * from its price.
          */
-        stallBasePrice: { common: 1000, special: 2000 },
+        stallBasePrice: { common: 1000, special: 1000 },
         /**
-         * Weight of ONE item of each band in the tier-2 deposit box. With 9
-         * common, 16 special and 3 treasure items that is ~51% / 45% / 4%
-         * of boxes opened by band, and each common item twice as likely as
-         * each special one.
+         * What each tier-2 deposit box can hold, by band (owner, 2026-12-04,
+         * #5498 option 2). A box draws uniformly from its bands' items, so
+         * its name tells the player what kind of find it is: a Pretty Box
+         * holds a common item, a Shiny Box a special one, and a Deluxe Box a
+         * special or treasure one (3 of its 19 items are ribbon-type).
          */
-        boxWeight: { common: 4, special: 2, treasure: 1 },
+        tier2BoxBands: {
+            box_pretty: ['common'],
+            box_shiny: ['special'],
+            box_deluxe: ['special', 'treasure'],
+        } as Record<'box_pretty' | 'box_shiny' | 'box_deluxe', readonly EvolutionBand[]>,
+        /**
+         * Which tier-2 box a floor places, weighted by dungeon level (the
+         * depth ramp). A box is opened in town, long after its floor is
+         * gone, so depth acts here, where the box is placed. Weights move
+         * linearly from `shallow` at `shallowLevel` and below to `deep` at
+         * `deepLevel` and above. Every box stays possible at every depth:
+         * jackpots can turn up early (owner, 2026-12-04), they are just
+         * likelier deep. Per tier-2 box that is a ribbon-type item about
+         * 0.8% of the time at the shallow end and about 4.7% at the deep end.
+         */
+        tier2BoxByDepth: {
+            shallowLevel: 10,
+            deepLevel: 80,
+            shallow: { box_pretty: 70, box_shiny: 25, box_deluxe: 5 },
+            deep: { box_pretty: 25, box_shiny: 45, box_deluxe: 30 },
+        },
         /**
          * Chance a daily board notice of `boardTreasureMinDifficulty` stars
          * or more also pays a treasure-band item. EoS paid each of the three

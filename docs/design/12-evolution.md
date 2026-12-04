@@ -60,11 +60,16 @@ is Explorers of Sky's own shop lists:
 - **Evolution stalls in dungeons.** On designated mid- and late-game
   dungeons, a share of the floor's Kecleon stalls sell evolution items
   instead: the common band in the mid game, the special band later, never
-  treasure. A few items a stall, priced from a band base before the depth
-  markup.
-- **The tier-2 deposit box**, its draw weighted by band (about 51% common,
-  45% special and 4% treasure per box opened). The one box that can hold a
-  treasure-band item.
+  treasure. A few items a stall, 1000 Poké before the depth markup, every
+  band alike, as in EoS.
+- **The tier-2 deposit boxes**, one band each: a Pretty Box holds a common
+  item, a Shiny Box a special one, a Deluxe Box a special or treasure one
+  (the only box that can hold a ribbon-type item). The box itself cannot
+  know its floor once it is in the bag, so the dungeon level decides WHICH
+  box a floor places: mostly Pretty in shallow dungeons, more Shiny and
+  Deluxe deep. Every box stays possible at every depth, so a jackpot can
+  turn up early (owner, 2026-12-04); a ribbon-type item is about 0.8% of
+  tier-2 boxes in the shallowest dungeons and about 4.7% in the deepest.
 - **5-star daily board notices**: a small chance of a treasure-band item on
   top of the notice's reward.
 
