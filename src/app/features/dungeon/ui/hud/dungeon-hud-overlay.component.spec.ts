@@ -314,6 +314,79 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(document.activeElement).toBe(game);
     });
 
+    /**
+     * The minimap's walk-to cursor (owner 2026-12-04). The stub minimap gets
+     * the plate and button its template draws, so the group can take focus.
+     */
+    function withMap(view: ReturnType<typeof setup>) {
+        const minimap = view.host.querySelector('app-dungeon-minimap')!;
+        const plate = document.createElement('div');
+        plate.dataset['hudGroup'] = 'map';
+        const mapButton = document.createElement('button');
+        mapButton.className = 'map-button';
+        plate.append(mapButton);
+        minimap.append(plate);
+        return mapButton;
+    }
+
+    it('F6 reaches the map second, after the toolbar (owner 2026-12-04)', () => {
+        const view = setup();
+        const mapButton = withMap(view);
+        view.f6();
+        expect(view.overlay.activeFocusGroup()).toBe('toolbar');
+        view.f6();
+        expect(view.overlay.activeFocusGroup()).toBe('map');
+        expect(document.activeElement).toBe(mapButton);
+        view.f6();
+        expect(document.activeElement).toBe(view.card);
+    });
+
+    it('Shift+M and the pad\'s L3 go straight to the map, and again hand the game back', () => {
+        const view = setup();
+        const mapButton = withMap(view);
+        const sizeBefore = TestBed.inject(UiSettingsService).dungeonHudPrefs(false).minimap;
+        const shiftM = new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', shiftKey: true, bubbles: true, cancelable: true });
+        document.dispatchEvent(shiftM);
+        expect(shiftM.defaultPrevented).toBe(true);
+        expect(view.store.hudFocusActive()).toBe(true);
+        expect(view.overlay.activeFocusGroup()).toBe('map');
+        expect(document.activeElement).toBe(mapButton);
+        // M's map size did not cycle on the same press.
+        expect(TestBed.inject(UiSettingsService).dungeonHudPrefs(false).minimap).toBe(sizeBefore);
+        view.overlay.onFocusPad(HUD_FOCUS_PAD.MAP);
+        expect(view.store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(view.game);
+        view.overlay.onFocusPad(HUD_FOCUS_PAD.MAP);
+        expect(document.activeElement).toBe(mapButton);
+        // From another group, it moves to the map rather than leaving.
+        view.f6();
+        expect(view.overlay.activeFocusGroup()).toBe('moves');
+        view.overlay.onFocusPad(HUD_FOCUS_PAD.MAP);
+        expect(view.overlay.activeFocusGroup()).toBe('map');
+    });
+
+    it('a spot picked on the map asks the scene for the walk and hands the game back', () => {
+        const view = setup();
+        withMap(view);
+        view.overlay.toggleMapFocus();
+        expect(view.store.hudFocusActive()).toBe(true);
+        // The stub is a plain element, so the binding's $event is the DOM
+        // event itself: it carries the tile as the real output's value would.
+        view.host.querySelector('app-dungeon-minimap')!.dispatchEvent(Object.assign(new Event('walk'), { x: 7, y: 3 }));
+        view.fixture.detectChanges();
+        expect(view.store.mapWalkRequest()).toEqual({ x: 7, y: 3 });
+        expect(view.store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(view.game);
+        expect(view.store.takeMapWalkRequest()).toEqual({ x: 7, y: 3 });
+        expect(view.store.mapWalkRequest()).toBeNull();
+    });
+
+    it('the map is not reached while it cannot take focus (hidden, folded, the leader blinded)', () => {
+        const view = setup();
+        view.overlay.toggleMapFocus();
+        expect(view.store.hudFocusActive()).toBe(false);
+    });
+
     it('F6 lands on Skip tutorial while it is offered, the key its glyph names (R70)', () => {
         const { store, host, map, f6 } = setup();
         // Put after the group's other buttons, so landing on it is the

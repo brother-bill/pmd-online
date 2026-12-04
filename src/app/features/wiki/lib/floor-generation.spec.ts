@@ -334,6 +334,7 @@ describe('the words', () => {
         expect(words('monsterHouse')).toBe(monsterHouseChance(first) > 0
             ? `${first.monster_house_chance}% chance`
             : first.monster_house_chance > 0 ? `None yet (set to ${first.monster_house_chance}%)` : 'Never');
+        expect(words('wonderTile')).toBe(`${Math.round(BALANCE.wonderTileFloorChance * 1000) / 10}% chance`);
         expect(words('hiddenStairs')).toBe(`${Math.round(BALANCE.hiddenStairsChance * 1000) / 10}% chance`);
         expect(words('dungeons')).toMatch(/^Tiny Woods to .+ \(\d+ dungeons\)$/);
     });

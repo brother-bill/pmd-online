@@ -141,6 +141,12 @@ export interface FloorGenerationProfile {
      * tutorial: the dungeon scene skips the roll there.
      */
     readonly hiddenStairsChance: number;
+    /**
+     * Share of floors whose seed rolls one extra Wonder Tile on top of the
+     * trap pool's (`layBonusWonderTile`, `BALANCE.wonderTileFloorChance`).
+     * Never on the tutorial, a boss floor, a dojo mat or a detour floor.
+     */
+    readonly bonusWonderTileChance: number;
 }
 
 /**
@@ -160,5 +166,6 @@ export function floorGenerationProfile(dl?: number, profileId?: string): FloorGe
         profileId,
         floor: withOverride(base, profileId),
         hiddenStairsChance: BALANCE.hiddenStairsChance,
+        bonusWonderTileChance: BALANCE.wonderTileFloorChance,
     };
 }

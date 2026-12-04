@@ -26,6 +26,7 @@
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
  * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
  *   the trap pool and `trapIdentityAt`,
+ * - the bonus Wonder Tile (`layBonusWonderTile`, `wonderTileFloorChance`),
  * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`.
  *
  * You do not have to remember that list. `floor-purity.spec.ts` pins the
@@ -127,5 +128,16 @@
  *     (DL 21) is unchanged. The profile also gained the per-dungeon
  *     override layer (`BALANCE.floorPropertyOverrides`), whose one row (the
  *     Pit's) is empty, so it moved nothing.
+ *
+ * 9 — a seeded share of floors lays one extra Wonder Tile (owner,
+ *     2026-12-04: more Wonder Tiles, never one on every floor).
+ *     `layBonusWonderTile` (floor-dressing.ts) rolls
+ *     `BALANCE.wonderTileFloorChance` off the floor seed's own hash and
+ *     puts the tile on a plain room tile picked the same way, after
+ *     `processGenerationResult`, and the fingerprint lays it in the same
+ *     place. It draws nothing from the gameplay stream, so items, traps
+ *     and the enemy roster are untouched. None of the three pinned floors
+ *     rolls one, so their hashes did not move; the one floor in seven or so
+ *     that does carries a Wonder Tile a v8 code's floor did not have.
  */
-export const GENERATOR_VERSION = 8;
+export const GENERATOR_VERSION = 9;
