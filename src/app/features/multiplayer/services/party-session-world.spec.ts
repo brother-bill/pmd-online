@@ -268,6 +268,26 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(h.party.sent.some(s => s.name === 'runStart')).toBe(true);
         });
 
+        it('keeps a Team-channel line (c: p) off the world room, and the party still gets it (doc 84 §3)', async () => {
+            const flags = BALANCE as { worldTeamTalk: boolean };
+            const before = flags.worldTeamTalk;
+            flags.worldTeamTalk = true;
+            onTestFinished(() => void (flags.worldTeamTalk = before));
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
+            h.deliver('presence', MATE, 'p-bob');
+
+            h.session.sendChat({ k: 't', p: '', t: 'just us', ts: 1, seq: 1, c: 'p' });
+            h.session.sendChat({ k: 'q', p: 'greet.hello', t: '', ts: 2, seq: 2, c: 'p' });
+            h.session.sendChat({ k: 't', p: '', t: 'hello all', ts: 3, seq: 3 });
+
+            const chats = h.worldFrames().filter(f => f['a'] === 'chat').map(f => f['d'] as { t: string; c?: string });
+            expect(chats.map(c => c.t)).toEqual(['hello all']);
+            expect(chats.some(c => 'c' in c), 'the relay never sees the marker').toBe(false);
+            expect(h.party.sent.filter(s => s.name === 'chat')).toHaveLength(3);
+        });
+
         it('projects presence onto the town keys and strips every party-only field', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');

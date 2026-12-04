@@ -5298,7 +5298,16 @@
             "emptyWorldTalk": "Aún no hay mensajes. Todos los que están aquí ven lo que dices.",
             "emptyWorldPartyTalk": "Aún no hay mensajes. Todos los que están aquí y tu grupo ven lo que dices.",
             "openWorldTalk": "Abrir el chat: todos los que están aquí ven lo que dices",
-            "startParty": "Jugar juntos…"
+            "startParty": "Jugar juntos…",
+            "channel": {
+                "team": "Equipo",
+                "town": "Pueblo",
+                "nowTeam": "Equipo: solo tu grupo oye lo que dices.",
+                "nowTown": "Pueblo: todos los que están aquí y tu grupo oyen lo que dices.",
+                "switchTo": "Cambiar a {{channel}}.",
+                "speech": "Chat de {{channel}}, {{line}}"
+            },
+            "emptyTeamChannel": "Aún no hay mensajes. En Equipo, solo tu grupo ve lo que dices."
         },
         "party": {
             "full": "El equipo {{code}} está lleno. Ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",
@@ -18480,6 +18489,14 @@
             "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
             "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
             "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas"
+        }
+    },
+    "purse": {
+        "carried": "Llevas {{amount}} P",
+        "banked": "Banco {{amount}} P",
+        "aria": {
+            "carried": "Llevas: {{amount}} Poké",
+            "banked": "En el banco: {{amount}} Poké"
         }
     },
     "zone": {

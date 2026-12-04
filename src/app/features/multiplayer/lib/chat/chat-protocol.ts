@@ -34,7 +34,7 @@ export function worldCarriesChatKind(kind: unknown): boolean {
 }
 
 /** Wire payload — flat scalars only (same index-signature rule as presence). */
-export interface ChatPayload {
+interface ChatPayloadFields {
     [key: string]: string | number;
     /** 'q' = Quick Chat phrase, 't' = Team Talk free text, 'e' = emote. */
     k: ChatKind;
@@ -47,6 +47,34 @@ export interface ChatPayload {
     /** Per-sender running sequence — duplicate drop + stable tie-break. */
     seq: number;
 }
+
+/**
+ * The wire payload. `c` sits outside the index signature only because an
+ * optional key cannot sit inside one (TS2411); on the wire it is one more
+ * flat scalar.
+ */
+export type ChatPayload = ChatPayloadFields & {
+    /**
+     * `'p'` = said to the party only although the sender holds a world: the
+     * Team channel (doc 84 §3). Absent on every other line, and on every line
+     * from a build before doc 84. The session never puts a `'p'` line on the
+     * world room, so the relay never sees the key at all.
+     */
+    c?: 'p';
+};
+
+/**
+ * Which conversation a log line belongs to (doc 84): `team` = only the party
+ * heard it, `town` = it reached a Zosma world room too, so people outside the
+ * party could hear it.
+ */
+export type ChatChannel = 'team' | 'town';
+
+/** The visible tag on a line, and the toggle's words (`story.chat.channel.*`). */
+export const CHAT_CHANNEL_KEYS: Readonly<Record<ChatChannel, string>> = {
+    team: 'story.chat.channel.team',
+    town: 'story.chat.channel.town',
+};
 
 /** Phrase ids are config keys, never free text — keep them short and sane. */
 const MAX_PHRASE_ID_CHARS = 64;
@@ -74,13 +102,17 @@ export function parseChatPayload(raw: unknown): ChatPayload | null {
         const text = p['t'].trim();
         if (text.length === 0 || p['t'].length > BALANCE.chatMaxChars) return null;
     }
-    return {
+    const payload: ChatPayload = {
         k: p['k'],
         p: p['p'],
         t: p['t'],
         ts: p['ts'],
         seq: p['seq'],
     };
+    // Any other value of `c` is an unknown marker from a later build: the
+    // line is still a line, said to whoever its room reached.
+    if (p['c'] === 'p') payload.c = 'p';
+    return payload;
 }
 
 /** One rendered log line (post-filter, post-mute — display-ready). */

@@ -662,6 +662,11 @@ or Team Talk needs.
 - A line is tagged with the room it arrived by, as
   `onChat(payload, fromPeerId, via: 'world' | 'party')`. `ChatPayload` does
   not change.
+- **Amended 2026-12-04 (doc 84 §3):** with world talk on, a typed line went
+  to both rooms with no way to speak to the party alone. The chat log's head
+  now has a Team / Town toggle while both rooms are held. Team marks the
+  line `c: 'p'`, and `sendChat` keeps it off the world room, so the relay
+  never sees it; Town is the behavior above, and the default.
 - **Shipped (1b-7).** What the build settled beyond the text above:
   - A **world line** is one the world could hear: anything the world room
     carried to us (a party copy included, when the world's copy arrives as

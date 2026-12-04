@@ -35,6 +35,16 @@ describe('chat payload validation (doc 23 transport)', () => {
         ).not.toBeNull();
     });
 
+    it('keeps the party-only marker (doc 84) and nothing else of an unknown key', () => {
+        expect(parseChatPayload({ k: 't', p: '', t: 'just us', ts: 1, seq: 0, c: 'p' })).toEqual({
+            k: 't', p: '', t: 'just us', ts: 1, seq: 0, c: 'p',
+        });
+        // A marker this build does not know leaves a plain line, never a drop.
+        const later = parseChatPayload({ k: 'q', p: 'social.hello', t: '', ts: 1, seq: 0, c: 'friends', x: 1 });
+        expect(later).toEqual({ k: 'q', p: 'social.hello', t: '', ts: 1, seq: 0 });
+        expect(later).not.toHaveProperty('c');
+    });
+
     it('drops unknown kinds, junk shapes and missing fields', () => {
         expect(parseChatPayload(null)).toBeNull();
         expect(parseChatPayload('chat')).toBeNull();
