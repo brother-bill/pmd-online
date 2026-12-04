@@ -56,6 +56,8 @@ function render(inBlast: number, answer: boolean) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
+                // The main page's purse: Poké picked up on this run
+                runMoney: () => 0,
                 inventory: signal([]),
                 looseCount: () => 0,
                 playerEntity: signal(leader(inBlast)),

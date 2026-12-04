@@ -18785,6 +18785,14 @@
             "home": "{{used}} of {{max}} home storage stacks used"
         }
     },
+    "purse": {
+        "carried": "Carried {{amount}} P",
+        "banked": "Bank {{amount}} P",
+        "aria": {
+            "carried": "Carried: {{amount}} Poké",
+            "banked": "Banked: {{amount}} Poké"
+        }
+    },
     "zone": {
         "eos": {
             "beach": "Beach",

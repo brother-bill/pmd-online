@@ -18441,6 +18441,14 @@
             "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas"
         }
     },
+    "purse": {
+        "carried": "Llevas {{amount}} P",
+        "banked": "Banco {{amount}} P",
+        "aria": {
+            "carried": "Llevas: {{amount}} Poké",
+            "banked": "En el banco: {{amount}} Poké"
+        }
+    },
     "zone": {
         "eos": {
             "beach": "Playa",
