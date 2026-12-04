@@ -3,6 +3,7 @@ import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
+import type { EvolutionBand } from './evolution-band.config';
 import { COMPOST_ITEM_ID, LUCKY_CHARM_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
@@ -277,6 +278,14 @@ export interface ItemDef {
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
+     * How rare an evolution item is (owner 2026-12-04), set on every row
+     * with `evolutionItem` and on no other. It decides where the item can
+     * come from (an evolution stall, the tier-2 deposit box, a 5-star
+     * notice); see `EvolutionBand`, and `evolutionItemsInBand` for a band's
+     * list.
+     */
+    evolutionBand?: EvolutionBand;
+    /**
      * Trade Post eligible (doc 24 §5): the server may MINT this item into a
      * player's Vault, so it can be listed, imported and parcelled. It does
      * NOT mean a bag copy can be traded — nothing ever leaves the local save.
@@ -481,37 +490,42 @@ const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, buyPrice, sellPrice])
 // (PMD_ITEM_EVOLUTION). Each has its own `Evo_*` icon (2026-10-04); before
 // that they shared the Stone/Bow/Rock/Scarf/Band art. King's Rock is the one
 // still on a shared texture — no `Evo_` icon was drawn for it.
-const EVO_ITEM: Record<string, { name: string; texture: string }> = {
-    fire_stone: { name: 'Fire Stone', texture: 'Evo_Fire_Stone.None' },
-    water_stone: { name: 'Water Stone', texture: 'Evo_Water_Stone.None' },
-    leaf_stone: { name: 'Leaf Stone', texture: 'Evo_Leaf_Stone.None' },
-    thunderstone: { name: 'Thunderstone', texture: 'Evo_Thunderstone.None' },
-    moon_stone: { name: 'Moon Stone', texture: 'Evo_Moon_Stone.None' },
-    sun_stone: { name: 'Sun Stone', texture: 'Evo_Sun_Stone.None' },
-    shiny_stone: { name: 'Shiny Stone', texture: 'Evo_Shiny_Stone.None' },
-    dusk_stone: { name: 'Dusk Stone', texture: 'Evo_Dusk_Stone.None' },
-    dawn_stone: { name: 'Dawn Stone', texture: 'Evo_Dawn_Stone.None' },
-    oval_stone: { name: 'Oval Stone', texture: 'Evo_Oval_Stone.None' },
-    sun_ribbon: { name: 'Sun Ribbon', texture: 'Evo_Sun_Ribbon.None' },
-    lunar_ribbon: { name: 'Lunar Ribbon', texture: 'Evo_Lunar_Ribbon.None' },
-    link_cable: { name: 'Link Cable', texture: 'Evo_Link_Cable.None' },
-    kings_rock: { name: "King's Rock", texture: 'Rock_Brown.None' },
-    metal_coat: { name: 'Metal Coat', texture: 'Evo_Metal_Coat.None' },
-    deepseatooth: { name: 'DeepSeaTooth', texture: 'Evo_DeepSeaTooth.None' },
-    deepseascale: { name: 'DeepSeaScale', texture: 'Evo_DeepSeaScale.None' },
-    electrizer: { name: 'Electirizer', texture: 'Evo_Electirizer.None' },
-    magmarizer: { name: 'Magmarizer', texture: 'Evo_Magmarizer.None' },
-    protector: { name: 'Protector', texture: 'Evo_Protector.None' },
-    razor_claw: { name: 'Razor Claw', texture: 'Evo_Razor_Claw.None' },
-    razor_fang: { name: 'Razor Fang', texture: 'Evo_Razor_Fang.None' },
-    reaper_cloth: { name: 'Reaper Cloth', texture: 'Evo_Reaper_Cloth.None' },
-    beauty_scarf: { name: 'Beauty Scarf', texture: 'Evo_Beauty_Scarf.None' },
-    dragon_scale: { name: 'Dragon Scale', texture: 'Evo_Dragon_Scale.None' },
-    coronet_rock: { name: 'Coronet Rock', texture: 'Evo_Coronet_Rock.None' },
-    mossy_rock: { name: 'Mossy Rock', texture: 'Evo_Mossy_Rock.None' },
-    frozen_rock: { name: 'Frozen Rock', texture: 'Evo_Frozen_Rock.None' },
+//
+// `band` is Explorers of Sky's own split (owner 2026-12-04, `docs/faq/
+// evolution.txt` §4.3): `common` is the Common Evolution Shop's list,
+// `special` the Special Evolution Shop's (less Upgrade and Dubious Disc, which
+// this game does not have), and `treasure` the three EoS never sold.
+const EVO_ITEM: Record<string, { name: string; texture: string; band: EvolutionBand }> = {
+    fire_stone: { name: 'Fire Stone', texture: 'Evo_Fire_Stone.None', band: 'common' },
+    water_stone: { name: 'Water Stone', texture: 'Evo_Water_Stone.None', band: 'common' },
+    leaf_stone: { name: 'Leaf Stone', texture: 'Evo_Leaf_Stone.None', band: 'common' },
+    thunderstone: { name: 'Thunderstone', texture: 'Evo_Thunderstone.None', band: 'common' },
+    moon_stone: { name: 'Moon Stone', texture: 'Evo_Moon_Stone.None', band: 'common' },
+    sun_stone: { name: 'Sun Stone', texture: 'Evo_Sun_Stone.None', band: 'common' },
+    shiny_stone: { name: 'Shiny Stone', texture: 'Evo_Shiny_Stone.None', band: 'special' },
+    dusk_stone: { name: 'Dusk Stone', texture: 'Evo_Dusk_Stone.None', band: 'special' },
+    dawn_stone: { name: 'Dawn Stone', texture: 'Evo_Dawn_Stone.None', band: 'special' },
+    oval_stone: { name: 'Oval Stone', texture: 'Evo_Oval_Stone.None', band: 'special' },
+    sun_ribbon: { name: 'Sun Ribbon', texture: 'Evo_Sun_Ribbon.None', band: 'treasure' },
+    lunar_ribbon: { name: 'Lunar Ribbon', texture: 'Evo_Lunar_Ribbon.None', band: 'treasure' },
+    link_cable: { name: 'Link Cable', texture: 'Evo_Link_Cable.None', band: 'common' },
+    kings_rock: { name: "King's Rock", texture: 'Rock_Brown.None', band: 'common' },
+    metal_coat: { name: 'Metal Coat', texture: 'Evo_Metal_Coat.None', band: 'common' },
+    deepseatooth: { name: 'DeepSeaTooth', texture: 'Evo_DeepSeaTooth.None', band: 'special' },
+    deepseascale: { name: 'DeepSeaScale', texture: 'Evo_DeepSeaScale.None', band: 'special' },
+    electrizer: { name: 'Electirizer', texture: 'Evo_Electirizer.None', band: 'special' },
+    magmarizer: { name: 'Magmarizer', texture: 'Evo_Magmarizer.None', band: 'special' },
+    protector: { name: 'Protector', texture: 'Evo_Protector.None', band: 'special' },
+    razor_claw: { name: 'Razor Claw', texture: 'Evo_Razor_Claw.None', band: 'special' },
+    razor_fang: { name: 'Razor Fang', texture: 'Evo_Razor_Fang.None', band: 'special' },
+    reaper_cloth: { name: 'Reaper Cloth', texture: 'Evo_Reaper_Cloth.None', band: 'special' },
+    beauty_scarf: { name: 'Beauty Scarf', texture: 'Evo_Beauty_Scarf.None', band: 'treasure' },
+    dragon_scale: { name: 'Dragon Scale', texture: 'Evo_Dragon_Scale.None', band: 'special' },
+    coronet_rock: { name: 'Coronet Rock', texture: 'Evo_Coronet_Rock.None', band: 'special' },
+    mossy_rock: { name: 'Mossy Rock', texture: 'Evo_Mossy_Rock.None', band: 'special' },
+    frozen_rock: { name: 'Frozen Rock', texture: 'Evo_Frozen_Rock.None', band: 'special' },
 };
-const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture }]) =>
+const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture, band }]) =>
     def({
         id,
         name,
@@ -522,6 +536,7 @@ const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture }
         effect: { kind: 'none' },
         shopWeight: 0,
         evolutionItem: true,
+        evolutionBand: band,
     }),
 );
 
