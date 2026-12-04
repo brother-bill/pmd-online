@@ -40,6 +40,7 @@ import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
+import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
@@ -1582,13 +1583,14 @@ export class ItemUseHandler {
     }
 
     private getRoomEnemies(user: DungeonEntity, context: TurnEngineContext): DungeonEntity[] {
-        // Share move targeting's room boundaries and limited hallway reach.
+        // Share move targeting's room boundaries, limited hallway reach and
+        // the user's own reach into walls.
         // Filter the enemy list so effect/RNG order stays in engine order.
         const tiles = RangeResolver.getTargetTiles(
             user.position,
             user.direction,
             'room',
-            pos => context.isWalkable(pos),
+            reachFor(user, context),
             false,
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
