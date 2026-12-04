@@ -7,7 +7,17 @@ import type {
     GenerationConstants,
     GenerationStepLevel,
     GenerationType,
+    RoomFlags,
 } from '../lib/floor-generator';
+
+/**
+ * Floor settings laid over a dungeon level's profile
+ * (`BALANCE.floorPropertyOverrides`): any field, and `room_flags` flag by
+ * flag rather than as one object.
+ */
+export type FloorPropertiesOverride = Partial<Omit<FloorProperties, 'room_flags'>> & {
+    readonly room_flags?: Partial<RoomFlags>;
+};
 
 export interface DungeonGenerationConfig {
     /** Deterministic floor seed (doc 10): same seed → identical layout. */
@@ -17,6 +27,13 @@ export interface DungeonGenerationConfig {
      * (`floorGenerationProfile`). Absent: the free-roam defaults.
      */
     dungeonLevel?: number;
+    /**
+     * Which row of `BALANCE.floorPropertyOverrides` is laid over that
+     * profile (`DungeonRunService.floorProfileId`: the Pit's and a raid's
+     * mode id, otherwise the dungeon's id). Absent, or with no row: the
+     * dungeon level's profile alone.
+     */
+    floorProfileId?: string;
     /** Overrides laid over that profile (the tutorial floor's); they win. */
     floorProperties?: Partial<FloorProperties>;
     /**

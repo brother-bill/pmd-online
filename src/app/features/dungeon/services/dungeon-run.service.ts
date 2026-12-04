@@ -658,9 +658,8 @@ export class DungeonRunService {
      */
     describeForParty(floor: number): RunStartPayload | null {
         if (this.isDojo() || this.isTutorial() || this.isStoryRun()) return null;
-        const def = this._dungeon();
-        if (!def) return null;
-        const dungeonId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
+        const dungeonId = this.modeDungeonId();
+        if (dungeonId === undefined) return null;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
@@ -734,9 +733,8 @@ export class DungeonRunService {
     }
 
     endRun(): void {
-        const left = this._dungeon();
-        if (left && this._partyRun()) {
-            const leftId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : left.id;
+        const leftId = this.modeDungeonId();
+        if (leftId !== undefined && this._partyRun()) {
             this.leftRuns.add(`${leftId}:${this._runSeed()}`);
         }
         this._dungeon.set(null);
@@ -1030,6 +1028,26 @@ export class DungeonRunService {
      */
     peekPitParty(): RunResume['pitParty'] | null {
         return this._resume?.pitParty ?? null;
+    }
+
+    /**
+     * Which `BALANCE.floorPropertyOverrides` row this run's floors carry
+     * over the dungeon-level curve: the Pit's and a raid's mode id (their
+     * floors wear a borrowed dungeon's skin, so the skin's id would be the
+     * wrong key), otherwise the dungeon's own id. A job, a rescue and a
+     * party run in a dungeon are that dungeon. The tutorial has none: its
+     * floor brings its own settings (`tutorialFloorProperties`).
+     */
+    floorProfileId(): string | undefined {
+        if (this.isTutorial()) return undefined;
+        return this.modeDungeonId();
+    }
+
+    /** The id a run goes by in the party room and in leftRuns: the mode's for the Pit and a raid, else the dungeon's. */
+    private modeDungeonId(): string | undefined {
+        const def = this._dungeon();
+        if (!def) return undefined;
+        return this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
     }
 
     /** Dungeon level (DL) for the active run; the pit's scales with depth. */

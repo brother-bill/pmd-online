@@ -132,11 +132,12 @@ export class DungeonGenerator {
         const steps: GenerationStep[] = [];
         let result: DungeonGenerationResult | null = null;
 
-        // The complete settings for this dungeon level (the wiki prints the
-        // same object), then this floor's hidden-stairs roll, then a caller's
-        // own overrides (the tutorial floor's), which win.
+        // The complete settings for this dungeon level and the dungeon's or
+        // mode's own override row (the wiki prints the same object), then
+        // this floor's hidden-stairs roll, then a caller's own overrides (the
+        // tutorial floor's), which win.
         const floorProps: FloorProperties = {
-            ...floorGenerationProfile(config.dungeonLevel).floor,
+            ...floorGenerationProfile(config.dungeonLevel, config.floorProfileId).floor,
             // The secret-room detour (doc 30 §1.3): a hidden staircase in
             // ADDITION to the real one, on floors the caller rolled one for.
             hidden_stairs_type: config.hiddenStairs
