@@ -76,6 +76,8 @@ export const AppEvents = {
     SWITCH_DUNGEON_LEADER: 'switch-dungeon-leader',
     /** Ground menu → Moves → Link: chain a move slot into the next (doc 30 §1.6). */
     TOGGLE_MOVE_LINK: 'toggle-move-link',
+    /** Ground menu → Moves → Reorder: step a leader move up or down (owner 2026-12-04). */
+    MOVE_MOVE_SLOT: 'move-move-slot',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
     /** A chat line landed (doc 23) — scenes float a bubble over the speaker. */
     CHAT_BUBBLE: 'chat-bubble',
@@ -320,6 +322,12 @@ export interface EventMap {
      * carries the gap and nothing else. Arranging links costs no turn.
      */
     [AppEvents.TOGGLE_MOVE_LINK]: { index: number };
+    /**
+     * Step leader move slot `index` one place up (-1) or down (+1), its
+     * linked chain with it (`moveSlot`). The engine owns the moveset, its PP
+     * and its links, and refuses a step off the end. Free, and no turn.
+     */
+    [AppEvents.MOVE_MOVE_SLOT]: { index: number; step: -1 | 1 };
     /** Chat bubble over a speaker: 'self' or a peer id (doc 23 §2).
      *  Text is display-ready (filtered/translated); '' = glyph-only line.
      *

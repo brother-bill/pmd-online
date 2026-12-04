@@ -171,6 +171,164 @@ export function linksAfterAppend(moves: readonly string[], links: MoveLinks): bo
     return normalizeMoveLinks(moves, [...links, false]);
 }
 
+/** One step up the list (-1, towards slot 1) or down it (+1). */
+export type MoveStep = -1 | 1;
+
+/**
+ * The linked chain slot `index` belongs to, as its first and last slot
+ * (inclusive). A move no link touches is a chain of one: `{ start: index,
+ * end: index }`. Unlike `chainFrom` this reads BACKWARDS too, because
+ * reordering moves the whole chain, not the part a cast would fire.
+ */
+export function chainBlockAt(
+    moves: readonly string[],
+    links: MoveLinks,
+    index: number,
+): { start: number; end: number } {
+    const normalized = normalizeMoveLinks(moves, links);
+    let start = index;
+    while (start > 0 && normalized[start - 1] === true) start--;
+    let end = index;
+    while (end < moves.length - 1 && normalized[end] === true) end++;
+    return { start, end };
+}
+
+/**
+ * Can slot `index` take one step in `step`'s direction? False at the end of
+ * the list, where the step would have nowhere to go; the chain the slot is
+ * in is what has to fit, so the middle of a chain at the top of the list
+ * cannot move up either.
+ */
+export function canMoveSlot(
+    moves: readonly string[],
+    links: MoveLinks,
+    index: number,
+    step: MoveStep,
+): boolean {
+    if (index < 0 || index >= moves.length) return false;
+    const block = chainBlockAt(moves, links, index);
+    return step < 0 ? block.start > 0 : block.end < moves.length - 1;
+}
+
+/** A moveset after `moveSlot`: every parallel array in its new order. */
+export interface MovedSlots<P> {
+    readonly moves: string[];
+    readonly links: boolean[];
+    /** The PP array passed in, in the new order; absent when none was. */
+    readonly pp: P[] | undefined;
+    /**
+     * `order[i]` is the slot the move now in slot `i` came FROM. Anything
+     * else stored parallel to the moveset follows its move through
+     * `reorderParallel(values, order)`.
+     */
+    readonly order: number[];
+    /** Where the move that was in slot `from` is now. */
+    readonly to: number;
+}
+
+/**
+ * Move slot `from` one step up (-1) or down (+1), returning the moveset, its
+ * links and its PP in the new order, or null when the step is not possible
+ * (`canMoveSlot`). Never mutates what it is given.
+ *
+ * ## A chain moves as one block (owner, 2026-12-04)
+ *
+ * A link is something the player paid a Link Box for in a dungeon, so no
+ * reorder may ever break one. The step therefore swaps two WHOLE chains:
+ * the one `from` is in, and the neighboring chain in the direction of the
+ * step. Picking up any move of a linked run carries the whole run, and a
+ * single move stepping past a run jumps over all of it in one step. Each
+ * chain keeps its own links inside it, and the boundaries between chains
+ * stay unlinked, so no link is ever made either: the cap (`maxLinkedMoves`)
+ * holds with no check, because every chain keeps its length.
+ *
+ * ## Everything parallel to the moveset travels with its move
+ *
+ * PP is stored as an array parallel to `moves` (the roster entry, the run's
+ * PP snapshot), so it is reordered here with them, and a caller holding any
+ * other parallel data reorders it with `order`. The PP array is expected to
+ * be as long as `moves`; a slot it does not have comes back undefined at the
+ * move's new index, so a caller holding a short save fills it first.
+ */
+export function moveSlot<P = number>(
+    moves: readonly string[],
+    links: MoveLinks,
+    pp: readonly P[] | undefined,
+    from: number,
+    step: MoveStep,
+): MovedSlots<P> | null {
+    if (!canMoveSlot(moves, links, from, step)) return null;
+    const normalized = normalizeMoveLinks(moves, links);
+    const mine = chainBlockAt(moves, normalized, from);
+    const theirs = chainBlockAt(moves, normalized, step < 0 ? mine.start - 1 : mine.end + 1);
+    const upper = step < 0 ? theirs : mine;
+    const lower = step < 0 ? mine : theirs;
+    const order: number[] = [];
+    for (let i = 0; i < upper.start; i++) order.push(i);
+    for (let i = lower.start; i <= lower.end; i++) order.push(i);
+    for (let i = upper.start; i <= upper.end; i++) order.push(i);
+    for (let i = lower.end + 1; i < moves.length; i++) order.push(i);
+
+    // A gap is linked after the swap exactly when both slots beside it came
+    // from the same chain and sat next to each other in it.
+    const nextLinks = order.slice(0, -1).map(
+        (old, i) => order[i + 1] === old + 1 && normalized[old] === true,
+    );
+    return {
+        moves: reorderParallel(moves, order),
+        links: nextLinks,
+        pp: pp ? reorderParallel(pp, order) : undefined,
+        order,
+        to: order.indexOf(from),
+    };
+}
+
+/** `values` in the order `moveSlot` returned (`order[i]` = old slot). */
+export function reorderParallel<T>(values: readonly T[], order: readonly number[]): T[] {
+    return order.map(old => values[old]);
+}
+
+/** A moveset as a roster entry stores it: moves, PP and links, PP and links optional. */
+export interface StoredMoveset {
+    readonly moves: readonly string[];
+    /** Remaining PP parallel to `moves`; absent = fully rested. */
+    readonly pp?: readonly number[];
+    readonly moveLinks?: readonly boolean[];
+}
+
+/**
+ * The roster patch for one reorder step at the team desk: `moveSlot` over the
+ * entry's own moves, links and PP. PP absent (fully rested) stays absent; a
+ * PP array shorter than the moveset is filled from `maxPpOf` first, since a
+ * slot it does not have is a rested one and must not come back undefined at
+ * the move's new index. Null for a step off the end.
+ */
+export function storedMovesetAfterStep(
+    entry: StoredMoveset,
+    from: number,
+    step: MoveStep,
+    maxPpOf: (move: string) => number,
+): { moves: string[]; moveLinks: boolean[]; pp?: number[] } | null {
+    const stored = entry.pp;
+    const pp = stored ? entry.moves.map((move, i) => stored[i] ?? maxPpOf(move)) : undefined;
+    const moved = moveSlot(entry.moves, entry.moveLinks ?? [], pp, from, step);
+    if (!moved) return null;
+    return { moves: moved.moves, moveLinks: moved.links, ...(moved.pp ? { pp: moved.pp } : {}) };
+}
+
+/**
+ * The chain bracket a moves list draws beside slot `index`: the top of a
+ * chain, a middle, or its foot, and '' for a slot no link passes through.
+ */
+export function chainGlyph(links: MoveLinks, index: number): '┌' | '├' | '└' | '' {
+    const into = links[index] === true;
+    const from = index > 0 && links[index - 1] === true;
+    if (from && into) return '├';
+    if (from) return '└';
+    if (into) return '┌';
+    return '';
+}
+
 /** Longest run of linked slots ENDING at the gap before `index`, inclusive. */
 function runLengthEndingAt(links: readonly boolean[], index: number): number {
     let length = 1;
