@@ -6,6 +6,12 @@ export interface DungeonTileData {
     variant: string;
     /** Room index from dungeon-mystery: 0xFF=hallway, other values=room id */
     roomIndex?: number;
+    /**
+     * Whether a wall here can be broken (`canBreakWall`, `lib/wall-break`):
+     * false for every non-wall, for unbreakable and impassable walls and for
+     * the map border. Filled by the renderer from the generator's tiles.
+     */
+    breakable: boolean;
     metadata?: {
         // items?: any[];
         // enemies?: any[];
@@ -33,6 +39,7 @@ export class DungeonDataManager {
             type: data.type!,
             variant,
             roomIndex: data.roomIndex,
+            breakable: data.breakable ?? false,
             metadata: data.metadata,
         });
     }

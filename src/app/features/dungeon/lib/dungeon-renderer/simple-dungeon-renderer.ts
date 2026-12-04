@@ -5,6 +5,8 @@ import { DungeonDataManager } from './dungeon-data-manager';
 import { DmaType, DungeonTileSelector } from './dungeon-tile-selector';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
+import type { GridPosition } from '../../../../shared/types/grid';
+import { canBreakWall, cellsAround } from '../wall-break/wall-break';
 
 export class SimpleDungeonRenderer {
     private dataManager: DungeonDataManager;
@@ -62,42 +64,15 @@ export class SimpleDungeonRenderer {
 
         for (let x = 0; x < tileMap.length; x++) {
             for (let y = 0; y < tileMap[0].length; y++) {
-                const tileTerrainType = tileMap[x][y].terrain_flags.terrain_type;
-                const dungeonMysteryToDTEFTerrainType = this.terrainTypeMap[tileTerrainType] ?? -1;
-
-                const tileIndex = this.tileSelector.getTileIndexFromNeighbors(x, y, tileMap);
-                tileIndices.set(`${x},${y}`, tileIndex);
-
-                // Set tile with calculated index
-                this.dataManager.setTileAt(
-                    x,
-                    y,
-                    {
-                        type: dungeonMysteryToDTEFTerrainType,
-                        variant: '0', // Initial variant, will be properly selected in dataManager
-                        roomIndex: tileMap[x][y].room_index,
-                    },
-                    tileIndex,
-                );
+                tileIndices.set(`${x},${y}`, this.storeCell(x, y, tileMap));
             }
         }
 
         // Second pass: Render tiles with correct variants
         for (let x = 0; x < this.width; x++) {
             for (let y = 0; y < this.height; y++) {
-                const tileData = this.dataManager.getTileAt(x, y);
-                if (!tileData) continue;
-
-                const tileIndex = tileIndices.get(`${x},${y}`) ?? 0;
-                const section = this.dungeonTileset.getSectionFromType(tileData.type);
-
-                const tileObjects = this.dungeonTileset.createTileSprite(
-                    x,
-                    y,
-                    section,
-                    tileIndex,
-                    tileData.variant, // Use the variant selected by dataManager
-                );
+                const tileObjects = this.createCellSprites(x, y, tileIndices.get(`${x},${y}`) ?? 0);
+                if (!tileObjects) continue;
 
                 this.tiles.set(`${x},${y}`, tileObjects);
                 this.container.add(tileObjects.base);
@@ -106,6 +81,78 @@ export class SimpleDungeonRenderer {
                 }
             }
         }
+    }
+
+    /**
+     * Redraw the 3x3 around `at` after `tiles` changed there (a broken wall,
+     * `lib/wall-break`). Every cell whose DTEF index reads `at` as a
+     * neighbor gets its index, section and variant recomputed exactly as
+     * `renderTiles` computes them, its data-manager entry replaced (so
+     * walkability, the pathfinder and the AI see the new terrain), and its
+     * sprites rebuilt from the same tileset in the same container slot they
+     * held, so the result is the frame a full `renderTiles` of the mutated
+     * map would draw.
+     */
+    retileAround(at: GridPosition, tiles: Tile[][]): void {
+        for (const { x, y } of cellsAround(tiles, at)) {
+            const tileIndex = this.storeCell(x, y, tiles);
+            const key = `${x},${y}`;
+
+            // Phaser drops a destroyed child from its container, so the
+            // slot the old base held is where the new one goes.
+            const old = this.tiles.get(key);
+            const slot = old ? this.container.getIndex(old.base) : -1;
+            old?.base.destroy();
+            old?.animation?.destroy();
+            this.tiles.delete(key);
+
+            // `renderTiles` draws only inside the renderer's own bounds.
+            if (x >= this.width || y >= this.height) continue;
+            const tileObjects = this.createCellSprites(x, y, tileIndex);
+            if (!tileObjects) continue;
+
+            this.tiles.set(key, tileObjects);
+            const sprites = tileObjects.animation
+                ? [tileObjects.base, tileObjects.animation]
+                : [tileObjects.base];
+            if (slot >= 0) this.container.addAt(sprites, slot);
+            else this.container.add(sprites);
+        }
+    }
+
+    /**
+     * Compute one cell's DTEF index from `tileMap` and record its data
+     * (terrain, room, breakability; the variant is picked by the data
+     * manager from position). Returns the index for drawing.
+     */
+    private storeCell(x: number, y: number, tileMap: Tile[][]): number {
+        const tile = tileMap[x][y];
+        const tileIndex = this.tileSelector.getTileIndexFromNeighbors(x, y, tileMap);
+        this.dataManager.setTileAt(
+            x,
+            y,
+            {
+                type: this.terrainTypeMap[tile.terrain_flags.terrain_type] ?? -1,
+                variant: '0', // Initial variant, will be properly selected in dataManager
+                roomIndex: tile.room_index,
+                breakable: canBreakWall(tileMap, { x, y }),
+            },
+            tileIndex,
+        );
+        return tileIndex;
+    }
+
+    /** The sprites for one recorded cell (none when it has no data). */
+    private createCellSprites(
+        x: number,
+        y: number,
+        tileIndex: number,
+    ): { base: Phaser.GameObjects.Image; animation?: Phaser.GameObjects.Sprite } | undefined {
+        const tileData = this.dataManager.getTileAt(x, y);
+        if (!tileData) return undefined;
+        const section = this.dungeonTileset.getSectionFromType(tileData.type);
+        // Use the variant selected by dataManager
+        return this.dungeonTileset.createTileSprite(x, y, section, tileIndex, tileData.variant);
     }
 
     clear() {

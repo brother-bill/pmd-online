@@ -215,6 +215,98 @@ export const PHASER_BLEND_MODES = { NORMAL: 0, ADD: 1, MULTIPLY: 2 } as const;
 export const PHASER_GEOM = { Polygon: { Earcut: (data: number[], holes?: number[], dim?: number) => Earcut.triangulate(data, holes, dim) } } as const;
 
 /**
+ * `Phaser.Math.RandomDataGenerator`, as a REAL port of Phaser's own
+ * (`src/math/random-data-generator/RandomDataGenerator.js`, Alea-style,
+ * seeded by an array of strings; Phaser's `exports` keep the source out of
+ * reach). The dungeon renderer's variant pick (`DungeonDataManager`) seeds
+ * one per cell from its position, so the same position draws the same tile
+ * on every peer. Real, so a spec sees the variants production picks.
+ * Only the drawing surface is ported (`state()` string seeds are not).
+ */
+export class TestRandomDataGenerator {
+    private c = 1;
+    private s0 = 0;
+    private s1 = 0;
+    private s2 = 0;
+    private n = 0;
+
+    constructor(seeds: readonly unknown[] = [String(Date.now() * Math.random())]) {
+        this.sow(seeds);
+    }
+
+    sow(seeds: readonly unknown[] | null | undefined): void {
+        this.n = 0xefc8249d;
+        this.s0 = this.hash(' ');
+        this.s1 = this.hash(' ');
+        this.s2 = this.hash(' ');
+        this.c = 1;
+        if (!seeds) return;
+        for (let i = 0; i < seeds.length && seeds[i] != null; i++) {
+            const seed = seeds[i];
+            this.s0 -= this.hash(seed);
+            this.s0 += ~~(this.s0 < 0);
+            this.s1 -= this.hash(seed);
+            this.s1 += ~~(this.s1 < 0);
+            this.s2 -= this.hash(seed);
+            this.s2 += ~~(this.s2 < 0);
+        }
+    }
+
+    integer(): number {
+        return this.rnd() * 0x100000000; // 2^32
+    }
+
+    frac(): number {
+        return this.rnd() + ((this.rnd() * 0x200000) | 0) * 1.1102230246251565e-16; // 2^-53
+    }
+
+    realInRange(min: number, max: number): number {
+        return this.frac() * (max - min) + min;
+    }
+
+    integerInRange(min: number, max: number): number {
+        return Math.floor(this.realInRange(0, max - min + 1) + min);
+    }
+
+    between(min: number, max: number): number {
+        return this.integerInRange(min, max);
+    }
+
+    pick<T>(array: readonly T[]): T {
+        return array[this.integerInRange(0, array.length - 1)];
+    }
+
+    private rnd(): number {
+        const t = 2091639 * this.s0 + this.c * 2.3283064365386963e-10; // 2^-32
+        this.c = t | 0;
+        this.s0 = this.s1;
+        this.s1 = this.s2;
+        this.s2 = t - this.c;
+        return this.s2;
+    }
+
+    private hash(data: unknown): number {
+        let n = this.n;
+        const text = String(data);
+        for (let i = 0; i < text.length; i++) {
+            n += text.charCodeAt(i);
+            let h = 0.02519603282416938 * n;
+            n = h >>> 0;
+            h -= n;
+            h *= n;
+            n = h >>> 0;
+            h -= n;
+            n += h * 0x100000000; // 2^32
+        }
+        this.n = n;
+        return (n >>> 0) * 2.3283064365386963e-10; // 2^-32
+    }
+}
+
+/** The `Phaser.Math` surface specs reach, real where it is ported. */
+export const PHASER_MATH = { RandomDataGenerator: TestRandomDataGenerator } as const;
+
+/**
  * The stub module returned from `vi.mock('phaser', …)`.
  *
  * Carries both the named and `default` shapes because production code uses
@@ -230,6 +322,7 @@ export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<st
         TintModes: PHASER_TINT_MODES,
         BlendModes: PHASER_BLEND_MODES,
         Geom: PHASER_GEOM,
+        Math: PHASER_MATH,
         ...PHASER_EVENTS,
         ...extra,
     };

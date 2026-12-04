@@ -6,6 +6,7 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { TownPaymentService } from '../../../../../core/services/town-payment/town-payment.service';
 import { CampsService, type CampView } from '../../../../home/services/camps.service';
 import { friendAreaNameKey, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -225,6 +226,7 @@ export class FriendAreasDialogComponent {
     private readonly camps = inject(CampsService);
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
+    private readonly till = inject(TownPaymentService);
 
     readonly mode: FriendAreasMode = this.data?.mode ?? 'shop';
 
@@ -322,15 +324,25 @@ export class FriendAreasDialogComponent {
         if (!view) return;
         this.busy.set(true);
         try {
+            // A town price: the bag, then the Persian Bank. Short of both is
+            // said before any prompt; a bank share is said IN the prompt,
+            // so the one question covers the camp and where its Poké comes from.
+            const quote = await this.till.quote(view.price);
+            if (!quote.split) {
+                this.message.set(this.t('story.camp.buy.short', { price: view.price }));
+                return;
+            }
+            const bankLine = this.till.bankLine(quote);
+            const ask = this.t('story.camp.buy.confirm', { camp: row.name, price: view.price });
             const agreed = await this.dialogs.confirm({
                 title: row.name,
-                body: this.t('story.camp.buy.confirm', { camp: row.name, price: view.price }),
+                body: bankLine ? `${ask} ${bankLine}` : ask,
                 confirmLabel: this.t('story.camp.buy.yes'),
                 cancelLabel: this.t('story.camp.buy.no'),
                 defaultTo: 'cancel',
             });
             if (!agreed) return;
-            const result = await this.camps.buy(row.slug);
+            const result = await this.camps.buy(row.slug, quote.split.bank);
             if (result === 'short') {
                 this.message.set(this.t('story.camp.buy.short', { price: view.price }));
                 return;

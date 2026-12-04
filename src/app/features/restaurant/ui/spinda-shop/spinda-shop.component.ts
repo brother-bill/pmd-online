@@ -6,6 +6,8 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../shared/components
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { TownPaymentService } from '../../../../core/services/town-payment/town-payment.service';
+import { spendable } from '../../../../shared/lib/poke-payment/split-payment';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import {
@@ -137,7 +139,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                                             <button
                                                 type="button"
                                                 libGameBtn variant="secondary"
-                                                [disabled]="busy() || money() < c.price"
+                                                [disabled]="busy() || purse() < c.price"
                                                 (click)="buy(c)">
                                                 {{ t('story.restaurant.cosmetic.buy') }}
                                             </button>
@@ -248,6 +250,7 @@ export class SpindaShopComponent {
     private readonly records = inject(RestaurantRecordsService);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    private readonly till = inject(TownPaymentService);
     private readonly serverClock = inject(ServerClock);
 
     protected readonly tabKeys: readonly SpindaTab[] = ['quests', 'milestones', 'cosmetics'];
@@ -259,6 +262,10 @@ export class SpindaShopComponent {
 
     protected readonly tab = signal<SpindaTab>('quests');
     protected readonly money = signal(0);
+    /** The Persian Bank: a short bag is topped up from it (`TownPaymentService`). */
+    private readonly bankMoney = signal(0);
+    /** What a cosmetic can be paid from: the bag and the bank together. */
+    protected readonly purse = computed(() => spendable(this.money(), this.bankMoney()));
     protected readonly busy = signal(false);
     protected readonly status = signal('');
     /** The game day the board was opened on — a board left open past the rollover keeps its day. */
@@ -289,7 +296,10 @@ export class SpindaShopComponent {
     private async refresh(): Promise<void> {
         await this.records.load().catch(() => undefined);
         const profile = await this.save.getProfile().catch(() => null);
-        if (profile) this.money.set(profile.money);
+        if (profile) {
+            this.money.set(profile.money);
+            this.bankMoney.set(profile.bankMoney ?? 0);
+        }
     }
 
     protected questText(def: QuestDef): string {
@@ -361,12 +371,22 @@ export class SpindaShopComponent {
         await this.refresh();
     }
 
+    /**
+     * Buy a cosmetic at Spinda's town counter: the bag, then the Persian Bank
+     * once the player agrees to the line saying how much comes from each. A
+     * declined line buys nothing and says nothing.
+     */
     protected async buy(c: CafeCosmeticDef): Promise<void> {
         if (this.busy()) return;
         this.busy.set(true);
-        const result = await this.records.buyCosmetic(c.id);
-        this.busy.set(false);
         const name = this.t(cosmeticKey(c.id));
+        const quote = await this.till.quote(c.price);
+        if (quote.split && !(await this.till.confirmBankLine(quote, name))) {
+            this.busy.set(false);
+            return;
+        }
+        const result = await this.records.buyCosmetic(c.id, quote.split?.bank ?? 0);
+        this.busy.set(false);
         this.status.set(
             result.ok
                 ? this.t('story.restaurant.cosmetic.bought', { name })
