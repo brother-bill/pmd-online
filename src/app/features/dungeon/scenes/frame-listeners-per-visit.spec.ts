@@ -68,6 +68,8 @@ function fakeScene() {
         syncDarknessLayer: frameWork.syncDarknessLayer,
         updateTurnClocks: frameWork.updateTurnClocks,
         dungeonTurnStore: { currentWeather: () => null, mapWalkRequest: () => null },
+        // The walk-up prompt's frame keeps the ground menu's Stairs row in step.
+        dungeonActionService: { setStairsOffer: vi.fn(), setStairsHere: vi.fn() },
         pollMonsterHouseCleared: vi.fn(),
         floorEncounterController: { poll: vi.fn() },
         pollTutorialMoments: vi.fn(),

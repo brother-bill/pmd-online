@@ -281,6 +281,25 @@ export class TileInteractionHandler {
     }
 
     /**
+     * What the staircase the leader STANDS on would offer if asked again
+     * (#5511 part 2, `TurnEngine.offerStairs`), with nothing changed: no
+     * reveal, no line. Null on a tile with no staircase, on a hidden one
+     * nobody has seen (it cannot be under the leader, who reveals it by
+     * stepping there, but the read never gives one away), and on a sealed
+     * one with no Key in the bag, which is a locked door, not a question.
+     */
+    standingStairsOffer(pos: GridPosition): StairsOffer | null {
+        const stairs = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasStairs;
+        if (!stairs) return null;
+        const at = { x: pos.x, y: pos.y };
+        if (stairs.hidden) return stairs.seen ? { kind: 'hidden', at } : null;
+        if (stairs.sealed) {
+            return (this.store.looseCount?.(SEALED_KEY_ITEM_ID) ?? 0) > 0 ? { kind: 'sealed', at } : null;
+        }
+        return { kind: 'plain', at };
+    }
+
+    /**
      * Pick a ware up off Kecleon's carpet (doc 30 §1.3). It enters the bag —
      * that is how you carry it to the counter — and the unpaid ledger, which
      * is what makes it still his.

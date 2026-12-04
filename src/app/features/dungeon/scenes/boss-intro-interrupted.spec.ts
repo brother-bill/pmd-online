@@ -135,7 +135,7 @@ function harness(options: Options = {}) {
             },
             rectangle: () => ({ setDepth() { return this; }, destroy: () => undefined }),
         },
-        dungeonActionService: { setInputGate: vi.fn() },
+        dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
         _cutsceneActive: false,
         bossIntroDone: false,
         run: {
