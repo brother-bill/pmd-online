@@ -162,6 +162,15 @@ export interface DungeonDef {
      * than it and never reaches it.
      */
     halfway?: DungeonHalfway;
+    /**
+     * Items hidden in this dungeon's walls per floor, the generator's
+     * `buried_item_density` (PIGO adds ±2 itself). **Absent on every row but
+     * the two Buried Relics on purpose**: absent means
+     * `BALANCE.buriedItemDensity`, and a relic is the dungeon named for what
+     * it buries. Read it through `buriedItemDensityFor`; set it with
+     * `buried`, so the `def(...)` row stays one line.
+     */
+    buriedItemDensity?: number;
 }
 
 /** A dungeon's halfway floor (doc 68 §3.9). */
@@ -500,6 +509,18 @@ export function halfwayAt(dungeon: DungeonDef, halfway: DungeonHalfway): Dungeon
     return { ...dungeon, halfway };
 }
 
+/** Wrap a registry row with its own buried-item density, as `darkened` does darkness. */
+export function buried(dungeon: DungeonDef, buriedItemDensity: number): DungeonDef {
+    return { ...dungeon, buriedItemDensity };
+}
+
+/** Items a floor of `dungeon` buries in its walls: its own density, else `BALANCE.buriedItemDensity`. */
+export function buriedItemDensityFor(
+    dungeon: Pick<DungeonDef, 'buriedItemDensity'> | null | undefined,
+): number {
+    return dungeon?.buriedItemDensity ?? BALANCE.buriedItemDensity;
+}
+
 // ─── Lookup helpers ───
 
 export function getDungeonByIndex(index: number): DungeonDef | undefined {
@@ -574,7 +595,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
     def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain']),
     def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave']),
-    def(6, 'Buried Relic', 'BuriedRelic1', 'Mew', 151, ['ruin']),
+    buried(def(6, 'Buried Relic', 'BuriedRelic1', 'Mew', 151, ['ruin']), 12),
     def(7, 'Lightning Field', 'LightningField', 'Raikou', 243, ['electric', 'meadow']),
     def(8, 'Deep Dark Crater', 'DeepDarkCrater', 'Entei', 244, ['fire', 'cave']),
     def(9, 'Northwind Field', 'NorthwindField', 'Suicune', 245, ['water', 'meadow']),
@@ -640,7 +661,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(69, 'Treeshroud Thicket', 'TreeshroudForest2', 'Kartana', 798, ['forest']),
     def(70, 'Murky Cave', 'MurkyCave', 'Guzzlord', 799, ['cave', 'poison']),
     def(71, 'Dark Hill', 'DarkHill1', 'Necrozma', 800, ['spooky']),
-    def(72, 'Buried Relic Vault', 'BuriedRelic2', 'Magearna', 801, ['ruin', 'steel']),
+    buried(def(72, 'Buried Relic Vault', 'BuriedRelic2', 'Magearna', 801, ['ruin', 'steel']), 15),
     def(73, 'Murky Forest', 'MurkyForest', 'Marshadow', 802, ['forest', 'spooky']),
     def(74, 'Chasm Cave', 'ChasmCave1', 'Poipole', 803, ['cave', 'poison']),
     def(75, 'Chasm Cave Depths', 'ChasmCave2', 'Naganadel', 804, ['cave', 'poison']),

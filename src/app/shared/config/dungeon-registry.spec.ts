@@ -5,6 +5,7 @@ import {
     MIN_DUNGEON_FLOORS,
     bandFloorFor,
     bossLevel,
+    buriedItemDensityFor,
     dungeonEnemyLevel,
     dungeonLevel,
     enemyLevelForFloor,
@@ -68,6 +69,19 @@ describe('dungeon registry', () => {
         expect(enemyLevelForFloor(99, 5)).toBe(100); // ceiling of 100
         expect(bossLevel(10)).toBe(15);
         expect(bossLevel(100)).toBe(100);
+    });
+
+    it('gives only the two Buried Relics their own buried-item density, both above the default', () => {
+        const overridden = DUNGEON_REGISTRY.filter(d => d.buriedItemDensity !== undefined);
+        expect(overridden.map(d => d.id)).toEqual(['buried-relic', 'buried-relic-vault']);
+        expect(overridden.map(d => d.index)).toEqual([6, 72]);
+        for (const d of overridden) {
+            expect(d.buriedItemDensity).toBeGreaterThan(BALANCE.buriedItemDensity);
+        }
+        expect(buriedItemDensityFor(getDungeonByIndex(6))).toBe(12);
+        expect(buriedItemDensityFor(getDungeonByIndex(72))).toBe(15);
+        expect(buriedItemDensityFor(getDungeonByIndex(1))).toBe(BALANCE.buriedItemDensity);
+        expect(buriedItemDensityFor(null)).toBe(BALANCE.buriedItemDensity);
     });
 
     describe('the opening ease (owner 2026-12-02)', () => {
