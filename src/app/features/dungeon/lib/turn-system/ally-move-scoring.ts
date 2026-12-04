@@ -53,6 +53,8 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     calculatePMDDamage,
+    expectedHitCount,
+    getMoveMechanics,
     getPMDMove,
     moveDamageRule,
     pmdGenerations,
@@ -114,26 +116,12 @@ function moveOrNull(moveName: string): PMDMove | null {
 
 /** A self-KO move (Explosion, Memento, Final Gambit…): never the ally AI's choice (doc 83 §4.5). */
 export function isSelfKoMove(moveName: string): boolean {
-    return !!pmdGenerations.get(9).moves.get(moveName)?.selfdestruct;
+    return getMoveMechanics(moveName).selfKo !== null;
 }
 
-/** The mean strike count of a multi-hit move (`CombatResolver.rollMultihitCount`'s odds). */
+/** The mean strike count of a multi-hit move (`rollHitCount`'s odds). */
 export function expectedStrikes(moveName: string | undefined): number {
-    if (!moveName) return 1;
-    const multihit = pmdGenerations.get(9).moves.get(moveName)?.multihit as number | number[] | undefined;
-    if (!multihit) return 1;
-    if (typeof multihit === 'number') return multihit;
-    const [min, max] = multihit;
-    if (min === 2 && max === 5) {
-        let mean = 0;
-        let below = 0;
-        for (const entry of BALANCE.multihitDistribution) {
-            mean += entry.hits * (entry.cumulativeChance - below);
-            below = entry.cumulativeChance;
-        }
-        return mean;
-    }
-    return (min + max) / 2;
+    return moveName ? expectedHitCount(getMoveMechanics(moveName).hits) : 1;
 }
 
 /**

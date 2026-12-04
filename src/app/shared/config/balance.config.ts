@@ -1,4 +1,4 @@
-import type { PMDMoveRange } from '../lib/pokemon-data';
+import type { PMDMoveRange } from '../lib/pokemon-data/pmd-types';
 import type { FlowerStage } from './flower-genetics';
 import type { ThemeTag } from './dungeon-registry';
 import type { EvolutionBand } from './evolution-band.config';
@@ -2953,7 +2953,7 @@ export const BALANCE = {
      * `ROCK_SLIDE_CRINGE_CHANCE`, 30%; Fake Out's 35% is its own rule, not
      * an ordinary one). A dex chance under it stands. Provisional until
      * doc 83's owner question settles the rule for non-EoS moves. The EoS
-     * moves' own chances are `EOS_CRINGE_PERCENT` (`pmd-move-overrides.ts`).
+     * moves' own chances are `EOS_CRINGE_PERCENT` (`move-rules/flinch.ts`).
      */
     nonEosCringeChanceCap: 0.3,
     /**
