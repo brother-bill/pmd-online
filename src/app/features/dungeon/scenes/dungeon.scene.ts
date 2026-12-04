@@ -7435,15 +7435,17 @@ export class DungeonScene extends BaseScene {
             this.dungeonLoader.atlasKey(mapName),
         );
         this.dungeonRenderer.renderTiles(this.secretRoom.tiles);
-        this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
+        const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
+        this.dungeonState.setMoneyLevel(dungeonLevel);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles);
 
         // The chamber's whole point: one deposit box, always, on the tile
         // the builder set aside for it (doc 30 §1.3.4). Named rather than
         // rolled — the Key bought this, and a Key that bought an Oran Berry
-        // would be the feature not working.
+        // would be the feature not working. The dungeon level picks which
+        // tier-2 box it is (the box cannot remember its floor once bagged).
         if (detour === 'chamber' && this.secretRoom.treasure) {
-            const box = chamberTreasure(seed);
+            const box = chamberTreasure(seed, dungeonLevel);
             this.dungeonState.setItemAt(
                 this.secretRoom.treasure.x,
                 this.secretRoom.treasure.y,
