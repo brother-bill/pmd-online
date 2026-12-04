@@ -18,7 +18,9 @@ import { replicatedHitsFromResults } from './replicated-hits';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
+import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
 import type { DungeonStateManager } from '../dungeon-state';
+import { groundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -3478,6 +3480,7 @@ export class TurnEngine implements TurnEngineContext {
         const width = 56;
         const height = 32;
         const maxAttempts = 200;
+        const landing = this.warpLandingRegion(width);
 
         for (let i = 0; i < maxAttempts; i++) {
             const x = randInt(width);
@@ -3489,11 +3492,44 @@ export class TurnEngine implements TurnEngineContext {
                   // arrive; keep warps on open tiles for everyone.
                   this.isWalkable(pos)
                 : this.isWalkable(pos);
-            if (standable && !this.getEntityAt(pos)) {
+            if (standable && (!landing || landing.has(x, y)) && !this.getEntityAt(pos)) {
                 return pos;
             }
         }
         return null;
+    }
+
+    /**
+     * Where a warp may land (player report 2026-12-04: a Water-type leader
+     * stepped on a Warp Trap and came down inside a room walled by water,
+     * with no way out on foot). A warp lands only on plain ground a walker
+     * can reach the stairs from: the flood from the stairs over floor tiles
+     * (`groundRegion`, the check that keeps the stairs reachable from the
+     * spawn). It never reads the warped Pokémon's traversal, for the same
+     * reasons the generator's check does not: the leader can change on the
+     * floor, and every peer has to agree on the same set (a switch to a
+     * walker must not leave anyone stranded where the swimmer landed). So a
+     * water, lava or chasm tile, or ground cut off by one, is never a
+     * landing, and a sealed room is out of every warp's reach.
+     *
+     * The flood reads the LIVE floor, so a wall broken open since the
+     * floor was built joins the region at once. The stairs it starts from
+     * are the open ones (not hidden, not locked), then any staircase. A
+     * floor with no stairs at all (a boss arena, the dojo) returns null,
+     * and the warp keeps its old rule there: any open tile the warped
+     * Pokémon can stand on.
+     */
+    private warpLandingRegion(width: number): GroundRegion | null {
+        const stairs = this.dungeonState.getStairLocations();
+        const open = stairs.filter(s => !s.hidden && !s.sealed);
+        const starts = open.length > 0 ? open : stairs;
+        if (starts.length === 0) return null;
+        const region = groundRegion(
+            width,
+            (x, y) => this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR,
+            starts,
+        );
+        return region.size > 0 ? region : null;
     }
 
     /**
