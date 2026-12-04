@@ -692,6 +692,18 @@ export type FloorIntent =
           /** Resolved stat-stage / travel-speed deltas, for a shared target. */
           boosts?: Record<string, number>;
       }
+    /**
+     * I broke the wall on `at` (a breakable wall, already checked against my
+     * own floor with `canBreakWall`). A REPORT, like `trapSprung`: costs no
+     * action, since whatever broke it already spent one.
+     *
+     * Re-sendable by design, for `claimItem`'s reason: peer→host intents
+     * have no ack, so a lost report would leave a hole in the wall on one
+     * screen only. Breaking is naturally idempotent (a broken wall stays
+     * broken), so unlike `trapSprung` it needs no watermark: the host
+     * answers a repeat for a key already broken with nothing.
+     */
+    | { kind: 'breakWall'; at: GridPos }
     | { kind: 'wait'; spd?: number }
     /**
      * Host-authoritative combat (doc 55 §4.2): one of my actions, sent at
@@ -1063,6 +1075,16 @@ export type FloorEventBody =
      * settle two different collapses.
      */
     | { kind: 'windEjected' }
+    /**
+     * A wall on this floor is open ground now (the `breakWall` intent).
+     * `by` is the peer whose report the host ordered. The host does not know
+     * terrain and does not pretend to: the breaker's client checked it. The
+     * reducer adds the tile to `FloorSimState.brokenWalls` once; a repeat
+     * still consumes its seq and changes nothing. An item buried in that wall
+     * is ordinary floor loot under the same tile key from then on, so the
+     * `claimItem` snatch arbitration covers it with no new kind.
+     */
+    | { kind: 'wallBroken'; at: GridPos; by: string }
     /**
      * The floor host moved the party's story scene (`scene-sync.ts`): the
      * boss floor's intro started or closed a dialogue batch, the fight
