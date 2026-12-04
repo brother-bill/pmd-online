@@ -15,7 +15,8 @@ import type {
     DungeonGenerationResult,
     GenerationStep,
 } from '../../../../shared/types/dungeon-generation';
-import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
+import { carveGroundPath, clearWayOut, isReachableOnFoot } from './floor-reachability';
+import type { MovedTrap } from './floor-reachability';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import {
     BALANCE,
@@ -33,6 +34,8 @@ export interface ReachableFloorResult {
     attempts: number;
     /** True when every attempt failed and a corridor was carved instead. */
     carved: boolean;
+    /** Traps moved off the way to the stairs (empty = none stood on it). */
+    movedTraps: MovedTrap[];
 }
 
 /**
@@ -100,19 +103,31 @@ export function floorHasHiddenStairs(seed: number | undefined): boolean {
 export class DungeonGenerator {
     /**
      * Generate a floor whose stairs are guaranteed reachable from the
-     * leader spawn on foot (see floor-reachability.ts for why the check is
-     * leader-independent). Unreachable layouts — stairs across water/lava,
-     * split rooms — regenerate with a seed derived deterministically from
+     * leader spawn on foot, with no trap that carries the walker away on
+     * that way (see floor-reachability.ts). The check is on foot for
+     * EVERY leader: it never reads the leader's type, so a water walker
+     * gets the same floor as anyone else.
+     *
+     * Terrain first. Unreachable layouts (stairs across water/lava, split
+     * rooms) regenerate with a seed derived deterministically from
      * (floor seed, attempt), so every multiplayer peer walks the same
      * retry sequence and lands on the same final floor. After
      * MAX_REACHABILITY_ATTEMPTS the last layout is repaired by carving a
      * ground corridor instead, so this always terminates with a
      * progressable floor.
+     *
+     * Then traps, on whichever layout was kept: when the traps
+     * `config.trapBlocksWay` names (every trap, if it is not given) would
+     * cut the stairs off counted as walls, `clearWayOut` moves the ones on
+     * the way to other room tiles. Moving them never rerolls the layout,
+     * and the tiles they go to come from the kept layout's seed, so peers
+     * agree on those too.
      */
     static generateReachableFloor(config: DungeonGenerationConfig): ReachableFloorResult {
         let result: DungeonGenerationResult | null = null;
+        let seed: number | undefined;
         for (let attempt = 0; attempt < MAX_REACHABILITY_ATTEMPTS; attempt++) {
-            const seed =
+            seed =
                 config.seed === undefined
                     ? undefined // free roam: generator picks; retries stay random
                     : attempt === 0
@@ -128,19 +143,31 @@ export class DungeonGenerator {
                 stairs.x >= 0 &&
                 isReachableOnFoot(step.dungeon_data.list_tiles, spawn, stairs)
             ) {
-                return { result, attempts: attempt + 1, carved: false };
+                const movedTraps = clearWayOut(
+                    step.dungeon_data.list_tiles,
+                    spawn,
+                    stairs,
+                    seed ?? 0,
+                    config.trapBlocksWay,
+                );
+                return { result, attempts: attempt + 1, carved: false, movedTraps };
             }
         }
 
         // Every layout failed — repair the last one so the run can proceed
         const step = result!.generationSteps[result!.generationSteps.length - 1];
         const info = step.dungeon_generation_info;
-        carveGroundPath(
+        const spawn = { x: info.player_spawn_x, y: info.player_spawn_y };
+        const stairs = { x: info.stairs_spawn_x, y: info.stairs_spawn_y };
+        carveGroundPath(step.dungeon_data.list_tiles, spawn, stairs);
+        const movedTraps = clearWayOut(
             step.dungeon_data.list_tiles,
-            { x: info.player_spawn_x, y: info.player_spawn_y },
-            { x: info.stairs_spawn_x, y: info.stairs_spawn_y },
+            spawn,
+            stairs,
+            seed ?? 0,
+            config.trapBlocksWay,
         );
-        return { result: result!, attempts: MAX_REACHABILITY_ATTEMPTS, carved: true };
+        return { result: result!, attempts: MAX_REACHABILITY_ATTEMPTS, carved: true, movedTraps };
     }
 
     static generateDungeonSync(config: DungeonGenerationConfig): DungeonGenerationResult {

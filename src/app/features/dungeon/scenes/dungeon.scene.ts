@@ -383,6 +383,7 @@ import type { KecleonSellOffer } from '../ui/dialog/kecleon-counter-dialog/kecle
 import {
     TRAP_TEXTURE_LOADS,
     trapBandForDl,
+    trapBlocksWayOut,
     trapObjectKey,
     trapPoolForBand,
 } from '../../../shared/config/trap-table';
@@ -7110,10 +7111,14 @@ export class DungeonScene extends BaseScene {
             seeded && !tutorial &&
             !this.run.stairsLeadToBoss(floorNumber) &&
             floorHasHiddenStairs(floorSeed);
+        // The salt above is already armed, so the generator can ask which
+        // trap tiles would warp the walker off the only way to the stairs
+        // and move those (player report 2026-12-03).
         const generated = DungeonGenerator.generateReachableFloor({
             storeAllSteps: false,
             seed: floorSeed,
             hiddenStairs,
+            trapBlocksWay: (x, y) => trapBlocksWayOut(this.dungeonState.trapTypeAt(x, y)),
             ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
                 seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
         });
@@ -7123,6 +7128,12 @@ export class DungeonScene extends BaseScene {
                     (generated.carved
                         ? `carved a corridor after ${generated.attempts} attempts`
                         : `regenerated (attempt ${generated.attempts})`),
+            );
+        }
+        if (generated.movedTraps.length > 0) {
+            this.logger.info(
+                `[Dungeon] floor ${floorNumber}: moved ${generated.movedTraps.length} ` +
+                    'trap(s) off the only way to the stairs',
             );
         }
         this.dungeonGenerationResult = generated.result;
