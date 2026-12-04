@@ -70,6 +70,7 @@ import {
 import { isOppositeGender } from './gender';
 import { weatherSightRange } from './weather-rules';
 import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
+import { bestAllyDamageOption, isScoredPartner, isSelfKoMove, type AllyDamageOption } from './ally-move-scoring';
 import { lowHpStepBack } from './ally-positioning';
 import { activeAbility } from './ability-engine';
 
@@ -82,6 +83,23 @@ import { activeAbility } from './ability-engine';
  * - Diagonal-first movement when pursuing a target
  * - Corridor wandering follows the corridor instead of random movement
  * - Action priority: ranged attack → melee attack → pursue → track memory → wander
+ *
+ * How a move is chosen depends on who is choosing:
+ * - An ENEMY (and a Colosseum fighter, and a teammate's mirror) fires the
+ *   first ranged damaging move in slot order that reaches its target, and
+ *   in melee makes one weighted draw over its moves (`pickBestMove`: base
+ *   power ×1.5 super-effective, ×0.5 resisted, status moves as shares of
+ *   the best). That table is part of a dungeon's difficulty and of every
+ *   combat golden, so it stays as it is.
+ * - A PARTNER (`isScoredPartner`: the player's own ally outside the
+ *   Colosseum) scores every usable damaging move and the typeless regular
+ *   attack in every facing from where it stands, by expected damage on the
+ *   real stats (type, STAB, accuracy, HP left, knock-outs, multi-hit,
+ *   charge turns, recoil) through `ally-move-scoring.ts`, and takes the
+ *   best with no draw: at range it fires that, in melee its status and
+ *   team-support moves still get their shares of it and one weighted draw
+ *   decides (`pickPartnerMove`). It never casts at a target its move cannot
+ *   touch, and never a self-KO move.
  */
 
 
@@ -622,6 +640,10 @@ export class EnemyAI {
      * 2. If a hostile was recently seen (memory) → move toward last position
      * 3. Allies: follow the leader; enemies: wander (corridor-aware)
      *
+     * The ranged and melee rungs pick the move differently for a partner
+     * and an enemy (see the class header): a partner's is the best expected
+     * damage over every facing, worked out once for both rungs.
+     *
      * An ALLY's standing order (doc 30 §1.5) overlays gates on that ladder —
      * whether it may engage at all, chase, flee, hold its tile or regroup —
      * without changing a rung of it. Enemies carry no orders, so for them
@@ -834,8 +856,31 @@ export class EnemyAI {
                 ) {
                     return this.pursueTarget(entity, player.position, context, moveWalkable);
                 }
-                // 1. Try ranged attack
-                const rangedAttack = this.tryRangedAttack(entity, player, context);
+                // 1. Try ranged attack. A partner scores every move and the
+                // regular attack in every facing (`ally-move-scoring.ts`) and
+                // fires the best at range; an enemy fires the first ranged
+                // move that reaches, as it always has.
+                const partner = isScoredPartner(entity, context);
+                // Under "Let's go together" only the engagement set is
+                // worth a strike (`engages`): a shot at a foe outside it is
+                // the drift that order exists to stop.
+                const damagePick = partner
+                    ? bestAllyDamageOption(
+                          entity,
+                          context,
+                          (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+                          engages ?? undefined,
+                      )
+                    : null;
+                const rangedAttack: EntityAction | null = partner
+                    ? dist > 1 && damagePick
+                        ? {
+                              type: 'attack',
+                              direction: damagePick.direction,
+                              moveName: this.allyMoveChoice(entity, damagePick.moveName, context),
+                          }
+                        : null
+                    : this.tryRangedAttack(entity, player, context);
                 if (rangedAttack) {
                     // Boss variety (doc 03 §1): a legendary that can snipe from
                     // here but ALSO carries moves it can't use yet (melee /
@@ -873,6 +918,38 @@ export class EnemyAI {
                 if (dist === 1) {
                     const dx = player.position.x - entity.position.x;
                     const dy = player.position.y - entity.position.y;
+                    if (partner) {
+                        // The damaging pick above, against the status moves'
+                        // shares of it. Nothing that reaches at all means a
+                        // wall corner stands between them: close in or hold,
+                        // as the corner rule below does.
+                        if (damagePick) {
+                            const choice = this.pickPartnerMove(
+                                entity,
+                                [player],
+                                context,
+                                directionFromOffset(dx, dy),
+                                damagePick,
+                            );
+                            return {
+                                type: 'attack',
+                                direction: choice.direction,
+                                moveName: this.allyMoveChoice(entity, choice.moveName, context),
+                            };
+                        }
+                        // A low partner with no heal holds as well (#5608,
+                        // the pursue rung below). "Let's go together" may
+                        // still take its one step to strike a foe beside
+                        // the leader, as the corner rule below does.
+                        if (orders && (!orders.pursue || lowOnHp(entity, orders))) {
+                            const strike = orders.nearOnly && !lowOnHp(entity, orders)
+                                ? this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable)
+                                : null;
+                            if (strike) return strike;
+                            return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
+                        }
+                        return this.pursueTarget(entity, player.position, context, isWalkable);
+                    }
                     const bestMove = this.pickBestMove(
                         entity,
                         [player],
@@ -1461,7 +1538,8 @@ export class EnemyAI {
     // ─── Attacking ───
 
     /**
-     * Try to use a ranged move that can hit the player from current position.
+     * Try to use a ranged move that can hit the player from current position
+     * (enemies; a partner's ranged shot is `bestAllyDamageOption`).
      */
     /**
      * Would this move, fired in `faceDir`, catch anyone on the user's OWN
@@ -1899,9 +1977,10 @@ export class EnemyAI {
      */
     private static allyMoveChoice(
         entity: DungeonEntity,
-        bestMove: string,
+        bestMove: string | undefined,
         context: TurnEngineContext,
     ): string | undefined {
+        if (bestMove === undefined) return undefined;
         if (!entity.isAlly || !context.isMoveSwitchedOff || entity.moves.length === 0) return bestMove;
         const off = (name: string) => context.isMoveSwitchedOff?.(entity.id, name) === true;
         return off(bestMove) || entity.moves.every(off) ? undefined : bestMove;
@@ -1936,7 +2015,8 @@ export class EnemyAI {
     }
 
     /**
-     * Score moves and pick one against targets. Damaging moves score by base
+     * Score moves and pick one against targets — the ENEMY picker (a partner
+     * picks with `pickPartnerMove`). Damaging moves score by base
      * power × type effectiveness; status moves score 0.5 × the best damaging
      * score when the target carries no status yet (doc 07 §3 launch
      * heuristic). Selection is score-weighted random, PMD-style, so status
@@ -1971,65 +2051,7 @@ export class EnemyAI {
             if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
                 continue;
             }
-            // Counter / Mirror Coat / Metal Burst keep a damaging category
-            // (it is the category they answer), but casting one deals
-            // nothing: they are scored as the self-cast states they are.
-            const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
-            if (reactiveState) {
-                if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
-                    statusMoves.push(moveName);
-                }
-                continue;
-            }
-            if (move.category === 'Status') {
-                // Beat Up and Fling move bodies around the floor, which no
-                // scorer here models; declined, like Uproar below.
-                if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE) continue;
-                // Uproar lays Sleepless on the CASTER'S team (doc 30 §1.1), and
-                // the scorer below only ever looks at foes — it would read a
-                // room of unafflicted foes as a reason to keep its own team
-                // awake. With no model for "a teammate is asleep", declined.
-                if (moveName === UPROAR_MOVE) continue;
-                // Healing Wish knocks its user down to 1 HP to heal the
-                // team, a trade no scorer here weighs; declined like Uproar.
-                if (moveName === HEALING_WISH_MOVE) continue;
-                // Aurora Veil fails outside Hail and Snow.
-                if (moveName === AURORA_VEIL_MOVE) {
-                    const weather = context?.getWeather?.();
-                    if (weather !== 'hail' && weather !== 'snow') continue;
-                }
-                // A cure or heal is about the user's own side: scored below
-                // by who it reaches, never by the foes' afflictions.
-                if (isTeamSupportMove(moveName)) {
-                    if (context) supportMoves.push(moveName);
-                    continue;
-                }
-                // A weather-setter is wasted while its weather is already up
-                const setsWeather = WEATHER_SETTING_MOVES[moveName];
-                if (setsWeather && context?.getWeather?.() === setsWeather) continue;
-                // So is a floor condition already on the floor, and a room
-                // cast again would END it (Magic Room, Wonder Room).
-                const setsCondition = FLOOR_CONDITION_MOVES[moveName];
-                if (setsCondition && context?.getFloorConditions?.().includes(setsCondition)) continue;
-                // A self-cast setup already standing is never worth
-                // recasting — StatusEngine.apply would just refuse the
-                // duplicate, and a second decoy is refused outright.
-                const selfState =
-                    DEFENSIVE_STATUS_MOVES[moveName] ?? SELF_SETUP_MOVES[moveName] ?? null;
-                if (selfState && context && this.setupAlreadyUp(entity, selfState, context)) {
-                    continue;
-                }
-                // Self-range status moves used to be dropped here, which is
-                // what kept Protect and the screens out of the AI's hands
-                // even once they worked: they are cast ON the user, so 'self'
-                // is exactly the range they have. The escape hatch is the
-                // explicit list — a blanket "let self-range through" would
-                // hand the AI Rest, whose dex data reads as "sleep yourself".
-                if (move.range !== 'self' || selfState || moveName === CURSE_MOVE) {
-                    statusMoves.push(moveName);
-                }
-                continue;
-            }
+            if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
                 !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
@@ -2069,6 +2091,109 @@ export class EnemyAI {
 
         const bestDamageScore = candidates.reduce((max, c) => Math.max(max, c.score), 0);
 
+        this.addStatusCandidates(entity, targets, statusMoves, supportMoves, bestDamageScore, candidates, context);
+
+        // Fall back to the basic attack when every known move is capped out
+        if (candidates.length === 0) return 'Tackle';
+
+        // Score-weighted random pick
+        return candidates[weightedIndex(candidates.map(c => c.score))].name;
+    }
+
+    /**
+     * The status half of the move loop: a move that is not a damaging hit
+     * (the reactive states, the status moves) is filed under `statusMoves`
+     * (scored by its own row) or `supportMoves` (scored by who it reaches),
+     * or declined. True when the move was one of these, so the caller does
+     * not score it as damage. Shared by `pickBestMove` and the partner's
+     * `pickPartnerMove`, so both read the same refusals.
+     */
+    private static sortNonDamage(
+        entity: DungeonEntity,
+        moveName: string,
+        move: ReturnType<typeof getPMDMove>,
+        statusMoves: string[],
+        supportMoves: string[],
+        context?: TurnEngineContext,
+    ): boolean {
+        // Counter / Mirror Coat / Metal Burst keep a damaging category
+        // (it is the category they answer), but casting one deals
+        // nothing: they are scored as the self-cast states they are.
+        const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
+        if (reactiveState) {
+            if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
+                statusMoves.push(moveName);
+            }
+            return true;
+        }
+        if (move.category === 'Status') {
+            // Beat Up and Fling move bodies around the floor, which no
+            // scorer here models; declined, like Uproar below.
+            if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE) return true;
+            // Uproar lays Sleepless on the CASTER'S team (doc 30 §1.1), and
+            // the scorer below only ever looks at foes — it would read a
+            // room of unafflicted foes as a reason to keep its own team
+            // awake. With no model for "a teammate is asleep", declined.
+            if (moveName === UPROAR_MOVE) return true;
+            // Healing Wish knocks its user down to 1 HP to heal the
+            // team, a trade no scorer here weighs; declined like Uproar.
+            if (moveName === HEALING_WISH_MOVE) return true;
+            // Aurora Veil fails outside Hail and Snow.
+            if (moveName === AURORA_VEIL_MOVE) {
+                const weather = context?.getWeather?.();
+                if (weather !== 'hail' && weather !== 'snow') return true;
+            }
+            // A cure or heal is about the user's own side: scored below
+            // by who it reaches, never by the foes' afflictions.
+            if (isTeamSupportMove(moveName)) {
+                if (context) supportMoves.push(moveName);
+                return true;
+            }
+            // A weather-setter is wasted while its weather is already up
+            const setsWeather = WEATHER_SETTING_MOVES[moveName];
+            if (setsWeather && context?.getWeather?.() === setsWeather) return true;
+            // So is a floor condition already on the floor, and a room
+            // cast again would END it (Magic Room, Wonder Room).
+            const setsCondition = FLOOR_CONDITION_MOVES[moveName];
+            if (setsCondition && context?.getFloorConditions?.().includes(setsCondition)) return true;
+            // A self-cast setup already standing is never worth
+            // recasting — StatusEngine.apply would just refuse the
+            // duplicate, and a second decoy is refused outright.
+            const selfState =
+                DEFENSIVE_STATUS_MOVES[moveName] ?? SELF_SETUP_MOVES[moveName] ?? null;
+            if (selfState && context && this.setupAlreadyUp(entity, selfState, context)) {
+                return true;
+            }
+            // Self-range status moves used to be dropped here, which is
+            // what kept Protect and the screens out of the AI's hands
+            // even once they worked: they are cast ON the user, so 'self'
+            // is exactly the range they have. The escape hatch is the
+            // explicit list — a blanket "let self-range through" would
+            // hand the AI Rest, whose dex data reads as "sleep yourself".
+            if (move.range !== 'self' || selfState || moveName === CURSE_MOVE) {
+                statusMoves.push(moveName);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The status and team-support moves as candidates beside the damaging
+     * ones: each is worth a SHARE of `bestDamageScore`, the share its row
+     * gives this situation. Appended in slot order after whatever the
+     * caller already holds, so the weighted draw sees the order it always
+     * has.
+     */
+    private static addStatusCandidates(
+        entity: DungeonEntity,
+        targets: DungeonEntity[],
+        statusMoves: readonly string[],
+        supportMoves: readonly string[],
+        bestDamageScore: number,
+        candidates: { name: string; score: number }[],
+        context?: TurnEngineContext,
+    ): void {
         // Status moves are scored as a share of the best damaging move.
         // A move the engine models specifically reads its own situation
         // through STATUS_MOVE_SCORING; everything else falls back to the
@@ -2101,12 +2226,45 @@ export class EnemyAI {
                 if (share > 0) candidates.push({ name, score: bestDamageScore * share });
             }
         }
+    }
 
-        // Fall back to the basic attack when every known move is capped out
-        if (candidates.length === 0) return 'Tackle';
-
-        // Score-weighted random pick
-        return candidates[weightedIndex(candidates.map(c => c.score))].name;
+    /**
+     * A partner's turn against an adjacent foe (`isScoredPartner`): the
+     * damaging pick `bestAllyDamageOption` already made (argmax, no draw),
+     * against the status and team-support moves scored as shares of its
+     * value by the same rows an enemy reads. One weighted draw between them,
+     * as `pickBestMove` makes, and no draw at all when there is no status
+     * move worth a share. Self-KO moves are never offered (doc 83 §4.5).
+     */
+    private static pickPartnerMove(
+        entity: DungeonEntity,
+        targets: DungeonEntity[],
+        context: TurnEngineContext,
+        faceDir: Direction8,
+        damage: AllyDamageOption,
+    ): { moveName: string | undefined; direction: Direction8 } {
+        const statusMoves: string[] = [];
+        const supportMoves: string[] = [];
+        for (const moveName of entity.moves) {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+            if (isSelfKoMove(moveName)) continue;
+            if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
+            this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context);
+        }
+        const others: { name: string; score: number }[] = [];
+        this.addStatusCandidates(entity, targets, statusMoves, supportMoves, damage.value, others, context);
+        if (others.length === 0) return { moveName: damage.moveName, direction: damage.direction };
+        const scores = [damage.value, ...others.map(c => c.score)];
+        const index = weightedIndex(scores);
+        return index === 0
+            ? { moveName: damage.moveName, direction: damage.direction }
+            : { moveName: others[index - 1]!.name, direction: faceDir };
     }
 
     // ─── Low HP (#5608) ───
