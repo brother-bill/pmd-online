@@ -1544,9 +1544,11 @@ export class DungeonScene extends BaseScene {
         this.pointerWalk?.dispose();
         this.pointerWalk = new DungeonPointerWalk(this, this.pointerWalkHost());
         this.pointerWalk.install();
-        this.onFrame('update', () => this.pointerWalk?.tick());
-        // A tile picked on the minimap (owner 2026-12-04), after the tick.
-        this.onFrame('update', () => this.takeMapWalk());
+        // Then a tile picked on the minimap (owner 2026-12-04), after the tick.
+        this.onFrame('update', () => {
+            this.pointerWalk?.tick();
+            this.takeMapWalk();
+        });
         this.installTalkPrompt(prefersReducedMotion());
 
         // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
