@@ -257,6 +257,14 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // hit the caster's own team for damage. See MOVE_INFLICTED_STATUSES.
     uproar: { pmdCategory: 'Status', pmdPower: 0 },
 
+    // ─── EoS accuracy the dex disagrees with ───
+    // Perish Song never misses in the mainline (`accuracy: true`), and the
+    // generated import only records sure hits. Explorers of Sky rolls 15 for
+    // each foe on the floor (its move data: accuracy 15, second accuracy 125,
+    // which is sure). That roll is what keeps the song from ending the
+    // whole floor: it reaches every foe, and about one in seven hears it.
+    perishsong: { pmdAccuracy: 15 },
+
     // ─── Beams (doc 30 §3.3, A5) ───
     // `Beam` / `Beam_Pink` / `Beam_2` are the head-body-tail sheets from
     // `beam/manifest.json`, drawn from the attacker to the FURTHEST tile the

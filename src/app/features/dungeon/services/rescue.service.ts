@@ -7,6 +7,7 @@ import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { RP_AWARDS } from '../../../shared/config/rank.config';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
 /**
@@ -115,7 +116,8 @@ function refusalCode<T extends string>(body: unknown, codes: readonly T[]): T | 
 export const RESCUE_REQUEST_TIMEOUT_MS = 6_000;
 
 export const RESCUE_MISSION_PREFIX = 'player-rescue-';
-export const RESCUE_REWARD_RP = 30;
+/** A player rescue's RP: the rank table's `RP_AWARDS.playerRescue` (doc 04), never a second number. */
+export const RESCUE_REWARD_RP = RP_AWARDS.playerRescue;
 
 /** Mission-doc id for a claimed rescue job. */
 export function rescueMissionId(jobId: number): string {

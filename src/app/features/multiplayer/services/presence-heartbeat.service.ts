@@ -10,6 +10,7 @@ import {
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
 import { HeartbeatScheduler } from '../lib/presence/heartbeat-scheduler';
 import { UUID_V4, uuidV4 } from '../lib/presence/uuid-v4';
 import { SceneService } from '../../../core/services/scene/scene.service';
@@ -140,7 +141,7 @@ export class PresenceHeartbeatService {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
                 keepalive: true,
-                signal: AbortSignal.timeout(BALANCE.presence.requestTimeoutMs),
+                signal: timeoutSignal(BALANCE.presence.requestTimeoutMs),
             });
         } catch {
             /* offline: the next beat tries again */

@@ -110,21 +110,17 @@ describe('TileInteractionHandler — the exit with a job left open', () => {
         return { advanced, result: () => result!, store };
     }
 
-    it('asks instead of leaving: no FLOOR_ADVANCED, no halt', async () => {
-        const { advanced, result, store } = step(true);
-        expect(await advanced).toEqual([]);
-        expect(result()).toEqual({ type: 'mission-stairs', at: STAIRS });
-        expect(result().haltTurnLoop).toBeFalsy();
-        expect(store.addMessage.mock.calls.map(call => call[0])).not.toContain(
-            'dungeon.log.tile.stairs-found',
-        );
-    });
-
-    for (const pending of [false, undefined]) {
-        it(`leaves at once when nothing is pending (${String(pending)})`, async () => {
-            const { advanced, result } = step(pending);
-            expect(await advanced).toEqual([{ floor: 5 }]);
-            expect(result()).toEqual({ type: 'stairs', haltTurnLoop: true });
+    // The handler never leaves (#5511): every staircase is an offer, and
+    // whether a job is still open is read by the ENGINE when it asks, after
+    // whatever lay on the stairs was picked up (`stairs-offer.spec.ts`).
+    for (const pending of [true, false, undefined]) {
+        it(`offers the exit and leaves nothing (pending: ${String(pending)})`, async () => {
+            const { advanced, result, store } = step(pending);
+            expect(await advanced).toEqual([]);
+            expect(result()).toEqual({ type: 'none', stairs: { kind: 'plain', at: STAIRS } });
+            expect(store.addMessage.mock.calls.map(call => call[0])).not.toContain(
+                'dungeon.log.tile.stairs-found',
+            );
         });
     }
 });

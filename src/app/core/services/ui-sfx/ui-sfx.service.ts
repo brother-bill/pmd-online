@@ -4,6 +4,7 @@ import { AssetService } from '../asset.service';
 import { SceneService } from '../scene/scene.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { UI_SFX_ASSETS } from '../../../shared/config/ui-sfx.config';
+import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
 
 /** The slice of a Phaser scene a UI blip touches (keeps the guard testable). */
 export type UiSfxScene = Pick<Phaser.Scene, 'sound' | 'cache'>;
@@ -108,7 +109,7 @@ export class UiSfxService {
 
     private async fetchAndDecode(decoder: DecodingSoundManager, path: string): Promise<AudioBuffer> {
         const response = await fetch(this.assets.getAssetUrl(path), {
-            signal: AbortSignal.timeout(BALANCE.bootWatch.fileTimeoutMs),
+            signal: timeoutSignal(BALANCE.bootWatch.fileTimeoutMs),
         });
         if (!response.ok) throw new Error(`UI blip ${path}: HTTP ${response.status}`);
         return decoder.context.decodeAudioData(await response.arrayBuffer());

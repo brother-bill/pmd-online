@@ -1752,7 +1752,7 @@ export class StatusEngine {
                     expired.push(status.type);
                 } else if (status.type === 'perishSong') {
                     // The countdown IS the move: say it out loud every turn,
-                    // or the faint four turns later reads as a bug.
+                    // or the faint a few turns later reads as a bug.
                     addMessage?.('dungeon.log.status.perishSong.countdown', {
                         name: who(entity),
                         count: status.turnsLeft,

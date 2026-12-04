@@ -223,12 +223,21 @@ export interface ClickBox {
 /** One thing a click might mean: its walk-up key and point, and the box it is drawn in, if any. */
 export interface ClickCandidate extends ClickWalkTarget {
     box?: ClickBox | null;
+    /**
+     * How near its point a click means it, when not `pickClickTarget`'s
+     * `hitRadiusPx`: a walk-up painted on the map, with no body to hit and a
+     * reach sized to its art (the square's bulletin board), is hit across
+     * that reach (owner 2026-12-03: a player standing in front of it must not
+     * take a click on its art).
+     */
+    hitRadiusPx?: number;
 }
 
 /**
  * What a click at `at` is on: a candidate whose drawn box holds it, or
- * whose point is within `hitRadiusPx` of it; the one whose point is nearest
- * the click when several are. Null for bare ground.
+ * whose point is within `hitRadiusPx` of it (its own, where it has one);
+ * the one whose point is nearest the click when several are. Null for bare
+ * ground.
  */
 export function pickClickTarget(
     at: GroundPoint,
@@ -241,7 +250,7 @@ export function pickClickTarget(
         const d = dist(at, candidate.point);
         const box = candidate.box;
         const inBox = !!box && at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
-        if (!inBox && d > hitRadiusPx) continue;
+        if (!inBox && d > (candidate.hitRadiusPx ?? hitRadiusPx)) continue;
         if (d < bestD) {
             best = candidate;
             bestD = d;

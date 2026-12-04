@@ -1,0 +1,578 @@
+import { vi } from 'vitest';
+
+// The spawner builds real EnemyEntity objects; the Phaser package is stubbed
+// from the ONE shared factory (see `src/testing/phaser.mock.ts`).
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Scene } from 'phaser';
+import { describe, expect, it } from 'vitest';
+import { mulberry32, pmdXpForLevel } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { bossLevel, dungeonEnemyLevel, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
+import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
+import { RANK_TIERS } from '../../../../shared/config/rank.config';
+import { cafeMealXpMultiplier } from '../../../../shared/lib/cafe-meal/cafe-meal';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
+import { getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
+import { chance, setGameplayRng, resetGameplayRng, weightedIndex } from '../../../../shared/lib/util/rng';
+import { levelForXp, shareXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
+import { MAX_LEVEL } from '../../../../shared/types/pokemon';
+import { recruitInfo } from '../../../wiki/lib/spawn-index';
+import { RECRUIT_LEVEL_TABLE, SHINY_TABLE, WIKI_SECTIONS, oneIn } from '../../../wiki/wiki.content';
+import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
+import { bossAlwaysShiny } from '../boss/boss-variant';
+import { EnemySpawner } from '../turn-system/enemy-spawner';
+import { EntityGrid } from '../turn-system/entity-grid';
+import type { DungeonEntity, EntityStats } from '../turn-system/entity-types';
+import { iqFastFriendBonus, iqXpMultiplier } from '../turn-system/iq-skills';
+import { tierWildlife } from '../wildlife/wildlife-tiers';
+import { applyLevelUps } from './level-up';
+import { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
+import { bossRecruitChance, bossRecruitRoll, recruitBase, recruitLevelBand, wildRecruitChance } from './recruitment';
+
+/**
+ * Every claim the docs make about recruitment, spawn and shiny odds and the
+ * XP/level curve, held to what the code ACTUALLY does (#5448, areas 4 and 5).
+ *
+ * One `it` per claim. Where a claim is out of date the test asserts the
+ * code's behavior and its name says what the stale text said; the text is
+ * fixed in place where this lane owns it, and listed in the PR otherwise.
+ *
+ * Odds are asserted as the probability the code computes, never as a sampled
+ * rate: a roll is `draw < p` on a stream whose draws are multiples of 2^-32
+ * (`mulberry32`, `unitHash`), so the boundary draw pins the probability
+ * exactly.
+ *
+ * Claim sources:
+ *  - doc 03 §1–§5 (`docs/design/03-bosses-and-recruitment.md`);
+ *  - the `recruitment.ts`, `xp-engine.ts`, `enemy-spawner.ts`,
+ *    `wildlife-tiers.ts` and `boss-variant.ts` comments;
+ *  - BALANCE docstrings (`shinySpawnChance`, `xpYieldLevelOffset`,
+ *    `rosterStorageCap`, `rosterCap`, `multiplayerXpShare`);
+ *  - the wiki sections recruitment, where-pokemon-live and shiny, its
+ *    `RECRUIT_LEVEL_TABLE` and `SHINY_TABLE`, and the spawn finder's
+ *    `recruitInfo`, which recomputes the best recruit odds itself.
+ */
+
+const T = PMD_RECRUIT_DATA;
+const ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+const source = (path: string): string => readFileSync(join(ROOT, 'src/app', path), 'utf8');
+/** Whitespace collapsed, so a pinned expression may wrap however Prettier likes. */
+const flat = (text: string): string => text.replace(/\s+/g, ' ');
+/** The body of a method, from its signature to the next blank-line-separated doc block. */
+function methodBody(text: string, signature: string): string {
+    const start = text.indexOf(signature);
+    expect(start, `${signature} not found`).toBeGreaterThanOrEqual(0);
+    const end = text.indexOf('\n    /**', start);
+    return text.slice(start, end < 0 ? undefined : end);
+}
+
+/** One step of the 2^-32 grid every gameplay draw sits on. */
+const ULP = 2 ** -32;
+
+const BEST_RANK = Math.max(...RANK_TIERS.map(tier => tier.recruitBonus));
+const BEST_ITEM = Math.max(0, ...Object.values(ITEM_REGISTRY).map(item => item.held?.recruitBonus ?? 0));
+const leaderWith = (...iqSkills: string[]): DungeonEntity =>
+    ({ stats: { iqSkills } }) as unknown as DungeonEntity;
+const FAST_FRIEND = iqFastFriendBonus(leaderWith('Fast Friend'));
+const BEST_MODS = { rankBonus: BEST_RANK, itemBonus: BEST_ITEM, iqBonus: FAST_FRIEND };
+
+const bstOf = (name: string): number => {
+    const species = getPMDSpecies(name);
+    if (!species) throw new Error(`no species ${name}`);
+    return Object.values(species.baseStats).reduce((sum, v) => sum + v, 0);
+};
+
+function wikiTopic(sectionId: string, title: string) {
+    const topic = WIKI_SECTIONS.find(s => s.id === sectionId)?.topics.find(t => t.title === title);
+    if (!topic) throw new Error(`no wiki topic ${sectionId} / ${title}`);
+    return topic;
+}
+
+// ─── Spawner harness (the shape of enemy-spawner-party.spec.ts) ───
+
+const loader = { loadPokemon: async () => ({}) } as unknown as PokemonLoaderService;
+const deadSprite = { setDepth: () => deadSprite, destroy: () => undefined };
+const scene = { add: { sprite: () => deadSprite } } as unknown as Scene;
+const POOL: PokemonConfig[] = [
+    { id: '0019', name: 'Rattata' },
+    { id: '0016', name: 'Pidgey' },
+];
+const OPTIONS = { levelMin: 7, levelMax: 7 };
+
+/** A 20×20 open floor with the generator's enemy flag on four tiles. */
+function openFloor(): Tile[][] {
+    const tiles: Tile[][] = [];
+    for (let x = 0; x < 20; x++) {
+        tiles[x] = [];
+        for (let y = 0; y < 20; y++) {
+            const tile = new Tile();
+            tile.terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+            tile.room_index = 0;
+            tiles[x][y] = tile;
+        }
+    }
+    for (const [x, y] of [[2, 2], [2, 6], [6, 2], [6, 6]]) tiles[x][y].spawn_or_visibility_flags.f_monster = true;
+    return tiles;
+}
+
+/** Every draw of the gameplay stream is `draw`, for the length of `body`. */
+async function withConstantStream<R>(draw: number, body: () => Promise<R>): Promise<R> {
+    setGameplayRng(() => draw);
+    try {
+        return await body();
+    } finally {
+        resetGameplayRng();
+    }
+}
+
+/** The three ways a wild Pokémon reaches a floor, each with its coat roll. */
+const SPAWN_PATHS: Record<string, () => Promise<{ isShiny?: boolean }[]>> = {
+    'the opening spawn': () =>
+        EnemySpawner.spawnEnemies(scene, openFloor(), new EntityGrid(), loader, POOL, OPTIONS),
+    'a Monster House wave': () =>
+        EnemySpawner.spawnMonsterHouseWave(
+            scene,
+            [{ x: 3, y: 3 }, { x: 4, y: 4 }, { x: 5, y: 5 }],
+            openFloor(),
+            new EntityGrid(),
+            loader,
+            POOL,
+            OPTIONS,
+        ),
+    'a reinforcement': async () => {
+        const enemy = await EnemySpawner.spawnSingleEnemy(
+            scene, openFloor(), new EntityGrid(), loader, POOL, { x: 19, y: 19 }, 0, OPTIONS,
+        );
+        return enemy ? [enemy] : [];
+    },
+};
+
+// ═══ Wild recruitment ═══
+
+describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () => {
+    it('chance = base + level band + rank + held item + Fast Friend, every term additive', () => {
+        // Bulbasaur 8.2% at Lv 50 (+12.5%), Gold rank (+1.5%), Friend Bow (+10%), Fast Friend (+5%)
+        const mods = { rankBonus: 0.015, itemBonus: 0.1, iqBonus: 0.05 };
+        expect(wildRecruitChance('bulbasaur', 318, 50, T, {}, mods)).toBeCloseTo(0.082 + 0.125 + 0.015 + 0.1 + 0.05, 12);
+    });
+
+    it('the result is clamped to 0..100%', () => {
+        expect(wildRecruitChance('kecleon', 0, 1, T)).toBe(0); // -49.5% base, no bonuses
+        expect(wildRecruitChance('bulbasaur', 318, 99, T, {}, { itemBonus: 5 })).toBe(1);
+    });
+
+    it('the best build today adds +44.5%: 52.7% on an 8.2% basic (doc 03 §3, recruitment.ts)', () => {
+        expect(recruitLevelBand(MAX_LEVEL) + BEST_RANK + BEST_ITEM + FAST_FRIEND).toBeCloseTo(0.445, 12);
+        expect(wildRecruitChance('bulbasaur', 318, MAX_LEVEL, T, {}, BEST_MODS)).toBeCloseTo(0.527, 12);
+    });
+
+    it('rank adds 0 at Normal up to +5% at Master (RecruitModifiers.rankBonus, doc 04)', () => {
+        expect(RANK_TIERS[0].name).toBe('Normal');
+        expect(RANK_TIERS[0].recruitBonus).toBe(0);
+        expect(RANK_TIERS.find(t => t.name === 'Master')?.recruitBonus).toBe(0.05);
+        expect(BEST_RANK).toBe(0.05); // Guildmaster holds Master's +5%, no more
+    });
+
+    it('the Friend Bow is the only held item with a recruit bonus, +10% (wiki: "held items")', () => {
+        const carriers = Object.values(ITEM_REGISTRY).filter(item => (item.held?.recruitBonus ?? 0) > 0);
+        expect(carriers.map(item => item.id)).toEqual(['friend_bow']);
+        expect(BEST_ITEM).toBe(0.1);
+    });
+
+    it('Fast Friend is +5% in all three places that state it: the engine, the spawn finder and the wiki', () => {
+        expect(FAST_FRIEND).toBe(0.05);
+        expect(iqFastFriendBonus(leaderWith())).toBe(0);
+        // spawn-index.ts's FAST_FRIEND_BONUS, read back through the best rate it computes
+        const bulbasaur = recruitInfo('Bulbasaur');
+        expect(bulbasaur.best).toBe(wildRecruitChance('bulbasaur', 318, MAX_LEVEL, T, { hasPrevo: false }, BEST_MODS));
+        // wiki.content.ts writes it as a literal
+        const recruiting = wikiTopic('recruitment', 'Recruiting').paragraphs ?? [];
+        expect(recruiting.some(p => p.includes(`Fast Friend (${Math.round(FAST_FRIEND * 100)}%)`))).toBe(true);
+    });
+
+    it('leader level bands: 1–29 +0, 30–39 +5%, 40–49 +7.5%, 50–98 +12.5%, 99–100 +24.5%', () => {
+        const bands: [number, number, number][] = [[1, 29, 0], [30, 39, 0.05], [40, 49, 0.075], [50, 98, 0.125], [99, 100, 0.245]];
+        for (const [from, to, bonus] of bands) {
+            for (let level = from; level <= to; level++) expect(recruitLevelBand(level), `Lv ${level}`).toBe(bonus);
+        }
+    });
+
+    it("the wiki's RECRUIT_LEVEL_TABLE shows those same five bands", () => {
+        expect(RECRUIT_LEVEL_TABLE.rows).toEqual([
+            ['1–29', '+0 points'],
+            ['30–39', '+5 points'],
+            ['40–49', '+7.5 points'],
+            ['50–98', '+12.5 points'],
+            ['99–100', '+24.5 points'],
+        ]);
+    });
+
+    it('a "cannot be boosted" legendary keeps its base rate, whatever the bonuses', () => {
+        expect(T['articuno']).toEqual({ baseRate: 0.5, boostable: false });
+        expect(wildRecruitChance('articuno', 580, MAX_LEVEL, T, {}, BEST_MODS)).toBe(0.5);
+    });
+
+    it('a "will always join" species is 100%', () => {
+        expect(T['shaymin'].fixed).toBe(true);
+        expect(wildRecruitChance('shaymin', 600, 1, T)).toBe(1);
+    });
+
+    it('a negative base needs bonuses (wiki); Kecleon (-49.5%) stays at 0 even at the best build', () => {
+        expect(wildRecruitChance('pidgeotto', 349, 1, T)).toBe(0);
+        expect(T['pidgeotto'].baseRate).toBeLessThan(0);
+        expect(wildRecruitChance('pidgeotto', 349, 50, T)).toBeGreaterThan(0);
+        expect(wildRecruitChance('kecleon', 440, MAX_LEVEL, T, {}, BEST_MODS)).toBe(0);
+        expect(recruitInfo('Kecleon').recruitable).toBe(false);
+    });
+
+    it('the EoS table covers every gen 1–4 species but Arceus, and nothing later (recruitBase: "gen 1-4")', () => {
+        const gen = pmdGenerations.get(9);
+        const missing: string[] = [];
+        for (const species of gen.species) {
+            if (species.num < 1 || species.num > 493 || species.forme) continue;
+            if (!T[species.id]) missing.push(species.id);
+        }
+        // Arceus is not in Explorers of Sky: it takes the BST band (720, no prevo: -6%)
+        expect(missing).toEqual(['arceus']);
+        expect(recruitInfo('Arceus').baseRate).toBe(-0.06);
+        const later = Object.keys(T).filter(id => (gen.species.get(id)?.num ?? 0) > 493);
+        expect(later).toEqual([]);
+    });
+
+    it('species past gen 4 fall back to a BST band: ≤320 8.2%, ≤420 6%, ≤500 4%, ≤540 0.5%, above -6%', () => {
+        expect(recruitBase('x', 320, {})).toEqual({ baseRate: 0.082, boostable: true });
+        expect(recruitBase('x', 321, {}).baseRate).toBe(0.06);
+        expect(recruitBase('x', 420, {}).baseRate).toBe(0.06);
+        expect(recruitBase('x', 500, {}).baseRate).toBe(0.04);
+        expect(recruitBase('x', 540, {}).baseRate).toBe(0.005);
+        expect(recruitBase('x', 541, {}).baseRate).toBe(-0.06);
+    });
+
+    it('an evolved fallback species takes 10 points off, so every one starts negative (doc 03 §3)', () => {
+        for (const bst of [180, 320, 420, 500, 540, 700]) {
+            expect(recruitBase('x', bst, {}, { hasPrevo: true }).baseRate, `BST ${bst}`).toBeLessThan(0);
+        }
+        expect(recruitBase('x', 300, {}, { hasPrevo: true }).baseRate).toBeCloseTo(-0.018, 12);
+    });
+
+    it("recruitBase's isLegendary branch is dead: no caller passes it, so a gen 5+ legendary takes the BST band", () => {
+        const callers = ['features/dungeon/lib/turn-system/turn-engine.ts', 'features/wiki/lib/spawn-index.ts'];
+        for (const path of callers) expect(source(path), path).not.toMatch(/isLegendary/);
+        // Reshiram (BST 680, no prevo) is -6%, not the branch's +2% "low but boostable"
+        expect(T['reshiram']).toBeUndefined();
+        expect(recruitInfo('Reshiram').baseRate).toBe(-0.06);
+        expect(recruitBase('reshiram', 680, T, { isLegendary: true }).baseRate).toBe(0.02); // only if someone passed it
+    });
+
+    it('the roll joins on draw < chance, the local leader\'s own level and mods (turn-engine tryWildRecruit)', () => {
+        const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
+        expect(engine).toContain('this.playerAdapter.stats.level, PMD_RECRUIT_DATA, { hasPrevo: species?.hasPrevo ?? false },');
+        expect(engine).toContain('this.leaderRecruitMods(),');
+        expect(engine).toContain('if (gameplayRng() >= chance) return;');
+        // So P(join) is the chance itself on the 2^-32 grid: the boundary draw refuses
+        const p = 0.207;
+        expect(chance(p, () => p - ULP)).toBe(true);
+        expect(chance(p, () => p)).toBe(false);
+    });
+
+    it('only the leader\'s KO rolls, and never for a boss (doc 03 §3 trigger)', () => {
+        const engine = flat(source('features/dungeon/lib/turn-system/turn-engine.ts'));
+        expect(engine).toContain('if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {');
+    });
+
+    it('a shiny rolls exactly like its species: the coat is no input to the chance, and the wild keeps it on joining', () => {
+        // wildRecruitChance(speciesId, bst, leaderLevel, table, opts, mods): no coat anywhere
+        expect(wildRecruitChance.length).toBeLessThanOrEqual(6);
+        const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
+        expect(scene).toContain('shiny: recruit.shiny === true, origin: \'wild\',');
+    });
+
+    it("the spawn finder's best rate is the engine's best build, rank and item read off the tables", () => {
+        for (const name of ['Bulbasaur', 'Pidgeotto', 'Snivy', 'Dreepy']) {
+            const species = getPMDSpecies(name)!;
+            const opts = { hasPrevo: species.hasPrevo ?? false };
+            expect(recruitInfo(name).best, name).toBe(
+                wildRecruitChance(species.id, bstOf(name), MAX_LEVEL, T, opts, BEST_MODS),
+            );
+        }
+    });
+});
+
+// ═══ Boss recruitment ═══
+
+describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => {
+    it('20% base + rank + held item, capped at 40%', () => {
+        expect(bossRecruitChance()).toBe(0.2);
+        expect(bossRecruitChance({ rankBonus: 0.02, itemBonus: 0.1 })).toBeCloseTo(0.32, 12);
+        expect(bossRecruitChance({ rankBonus: 0.3, itemBonus: 0.3 })).toBe(0.4);
+    });
+
+    it("today's best is 35%: 20 + Master's 5 + the Friend Bow's 10", () => {
+        expect(bossRecruitChance({ rankBonus: BEST_RANK, itemBonus: BEST_ITEM })).toBeCloseTo(0.35, 12);
+    });
+
+    it('NOT "20% plus the same bonuses" (wiki line 1655): no level band and no Fast Friend on the boss roll', () => {
+        // No leader-level input at all
+        expect(bossRecruitChance.length).toBeLessThanOrEqual(1);
+        // And the caller builds its mods from rank and the leader's item only
+        const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
+        expect(recruit).toContain(
+            'const mods = { rankBonus: rankForRp(profile.rankPoints).recruitBonus, itemBonus: getItemDef(leader?.heldItem ?? \'\')?.held?.recruitBonus ?? 0, };',
+        );
+        expect(recruit).not.toContain('iqBonus');
+        // The wild roll at the same leader is up to 44.5 points better than the boss's 15
+        expect(bossRecruitChance({ rankBonus: BEST_RANK, itemBonus: BEST_ITEM }) - 0.2).toBeCloseTo(0.15, 12);
+    });
+
+    it('the roll is one shared number per run seed and dungeon, in [0, 1)', () => {
+        const a = bossRecruitRoll(12345, 'tiny-woods');
+        expect(bossRecruitRoll(12345, 'tiny-woods')).toBe(a);
+        expect(bossRecruitRoll(12345, 'mt-steel')).not.toBe(a);
+        expect(a).toBeGreaterThanOrEqual(0);
+        expect(a).toBeLessThan(1);
+        // unitHash = hash32 / 2^32: on the same 2^-32 grid as the gameplay stream
+        expect(Number.isInteger(a / ULP)).toBe(true);
+    });
+
+    it('revisits only, not a guided pass, and a swarm boss never rolls', () => {
+        const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
+        expect(scene).toContain('} else if (revisit && !this.bossFloor.bossPassedWithoutFight) { await this.bossFloor.maybeRecruitBoss(def);');
+        const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
+        expect(recruit).toContain('if ((def.boss.count ?? 1) > 1) return;');
+        expect(recruit).toContain('if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;');
+    });
+
+    it('a recruited boss joins at bossLevel = DL + 5, and in its usual colors', () => {
+        expect(BALANCE.dungeonBossLevelOffset).toBe(5);
+        expect(bossLevel(dungeonLevel(10))).toBe(dungeonLevel(10) + 5);
+        const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
+        expect(recruit).toContain('const level = this.host.run.bossLevel();');
+        expect(recruit).toContain('addToRoster(def.boss.species, level, { moves, isBossRecruit: true, origin: \'boss\', });');
+    });
+});
+
+// ═══ Shiny odds ═══
+
+describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pokémon")', () => {
+    it('a wild spawn is 1 in 256, a boss 1 in 64', () => {
+        expect(BALANCE.shinySpawnChance).toBe(1 / 256);
+        expect(BALANCE.shinyBossChance).toBe(1 / 64);
+    });
+
+    for (const [path, spawn] of Object.entries(SPAWN_PATHS)) {
+        it(`${path} rolls exactly BALANCE.shinySpawnChance per Pokémon`, async () => {
+            const below = await withConstantStream(BALANCE.shinySpawnChance - ULP, spawn);
+            const at = await withConstantStream(BALANCE.shinySpawnChance, spawn);
+            expect(below.length).toBeGreaterThan(0);
+            expect(below.every(e => e.isShiny === true)).toBe(true);
+            expect(at.length).toBe(below.length);
+            expect(at.every(e => e.isShiny !== true)).toBe(true);
+        });
+    }
+
+    it('so over the seeded stream the odds are exactly 2^24 draws in 2^32', () => {
+        // mulberry32 returns k / 2^32, so P(draw < 1/256) counts the k below 2^24
+        const draw = mulberry32(7)();
+        expect(Number.isInteger(draw / ULP)).toBe(true);
+        expect(Math.ceil(BALANCE.shinySpawnChance / ULP) * ULP).toBe(BALANCE.shinySpawnChance);
+    });
+
+    it('a story boss rolls 1 in 64 exactly, from the run seed, per boss on the floor', () => {
+        const floor = flat(source('features/dungeon/scenes/boss-floor.ts'));
+        expect(floor).toContain(
+            '(this.host.run.isActive() && (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) / 0x1000000 < BALANCE.shinyBossChance);',
+        );
+        // (h >>> 8) / 2^24 < p over a 32-bit hash h: 2^8 · ceil(p · 2^24) values in 2^32
+        const threshold = Math.ceil(BALANCE.shinyBossChance * 0x1000000);
+        expect((threshold * 2 ** 8) / 2 ** 32).toBe(BALANCE.shinyBossChance);
+    });
+
+    it('the Pit trial and the weekly raid are always shiny, a story boss never by default', () => {
+        expect(bossAlwaysShiny({ isPit: true, isRaid: false })).toBe(true);
+        expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
+        expect(bossAlwaysShiny({ isPit: false, isRaid: false })).toBe(false);
+    });
+
+    it("the wiki's SHINY_TABLE prints the odds BALANCE holds", () => {
+        expect(SHINY_TABLE.rows[0][1]).toBe('1 in 256');
+        expect(SHINY_TABLE.rows[1][1]).toBe('1 in 64');
+        expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 256');
+    });
+
+    it('a boss that later joins comes in its usual colors (wiki SHINY_TABLE), and Pit wilds never join', () => {
+        const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
+        expect(recruit).not.toContain('shiny');
+        const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
+        expect(scene).toContain('this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.() ? undefined');
+    });
+});
+
+// ═══ Spawn tables and selection ═══
+
+describe('spawn selection (enemy-spawner.ts, wildlife-tiers.ts, the generated tables)', () => {
+    it('every generated weight is a whole number ≥ 1, so the roulette\'s max(1, weight) changes nothing', () => {
+        const bad: string[] = [];
+        for (const [id, table] of Object.entries(DUNGEON_SPAWN_TABLES)) {
+            for (const entry of table) {
+                if (!Number.isInteger(entry.weight) || entry.weight < 1) bad.push(`${id}:${entry.species}=${entry.weight}`);
+            }
+        }
+        expect(bad).toEqual([]);
+    });
+
+    it('a species is picked with probability weight / total of the floor\'s live weights', () => {
+        const weights = [10, 5, 1];
+        const total = 16;
+        // The draw range that picks entry i is (cum_{i-1}, cum_i] / total: width weight_i / total
+        expect(weightedIndex(weights, () => 10 / total)).toBe(0);
+        expect(weightedIndex(weights, () => 10 / total + ULP)).toBe(1);
+        expect(weightedIndex(weights, () => 15 / total)).toBe(1);
+        expect(weightedIndex(weights, () => 15 / total + ULP)).toBe(2);
+    });
+
+    it("the gate's share is that same per-floor probability, averaged over the floors that spawn", () => {
+        const table = [
+            { species: 'A', weight: 3 },
+            { species: 'B', weight: 1, floors: [2, 2] as [number, number] },
+        ];
+        const tiers = tierWildlife(table, 2);
+        // floor 1: A 1; floor 2: A 3/4, B 1/4
+        expect(tiers.find(e => e.species === 'A')?.share).toBeCloseTo((1 + 3 / 4) / 2, 12);
+        expect(tiers.find(e => e.species === 'B')?.share).toBeCloseTo(1 / 4 / 2, 12);
+    });
+
+    it('a run floor spawns at one level, the dungeon ramp less the opening ease (SpawnOptions said DL−2..DL+2)', async () => {
+        const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
+        expect(scene).toContain('levelMin: floorLevel, levelMax: floorLevel,');
+        const enemies = await withConstantStream(0.5, SPAWN_PATHS['the opening spawn']);
+        expect(enemies.map(e => (e as DungeonEntity).stats.level)).toEqual(enemies.map(() => OPTIONS.levelMin));
+        // Tiny Woods: DL 3, ramp 3..7 over its three floors, eased one level each
+        const woods = getDungeonById('tiny-woods')!;
+        expect([1, 2, 3].map(f => dungeonEnemyLevel(woods, f))).toEqual([2, 4, 6]);
+    });
+
+    it('the opening spawn fits an explicit table level to ±2 of the floor; a reinforcement ignores it', async () => {
+        const hinted: PokemonConfig[] = [{ id: '0019', name: 'Rattata', level: 50 } as PokemonConfig];
+        const opts = { levelMin: 12, levelMax: 12, dungeonLevel: 12, floorNumber: 1, totalFloors: 5 };
+        const opening = await withConstantStream(0.5, () =>
+            EnemySpawner.spawnEnemies(scene, openFloor(), new EntityGrid(), loader, hinted, opts),
+        );
+        expect(opening.map(e => e.stats.level)).toEqual(opening.map(() => 14)); // floor level 12 + 2
+        const reinforcement = await withConstantStream(0.01, () =>
+            EnemySpawner.spawnSingleEnemy(scene, openFloor(), new EntityGrid(), loader, hinted, { x: 19, y: 19 }, 0, opts),
+        );
+        expect(reinforcement?.stats.level).toBe(12);
+    });
+});
+
+// ═══ XP and the level curve ═══
+
+describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level-up.ts)', () => {
+    it('the growth curve is level³ for every species, the contract\'s own function', () => {
+        expect(xpForLevel).toBe(pmdXpForLevel);
+        for (const level of [1, 5, 6, 50, 100]) expect(xpForLevel(level)).toBe(level ** 3);
+    });
+
+    it('levelForXp is its exact inverse at every level boundary, capped at 100', () => {
+        for (let level = 2; level <= MAX_LEVEL; level++) {
+            expect(levelForXp(xpForLevel(level)), `Lv ${level}`).toBe(level);
+            expect(levelForXp(xpForLevel(level) - 1), `Lv ${level} - 1`).toBe(level - 1);
+        }
+        expect(levelForXp(0)).toBe(1);
+        expect(levelForXp(xpForLevel(MAX_LEVEL) * 8)).toBe(MAX_LEVEL);
+    });
+
+    it('a Lv 5 starter needs 91 XP for Lv 6 (BALANCE.xpYieldLevelOffset)', () => {
+        expect(xpForLevel(6) - xpForLevel(5)).toBe(91);
+    });
+
+    it('base exp ≈ BST² ÷ 1500: Bidoof 42, Charizard 190, Mewtwo 308 (xp-engine.ts)', () => {
+        expect(BALANCE.xpBstDivisor).toBe(1500);
+        const base = (name: string) => Math.round(bstOf(name) ** 2 / BALANCE.xpBstDivisor);
+        expect([base('Bidoof'), base('Charizard'), base('Mewtwo')]).toEqual([42, 190, 308]);
+    });
+
+    it('yield = floor(base × (enemyLv + 6) × scale ÷ 100) + 1, at least 1 (doc 03 §5)', () => {
+        expect([BALANCE.xpYieldLevelOffset, BALANCE.xpYieldDivisor]).toEqual([6, 100]);
+        // Equal levels: scale 1. Charizard (190) at Lv 30: floor(190 × 36 / 100) + 1
+        expect(xpYield(534, 30, 30)).toBe(Math.floor((190 * 36) / 100) + 1);
+        expect(xpYield(1, 1, MAX_LEVEL)).toBe(1);
+    });
+
+    it('scale ((2·enemyLv + 10) / (enemyLv + receiverLv + 10))^2.5: 1 at equal level, a trickle above, a boost below', () => {
+        const scale = (e: number, r: number) => ((2 * e + 10) / (e + r + 10)) ** 2.5;
+        const base = Math.round(534 ** 2 / 1500);
+        expect(xpYield(534, 30, 60)).toBe(Math.floor((base * 36 * scale(30, 60)) / 100) + 1);
+        expect(xpYield(534, 30, 60)).toBeLessThan(xpYield(534, 30, 30));
+        expect(xpYield(534, 30, 10)).toBeGreaterThan(xpYield(534, 30, 30));
+    });
+
+    it("Tiny Woods B1F pays a Lv 5 starter 2–7 XP a kill today, by species, not the comments' \"2 → 4\"", () => {
+        const woods = getDungeonById('tiny-woods')!;
+        // Lv 2 since the opening ease (BALANCE.openingFloorLevelEase, 2026-12-02); it was 3
+        const level = dungeonEnemyLevel(woods, 1);
+        expect(level).toBe(2);
+        const yields = DUNGEON_SPAWN_TABLES['tiny-woods'].map(e => xpYield(bstOf(e.species), level, 5));
+        expect(Math.min(...yields)).toBe(2);
+        expect(Math.max(...yields)).toBe(7);
+        // The "2 → 4" was Wingull at Lv 3, the floor's level before the ease; it is 3 now
+        expect(xpYield(bstOf('Wingull'), 3, 5)).toBe(4);
+        expect(xpYield(bstOf('Wingull'), level, 5)).toBe(3);
+    });
+
+    it('killer 100%, every other party member half, at least 1 (doc 03 §5, shareXp)', () => {
+        expect(shareXp(41, true)).toBe(41);
+        expect(shareXp(41, false)).toBe(20);
+        expect(shareXp(1, false)).toBe(1);
+    });
+
+    it('every human in the fight is paid in full by default (BALANCE.multiplayerXpShare)', () => {
+        expect(BALANCE.multiplayerXpShare).toBe('full');
+    });
+
+    it('Exp. Elite is ×1.1 and Exp. Go-Getter no XP at all (turn-engine says ×2 and ×1.5)', () => {
+        expect(iqXpMultiplier(leaderWith('Exp. Elite'))).toBe(1.1);
+        expect(iqXpMultiplier(leaderWith('Exp. Go-Getter'))).toBe(1);
+        expect(iqXpMultiplier(leaderWith('Exp. Elite', 'Exp. Go-Getter'))).toBe(1.1);
+    });
+
+    it('a bright café meal and Exp. Elite give the larger multiplier, never the product', () => {
+        const meal = cafeMealXpMultiplier(1, 'bright');
+        expect(meal).toBeGreaterThan(1);
+        expect(cafeMealXpMultiplier(1.1, 'bright')).toBe(Math.max(1.1, meal));
+        expect(cafeMealXpMultiplier(1.1, null)).toBe(1.1);
+    });
+
+    it('a level-up adds the growth delta and raises current HP by the max-HP gain, never healing', () => {
+        const stats = { level: 10, hp: 5, maxHp: 30, atk: 20, def: 20, spAtk: 20, spDef: 20, speed: 20 } as EntityStats;
+        const result = applyLevelUps(stats, 'Bulbasaur', 12);
+        expect(result.levelsGained).toBe(2);
+        expect(stats.hp).toBe(5 + result.hpGained);
+        expect(stats.maxHp).toBe(30 + result.hpGained);
+    });
+});
+
+// ═══ Doc 03 §1 and §4 facts this audit touched ═══
+
+describe('doc 03 facts beside the odds', () => {
+    it('Tiny Woods opens with Bidoof ×2, not ×4 (doc 03 done-list)', () => {
+        expect(getDungeonById('tiny-woods')?.boss).toMatchObject({ species: 'Bidoof', count: 2 });
+    });
+
+    it('the roster is capped at BALANCE.rosterCap = 1000, not unbounded (doc 03 §4, rosterStorageCap)', () => {
+        expect(BALANCE.rosterCap).toBe(1000);
+        expect(BALANCE.rosterStorageCap).toBeLessThan(BALANCE.rosterCap);
+    });
+
+    it('xp-engine lives in shared/lib/xp-engine, not features/dungeon/lib/progression (doc 03 §5)', () => {
+        expect(() => source('shared/lib/xp-engine/xp-engine.ts')).not.toThrow();
+        expect(() => source('features/dungeon/lib/progression/xp-engine.ts')).toThrow();
+    });
+});

@@ -182,7 +182,7 @@ function harness(manifest: PokemonManifest, state: Record<string, unknown> = {})
         cleanupTurnSystem: vi.fn(),
         captureCarryOver: vi.fn(),
         persistLeader: vi.fn(async () => undefined),
-        fadeToBlack: vi.fn(async () => undefined),
+        fadeToBlack: vi.fn(async () => true),
         beginFloorEntry: vi.fn(),
         buildDungeon: vi.fn(async () => undefined),
         resolveMpSpawn: (x: number, y: number) => ({ x, y }),

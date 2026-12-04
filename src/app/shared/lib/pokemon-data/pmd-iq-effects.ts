@@ -31,11 +31,11 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'Weak-Type Picker': "As an ally, it strongly favors the moves that hit a foe's weakness.",
     'Power Pitcher': 'Items it throws do more damage.',
     Survivalist:
-        'Its Belly holds 10% more, and half the time it shrugs off what spoiled food would do to it.',
+        'When it leads, the Belly holds 10% more. Half the time it shrugs off what spoiled food would do to it.',
     'Coin Watcher': 'It picks up 20% more money.',
     Nonsleeper: 'Nothing can put it to sleep.',
     'Gap Prober': 'Items it throws fly past teammates to reach the foe behind them.',
-    'Wise Healer': 'It gets 15% more healing from moves, items and other effects.',
+    'Wise Healer': 'Healing moves and HP-restoring items heal it 15% more.',
     'Wary Fighter': 'After it misses, it steps back one tile.',
     Concentrator: 'Its attacks land more often, but it is also easier to hit.',
     'Deep Breather': 'On arriving on a floor, one of its moves that is short on PP gets 1 PP back.',
@@ -76,7 +76,7 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'House Avoider': 'As an ally, it keeps out of a Monster House that has not sprung yet.',
     'Pierce Hurler': 'Items it throws fly through everything in their path.',
     'Nature Gifter':
-        'When it leads, a helpful berry or seed it eats also helps every teammate on the floor who needs it.',
+        'When it leads, a helpful berry or seed it eats also works on every ally on the floor that needs it.',
     'Time Tripper': 'It moves faster.',
     'Absolute Mover': 'It can walk through walls.',
 };

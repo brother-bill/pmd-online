@@ -37,9 +37,10 @@ export function rankProgress(rp: number): RankProgress {
     };
 }
 
-// Bulletin-mission RP comes from the board generator's reward table
-// (libs/pmd-shared/pmd-contracts board-gen.ts REWARD_TABLE) — the mission payload
-// carries its own reward; nothing recomputes it here (doc 04).
+// Bulletin-mission RP is rolled per notice by `rollBoardReward`
+// (libs/pmd-shared/pmd-contracts board-rewards.ts): the star's base RP times the
+// target floor's depth bonus and a seeded jitter. The mission payload carries
+// its own reward; nothing recomputes it here (doc 04).
 
 /** RP for a dungeon first clear at the given dungeon level. */
 export function firstClearRp(dungeonLevel: number): number {

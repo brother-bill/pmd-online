@@ -454,17 +454,17 @@
           "hits": [
             {
               "miss": false,
-              "damage": 26,
+              "damage": 20,
               "crit": false,
               "eff": 1,
               "targetEnemyId": "enemy-1",
-              "hpAfter": 3
+              "hpAfter": 9
             }
           ]
         }
       ],
       "self": {
-        "damage": 6
+        "damage": 5
       },
       "log": [
         {
@@ -481,8 +481,8 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Pidgey",
-            "damage": 26,
-            "hp": 3,
+            "damage": 20,
+            "hp": 9,
             "maxHp": 29
           }
         },
@@ -496,7 +496,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 22,
+    "mirrorHp": 23,
     "enemies": [
       {
         "id": "enemy-0",
@@ -504,7 +504,7 @@
       },
       {
         "id": "enemy-1",
-        "hp": 3
+        "hp": 9
       },
       {
         "id": "enemy-2",
@@ -543,7 +543,7 @@
           "hits": [
             {
               "miss": false,
-              "damage": 12,
+              "damage": 9,
               "crit": false,
               "eff": 1,
               "targetEnemyId": "enemy-1",
@@ -568,7 +568,7 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Pidgey",
-            "damage": 12,
+            "damage": 9,
             "hp": 0,
             "maxHp": 29
           }
@@ -585,7 +585,7 @@
       ],
       "extraPp": []
     },
-    "mirrorHp": 22,
+    "mirrorHp": 23,
     "enemies": [
       {
         "id": "enemy-0",
@@ -634,11 +634,11 @@
           "hits": [
             {
               "miss": false,
-              "damage": 5,
+              "damage": 4,
               "crit": false,
               "eff": 0.7,
               "targetEnemyId": "enemy-2",
-              "hpAfter": 24
+              "hpAfter": 25
             }
           ]
         }
@@ -671,8 +671,8 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Geodude",
-            "damage": 5,
-            "hp": 24,
+            "damage": 4,
+            "hp": 25,
             "maxHp": 29
           }
         }
@@ -680,7 +680,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 22,
+    "mirrorHp": 23,
     "enemies": [
       {
         "id": "enemy-0",
@@ -692,7 +692,7 @@
       },
       {
         "id": "enemy-2",
-        "hp": 24
+        "hp": 25
       }
     ]
   },
@@ -733,7 +733,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 22,
+    "mirrorHp": 23,
     "enemies": [
       {
         "id": "enemy-0",
@@ -745,7 +745,7 @@
       },
       {
         "id": "enemy-2",
-        "hp": 24
+        "hp": 25
       }
     ]
   }

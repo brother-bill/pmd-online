@@ -181,7 +181,11 @@ function dungeonSpawns(def: DungeonDef, table: readonly SpawnEntry[]): DungeonSp
     };
 }
 
-/** The Fast Friend IQ skill's recruit bonus (`iqFastFriendBonus`). */
+/**
+ * The Fast Friend IQ skill's recruit bonus (`iqFastFriendBonus`). A copy:
+ * the engine's number is inline in that function, so this cannot read it.
+ * `odds-claims.spec.ts` holds it, the engine's and the wiki's to one value.
+ */
 const FAST_FRIEND_BONUS = 0.05;
 
 /** The best rank's recruit bonus. */
