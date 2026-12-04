@@ -3,8 +3,22 @@
 All PMD-Online runtime assets — tilesets, sprites, portraits, particles, item
 textures, menu art, audio — are served to players from a **Cloudflare R2
 bucket** exposed through the custom domain `assets.tahatime.com`. The
-production and e2e builds load from it (`assetBaseUrl` in
-`src/environments/environment*.ts`).
+production build loads from it (`assetBaseUrl` in
+`src/environments/environment.prod.ts`), and it is the only build whose page
+asks the CDN itself.
+
+**The e2e build reads the CDN's files on its own origin** (2026-12-04, the
+prerequisite for the CDN's origin guard in epic 77): `assetBaseUrl` is
+`/assets-local`, as in the dev and community builds. A browser sends an
+`Origin` header on every cross-origin `fetch` and XHR (Phaser loads
+everything by XHR), and a page on `http://localhost:4201` is not
+pmd-online.com, so the guard would refuse it. The suite's disk mirror
+(`e2e/helpers/asset-mirror.ts`) answers `/assets-local/<key>` with the CDN's
+`<key>`, fetched by Node with the page's `Origin`, `Referer` and cookies
+dropped. `pnpm run e2e:serve` answers whatever the mirror does not (a live
+test, `PMD_E2E_ASSETS=live`, a browser with no mirror, a capture script) the
+same way, server-side (`scripts/lib/asset-proxy.mjs`). A page request to the
+CDN host fails its test.
 
 **The dev build does not** (owner, 2026-12-03; it did from 2026-07-05). It
 loads from `/assets-local` on the dev server's own origin, which
@@ -103,7 +117,11 @@ PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh   # http://loca
 Then, with the dev server running here (`pnpm run dev`), open the URL
 below. The same parameter borrows the live CDN on a machine with no asset
 folder, `?assets=https://assets.tahatime.com`, for as long as the CDN still
-answers other origins:
+answers other origins. That borrow is the browser asking the CDN from
+localhost, with an `Origin` header, so it ends when the origin guard lands
+(epic 77); the asset folder (`assets-local/` or `PMD_ASSETS_DIR`) is the
+path that keeps working. A staging server is unaffected: the override
+replaces the whole base, so nothing falls back to the CDN.
 
 ```text
 http://localhost:4201/?assets=http://localhost:8788
