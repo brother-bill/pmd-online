@@ -177,7 +177,9 @@ import {
     firstClearLevelCap,
     firstClearRp,
     normalizeMoveLinks,
+    pitCopyOf as makePitCopy,
     rankForRp,
+    runCopyMoveLinks,
     type CappedRosterEntry,
 } from '../lib/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
@@ -322,7 +324,7 @@ import {
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
+import { PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
@@ -3367,9 +3369,16 @@ export class DungeonScene extends BaseScene {
         // roster entry. Normalised on the way in, so a save whose moveset has
         // since shrunk (or a `maxLinkedMoves` the owner has turned down)
         // arrives as a legal chain rather than an index into nothing.
+        // In the Pit the leader fights with a COPY's moves, and a leader
+        // switch hands back the REAL roster entry (`promoteInRoster`) with a
+        // carry that holds no links: its roster links reach the copy only
+        // when the copy's moves are the roster's own (`runCopyMoveLinks`).
+        const entryLinks = this.leaderEntry && this.run.isPit()
+            ? runCopyMoveLinks(this.leaderEntry, adapter.moves)
+            : this.leaderEntry?.moveLinks;
         this.turnEngine.playerMoveLinks = normalizeMoveLinks(
             adapter.moves,
-            carriedMoveLinks ?? this.leaderEntry?.moveLinks,
+            carriedMoveLinks ?? entryLinks,
         );
         for (const [allyId, carry] of this.allyCarry) {
             if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
@@ -10929,6 +10938,9 @@ export class DungeonScene extends BaseScene {
                 level: this.playerAdapter.stats.level,
                 xp: this.playerAdapter.stats.xp ?? 0,
                 moves: [...this.playerAdapter.moves],
+                // The copy's own links, made in this run: a resume chains
+                // them again, and the roster's stay out of it (run-copy.ts)
+                ...(this.turnEngine ? { moveLinks: this.turnEngine.getMoveLinks() } : {}),
                 heldItem: this.playerAdapter.heldItem ?? null,
             });
         }
@@ -12324,34 +12336,15 @@ export class DungeonScene extends BaseScene {
         return null;
     }
 
-    /** Auto-save checkpoint (doc 09 §1): party level/xp/moves/pp back to the roster. */
     /**
-     * Level-5 pit copy of a roster entry (pit-config). Fresh moveset for
-     * level 5, no XP, full PP; held item rides along (items are real in
-     * the pit). The copy shares the roster id so faint-cascade bookkeeping
-     * works, but nothing ever writes it back.
+     * Level-5 pit copy of a roster entry (`pitCopyOf` in
+     * `progression/run-copy.ts`): a fresh level-5 moveset with no links, or
+     * a parked run's copy with the links it made in the run. Never the
+     * roster's links, which belong to a different moveset.
      */
-    private async pitCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
-        // A parked pit run resumes its copies where they left off (level,
-        // moves, xp from the quicksave snapshot), not back at level 5
+    private pitCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
         const parked = this.pitResumeParty?.find(m => m.rosterId === entry.id);
-        if (parked) {
-            return {
-                ...entry,
-                level: parked.level,
-                xp: parked.xp,
-                pp: undefined,
-                moves: [...parked.moves],
-                heldItem: parked.heldItem ?? null,
-            };
-        }
-        return {
-            ...entry,
-            level: PIT_ENTRY_LEVEL,
-            xp: 0,
-            pp: undefined,
-            moves: await getDefaultMoveset(entry.species, PIT_ENTRY_LEVEL),
-        };
+        return makePitCopy(entry, parked, getDefaultMoveset);
     }
 
     /**
@@ -12452,6 +12445,7 @@ export class DungeonScene extends BaseScene {
         return opponents;
     }
 
+    /** Auto-save checkpoint (doc 09 §1): party level/xp/moves/pp back to the roster. */
     private async persistLeader(owned?: () => boolean): Promise<void> {
         if (owned && !owned()) return;
         const update = (id: string, patch: Parameters<SaveService['updateRosterEntry']>[1]) => owned

@@ -71,6 +71,8 @@ import { rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
     homeStorageCap,
+    materialShelfCap,
+    perPool,
     planPoolDeposit,
     storagePoolFor,
     storageRoomFor,
@@ -2077,15 +2079,17 @@ export class SaveService {
     }
 
     /**
-     * Both storage limits (doc 57 §1): Kangaskhan's is the rank tier's
+     * Every storage limit (doc 57 §1): Kangaskhan's is the rank tier's
      * `storageCap` (doc 04), home storage's follows the home tier, read off
-     * `pmdHome` 'main' the way `growHome` reads it.
+     * `pmdHome` 'main' the way `growHome` reads it, and the materials shelf's
+     * is one flat number (§7).
      */
     async getStorageCaps(): Promise<StorageCaps> {
         const [profile, home] = await Promise.all([this.getProfile(), this.readHome()]);
         return {
             kangaskhan: rankForRp(profile.rankPoints).storageCap,
             home: homeStorageCap(home.tier),
+            materials: materialShelfCap(),
         };
     }
 
@@ -2209,22 +2213,23 @@ export class SaveService {
      *
      * Returns the plan so the counter can say what did not fit.
      *
-     * `pool` narrows the unpack to one limit's items: the home chest
-     * (doc 58 §3.2) takes furniture, materials and tools and leaves every
-     * dungeon item in the bag, uncounted, for Kangaskhan's counter.
+     * `pools` narrows the unpack to those limits' items: the home chest
+     * (doc 58 §3.2) takes furniture, tools and materials (`HOME_CHEST_POOLS`)
+     * and leaves every dungeon item in the bag, uncounted, for Kangaskhan's
+     * counter.
      */
-    async depositBagToStorage(pool?: StoragePool): Promise<PoolDepositPlan> {
-        return (await this.storageMutation(() => this.depositBagToStorageOwned(pool))) ??
-            { moves: [], leftover: { kangaskhan: 0, home: 0 }, sticky: 0 };
+    async depositBagToStorage(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
+        return (await this.storageMutation(() => this.depositBagToStorageOwned(pools))) ??
+            { moves: [], leftover: perPool(0), sticky: 0 };
     }
 
-    private async depositBagToStorageOwned(pool?: StoragePool): Promise<PoolDepositPlan> {
+    private async depositBagToStorageOwned(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
         const [bag, storage, caps] = await Promise.all([
             this.getBag(),
             this.getStorage(),
             this.getStorageCaps(),
         ]);
-        const rows = pool ? bag.filter(row => storagePoolFor(row.itemId) === pool) : bag;
+        const rows = pools ? bag.filter(row => pools.includes(storagePoolFor(row.itemId))) : bag;
         const plan = planPoolDeposit(rows, storage, caps);
         const moves: PoolDepositPlan['moves'] = [];
         const leftover = { ...plan.leftover };
