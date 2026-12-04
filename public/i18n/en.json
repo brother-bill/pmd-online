@@ -8276,6 +8276,11 @@
                 "failed": "{{keeper}}: “That didn’t work. Try again!”",
                 "done": "{{keeper}}: “Fresh stock just arrived!”"
             },
+            "food": {
+                "delivered": "{{keeper}}: “Fresh food came in after your last dungeon: {{items}}.”",
+                "empty": "{{keeper}}: “No fresh food came in after your last dungeon, friend. Better luck after the next one!”",
+                "row": "Delivered after your last dungeon"
+            },
             "wardrobe": {
                 "empty": "Sudowoodo: “You already own everything on today’s Wardrobe shelf! New pieces tomorrow.”",
                 "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Team → Wardrobe).",

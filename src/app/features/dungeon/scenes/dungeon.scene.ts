@@ -5956,6 +5956,13 @@ export class DungeonScene extends BaseScene {
                     seed: String(this.run.runSeed()),
                 });
             }
+            // Every clear, a raid's and a story run's too, brings the green
+            // Kecleon counter a small free food delivery (owner 2026-12-04,
+            // `food-restock.ts`). The run seed seeds it and makes a second
+            // write for this run a no-op.
+            void this.townRecords
+                .recordFoodRestock(this.run.runSeed())
+                .catch(this.crashReports.reportRejection('dungeon/food-restock'));
             // Victory rewards (doc 03 §1): money scales with dungeon level
             results.moneyEarned = clearMoney(this.run.dl());
             void this.saveService.earnMoney(results.moneyEarned);
