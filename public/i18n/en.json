@@ -4698,7 +4698,7 @@
                 "give_hint": "Pick one out of the bag",
                 "take": "Take the {{item}}",
                 "take_hint": "Back into the bag",
-                "take_refused": "Stuck fast: only a Cleanse Orb frees it",
+                "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
                 "feed": "Feed a Gummi",
                 "feed_hint": "Raises IQ"
             },
@@ -8204,7 +8204,7 @@
             "sticky": {
                 "marker": "Stuck",
                 "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
-                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off. Find a Cleanse Orb.",
+                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off until a Cleanse Orb or the way out of the dungeon frees it.",
                 "cantDeposit": "Kangaskhan: “Mm. That one is stuck fast to your bag. A Cleanse Orb, then.”"
             },
             "target": {
@@ -9317,7 +9317,7 @@
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
                 "none": "No passive effect while held.",
-                "sticky": "Stuck fast: only a Cleanse Orb gets it off."
+                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off."
             },
             "reveal": {
                 "items": "items",

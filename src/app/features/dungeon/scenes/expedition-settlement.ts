@@ -54,11 +54,21 @@ export function clearMoney(dungeonLevel: number): number {
 }
 
 /**
+ * Leaving a dungeon frees every stuck item (owner, 2026-12-04; doc 30 §1.4):
+ * the returned rows come home with nothing stuck, whichever way the team
+ * left. A frozen SOS run never calls this, since its bag is still inside.
+ */
+export function unstickReturnedRows(inventory: readonly ReturnedItemRow[]): ReturnedItemRow[] {
+    return inventory.map(row => ({ ...row, stickyQty: 0 }));
+}
+
+/**
  * Collapse loses a fraction of carried items (doc 03 §4), row by row,
  * rounded down; rows cut to nothing are dropped.
  *
- * A collapse KEEPS stickiness (doc 30 §1.4) — losing half the bag is not a
- * cleanse. The stuck share shrinks with the rest, and never past the row.
+ * The cut itself keeps stickiness (doc 30 §1.4): the stuck share shrinks with
+ * the rest, never past the row. The way home then frees it
+ * (`unstickReturnedRows`), unless the run freezes for a rescue.
  */
 export function applyCollapseItemLoss(
     inventory: readonly ReturnedItemRow[],
