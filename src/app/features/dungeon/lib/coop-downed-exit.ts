@@ -71,7 +71,7 @@ export class StrandedDownWatch {
     private strandedSince: number | null = null;
     private fired = false;
 
-    constructor(private readonly graceMs = BALANCE.coopStrandedGraceMs) {}
+    constructor(private readonly graceMs: number = BALANCE.coopStrandedGraceMs) {}
 
     observe(now: number, downed: boolean, standing: boolean): boolean {
         if (!downed || standing) {
