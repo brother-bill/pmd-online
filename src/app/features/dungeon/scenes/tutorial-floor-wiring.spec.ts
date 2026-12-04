@@ -16,6 +16,7 @@ import { AppEvents } from '../../../shared/events';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
+import { TUTORIAL_RUN_OPEN_FLAG } from '../../story/config/tutorial.config';
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { DungeonGenerator } from '../lib/dungeon-generator/dungeon-generator';
 import { EnemySpawner } from '../lib/turn-system/enemy-spawner';
@@ -361,7 +362,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         const recordClear = vi.fn();
         const clearRunState = vi.fn();
         Object.assign(scene, {
-            saveService: { returnLootToBag, earnMoney },
+            saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag, earnMoney },
             progression: { recordClear },
             db: { clearRunState },
         });
@@ -373,6 +374,10 @@ describe('DungeonScene scripted tutorial floor', () => {
         await call(scene, 'returnToHub');
         expect(returnLootToBag).toHaveBeenCalledWith([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }], 'tutorial:42', expect.any(Function));
         expect(earnMoney).toHaveBeenCalledWith(20, expect.any(Function));
+        // The haul is in the save, so the next plea is not told a reload lost it.
+        const saved = (scene as unknown as { saveService: { setStoryFlag: ReturnType<typeof vi.fn> } }).saveService;
+        expect(saved.setStoryFlag).toHaveBeenCalledExactlyOnceWith(TUTORIAL_RUN_OPEN_FLAG, false);
+        expect(earnMoney.mock.invocationCallOrder[0]).toBeLessThan(saved.setStoryFlag.mock.invocationCallOrder[0]);
         expect(recordClear).not.toHaveBeenCalled();
         expect(clearRunState).not.toHaveBeenCalled();
         expect((scene as unknown as { dialogService: { open: () => void } }).dialogService.open).not.toHaveBeenCalled();
@@ -387,7 +392,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         Object.assign(scene, {
             leaderEntry: { id: 'hero' },
             playerAdapter: { id: 'hero', stats: { level: 6, xp: 33 }, moves: ['Tackle', 'Growl'] },
-            saveService: { updateRosterEntry, returnLootToBag },
+            saveService: { setStoryFlag: vi.fn(async () => undefined), updateRosterEntry, returnLootToBag },
         });
         Object.assign((scene as unknown as { turnEngine: object }).turnEngine, {
             getPpSnapshot: () => undefined, getMoveLinks: () => undefined,
@@ -429,7 +434,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         let finish!: () => void;
         const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
         const earnMoney = vi.fn().mockResolvedValue(undefined);
-        Object.assign(scene, { saveService: { returnLootToBag, earnMoney } });
+        Object.assign(scene, { saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag, earnMoney } });
         Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
         Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
             inventory: () => [{ itemKey: 'oran_berry', count: 3 }], runMoney: () => 20, endReason: () => 'defeat',
@@ -458,7 +463,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         const getHomeIfOwned = vi.fn(async () => ({ tier }));
         Object.assign(scene, {
             tutorialChildFound: true,
-            saveService: { returnLootToBag: vi.fn(async () => undefined), getHomeIfOwned },
+            saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag: vi.fn(async () => undefined), getHomeIfOwned },
             homeDeeds: { grantTutorialPlot: vi.fn(grantTutorialPlot) },
             crashReports: fakeCrashReports(),
         });
@@ -505,7 +510,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         let finish!: () => void;
         const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
         const earnMoney = vi.fn();
-        Object.assign(scene, { saveService: { returnLootToBag, earnMoney } });
+        Object.assign(scene, { saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag, earnMoney } });
         Object.assign((scene as unknown as { run: object }).run, { runSeed: () => seed });
         Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
             inventory: () => [], runMoney: () => 20, endReason: () => 'defeat',
@@ -537,7 +542,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         });
         const end = vi.spyOn(scene as unknown as { returnToHub(): Promise<void> }, 'returnToHub').mockResolvedValue();
         const setEndReason = vi.fn();
-        Object.assign(scene, { cutsceneStage: stage, buildDungeonStoryScript: async () => script, saveService: { mutateProfile } });
+        Object.assign(scene, { cutsceneStage: stage, buildDungeonStoryScript: async () => script, saveService: { setStoryFlag: vi.fn(async () => undefined), mutateProfile } });
         Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, { setEndReason });
         let deps!: ConstructorParameters<typeof TutorialMemoryRoom>[0];
         vi.spyOn(TutorialMemoryRoom.prototype, 'start').mockImplementation(function(this: TutorialMemoryRoom) {
@@ -955,7 +960,7 @@ describe('tutorial memory room framing and formation', () => {
             }),
             cutsceneStage: { ensureLoaded: async () => undefined, spawn: async () => null },
             session: { updateLocalStatus: vi.fn(), isActive: () => false, peers: () => [] },
-            saveService: { getParty: async () => [partner] },
+            saveService: { setStoryFlag: vi.fn(async () => undefined), getParty: async () => [partner] },
             firstClearCap: null, allyRoster: new Map(), allyCarry: new Map(),
             // The leader in the grid, then the party, as the real one does.
             initTurnSystem: async (x: number, y: number) => {
