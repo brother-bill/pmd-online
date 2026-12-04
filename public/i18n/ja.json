@@ -6494,8 +6494,7 @@
                 "cantAfford": "ポケが たりない",
                 "allStuck": "ぜんぶ かばんに くっついている",
                 "actions-label": "{{item}}を どうする?",
-                "shortcut": "たなで {{key}}: {{action}}",
-                "fromBank": "手持ちが足りない分はペルシアンぎんこうから払います"
+                "shortcut": "たなで {{key}}: {{action}}"
             },
             "noArt": {
                 "marker": "えは まだ"
@@ -15699,15 +15698,7 @@
             "deposited": "ペルシアン「{{amount}}ポケ、しっかり預かったニャ」",
             "deposit-short": "ペルシアン「そんなに持ってないニャ」",
             "withdrawn": "ペルシアン「{{amount}}ポケ、お返しするニャ。大事に使うニャ!」",
-            "withdraw-short": "ペルシアン「金庫にそんなに入ってないニャ」",
-            "pay": {
-                "title": "ペルシアンぎんこうから払う?",
-                "title-item": "{{item}}をペルシアンぎんこうから払う?",
-                "split": "{{price}}ポケです。手持ちから{{carried}}ポケ、ペルシアンぎんこうから{{bank}}ポケを払います。",
-                "all-bank": "{{price}}ポケです。手持ちがないので、{{bank}}ポケすべてをペルシアンぎんこうから払います。",
-                "yes": "払う",
-                "no": "やめる"
-            }
+            "withdraw-short": "ペルシアン「金庫にそんなに入ってないニャ」"
         },
         "spring": {
             "title": "ひかりのいずみ",

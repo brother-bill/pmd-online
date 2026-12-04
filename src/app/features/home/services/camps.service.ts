@@ -60,13 +60,9 @@ export class CampsService {
         return [...((await this.views()).find(view => view.slug === slug)?.residents ?? [])];
     }
 
-    /**
-     * Debit and deed in one write; a sync checkpoint when it landed.
-     * `maxFromBank` is the Persian Bank share the buyer agreed to
-     * (`TownPaymentService.bankLine`); 0 pays from the bag alone.
-     */
-    async buy(slug: FriendAreaSlug, maxFromBank = 0): Promise<CampPurchase> {
-        const result = await this.save.buyCamp(slug, friendAreaPrice(slug), maxFromBank);
+    /** Debit and deed in one write; a sync checkpoint when it landed. */
+    async buy(slug: FriendAreaSlug): Promise<CampPurchase> {
+        const result = await this.save.buyCamp(slug, friendAreaPrice(slug));
         if (result === 'bought') this.sync.markDirty();
         return result;
     }
