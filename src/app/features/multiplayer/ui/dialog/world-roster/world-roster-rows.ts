@@ -24,17 +24,32 @@ export type WorldRosterWhere =
     /** In no room and not away: on their plot. */
     | { kind: 'home' };
 
-/** The slice of a peer's party presence the roster reads to tell a zone from home. */
+/**
+ * The slice of a peer's party presence the roster reads: where they stand (to
+ * tell a zone from home) and, for a party-mate, the team name they publish to
+ * the party.
+ */
 export interface WorldRosterPresence {
     readonly location?: string;
     readonly placeKey?: string;
+    readonly name?: string;
 }
 
 export interface WorldRosterRow {
     /** The world peer id: the key an Invite targets. */
     id: string;
-    /** The pseudonym (§9). A roster never carries a team name. */
+    /**
+     * The pseudonym (§9), from the relay's roster, which never carries a team
+     * name. Mute keys on it: strangers are the only rows that offer Mute.
+     */
     alias: string;
+    /**
+     * The name this row shows (owner, 2026-12-04): a party-mate's team name,
+     * read off their party presence, because the party screen, their ghost
+     * and the chat already call them that; the pseudonym for everyone else,
+     * ourselves included, since that is the name the world knows us by.
+     */
+    name: string;
     where: WorldRosterWhere;
     tag: PartyTagMark | null;
     isSelf: boolean;
@@ -74,18 +89,22 @@ export interface WorldRosterInput {
 }
 
 /**
- * The roster as rows: ourselves first, then our party, then everyone else by
- * pseudonym, so the list does not reshuffle as the relay's deltas land.
+ * The roster as rows: ourselves first, then our party by team name, then
+ * everyone else by pseudonym, so the list does not reshuffle as the relay's
+ * deltas land.
  */
 export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] {
     const rows = input.roster.map((entry): WorldRosterRow => {
         const isSelf = entry.id === input.selfId;
         const yourParty = !isSelf && input.partyWorldIds.has(entry.id);
         const muted = !isSelf && input.isMuted(entry.alias);
+        const presence = input.presenceOf?.(entry.id);
+        const teamName = yourParty ? presence?.name?.trim() : '';
         return {
             id: entry.id,
             alias: entry.alias,
-            where: whereOf(entry, input.presenceOf?.(entry.id), input.translate ?? (key => key)),
+            name: teamName || entry.alias,
+            where: whereOf(entry, presence, input.translate ?? (key => key)),
             tag: partyTagMark(entry.pt),
             isSelf,
             yourParty,
@@ -95,7 +114,7 @@ export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] 
         };
     });
     const rank = (row: WorldRosterRow): number => (row.isSelf ? 0 : row.yourParty ? 1 : 2);
-    return rows.sort((a, b) => rank(a) - rank(b) || a.alias.localeCompare(b.alias) || a.id.localeCompare(b.id));
+    return rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
 function whereOf(entry: WorldRosterEntry, presence: WorldRosterPresence | undefined, translate: DungeonNameTranslate): WorldRosterWhere {

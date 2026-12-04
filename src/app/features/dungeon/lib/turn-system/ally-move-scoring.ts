@@ -15,7 +15,8 @@
  *   wherever `RangeResolver.findTargetsInRange` catches a hostile from the
  *   tile the partner stands on. The caller's friendly-fire refusal
  *   (`hitsOwnSide`) drops a facing that would wash over its own side or a
- *   calm keeper. Self-KO moves are never candidates (doc 83 §4.5: no order
+ *   calm keeper, and the tactic's engagement set (`engages`, "Let's go
+ *   together") limits the foes that count. Self-KO moves are never candidates (doc 83 §4.5: no order
  *   allows one today), and neither are the moves whose cast is not a strike
  *   (Counter, Bide) or whose damage the resolver works out by name.
  * - **Expected damage.** The mean of `calculatePMDDamage`'s rolls with the
@@ -312,11 +313,16 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
  *
  * `hitsOwnSide` is the caller's friendly-fire refusal: true when the move,
  * fired that way, would also catch the partner's own side or a calm keeper.
+ * `engages`, when given, is the tactic's engagement set ("Let's go
+ * together": the foes beside the partner or the leader): only the foes it
+ * accepts are worth anything, so a facing that catches none of them is no
+ * option at all.
  */
 export function allyDamageOptions(
     entity: DungeonEntity,
     context: TurnEngineContext,
     hitsOwnSide: (moveName: string, direction: Direction8) => boolean,
+    engages?: (foe: DungeonEntity) => boolean,
 ): AllyDamageOption[] {
     const names: (string | undefined)[] = entity.moves.filter(name => damagingCandidate(entity, name, context));
     // The regular attack (typeless, no PP): refused only by fright, which
@@ -333,7 +339,7 @@ export function allyDamageOptions(
             for (const direction of PMD_DIRECTIONS) {
                 entity.direction = direction;
                 const hostiles = RangeResolver.findTargetsInRange(entity, name, context).filter(
-                    t => t.id !== entity.id && t.stats.hp > 0 && areHostile(entity, t),
+                    t => t.id !== entity.id && t.stats.hp > 0 && areHostile(entity, t) && (!engages || engages(t)),
                 );
                 entity.direction = origDir;
                 if (hostiles.length === 0 || hitsOwnSide(name, direction)) continue;
@@ -361,8 +367,9 @@ export function bestAllyDamageOption(
     entity: DungeonEntity,
     context: TurnEngineContext,
     hitsOwnSide: (moveName: string, direction: Direction8) => boolean,
+    engages?: (foe: DungeonEntity) => boolean,
 ): AllyDamageOption | null {
-    const options = allyDamageOptions(entity, context, hitsOwnSide);
+    const options = allyDamageOptions(entity, context, hitsOwnSide, engages);
     if (options.length === 0) return null;
     const top = Math.max(...options.map(o => o.value));
     const floor = top * (1 - BALANCE.allyPpTieShare);

@@ -176,11 +176,18 @@ describe('partner move scoring', () => {
     });
 
     it('picks the ranged move by value, not slot order', () => {
+        // "Go after foes": the order that fires at a foe across the room.
+        // ("Let's go together" fights only its engagement set, so it leaves
+        // a foe this far from it and the leader alone: checked below.)
         const kit = ['Flamethrower', 'Water Pulse'];
         const rattata = body('ally-1', { x: 1, y: 2 }, 'Rattata', kit, 'partner');
         const geodude = body('foe-1', { x: 5, y: 2 }, 'Geodude', ['Tackle'], 'foe');
-        for (const action of decisions(rattata, partnerRoom(rattata, [geodude]))) {
+        const hunting = partnerRoom(rattata, [geodude], { getAllyTactic: () => 'go-after-foes' });
+        for (const action of decisions(rattata, hunting)) {
             expect(action).toEqual({ type: 'attack', direction: 'right', moveName: 'Water Pulse' });
+        }
+        for (const action of decisions(rattata, partnerRoom(rattata, [geodude]), 10)) {
+            expect(action.type).not.toBe('attack');
         }
         // The same kit on an ENEMY still fires the first move that reaches.
         const foeRattata = body('foe-1', { x: 1, y: 2 }, 'Rattata', kit, 'foe');
@@ -260,18 +267,19 @@ describe('partner move scoring in the partner fight sim', () => {
     /**
      * The fight scenarios (leader policy `fight`) under the picker partners
      * used before this one, measured 2026-12-04 over seeds 1-200 in this
-     * sim: the partner's damage dealt and turns taken summed over the 200
+     * sim, on main with "Let's go together" keeping to its engagement set
+     * (#2277) and the self-boost turn (#2270): the partner's damage dealt and turns taken summed over the 200
      * runs, the mean rounds a run lasted (to the clear or the leader's
      * fall) and the runs that cleared.
      */
     const BEFORE: Record<string, { dealt: number; partnerTurns: number; rounds: number; cleared: number }> = {
-        'immune-target': { dealt: 0, partnerTurns: 1898, rounds: 9.49, cleared: 134 },
-        'mixed-types': { dealt: 4281, partnerTurns: 1163, rounds: 5.815, cleared: 200 },
-        'low-hp-finisher': { dealt: 2558, partnerTurns: 1230, rounds: 6.15, cleared: 198 },
+        'immune-target': { dealt: 8, partnerTurns: 1985, rounds: 9.925, cleared: 158 },
+        'mixed-types': { dealt: 3117, partnerTurns: 1312, rounds: 6.56, cleared: 200 },
+        'low-hp-finisher': { dealt: 2185, partnerTurns: 1344, rounds: 6.72, cleared: 181 },
         'corridor-crowd': { dealt: 0, partnerTurns: 2689, rounds: 13.445, cleared: 116 },
-        'status-kit': { dealt: 2734, partnerTurns: 1463, rounds: 7.315, cleared: 175 },
-        'buff-kit': { dealt: 5624, partnerTurns: 1271, rounds: 6.355, cleared: 196 },
-        'low-hp-heal': { dealt: 3835, partnerTurns: 1365, rounds: 7.04, cleared: 89 },
+        'status-kit': { dealt: 2791, partnerTurns: 1422, rounds: 7.11, cleared: 176 },
+        'buff-kit': { dealt: 5245, partnerTurns: 1295, rounds: 6.475, cleared: 195 },
+        'low-hp-heal': { dealt: 4560, partnerTurns: 1376, rounds: 6.95, cleared: 113 },
     };
     const fights = PARTNER_SCENARIOS.filter(s => s.policy === 'fight');
     const partnerTurns = (s: PartnerSimSummary) => Object.values(s.actions).reduce((a, b) => a + b, 0);
@@ -289,7 +297,7 @@ describe('partner move scoring in the partner fight sim', () => {
     it('casts nothing at the immune target that cannot touch it', () => {
         const immune = summaries.get('immune-target')!;
         expect(immune.duds.immune).toBe(0);
-        // Before, 1148 casts over the 200 runs bounced off Gastly.
+        // Before, the partner's casts at Gastly all bounced off.
         expect(immune.partnerDamageDealt).toBeGreaterThan(0);
     });
 

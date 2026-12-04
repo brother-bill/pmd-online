@@ -5,7 +5,7 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * 2026-12-03, 5429): the player should not switch the same moves off again
  * every time they enter a dungeon. The in-run state is
  * `DungeonTurnStore.allyMovesOff` (`turn-system/ally-move-switch.ts`); this
- * is the durable copy `AllyMoveSwitchService` seeds it from at each run
+ * is the durable copy `AllyOrdersSaveService` seeds it from at each run
  * start and writes back on each change.
  *
  * Where: ONE key of `profile.settings`, the free-form map of flat scalars

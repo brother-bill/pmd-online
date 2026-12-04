@@ -37,6 +37,8 @@ function render(opts: { canRest?: boolean } = {}) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
+                // The main page's purse: Poké picked up on this run
+                runMoney: () => 0,
                 inventory: signal([]),
                 playerEntity: signal(null),
                 allyEntities: signal([]),

@@ -49,6 +49,7 @@ import {
     PSYCH_UP_STAGES,
     PSYCHO_SHIFT_MOVE,
     PURIFY_MOVE,
+    SELF_ATTACK_BOOSTS,
     SPITE_MOVE,
     STAGE_SWAP_MOVES,
     STRENGTH_SAP_MOVE,
@@ -539,6 +540,15 @@ function directionFromOffset(dx: number, dy: number): Direction8 {
     return 'down';
 }
 
+/**
+ * Are `a` and `b` adjacent for a strike: one tile apart, and on a diagonal
+ * only when neither shared cardinal tile is blocked (the corner rule).
+ */
+function strikeAdjacent(a: GridPosition, b: GridPosition, blocks: (pos: GridPosition) => boolean): boolean {
+    if (chebyshev(a, b) !== 1) return false;
+    return movementCornersClear(a, b, blocks);
+}
+
 function getAdjacentPositions(pos: GridPosition): { pos: GridPosition; dir: Direction8 }[] {
     const result: { pos: GridPosition; dir: Direction8 }[] = [];
     for (const [dir, offset] of Object.entries(DIRECTION_OFFSETS)) {
@@ -633,8 +643,10 @@ export class EnemyAI {
      * Could this AI ever spend a turn on `moveName`? False for a self-cast
      * status move outside the setup tables and the team cures and heals
      * (Double Team, Swords Dance, Recover: neither the setup picker nor the
-     * move picker models them), for the moves the picker declines by name
-     * (Healing Wish among them), and for an unknown move.
+     * move picker models them; a PARTNER's Swords Dance is `tryAllyBuff`'s,
+     * which no Colosseum fighter reaches, so it is not counted here and the
+     * moveset builder's answer stays the same), for the moves the picker
+     * declines by name (Healing Wish among them), and for an unknown move.
      * Static: it reads the tables, not a board. The Colosseum's moveset
      * builder skips what this refuses (doc 64 §2.3).
      */
@@ -713,8 +725,19 @@ export class EnemyAI {
             return this.pursueTarget(entity, leader.position, context, moveWalkable, lastResortWalkable);
         }
 
+        // "Let's go together" (`nearOnly`): the ally fights only its
+        // engagement set, the foes beside it or beside the leader, and a
+        // foe in that set outranks a nearer one outside it. Null for every
+        // other order and for anyone without orders.
+        const engages =
+            orders?.nearOnly
+                ? (foe: DungeonEntity) => this.inEngagementSet(entity, foe, leader, context, isWalkable)
+                : null;
+
         // Try to detect the nearest hostile target
-        const player = this.findTarget(entity, context, isWalkable, sightRange);
+        const player =
+            (engages && this.findTarget(entity, context, isWalkable, sightRange, engages)) ||
+            this.findTarget(entity, context, isWalkable, sightRange);
 
         // Terrified (doc 30 §1.1, G4d): it cannot attack, so it does not try.
         //
@@ -779,6 +802,24 @@ export class EnemyAI {
                 if (low) return low;
             }
 
+            // "Let's go together": a foe outside the engagement set is seen
+            // (memory above) and left alone. The ally walks with the leader
+            // instead — no chase, no Dedicated Traveler gap-closing, no
+            // setup-state turn and no shot at range against it (owner report
+            // 2026-12-04: the partner left a retreating leader to fight a foe
+            // a tile or two off).
+            if (orders && engages && !engages(player)) {
+                // The one turn it may spend on that foe without leaving the
+                // leader: a self stat boost, cast standing beside a leader
+                // who did not step away this round (#5608). Casting moves
+                // nobody, so the partner is still beside him after it.
+                if (!movementOnly && this.staysWithLeader(entity, leader, context)) {
+                    const buff = this.tryAllyBuff(entity, player, context, true);
+                    if (buff) return buff;
+                }
+                return this.followLeader(entity, context, moveWalkable, orders, leader, lastResortWalkable);
+            }
+
             if (!movementOnly) {
                 // "Avoid the front": fire from where it stands, and refuse to
                 // share a tile edge with anything. Tried BEFORE the ranged
@@ -805,9 +846,15 @@ export class EnemyAI {
                 // fires the best at range; an enemy fires the first ranged
                 // move that reaches, as it always has.
                 const partner = isScoredPartner(entity, context);
+                // Under "Let's go together" only the engagement set is
+                // worth a strike (`engages`): a shot at a foe outside it is
+                // the drift that order exists to stop.
                 const damagePick = partner
-                    ? bestAllyDamageOption(entity, context, (moveName, dir) =>
-                          this.wouldHitOwnSide(entity, moveName, dir, context),
+                    ? bestAllyDamageOption(
+                          entity,
+                          context,
+                          (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+                          engages ?? undefined,
                       )
                     : null;
                 const rangedAttack: EntityAction | null = partner
@@ -839,16 +886,17 @@ export class EnemyAI {
                 // 2. A foe is visible but nothing reaches it yet — this is
                 // the turn PMD spends putting a screen (or a decoy) up.
                 //
-                // Not when a LEASHED order has already declined this foe
-                // (doc 30 §1.5): that ally is walking back to the leader, and
-                // buying a turn of Reflect against something it has decided
-                // not to fight is the drift the leash exists to stop. An ally
-                // that declined because it holds its ground instead ("Wait
-                // there", "Group safety") is a different answer — it IS going
-                // to fight whatever arrives, so it buffs like anyone else.
-                if (dist > 1 && !this.chaseDeclinedByLeash(player.position, orders, leader)) {
+                // A "Let's go together" ally only gets here for a foe in its
+                // engagement set (the gate above walked it back to the
+                // leader for any other), so a screen is never bought against
+                // something it has decided not to fight. An ally that holds
+                // its ground ("Wait there", "Group safety") IS going to fight
+                // whatever arrives, so it buffs like anyone else.
+                if (dist > 1) {
                     const guard = this.trySetupState(entity, [player], context);
                     if (guard) return guard;
+                    const buff = this.tryAllyBuff(entity, player, context);
+                    if (buff) return buff;
                 }
 
                 // 3. Try melee attack (adjacent)
@@ -875,8 +923,14 @@ export class EnemyAI {
                             };
                         }
                         // A low partner with no heal holds as well (#5608,
-                        // the pursue rung below).
+                        // the pursue rung below). "Let's go together" may
+                        // still take its one step to strike a foe beside
+                        // the leader, as the corner rule below does.
                         if (orders && (!orders.pursue || lowOnHp(entity, orders))) {
+                            const strike = orders.nearOnly && !lowOnHp(entity, orders)
+                                ? this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable)
+                                : null;
+                            if (strike) return strike;
                             return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
                         }
                         return this.pursueTarget(entity, player.position, context, isWalkable);
@@ -903,8 +957,14 @@ export class EnemyAI {
                             if (!isWalkable(c1) || !isWalkable(c2)) {
                                 // Can't melee through corner — pursue instead
                                 // (orders that forbid closing the gap hold it
-                                // in place rather than walking it round).
+                                // in place rather than walking it round, bar
+                                // the one step "Let's go together" may take
+                                // to strike a foe beside the leader).
                                 if (orders && !orders.pursue) {
+                                    const strike = orders.nearOnly
+                                        ? this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable)
+                                        : null;
+                                    if (strike) return strike;
                                     return this.holdStation(
                                         entity,
                                         context,
@@ -933,12 +993,17 @@ export class EnemyAI {
             }
 
             // 4. Pursue — move toward player with diagonal preference.
-            // Orders decide whether the gap may be closed at all, and how far
-            // from the leader the chase is allowed to wander.
+            // Orders decide whether the gap may be closed at all.
             // A low partner with no heal (#5608: `lowHpAction` already cast
             // any it had) does not walk into the trade it just stepped out
             // of; it stays by the leader and lets the foe come.
-            if (orders && (!this.mayChase(player.position, orders, leader) || lowOnHp(entity, orders))) {
+            if (orders && (!this.mayChase(orders) || lowOnHp(entity, orders))) {
+                // "Let's go together" may take ONE step to strike a foe
+                // beside the leader (its engagement set, checked above).
+                if (orders.nearOnly && !lowOnHp(entity, orders)) {
+                    const strike = this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable);
+                    if (strike) return strike;
+                }
                 return this.holdStation(
                     entity,
                     context,
@@ -955,7 +1020,7 @@ export class EnemyAI {
         this.updateMemory(entity, undefined, false);
         const mem = this.getMemoryTarget(entity);
 
-        if (mem && (!orders || this.mayChase(mem, orders, leader))) {
+        if (mem && (!orders || this.mayChase(orders))) {
             // Move toward last known position
             const atTarget = entity.position.x === mem.x && entity.position.y === mem.y;
             if (atTarget) {
@@ -968,9 +1033,7 @@ export class EnemyAI {
 
         // Allies with nothing to fight stay with the leader (PMD follow)
         if (entity.isAlly) {
-            const trail = this.trailLeader(entity, context, moveWalkable, orders ?? allyTacticRules(undefined));
-            if (trail) return trail;
-            return this.holdStation(
+            return this.followLeader(
                 entity,
                 context,
                 moveWalkable,
@@ -985,45 +1048,120 @@ export class EnemyAI {
     }
 
     /**
-     * Did the LEASH (and only the leash) turn this chase down?
-     *
-     * The one place the leash arithmetic lives, and the thing that tells the
-     * two "no" answers apart. An ally that would have chased but is held near
-     * the leader has written this foe off and is heading back; one whose
-     * order forbids chasing at all is standing its ground and will fight
-     * whatever arrives. Only the first skips the setup-state turn.
-     *
-     * Measured from the TARGET, not from the next step: a chase that ends
-     * outside the leash is refused up front rather than one tile at a time,
-     * which is what stops the ally oscillating at the boundary. Leaderless
-     * (an escort, or a leader the context can't resolve) means no leash to
-     * measure. Enemies pass `orders: null` and always answer false.
+     * May this ally spend the turn closing on a foe, or on where one was
+     * last seen? Only an order that pursues ("Go after foes"): the others
+     * fight what comes to them, and "Let's go together" strikes only its
+     * engagement set (`strikeStep` is its one step).
      */
-    private static chaseDeclinedByLeash(
-        target: GridPosition,
-        orders: AllyTacticRules | null,
-        leader: DungeonEntity | undefined,
-    ): boolean {
-        if (!orders || !orders.roam || !orders.pursue || !orders.leash || !leader) return false;
-        return chebyshev(target, leader.position) > BALANCE.allyLeashRange;
+    private static mayChase(orders: AllyTacticRules): boolean {
+        return orders.roam && orders.pursue;
     }
 
     /**
-     * May this ally spend the turn closing on `target`?
+     * Is `foe` in a "Let's go together" ally's ENGAGEMENT SET: alive,
+     * hostile, and adjacent to the ally or to the leader?
      *
-     * Two gates, in the order the orders table declares them: `pursue` is the
-     * outright ban ("Avoid the front", "Wait there", "Group safety" — those
-     * fight what comes to them), and the leash bounds a permitted chase near
-     * the leader so "Let's go together" stays *together* instead of drifting
-     * off down a corridor after a Zubat.
+     * Adjacency keeps the corner rule. Beside the ally it is the melee
+     * check's own (a diagonal counts when both shared cardinals are open to
+     * the ally), and a diagonal through a corner still counts when the ally
+     * carries a move that cuts corners. Beside the leader it is the
+     * leader's movement corners (walls only): a foe tucked round a corner
+     * from the leader is not standing next to him. Leaderless (the context
+     * cannot resolve one) the set is the ally's own neighbors.
      */
-    private static mayChase(
-        target: GridPosition,
+    private static inEngagementSet(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): boolean {
+        if (foe.stats.hp <= 0 || !areHostile(entity, foe)) return false;
+        if (strikeAdjacent(entity.position, foe.position, pos => !isWalkable(pos))) return true;
+        if (chebyshev(entity.position, foe.position) === 1 && this.hasCornerCutter(entity, context)) return true;
+        return this.besideLeader(foe, leader, entity, context);
+    }
+
+    /** Is `foe` adjacent to the leader, by the leader's movement corners? */
+    private static besideLeader(
+        foe: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+    ): boolean {
+        if (!leader || leader.id === entity.id) return false;
+        return strikeAdjacent(leader.position, foe.position, movementWallBlocker(leader, context));
+    }
+
+    /** Does the ally carry a usable move that hits diagonally past a corner? */
+    private static hasCornerCutter(entity: DungeonEntity, context: TurnEngineContext): boolean {
+        return entity.moves.some(moveName => {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) return false;
+            try {
+                return getPMDMove(moveName).cutsCorners;
+            } catch {
+                return false;
+            }
+        });
+    }
+
+    /**
+     * The ONE step a "Let's go together" ally may take to strike a foe
+     * beside the leader: a legal step to a tile the foe is then adjacent to
+     * (by the melee corner rule). Preferred, in order: a tile that keeps the
+     * ally beside the leader, then one square-on to the foe; ties keep the
+     * neighbor scan's first, so no RNG is drawn. Null when the foe is not
+     * beside the leader or no such step exists.
+     */
+    private static strikeStep(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        context: TurnEngineContext,
+        moveWalkable: (pos: GridPosition) => boolean,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        if (!leader || !this.besideLeader(foe, leader, entity, context)) return null;
+        const from = entity.position;
+        const blocker = movementWallBlocker(entity, context);
+        const attackBlocker = (pos: GridPosition) => !isWalkable(pos);
+        let best: GridPosition | null = null;
+        let bestScore = -1;
+        for (const { pos } of getAdjacentPositions(from)) {
+            if (!moveWalkable(pos) || !context.canMoveTo(entity, pos)) continue;
+            if (!movementCornersClear(from, pos, blocker)) continue;
+            if (!strikeAdjacent(pos, foe.position, attackBlocker)) continue;
+            const score =
+                (chebyshev(pos, leader.position) <= 1 ? 2 : 0) +
+                (pos.x === foe.position.x || pos.y === foe.position.y ? 1 : 0);
+            if (score > bestScore) {
+                best = pos;
+                bestScore = score;
+            }
+        }
+        if (!best) return null;
+        return {
+            type: 'move',
+            direction: directionFromOffset(best.x - from.x, best.y - from.y),
+            targetPosition: best,
+        };
+    }
+
+    /**
+     * An ally's turn spent with the leader: trail in his footsteps when it
+     * can, otherwise `holdStation`.
+     */
+    private static followLeader(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        moveWalkable: (pos: GridPosition) => boolean,
         orders: AllyTacticRules,
         leader: DungeonEntity | undefined,
-    ): boolean {
-        if (!orders.roam || !orders.pursue) return false;
-        return !this.chaseDeclinedByLeash(target, orders, leader);
+        lastResortWalkable: ((pos: GridPosition) => boolean) | null,
+    ): EntityAction {
+        const trail = this.trailLeader(entity, context, moveWalkable, orders);
+        if (trail) return trail;
+        return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
     }
 
     /**
@@ -1065,8 +1203,9 @@ export class EnemyAI {
      *
      * Only the first partner to ask gets the tile (the next one finds it
      * claimed and keeps the old rule), only as one legal step, and only with
-     * nothing to fight: every caller with a foe in sight still goes through
-     * `holdStation`. "Wait there" (`roam` off) does not move at all. A tile
+     * nothing to fight: nothing in sight, or (under "Let's go together")
+     * nothing in its engagement set. Every other caller with a foe in sight
+     * still goes through `holdStation`. "Wait there" (`roam` off) does not move at all. A tile
      * with a trap on it is never trailed onto.
      */
     private static trailLeader(
@@ -1214,12 +1353,17 @@ export class EnemyAI {
      * Taunt only restricts status moves and is deliberately not provocation.
      * A visible target with no route may still be attacked at range; pursuit
      * waits if no step exists rather than silently switching targets.
+     *
+     * `accept` narrows the candidates (every rule above still applies among
+     * the ones it keeps): "Let's go together" searches its engagement set
+     * first and the whole view only when the set is empty.
      */
     private static findTarget(
         entity: DungeonEntity,
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
         sightRange: number,
+        accept?: (target: DungeonEntity) => boolean,
     ): DungeonEntity | undefined {
         // Ally-AI IQ target priority: Efficiency Expert picks the lowest-HP foe,
         // Exp. Go-Getter the highest-level (most EXP) foe; otherwise nearest.
@@ -1289,6 +1433,7 @@ export class EnemyAI {
                 // unseen is not being untouchable, and an invisible
                 // Pokémon standing in a Surf is standing in a Surf.
                 isInvisibleToEnemies(target) ||
+                (accept !== undefined && !accept(target)) ||
                 !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
             ) {
                 return;
@@ -1486,6 +1631,129 @@ export class EnemyAI {
                 !!occupant?.isDecoy && (occupant.isPlayer || occupant.isAlly) === entityIsTeam
             );
         });
+    }
+
+    /**
+     * The partner's buff rung (#5608): a self stat boost (SELF_ATTACK_BOOSTS)
+     * cast in the turns before a foe arrives, so the first blow lands
+     * harder. Partners only, and never in the Colosseum (`neutralSides`),
+     * whose fighters keep the ladder the moveset builder's `mayChoose`
+     * describes. Every gate below must hold:
+     *
+     *  - no living foe on any of the 8 neighboring tiles (a turn spent on
+     *    itself beside a foe is a free hit; `pickBestMove`, the adjacent
+     *    path, never reaches these moves either);
+     *  - the foe it is facing down is within `BALANCE.allyBuffFoeRange`,
+     *    and is coming at the partner: no nearer the leader than the partner
+     *    (a foe the leader meets first is the leader's fight, and the
+     *    partner's turn is worth more joining it; the sim's `buff-kit`,
+     *    where buffing behind a leader who charges cost damage per turn);
+     *    under "Let's go together" a foe outside the engagement set is
+     *    buffed against only from beside a leader who stood still this
+     *    round (`staysWithLeader`), and the nearer-the-leader test is
+     *    skipped there, because that partner never goes to join anyway;
+     *  - HP is at least `BALANCE.allyBuffMinHp` of max;
+     *  - the move raises the stage that feeds the category of the partner's
+     *    best damaging move against that foe (no Swords Dance for a
+     *    special attacker), and that stage is under `BALANCE.allyBuffMaxStage`.
+     *
+     * The first move passing them rolls `BALANCE.allyBuffShare` once, like a
+     * setup row. An enemy, and a partner that fails a gate or carries no
+     * such move, draws no RNG here, so every replay without one steps
+     * through the identical stream.
+     */
+    private static tryAllyBuff(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        context: TurnEngineContext,
+        /** "Let's go together" beside the leader: the foe comes at the pair. */
+        besideLeader = false,
+    ): EntityAction | null {
+        if (!entity.isAlly || context.neutralSides) return null;
+        if (!entity.moves.some(name => SELF_ATTACK_BOOSTS[name])) return null;
+        if (entity.stats.hp < entity.stats.maxHp * BALANCE.allyBuffMinHp) return null;
+        const foeDist = chebyshev(entity.position, foe.position);
+        if (foeDist > BALANCE.allyBuffFoeRange) return null;
+        // The foe has to be coming at the PARTNER. One nearer the leader is
+        // the leader's fight already, and the turn is better spent joining it.
+        // A "Let's go together" partner beside the leader never joins a fight
+        // outside its engagement set, so for it the foe is coming at both.
+        const leader = context.getEntitiesById?.('player');
+        if (
+            !besideLeader &&
+            leader &&
+            leader.stats.hp > 0 &&
+            chebyshev(leader.position, foe.position) < foeDist
+        ) {
+            return null;
+        }
+        const foeAdjacent = getAdjacentPositions(entity.position).some(({ pos }) => {
+            const occupant = context.getEntityAt(pos);
+            return !!occupant && occupant.stats.hp > 0 && areHostile(entity, occupant);
+        });
+        if (foeAdjacent) return null;
+        const category = this.bestDamagingCategory(entity, foe, context);
+        if (!category) return null;
+        const stage = category === 'Physical' ? 'atk' : 'spAtk';
+        if (entity.stats.statStages[stage] >= BALANCE.allyBuffMaxStage) return null;
+        const moveName = entity.moves.find(
+            name =>
+                SELF_ATTACK_BOOSTS[name]?.includes(stage) &&
+                context.canEntityUseMove?.(entity.id, name) !== false,
+        );
+        if (!moveName || !chance(BALANCE.allyBuffShare)) return null;
+        return { type: 'attack', direction: entity.direction, moveName };
+    }
+
+    /**
+     * Would a turn spent in place keep this ally with the leader? It stands
+     * beside him (Chebyshev 1) and he did not walk this round, so he is not
+     * on his way somewhere. A leader who just stepped is followed, never
+     * buffed behind (#2277: the partner must not leave a retreating leader).
+     */
+    private static staysWithLeader(
+        entity: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        context: TurnEngineContext,
+    ): boolean {
+        if (!leader || leader.id === entity.id || leader.stats.hp <= 0) return false;
+        if (chebyshev(entity.position, leader.position) > 1) return false;
+        return !context.leaderVacatedTile?.();
+    }
+
+    /**
+     * The category of the damaging move `pickBestMove` would score highest
+     * against `foe` (base power by type effectiveness, the baseline
+     * weighting), or null with no damaging move to cast. Reads moves the
+     * engine would refuse (no PP, switched off, Taunt) out of the count, and
+     * Counter's family too: they keep a damaging category but deal nothing.
+     */
+    private static bestDamagingCategory(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        context: TurnEngineContext,
+    ): 'Physical' | 'Special' | null {
+        const gen = pmdGenerations.get(9);
+        let best: { category: 'Physical' | 'Special'; score: number } | null = null;
+        for (const moveName of entity.moves) {
+            if (DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+            if (move.category === 'Status') continue;
+            let score = move.basePower || 40;
+            if (foe.stats.types.length > 0) {
+                const effectiveness = calcPMDTypeEffectiveness(move.type, foe.stats.types, gen);
+                if (effectiveness > 1) score *= 1.5;
+                else if (effectiveness < 1 && effectiveness > 0) score *= 0.5;
+            }
+            if (!best || score > best.score) best = { category: move.category, score };
+        }
+        return best?.category ?? null;
     }
 
     private static tryRangedAttack(

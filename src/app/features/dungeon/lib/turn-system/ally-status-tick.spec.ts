@@ -40,6 +40,17 @@ import { pushLog } from '../../../../../testing/log-text';
 
 const POISON = BALANCE.statusDot.poison;
 
+/**
+ * The ticks of 1..`ticks` a poison beat lands on (`statusDot`: the first on
+ * `firstTurn`, then every `everyTurns`), written out from the rule rather
+ * than asked of the engine.
+ */
+function beatTicks(rule: { everyTurns: number; firstTurn: number }, ticks: number): number[] {
+    const beats: number[] = [];
+    for (let t = rule.firstTurn; t <= ticks; t += rule.everyTurns) beats.push(t);
+    return beats;
+}
+
 function makeEngine(opts: { inventory?: { itemKey: string; count: number }[] } = {}) {
     const messages: string[] = [];
     // Mutable so a test can put a sky over the floor mid-run; the ally tick
@@ -158,18 +169,47 @@ describe('ally status ticks — damage over time', () => {
         ally.statuses = [{ type: 'poison', turnsLeft: -1 }];
         const start = ally.stats.hp;
 
-        // Nothing before the beat; the table's cadence is the ally's too.
-        await tickTo(POISON.everyTurns - 1, personalPhase);
+        // Nothing before the first beat; the table's cadence is the ally's too.
+        await tickTo(POISON.firstTurn - 1, personalPhase);
         expect(ally.stats.hp).toBe(start);
 
         await personalPhase();
         expect(ally.stats.hp).toBe(start - POISON.damage);
         expect(messages.some(m => m.includes('poison hurt Bulbasaur'))).toBe(true);
 
-        // ...and it keeps going, exactly like the leader's.
-        await tickTo(POISON.everyTurns, personalPhase);
+        // Quiet for a whole period after it...
+        await tickTo(POISON.everyTurns - 1, personalPhase);
+        expect(ally.stats.hp).toBe(start - POISON.damage);
+
+        // ...and then it keeps going, exactly like the leader's.
+        await personalPhase();
         expect(ally.stats.hp).toBe(start - POISON.damage * 2);
     });
+
+    for (const type of ['poison', 'badPoison'] as const) {
+        it(`${type} over 20 personal ticks costs an ally what BALANCE says`, async () => {
+            const rule = BALANCE.statusDot[type];
+            const { grid, personalPhase, sharedPhase } = makeEngine();
+            const ally = makeAlly();
+            grid.add(ally);
+            ally.stats.hp = ally.stats.maxHp = 500;
+            ally.statuses = [{ type, turnsLeft: -1 }];
+
+            // The floor's clock never moves it: the party ages on its owner's.
+            for (let i = 0; i < 20; i++) await sharedPhase();
+            expect(ally.stats.hp).toBe(500);
+
+            const hits: number[] = [];
+            for (let t = 1; t <= 20; t++) {
+                const before = ally.stats.hp;
+                await personalPhase();
+                if (ally.stats.hp < before) hits.push(t);
+            }
+            const beats = beatTicks(rule, 20);
+            expect(hits).toEqual(beats);
+            expect(ally.stats.hp).toBe(500 - beats.length * rule.damage);
+        });
+    }
 
     it('burns an ally too, and leaves the leader on its own schedule', async () => {
         const { grid, personalPhase, playerAdapter } = makeEngine();

@@ -219,8 +219,8 @@ describe('switched-off partner moves — the store', () => {
         expect(choices(nextFloor, w.ally, 30).every(a => a.type === 'attack' && a.moveName !== 'Ember')).toBe(true);
 
         // Between runs the switches live in the SAVE, not here: the store
-        // starts the run empty and `AllyMoveSwitchService` seeds it
-        // (`ally-move-switch.service.spec.ts`), so a run with no save behind
+        // starts the run empty and `AllyOrdersSaveService` seeds it
+        // (`ally-orders-save.service.spec.ts`), so a run with no save behind
         // it (a dojo copy, a spec) never inherits the last one's switches.
         const runs = w.store.runStarts();
         w.store.startDungeon();
