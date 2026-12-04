@@ -5,7 +5,7 @@ import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import type { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
 import type { Tile } from '../../../shared/lib/floor-generator';
-import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../story/config/tutorial.config';
+import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, TUTORIAL_RUN_OPEN_FLAG, tutorialCast } from '../../story/config/tutorial.config';
 import {
     planTutorialFloor,
     tutorialFloorProperties,
@@ -6801,6 +6801,10 @@ export class DungeonScene extends BaseScene {
         await this.saveService.returnLootToBag(settlement.inventory, `tutorial:${seed}`, live);
         if (!live()) return;
         if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned, live);
+        if (!live()) return;
+        // The haul is in the save: a beach that owes the plea after this is
+        // a faint or an escape, not a reload that lost the floor.
+        await this.saveService.setStoryFlag(TUTORIAL_RUN_OPEN_FLAG, false);
         if (!live()) return;
         // Found: the rescue is settled at home, where the family thanks the
         // team and hands over the reward (`PlotScene`), so the plot is
