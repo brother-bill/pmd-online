@@ -83,19 +83,6 @@ export const CURSE_MOVE = 'Curse';
 export const DECOY_MOVE = 'Substitute';
 
 /**
- * The third of the four (doc 30 §1.1, G4c). Ingrain, Torment and
- * Disable all carry a `volatileStatus` that `mapDexStatus` now maps, so they
- * needed no entry anywhere; Perish Song carries NONE — in the dex it is an
- * `onHitField` hook we don't run, so there is no volatile to whitelist and no
- * target list to resolve. It is branched by name in the resolver, where it
- * reaches every hostile on the FLOOR (its canon EoS range, and the reach its
- * line in pmd-move-descriptions.ts promises). `RangeResolver` cannot answer
- * that — a floor is not a tile list —
- * which is the other half of why this is a name and not a table row.
- */
-export const PERISH_SONG_MOVE = 'Perish Song';
-
-/**
  * Ingrain, named for ONE caller: the enemy AI's setup picker (`trySetupState`),
  * which is the branch that spends a turn on something the user casts on
  * ITSELF rather than at a foe in range. Everything else about Ingrain rides
@@ -193,6 +180,10 @@ export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
     Quash: 'cringe',
     Imprison: 'paused',
     'Destiny Bond': 'destinyBond',
+    // Perish Song: the dex keeps it in an `onHitField` we do not run, so it
+    // has no volatile to map. EoS lays the count on each foe on the floor
+    // (its canon range) that the song reaches, one accuracy roll each.
+    'Perish Song': 'perishSong',
 };
 
 /**
@@ -704,9 +695,8 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    volatile that maps into the PMD status set, or self-heal — or they set
  *    a floor weather the engine models (WEATHER_SETTING_MOVES), or they
  *    grant one of the defensive states (DEFENSIVE_STATUS_MOVES), or they are
- *    one of the four moves the dex can't describe (CURSE_MOVE, DECOY_MOVE,
- *    PERISH_SONG_MOVE, NAPPING_MOVE), or they inflict a status the dex
- *    does not describe (MOVE_INFLICTED_STATUSES), or they are one of the
+ *    one of the three moves the dex can't describe (CURSE_MOVE, DECOY_MOVE,
+ *    NAPPING_MOVE), or they inflict a status the dex does not describe (MOVE_INFLICTED_STATUSES), or they are one of the
  *    self and team moves dungeon moves 1/2 tabled (MOVE_BOOSTS,
  *    TEAM_CURE_MOVES, MOVE_HEALS and the names beside them), or they are
  *    one of dungeon moves 2/2's foe and floor moves (FOE_AND_FLOOR_MOVES:
@@ -725,7 +715,7 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     if (WEATHER_SETTING_MOVES[moveName]) return true;
     if (DEFENSIVE_STATUS_MOVES[moveName]) return true;
     if (moveName === CURSE_MOVE || moveName === DECOY_MOVE) return true;
-    if (moveName === PERISH_SONG_MOVE || moveName === NAPPING_MOVE) return true;
+    if (moveName === NAPPING_MOVE) return true;
     if (MOVE_INFLICTED_STATUSES[moveName]) return true;
     if (WITHHELD_MOVE_REASONS[moveName] !== undefined) return false;
     if (SELF_AND_TEAM_MOVES.has(moveName)) return true;

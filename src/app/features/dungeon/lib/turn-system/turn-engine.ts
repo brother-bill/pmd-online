@@ -5558,10 +5558,10 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Everyone still standing, both sides — the `floor` RANGE, which Perish
-     * Song is the only move to use. Composed from the two side accessors
-     * plus the leader rather than read off the grid directly, so the decoy
-     * and remote-peer exclusions they already make hold here too.
+     * Everyone still standing, both sides — the bodies of the `floor` RANGE
+     * (Perish Song and the floor-team heals). Composed from the two side
+     * accessors plus the leader rather than read off the grid directly, so
+     * the decoy and remote-peer exclusions they already make hold here too.
      */
     getAllCombatants(): DungeonEntity[] {
         const all = [this.playerAdapter as DungeonEntity, ...this.getAllAllies(), ...this.getAllEnemies()];

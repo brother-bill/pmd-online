@@ -646,10 +646,10 @@ export interface TurnEngineContext {
     getAllEnemies?(): DungeonEntity[];
     /**
      * Everyone still standing on the floor, both sides, leader included —
-     * the `floor` RANGE, which `RangeResolver` deliberately cannot answer
-     * (it enumerates tiles, and the floor is not a tile list). Perish Song
-     * is the one move that needs it, and it needs both sides because who
-     * counts as "the enemies on the floor" depends on who sang.
+     * the bodies of the `floor` RANGE, which `RangeResolver.findTargetsInRange`
+     * reads here because the floor is not a tile list. It needs both sides
+     * because who counts as "the foes on the floor" (Perish Song) or "the
+     * team on the floor" (Moonlight) depends on who cast it.
      *
      * Decoys and remote-peer mirrors are out: a decoy is not a combatant
      * (see `EntityGrid.getAllEnemies`), and a peer's leader is its own

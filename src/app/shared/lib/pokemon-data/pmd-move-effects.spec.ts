@@ -138,6 +138,8 @@ const EFFECTS: readonly EffectRow[] = [
     ['Toxic', 'projectile', 'Poison_Ball_Ranger'],
     ['Confuse Ray', 'projectile', 'Confuse_Ray'],
     ['Uproar', 'status', 'Uproar'],
+    // An accuracy row only (EoS's 15): its effect is still the inferred one.
+    ['Perish Song', 'status', 'Perish_Song'],
     ['Aurora Beam', 'beam', 'Aurora_Beam', { beam: 'Beam' }],
     ['Signal Beam', 'beam', 'Signal_Beam', { beam: 'Beam' }],
     ['Psybeam', 'beam', 'Circle_Small_Pink_Out', { beam: 'Beam_Pink' }],
