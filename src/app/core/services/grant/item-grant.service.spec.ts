@@ -39,7 +39,7 @@ import { homeStorageCap, materialShelfCap } from '../../../shared/lib/items/stor
  * what a page reload produces.
  */
 
-/** Rank 1 (0 RP): 16 bag stacks, 64 storage. */
+/** Rank 1 (0 RP): 16 bag stacks, 80 storage. */
 const TIER1 = rankForRp(0);
 
 function fill(count: number, prefix: string, qty = 1) {
@@ -772,7 +772,7 @@ describe('skip-owned grants across actual background session rejection', () => {
             });
             if (action === 'decline') {
                 await save.setBag(Array.from({ length: await save.getBagCap() }, (_, i) => ({ itemId: 'session_filler_' + i, qty: 1 })));
-                await save.bankToStorage('reviver_seed', 64);
+                await save.bankToStorage('reviver_seed', TIER1.storageCap);
             }
             const oldOperation = action === 'decline'
                 ? grants['resolveHomeless']()

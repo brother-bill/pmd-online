@@ -31,7 +31,7 @@ const transStub = {
         ),
 };
 
-/** Rank 1: 16 bag stacks, 64 storage — both filled to the brim below. */
+/** Rank 1: 16 bag stacks, 80 storage — both filled to the brim below. */
 const TIER1 = rankForRp(0);
 
 const ONE: MakeRoomData = {

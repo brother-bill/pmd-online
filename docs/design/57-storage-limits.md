@@ -48,7 +48,7 @@ house, extension, yard. `materialShelfStacks: 999`, the same for every save
 (§7). `balance.config.spec.ts` holds it, like every
 `*ByTier` table, to `HOME_TIER_COUNT` rows.
 
-The Kangaskhan limit is the rank table's `storageCap` (64 at Normal, 512
+The Kangaskhan limit is the rank table's `storageCap` (80 at Normal, 512
 at Master and 999 at Guildmaster, `rank.config.ts`). Only its counting changes: a pile of
 throwables stops costing one unit per stone.
 
