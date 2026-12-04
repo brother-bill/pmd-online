@@ -389,6 +389,8 @@ describe('area moves in a party: each hit with its own lines', () => {
         const internal = h.engine as unknown as { store: { inventory: () => unknown[]; removeFromInventory: () => void } };
         internal.store.inventory = () => [{ itemKey: 'reviver_seed', count: 1 }];
         internal.store.removeFromInventory = vi.fn();
+        // The seed's Belly refill (EoS) reads these too.
+        Object.assign(internal.store, { maxBelly: () => 100, restoreBelly: vi.fn() });
         const pending = h.engine.applyPeerAttackOnSelf('peer-x', { targetPeerId: 'self', damage: 600 }, 'Tackle', {
             index: 0,
             leadMs: 100,
