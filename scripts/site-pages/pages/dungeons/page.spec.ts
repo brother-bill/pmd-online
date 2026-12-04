@@ -1,11 +1,18 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
-import { DUNGEON_REGISTRY, rankBand, recommendedLevel } from '../../../../src/app/shared/config/dungeon-registry.ts';
+import { DUNGEON_REGISTRY, dungeonLevel, rankBand, recommendedLevel } from '../../../../src/app/shared/config/dungeon-registry.ts';
+import {
+    DUNGEON_FLOOR_ROWS,
+    FLOOR_GENERATION_SECTION_ID,
+    floorGenerationBandFor,
+    floorGenerationBands,
+} from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { spaLinkTargets } from '../../core/site.ts';
 import { pages as pokemonPages } from '../pokemon/page.ts';
+import { englishWords, pages as wikiSectionPages, sectionPath } from '../wiki-sections/page.ts';
 import { pages } from './page.ts';
 import { DUNGEONS_PATH, mergeBands, percent, speciesPath, speciesSlug, wikiData } from './wiki-data.ts';
 
@@ -77,3 +84,31 @@ test('a dungeon page links its boss, every species found there and its neighbors
         if (dungeon.next) assert.ok(hrefs.has(dungeon.next.path));
     }
 });
+
+test('a dungeon page shows the floor settings of the band its dungeon level falls in, and links the whole table', async () => {
+    const all = [...pages(), ...wikiSectionPages()];
+    const site = createSiteContext(all, await spaLinkTargets());
+    const bands = floorGenerationBands();
+    const seen = new Set<number>();
+    for (const dungeon of wikiData().dungeons) {
+        const dl = dungeonLevel(dungeon.def.index);
+        const band = floorGenerationBandFor(dl, bands);
+        assert.ok(dl >= band.minDl && dl <= band.maxDl, dungeon.def.id);
+        assert.ok(band.dungeons.includes(dungeon.def), `${dungeon.def.id} is listed in its band`);
+        seen.add(band.minDl);
+        const doc = parseHtml(renderPage(all.find(p => p.path === dungeon.path)!, site, { stylesheet: '/s.css' }));
+        const section = doc.querySelector('section[aria-labelledby="floor-generation"]')!;
+        assert.ok(section, dungeon.path);
+        const rows = [...section.querySelectorAll('tbody tr')];
+        assert.deepEqual(rows.map(tr => text(tr.children[0])), DUNGEON_FLOOR_ROWS.map(row => englishWords(row.label)));
+        rows.forEach((tr, r) => {
+            assert.equal(tr.children[0].getAttribute('scope'), 'row');
+            assert.equal(text(tr.children[1]), DUNGEON_FLOOR_ROWS[r].cell(band).map(englishWords).join(' '), `${dungeon.def.id} ${DUNGEON_FLOOR_ROWS[r].id}`);
+        });
+        assert.ok(text(section).includes(`dungeon level ${dl}`), dungeon.path);
+        assert.ok(section.querySelector(`a[href="${sectionPath(FLOOR_GENERATION_SECTION_ID)}"]`), `${dungeon.path} links the table`);
+    }
+    assert.ok(seen.size > 1, 'the quest spans more than one band');
+});
+
+const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();

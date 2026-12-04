@@ -40,6 +40,7 @@ import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
+import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -1192,6 +1193,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Dungeons', links: [
                 section('exploring', 'Dungeons and the world map: pick a dungeon, clear its floors, beat the boss.'),
                 section('floors', 'Generated floors with shops, Monster Houses, hidden stairs and weather.'),
+                section(FLOOR_GENERATION_SECTION_ID, 'How floors are generated at each dungeon level: size, traps, Pokémon, items and lakes.'),
                 section('battle', 'Grid battles with the Mystery Dungeon type chart and damage math.'),
                 section('moves', `${commas(MOVE_SUPPORT.implemented)} moves, each with its own reach on the grid.`),
                 section('items', 'Food, seeds, orbs, held items and Mega stones.'),
@@ -1334,6 +1336,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
             more: { table: SECRET_BAZAAR_TABLE },
             links: [
+                section(FLOOR_GENERATION_SECTION_ID, 'How many traps, Pokémon and items a floor has at each dungeon level'),
                 section('where-pokemon-live', 'Which Pokémon live in each dungeon'),
                 section('shiny', 'Shiny Pokémon: every way to get one'),
             ] },
@@ -1351,6 +1354,24 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A move that hits an area also hits your partner. The menu warns you first.',
                 'Allies suffer conditions just as you do, and can faint from them.',
             ] },
+        ],
+    },
+    {
+        id: FLOOR_GENERATION_SECTION_ID, title: 'How floors are generated',
+        summary: 'What the floor generator is set to at each dungeon level: floor size, wild Pokémon, traps, Monster Houses, shops, items, lakes and rivers.',
+        inShort: [
+            'Deeper dungeons build bigger floors with more items, lakes and rivers.',
+            'The table is read from the generator itself, so it always matches the game.',
+        ],
+        sources: [
+            'src/app/features/dungeon/lib/dungeon-generator/floor-generation-profile.ts',
+            'src/app/shared/config/balance.config.ts',
+            'src/app/shared/lib/floor-generator/dungeon.ts',
+            'src/app/features/dungeon/lib/tutorial/tutorial-floor.ts',
+            'src/app/features/wiki/lib/floor-generation.ts',
+        ],
+        topics: [
+            { title: 'Settings by dungeon level', finder: 'floor-generation' },
         ],
     },
     {

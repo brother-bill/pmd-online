@@ -44,7 +44,6 @@ import { storyRun } from '../../story/config/story-runs.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
     DungeonGenerator,
-    floorGenerationProps,
     floorHasHiddenStairs,
 } from '../lib/dungeon-generator/dungeon-generator';
 import { DungeonDebugger } from '../lib/dungeon-debugger';
@@ -7102,7 +7101,7 @@ export class DungeonScene extends BaseScene {
             seed: floorSeed,
             hiddenStairs,
             ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
-                seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
+                seeded ? { dungeonLevel: this.run.dl() } : {}),
         });
         if (generated.attempts > 1 || generated.carved) {
             this.logger.info(

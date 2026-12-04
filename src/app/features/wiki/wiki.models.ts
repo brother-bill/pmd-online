@@ -84,11 +84,13 @@ export interface WikiTopic {
     /** The rest of the explanation, folded below the topic. */
     more?: WikiMore;
     /**
-     * An interactive tool after the topic's text, named by kind:
-     * `spawn-finder` is "Where Pokémon live" (`spawn-finder/`). The static
-     * section page draws it as tables from the same data.
+     * A tool or table the page draws after the topic's text, named by kind:
+     * `spawn-finder` is "Where Pokémon live" (`spawn-finder/`), and
+     * `floor-generation` is the floor generator's settings by dungeon level
+     * (`lib/floor-generation.ts`), in the player's language. The static section
+     * page draws each as tables from the same data.
      */
-    finder?: 'spawn-finder';
+    finder?: 'spawn-finder' | 'floor-generation';
 }
 
 export interface WikiSection {

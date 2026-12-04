@@ -18,8 +18,9 @@
  * `src/testing/floor-fingerprint.ts` covers is part of the promise —
  *
  * - `dungeon-mystery` (PIGO) itself, including its LCG,
- * - `floorGenerationProps` and the BALANCE densities it reads
- *   (item/secondary-terrain/river),
+ * - `floorGenerationProfile` (`floor-generation-profile.ts`: the defaults,
+ *   `floorGenerationProps` and the BALANCE densities it reads:
+ *   item/secondary-terrain/river),
  * - the reachability retry sequence in `generateReachableFloor`,
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
  * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,

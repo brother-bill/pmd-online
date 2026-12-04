@@ -7,6 +7,7 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
+import { DUNGEON_MYSTERY_URL, floorGenerationView } from './lib/floor-generation';
 import type { WikiFigure } from './wiki.models';
 import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from './wiki-media';
 import { applyWikiReaderHead } from './wiki-head';
@@ -44,6 +45,12 @@ export class WikiComponent implements OnInit {
     protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
     protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
     protected readonly sections = WIKI_SECTIONS;
+    /**
+     * "How floors are generated" in the player's language (`lib/floor-generation.ts`),
+     * read once like `t()`; its table goes through the page's own table block.
+     */
+    protected readonly floorGeneration = floorGenerationView((key, params) => String(this.translation.instant(key, params)));
+    protected readonly dungeonMysteryUrl = DUNGEON_MYSTERY_URL;
     protected readonly motionQuery = WIKI_MEDIA_MOTION_QUERY;
     /** A capture figure's files and alt key (`WIKI_MEDIA`); null for any other kind. */
     protected captureOf(figure: WikiFigure): { still: string; loop: string | null; width: number; height: number; altKey: string } | null {

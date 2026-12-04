@@ -91,7 +91,7 @@ describe('player wiki structure', () => {
             expect(s.sources.length, s.id).toBeGreaterThan(0);
             for (const topic of s.topics) {
                 const hasBody = !!(topic.paragraphs?.length || topic.bullets?.length || topic.table
-                    || topic.extraTable || topic.links?.length || topic.note || topic.difference);
+                    || topic.extraTable || topic.links?.length || topic.note || topic.difference || topic.finder);
                 expect(hasBody, `${s.id} / ${topic.title}`).toBe(true);
                 for (const table of [topic.table, topic.extraTable]) {
                     if (!table) continue;

@@ -141,6 +141,23 @@
                         @if (topic.finder === 'spawn-finder') {
                             <app-wiki-spawn-finder />
                         }
+                        @if (topic.finder === 'floor-generation') {
+                            <!-- The game's words, in the player's language; nothing below the topic's h3, so its two parts lead with a bold line. -->
+                            <div class="floor-generation" [attr.lang]="journalLanguage()">
+                                <p>{{ floorGeneration.intro }}</p>
+                                <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: floorGeneration.table }"></ng-container>
+                                <p class="lead"><strong>{{ floorGeneration.notesHeading }}</strong></p>
+                                <ul>
+                                    @for (note of floorGeneration.notes; track $index) { <li>{{ note }}</li> }
+                                </ul>
+                                <p class="lead"><strong>{{ floorGeneration.lineageHeading }}</strong></p>
+                                <p>{{ floorGeneration.lineage }}</p>
+                                <ul class="links">
+                                    <li><a [href]="dungeonMysteryUrl" [attr.target]="embedded() ? '_blank' : null" [attr.rel]="embedded() ? 'noopener noreferrer' : null">{{ floorGeneration.lineageLink }}</a></li>
+                                    <li><a href="/wiki#credits">{{ floorGeneration.creditsLink }}</a></li>
+                                </ul>
+                            </div>
+                        }
                         @if (topic.more; as more) {
                             <details class="more">
                                 <summary>More about {{ topic.title }}</summary>

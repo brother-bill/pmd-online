@@ -20,6 +20,9 @@
  *   tables from the same index the reader loads (`liveSpawnIndex`): every
  *   dungeon with its Pokémon, most common first; every Pokémon with the
  *   dungeons it lives in; and the Pokémon that come from somewhere else.
+ *   The `floor-generation` finder is the reader's own table of the floor
+ *   generator's settings by dungeon level, drawn from the same rows
+ *   (`features/wiki/lib/floor-generation.ts`) in English.
  * The reader's "Code sources" disclosure is left out. Comments and patch
  * notes stay on the SPA reader, which every page links to.
  *
@@ -39,6 +42,14 @@ import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/confi
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
 import type { DungeonSpawnRow, SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
 import { TIER_WORDS, floorsText, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
+import {
+    DUNGEON_MYSTERY_URL,
+    FLOOR_GENERATION_ROWS,
+    FLOOR_GENERATION_TEXT,
+    floorGenerationBands,
+    resolveWikiText,
+    type WikiText,
+} from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import { dungeonPath, speciesPath } from '../dungeons/wiki-data.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
@@ -289,6 +300,50 @@ ${elsewhere.map(species => html`<tr><th scope="row">${site.link(speciesPath(spec
 `;
 }
 
+/** A keyed wiki line (`lib/floor-generation.ts`) in English, through `translate`. */
+export function englishWords(text: WikiText): string {
+    return resolveWikiText(text, (key, params) => translate(key, params));
+}
+
+/** A cell's lines: one is plain text, more are a list. */
+export function renderLines(lines: readonly WikiText[]): Html {
+    if (lines.length === 1) return html`${englishWords(lines[0])}`;
+    return html`<ul>
+${lines.map(line => html`<li>${englishWords(line)}</li>
+`)}</ul>`;
+}
+
+/**
+ * The reader's "How floors are generated" table in English: the settings
+ * as rows, a column per band of dungeon levels, then the notes and the
+ * generator's lineage. Headings under the topic's `<h2>` are `<h3>`.
+ */
+export function renderFloorGeneration(site: SiteContext): Html {
+    const bands = floorGenerationBands();
+    const copy = FLOOR_GENERATION_TEXT;
+    return html`<div class="floor-generation">
+<p>${englishWords(copy.intro)}</p>
+<table>
+<caption>${englishWords(copy.caption)}</caption>
+<thead><tr><th scope="col">${englishWords(copy.settingHeading)}</th>${bands.map(band => html`<th scope="col">${englishWords(copy.bandHeading(band))}</th>`)}</tr></thead>
+<tbody>
+${FLOOR_GENERATION_ROWS.map(row => html`<tr><th scope="row">${englishWords(row.label)}</th>${bands.map(band => html`<td>${renderLines(row.cell(band))}</td>`)}</tr>
+`)}</tbody>
+</table>
+<h3>${englishWords(copy.notesHeading)}</h3>
+<ul>
+${copy.notes.map(note => html`<li>${englishWords(note)}</li>
+`)}</ul>
+<h3>${englishWords(copy.lineageHeading)}</h3>
+<p>${englishWords(copy.lineage)}</p>
+<ul>
+<li><a href="${DUNGEON_MYSTERY_URL}" rel="noopener">${englishWords(copy.lineageLink)}</a></li>
+<li>${site.link(sectionPath('credits'), englishWords(copy.creditsLink))}</li>
+</ul>
+</div>
+`;
+}
+
 /** A tool figure's link to the reader, at its section. Nothing for a picture. */
 export function renderReaderLink(figure: WikiFigure, sectionId: string, site: SiteContext): Html | null {
     const label = READER_FIGURES[figure.kind];
@@ -312,7 +367,7 @@ ${topic.bullets.map(bullet => html`<li>${bullet}</li>
         topic.figure && renderReaderLink(topic.figure, sectionId, site)
     }${topic.table && renderTable(topic.table)}${topic.extraTable && renderTable(topic.extraTable)}${
         topic.finder === 'spawn-finder' && renderSpawnFinder(site)
-    }${topic.more && renderMore(topic.more, title)}${topic.links && html`<ul>
+    }${topic.finder === 'floor-generation' && renderFloorGeneration(site)}${topic.more && renderMore(topic.more, title)}${topic.links && html`<ul>
 ${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
 `)}</ul>
 `}</section>
