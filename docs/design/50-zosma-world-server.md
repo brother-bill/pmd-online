@@ -526,7 +526,10 @@ your world room (a server id, their pseudonym).
     directory re-read on the refusal, joined by id; with none, "All worlds
     are full; start a party instead".
   - Roster rows: ourselves first, then our party (by `wid`), then everyone
-    else by pseudonym. Mute & hide is offered on strangers only. Our own
+    else by pseudonym. A party row shows the member's team name, read off
+    their party presence, and the pseudonym only until that presence lands
+    (owner, 2026-12-04, §9). Our own row keeps our pseudonym, the name the
+    world knows us by. Mute & hide is offered on strangers only. Our own
     party is never hidden (§10.3), and we hear them by their team name,
     which the party's own mute covers.
   - The roster draws the party tag with the same `partyTagMark` the ghost
@@ -852,6 +855,16 @@ In Zosma the same rule holds per viewer (#1114). Your party-mates' ghosts
 come from party presence (§7.2), so **you** see their team names. Strangers
 see those same members under their pseudonyms. An invite prompt names the
 inviter by pseudonym, because until you accept they are a stranger.
+
+**Party members see team names everywhere** (owner, 2026-12-04, after
+players read `Witty Slugma #…` in the roster beside `Eternal Dawn` in their
+friends list): a party-mate's roster row, their café name and their Stadium
+row are their team name, through their presence `wid`
+(`PartySessionService.worldPeerName`). Everyone else, ourselves included in
+the roster, stays a pseudonym. Account friends are named by team name in the
+friends list, which api-time serves; a friend who is not in your party is a
+stranger in the world, because the client cannot tell which world peer they
+are (only the relay knows a peer's account, §8).
 The client already knows its own pseudonym (`PlayerAliasService`,
 `GET /pmd/players/me`).
 

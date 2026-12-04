@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Subject } from 'rxjs';
@@ -73,7 +72,7 @@ function harness(initial: WorldCafeServerFrame | null, record: PmdRestaurantReco
             { provide: ServerClock, useValue: { now: () => new Date(NOW) } },
             {
                 provide: PartySessionService,
-                useValue: { worldRoster: signal([{ id: 'w-bea', alias: 'Brave Bea #0002', room: 'restaurant' }]) },
+                useValue: { worldPeerName: (peer: string) => (peer === 'w-bea' ? 'Brave Bea #0002' : null) },
             },
             { provide: TranslationService, useValue: trans },
             { provide: LiveAnnouncer, useValue: { announce: async (text: string) => void announced.push(text) } },

@@ -57,7 +57,10 @@ export function cafeCountdownSpoken(prev: number | null, next: number): boolean 
     return false;
 }
 
-/** Who a world peer is to a reader: their pseudonym, or a stand-in when the roster has not named them yet. */
+/**
+ * Who a world peer is to a reader: a party-mate's team name, anyone else's
+ * pseudonym, or a stand-in when the roster has not named them yet.
+ */
 export type CafeAliasOf = (peer: string) => string | null;
 
 function nameOf(peer: string, aliasOf: CafeAliasOf): string {
