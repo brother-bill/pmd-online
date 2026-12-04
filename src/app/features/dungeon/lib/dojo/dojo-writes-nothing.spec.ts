@@ -186,11 +186,11 @@ describe('a dojo bout earns nothing', () => {
     it('runs no belly clock', () => {
         const { engine } = makeEngine();
         engine.setBellyDisabled(true);
-        const counterBefore = (engine as never as { bellyTurnCounter: number }).bellyTurnCounter;
+        const counterBefore = (engine as never as { bellyDrainThousandths: number }).bellyDrainThousandths;
         void (
             engine as never as { processPersonalWorldPhase(): Promise<boolean> }
         ).processPersonalWorldPhase();
-        expect((engine as never as { bellyTurnCounter: number }).bellyTurnCounter).toBe(
+        expect((engine as never as { bellyDrainThousandths: number }).bellyDrainThousandths).toBe(
             counterBefore,
         );
     });

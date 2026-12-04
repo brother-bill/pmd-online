@@ -359,9 +359,9 @@ export function iqMoneyMultiplier(entity: DungeonEntity): number {
 
 // ── Resource / economy skills (leader-scoped) ──────────────────────────────
 
-/** Energy Saver [Leader] — belly depletes every 4 turns instead of 3. */
-export function iqBellyDepleteInterval(leader: DungeonEntity): number {
-    return active(leader, 'Energy Saver') ? 4 : 3;
+/** Energy Saver [Leader] — the belly drain's scale: `BALANCE.energySaverBellyDrainScale` (x3/4), else 1. */
+export function iqBellyDrainScale(leader: DungeonEntity): number {
+    return active(leader, 'Energy Saver') ? BALANCE.energySaverBellyDrainScale : 1;
 }
 
 /** Survivalist [Leader] — +10% max belly (re-applied at every floor build,
