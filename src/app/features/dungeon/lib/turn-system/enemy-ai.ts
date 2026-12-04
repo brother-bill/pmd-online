@@ -49,6 +49,7 @@ import {
     PSYCH_UP_STAGES,
     PSYCHO_SHIFT_MOVE,
     PURIFY_MOVE,
+    SELF_ATTACK_BOOSTS,
     SPITE_MOVE,
     STAGE_SWAP_MOVES,
     STRENGTH_SAP_MOVE,
@@ -620,8 +621,10 @@ export class EnemyAI {
      * Could this AI ever spend a turn on `moveName`? False for a self-cast
      * status move outside the setup tables and the team cures and heals
      * (Double Team, Swords Dance, Recover: neither the setup picker nor the
-     * move picker models them), for the moves the picker declines by name
-     * (Healing Wish among them), and for an unknown move.
+     * move picker models them; a PARTNER's Swords Dance is `tryAllyBuff`'s,
+     * which no Colosseum fighter reaches, so it is not counted here and the
+     * moveset builder's answer stays the same), for the moves the picker
+     * declines by name (Healing Wish among them), and for an unknown move.
      * Static: it reads the tables, not a board. The Colosseum's moveset
      * builder skips what this refuses (doc 64 §2.3).
      */
@@ -839,6 +842,8 @@ export class EnemyAI {
                 if (dist > 1) {
                     const guard = this.trySetupState(entity, [player], context);
                     if (guard) return guard;
+                    const buff = this.tryAllyBuff(entity, player, context);
+                    if (buff) return buff;
                 }
 
                 // 3. Try melee attack (adjacent)
@@ -1540,6 +1545,89 @@ export class EnemyAI {
                 !!occupant?.isDecoy && (occupant.isPlayer || occupant.isAlly) === entityIsTeam
             );
         });
+    }
+
+    /**
+     * The partner's buff rung (#5608): a self stat boost (SELF_ATTACK_BOOSTS)
+     * cast in the turns before a foe arrives, so the first blow lands
+     * harder. Partners only, and never in the Colosseum (`neutralSides`),
+     * whose fighters keep the ladder the moveset builder's `mayChoose`
+     * describes. Every gate below must hold:
+     *
+     *  - no living foe on any of the 8 neighboring tiles (a turn spent on
+     *    itself beside a foe is a free hit; `pickBestMove`, the adjacent
+     *    path, never reaches these moves either);
+     *  - the foe it is facing down is within `BALANCE.allyBuffFoeRange`;
+     *  - HP is at least `BALANCE.allyBuffMinHp` of max;
+     *  - the move raises the stage that feeds the category of the partner's
+     *    best damaging move against that foe (no Swords Dance for a
+     *    special attacker), and that stage is under `BALANCE.allyBuffMaxStage`.
+     *
+     * The first move passing them rolls `BALANCE.allyBuffShare` once, like a
+     * setup row. An enemy, and a partner that fails a gate or carries no
+     * such move, draws no RNG here, so every replay without one steps
+     * through the identical stream.
+     */
+    private static tryAllyBuff(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        if (!entity.isAlly || context.neutralSides) return null;
+        if (!entity.moves.some(name => SELF_ATTACK_BOOSTS[name])) return null;
+        if (entity.stats.hp < entity.stats.maxHp * BALANCE.allyBuffMinHp) return null;
+        if (chebyshev(entity.position, foe.position) > BALANCE.allyBuffFoeRange) return null;
+        const foeAdjacent = getAdjacentPositions(entity.position).some(({ pos }) => {
+            const occupant = context.getEntityAt(pos);
+            return !!occupant && occupant.stats.hp > 0 && areHostile(entity, occupant);
+        });
+        if (foeAdjacent) return null;
+        const category = this.bestDamagingCategory(entity, foe, context);
+        if (!category) return null;
+        const stage = category === 'Physical' ? 'atk' : 'spAtk';
+        if (entity.stats.statStages[stage] >= BALANCE.allyBuffMaxStage) return null;
+        const moveName = entity.moves.find(
+            name =>
+                SELF_ATTACK_BOOSTS[name]?.includes(stage) &&
+                context.canEntityUseMove?.(entity.id, name) !== false,
+        );
+        if (!moveName || !chance(BALANCE.allyBuffShare)) return null;
+        return { type: 'attack', direction: entity.direction, moveName };
+    }
+
+    /**
+     * The category of the damaging move `pickBestMove` would score highest
+     * against `foe` (base power by type effectiveness, the baseline
+     * weighting), or null with no damaging move to cast. Reads moves the
+     * engine would refuse (no PP, switched off, Taunt) out of the count, and
+     * Counter's family too: they keep a damaging category but deal nothing.
+     */
+    private static bestDamagingCategory(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        context: TurnEngineContext,
+    ): 'Physical' | 'Special' | null {
+        const gen = pmdGenerations.get(9);
+        let best: { category: 'Physical' | 'Special'; score: number } | null = null;
+        for (const moveName of entity.moves) {
+            if (DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+            if (move.category === 'Status') continue;
+            let score = move.basePower || 40;
+            if (foe.stats.types.length > 0) {
+                const effectiveness = calcPMDTypeEffectiveness(move.type, foe.stats.types, gen);
+                if (effectiveness > 1) score *= 1.5;
+                else if (effectiveness < 1 && effectiveness > 0) score *= 0.5;
+            }
+            if (!best || score > best.score) best = { category: move.category, score };
+        }
+        return best?.category ?? null;
     }
 
     private static tryRangedAttack(
