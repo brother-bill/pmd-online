@@ -411,24 +411,32 @@ describe('player wiki derived tables', () => {
 });
 
 /**
+ * The Info sentence every seed (berry, drink) eaten from the bag adds: EoS's
+ * "Fullness: +5" (#5509; Mystery Dungeon Wiki's Explorers of Sky item pages,
+ * e.g. `Explorers_of_Sky:Sleep_Seed`), which made these seeds MORE like
+ * Explorers of Sky, not less.
+ */
+const ATE_BELLY = ` Used in a dungeon, it also restores ${BALANCE.eatenItemBelly} belly.`;
+
+/**
  * Items said to work as in Explorers of Sky. Each was checked against its
  * Bulbapedia page; the text below is what the game said then. If an effect
  * changes, re-check it there before updating this list.
  */
 const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
-    sleep_seed: 'Inflicts sleep on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    joy_seed: "Raises the eater's level by 1.",
-    doom_seed: "Lowers the eater's level by 1. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).",
-    golden_seed: "Raises the eater's level by 5.",
-    warp_seed: 'Warps the user to a random spot on the floor. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    totter_seed: 'Inflicts confusion on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    blinker_seed: 'Inflicts blinker on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    heal_seed: 'Cures every status condition. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
+    sleep_seed: `Inflicts sleep on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    joy_seed: `Raises the eater's level by 1.${ATE_BELLY}`,
+    doom_seed: `Lowers the eater's level by 1.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    golden_seed: `Raises the eater's level by 5.${ATE_BELLY}`,
+    warp_seed: `Warps the user to a random spot on the floor.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    totter_seed: `Inflicts confusion on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    blinker_seed: `Inflicts blinker on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    heal_seed: `Cures every status condition.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     // Timed since 2026-10-06 (`travel-speed.ts`), as Explorers of Sky times
     // every item speed-up; the text said "the rest of the floor" until the
     // item effects audit (2026-12-03).
-    quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
-    life_seed: 'Permanently raises max HP by 5.',
+    quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.${ATE_BELLY}`,
+    life_seed: `Permanently raises max HP by 5.${ATE_BELLY}`,
     escape_orb: 'Whisks the team out of the dungeon, ending the expedition safely.',
     petrify_orb: 'Petrifies every foe in the room in place.',
     totter_orb: 'Confuses every foe in the room.',
