@@ -340,7 +340,12 @@ describe('generateReachableFloor: the way-out pass on a real layout', () => {
     // Random counting, 1 of the 900 did: this same floor, whose trap is a
     // Random Trap under its salt.) If a generator change moves this floor,
     // find another seed the same way rather than dropping the test.
-    const config = { seed: 194, floorProperties: floorGenerationProps(1) };
+    //
+    // Re-found 2026-12-04, when DL 1 stopped laying traps
+    // (BALANCE.floorHazardsByDL): sweeping DL 3/12/15/20 x seeds 1-300,
+    // 4 of 1,200 floors had one on the way, all at DL 12, and this is the
+    // first.
+    const config = { seed: 110, floorProperties: floorGenerationProps(12) };
     const finalTiles = (r: ReturnType<typeof DungeonGenerator.generateReachableFloor>) =>
         r.result.generationSteps[r.result.generationSteps.length - 1];
 

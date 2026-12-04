@@ -125,6 +125,9 @@ export function fingerprintFloor(
         seed: floorSeed,
         hiddenStairs,
         dungeonLevel: dl,
+        // A registry run's floor profile id is its dungeon's id
+        // (`DungeonRunService.floorProfileId`), as a rescuer's is.
+        floorProfileId: def.id,
         trapBlocksWay: (x, y) => trapBlocksWayOut(state.trapTypeAt(x, y)),
     });
     const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];

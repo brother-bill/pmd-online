@@ -3,6 +3,7 @@ import type { FlowerStage } from './flower-genetics';
 import type { ThemeTag } from './dungeon-registry';
 import type { EvolutionBand } from './evolution-band.config';
 import type { ReceiveBudgetTable } from '../lib/net/receive-budget';
+import type { FloorPropertiesOverride } from '../types/floor-properties-override';
 
 // ─── one walking pace, two movement systems ───
 //
@@ -3362,6 +3363,56 @@ export const BALANCE = {
         /** Reduced motion: a staggered fade replaces the fall entirely. */
         reducedFadeMs: 140,
     },
+
+    // ─── Floor hazards by dungeon level (floor-generation-profile.ts) ───
+    /**
+     * The floor generator's `trap_density` and `monster_house_chance` by
+     * dungeon level (owner, 2026-12-04, after the Discord feedback that
+     * early dungeons should lay no traps, as no early Mystery Dungeon game
+     * does). Both were flat before: 5 and 20 on every floor, DL 3 included.
+     * The last row is that old value, which is Explorers of Sky's usual
+     * mid-game figure. DL 3-5 is Tiny Woods to Mt. Thunder, 6-8 Mt. Blaze to
+     * Buried Relic, 9-11 Lightning Field to Northwind Field, 12-14
+     * Surrounded Sea to Aegis Cave: Rock.
+     *
+     * What a density lays is dungeon-mystery's draw, not the number itself:
+     * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
+     * 1 lays none, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles are drawn from
+     * the same tiles, `trapIdentityAt`). The wiki's floor-generation page
+     * states those counts from this table.
+     *
+     * Read through `getFloorTrapDensity` / `getMonsterHouseChance`, which
+     * `floorGenerationProps` lays into every floor at a dungeon level: an
+     * expedition, a job, a rescue, a party run, a story descent, the Pit
+     * and a raid alike. A mode or dungeon that wants a set of its own adds
+     * a row to `floorPropertyOverrides`, never a branch here. Enemy density
+     * stays flat (4) on purpose.
+     */
+    floorHazardsByDL: [
+        { maxDL: 5, trapDensity: 0, monsterHouseChance: 0 },
+        { maxDL: 8, trapDensity: 0, monsterHouseChance: 5 },
+        { maxDL: 11, trapDensity: 1, monsterHouseChance: 10 },
+        { maxDL: 14, trapDensity: 3, monsterHouseChance: 15 },
+        { maxDL: 100, trapDensity: 5, monsterHouseChance: 20 },
+    ],
+    /**
+     * Per-dungeon (or per-mode) floor settings laid OVER the dungeon-level
+     * curve (owner, 2026-12-04): how a special dungeon gets an experience
+     * of its own without touching the base. Keyed by the run's floor
+     * profile id (`DungeonRunService.floorProfileId`): the mode's id for the
+     * Pit (`PIT_ID`, 'the-pit') and a raid (`RAID_ID`, 'weekly-raid'),
+     * whose floors wear a borrowed dungeon's skin, otherwise the dungeon's
+     * own registry id. A row is partial: what it names wins, everything
+     * else is the curve's for that floor's DL (and `room_flags` merges
+     * flag by flag). The tutorial floor keeps its own overrides
+     * (`tutorialFloorProperties`), which win over all of this.
+     *
+     * The Pit's row is empty on purpose: today it plays the base curve at
+     * its own DL. It is here so the hook has a user and a spec.
+     */
+    floorPropertyOverrides: {
+        'the-pit': {},
+    } as Readonly<Record<string, FloorPropertiesOverride>>,
 
     // ─── Traps (trap-table.ts, trap-effect-handler) ───
     /**
@@ -7526,6 +7577,22 @@ export function getFloorItemDensity(dungeonLevel: number): number {
         if (dungeonLevel <= entry.maxDL) return entry.density;
     }
     return BALANCE.floorItemDensityByDL[BALANCE.floorItemDensityByDL.length - 1].density;
+}
+
+/** The `floorHazardsByDL` row a dungeon level falls in (the last row past its end). */
+function floorHazardsFor(dungeonLevel: number): (typeof BALANCE.floorHazardsByDL)[number] {
+    const rows = BALANCE.floorHazardsByDL;
+    return rows.find(row => dungeonLevel <= row.maxDL) ?? rows[rows.length - 1];
+}
+
+/** Generator trap_density for a dungeon level (see floorHazardsByDL). */
+export function getFloorTrapDensity(dungeonLevel: number): number {
+    return floorHazardsFor(dungeonLevel).trapDensity;
+}
+
+/** Generator monster_house_chance (percent) for a dungeon level (see floorHazardsByDL). */
+export function getMonsterHouseChance(dungeonLevel: number): number {
+    return floorHazardsFor(dungeonLevel).monsterHouseChance;
 }
 
 /** Generator secondary_terrain_density for a DL (see secondaryTerrainDensityByDL). */

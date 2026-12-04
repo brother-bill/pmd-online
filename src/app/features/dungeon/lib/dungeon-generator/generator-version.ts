@@ -115,5 +115,17 @@
  *     floors does, so their hashes did not move. The floors that did move
  *     carry the same trap on a different square, which is still a
  *     different floor from the one a v6 code promised.
+ *
+ * 8 — traps and Monster Houses scale with dungeon level (owner,
+ *     2026-12-04, after player feedback that the first dungeons should lay
+ *     no traps). `floorGenerationProps` now carries `trap_density` and
+ *     `monster_house_chance` from `BALANCE.floorHazardsByDL`: none of
+ *     either through DL 5, then 0/5%, 1/10%, 3/15%, and from DL 15 the old
+ *     flat 5 and 20%. Fewer traps lays fewer trap tiles, and a chance of 0
+ *     skips the Monster House roll's draw, so every floor below DL 15
+ *     moved (Tiny Woods and Surrounded Sea of the pinned three). Sky Tower
+ *     (DL 21) is unchanged. The profile also gained the per-dungeon
+ *     override layer (`BALANCE.floorPropertyOverrides`), whose one row (the
+ *     Pit's) is empty, so it moved nothing.
  */
-export const GENERATOR_VERSION = 7;
+export const GENERATOR_VERSION = 8;

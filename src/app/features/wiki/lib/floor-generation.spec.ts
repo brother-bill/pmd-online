@@ -329,10 +329,11 @@ describe('the words', () => {
         const words = (id: string, band = BANDS[0]) =>
             FLOOR_GENERATION_ROWS.find(row => row.id === id)!.cell(band).map(line => resolveWikiText(line, en)).join(' / ');
         const first = BANDS[0].profile.floor;
-        expect(words('traps')).toBe(`${trapCount(first).min}–${trapCount(first).max}`);
+        const traps = trapCount(first);
+        expect(words('traps')).toBe(traps.min === traps.max ? `${traps.min}` : `${traps.min}–${traps.max}`);
         expect(words('monsterHouse')).toBe(monsterHouseChance(first) > 0
             ? `${first.monster_house_chance}% chance`
-            : `None yet (set to ${first.monster_house_chance}%)`);
+            : first.monster_house_chance > 0 ? `None yet (set to ${first.monster_house_chance}%)` : 'Never');
         expect(words('hiddenStairs')).toBe(`${Math.round(BALANCE.hiddenStairsChance * 1000) / 10}% chance`);
         expect(words('dungeons')).toMatch(/^Tiny Woods to .+ \(\d+ dungeons\)$/);
     });

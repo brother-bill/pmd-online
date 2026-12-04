@@ -17,6 +17,13 @@ export interface DungeonGenerationConfig {
      * (`floorGenerationProfile`). Absent: the free-roam defaults.
      */
     dungeonLevel?: number;
+    /**
+     * Which row of `BALANCE.floorPropertyOverrides` is laid over that
+     * profile (`DungeonRunService.floorProfileId`: the Pit's and a raid's
+     * mode id, otherwise the dungeon's id). Absent, or with no row: the
+     * dungeon level's profile alone.
+     */
+    floorProfileId?: string;
     /** Overrides laid over that profile (the tutorial floor's); they win. */
     floorProperties?: Partial<FloorProperties>;
     /**

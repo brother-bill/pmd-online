@@ -1,0 +1,142 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { floorGenerationProfile, floorGenerationProps } from './floor-generation-profile';
+import { DungeonGenerator } from './dungeon-generator';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
+import { PIT_ID } from '../../../../shared/config/pit-config';
+import { RAID_ID } from '../../../../shared/config/raid-config';
+import { STORY_RUNS } from '../../../story/config/story-runs.config';
+import type { FloorPropertiesOverride } from '../../../../shared/types/floor-properties-override';
+import { MAX_LEVEL } from '../../../../shared/types/pokemon';
+
+/**
+ * Traps and Monster Houses by dungeon level (owner, 2026-12-04), and the
+ * per-dungeon override layer laid over them.
+ */
+
+/** The owner's table, by dungeon level, written out rather than read back from BALANCE. */
+const OWNER_CURVE = [
+    { minDl: 1, maxDl: 5, trap: 0, house: 0 },
+    { minDl: 6, maxDl: 8, trap: 0, house: 5 },
+    { minDl: 9, maxDl: 11, trap: 1, house: 10 },
+    { minDl: 12, maxDl: 14, trap: 3, house: 15 },
+    { minDl: 15, maxDl: MAX_LEVEL, trap: 5, house: 20 },
+] as const;
+
+/** The owner named each band by its first and last dungeon. */
+const OWNER_NAMES: Record<number, readonly [string, string]> = {
+    0: ['tiny-woods', 'mt-thunder'],
+    1: ['mt-blaze', 'buried-relic'],
+    2: ['lightning-field', 'northwind-field'],
+    3: ['surrounded-sea', 'aegis-cave-rock'],
+};
+
+const overrides = BALANCE.floorPropertyOverrides as Record<string, FloorPropertiesOverride>;
+/** Rows a test laid in, with what each id held before (BALANCE is one object for the whole worker). */
+const replaced = new Map<string, FloorPropertiesOverride | undefined>();
+function withRow(id: string, row: FloorPropertiesOverride): void {
+    if (!replaced.has(id)) replaced.set(id, overrides[id]);
+    overrides[id] = row;
+}
+
+afterEach(() => {
+    for (const [id, before] of replaced) {
+        if (before === undefined) delete overrides[id];
+        else overrides[id] = before;
+    }
+    replaced.clear();
+});
+
+/**
+ * Trap tiles `trap_density` laid. A room feature's island carries a trap of
+ * its own on top of those (dungeon-mystery marks it `f_special_tile`, and the
+ * wiki's room-feature note says so), so it is not counted here.
+ */
+const trapTiles = (config: Parameters<typeof DungeonGenerator.generateDungeonSync>[0]): number => {
+    const steps = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, ...config }).generationSteps;
+    const tiles = steps[steps.length - 1].dungeon_data.list_tiles;
+    return tiles.flat().filter(tile => tile.spawn_or_visibility_flags.f_trap && !tile.spawn_or_visibility_flags.f_special_tile).length;
+};
+
+describe('the dungeon-level curve', () => {
+    it.each(OWNER_CURVE)('DL $minDl-$maxDl: trap density $trap, Monster House $house%', ({ minDl, maxDl, trap, house }) => {
+        for (let dl = minDl; dl <= maxDl; dl++) {
+            const { floor } = floorGenerationProfile(dl);
+            expect(floor.trap_density, `DL ${dl}`).toBe(trap);
+            expect(floor.monster_house_chance, `DL ${dl}`).toBe(house);
+        }
+    });
+
+    it("puts the owner's dungeons in the owner's bands", () => {
+        const quest = [...DUNGEON_REGISTRY].sort((a, b) => a.index - b.index);
+        OWNER_CURVE.slice(0, 4).forEach((band, i) => {
+            const inBand = quest.filter(def => {
+                const dl = dungeonLevel(def.index);
+                return dl >= band.minDl && dl <= band.maxDl;
+            });
+            expect([inBand[0].id, inBand[inBand.length - 1].id]).toEqual(OWNER_NAMES[i]);
+        });
+    });
+
+    it('leaves enemy density flat, and the deep floors at the old values', () => {
+        for (let dl = 1; dl <= MAX_LEVEL; dl++) expect(floorGenerationProfile(dl).floor.enemy_density).toBe(4);
+        // Free roam (no DL) keeps the pre-curve figures too.
+        expect(floorGenerationProfile().floor.trap_density).toBe(5);
+        expect(floorGenerationProfile().floor.monster_house_chance).toBe(20);
+    });
+
+    it('is what the generator lays: no trap on a first-dungeon floor, traps on a deep one', () => {
+        const seeds = Array.from({ length: 12 }, (_, i) => 1000 + i * 97);
+        expect(seeds.map(seed => trapTiles({ seed, dungeonLevel: 3 }))).toEqual(seeds.map(() => 0));
+        expect(seeds.some(seed => trapTiles({ seed, dungeonLevel: 20 }) > 0)).toBe(true);
+    });
+
+    it('is the same table the bare props carry (the treasure sim and the e2e seed checks read those)', () => {
+        for (const dl of [1, 6, 9, 12, 15, 60]) {
+            const props = floorGenerationProps(dl);
+            expect(props.trap_density).toBe(floorGenerationProfile(dl).floor.trap_density);
+            expect(props.monster_house_chance).toBe(floorGenerationProfile(dl).floor.monster_house_chance);
+        }
+    });
+});
+
+describe('the override layer', () => {
+    it('gives the Pit its own row, empty today: the Pit plays the base curve', () => {
+        expect(Object.keys(BALANCE.floorPropertyOverrides)).toContain(PIT_ID);
+        for (const dl of [3, 12, 40]) {
+            expect(floorGenerationProfile(dl, PIT_ID).floor).toEqual(floorGenerationProfile(dl).floor);
+        }
+    });
+
+    it('is keyed only by ids a run can carry', () => {
+        const known = new Set([...DUNGEON_REGISTRY.map(def => def.id), PIT_ID, RAID_ID, ...Object.keys(STORY_RUNS)]);
+        for (const id of Object.keys(BALANCE.floorPropertyOverrides)) expect(known, id).toContain(id);
+    });
+
+    it('wins over the curve for its own dungeon only', () => {
+        withRow('mt-blaze', { trap_density: 9, monster_house_chance: 50 });
+        const own = floorGenerationProfile(7, 'mt-blaze');
+        expect(own.profileId).toBe('mt-blaze');
+        expect(own.floor.trap_density).toBe(9);
+        expect(own.floor.monster_house_chance).toBe(50);
+        // Everything it does not name is still the curve's for that DL.
+        expect({ ...own.floor, trap_density: 0, monster_house_chance: 5 }).toEqual(floorGenerationProfile(7).floor);
+        // Another dungeon at the same DL, and no id at all, keep the curve.
+        expect(floorGenerationProfile(7, 'western-cave').floor).toEqual(floorGenerationProfile(7).floor);
+        expect(floorGenerationProfile(7).floor.trap_density).toBe(0);
+    });
+
+    it('merges room flags flag by flag', () => {
+        withRow('mt-blaze', { room_flags: { f_secondary_terrain_generation: false } });
+        const flags = floorGenerationProfile(7, 'mt-blaze').floor.room_flags;
+        expect(flags.f_secondary_terrain_generation).toBe(false);
+        expect(flags.f_room_imperfections).toBe(floorGenerationProfile(7).floor.room_flags.f_room_imperfections);
+    });
+
+    it('reaches the generator through floorProfileId, and a caller override still wins', () => {
+        withRow(PIT_ID, { trap_density: 0 });
+        const seeds = Array.from({ length: 12 }, (_, i) => 1000 + i * 97);
+        expect(seeds.map(seed => trapTiles({ seed, dungeonLevel: 20, floorProfileId: PIT_ID }))).toEqual(seeds.map(() => 0));
+        expect(seeds.some(seed => trapTiles({ seed, dungeonLevel: 20, floorProfileId: PIT_ID, floorProperties: { trap_density: 5 } }) > 0)).toBe(true);
+    });
+});

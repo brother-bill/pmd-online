@@ -7203,7 +7203,7 @@ export class DungeonScene extends BaseScene {
             hiddenStairs,
             trapBlocksWay: (x, y) => trapBlocksWayOut(this.dungeonState.trapTypeAt(x, y)),
             ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
-                seeded ? { dungeonLevel: this.run.dl() } : {}),
+                seeded ? { dungeonLevel: this.run.dl(), floorProfileId: this.run.floorProfileId() } : {}),
         });
         if (generated.attempts > 1 || generated.carved) {
             this.logger.info(
