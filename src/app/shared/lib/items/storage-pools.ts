@@ -6,18 +6,22 @@ import { ITEM_CONFIGS, ItemCategory } from '../../types/dungeon-item-types';
 import { isStackable, slotsForQty, stackCapFor } from './item-stacking';
 
 /**
- * The two storage limits (doc 57) — the ONE place that knows which limit an
+ * The three storage limits (doc 57) — the ONE place that knows which limit an
  * item counts toward and what a row of it costs there. Pure, so the counter
  * a dialog shows, the room a picker offers and the overflow the balancer
  * locks are the same numbers.
  *
- * Both limits are read off the SAME `pmdStorage` rows. Which one a row
+ * Every limit is read off the SAME `pmdStorage` rows. Which one a row
  * counts toward is worked out from its item id every time and never stored,
  * so a re-categorised item moves limits with no migration:
  *
- * - `home` — furniture, crafting materials and tools: what you keep at home.
- *   Counted in stacks (`slotsForQty`), so a stack of up to 99 is one and a
- *   non-stackable piece is one. The limit grows with the home tier.
+ * - `materials` — the materials shelf (doc 57 §7): crafting materials
+ *   (category `material`) and nothing else. Counted in stacks, like home.
+ *   Its limit is flat and high (`BALANCE.materialShelfStacks`; owner
+ *   2026-12-04: "it should have a cap, but a high cap").
+ * - `home` — furniture and tools: what you keep at home. Counted in stacks
+ *   (`slotsForQty`), so a stack of up to 99 is one and a non-stackable piece
+ *   is one. The limit grows with the home tier.
  * - `kangaskhan` — everything else, deposit boxes and evolution items
  *   included. Counted per copy, except the stackable throwables, which count
  *   in stacks like the home pool (22 Gravelerocks are one). The limit is the
@@ -27,14 +31,22 @@ import { isStackable, slotsForQty, stackCapFor } from './item-stacking';
  * definition, so they count toward neither. Wardrobe pieces are not item
  * rows at all (they live in `pmdTownRecords.wardrobe`).
  */
-export type StoragePool = 'kangaskhan' | 'home';
+export type StoragePool = 'kangaskhan' | 'home' | 'materials';
 
 /** Every pool, in the order a counter lists them. */
-export const STORAGE_POOLS: readonly StoragePool[] = ['kangaskhan', 'home'];
+export const STORAGE_POOLS: readonly StoragePool[] = ['kangaskhan', 'home', 'materials'];
+
+/** A value per pool, every pool present: the zeroed tallies the planners start from. */
+export function perPool<T>(value: T): Record<StoragePool, T> {
+    return { kangaskhan: value, home: value, materials: value };
+}
 
 /**
- * What counts toward home storage. UI subsets do not change this pool:
- * crafting stock and tools join the furniture there (doc 53 §1.3).
+ * What the home chest takes (doc 58 §3.2) and the "All home" view lists:
+ * furniture, crafting materials and tools. Two limits hold these — the
+ * materials go on their own shelf (`materials`), the rest count toward
+ * `home` — but they are one set to the player, the stuff kept at home.
+ * UI subsets do not change any pool (doc 53 §1.3).
  */
 export const BASE_CATEGORIES: ReadonlySet<ItemCategory> = new Set<ItemCategory>([
     ItemCategory.Furniture,
@@ -42,8 +54,11 @@ export const BASE_CATEGORIES: ReadonlySet<ItemCategory> = new Set<ItemCategory>(
     ItemCategory.Tool,
 ]);
 
+/** The limits the home chest takes deposits for: everything in `BASE_CATEGORIES`. */
+export const HOME_CHEST_POOLS: readonly StoragePool[] = ['home', 'materials'];
+
 /** UI views over the same rows; `base` is the home chest's All home view. */
-export type StorageKind = 'all' | 'base' | 'dungeon' | 'held' | 'crafting' | 'furniture';
+export type StorageKind = 'all' | 'base' | 'dungeon' | 'held' | 'crafting' | 'materials' | 'furniture';
 
 const HELD_CATEGORIES: ReadonlySet<ItemCategory> = new Set([
     ItemCategory.Held, ItemCategory.Band, ItemCategory.Scarf,
@@ -64,16 +79,34 @@ export function matchesStorageKind(itemId: string, kind: StorageKind): boolean {
         case 'all': return true;
         case 'base': return category !== undefined && BASE_CATEGORIES.has(category);
         case 'crafting': return category === ItemCategory.Material || category === ItemCategory.Tool || CRAFTING_INPUTS.has(itemId);
+        case 'materials': return category === ItemCategory.Material;
         case 'furniture': return category === ItemCategory.Furniture || itemId === WATERING_CAN_ID;
         case 'held': return category !== undefined && HELD_CATEGORIES.has(category);
         case 'dungeon': return category === undefined || (!BASE_CATEGORIES.has(category) && !HELD_CATEGORIES.has(category));
     }
 }
 
-/** Relevant capacity pools, independent of the number of matching rows. */
+/**
+ * The limits a view counts, in counter order, independent of the number of
+ * matching rows. The materials view is exactly the shelf; crafting stock
+ * spans all three (materials, tools, and cross-category inputs such as the
+ * Reviver Seed).
+ */
 export function storagePoolsForKind(kind: StorageKind): readonly StoragePool[] {
-    if (kind === 'all' || kind === 'crafting') return STORAGE_POOLS;
-    return kind === 'base' || kind === 'furniture' ? ['home'] : ['kangaskhan'];
+    switch (kind) {
+        case 'all':
+        case 'crafting':
+            return STORAGE_POOLS;
+        case 'base':
+            return HOME_CHEST_POOLS;
+        case 'materials':
+            return ['materials'];
+        case 'furniture':
+            return ['home'];
+        case 'dungeon':
+        case 'held':
+            return ['kangaskhan'];
+    }
 }
 
 /** A storage row as the limits see it. Only `qty` counts toward a limit. */
@@ -83,22 +116,44 @@ export interface StorageRow {
     lockedQty?: number;
 }
 
+/**
+ * Each limit's counter keys: the short form shown, and the sentence read
+ * out. Written out per pool, never built from the pool's name, so the key
+ * checks can read them. Every counter of a limit (the storage dialog, the
+ * make-room panel, the run results) takes its words from here.
+ */
+export const STORAGE_COUNTER_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>> = {
+    kangaskhan: { label: 'capacity.kangaskhan', aria: 'capacity.aria.kangaskhan' },
+    home: { label: 'capacity.home', aria: 'capacity.aria.home' },
+    materials: { label: 'capacity.materials', aria: 'capacity.aria.materials' },
+};
+
 /** Each pool's limit, in that pool's own unit. */
 export type StorageCaps = Readonly<Record<StoragePool, number>>;
 
 /** Which limit an item counts toward. An id the registry does not know is Kangaskhan's. */
 export function storagePoolFor(itemId: string): StoragePool {
     const category = ITEM_CONFIGS[itemId]?.category;
+    if (category === ItemCategory.Material) return 'materials';
     return category !== undefined && BASE_CATEGORIES.has(category) ? 'home' : 'kangaskhan';
 }
 
 /**
+ * Whether a grant of this item tries storage before the bag (doc 53 §1.5):
+ * everything kept at home — furniture, tools and the materials shelf.
+ * Nothing in a dungeon uses them, and the bag rides into the run.
+ */
+export function storageFirst(itemId: string): boolean {
+    return storagePoolFor(itemId) !== 'kangaskhan';
+}
+
+/**
  * Whether a row of this item costs its stacks rather than its copies: every
- * home item, and Kangaskhan's stackable throwables (Gravelerock, Geo Pebble,
+ * home and materials-shelf item, and Kangaskhan's stackable throwables (Gravelerock, Geo Pebble,
  * Iron Thorn, Silver Spike, Golden Thorn), which come by the handful.
  */
 export function countsByStack(itemId: string): boolean {
-    if (storagePoolFor(itemId) === 'home') return true;
+    if (storagePoolFor(itemId) !== 'kangaskhan') return true;
     return ITEM_CONFIGS[itemId]?.category === ItemCategory.Throwable && isStackable(itemId);
 }
 
@@ -140,6 +195,15 @@ export function homeStorageCap(tier: number | undefined): number {
 }
 
 /**
+ * The materials shelf's limit, in stacks: one flat, high number for every
+ * save (owner 2026-12-04), not a tier ladder — a crafter should never have
+ * to choose between wood and a house upgrade.
+ */
+export function materialShelfCap(): number {
+    return BALANCE.materialShelfStacks;
+}
+
+/**
  * The largest qty of an item that fits in its pool. Counted by stack, the
  * room left in the item's partial stack is free and each free unit of the
  * limit is a full stack more; counted per copy, it is the free units. A pool
@@ -172,7 +236,7 @@ export interface PoolDepositPlan {
 }
 
 /**
- * Plan "deposit whole bag" against both limits: every loose copy, in bag
+ * Plan "deposit whole bag" against every limit: every loose copy, in bag
  * order, into its own pool until that pool is full. A full home pool does
  * not stop berries going to Kangaskhan, and the other way round. A pile the
  * limit cuts through moves as far as it fits, and stuck copies stay put —
@@ -184,7 +248,7 @@ export function planPoolDeposit(
     caps: StorageCaps,
 ): PoolDepositPlan {
     const moves: { itemId: string; qty: number }[] = [];
-    const leftover: Record<StoragePool, number> = { kangaskhan: 0, home: 0 };
+    const leftover = perPool(0);
     // Storage as it will be after the moves planned so far.
     const after: StorageRow[] = rows.map(row => ({ itemId: row.itemId, qty: row.qty }));
     let sticky = 0;
@@ -210,17 +274,18 @@ export interface PoolUsage {
     locked: number;
 }
 
-/** Both limits at once — what `SaveService.getStorageUsage` answers. */
+/** Every limit at once — what `SaveService.getStorageUsage` answers. */
 export type StorageUsage = Readonly<Record<StoragePool, PoolUsage>>;
 
 /** Each limit's use, cap and waiting copies over the same rows. */
 export function storageUsage(rows: readonly StorageRow[], caps: StorageCaps): StorageUsage {
-    const locked: Record<StoragePool, number> = { kangaskhan: 0, home: 0 };
+    const locked = perPool(0);
     for (const row of rows) locked[storagePoolFor(row.itemId)] += Math.max(0, row.lockedQty ?? 0);
-    return {
-        kangaskhan: { used: poolUsage(rows, 'kangaskhan'), cap: caps.kangaskhan, locked: locked.kangaskhan },
-        home: { used: poolUsage(rows, 'home'), cap: caps.home, locked: locked.home },
-    };
+    const usage = perPool<PoolUsage>({ used: 0, cap: 0, locked: 0 });
+    for (const pool of STORAGE_POOLS) {
+        usage[pool] = { used: poolUsage(rows, pool), cap: caps[pool], locked: locked[pool] };
+    }
+    return usage;
 }
 
 /**
@@ -245,8 +310,8 @@ export function copiesFreeing(itemId: string, qty: number, units: number): numbe
  * - a pool with room moves waiting copies back up into it, as many as
  *   `storageRoomFor` says fit, so a partial stack fills even at the limit.
  *
- * Each pool is balanced on its own: a full home never locks a berry, and
- * room under Kangaskhan's limit never promotes a chair. Only `qty` and
+ * Each pool is balanced on its own: a full home never locks a berry or a
+ * plank, and room under Kangaskhan's limit never promotes a chair. Only `qty` and
  * `lockedQty` move, so every row's `qty + lockedQty` is what it was. A
  * second run changes nothing.
  */

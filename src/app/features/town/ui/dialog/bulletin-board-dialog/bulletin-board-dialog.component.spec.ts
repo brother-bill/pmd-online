@@ -623,7 +623,7 @@ describe('BulletinBoardDialogComponent', () => {
         TestBed.overrideProvider(DatabaseService, { useValue: financial.service });
         TestBed.overrideProvider(SaveService, { useFactory: () => new SaveService() });
         const save = TestBed.inject(SaveService);
-        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64 });
+        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64 });
         let releaseMoney!: () => void;
         let releaseStorage!: () => void;
         const moneyGate = new Promise<void>(resolve => { releaseMoney = resolve; });

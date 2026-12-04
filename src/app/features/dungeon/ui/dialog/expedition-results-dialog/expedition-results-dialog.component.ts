@@ -10,17 +10,11 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import {
+    STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
     storagePoolFor,
-    type StoragePool,
     type StorageUsage,
 } from '../../../../../shared/lib/items/storage-pools';
-
-/** Each limit's counter keys: the short form shown, and the sentence read out. */
-const LIMIT_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>> = {
-    kangaskhan: { label: 'capacity.kangaskhan', aria: 'capacity.aria.kangaskhan' },
-    home: { label: 'capacity.home', aria: 'capacity.aria.home' },
-};
 
 /**
  * One-line credit for a mission completed during the run, as an i18n key and
@@ -355,12 +349,12 @@ export class ExpeditionResultsDialogComponent {
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
 
-    /** Both limits as they stand now the haul has landed; null until read. */
+    /** Every limit as it stands now the haul has landed; null until read. */
     private readonly usage = signal<StorageUsage | null>(null);
 
     /**
-     * The limits the stored loot went to, in counter order — both when the
-     * overspill mixed a berry and a chair. Nothing until the usage is read,
+     * The limits the stored loot went to, in counter order — each of them
+     * when the overspill mixed a berry, a chair and a plank. Nothing until the usage is read,
      * and nothing when the bag took everything.
      */
     protected readonly storedLimits = computed(() => {
@@ -371,8 +365,8 @@ export class ExpeditionResultsDialogComponent {
             const params = { used: usage[pool].used, max: usage[pool].cap };
             return {
                 pool,
-                label: this.t(LIMIT_KEYS[pool].label, params),
-                aria: this.t(LIMIT_KEYS[pool].aria, params),
+                label: this.t(STORAGE_COUNTER_KEYS[pool].label, params),
+                aria: this.t(STORAGE_COUNTER_KEYS[pool].aria, params),
             };
         });
     });
