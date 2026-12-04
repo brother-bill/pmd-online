@@ -55,9 +55,9 @@ describe('expedition settlement', () => {
         });
     });
 
-    it('clear money scales with dungeon level (doc 03 §1)', () => {
-        expect(clearMoney(1)).toBe(75);
-        expect(clearMoney(4)).toBe(150);
+    it('clear money is proportional to the dungeon level (doc 03 §1)', () => {
+        expect(clearMoney(1)).toBe(25);
+        expect(clearMoney(4)).toBe(100);
     });
 
     describe('applyCollapseItemLoss', () => {

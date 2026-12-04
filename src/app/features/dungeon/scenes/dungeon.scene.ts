@@ -7311,7 +7311,12 @@ export class DungeonScene extends BaseScene {
         // Rebuild state + objects. The hidden staircase can only be told
         // from the real one by the generation info (both tiles carry
         // f_stairs), so it is passed in rather than sniffed off the tile.
-        this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
+        // A pile's worth climbs a little per floor below B1F; the Pit's DL
+        // already climbs with its floors, so it counts no depth on top.
+        this.dungeonState.setMoneyLevel(
+            this.run.isActive() ? this.run.dl() : 1,
+            this.run.isPit() ? 1 : floorNumber,
+        );
         const hiddenAt = lastStep.dungeon_generation_info;
         this.dungeonState.processGenerationResult(
             lastStep.dungeon_data.list_tiles,
@@ -7510,7 +7515,9 @@ export class DungeonScene extends BaseScene {
         );
         this.dungeonRenderer.renderTiles(this.secretRoom.tiles);
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
-        this.dungeonState.setMoneyLevel(dungeonLevel);
+        // The chamber lies off the floor whose seal it opened, so its piles
+        // are worth that floor's.
+        this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() ? 1 : floorNumber);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles);
 
         // The chamber's whole point: one deposit box, always, on the tile

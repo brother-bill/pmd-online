@@ -4,6 +4,7 @@ import { gameplayRng } from '../../../shared/lib/util/rng';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
+import { moneyPileCenter } from './money-curve';
 
 export interface TileState {
     hasItem?: {
@@ -253,17 +254,25 @@ export class DungeonStateManager {
         return FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)];
     }
 
-    /** Dungeon level driving money-pile amounts; the scene sets it per floor. */
+    /** Dungeon level and floor driving money-pile amounts; the scene sets them per floor. */
     private moneyLevel = 1;
+    private moneyFloor = 1;
 
-    setMoneyLevel(dungeonLevel: number): void {
+    /**
+     * What this floor's Poké piles are worth (`moneyPileCenter`): the run's
+     * dungeon level and the floor's number below B1F. A caller that has no
+     * depth to count (the Pit, whose DL already climbs, a dojo mat) leaves
+     * `floor` at 1.
+     */
+    setMoneyLevel(dungeonLevel: number, floor = 1): void {
         this.moneyLevel = Math.max(1, dungeonLevel);
+        this.moneyFloor = Math.max(1, Math.floor(floor) || 1);
     }
 
     /** One pile = the whole roll, on the balance curve ± variance, seeded
      *  RNG (MP-safe: every peer's copy of the floor rolls the same pile). */
     private rollMoneyAmount(): number {
-        const base = BALANCE.moneyPileBase + this.moneyLevel * BALANCE.moneyPilePerDL;
+        const base = moneyPileCenter(this.moneyLevel, this.moneyFloor);
         const spread = BALANCE.moneyPileVariance;
         return Math.max(
             BALANCE.moneyPileMin,

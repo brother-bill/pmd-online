@@ -34,7 +34,7 @@ describe('Poké money piles (doc 06)', () => {
     });
 
     it('amount scales with dungeon level, one pile per tile', () => {
-        setGameplayRng(() => 0.1); // amount = round((30+12·DL)·0.68)
+        setGameplayRng(() => 0.1); // amount = round(6·DL·0.68)
         const at = (dl: number) => {
             const state = new DungeonStateManager();
             state.setMoneyLevel(dl);
