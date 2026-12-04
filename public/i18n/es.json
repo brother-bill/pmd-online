@@ -5780,6 +5780,12 @@
                         "gamepad": "Ⓧ en el pueblo · Ⓐ en una mazmorra",
                         "touch": "Toca el aviso"
                     },
+                    "mapWalk": {
+                        "label": "Caminar por el mapa",
+                        "keyboard": "Clic en un punto, o Mayús+M → flechas → Intro",
+                        "gamepad": "L3 → cruceta → Ⓐ",
+                        "touch": "Toca un punto del mapa"
+                    },
                     "aim": {
                         "gamepad": "Ⓨ",
                         "keyboard": "Mantén Z / C / R",
@@ -9106,7 +9112,8 @@
                 "dungeonMove1": "Usar movimiento 1",
                 "dungeonMove2": "Usar movimiento 2",
                 "dungeonMove3": "Usar movimiento 3",
-                "dungeonMove4": "Usar movimiento 4"
+                "dungeonMove4": "Usar movimiento 4",
+                "dungeonMapWalk": "Caminar a un punto del mapa"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -9178,8 +9185,9 @@
                 "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar (con la colocación libre activada, mantén pulsada la pieza, arrástrala y quedará donde la sueltes), arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
                 "home3dCampTurn": "Cuando el patio se dibuja sobre el campamento en 3D, la cámara gira allí igual que en el campamento: con los giros de la cámara del campamento, configurados abajo, o con los botones de cámara de arriba a la izquierda.",
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
-                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo o pulsas cualquier tecla o botón.",
-                "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado."
+                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón.",
+                "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
+                "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas."
             }
         },
         "partner_select": {
@@ -17931,6 +17939,29 @@
                 "body_one": "{{move}} alcanza a todo lo que esté en su radio: pillaría a un compañero. ¿Usarlo de todos modos?",
                 "body_many": "{{move}} alcanza a todo lo que esté en su radio: pillaría a {{count}} compañeros. ¿Usarlo de todos modos?",
                 "confirm": "Usarlo"
+            },
+            "map": {
+                "label": "Mapa del piso: camina a un punto",
+                "hint": "Haz clic o toca un punto para caminar hasta él. O mueve el cursor con las flechas o la cruceta y pulsa Intro, Espacio o Ⓐ para caminar hasta allí. Esc o Ⓑ vuelve.",
+                "cursor": "{{where}}: {{what}}",
+                "joiner": ", ",
+                "east": "{{n}} al este",
+                "west": "{{n}} al oeste",
+                "north": "{{n}} al norte",
+                "south": "{{n}} al sur",
+                "thing": {
+                    "leader": "Estás aquí",
+                    "foe": "un enemigo",
+                    "ally": "un compañero",
+                    "downed": "un compañero caído",
+                    "stairs": "las escaleras",
+                    "hiddenStairs": "las escaleras ocultas",
+                    "item": "un objeto",
+                    "trap": "una trampa",
+                    "wall": "una pared",
+                    "floor": "suelo libre",
+                    "unexplored": "sin explorar"
+                }
             }
         },
         "swap": {
