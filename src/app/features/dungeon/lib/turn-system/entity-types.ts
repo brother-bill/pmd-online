@@ -492,6 +492,13 @@ export interface TurnEngineContext {
     isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
     /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
     hasTrapAt?(pos: GridPosition): boolean;
+    /**
+     * A trap the team can SEE sits on this tile (its record is `revealed`).
+     * Partners route around these by default, Trap Avoider or not; a partner
+     * whose only way to the leader crosses one still takes it as a last
+     * resort (`EnemyAI.decide`). Hidden traps stay `hasTrapAt`'s alone.
+     */
+    hasRevealedTrapAt?(pos: GridPosition): boolean;
     /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */
     isLavaAt?(pos: GridPosition): boolean;
     /** MP: replicate an ITEM-inflicted enemy status (sleep seed, orbs) —

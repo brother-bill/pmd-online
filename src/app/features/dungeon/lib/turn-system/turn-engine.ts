@@ -4174,6 +4174,11 @@ export class TurnEngine implements TurnEngineContext {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
     }
 
+    /** A revealed trap occupies this tile — partners route around it by default. */
+    hasRevealedTrapAt(pos: GridPosition): boolean {
+        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap?.revealed;
+    }
+
     /** Unsprung Monster House tile — drives the House Avoider IQ ally-pathing skill. */
     isArmedMonsterHouseAt(pos: GridPosition): boolean {
         return this.dungeonState.monsterHouseArmed() && this.dungeonState.isMonsterHouseAt(pos.x, pos.y);
@@ -7361,6 +7366,7 @@ export class TurnEngine implements TurnEngineContext {
             isWalkable: pos => this.isWalkable(pos),
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
+            hasRevealedTrapAt: pos => this.hasRevealedTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
             isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),
             reportEnemyItemEffect: (enemyId, statuses) =>
