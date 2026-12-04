@@ -16,8 +16,14 @@
  *
  *  - **tier 1** the curated earn-don't-buy list (`VAULT_KEY_ITEM_IDS`) —
  *    Reviver Seeds, the vitamins, the ribbons, the wonder orbs;
- *  - **tier 2** evolution items, which are a 3000-Poké counter purchase;
- *  - **tier 3** mega stones, the same.
+ *  - **tier 2** evolution items, one rarity band per box (owner,
+ *    2026-12-04, #5498): a Pretty Box holds a common one, a Shiny Box a
+ *    special one and a Deluxe Box a special or treasure one
+ *    (`BALANCE.evolutionItems.tier2BoxBands`). A sealed chamber's tier-2
+ *    box is chosen by depth (`tier2BoxByDepth`): mostly Pretty Boxes on a
+ *    shallow floor, more Shiny and Deluxe ones deep down, every box
+ *    possible at every depth;
+ *  - **tier 3** mega stones.
  *
  * Derived from the registry's own flags rather than hand-listed, so a new
  * mega stone or evolution item joins the top pools by existing. The tier

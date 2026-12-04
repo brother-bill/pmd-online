@@ -9,12 +9,6 @@ import { takeTurn } from '../helpers/dungeon-turn';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
 import { bankedLevel } from '../../src/app/features/dungeon/lib/progression/first-clear-cap';
 import { TUTORIAL_REWARD } from '../../src/app/features/story/config/tutorial.config';
-import { TUTORIAL_SKIP_GRANT_FLAG, tutorialHaul, tutorialSkipOwedItems } from '../../src/app/features/story/config/tutorial-haul';
-import { BALANCE } from '../../src/app/shared/config/balance.config';
-
-interface Row { itemId: string; qty: number }
-/** One item's count over bag and storage together, wherever the grant routed it. */
-const held = (rows: readonly Row[], id: string) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + row.qty, 0);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -26,11 +20,10 @@ test.describe.configure({ mode: 'serial' });
  * cold boot (until 2026-10-17), and the one page changes viewport rather
  * than buying another context per size.
  */
-test('Beach cancel preserves its story; phone confirmation pays the tutorial\'s haul once and welcomes home once', async ({ game }) => {
+test('Beach cancel preserves its story; phone confirmation earns no completion reward and welcomes home once', async ({ game }) => {
     await game.skipWithoutAssets();
     await game.page.setViewportSize({ width: 1280, height: 960 });
-    let before!: { profile: { money: number; rankPoints: number }; bag: Row[]; storage: Row[] };
-    let paid!: { money: number; rankPoints: number };
+    let before!: { profile: { money: number; rankPoints: number }; bag: unknown; storage: unknown };
     const story = game.page.locator('app-story-text-dialog');
     await game.freshSave(async page => {
         await page.evaluate(async () => {
@@ -50,6 +43,8 @@ test('Beach cancel preserves its story; phone confirmation pays the tutorial\'s 
         expect(initialLine).not.toBeNull();
         await story.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
         const warning = page.getByRole('alertdialog');
+        // The warning says the completion reward is NOT paid (owner 2026-12-04).
+        await expect(warning).toContainText('You will not get the tutorial\'s completion reward');
         await expect(warning).toContainText(String(TUTORIAL_REWARD.money) + ' Poké');
         await expect(warning).toContainText(String(TUTORIAL_REWARD.rp) + ' RP');
         await expect(warning).toContainText('starter crafting materials');
@@ -84,18 +79,12 @@ test('Beach cancel preserves its story; phone confirmation pays the tutorial\'s 
             return { profile: await api.getProfile(), bag: await api.bagContents(),
                 storage: await api.storageContents(), flags: await api.getStoryFlags() };
         });
-        // The skip grant (owner 2026-12-02): a skip from the beach carried
-        // nothing off the floor, so it is handed the whole of what playing
-        // the tutorial gives, and none of the rescue's own receipts.
-        expect(after.profile.money).toBe(before.profile.money + TUTORIAL_REWARD.money);
-        expect(after.profile.rankPoints).toBe(before.profile.rankPoints + TUTORIAL_REWARD.rp);
-        const owed = tutorialSkipOwedItems();
-        const beforeItems = [...before.bag, ...before.storage], afterItems: Row[] = [...after.bag, ...after.storage];
-        for (const id of new Set([...beforeItems, ...afterItems].map(row => row.itemId).concat(Object.keys(owed)))) {
-            expect(held(afterItems, id), `${id}: what the save held plus the skip grant`).toBe(held(beforeItems, id) + (owed[id] ?? 0));
-        }
-        expect(after.flags[TUTORIAL_SKIP_GRANT_FLAG]).toBe(true);
-        paid = after.profile;
+        // No completion reward (owner 2026-12-04): a skip from the beach
+        // carried nothing off the floor, so it is handed nothing at all.
+        expect(after.profile.money).toBe(before.profile.money);
+        expect(after.profile.rankPoints).toBe(before.profile.rankPoints);
+        expect(after.bag).toEqual(before.bag);
+        expect(after.storage).toEqual(before.storage);
         expect(after.flags['tutorial-skipped']).toBe(true);
         expect(after.flags['tutorial-skip-home-pending']).toBe(false);
         expect(after.flags['tutorial-reward-paid']).not.toBe(true);
@@ -117,10 +106,10 @@ test('Beach cancel preserves its story; phone confirmation pays the tutorial\'s 
     await waitForPlayerControl(page);
     await expect(story).toBeHidden();
     await expect(page.locator('app-tutorial-skip button')).toHaveCount(0);
-    // ...and paid once: Play after the reload settles the grant again and it adds nothing.
+    // ...and Play after the reload pays nothing either.
     const finalProfile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
-    expect(finalProfile.money).toBe(paid.money);
-    expect(finalProfile.rankPoints).toBe(paid.rankPoints);
+    expect(finalProfile.money).toBe(before.profile.money);
+    expect(finalProfile.rankPoints).toBe(before.profile.rankPoints);
 });
 
 /**
@@ -219,7 +208,7 @@ test.describe('from the plea-stage save', () => {
      * Let's go onward, every pickup is a real keyboard turn. No enemies/items,
      * money, XP, found-child, home or payment receipt are injected.
      */
-    test('solo tutorial skip retains its real picked-up haul and live progression, topped up to the tutorial\'s haul', async ({ game }, testInfo) => {
+    test('solo tutorial skip retains its real picked-up haul and live progression without the completion reward', async ({ game }, testInfo) => {
         // The beach plea, a floor built, a pickup walk, the camp built and
         // the Partner's welcome read: one CPU's worth of scene builds and
         // story lines, not a stall. On one pinned core with a second process
@@ -337,30 +326,20 @@ test.describe('from the plea-stage save', () => {
             return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents(),
                 roster: await api.getRoster(), flags: await api.getStoryFlags() };
         });
-        // The skip grant (owner 2026-12-02) lands on top of what the floor
-        // gave: the Poké, the RP, the materials, and the floor items the run
-        // did not carry out.
-        expect(after.profile.money).toBe(before.profile.money + live.money + TUTORIAL_REWARD.money);
-        expect(after.profile.rankPoints).toBe(before.profile.rankPoints + TUTORIAL_REWARD.rp);
-        expect(after.flags[TUTORIAL_SKIP_GRANT_FLAG]).toBe(true);
+        // No completion reward (owner 2026-12-04): only what the floor gave.
+        expect(after.profile.money).toBe(before.profile.money + live.money);
+        expect(after.profile.rankPoints).toBe(before.profile.rankPoints);
         const allItems = [...after.bag, ...after.storage];
         const oldItems = [...before.bag, ...before.storage];
-        const carried: Record<string, number> = {};
-        for (const row of earned) carried[row.itemId] = (carried[row.itemId] ?? 0) + row.qty;
-        const owed = tutorialSkipOwedItems(carried);
         // Tutorial entry MOVES the saved bag into initialHaul. Count only its
         // real net change, so carried supplies are neither duplicated nor lost.
-        for (const id of new Set([...oldItems, ...initialHaul, ...earned, ...allItems].map(row => row.itemId).concat(Object.keys(owed)))) {
+        for (const id of new Set([...oldItems, ...initialHaul, ...earned, ...allItems].map(row => row.itemId))) {
             const total = (rows: { itemId: string; qty: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + row.qty, 0);
-            expect(total(allItems), `retained ${id}, plus the skip grant`).toBe(total(oldItems) + total(earned) - total(initialHaul) + (owed[id] ?? 0));
+            expect(total(allItems), `retained ${id}, without starter quest materials`).toBe(total(oldItems) + total(earned) - total(initialHaul));
             const sticky = (rows: { itemId: string; stickyQty?: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + (row.stickyQty ?? 0), 0);
             expect(sticky(allItems), `retained sticky ${id}`).toBe(sticky(oldItems) + sticky(earned) - sticky(initialHaul));
         }
-        // A leader still short of the tutorial's experience is raised to it, never lowered.
-        const haul = tutorialHaul();
-        const raised = expectedLeader.xp < haul.starterXp && expectedLeader.level <= BALANCE.starterLevel;
-        expect(after.roster.find((entry: { id: string }) => entry.id === leader.id)).toMatchObject(
-            raised ? { ...expectedLeader, xp: haul.starterXp, level: Math.max(expectedLeader.level, haul.starterLevel) } : expectedLeader);
+        expect(after.roster.find((entry: { id: string }) => entry.id === leader.id)).toMatchObject(expectedLeader);
         expect(after.flags['tutorial-skipped']).toBe(true);
         expect(after.flags['tutorial-skip-home-pending']).toBe(false);
         expect(after.flags['tutorial-child-found']).not.toBe(true);
