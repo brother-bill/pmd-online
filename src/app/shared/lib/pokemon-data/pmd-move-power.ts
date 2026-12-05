@@ -10,7 +10,7 @@ import type { PMDDamageContext, PMDMove } from './pmd-types';
 
 export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-weight' | 'weight-ratio'
-    | 'half-speed' | 'faster-user' | 'pp'
+    | 'half-speed' | 'faster-user' | 'empty-hand' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift'
     | 'resolver';
@@ -303,6 +303,10 @@ export function resolveMovePower(
             break;
         case 'faster-user':
             scalar = context.attackerFaster ? config.fasterUserScalar : 1;
+            break;
+        case 'empty-hand':
+            // A caller that names an item (`attackerItem`) holds one too.
+            scalar = (context.attackerHoldsItem ?? !!context.attackerItem) ? 1 : config.emptyHandScalar;
             break;
         case 'pp':
             scalar = tier(required(context.movePpFraction, move.name, 'movePpFraction'), config.ppScalars);

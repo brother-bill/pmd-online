@@ -367,6 +367,11 @@ Reversal, Crush Grip and Wring Out tiers. Changed:
   rule turned round; Gates to Infinity and Super Mystery Dungeon give it
   ×1.5). Heavy Slam and Heat Crash: 40 over the main series' weight-ratio
   classes, both weights read (`weight-ratio`, as those games read them).
+  Acrobatics: the dex's 55, ×2 only when the user holds no item
+  (`empty-hand`, read off the dungeon body's `heldItem`; Super Mystery
+  Dungeon doubles it, Gates to Infinity gave +50%). The rule renames the
+  move for @smogon/calc, so its own Acrobatics case never runs and no dungeon
+  item name reaches the calc's item checks.
   Hard Press: Wring Out's tiers on 100. Nature's Madness and Ruination:
   Super Fang's rule, so they fail on 1 HP too. Guardian of Alola: three
   quarters by the same rule, which never knocks out. Final Gambit: the
