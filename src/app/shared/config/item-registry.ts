@@ -161,8 +161,12 @@ export type ItemCategoryId =
  * (doc 06 §3.7). Deliberately NOT a marker list of everything the minimap
  * draws: `stairs` is absent on purpose, and the reasoning is in the X-Ray
  * Specs row below.
+ *
+ * `buried` is the one family with no walked-to form: an item buried in a
+ * wall is never on the map without a held item that reveals it, explored
+ * ground or not, because walking past a wall does not show what is in it.
  */
-export type MinimapReveal = 'items' | 'foes';
+export type MinimapReveal = 'items' | 'foes' | 'buried';
 
 const NO_REVEALS: readonly MinimapReveal[] = [];
 
@@ -179,7 +183,8 @@ export interface HeldBonuses {
     xpFromDamage?: number;
     /**
      * X-Ray Specs: minimap marker families the LEADER holding this sees
-     * through unexplored ground (doc 06 §3.7). Read through
+     * through unexplored ground (doc 06 §3.7), and through walls for
+     * `buried`. Read through
      * `minimapRevealsFor()` — never by reaching into `held` at a draw site.
      */
     revealsOnMap?: readonly MinimapReveal[];
@@ -1023,7 +1028,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
         // actually been seen, and a held item that launders a secret the
         // floor has not shown you yet would make that rule unobservable.
-        def({ id: 'xray_specs', name: 'X-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1, maxPerStock: 1 }),
+        // Items buried in walls ARE shown: they are items, and "see the
+        // location of items" is the source game's own text. They are the
+        // one family only the Specs show, explored ground or not.
+        def({ id: 'xray_specs', name: 'X-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes', 'buried'] }, shopWeight: 1, maxPerStock: 1 }),
         // Farsight Specs: NOT a PMD item — original to this game (owner,
         // 2026-09-20). It is the other half of making the dungeon camera an
         // earned thing rather than a free one: see
@@ -1385,6 +1393,19 @@ function statusList(statuses: readonly StatusType[], joiner: string): string {
     return statuses.map(status => STATUS_WORDS[status] ?? status).join(joiner);
 }
 
+/** What each X-Ray family is called in the Info text and the wiki. */
+export const REVEAL_WORDS: Record<MinimapReveal, string> = {
+    items: 'items',
+    foes: 'Pokémon',
+    buried: 'buried items',
+};
+
+/** "a", "a and b", "a, b and c". */
+function englishList(words: readonly string[]): string {
+    if (words.length <= 2) return words.join(' and ');
+    return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
 function describeItemEffect(effect: ItemEffect): string {
     switch (effect.kind) {
         case 'heal-hp':
@@ -1526,9 +1547,7 @@ export function describeItem(itemId: string): string {
         if (h.xpFromDamage) bits.push('earns XP from damage taken');
         if (h.revealsOnMap?.length) {
             bits.push(
-                `shows ${h.revealsOnMap
-                    .map(r => (r === 'items' ? 'items' : 'Pokémon'))
-                    .join(' and ')} on the map, even where you have not been`,
+                `shows ${englishList(h.revealsOnMap.map(r => REVEAL_WORDS[r]))} on the map, even where you have not been`,
             );
         }
         // Worth saying even when the gate is off: the player is reading this

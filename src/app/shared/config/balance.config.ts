@@ -2462,13 +2462,29 @@ export const BALANCE = {
      * in pmd-move-overrides.ts is branched by the turn resolver.
      */
     unresolvedMoveDamage: [3, 5] as const,
-    /** Retain modern mainline 2–5 strike odds; not a Sky balance port. */
+    /**
+     * The odds of a [2, 5] multi-hit's strike count: modern mainline's. Every
+     * Explorers of Sky row for such a move (Fury Attack, Bullet Seed, Rock
+     * Blast …) says only "2 to 5 times" (Bulbapedia, read 2026-12-05), so
+     * there is no Sky split to port and this stays.
+     */
     multihitDistribution: [
         { hits: 2, cumulativeChance: 0.35 },
         { hits: 3, cumulativeChance: 0.7 },
         { hits: 4, cumulativeChance: 0.85 },
         { hits: 5, cumulativeChance: 1 },
     ],
+    /**
+     * Doc 83 §4's balance rules for moves Explorers of Sky never had. Only a
+     * move with no `PMD_MOVE_DATA` row reaches them (doc 83 §2).
+     */
+    moveRules: {
+        /**
+         * The most strikes a non-EoS multi-hit makes (doc 83 §4.4, §6(f)'s
+         * default): Population Bomb's 10 becomes 5, power unchanged.
+         */
+        hitCap: 5,
+    },
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */
@@ -2977,6 +2993,25 @@ export const BALANCE = {
      * moves' own chances are `EOS_CRINGE_PERCENT` (`move-rules/flinch.ts`).
      */
     nonEosCringeChanceCap: 0.3,
+    /**
+     * The most a drain move Explorers of Sky never had (Draining Kiss,
+     * Oblivion Wing, Horn Leech …) may heal, as a share of the damage it
+     * dealt: half, which is what every EoS drain heals (`DoMoveDamageDrain`,
+     * `DoMoveAbsorb` and `DoMoveDreamEater` all halve the damage, at least
+     * 1). A smaller dex share stands. Doc 83 §4.8; the EoS moves' own shares
+     * are `EOS_DRAIN_SHARE` (`move-rules/recoil-drain.ts`).
+     */
+    nonEosDrainShareCap: [1, 2],
+    /**
+     * Recoil for a move Explorers of Sky never had (Wave Crash, Wild Charge,
+     * Head Charge …), as a share of the user's MAX HP, the way EoS's own
+     * recoil is paid (doc 83 §4.8): `heavy` for a move whose dex share of the
+     * damage is `heavyFromDexShare` or more (Head Smash's quarter, Light of
+     * Ruin), `normal` for the rest (every other EoS recoil move's eighth).
+     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`. Combat does
+     * not read this yet; it still charges the dex's share of the damage.
+     */
+    nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**
      * One-hit KOs (Fissure, Guillotine, Sheer Cold, Horn Drill; doc 83
      * §4.5, `move-rules/ohko.ts`): the accuracy points added for each level
@@ -4107,6 +4142,13 @@ export const BALANCE = {
      * swinging down to this share, and only then heals or steps back.
      */
     allyLowHpFightFraction: 0.15,
+    /**
+     * A partner spends no turn on a status or setup move against a foe
+     * under this share of its max HP (enemy-ai `pickBestMove`, #5608): a
+     * foe that low is a hit or two from gone, and a Thunder Wave on it is a
+     * turn the foe gets to swing back. Enemies do not read it.
+     */
+    allyStatusMinTargetHp: 0.25,
     /**
      * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
      * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a

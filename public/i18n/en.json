@@ -8479,7 +8479,7 @@
             },
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
-                "xray-active": "X-Ray Specs: items and foes shown"
+                "xray-active": "X-Ray Specs: items, foes and buried items shown"
             },
             "monsterHouse": {
                 "banner": "It's a monster house!"
@@ -9322,7 +9322,8 @@
             },
             "reveal": {
                 "items": "items",
-                "foes": "foes"
+                "foes": "foes",
+                "buried": "buried items"
             },
             "weather": {
                 "sunny": "Fire moves hit harder; Water moves hit softer.",
@@ -9699,7 +9700,7 @@
                     "chance": "{{percent}}% chance",
                     "never": "Never",
                     "none": "None",
-                    "buried": "{{range}}, out of reach for now",
+                    "buried": "{{range}}, inside the walls",
                     "riversNone": "None on {{percent}}% of floors",
                     "riversSome": "{{count}} on {{percent}}% of floors",
                     "monsterHouseSkipped": "None yet (set to {{percent}}%)"
@@ -17412,7 +17413,9 @@
                 "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
                 "stairs-found": "You found stairs! Moving to the next floor...",
                 "poke-picked-up": "Picked up {{amount}} Poké!",
-                "item-picked-up": "You picked up {{item}}!"
+                "item-picked-up": "You picked up {{item}}!",
+                "ally-picked-up": "{{name}} pulled {{item}} out of the wall!",
+                "ally-poke-picked-up": "{{name}} pulled {{amount}} Poké out of the wall!"
             },
             "trap": {
                 "floated-over": "{{name}} floated over {{trap}}!",
@@ -18348,6 +18351,7 @@
                     "stairs": "the stairs",
                     "hiddenStairs": "the hidden stairs",
                     "item": "an item",
+                    "buried": "an item buried in the wall",
                     "trap": "a trap",
                     "wall": "a wall",
                     "floor": "open ground",

@@ -291,6 +291,7 @@ function speedRow(stats: StatusSubjectStats): ActionSpeedRow | null {
 const REVEAL_KEY: Record<MinimapReveal, string> = {
     items: 'story.status.reveal.items',
     foes: 'story.status.reveal.foes',
+    buried: 'story.status.reveal.buried',
 };
 
 function heldItemRows(subject: StatusSubject): StatusModifierRow[] {

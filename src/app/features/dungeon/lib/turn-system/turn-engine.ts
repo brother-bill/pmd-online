@@ -2194,6 +2194,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.shopkeeperSwapped = true;
             } else {
                 this.swappedAllies.add(occupant.id);
+                // A phasing leader in a wall trading places with a phasing
+                // ally pushes it into the rock, and it takes what is buried
+                // there (EoS). Only that case is queued: a swapped ally
+                // springs no trap the leader just stood on, as before.
+                if (this.tileHandler.allyPicksUpAt(occupant, oldPos)) {
+                    this.queueTrapStep(occupant, oldPos);
+                }
             }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
@@ -2453,6 +2460,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.bellyDrainThousandths -= points * 1000;
                 this.store.depleteBelly(points);
             }
+            // A turn spent standing inside a wall (a Ghost phasing through)
+            // costs `BALANCE.inWallBellyPerTurn` on top, Explorers of Sky's
+            // in-wall drain. The leader's tile only: the team shares one
+            // Belly, so an ally in the rock costs nothing.
+            if (this.standsInWall(this.playerAdapter)) {
+                this.store.depleteBelly(BALANCE.inWallBellyPerTurn);
+            }
         }
 
         const belly = this.store.belly();
@@ -2510,6 +2524,12 @@ export class TurnEngine implements TurnEngineContext {
         if (!(await this.applyPartyWeatherChip())) return false;
         this.applyNaturalRegen();
         return true;
+    }
+
+    /** Whether `entity` is standing on a wall tile (DmaType 0). */
+    private standsInWall(entity: DungeonEntity): boolean {
+        if (entity.stats.hp <= 0) return false;
+        return this.dataManager.getTileAt(entity.position.x, entity.position.y)?.type === 0;
     }
 
     /**
@@ -4313,6 +4333,8 @@ export class TurnEngine implements TurnEngineContext {
             tile.type,
             seen ? { ...traversal, walls: false } : traversal,
             this.secondaryTerrain,
+            false,
+            tile.impassable,
         );
     }
 
@@ -4752,8 +4774,10 @@ export class TurnEngine implements TurnEngineContext {
         pos: GridPosition,
         opts?: { trapType: string },
     ): void {
-        // Cheap gate: the overwhelming majority of steps are onto bare floor
-        if (!opts && !this.hasTrapAt(pos)) return;
+        // Cheap gate: the overwhelming majority of steps are onto bare floor.
+        // The tile check also runs for a phasing ally stepping into a wall
+        // with an item buried in it, which it takes (`allyPicksUpAt`).
+        if (!opts && !this.hasTrapAt(pos) && !this.tileHandler.allyPicksUpAt(entity, pos)) return;
         this.pendingTrapSteps.push({ entity, pos: { ...pos }, trapType: opts?.trapType });
     }
 
@@ -7217,7 +7241,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Stairs + live floor items + seen traps for the minimap (cheap; runs
+     * Stairs + live floor items + seen traps + buried items for the minimap (cheap; runs
      * per step). A hidden staircase joins the map the moment it has been
      * SEEN and stays there — the PMD promise that the minimap never forgets.
      *
@@ -7243,6 +7267,10 @@ export class TurnEngine implements TurnEngineContext {
                 .getTrapLocations()
                 .filter(t => t.revealed && trapDef(t.trapType)?.kind !== 'tile')
                 .map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
+            // Every buried item, unfiltered: whether the map may SHOW one is
+            // the minimap's `shows('buried', …)`, which only X-Ray Specs
+            // open. One dug out or taken leaves this list on the next sync.
+            this.dungeonState.getBuriedItemLocations().map(b => ({ x: b.x, y: b.y })),
         );
     }
 
@@ -7589,7 +7617,11 @@ export class TurnEngine implements TurnEngineContext {
             this.syncMinimapPois();
         }
         if (iqAcuteSniffer(leader)) {
-            const count = this.dungeonState.getItemLocations().length;
+            // A nose smells through walls: buried items count too (decided
+            // with the X-Ray Specs' buried marker), under the same lines.
+            const count =
+                this.dungeonState.getItemLocations().length +
+                this.dungeonState.getBuriedItemLocations().length;
             this.addMessage(
                 count === 0
                     ? logLine('dungeon.log.iq.acute-sniffer-none')

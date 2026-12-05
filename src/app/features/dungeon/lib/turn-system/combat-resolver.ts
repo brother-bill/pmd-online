@@ -14,6 +14,7 @@ import {
     rollPresent,
     rollHitCount,
     rollPsywave,
+    strikeDamageFactor,
     stageToMultiplier,
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
@@ -405,7 +406,8 @@ export class CombatResolver {
      * requesting the next. Never pre-roll hits after a KO.
      *
      * Sky rechecks accuracy and crits per hit and continues after misses.
-     * Keep our existing dex hit counts/odds and damage balance (doc 16).
+     * The count and any rising damage are the move's `hits` (doc 83 §3.1:
+     * Sky's counts, the [2, 5] odds of doc 16, the hit cap of §4.4).
      */
     static *strikes(
         attacker: DungeonEntity,
@@ -431,8 +433,13 @@ export class CombatResolver {
         for (let strike = 0; strike < count; strike++) {
             const living = targets.filter(target => target.stats.hp > 0);
             if (attacker.stats.hp <= 0 || living.length === 0) break;
+            // A rising move's nth strike deals n times its damage (Triple
+            // Kick in EoS, Triple Axel by doc 83 §4.4), on the same factor
+            // Me First's boost rides: no draw, so the stream keeps its shape.
+            const factor = strikeDamageFactor(hits, strike);
+            const strikeAction = factor === 1 ? action : { ...action, damageScale: (action.damageScale ?? 1) * factor };
             yield () => {
-                const results = this.resolveStrike(attacker, action, context, living);
+                const results = this.resolveStrike(attacker, strikeAction, context, living);
                 landed += results.filter(result => result.hit && result.damage > 0).length;
                 return results;
             };

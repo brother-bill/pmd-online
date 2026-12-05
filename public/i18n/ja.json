@@ -6750,7 +6750,7 @@
             },
             "specs": {
                 "zoom-locked": "そんなに　とおくまでは　みえない！　とおめメガネが　あれば　ズームできる。",
-                "xray-active": "レントゲンメガネ：アイテムと　てきが　みえる"
+                "xray-active": "レントゲンメガネ：アイテムと　てきと　うまった　アイテムが　みえる"
             },
             "monsterHouse": {
                 "banner": "モンスターハウスだ！"
@@ -7582,7 +7582,8 @@
             },
             "reveal": {
                 "items": "どうぐ",
-                "foes": "てき"
+                "foes": "てき",
+                "buried": "うまった どうぐ"
             },
             "weather": {
                 "sunny": "ほのおタイプの わざが つよくなり、みずタイプの わざが よわくなる。",
@@ -7960,7 +7961,7 @@
                     "chance": "{{percent}}% の かくりつ",
                     "never": "なし",
                     "none": "なし",
-                    "buried": "{{range}}、いまは とれません",
+                    "buried": "{{range}}、かべの なかに うまっている",
                     "riversNone": "{{percent}}% の フロアで なし",
                     "riversSome": "{{percent}}% の フロアで {{count}}ほん",
                     "monsterHouseSkipped": "いまは なし（せっていは {{percent}}%）"
@@ -17054,7 +17055,9 @@
                 "stairs-sealed": "かいだんは かたく ふうじられている。 カギが あれば あけられそうだ。",
                 "stairs-found": "かいだんを みつけた！ つぎの フロアへ すすむ…",
                 "poke-picked-up": "{{amount}}ポケ ひろった！",
-                "item-picked-up": "{{item}}を ひろった！"
+                "item-picked-up": "{{item}}を ひろった！",
+                "ally-picked-up": "{{name}}は かべの なかから {{item}}を とりだした！",
+                "ally-poke-picked-up": "{{name}}は かべの なかから {{amount}}ポケ とりだした！"
             },
             "trap": {
                 "floated-over": "{{name}}は {{trap}}の うえを うかんで とおりすぎた！",
@@ -17990,6 +17993,7 @@
                     "stairs": "階段",
                     "hiddenStairs": "隠し階段",
                     "item": "道具",
+                    "buried": "壁に埋まった道具",
                     "trap": "ワナ",
                     "wall": "壁",
                     "floor": "通れる床",

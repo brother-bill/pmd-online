@@ -7,8 +7,10 @@
  *   nothing to swim in, nothing to be immune to, and a Ghost is no lighter
  *   than anyone else — only something that flies crosses it. (Falling in is
  *   deliberately out of scope; a chasm is simply impassable to the rest.)
- * - Walls: Ghost types phase through. An Absolute Mover (`breaksWalls`)
- *   breaks a BREAKABLE wall instead (`canBreakWall`, `lib/wall-break`): the
+ * - Walls: Ghost types phase through, except a protected wall
+ *   (`isImpassableWall`, `lib/wall-break`: `f_impassable_wall` or the map
+ *   border), the same rock an Absolute Mover cannot break. An Absolute Mover
+ *   (`breaksWalls`) breaks a BREAKABLE wall instead (`canBreakWall`): the
  *   leader's step onto one turns it into ground before the move resolves.
  *
  * Tile types here are DmaType (dungeon-data-manager): 0 wall,
@@ -94,15 +96,20 @@ export function traversalOf(stats?: {
  * DmaType. `breakable` is the tile's own flag (`DungeonTileData.breakable`):
  * a wall breaker may enter a wall only when it is true. A caller that leaves
  * it out (the engine's planning, the AI, attack reach) treats every wall as
- * solid for a breaker, which is what makes it follow on foot.
+ * solid for a breaker, which is what makes it follow on foot. `impassable`
+ * is the tile's `DungeonTileData.impassable`: a protected wall a phaser
+ * does not enter either (a boss arena's ring, a secret room's shell).
  */
 export function canEnterTile(
     tileType: number,
     traversal: TerrainTraversal,
     secondary: SecondaryTerrainKind,
     breakable = false,
+    impassable = false,
 ): boolean {
-    if (tileType === 0) return traversal.walls || (breakable && traversal.breaksWalls === true);
+    if (tileType === 0) {
+        return (traversal.walls && !impassable) || (breakable && traversal.breaksWalls === true);
+    }
     if (tileType === 1) return traversal[secondary];
     return true;
 }

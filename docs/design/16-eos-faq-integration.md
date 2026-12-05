@@ -185,6 +185,11 @@ require a host-authoritative-vs-puppet determinism test.
 > governed by [doc 83](83-move-balance.md). Its §3.1 is the multi-hit
 > path, §4.4 the hit cap for moves EoS never had, and §6(a) and §6(f) the
 > owner's questions on power scale and long hit counts.
+>
+> **2026-12-05 (MR-1):** every EoS multi-hit move's count is now a
+> committed EoS fact (Bulbapedia's Explorers rows; each matches the dex),
+> Triple Kick's second and third kicks deal 2× and 3× as in Sky, and a
+> non-EoS move is capped at 5 strikes (Population Bomb). See doc 83 §3.1.
 
 Reference checked before implementation:
 
