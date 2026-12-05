@@ -2937,7 +2937,7 @@
                 "register": "Registro"
             },
             "hint": {
-                "team": "El líder y hasta 2 miembros entran juntos en las mazmorras.",
+                "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
                 "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
@@ -2961,7 +2961,7 @@
                 "lead_hint": "Guía al equipo por las mazmorras",
                 "lead_refused": "Ya lidera el equipo",
                 "join": "Unir al equipo",
-                "join_hint": "Líder + hasta 2 miembros",
+                "join_hint": "Líder + hasta {{count}} Pokémon más",
                 "rest": "Enviar a descansar",
                 "rest_hint": "Fuera del equipo, de vuelta al almacén",
                 "party_refused": "El líder siempre está en el equipo",
