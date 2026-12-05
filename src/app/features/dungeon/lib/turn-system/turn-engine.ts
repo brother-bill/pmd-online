@@ -7166,7 +7166,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Stairs + live floor items + seen traps for the minimap (cheap; runs
+     * Stairs + live floor items + seen traps + buried items for the minimap (cheap; runs
      * per step). A hidden staircase joins the map the moment it has been
      * SEEN and stays there — the PMD promise that the minimap never forgets.
      *
@@ -7192,6 +7192,10 @@ export class TurnEngine implements TurnEngineContext {
                 .getTrapLocations()
                 .filter(t => t.revealed && trapDef(t.trapType)?.kind !== 'tile')
                 .map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
+            // Every buried item, unfiltered: whether the map may SHOW one is
+            // the minimap's `shows('buried', …)`, which only X-Ray Specs
+            // open. One dug out or taken leaves this list on the next sync.
+            this.dungeonState.getBuriedItemLocations().map(b => ({ x: b.x, y: b.y })),
         );
     }
 
@@ -7488,7 +7492,11 @@ export class TurnEngine implements TurnEngineContext {
             this.syncMinimapPois();
         }
         if (iqAcuteSniffer(leader)) {
-            const count = this.dungeonState.getItemLocations().length;
+            // A nose smells through walls: buried items count too (decided
+            // with the X-Ray Specs' buried marker), under the same lines.
+            const count =
+                this.dungeonState.getItemLocations().length +
+                this.dungeonState.getBuriedItemLocations().length;
             this.addMessage(
                 count === 0
                     ? logLine('dungeon.log.iq.acute-sniffer-none')

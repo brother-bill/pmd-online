@@ -8479,7 +8479,7 @@
             },
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
-                "xray-active": "X-Ray Specs: items and foes shown"
+                "xray-active": "X-Ray Specs: items, foes and buried items shown"
             },
             "monsterHouse": {
                 "banner": "It's a monster house!"
@@ -9322,7 +9322,8 @@
             },
             "reveal": {
                 "items": "items",
-                "foes": "foes"
+                "foes": "foes",
+                "buried": "buried items"
             },
             "weather": {
                 "sunny": "Fire moves hit harder; Water moves hit softer.",
@@ -18345,6 +18346,7 @@
                     "stairs": "the stairs",
                     "hiddenStairs": "the hidden stairs",
                     "item": "an item",
+                    "buried": "an item buried in the wall",
                     "trap": "a trap",
                     "wall": "a wall",
                     "floor": "open ground",

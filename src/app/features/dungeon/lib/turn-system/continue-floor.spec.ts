@@ -105,6 +105,7 @@ describe('the floor-entry block on an engine (re)build', () => {
             getStairLocations: () => [],
             getItemLocations: () => [{ x: 4, y: 3, itemKey: 'oran_berry', count: 1 }],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
             getTileStateAt: () => undefined,
             isShopTileAt: (x: number, y: number) => opts.onCarpet && x === 2 && y === 3,
             pickUpItem,
