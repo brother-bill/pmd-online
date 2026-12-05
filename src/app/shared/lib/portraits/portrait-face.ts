@@ -4,8 +4,9 @@ import type { SpriteVariant } from '../sprites/sprite-variant';
 
 /**
  * Which coat a speaker's FACE wears: the same shiny / fixed-variant answer
- * their sprite was drawn with (`SpriteVariant`). Mega is a battle state and
- * never speaks (`MegaRule`), so it has no say over a portrait.
+ * their sprite was drawn with (`SpriteVariant`). Mega has no say over a
+ * portrait: a face is the base forme's, as cutscenes and menus draw it
+ * (`MegaRule` `'never'`).
  *
  * Owner report 2026-10-23: the blue (shiny) Psyduck in the square talked
  * with the yellow Psyduck's face. Every portrait lookup asked for the

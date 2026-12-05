@@ -2507,6 +2507,16 @@ export class TeamManagementDialogComponent {
         await this.refresh();
     }
 
+    /**
+     * A stone given to or taken from the leader changes the forme teammates
+     * see it in town (`PeerPresence.tm`, owner 2026-12-04), so presence is
+     * re-derived from the save like a leader change. Nobody else's held item
+     * is on presence.
+     */
+    private async reannounceIfLeader(member: PmdRosterEntry): Promise<void> {
+        if (member.partySlot === 0) await this.session.reannounceIdentity();
+    }
+
     protected async toParty(member: PmdRosterEntry): Promise<void> {
         const homeless = this.homeNeeded(member);
         if (homeless) {
@@ -2586,6 +2596,7 @@ export class TeamManagementDialogComponent {
             }
         }
         await this.save.updateRosterEntry(member.id, { heldItem: itemId });
+        await this.reannounceIfLeader(member);
         this.notice.set(
             this.t('story.register.notice.holding', { name: member.species, item: this.itemName(itemId) }),
         );
@@ -2642,6 +2653,7 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.updateRosterEntry(member.id, { heldItem: null });
+        await this.reannounceIfLeader(member);
         this.notice.set(this.t('story.register.notice.took', { item: this.itemName(member.heldItem) }));
         await this.refresh();
     }

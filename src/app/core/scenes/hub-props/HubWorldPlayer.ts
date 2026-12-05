@@ -88,8 +88,9 @@ export class HubWorldPlayer {
     private animations?: readonly string[];
 
     /**
-     * The leader's coat — `spriteVariantFor(leader)`, so shiny only: mega is
-     * a battle state and town never shows it (`MegaRule`). The walker builds
+     * The leader's coat — `spriteVariantFor(leader, 'held-stone')`: its shiny,
+     * and the mega forme its own held stone shows in town (`MegaRule`,
+     * visual only). The walker builds
      * its own manager rather than borrowing the loader's cached one (it
      * destroys what it holds on a swap), so it hands the coat to
      * `initialize` itself.
