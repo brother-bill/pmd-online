@@ -9,6 +9,7 @@ import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 import { SPRITE_PLACEHOLDER_TEXTURE } from '../../../shared/lib/pokemon-sprite/sprite-fallback';
 import type { EntityAction } from '../lib/turn-system/entity-types';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { megaFormeByName } from '../../../shared/lib/pokemon-data';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import type { FakePhaserScene, FakeSprite } from '../../../../testing/phaser-scene.fake';
 
@@ -160,7 +161,7 @@ function harness(manifest: PokemonManifest, state: Record<string, unknown> = {})
         input: { keyboard },
         pokemonLoader: { loadPokemon, getLoadedPokemon: () => undefined },
         pokemonManagers: new Map(),
-        leaderMegaActive: false,
+        leaderMega: undefined,
         currentPokemonId: GROUDON,
         leaderEntry: entry({ shiny: true }),
         dungeonRenderer: { getDataManager: () => ({ getTileAt: () => ({ type: 2 }) }) },
@@ -271,7 +272,7 @@ describe('a shiny leader on floor 2 (owner report 2026-09-30)', () => {
         manifest.variants['0001/0001'].metadata.name = 'Mega_X_Shiny';
         const h = harness(manifest, {
             currentPokemonId: '0006',
-            leaderMegaActive: true,
+            leaderMega: megaFormeByName('Charizard', 'Mega-X'),
             leaderEntry: entry({
                 species: 'Charizard',
                 dexNo: 6,
