@@ -315,12 +315,41 @@ names.
 - **Members:** dex `recoil` (Take Down, Double-Edge, Brave Bird, Wood
   Hammer, Head Smash), `drain` (Absorb, Giga Drain, Drain Punch, Horn Leech),
   and `mindBlownRecoil` / `struggleRecoil`.
-- **Amount:** the dex fraction of damage dealt, at least 1 (as now).
+- **Amount:** a share of the damage dealt, at least 1. Drain is EoS's
+  share (`EOS_DRAIN_SHARE`), then §4.8's cap, then the dex. Recoil is still
+  the dex's share of the damage (see "EoS facts" below).
 - **Order:** both apply even on a KO. Recoil can faint the user, and the
   dead-sweep handles the body. Liquid Ooze reverses drain.
 - **Replaces:** the drain/recoil block that reads `dexMove.drain` /
   `dexMove.recoil` (`combat-resolver.ts` ~2545 to ~2610).
 - **File:** `move-rules/recoil-drain.ts`.
+- **EoS facts (2026-12-05).** Read from the ROM's move handlers in the
+  pret/pmd-sky decompilation (`asm/overlay_29_*.s`, under the names
+  pmdsky-debug gives them). Bulbapedia's pages were not reachable from the
+  job.
+  - Every EoS drain heals **half** the damage dealt, at least 1:
+    `DoMoveDamageDrain` (Mega Drain, Giga Drain, Leech Life, Drain Punch),
+    `DoMoveAbsorb` and `DoMoveDreamEater`. That is the dex's share for all
+    six, so no EoS drain changed. Liquid Ooze (ability 0x3a) turns the share
+    into damage to the user, as combat already does.
+  - EoS recoil is **not a share of the damage**. Each handler reads the
+    user's own max HP (capped at 999) and charges an **eighth** of it, at
+    least 1, through `CalcRecoilDamageFixed`: `DoMoveDamageWithRecoil`
+    (Take Down, Submission, Volt Tackle, Wood Hammer, Brave Bird),
+    `DoMoveDoubleEdge` and `DoMoveFlareBlitz`. `DoMoveHeadSmash` charges a
+    **quarter**. Rock Head (ability 7) skips it, and nothing is charged
+    when no damage was dealt. `EOS_RECOIL_MAX_HP_SHARE` and
+    `resolveRecoilMaxHp` record this. Combat does not read them yet,
+    because the recoil block needs a max-HP basis, and that block is in
+    `combat-resolver.ts`, which the MR-3 recoil/drain ticket left alone.
+    Until a follow-up switches the block (and the ally scorer's recoil
+    estimate in `ally-move-scoring.ts`, which reads the dex directly),
+    recoil stays the dex's share of the damage.
+  - Crash damage on a miss (Jump Kick, High Jump Kick) exists in EoS:
+    `DoMoveJumpKick` and `DoMoveHiJumpKick` compute the damage the strike
+    would have dealt and hurt the user by **half** of it, at least 1. This
+    game has no crash damage at all yet, so a miss costs nothing. Adding it
+    is resolver work, left to a follow-up ticket.
 
 ### 3.8 Charge, two-turn and recharge (path, with recharge as a rider)
 
@@ -580,6 +609,24 @@ EoS row too, so it is also how this game deliberately differs from EoS. A
 spec (`move-rules/overrides.spec.ts`) fails if an override sets a field to
 the value it already resolves to without it, so the table only holds real
 deviations.
+
+### 4.8 Recoil and drain
+
+These are EoS's own shapes, applied to the moves it never had.
+
+- **Drain:** a non-EoS drain heals at most
+  `BALANCE.nonEosDrainShareCap`, **half** the damage dealt, which is what
+  every EoS drain heals. Draining Kiss and Oblivion Wing (three quarters in
+  the dex) heal half. Parabolic Charge, Horn Leech, Bitter Blade and Matcha
+  Gotcha already heal half and keep it. Combat applies this now.
+- **Recoil:** a non-EoS recoil is charged the way EoS charges recoil, as a
+  share of the user's max HP (`BALANCE.nonEosRecoilMaxHpShare`). It is a
+  **quarter** when the dex share of the damage is half or more (Head
+  Smash's tier: Light of Ruin), and an **eighth** otherwise (Wave Crash,
+  Head Charge, Wild Charge). `resolveRecoilMaxHp` resolves it. Combat does
+  not read it yet (§3.7); until it does, these moves keep the dex's share
+  of the damage, the same as the EoS recoil moves.
+- Rock Head and Liquid Ooze apply as they do to EoS moves.
 
 ## 5. Two cross-cutting rules
 

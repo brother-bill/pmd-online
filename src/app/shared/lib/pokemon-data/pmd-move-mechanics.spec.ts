@@ -2,6 +2,7 @@ import type { Move } from '@pkmn/data';
 import { BALANCE } from '../../config/balance.config';
 import { getPMDMove } from './pmd-move-adapter';
 import { getMoveMechanics, MOVE_CATEGORY_RULES, type MoveMechanics } from './pmd-move-mechanics';
+import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { moveDamageRule } from './pmd-move-power';
 import { pmdGenerations } from './pmd-generations';
@@ -16,6 +17,14 @@ import { MOVE_MECHANIC_CATEGORIES, type MoveMechanicCategory } from './move-rule
  * dex and the adapter, and holds the profile to them: for a sample from
  * every category, and then for every move in the dex.
  */
+
+/** The dex drain share, held to `BALANCE.nonEosDrainShareCap` for a move EoS never had. */
+function cappedDrain(dex: Move | undefined): readonly number[] | null {
+    const drain = dex?.drain;
+    if (!drain || !dex) return null;
+    const cap = BALANCE.nonEosDrainShareCap;
+    return !(dex.id in PMD_MOVE_DATA) && drain[0] / drain[1] > cap[0] / cap[1] ? [...cap] : drain;
+}
 
 /** What combat read for a move before the profile, field by field. */
 function todaysValues(name: string) {
@@ -35,7 +44,9 @@ function todaysValues(name: string) {
         status: dex?.status ?? null,
         volatileStatus: dex?.volatileStatus ? String(dex.volatileStatus) : null,
         recoil: dex?.recoil ?? null,
-        drain: dex?.drain ?? null,
+        // The drain ticket's rule (doc 83 §4.8): a drain EoS never had (no
+        // EoS PP row) heals at most the cap's share; EoS's own are its half.
+        drain: cappedDrain(dex),
         priority: dex?.priority ?? 0,
         damageRule: dex ? (moveDamageRule(dex.id) ?? null) : null,
         // Combat fired a self-KO only on `'always'`; the ally AI refused any truthy one.
