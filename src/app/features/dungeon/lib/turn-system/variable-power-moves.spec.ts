@@ -10,7 +10,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { calculatePMDDamage, PMD_VARIABLE_DAMAGE } from '../../../../shared/lib/pokemon-data';
 import type { CombatSheet, FloorEvent, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { parseFloorEvent } from '../../../multiplayer/lib/parse';
-import { gameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
+import { gameplayRng, seedGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { CombatResolver } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
@@ -285,5 +285,222 @@ describe('the other rules read the real body', () => {
         }
         expect(gifts.heal).toBeGreaterThan(0);
         expect(gifts.hit).toBeGreaterThan(0);
+    });
+});
+
+/**
+ * The fixed, one-hit KO and HP-based rules held to Explorers of Sky, and the
+ * moves EoS never had on doc 83's rule (each move's Bulbapedia "Mystery
+ * Dungeon series" section), through the real resolver. Every draw is pinned,
+ * so two moves of the same power, type and category from the same user on
+ * the same target land the same roll and the same damage.
+ */
+describe('fixed, one-hit KO and HP-based damage against EoS (doc 83)', () => {
+    const PIN = 0.5;
+    beforeEach(() => setGameplayRng(() => PIN));
+
+    /** The user at (2, 2) facing right at `foeSpecies` on (3, 2). */
+    function duel(userSpecies: string, foeSpecies: string, userLevel = 30, foeLevel = userLevel) {
+        const user: DungeonEntity = makeEnemy('user', userSpecies, { x: 2, y: 2 }, userLevel);
+        user.isAlly = true;
+        user.direction = 'right';
+        const foe = makeEnemy('foe', foeSpecies, { x: 3, y: 2 }, foeLevel);
+        const world = partyStrikeWorld();
+        const log: LogLine[] = [];
+        const ctx = {
+            ...world.ctx,
+            getEntityAt: (pos: { x: number; y: number }) => (pos.x === 3 && pos.y === 2 ? foe : undefined),
+            getEntitiesById: (id: string) => (id === 'foe' ? foe : id === 'user' ? user : undefined),
+            movePpFraction: () => 1,
+            addMessage: (key: string | LogLine, params?: LogLine['params']) => {
+                log.push(typeof key === 'string' ? { key, params } : key);
+            },
+        };
+        const use = (moveName: string) => {
+            foe.stats.hp = Math.max(foe.stats.hp, 1);
+            const results = CombatResolver.resolve(user, { type: 'attack', moveName, direction: 'right' }, ctx);
+            return results.find(r => r.targetId === 'foe')!;
+        };
+        /** `moveName`'s damage on a fresh full-HP foe. */
+        const damageOf = (moveName: string) => {
+            foe.stats.hp = foe.stats.maxHp;
+            const hit = use(moveName);
+            foe.stats.hp = foe.stats.maxHp;
+            return hit.damage;
+        };
+        return { user, foe, log, use, damageOf };
+    }
+
+    const keys = (log: LogLine[]) => log.map(line => line.key);
+
+    describe('Psywave: EoS share of the level, with type matchup and STAB', () => {
+        it.each([
+            [0, 128],
+            [0.5, 256],
+            [0.999, 383],
+        ])('a draw of %s is %s/256 of the level, then Psychic STAB', (draw, ratio) => {
+            setGameplayRng(() => draw);
+            const { use } = duel('Drowzee', 'Rattata', 30);
+            expect(use('Psywave').damage).toBe(Math.floor(Math.floor((30 * ratio) / 256) * 1.5));
+        });
+
+        it('a Dark target resists it rather than shrugging it off, and it is never 0', () => {
+            const { use } = duel('Drowzee', 'Umbreon', 30);
+            const hit = use('Psywave');
+            expect(hit.damage).toBeGreaterThan(0);
+            expect(hit.damage).toBeLessThan(45);
+        });
+    });
+
+    describe("Super Fang's rule: half the HP, and a target on 1 HP is not knocked out", () => {
+        it.each(['Super Fang', "Nature's Madness", 'Ruination', 'Guardian of Alola'])('%s fails on 1 HP', move => {
+            const { foe, log, use } = duel('Rattata', 'Bulbasaur');
+            foe.stats.hp = 1;
+            const hit = use(move);
+            expect(hit.damage).toBe(0);
+            expect(hit.targetDefeated).toBe(false);
+            expect(foe.stats.hp).toBe(1);
+            expect(keys(log)).toContain('dungeon.log.combat.failed');
+        });
+
+        it.each([
+            ["Nature's Madness", 40, 20],
+            ['Ruination', 41, 20],
+            ['Guardian of Alola', 40, 30],
+            ['Guardian of Alola', 2, 1],
+        ])('%s on %s HP deals %s', (move, hp, damage) => {
+            const { foe, use } = duel('Rattata', 'Snorlax');
+            foe.stats.hp = hp;
+            expect(use(move).damage).toBe(damage);
+        });
+    });
+
+    describe('one-hit KOs: EoS 20%, no effect on a boss or a higher level (§4.5)', () => {
+        const OHKO = [
+            ['Fissure', 'Diglett'],
+            ['Guillotine', 'Krabby'],
+            ['Sheer Cold', 'Lapras'],
+            ['Horn Drill', 'Nidoking'],
+        ] as const;
+
+        it.each(OHKO)('%s has no effect on a higher-level target, and draws nothing', (move, user) => {
+            const { foe, log, use } = duel(user, 'Bulbasaur', 30, 31);
+            const rng = vi.fn(() => 0);
+            setGameplayRng(rng);
+            const hit = use(move);
+            expect(rng).not.toHaveBeenCalled();
+            expect(hit.hit).toBe(false);
+            expect(foe.stats.hp).toBe(foe.stats.maxHp);
+            expect(keys(log)).toContain('dungeon.log.combat.no-effect');
+            expect(keys(log)).not.toContain('dungeon.log.combat.missed');
+        });
+
+        it.each(OHKO)('%s has no effect on a boss of any level', (move, user) => {
+            const { foe, log, use } = duel(user, 'Bulbasaur', 60, 20);
+            foe.isBoss = true;
+            setGameplayRng(() => 0);
+            expect(use(move).hit).toBe(false);
+            expect(foe.stats.hp).toBe(foe.stats.maxHp);
+            expect(keys(log)).toContain('dungeon.log.combat.no-effect');
+        });
+
+        it.each(OHKO)('%s rolls twenty in a hundred at an equal level, one more a level above, fifty at most', (move, user) => {
+            // [user level, target level, the chance]: a draw just under it lands, just over misses.
+            for (const [userLevel, foeLevel, percent] of [[20, 20, 20], [30, 20, 30], [80, 20, 50]] as const) {
+                for (const [draw, lands] of [[percent / 100 - 0.005, true], [percent / 100 + 0.005, false]] as const) {
+                    const { foe, use } = duel(user, 'Bulbasaur', userLevel, foeLevel);
+                    setGameplayRng(() => draw);
+                    use(move);
+                    expect(foe.stats.hp === 0, `${move} ${userLevel}→${foeLevel} at ${draw}`).toBe(lands);
+                }
+            }
+        });
+    });
+
+    describe('Flail, Reversal, Crush Grip, Wring Out and the rest: EoS tiers on the calc power scale', () => {
+        // At the EoS ×1 point each lands exactly what a same-type, same-power move does.
+        it.each([
+            ['Flail', 'Tackle', 'Magikarp', 'Bulbasaur'],
+            ['Reversal', 'Rock Smash', 'Machop', 'Snorlax'],
+            ['Crush Grip', 'Double-Edge', 'Snorlax', 'Bulbasaur'],
+            ['Hard Press', 'Iron Tail', 'Steelix', 'Bulbasaur'],
+            ['Low Kick', 'Submission', 'Machop', 'Golbat'], // 55 kg: EoS's ×1 class
+            ['Grass Knot', 'Grass Pledge', 'Bulbasaur', 'Golbat'],
+            ['Trump Card', 'Echoed Voice', 'Eevee', 'Bulbasaur'],
+            ['Punishment', 'Bite', 'Sneasel', 'Bulbasaur'],
+            ['Electro Ball', 'Shock Wave', 'Pikachu', 'Bulbasaur'], // equal travel speed
+            ['Heavy Slam', 'Bullet Punch', 'Bronzong', 'Steelix'], // a heavier target: ×1
+            ['Eruption', 'Blast Burn', 'Camerupt', 'Snorlax'],
+            ['Water Spout', 'Hydro Cannon', 'Wailord', 'Snorlax'],
+        ])('%s at its ×1 point equals %s', (move, reference, user, target) => {
+            const { damageOf } = duel(user, target);
+            // The move first: a reference with recoil or a recharge must not touch it.
+            const damage = damageOf(move);
+            const expected = damageOf(reference);
+            expect(expected).toBeGreaterThan(1);
+            expect(damage).toBe(expected);
+        });
+
+        it('Wring Out keeps its 120 at full HP, above a 90-power Hyper Voice', () => {
+            const { damageOf } = duel('Bellsprout', 'Snorlax');
+            expect(damageOf('Wring Out')).toBeGreaterThan(damageOf('Hyper Voice'));
+        });
+
+        it.each(['Flail', 'Reversal'])('%s: ×1.5 at half HP, ×2 at a quarter (EoS)', move => {
+            const { user, damageOf } = duel(move === 'Flail' ? 'Magikarp' : 'Machop', 'Snorlax');
+            const full = damageOf(move);
+            user.stats.hp = Math.floor(user.stats.maxHp / 2);
+            expect(Math.abs(damageOf(move) - full * 1.5)).toBeLessThanOrEqual(2);
+            user.stats.hp = Math.floor(user.stats.maxHp / 4);
+            expect(Math.abs(damageOf(move) - full * 2)).toBeLessThanOrEqual(2);
+        });
+
+        it.each(['Crush Grip', 'Wring Out', 'Hard Press'])('%s falls off with the target HP on EoS tiers', move => {
+            const { foe, use, damageOf } = duel(move === 'Hard Press' ? 'Steelix' : 'Snorlax', 'Snorlax', 30);
+            const full = damageOf(move);
+            for (const [share, scalar] of [[0.7, 0.5], [0.45, 51 / 256], [0.2, 25 / 256]] as const) {
+                foe.stats.hp = Math.floor(foe.stats.maxHp * share);
+                expect(Math.abs(use(move).damage - full * scalar), `${move} at ${share}`).toBeLessThanOrEqual(2);
+            }
+        });
+
+        it.each([
+            ['Eruption', 'Camerupt'],
+            ['Water Spout', 'Wailord'],
+        ])("%s falls off with the user's HP on EoS tiers", (move, species) => {
+            const { user, damageOf } = duel(species, 'Snorlax', 40);
+            const full = damageOf(move);
+            for (const [share, scalar] of [[0.7, 0.5], [0.45, 51 / 256], [0.2, 25 / 256]] as const) {
+                user.stats.hp = Math.floor(user.stats.maxHp * share);
+                expect(Math.abs(damageOf(move) - full * scalar), `${move} at ${share}`).toBeLessThanOrEqual(2);
+            }
+        });
+
+        it('Electro Ball: ×1.5 when the user is faster (Gates to Infinity, Super Mystery Dungeon)', () => {
+            const { user, damageOf } = duel('Pikachu', 'Snorlax');
+            const even = damageOf('Electro Ball');
+            user.stats.travelSpeed = 2;
+            expect(Math.abs(damageOf('Electro Ball') - even * 1.5)).toBeLessThanOrEqual(2);
+        });
+
+        it.each([
+            // [move, user, a same-type physical reference, its power]
+            ['Heavy Slam', 'Bronzong', 'Bullet Punch', 40],
+            ['Heat Crash', 'Camerupt', 'Flame Wheel', 60],
+        ] as const)("%s reads both weights: 120 power on a target under a fifth the user's weight", (move, user, reference, power) => {
+            const light = duel(user, 'Bulbasaur');
+            const damage = light.damageOf(move);
+            // The rule scales a 40-power hit by 3, so the formula's flat +2 is scaled too: a few percent over.
+            const expected = light.damageOf(reference) * (120 / power);
+            expect(Math.abs(damage - expected)).toBeLessThanOrEqual(Math.max(3, expected * 0.05));
+        });
+
+        it('Gyro Ball hits on the calc scale now, and still doubles at Half Speed', () => {
+            const { user, damageOf } = duel('Bronzong', 'Snorlax');
+            const normal = damageOf('Gyro Ball');
+            expect(normal).toBeGreaterThan(damageOf('Bullet Punch') / 2);
+            user.stats.travelSpeed = 0.5;
+            expect(Math.abs(damageOf('Gyro Ball') - normal * 2)).toBeLessThanOrEqual(2);
+        });
     });
 });

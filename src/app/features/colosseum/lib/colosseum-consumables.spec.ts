@@ -376,11 +376,12 @@ describe('determinism', () => {
         // at d2420d4e (dungeon moves 2/2), when the foe and floor status
         // moves joined the movesets, at 4c24a7e6 (2026-12-03), when damage began
         // reading stat stages off the EoS table (+10 is ×2.25, not ×4), and
-        // when the flinch moves took their EoS cringe chances (#5461), and
-        // when stat moves took EoS's stage counts (Swords Dance +2 steps,
-        // not +4; doc 83 §4.9), and when the binding moves took EoS's 10%
-        // constriction and a hold its one-turn grace (doc 83 §3.9): all
-        // combat changes, not token ones.
+        // when the flinch moves took their EoS cringe chances (#5461), when
+        // stat moves took EoS's stage counts (Swords Dance +2 steps, not +4;
+        // doc 83 §4.9), at 63262338 (2026-12-05), when the fixed, one-hit KO
+        // and HP-based damage rules were held to EoS (#5461) on top of them,
+        // and when the binding moves took EoS's 10% constriction and a hold
+        // its one-turn grace (doc 83 §3.9): all combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -389,7 +390,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('f9ab6c6d');
+        expect(h.toString(16).padStart(8, '0')).toBe('f574be95');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

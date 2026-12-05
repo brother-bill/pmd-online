@@ -13,6 +13,8 @@ import {
     getMoveMechanics,
     getPMDMove,
     moveDamageRule,
+    ohkoAccuracy,
+    ohkoRefusal,
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
@@ -48,10 +50,30 @@ export interface StrikeUse {
     stockpileCount?: number;
     /** Present's gift: a power, or 0 for the heal (`rollPresent`). */
     presentPower?: number;
-    /** Psywave's share of the user's level, in percent (`rollPsywave`). */
-    psywavePercent?: number;
+    /** Psywave's share of the user's level, in 256ths (`rollPsywave`). */
+    psywaveRatio?: number;
     /** Me First's factor on the called move's damage (`EntityAction.damageScale`). */
     damageScale?: number;
+}
+
+/**
+ * The move accuracy `attacker`'s `move` rolls against `target` with, before
+ * stages: the move's own for every move but a one-hit KO, which takes its
+ * level rule (`ohkoAccuracy`), and `null` when a one-hit KO has no effect on
+ * `target` at all (a boss, or a higher level: `ohkoRefusal`, doc 83 §4.5).
+ * No draw is made for a refused target.
+ */
+export function strikeMoveAccuracy(
+    move: Pick<PMDMove, 'id' | 'accuracy'> | null,
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+): number | null {
+    const accuracy = move?.accuracy ?? 100;
+    if (!move || moveDamageRule(move.id) !== 'ohko') return accuracy;
+    const user = { level: attacker.stats.level, boss: !!(attacker.isBoss || attacker.isRaidBoss) };
+    const foe = { level: target.stats.level, boss: !!(target.isBoss || target.isRaidBoss) };
+    if (ohkoRefusal(user, foe)) return null;
+    return ohkoAccuracy(accuracy, user.level, foe.level);
 }
 
 /**
@@ -258,7 +280,7 @@ export function strikeDamageContext(
         magnitudeLevel: use.magnitudeLevel,
         stockpileCount: use.stockpileCount,
         presentPower: use.presentPower,
-        psywavePercent: use.psywavePercent,
+        psywaveRatio: use.psywaveRatio,
         dungeonId,
         naturalGiftItem,
         // The real bodies' HP, for the fixed-damage family — the
@@ -268,6 +290,7 @@ export function strikeDamageContext(
         // Dig's charge turn is this engine's "underground".
         defenderDigging: target.stats.charging?.moveName === 'Dig',
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
+        attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,

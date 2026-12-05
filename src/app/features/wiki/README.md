@@ -34,8 +34,11 @@ or the services behind it.
 
 The `where-pokemon-live` section carries a topic with `finder:
 'spawn-finder'`: `spawn-finder/` searches a Pokémon by its English, Spanish
-or Japanese name and lists every dungeon it spawns in, or lists one
-dungeon's Pokémon, most common first, filtered by type and by recruitable.
+or Japanese name and lists every dungeon it spawns in, lists one
+dungeon's Pokémon, most common first, or browses the Pokédex a generation
+at a time (`DEX_GENERATIONS` in `lib/spawn-words.ts`, held to the dex's own
+generations), each row with every place that Pokémon lives. Each view
+filters by type and by recruitable.
 Its data is `lib/spawn-index.ts`, built from the live spawn tables through
 the Set Out gate's own tiering
 (`features/dungeon/lib/wildlife/wildlife-tiers.ts`), the recruit rules,
@@ -84,6 +87,13 @@ its own band.
 Most tables are built from the registries the game runs on: the type chart,
 statuses, traps, abilities, IQ skills, withheld moves, the item catalog,
 the rank ladder, the town places, crafting, furniture sets and trade rules.
+The abilities section has two tables: the abilities this game describes
+(`PMD_ABILITY_EFFECTS`), and every other ability a Pokémon or a Mega has as
+its first ability, the one the game reads (#5647). The second prints the
+main-series summary, which is what the game shows for those, and is built
+from the dex, so a new row in `PMD_ABILITY_EFFECTS` moves an ability from
+one table to the other.
+
 The few things a registry cannot say are named constants in
 `wiki.content.ts` (trap effects, adapted IQ skills, the Explorers of Sky item
 comparison and a few English names), and `wiki.content.spec.ts` holds each one

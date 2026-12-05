@@ -3059,6 +3059,16 @@ export const BALANCE = {
      */
     nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**
+     * One-hit KOs (Fissure, Guillotine, Sheer Cold, Horn Drill; doc 83
+     * §4.5, `move-rules/ohko.ts`): the accuracy points added for each level
+     * the user stands above its target, on top of EoS's own 20%, and the
+     * most the chance can reach. 50 is the top of the later Mystery Dungeon
+     * games' range for these moves (Gates to Infinity and Super Mystery
+     * Dungeon: 30% to 50%), so no level gap makes a knockout likely.
+     */
+    ohkoAccuracyPerLevel: 1,
+    ohkoAccuracyMax: 50,
+    /**
      * Run Away: a non-leader that falls under this share of its max HP is
      * Terrified. The leader is exempt (Run Away's line in
      * `pmd-ability-effects.ts` says so), which is the only thing that keeps
@@ -6414,23 +6424,49 @@ export const BALANCE = {
         pathLengthPx: 40,
         /** The patch is never narrower than one walker across it, world px. */
         minPathWidthPx: 16,
-        /** One chevron every this many px along the patch. */
-        chevronSpacingPx: 14,
+        /**
+         * One row of chevrons every this many px along the patch: three down
+         * a 40 px road, so the chase below has a way to run.
+         */
+        chevronSpacingPx: 13,
+        /**
+         * One column of chevrons every this many px ACROSS the road, so a
+         * wide road mouth is marked across its width rather than by one
+         * small column in its middle (Discord report 2026-12-05, the Guild
+         * Grounds' 96 px road south: "the exit arrow is hard to see"). A
+         * road narrower than two of these keeps the one column.
+         */
+        chevronLaneSpacingPx: 32,
         /**
          * A chevron's half width across the road, and its depth along it,
          * world px. Sized off the first live look (2026-11-13): at 5×4 the
-         * Guild Grounds' chevrons were a blip on its tree band.
+         * Guild Grounds' chevrons were a blip on its tree band, and at 7×6
+         * still hard to see on its pale road (2026-12-05).
          */
-        chevronHalfWidthPx: 7,
-        chevronDepthPx: 6,
+        chevronHalfWidthPx: 9,
+        chevronDepthPx: 8,
+        /**
+         * The dark halo round every chevron and the trigger's outline, world
+         * px wide: gold alone vanishes on the pale sand roads, and the halo
+         * is what separates it from them (and from a dark tree band).
+         */
+        haloWidthPx: 3,
+        haloAlpha: 0.85,
         /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
-        pathWashAlpha: 0.2,
-        triggerWashAlpha: 0.35,
-        /** One breath of the marker, ms; under reduced motion it holds at `restAlpha`. Never dimmer than `minAlpha`. */
-        pulseMs: 1400,
-        minAlpha: 0.7,
-        maxAlpha: 1,
-        restAlpha: 0.9,
+        pathWashAlpha: 0.22,
+        triggerWashAlpha: 0.4,
+        /**
+         * The chase: each row of chevrons brightens in turn, the one nearest
+         * the trigger last, and steps `chaseNudgePx` the way out as it does,
+         * so the marker POINTS by moving. One run down the road takes
+         * `chaseMs`; a row is never dimmer than `chaseMinAlpha` (at 0.45 a
+         * resting row went olive over the Guild Grounds' trees by day). Under
+         * Reduce Motion nothing moves and every chevron holds at `restAlpha`.
+         */
+        chaseMs: 1200,
+        chaseNudgePx: 3,
+        chaseMinAlpha: 0.7,
+        restAlpha: 1,
     },
     /**
      * The Stadium's controls card (`club-controls-card.ts`): how long it

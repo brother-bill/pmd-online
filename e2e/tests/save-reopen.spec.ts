@@ -130,9 +130,14 @@ test.describe('the save the browser closed under the tab', () => {
         expect(await storedProfile(page)).toMatchObject({ money: kept });
         await expect(closedPrompt(page)).toHaveCount(0);
 
-        // Back in view: the save reopens and the held write lands.
+        // Back in view: the save reopens and the held write lands. Waited
+        // for as the reopen ENDING, then asserted open: a reopen that gave
+        // up ('closed') never turns 'open', and waiting for that ran out the
+        // test's 90s, whose teardown then reported the wait as "Target page,
+        // context or browser has been closed" (nightly 47478114769).
         await setHidden(page, false);
-        await page.waitForFunction(() => (window as any).__pmdTestApi.saveConnectionState() === 'open');
+        await page.waitForFunction(() => (window as any).__pmdTestApi.saveConnectionState() !== 'reopening');
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.saveConnectionState())).toBe('open');
         await page.waitForFunction(() => (window as any).__pendingWrite?.settled !== null);
         expect(await pendingWrite(page)).toBe('written');
         await expect.poll(() => storedProfile(page)).toMatchObject({ money: kept + 5 });

@@ -62,3 +62,44 @@ export function searchSpecies(index: SpawnIndex, query: string): SpeciesSpawns[]
     }
     return scored.sort((a, b) => a.score - b.score || a.species.dexNo - b.species.dexNo).map(s => s.species);
 }
+
+/** One generation of the National Dex: the finder's Pokédex shows one at a time. */
+export interface DexGeneration {
+    readonly gen: number;
+    /** The region it was introduced in, in English. */
+    readonly region: string;
+    readonly from: number;
+    readonly to: number;
+}
+
+/**
+ * The National Dex by generation. `spawn-index.spec.ts` holds every range to
+ * the dex's own `gen` of each species, and the last `to` to the dex's last
+ * number, so a new generation in @pkmn fails it until it gets a row.
+ */
+export const DEX_GENERATIONS: readonly DexGeneration[] = [
+    { gen: 1, region: 'Kanto', from: 1, to: 151 },
+    { gen: 2, region: 'Johto', from: 152, to: 251 },
+    { gen: 3, region: 'Hoenn', from: 252, to: 386 },
+    { gen: 4, region: 'Sinnoh', from: 387, to: 493 },
+    { gen: 5, region: 'Unova', from: 494, to: 649 },
+    { gen: 6, region: 'Kalos', from: 650, to: 721 },
+    { gen: 7, region: 'Alola', from: 722, to: 809 },
+    { gen: 8, region: 'Galar', from: 810, to: 905 },
+    { gen: 9, region: 'Paldea', from: 906, to: 1025 },
+];
+
+/** `Generation 1 (Kanto), No. 1–151`. */
+export function generationLabel(generation: DexGeneration): string {
+    return `Generation ${generation.gen} (${generation.region}), No. ${generation.from}–${generation.to}`;
+}
+
+/** The species of one generation, in dex order. */
+export function speciesOfGeneration(index: SpawnIndex, generation: DexGeneration): SpeciesSpawns[] {
+    return index.species.filter(species => species.dexNo >= generation.from && species.dexNo <= generation.to);
+}
+
+/** `Tiny Woods (common, 7.7%, every floor)`: one place a species lives, in a line. */
+export function placeText(dungeonName: string, row: DungeonSpawnRow): string {
+    return `${dungeonName} (${TIER_WORDS[row.tier].toLowerCase()}, ${percentText(row.share)}, ${floorsText(row, true)})`;
+}

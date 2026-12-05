@@ -189,7 +189,7 @@ function computePMDDamage(
     }
 
     const adapted = getPMDMove(moveName, genNum);
-    const resolved = resolveMovePower(adapted, context, defender.species.weightkg);
+    const resolved = resolveMovePower(adapted, context, defender.species.weightkg, attacker.species.weightkg);
     const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
@@ -266,7 +266,8 @@ function computePMDDamage(
     });
 
     // Fixed damage bypasses the power formula, variance, crit and stat/ability
-    // multipliers. Magnitude alone applies its documented type/STAB modifiers.
+    // multipliers. Magnitude and Psywave alone apply their documented
+    // type/STAB modifiers (EoS).
     // The fixed and one-hit-KO families apply NO multiplier, but a mainline
     // 0x match-up stops them outright — reported as a 0 effectiveness, which
     // is the resolver's "It doesn't affect…" line.

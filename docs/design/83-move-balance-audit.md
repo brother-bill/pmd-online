@@ -16,8 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **222** carry a risk flag: 79 can chain-disable, 121 can one-shot, 40 reach past walls.
-- **628** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **58** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **221** carry a risk flag: 79 can chain-disable, 120 can one-shot, 40 reach past walls.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **54** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -78,15 +78,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 |---|---|---|---|
 | Doom Desire | lands at once; §3.17 delays it | `src/app/shared/lib/pokemon-data/move-rules/deferred.ts` | doc 83 §3.17 |
 | Future Sight | lands at once; §3.17 delays it | `src/app/shared/lib/pokemon-data/move-rules/deferred.ts` | doc 83 §3.17 |
-
-### fixed, OHKO and HP-based
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Fissure | no level or boss rule; §4.5 fails it on a higher level and on bosses | `src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts` | doc 83 §4.5 |
-| Guillotine | no level or boss rule; §4.5 fails it on a higher level and on bosses | `src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts` | doc 83 §4.5 |
-| Horn Drill | no level or boss rule; §4.5 fails it on a higher level and on bosses | `src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts` | doc 83 §4.5 |
-| Sheer Cold | no level or boss rule; §4.5 fails it on a higher level and on bosses | `src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts` | doc 83 §4.5 |
 
 ### range and field
 
@@ -282,7 +273,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Cross Poison | ✓ | status-chance |   | L6 E10 | Drapion, Skorupi; boss: Fezandipiti |   |   | differs (no category ticket) |
 | Crunch | ✓ | stat-stages | stages chance eos, side stages eos | L154 E30 | Aerodactyl, Araquanid, Arctibax +77; boss: Heatran, Okidogi +6 |   |   | same |
 | Crush Claw | ✓ | stat-stages | stages chance eos, side stages eos | L14 E31 | Anorith, Armaldo, Braviary +1 |   |   | same |
-| Crush Grip | ✓ | fixed-damage | damage rule override | L1 |   |   |   |   |
+| Crush Grip | ✓ | fixed-damage | damage rule override | L1 |   |   | KO 53% HP | same |
 | Curse | ✓ | status-chance, self-ko | range eos | L62 E174 | Bergmite, Bibarel, Bidoof +21; boss: Shuppet | Turtwig |   | same |
 | Dark Pulse | ✓ | flinch | range eos, cringe chance eos | L30 E11 TM | Cofagrigus, Darkrai, Gastly +13; boss: Chi-Yu, Chien-Pao +6 |   | chain cringe | same |
 | Dark Void | ✓ | status-chance, range | range eos | L1 | Darkrai |   | chain sleep, wall room | same |
@@ -339,7 +330,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Eerie Spell |  |   |   | L1 |   |   |   |   |
 | Egg Bomb | ✓ |   | range eos | L4 | Blissey, Chansey, Exeggutor |   |   | same |
 | Electric Terrain |  | range | range eos | L23 E9 | Bellibolt, Boltund, Klinklang +2 |   |   | same |
-| Electro Ball |  |   | range eos, damage rule override | L17 E2 | Emolga |   |   | same |
+| Electro Ball |  | fixed-damage | range eos, damage rule override | L17 E2 | Emolga |   |   | same |
 | Electro Drift |  |   |   | L1 |   |   |   |   |
 | Electro Shot |  | deferred |   | L1 |   |   | KO 84% HP | same |
 | Electroweb |  | stat-stages | range eos, side stages rule | L3 E11 | Joltik |   |   | same |
@@ -349,7 +340,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Endeavor | ✓ | fixed-damage | damage rule override | L51 E67 | Archen, Archeops, Beedrill +27 |   | KO fixed | same |
 | Endure | ✓ | status-chance | range eos | L47 E147 | Bastiodon, Buneary, Hariyama +14 | Riolu, Tepig |   | same |
 | Energy Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L32 E2 TM | Appletun, Deerling, Dhelmise +13; boss: Calyrex, Zarude |   |   | same |
-| Eruption | ✓ |   | range eos | L7 E1 | Camerupt, Cyndaquil, Groudon +2; boss: Entei |   | KO 67% HP | same |
+| Eruption | ✓ | fixed-damage | range eos, damage rule override | L7 E1 | Camerupt, Cyndaquil, Groudon +2; boss: Entei |   | KO 67% HP | same |
 | Esper Wing |  | stat-stages | side stages rule | L1 |   |   |   |   |
 | Eternabeam |  | deferred |   | L1 | boss: Eternatus |   | KO 69% HP | same |
 | Expanding Force |  |   |   | L1 | Armarouge; boss: Azelf, Mesprit |   |   | unchecked |
@@ -379,7 +370,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Fire Spin | ✓ | trapping | trap eos | L36 E9 | Braixen, Centiskorch, Charcadet +16; boss: Entei | Fennekin | chain immobilized | same |
 | First Impression |  | range |   | L6 E10 | Lokix, Nymble |   |   | same |
 | Fishious Rend |  |   |   | L2 | Arctovish, Dracovish |   |   | unchecked |
-| Fissure | ✓ | fixed-damage | damage rule override | L18 E26 | Barboach, Camerupt, Diglett +10 |   | KO one-hit | differs (fixed, OHKO and HP-based) |
+| Fissure | ✓ | fixed-damage | accuracy override, damage rule override | L18 E26 | Barboach, Camerupt, Diglett +10 |   | KO one-hit | same |
 | Flail | ✓ | fixed-damage | damage rule override | L79 E111 | Bonsly, Bounsweet, Clauncher +29 | Phanpy |   | same |
 | Flame Burst |  |   | range eos | L11 E12 | Lampent, Litwick, Pansear; boss: Victini |   |   | same |
 | Flame Charge |  | stat-stages | side stages rule | L28 E7 | Braixen, Charcadet, Fennekin +4 | Fennekin, Tepig |   | same |
@@ -436,7 +427,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Growth | ✓ | stat-stages | accuracy eos, stages eos, range eos | L66 E17 | Bellsprout, Budew, Capsakid +11 | Snivy |   | same |
 | Grudge | ✓ |   | accuracy eos, range eos | L11 E20 | Banette, Cursola, Misdreavus +3 |   |   | same |
 | Guard Swap | ✓ |   | accuracy eos, range eos | L12 E20 | Natu, Umbreon, Wooloo +1 |   |   | same |
-| Guillotine | ✓ | fixed-damage | damage rule override | L18 | Axew, Bisharp, Corphish +11 |   | KO one-hit | differs (fixed, OHKO and HP-based) |
+| Guillotine | ✓ | fixed-damage | accuracy override, damage rule override | L18 | Axew, Bisharp, Corphish +11 |   | KO one-hit | same |
 | Gunk Shot | ✓ | status-chance | range eos | L15 E7 | Arbok, Ekans, Garbodor +8 |   | KO 53% HP | same |
 | Gust | ✓ |   |   | L41 E14 | Combee, Drifloon, Finneon +5; boss: Articuno, Ho-Oh +2 |   |   | same |
 | Gyro Ball | ✓ | fixed-damage | damage rule override | L32 | Bronzong, Electrode, Ferroseed +14 |   |   | same |
@@ -455,9 +446,9 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Healing Wish | ✓ | range, self-ko | accuracy eos, range eos | L22 E14 | Blissey, Buneary, Celebi +10; boss: Arceus |   | KO self | same |
 | Heart Stamp |  | flinch |   | L2 E1 | Woobat |   | chain cringe | same |
 | Heart Swap | ✓ |   | accuracy eos, range eos | L2 |   |   |   |   |
-| Heat Crash |  |   | damage rule override | L6 | Emboar, Pignite |   |   | same |
+| Heat Crash |  | fixed-damage | damage rule override | L6 | Emboar, Pignite |   |   | same |
 | Heat Wave | ✓ | status-chance, range | range eos | L7 E23 | Charizard, Growlithe, Torkoal +1; boss: Heatran |   | wall room | same |
-| Heavy Slam |  |   | damage rule override | L19 E18 | Dondozo, Garganacl, Golurk +5 |   |   | same |
+| Heavy Slam |  | fixed-damage | damage rule override | L19 E18 | Dondozo, Garganacl, Golurk +5 |   |   | same |
 | Helping Hand | ✓ | range | accuracy eos, range eos | L74 E42 | Cherubi, Cottonee, Gallade +13; boss: Jirachi | Eevee |   | same |
 | Hex |  |   |   | L29 E10 | Drakloak, Lampent, Sinistcha +2 |   |   | differs (no category ticket) |
 | Hidden Power | ✓ | fixed-damage | range eos, damage rule override | L9 | Burmy, Elgyem, Solosis +2 |   |   | same |
@@ -465,7 +456,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | High Jump Kick | ✓ |   |   | L10 E9 | Hawlucha, Mienfoo, Mienshao +3; boss: Pheromosa |   | KO 56% HP | same |
 | Hone Claws |  | stat-stages | stages rule, range eos | L46 E8 | Binacle, Clawitzer, Drilbur +9 |   |   | same |
 | Horn Attack | ✓ |   |   | L15 E2 | Goldeen, Nidoran-M, Nidorino +2 |   |   | same |
-| Horn Drill | ✓ | fixed-damage | damage rule override | L10 E10 | Goldeen, Nidoran-M, Nidorino +6 |   | KO one-hit | differs (fixed, OHKO and HP-based) |
+| Horn Drill | ✓ | fixed-damage | accuracy override, damage rule override | L10 E10 | Goldeen, Nidoran-M, Nidorino +6 |   | KO one-hit | same |
 | Horn Leech |  | recoil-drain |   | L8 | Gogoat, Skiddo; boss: Xerneas |   |   | same |
 | Howl | ✓ | stat-stages | accuracy eos, stages eos, range eos | L24 E28 | Braixen, Electrike, Exploud +5 | Fennekin |   | same |
 | Hurricane |  | status-chance |   | L18 E5 | Ducklett, Dudunsparce, Kilowattrel +6; boss: Articuno, Moltres +2 |   |   | same |
@@ -588,7 +579,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Mystical Power |  | stat-stages | side stages rule |   | boss: Azelf |   |   | same |
 | Nasty Plot | ✓ | stat-stages | accuracy eos, stages eos, range eos | L81 E41 | Aipom, Ambipom, Chimchar +36; boss: Munkidori |   |   | same |
 | Natural Gift | ✓ | fixed-damage | damage rule override | L33 E58 | Altaria, Azelf, Celebi +15 | Phanpy |   | same |
-| Nature's Madness |  | fixed-damage | damage rule override | L4 |   |   | KO fixed | same |
+| Nature's Madness |  | fixed-damage | damage rule override | L4 |   |   |   |   |
 | Needle Arm | ✓ | flinch | cringe chance eos | L5 | Cacnea, Cacturne |   | chain cringe | same |
 | Night Daze |  | stat-stages | range eos, side stages rule | L3 | Zoroark |   |   | same |
 | Night Shade | ✓ | fixed-damage | range eos, damage rule override | L37 E6 | Charcadet, Cursola, Deoxys-Attack +10; boss: Deoxys-Attack, Deoxys-Defense +2 |   | KO fixed | same |
@@ -696,7 +687,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Roost | ✓ |   | accuracy eos, range eos | L38 E44 | Chatot, Dudunsparce, Dunsparce +17 |   |   | same |
 | Rototiller |  | range | range eos | L7 E13 | Mudbray |   |   | same |
 | Round |  |   |   | L15 | Amaura, Froakie, Frogadier +3; boss: Mesprit, Uxie |   |   | same |
-| Ruination |  | fixed-damage | damage rule override | L4 |   |   | KO fixed | same |
+| Ruination |  | fixed-damage | damage rule override | L4 |   |   |   |   |
 | Sacred Fire | ✓ | status-chance, range | range eos | L1 | boss: Entei |   | wall room | same |
 | Sacred Sword |  |   |   | L13 E4 | Doublade, Honedge; boss: Chien-Pao, Cobalion +3 |   |   | same |
 | Safeguard | ✓ | range, protection | accuracy eos, range eos | L60 E22 | Alomomola, Bayleef, Bronzong +31 |   |   | same |
@@ -725,7 +716,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Shadow Sneak | ✓ | range | range eos | L31 E20 | Aegislash, Dusknoir, Duskull +6; boss: Shuppet |   |   | same |
 | Sharpen | ✓ | stat-stages | accuracy eos, stages eos, range eos | L6 |   |   |   |   |
 | Shed Tail |  | protection, self-ko |   | L2 | Orthworm |   |   | same |
-| Sheer Cold | ✓ | fixed-damage | damage rule override | L22 | Abomasnow, Beartic, Cryogonal +10 |   | KO one-hit | differs (fixed, OHKO and HP-based) |
+| Sheer Cold | ✓ | fixed-damage | accuracy override, damage rule override | L22 | Abomasnow, Beartic, Cryogonal +10 |   | KO one-hit | same |
 | Shell Side Arm |  | status-chance |   | L1 |   |   |   |   |
 | Shell Smash |  | stat-stages | stages rule, range eos | L12 E5 | Barbaracle, Binacle, Dwebble +4 |   |   | same |
 | Shell Trap |  |   |   | L1 | Turtonator |   | KO 67% HP | unchecked |
@@ -800,7 +791,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Sucker Punch | ✓ | range | range eos | L82 E60 | Absol, Banette, Bellibolt +33; boss: Darkrai |   |   | same |
 | Sunny Day | ✓ | range | accuracy eos, range eos | L40 | Braixen, Castform, Cherubi +16 |   |   | same |
 | Sunsteel Strike |  |   |   | L1 | boss: Solgaleo |   |   | unchecked |
-| Super Fang | ✓ | fixed-damage | damage rule override | L24 E10 | Bibarel, Bidoof, Bunnelby +7 |   | KO fixed | same |
+| Super Fang | ✓ | fixed-damage | damage rule override | L24 E10 | Bibarel, Bidoof, Bunnelby +7 |   |   | same |
 | Superpower | ✓ | stat-stages | self stages eos | L40 E20 | Beartic, Bewear, Bibarel +21; boss: Buzzwole, Deoxys +6 |   | KO 53% HP | same |
 | Supersonic | ✓ | status-chance | range eos | L52 E38 | Exploud, Flygon, Goldeen +12; dojo: Magnemite |   |   | same |
 | Surf | ✓ | range | range eos | L5 TM | Eiscue; boss: Tapu Fini |   | wall room | same |
@@ -874,7 +865,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Water Pulse | ✓ | status-chance | range eos | L72 E50 | Clawitzer, Dewott, Drizzile +23; boss: Kyogre, Manaphy +2 | Froakie |   | same |
 | Water Shuriken |  | multi-hit, range | range eos | L3 |   |   |   |   |
 | Water Sport | ✓ | range | accuracy eos, range eos | L35 E27 | Barboach, Budew, Clauncher +7 | Oshawott, Piplup, Psyduck |   | same |
-| Water Spout | ✓ |   | range eos | L5 E5 | Jellicent, Wailmer, Wailord; boss: Kyogre |   | KO 67% HP | same |
+| Water Spout | ✓ | fixed-damage | range eos, damage rule override | L5 E5 | Jellicent, Wailmer, Wailord; boss: Kyogre |   | KO 67% HP | same |
 | Waterfall | ✓ | flinch | cringe chance eos | L3 | Goldeen, Seaking |   | chain cringe | same |
 | Wave Crash |  | recoil-drain |   | L9 | Basculegion, Basculin, Bruxish +3 |   | KO 53% HP | same |
 | Weather Ball | ✓ |   | range eos | L7 E21 | Bellibolt, Castform, Roserade +1; boss: Ho-Oh, Lugia |   |   | same |
@@ -892,7 +883,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Work Up |  | stat-stages | stages rule, range eos | L39 E1 | Darumaka, Fidough, Hakamo-o +6 |   |   | same |
 | Worry Seed | ✓ |   | range eos | L27 E47 | Budew, Bulbasaur, Cherrim +10 |   |   | same |
 | Wrap | ✓ | trapping | trap eos | L38 E1 | Bellsprout, Chingling, Deoxys-Attack +11; boss: Deoxys-Attack, Deoxys-Defense +1 | Snivy | chain immobilized | same |
-| Wring Out | ✓ | fixed-damage | damage rule override | L25 E8 | Bellsprout, Carnivine, Cradily +18 |   |   | same |
+| Wring Out | ✓ | fixed-damage | damage rule override | L25 E8 | Bellsprout, Carnivine, Cradily +18 |   | KO 53% HP | same |
 | X-Scissor | ✓ |   |   | L31 TM | Anorith, Armaldo, Charjabug +12; boss: Genesect, Kartana |   |   | same |
 | Yawn | ✓ | status-chance | accuracy eos | L45 E65 | Chimecho, Crocalor, Dunsparce +12 |   | chain yawn | same |
 | Zap Cannon | ✓ | status-chance | range eos | L29 E3 | Bellibolt, Deoxys-Attack, Eelektrik +16; boss: Deoxys, Magearna +3 |   | chain paralysis, KO 53% HP | same |
