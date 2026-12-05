@@ -16,7 +16,7 @@ import { POKE_MONEY_ITEM_ID } from './item-registry';
  * them belongs in that table first; `buried-loot.config.spec.ts` holds the
  * line.
  *
- * Weights are relative (they sum to 202, so a weight of 2 is about 1%). A row's
+ * Weights are relative (they sum to 200, so a weight of 2 is 1%). A row's
  * place in the table matters to `pickBuriedLoot`, so a reorder changes what
  * a given roll digs up: append rows, or accept that buried items under old
  * seeds change.
@@ -65,13 +65,9 @@ export const BURIED_LOOT_TABLE: readonly BuriedLootRow[] = [
     { itemId: 'quick_seed', weight: 4 },
     // Sitrus: 12%.
     { itemId: 'sitrus_berry', weight: 24 },
-    // Rare: a TM (Dig, for the one who dug it up) and a valuable, about 1% each.
+    // Rare: a TM (Dig, for the one who dug it up) and a valuable, 1% each.
     { itemId: 'tm_dig', weight: 2 },
     { itemId: 'gold_nugget', weight: 2 },
-    // The Tunnel Wand, about 1%, and only here: it has no shop weight and
-    // no floor loot row, so a wall is the one place it comes from. Appended
-    // (GENERATOR_VERSION 12), which re-rolled buried items under old seeds.
-    { itemId: 'tunnel_wand', weight: 2 },
 ];
 
 /** The table's total weight. */

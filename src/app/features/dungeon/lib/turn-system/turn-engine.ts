@@ -1,4 +1,3 @@
-import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
     cafeMealXpMultiplier,
@@ -2230,37 +2229,12 @@ export class TurnEngine implements TurnEngineContext {
      * the dojo), and a buried item in the wall becomes a floor item there.
      */
     private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
+        if (!this.onWallBroken) return;
         const tile = this.dataManager.getTileAt(at.x, at.y);
         if (!tile || !breaksIntoTile(tile.type, traversalOf(breaker.stats), tile.breakable)) return;
-        this.breakWallAt(at, breaker, { bellyCost: BALANCE.wallBreakBellyCost });
-    }
-
-    /**
-     * The one way this engine breaks a wall: Absolute Mover's step
-     * (`breakWallUnder`), Rock Smash and the Tunnel Wand (`wall-dig.ts`,
-     * through `TurnEngineContext.breakWallAt`). `at` must be a BREAKABLE wall
-     * (`DungeonTileData.breakable`, `canBreakWall`); anything else (open
-     * ground, an unbreakable, impassable or border wall, a wall already
-     * broken) is refused and nothing is spent. So is every wall when no
-     * `onWallBroken` hook is wired.
-     *
-     * In order: the belly (`options.bellyCost`, none by default and none
-     * where the belly clock is off), the buried item (dug out onto the tile,
-     * or with `buried: 'destroy'` taken out of the game, `WallBreakOptions`),
-     * then the hook, which opens the wall in the tiles, the renderer, the data
-     * manager this engine reads walkability from, and the store, and in a
-     * party sends it to the host.
-     */
-    breakWallAt(at: GridPosition, breaker: DungeonEntity, options: WallBreakOptions = {}): boolean {
-        if (!this.onWallBroken) return false;
-        const tile = this.dataManager.getTileAt(at.x, at.y);
-        if (!tile || tile.type !== 0 || !tile.breakable) return false;
-        const bellyCost = options.bellyCost ?? 0;
-        if (bellyCost > 0 && !this.bellyDisabled) this.store.depleteBelly(bellyCost);
-        if (options.buried === 'destroy') this.dungeonState.takeBuriedItem(at.x, at.y);
-        else this.dungeonState.digOutBuriedItem(at.x, at.y);
+        if (!this.bellyDisabled) this.store.depleteBelly(BALANCE.wallBreakBellyCost);
+        this.dungeonState.digOutBuriedItem(at.x, at.y);
         this.onWallBroken({ x: at.x, y: at.y }, breaker);
-        return true;
     }
 
     /**

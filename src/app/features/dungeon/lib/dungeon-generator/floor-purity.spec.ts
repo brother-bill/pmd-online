@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 12;
+const PINNED_GENERATOR_VERSION = 11;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -82,13 +82,9 @@ const PINNED: Record<string, number> = {
     // moved, floor piles and buried ones alike; the tiles, item identities,
     // traps and both rng streams are identical. Surrounded Sea's B1F lays no
     // pile, buried or not, so its hash did not move.
-    // v12: the Tunnel Wand joined BURIED_LOOT_TABLE (weight 2, total 200 →
-    // 202), so buried rolls remapped. Only the `buried` field moved: one
-    // Gummi at Tiny Woods, a Sitrus Berry turned TM Dig and a Gummi at Sky
-    // Tower. Surrounded Sea's B1F buries nothing, so its hash did not move.
-    'tiny-woods@3#123456789': 2823092979,
+    'tiny-woods@3#123456789': 4249174093,
     'surrounded-sea@1#-42': 4143367762,
-    'sky-tower@5#1592594996': 4162393043,
+    'sky-tower@5#1592594996': 1500176726,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

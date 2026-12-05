@@ -358,7 +358,7 @@ a transaction, and the consumed box IS its record.
 
 | Category | Status | Evidence |
 |---|---|---|
-| Food, gummis (+IQ), berries, seeds, drinks, orbs (13, the Tunnel Wand among them), held items, TMs (38), throwables with arc | done, with behavior | `item-registry.ts`; `item-use-handler.ts` |
+| Food, gummis (+IQ), berries, seeds, drinks, orbs (12), held items, TMs (38), throwables with arc | done, with behavior | `item-registry.ts`; `item-use-handler.ts` |
 | Wands / Wonder Orbs family | missing — **parked** (owner decision, 2026-09-28) | no category. Still true after G4d added an *orb* (below): orbs have always existed (8 at launch), and this row is about the **wand** family, of which there is not one — `grep -i wand src/app/shared/config/item-registry.ts` returns nothing |
 | Blinker Seed, Eyedrop Seed, Invisify Orb | done (**#241**, G4d, 2026-09-21) | The producers G4d's statuses needed (§1.1). All three carry `floorLoot: true`, which grew `FLOOR_LOOT_POOL` and therefore remapped every seeded loot draw — **that is why `GENERATOR_VERSION` is now 4** (`generator-version.ts`; `floor-purity.spec.ts` pins it, and `fingerprintDigest` confirmed only item names moved: tiles, stairs, spawn tiles, traps and the rng stream were untouched) |
 | Boxes, keys | done | G9, 2026-09-21: two new item categories (`key`, `box`) — §1.3.3 and §1.3.4. Doc 06 §2's deferral is spent |
