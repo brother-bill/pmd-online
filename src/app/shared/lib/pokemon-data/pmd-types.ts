@@ -118,6 +118,11 @@ export interface PMDDamageContext {
     attackerHalfSpeed?: boolean;
     /** The user's travel speed is above the target's (Electro Ball's rule). */
     attackerFaster?: boolean;
+    /**
+     * The user holds an item (Acrobatics' rule doubles only without one).
+     * Unset, it is read off `attackerItem`: no item named is an empty hand.
+     */
+    attackerHoldsItem?: boolean;
     attackerIq?: number;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;

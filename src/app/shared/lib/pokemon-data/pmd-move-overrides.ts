@@ -99,6 +99,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // power at the sibling's ×1 point, and the later Mystery Dungeon games'
     // reading where they have the move (Bulbapedia).
     electroball: { pmdPower: 60, damageRule: 'faster-user' }, // Gyro Ball turned round: ×1.5 when faster (GtI, SMD); 60 at equal Speed
+    // Ruled here, not by @smogon/calc's own Acrobatics case: the rule renames
+    // the move for the calc, so no dungeon item name reaches its item checks.
+    acrobatics: { damageRule: 'empty-hand' }, // ×2 only when the user holds no item (SMD); the dex's 55 with one
     heavyslam: { pmdPower: 40, damageRule: 'weight-ratio' }, // Low Kick's weight classes over both weights (GtI, SMD)
     heatcrash: { pmdPower: 40, damageRule: 'weight-ratio' }, // as Heavy Slam
     hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
@@ -676,6 +679,12 @@ export const PMD_VARIABLE_DAMAGE = {
      * travel speed (Bulbapedia). Gyro Ball's Half Speed rule, turned round.
      */
     fasterUserScalar: 1.5,
+    /**
+     * Acrobatics, which EoS never had: Super Mystery Dungeon doubles its
+     * damage when the user holds no item, and only then (Bulbapedia; Gates
+     * to Infinity gave +50%). Read off the dungeon body's `heldItem`.
+     */
+    emptyHandScalar: 2,
     /**
      * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
      * games that have them read both weights (Bulbapedia: "the lighter the

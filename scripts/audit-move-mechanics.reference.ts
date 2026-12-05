@@ -38,7 +38,6 @@ export interface MdReference {
 
 const BP = 'https://bulbapedia.bulbagarden.net/wiki/';
 const RESOLVER = 'src/app/features/dungeon/lib/turn-system/combat-resolver.ts';
-const STRIKE_INPUTS = 'src/app/features/dungeon/lib/turn-system/strike-inputs.ts';
 const MOVE_SUPPORT = 'src/app/features/dungeon/lib/turn-system/move-support.ts';
 
 /**
@@ -50,10 +49,10 @@ const MOVE_SUPPORT = 'src/app/features/dungeon/lib/turn-system/move-support.ts';
 export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     acrobatics: {
         explorers: 'Super Mystery Dungeon: double damage when the user holds no item (Gates to Infinity: +50%).',
-        differs: true,
-        gap: 'always doubled: the held item never reaches the calc, so a holder hits as hard as an empty hand',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: STRIKE_INPUTS,
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Acrobatics_(move)`,
     },
     hex: {
