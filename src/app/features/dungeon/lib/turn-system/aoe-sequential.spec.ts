@@ -129,7 +129,7 @@ describe('area moves: the order targets are hit in', () => {
     it('the moves this spec leans on have the ranges it assumes', () => {
         expect(getPMDMove('Bulldoze').range).toBe('around-1');
         expect(getPMDMove('Brutal Swing').range).toBe('around-2');
-        expect(getPMDMove('Rock Slide').range).toBe('room');
+        expect(getPMDMove('Blizzard').range).toBe('room');
         expect(getPMDMove('Fusion Bolt').range).toBe('front-area');
         expect(getPMDMove('Magnitude').range).toBe('room');
     });
@@ -169,7 +169,7 @@ describe('area moves: the order targets are hit in', () => {
                 { x: ORIGIN.x + 2, y: ORIGIN.y + 2 },
                 { x: ORIGIN.x, y: ORIGIN.y - 3 },
             ];
-            expect(orderFor('Rock Slide', facing, tiles)).toEqual(ids(expectedOrder(ORIGIN, facing, tiles)));
+            expect(orderFor('Blizzard', facing, tiles)).toEqual(ids(expectedOrder(ORIGIN, facing, tiles)));
         });
 
         it(`front-area facing ${facing}: the front row first, centre then the clockwise flank`, () => {

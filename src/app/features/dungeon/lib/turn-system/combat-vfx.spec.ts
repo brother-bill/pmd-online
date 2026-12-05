@@ -241,11 +241,12 @@ describe('combat-vfx — the move VFX anchor', () => {
     }
 
     it('reads the anchor off the move data: area and sound status moves anchor on the user', () => {
-        for (const name of ['Growl', 'Leer', 'Tail Whip', 'Roar', 'Screech', 'Sweet Scent', 'Rain Dance']) {
+        for (const name of ['Growl', 'Spore', 'Sticky Web', 'Roar', 'Screech', 'Sweet Scent', 'Rain Dance']) {
             expect(getPMDMove(name).vfxAnchor, name).toBe('user');
         }
-        // Aimed status, self buffs, and every attack keep their own anchor
-        for (const name of ['Hypnosis', 'Swords Dance', 'Thunder Wave', 'Tackle', 'Ember', 'Fling']) {
+        // Aimed status, self buffs, and every attack keep their own anchor.
+        // Leer and Tail Whip are aimed: Explorers' range for both is the foe in front.
+        for (const name of ['Hypnosis', 'Leer', 'Tail Whip', 'Swords Dance', 'Thunder Wave', 'Tackle', 'Ember', 'Fling']) {
             expect(getPMDMove(name).vfxAnchor, name).toBeUndefined();
         }
     });

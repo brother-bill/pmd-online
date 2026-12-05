@@ -278,7 +278,11 @@ describe('partner move scoring in the partner fight sim', () => {
         'low-hp-finisher': { dealt: 2185, partnerTurns: 1344, rounds: 6.72, cleared: 181 },
         'corridor-crowd': { dealt: 0, partnerTurns: 2689, rounds: 13.445, cleared: 116 },
         'status-kit': { dealt: 2791, partnerTurns: 1422, rounds: 7.11, cleared: 176 },
-        'buff-kit': { dealt: 5245, partnerTurns: 1295, rounds: 6.475, cleared: 195 },
+        // Cleared re-measured 2026-12-05 (195 → 194): its Machop and
+        // Spearow carry Leer, which the range rules ticket put on Explorers'
+        // front tile instead of the whole room, and that moves the seeded
+        // stream by one run.
+        'buff-kit': { dealt: 5245, partnerTurns: 1295, rounds: 6.475, cleared: 194 },
         'low-hp-heal': { dealt: 4560, partnerTurns: 1376, rounds: 6.95, cleared: 113 },
     };
     const fights = PARTNER_SCENARIOS.filter(s => s.policy === 'fight');

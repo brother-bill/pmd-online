@@ -238,3 +238,98 @@ describe('wall-embedded targets (Ghost phasing)', () => {
         ]);
     });
 });
+
+/**
+ * The rows the range rules ticket changed (doc 83 §4.2, §4.3 and the EoS
+ * check of every range deviation), each resolved on a board: what the move
+ * reaches now, what it no longer reaches, and that nothing it reaches is
+ * through a wall or inside one.
+ */
+describe('changed range rows, on the board', () => {
+    it('Rock Slide hits the foe in front, not every foe in the room (Explorers: Front, no corners)', () => {
+        const user = makeEntity('user', 5, 5, 'player');
+        const front = makeEntity('front', 6, 5, 'enemy');
+        const elsewhere = makeEntity('elsewhere', 5, 8, 'enemy');
+        const context = makeContext([user, front, elsewhere], { roomIndex: () => 1 });
+        expect(RangeResolver.findTargetsInRange(user, 'Rock Slide', context).map(t => t.id)).toEqual(['front']);
+        // No corner cutting: a diagonal past a wall corner is out.
+        user.direction = 'down-right';
+        const diagonal = makeEntity('diagonal', 6, 6, 'enemy');
+        const cornered = makeContext([user, diagonal], { walls: [{ x: 6, y: 5 }] });
+        expect(RangeResolver.findTargetsInRange(user, 'Rock Slide', cornered)).toEqual([]);
+    });
+
+    it.each(['Thunder Wave', 'Toxic', 'Confuse Ray', 'Will-O-Wisp'])(
+        '%s reaches the foe in front and no longer one three tiles down the line',
+        name => {
+            const user = makeEntity('user', 1, 1, 'player');
+            const far = makeEntity('far', 4, 1, 'enemy');
+            expect(RangeResolver.findTargetsInRange(user, name, makeContext([user, far]))).toEqual([]);
+            const near = makeEntity('near', 2, 1, 'enemy');
+            expect(
+                RangeResolver.findTargetsInRange(user, name, makeContext([user, near])).map(t => t.id),
+            ).toEqual(['near']);
+        },
+    );
+
+    it.each(['Leer', 'Tail Whip', 'Poison Gas', 'Cotton Spore', 'Captivate'])(
+        '%s is aimed at the foe in front, not the room',
+        name => {
+            const user = makeEntity('user', 5, 5, 'player');
+            const front = makeEntity('front', 6, 5, 'enemy');
+            const beside = makeEntity('beside', 5, 6, 'enemy');
+            const context = makeContext([user, front, beside], { roomIndex: () => 1 });
+            expect(RangeResolver.findTargetsInRange(user, name, context).map(t => t.id)).toEqual(['front']);
+        },
+    );
+
+    it('Thunderclap dashes two tiles (§4.2) and stops at a wall, as a ten-tile line no longer does', () => {
+        const user = makeEntity('user', 1, 1, 'player');
+        const two = makeEntity('two', 3, 1, 'enemy');
+        expect(RangeResolver.findTargetsInRange(user, 'Thunderclap', makeContext([user, two])).map(t => t.id)).toEqual([
+            'two',
+        ]);
+        const three = makeEntity('three', 4, 1, 'enemy');
+        expect(RangeResolver.findTargetsInRange(user, 'Thunderclap', makeContext([user, three]))).toEqual([]);
+        const walled = makeContext([user, two], { walls: [{ x: 2, y: 1 }] });
+        expect(RangeResolver.findTargetsInRange(user, 'Thunderclap', walled)).toEqual([]);
+    });
+
+    it('a dash leaves out a ghost inside a wall unless the user could stand there', () => {
+        const user = makeEntity('user', 1, 1, 'player');
+        user.stats = { hp: 10, types: ['Electric'] } as DungeonEntity['stats'];
+        const ghost = makeEntity('ghost', 2, 1, 'enemy');
+        ghost.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        const context = makeContext([user, ghost], { walls: [{ x: 2, y: 1 }], traversal: true });
+        expect(RangeResolver.findTargetsInRange(user, 'Thunderclap', context)).toEqual([]);
+        user.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        expect(RangeResolver.findTargetsInRange(user, 'Thunderclap', context).map(t => t.id)).toEqual(['ghost']);
+    });
+
+    it('Teatime reaches everyone in the room (§4.3), never the floor, and not a body inside a wall', () => {
+        const user = makeEntity('user', 5, 5, 'player');
+        const ally = makeEntity('ally', 6, 5, 'ally');
+        const foe = makeEntity('foe', 5, 7, 'enemy');
+        const otherRoom = makeEntity('other-room', 20, 5, 'enemy');
+        const phased = makeEntity('phased', 5, 3, 'enemy');
+        const context = makeContext([user, ally, foe, otherRoom, phased], {
+            walls: [{ x: 5, y: 3 }],
+            roomIndex: pos => (pos.x < 15 ? 1 : 2),
+            combatants: true,
+        });
+        expect(RangeResolver.findTargetsInRange(user, 'Teatime', context).map(t => t.id)).toEqual(['ally', 'foe']);
+    });
+
+    it("Sticky Web's hazard and Aurora Veil's screen stay in the user's room", () => {
+        const user = makeEntity('user', 5, 5, 'player');
+        const ally = makeEntity('ally', 6, 5, 'ally');
+        const farAlly = makeEntity('far-ally', 20, 5, 'ally');
+        const foe = makeEntity('foe', 5, 7, 'enemy');
+        const context = makeContext([user, ally, farAlly, foe], {
+            roomIndex: pos => (pos.x < 15 ? 1 : 2),
+            combatants: true,
+        });
+        expect(RangeResolver.findTargetsInRange(user, 'Aurora Veil', context).map(t => t.id)).toEqual(['user', 'ally']);
+        expect(RangeResolver.findTargetsInRange(user, 'Sticky Web', context).map(t => t.id)).toEqual(['foe']);
+    });
+});
