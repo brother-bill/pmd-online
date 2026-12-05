@@ -13,7 +13,7 @@ import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
-import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
@@ -24,7 +24,8 @@ import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
-import { recruitLevelBand } from '../dungeon/lib/progression/recruitment';
+import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
+import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
@@ -271,7 +272,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Poison]: 'Poisons the stepper.',
     [TrapType.Trip]: 'Knocks one item loose: a bag item if the leader trips, otherwise the held item.',
     [TrapType.Mud]: `Lowers one of the stepper’s stats by ${BALANCE.trapMudStages} stage.`,
-    [TrapType.Grimy]: 'Turns food in the bag grimy. Grimy food may poison or sleep you.',
+    [TrapType.Grimy]: `Turns food in the bag grimy. Grimy food has a ${percent(BALANCE.grimyStatusChance)} chance to leave the eater poisoned, asleep or muzzled.`,
     [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.${trapUsesNote(TrapType.Summon)}${wildNote(TrapType.Summon)}`,
     [TrapType.Pitfall]: 'Drops the stepper to the next floor, alone.',
     [TrapType.Gust]: 'Blows the stepper back.',
@@ -594,6 +595,16 @@ const STACKED_THROWABLES = Object.values(ITEM_REGISTRY)
     .sort((a, b) => a.localeCompare(b));
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
+/** Items called Gummi that are food, not IQ (the Rainbow Gummi): `heal-belly`, never `iq-gain`. */
+export const BELLY_GUMMIS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
+    .filter(item => item.name.endsWith('Gummi') && item.effect.kind !== 'iq-gain');
+
+/** The fixed IQ a special Gummi gives (`iq-gain` with `flat`), from its registry row. */
+function flatIq(id: string): number {
+    const effect = getItemDef(id)?.effect;
+    return effect?.kind === 'iq-gain' ? effect.flat ?? 0 : 0;
+}
+
 const HOME_STORAGE_BY_TIER = HOME_TIERS.map(
     tier => `${commas(BALANCE.homeStorageStacksByTier[tier.tier])} at the ${sentenceCase(tier.id)}`,
 ).join(', ');
@@ -1415,7 +1426,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'battle', title: 'Battle calculations',
         summary: 'How a hit is worked out: the main-series damage calculator first, then the Mystery Dungeon rules on top.',
         inShort: [
-            'Type matters less than in the main series: super effective is ×1.4, not very effective ×0.7, and every hit does at least 1.',
+            'Type matters less than in the main series: super effective is ×1.4, not very effective ×0.7, and only four type pairings do no damage at all.',
             'The regular attack has no type and costs no PP; a move of your own type gets ×1.5.',
         ],
         sources: [
@@ -1440,7 +1451,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
                 `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
-                'Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
+                'A hit with a ×0 type factor (the four pairings under the type chart) does 0 instead. Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
             ] }, links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
             { title: 'A worked example', paragraphs: [
                 `A level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.attacker} uses ${DAMAGE_EXAMPLE.move} on a level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.defender}: the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}, and a critical hit ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}.`,
@@ -1456,7 +1467,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             figure: { kind: 'capture', media: 'dungeon-attack',
                 caption: 'Pikachu’s Thunder Shock on a Wingull, which is weak to Electric twice over (Water and Flying), so the hit is ×1.96. This one is a critical hit as well, and the Wingull faints.' },
             difference: 'Type matters much less than in the main series: the wrong type costs you about 30% of your damage, not half or all of it.',
-            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. In practice every hit does at least 1, and a main-series immunity listed as ×0.5 usually does only that 1.',
+            note: '*Four pairings are listed as ×0: Normal on Ghost, Ghost on Normal, Electric on Ground and Fighting on Ghost. A move of one of those types does no damage at all to that type. Every other hit does at least 1, and a main-series immunity listed as ×0.5 does exactly 1.',
             links: [section(CALCULATOR_SECTION_ID, 'See a type matchup’s effect in the damage calculator')] },
             { title: 'STAB and the regular attack', paragraphs: [
                 'A move that matches one of the attacker’s types gets ×1.5 (×2 with Adaptability).',
@@ -1475,7 +1486,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Concentrator makes your moves ×1.25 as accurate but you ×1.15 as easy to hit. Quick Dodger makes you ×0.9 as easy to hit, and Clutch Performer ×0.6 at a quarter HP or less.',
             ] } },
             { title: 'Critical hits', paragraphs: [
-                `The chance is ${percent(BALANCE.critRate)}. Sharp Shooter adds 15 points, and Type-Advantage Master 15 more on a super-effective hit. Focus Energy makes it certain. Battle Armor, Shell Armor, Critical Dodger and Lucky Chant block it.`,
+                `The chance is ${percent(BALANCE.critRate)}. The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points, the Sharp Shooter IQ skill 15, and Type-Advantage Master 15 more on a super-effective hit. Focus Energy makes it certain. Battle Armor, Shell Armor, Critical Dodger and Lucky Chant block it.`,
                 'A critical hit does ×1.5 and ignores the attacker’s lowered stats and the target’s raised ones.',
             ], difference: 'Every move has the same critical chance. Slash and Stone Edge get no extra.' },
             { title: 'Multi-hit and special moves', bullets: [
@@ -1613,7 +1624,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Loot that arrives when storage is full waits, locked, until you make room.',
             ] },
             { title: 'Food, berries and drinks', paragraphs: [
-                'Berries can be thrown at a teammate to help them. Gummis raise IQ (see Recruitment & IQ).',
+                `Berries can be thrown at a teammate to help them. Gummis raise IQ (see Recruitment & IQ)${BELLY_GUMMIS.length === 0 ? '' : `, except the ${listAnd(BELLY_GUMMIS.map(item => item.name))}, which only ${BELLY_GUMMIS.length === 1 ? 'fills' : 'fill'} the Belly`}.`,
                 `Eating a berry, seed or drink from the bag also fills the team’s Belly by ${BALANCE.eatenItemBelly}, as in Explorers of Sky. A thrown one fills nobody’s.`,
             ], table: FOOD_TABLE },
             { title: 'Seeds and orbs', paragraphs: [
@@ -1688,13 +1699,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Recruiting', paragraphs: [
                 'When your leader knocks out a wild Pokémon, it may ask to join. A recruit can join the team or go to storage.',
-                `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (5%), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
-                'A beaten boss can join only on a later visit: 20% plus the same bonuses, at most 40%.',
+                `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
+                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.' },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
-                'A Wonder Gummi gives +15 and Nectar +10. In a dungeon a Gummi also restores 20 Belly.',
+                `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn.',
             ] },
             { title: 'IQ skills', paragraphs: [
@@ -1762,7 +1773,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/config/rank.config.ts', 'src/app/features/dungeon/lib/rescue-code/rescue-code.ts'],
         topics: [
             { title: 'The ladder', paragraphs: [
-                'Rank points come from jobs, side quests, rescues and first clears. They only go up, and rank changes in town, not during a run.',
+                `Rank points come from jobs, side quests, rescues and first clears. The one thing that takes them away is stealing from a Kecleon shop: ${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero. Rank changes in town, not during a run.`,
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
