@@ -540,7 +540,7 @@ export function referenceOneShotShare(name: string, mechanics: MoveMechanics): n
                         presentPower: 120,
                         stockpileCount: 3,
                         movePpFraction: 1,
-                        psywavePercent: 150,
+                        psywaveRatio: 383,
                         attackerIq: 100,
                     });
                     if (result.typeEffectiveness !== PMD_NEUTRAL) break;
@@ -557,6 +557,18 @@ export function referenceOneShotShare(name: string, mechanics: MoveMechanics): n
     return best;
 }
 
+/**
+ * The fixed moves that take half the target's current HP, rounded down
+ * (`PMD_VARIABLE_DAMAGE.halveHpFraction`): never more than half, and 1 HP is
+ * a failure, so never a knockout (EoS's Super Fang; doc 83 gives the other
+ * two its rule). Not a one-shot risk, so no `KO fixed`.
+ */
+const HALVING_MOVES: ReadonlySet<string> = new Set(['superfang', 'naturesmadness', 'ruination']);
+
+function normalizedId(name: string): string {
+    return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 /** The risk flags of doc 83's brief: chain-disable, one-shot, through walls or floors. */
 export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
     let target: PMDMoveTarget | null = null;
@@ -571,7 +583,7 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
     const flags: string[] = [];
     const chained = [...new Set(laidOnOthers(name, mechanics, target).filter(status => TURN_COSTING.has(status)))].sort();
     for (const status of chained) flags.push(`chain ${status}`);
-    if (mechanics.damageRule === 'fixed') flags.push('KO fixed');
+    if (mechanics.damageRule === 'fixed' && !HALVING_MOVES.has(normalizedId(name))) flags.push('KO fixed');
     if (mechanics.damageRule === 'ohko') flags.push('KO one-hit');
     if (mechanics.selfKo) flags.push('KO self');
     const share = referenceOneShotShare(name, mechanics);
@@ -584,8 +596,9 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
 
 /**
  * Where current behavior differs from the doc-83 rule, read off the profile:
- * §4.1's caps, §4.2's dash, §4.3 and §5.2's room for a body, §4.4's hit cap,
- * §4.5's one-hit KO limits and §3.17's delay. Each names the category
+ * §4.1's caps, §4.2's dash, §4.3 and §5.2's room for a body, §4.4's hit cap
+ * and §3.17's delay (§4.5's one-hit KO limits are built: `move-rules/ohko.ts`).
+ * Each names the category
  * ticket that owns the fix.
  */
 export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): MoveGap[] {
@@ -631,9 +644,6 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
     }
     if (mechanics.range === 'floor' && touchesBodies(name, mechanics, target, category)) {
         gaps.push({ gap: 'reaches bodies across the floor; §4.3 and §5.2 hold it to the room', owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §5.2' });
-    }
-    if (mechanics.damageRule === 'ohko') {
-        gaps.push({ gap: 'no level or boss rule; §4.5 fails it on a higher level and on bosses', owner: 'fixed-damage', file: `${rules}/fixed-damage.ts`, source: 'doc 83 §4.5' });
     }
     if (dex?.flags.futuremove) {
         gaps.push({ gap: 'lands at once; §3.17 delays it', owner: 'deferred', file: `${rules}/deferred.ts`, source: 'doc 83 §3.17' });

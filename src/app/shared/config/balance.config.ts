@@ -3039,6 +3039,16 @@ export const BALANCE = {
      */
     nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**
+     * One-hit KOs (Fissure, Guillotine, Sheer Cold, Horn Drill; doc 83
+     * §4.5, `move-rules/ohko.ts`): the accuracy points added for each level
+     * the user stands above its target, on top of EoS's own 20%, and the
+     * most the chance can reach. 50 is the top of the later Mystery Dungeon
+     * games' range for these moves (Gates to Infinity and Super Mystery
+     * Dungeon: 30% to 50%), so no level gap makes a knockout likely.
+     */
+    ohkoAccuracyPerLevel: 1,
+    ohkoAccuracyMax: 50,
+    /**
      * Run Away: a non-leader that falls under this share of its max HP is
      * Terrified. The leader is exempt (Run Away's line in
      * `pmd-ability-effects.ts` says so), which is the only thing that keeps
