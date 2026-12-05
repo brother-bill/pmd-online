@@ -6,6 +6,7 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { getCanonMoveRange } from './pmd-canon-ranges';
+import { ruleReach } from './move-rules/range';
 import { pmdGenerations as gens } from './pmd-generations';
 import {
     DEFAULT_PARTICLE_FALLBACK,
@@ -28,13 +29,19 @@ const TACKLE_DEFAULTS: Pick<
 };
 
 /**
- * Classify a move the canon table doesn't know (new-gen moves; PMD stopped
- * at gen 6-ish) into PMD range/target/corner data, using the mainline dex
- * signals. Mirrors how the classic games mapped each family:
+ * Classify a move the canon table doesn't know (moves Explorers of Sky never
+ * had: the canon table holds every EoS move) into PMD range/target/corner
+ * data, using the mainline dex signals. Doc 83's category rules answer
+ * first (`move-rules/range.ts`):
  *
- * - Status on self/team           → self / room-party
- * - Status on the field/foes-wide → room or floor
- * - Priority physical             → front-2 dash (Quick Attack family)
+ * - Damaging, priority above zero → front-2 dash (§4.2: Jet Punch, Thunderclap)
+ * - Field-wide or side-wide       → room, or floor for a floor state (§4.3)
+ *
+ * and the rest is how the classic games shaped each family:
+ *
+ * - Status on self                → self
+ * - Status on one teammate        → front-1 ally
+ * - Status on one foe             → front-1, cuts corners
  * - Contact physical              → front-1 melee
  * - Non-contact physical (throws) → front-1 spit, cuts corners
  * - allAdjacent(/Foes)            → around-1 burst
@@ -47,6 +54,9 @@ export function classifyMove(move: Move): {
     target: PMDMoveTarget;
     cutsCorners: boolean;
 } {
+    const ruled = ruleReach(move);
+    if (ruled) return { ...ruled };
+
     const flags = (move.flags ?? {}) as Record<string, number | boolean>;
     const isSound = !!flags['sound'];
     const isContact = !!flags['contact'];
@@ -55,24 +65,8 @@ export function classifyMove(move: Move): {
         if (move.target === 'self') {
             return { range: 'self', target: 'self', cutsCorners: false };
         }
-        if (move.target === 'allySide' || move.target === 'allyTeam') {
-            // Team screens/buffs read as "team members in the room" in PMD
-            return { range: 'room', target: 'party', cutsCorners: true };
-        }
         if (move.target === 'adjacentAlly' || move.target === 'adjacentAllyOrSelf') {
             return { range: 'front-1', target: 'ally', cutsCorners: false };
-        }
-        if (move.target === 'all') {
-            // Field effects (weather, terrain, rooms) affect the floor
-            return { range: 'floor', target: 'all', cutsCorners: true };
-        }
-        if (
-            move.target === 'foeSide' ||
-            move.target === 'allAdjacent' ||
-            move.target === 'allAdjacentFoes' ||
-            isSound
-        ) {
-            return { range: 'room', target: 'enemy', cutsCorners: true };
         }
         // Single-target status: a close-range attempt, PMD-style
         return { range: 'front-1', target: 'enemy', cutsCorners: true };
@@ -85,15 +79,8 @@ export function classifyMove(move: Move): {
     if (move.target === 'allAdjacentFoes' || isSound) {
         return { range: 'around-1', target: 'enemy', cutsCorners: true };
     }
-    if (move.target === 'all') {
-        return { range: 'room', target: 'all', cutsCorners: true };
-    }
 
     if (move.category === 'Physical') {
-        if ((move.priority ?? 0) > 0) {
-            // Priority physical = the dash family (Quick Attack, Aqua Jet)
-            return { range: 'front-2', target: 'enemy', cutsCorners: false };
-        }
         if (isContact) {
             return { range: 'front-1', target: 'enemy', cutsCorners: false };
         }
@@ -202,8 +189,10 @@ function inferParticleKey(move: Move): string {
  *
  * Range/target/corner resolution order (doc 07):
  *   1. PMD_MOVE_OVERRIDES — this game's explicit tuning
- *   2. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription)
- *   3. classifyMove — dex-signal heuristics for moves PMD never shipped
+ *   2. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription),
+ *      which holds every Explorers of Sky move
+ *   3. classifyMove — doc 83's range rules (move-rules/range.ts), then
+ *      dex-signal heuristics, for moves PMD never shipped
  */
 function adaptMove(move: Move): PMDMove {
     // Generated EoS import (PP / sure-hit accuracy, facts only) is the base

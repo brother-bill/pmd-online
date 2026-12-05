@@ -132,7 +132,6 @@ const EFFECTS: readonly EffectRow[] = [
     ['Jungle Healing', 'status', 'Jungle_Healing'],
     ['Lunar Blessing', 'status', 'Lunar_Blessing'],
     ['Floral Healing', 'status', 'Floral_Healing'],
-    ['Roar', 'status', 'Roar'],
     ['Solar Beam', 'beam', 'Solar_Beam_Particle', { beam: 'Beam' }],
     ['Rock Slide', 'special', 'Stone_Edge_Rock'],
     ['Thunder Wave', 'projectile', 'Wave_Circle_Yellow', { beam: 'Lightning_RSE', beamFallback: 'Lightning', shape: 'column' }],

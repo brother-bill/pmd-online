@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` since the EoS fixed, OHKO and HP-based damage on top of them, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.vdbedbb25.json` since the EoS move ranges on top of them, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,19 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `63262338` today. The fixed, one-hit KO and HP-based damage rules
+- It is `dbedbb25` today. Every Explorers of Sky move taking its Explorers
+  range (2026-12-05, the range and field ticket under #5461) moved it from
+  `63262338`: Leer, Tail Whip, Cotton Spore and Poison Gas are aimed at the
+  foe in front instead of the room, Psychic, Thunder and Giga Drain strike in
+  front instead of down a line, Rock Slide no longer hits the whole room,
+  Thunder Wave, Toxic, Will-O-Wisp and Confuse Ray lost their ten-tile reach,
+  and the 58 EoS moves the classifier let cut corners no longer do. The bank
+  was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion
+  dbedbb25: 111 rows, 83936 sims, 333 candidates"), and
+  `bank.v63262338.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `72282a6f` over `43879917`,
+  before the stat-move counts and the fixed-damage rules landed beside it.)
+- It was `63262338` before that. The fixed, one-hit KO and HP-based damage rules
   held to Explorers of Sky (2026-12-05, #5461, doc 83 §3.2 to §3.4) moved it
   from `0918954e`: Flail, Reversal, Crush Grip, Wring Out, Low Kick, Grass
   Knot, Gyro Ball, Trump Card and Punishment multiply calc-scale power
