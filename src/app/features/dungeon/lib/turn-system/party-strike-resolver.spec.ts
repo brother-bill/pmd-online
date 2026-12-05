@@ -340,8 +340,8 @@ describe('resolvePartyStrike: what it captures', () => {
     it('reports a self boost as stage deltas for the owner to apply', () => {
         const outcome = resolve({ moveName: 'Swords Dance', direction: 'right' }, 1);
         expect(outcome.strikes).toHaveLength(1);
-        // +2 mainline stages = +4 on the PMD 0-20 scale (doc 07 §3).
-        expect(outcome.self.boosts).toEqual({ atk: 4 });
+        // EoS's Swords Dance: +2 steps on the 0-20 scale (move-rules/stat-stages.ts).
+        expect(outcome.self.boosts).toEqual({ atk: 2 });
         // Reported once, as `self` — never also as a hit on its own peer id.
         expect(outcome.strikes[0].hits).toEqual([]);
         expect(outcome.strikes[0].vfx.length).toBeGreaterThan(0);
