@@ -1091,7 +1091,8 @@ export const BALANCE = {
      *   tick. Nobody is under-paid by more than that one share.
      *
      * Allies (the AI teammates on one client) keep the classic doc 03 §5
-     * rule either way: the leader's 100%, everyone else's 50%.
+     * rule either way (`shareXp`): the killer's 100% (the leader's when no
+     * killer is known), everyone else's 50%.
      */
     multiplayerXpShare: 'full' as 'full' | 'split',
 
@@ -2061,7 +2062,9 @@ export const BALANCE = {
     quickBarSwipeMinPx: 24,
 
     /**
-     * Applied to all enemy outgoing damage vs player/allies.
+     * Applied to all regular enemy outgoing damage vs player/allies; a story
+     * boss reads bossDamageScalar and a raid boss raidBossDamageScalar
+     * instead (`applyEnemyDamageTuning`).
      * 2026-07-15 rebalance: 0.65 → 0.8; 2026-09-27 owner playtest: 0.8 →
      * 0.9 — walking regen (naturalRegen) came
      * back, so between-fight attrition is largely recoverable; regular
@@ -2073,6 +2076,7 @@ export const BALANCE = {
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
      * (front-2, front-10, front-10-piercing, room…). Compounds with the scalar.
+     * Regular enemies only: bosses and raid bosses skip it.
      * 0.75 → 0.85 (2026-07-15, same regen rebalance).
      */
     enemyRangedPenalty: 0.85,
@@ -2154,7 +2158,7 @@ export const BALANCE = {
      */
     raidBossHpMultiplier: 8.0,
     raidBossHpPerExtraMember: 4.0,
-    /** Above the story boss's 0.7 — a raid should threaten a prepared team. */
+    /** Above the story boss's bossDamageScalar (0.8) — a raid should threaten a prepared team. */
     raidBossDamageScalar: 0.85,
     /** Raid bosses reach for their real kit, not a guardian's filler tier. */
     raidBossMoveBpCap: 95,
@@ -2233,9 +2237,10 @@ export const BALANCE = {
      * Absolute floor for a real enemy → player/ally hit — 1, so a weak /
      * resisted / low-roll hit CAN still tickle for 1 (just not permanently).
      * The variance is restored by rounding (not flooring) the scalar in
-     * applyEnemyDamageTuning: floor systematically under-delivered the 0.8
-     * scalar and crushed every low roll to a flat 1, which is what read as
-     * "all enemies do 1." With rounding, a resisted Ice move on an
+     * applyEnemyDamageTuning: floor systematically under-delivered the enemy
+     * scalar (enemyDamageScalar, 0.8 at the time, 0.9 since 2026-09-27) and
+     * crushed every low roll to a flat 1, which is what read as "all enemies
+     * do 1." With rounding (measured at that 0.8), a resisted Ice move on an
      * over-leveled Piplup rolls 1–2, its neutral moves 3–4 — 1 is possible
      * but the spread is alive.
      */
@@ -2245,7 +2250,12 @@ export const BALANCE = {
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
     collapseMoneyLossPct: 1.0,
-    /** Team collapse penalty: fraction of carried items lost (wired with doc 06 bag). */
+    /**
+     * Team collapse penalty: fraction of each carried item row lost, rounded
+     * down, stuck copies kept stuck (`applyCollapseItemLoss`,
+     * expedition-settlement.ts). The live collapse folds stacks into one row
+     * per item first (`returnToHub`), so 99 + 1 Oran Berries keep 50.
+     */
     collapseItemLossPct: 0.5,
     /**
      * Items per stack (doc 30 §1.4, canon EoS): a stackable item fills a bag
@@ -2393,10 +2403,12 @@ export const BALANCE = {
      */
     restHoldRepeatDelayMs: 300,
     /**
-     * Shiny odds (DX-style rare encounters). Wild spawns roll per enemy;
-     * story-dungeon bosses roll per floor from the run seed (identical on
-     * every party member's screen). Pit prize bosses stay guaranteed shiny.
-     * A recruited shiny keeps its coat (roster `shiny`).
+     * Shiny odds (DX-style rare encounters). Wild spawns roll per enemy, on
+     * every spawn path (the opening spawn, a reinforcement, a trap summon);
+     * story-dungeon bosses roll per boss on the floor from the run seed
+     * (identical on every party member's screen). Pit trial and weekly raid
+     * bosses are always shiny. A recruited wild shiny keeps its coat (roster
+     * `shiny`); a boss that later joins comes in its usual colors.
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
@@ -2441,7 +2453,7 @@ export const BALANCE = {
     teammateBump: { px: 5, ms: 70 },
 
     // ─── Combat feel (combat-resolver) ───
-    /** Base crit chance before IQ bonuses. */
+    /** Base crit chance before the IQ and Super Luck bonuses (combat-resolver). */
     critRate: 0.12,
     /**
      * The flat [min, max] a damaging move does when the damage calc fails in
@@ -2600,7 +2612,7 @@ export const BALANCE = {
         badPoison: { damage: 6, everyTurns: 5, firstTurn: 1 },
         burn: { damage: 2, everyTurns: 3 },
     },
-    /** Chance a sleeping entity wakes when hit. */
+    /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,
     /** Chance paralysis skips the turn. */
     paralysisSkipChance: 0.5,
@@ -2638,9 +2650,9 @@ export const BALANCE = {
      * ally and the HP a Leech Seed hands its seeder are all the same number.
      * The product is rounded to a whole HP, so a value between 0 and 1 only
      * changes a DoT it can actually move: 0.5 halves the 2-HP curse bleed
-     * but leaves 1-HP poison at 1. `0` is the explicit off switch — no tick
-     * damage on allies at all, while durations still count down and statuses
-     * still expire on schedule.
+     * and poison beat but leaves the 1-HP Leech Seed drain at 1. `0` is the
+     * explicit off switch — no tick damage on allies at all, while durations
+     * still count down and statuses still expire on schedule.
      *
      * The leader and the enemies are never scaled: this is about the half of
      * the party the player does not steer.
@@ -2978,8 +2990,9 @@ export const BALANCE = {
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
      * Generator `item_density` by dungeon level. The generator spreads this
-     * into roughly density-1 .. density+3 item tiles per floor, so 5 meant
-     * 4–7 items on EVERY floor of EVERY dungeon — a starter run handed out
+     * into density-1 .. density+2 item tiles per floor (at least 2:
+     * `RandRange`'s top is exclusive, then one more), so 5 meant 4–7 items
+     * on EVERY floor of EVERY dungeon — a starter run handed out
      * more consumables than a fresh team could carry, which flattened the
      * early game's whole resource pressure. Density now starts low and only
      * reaches the old value once the dungeons are genuinely deep.
@@ -3004,7 +3017,10 @@ export const BALANCE = {
     moneyPilePerDL: 6,
     /** ±fraction on a pile roll (0.4 = 60%..140% of the curve value). */
     moneyPileVariance: 0.4,
-    /** No pile is ever more trivial than this. */
+    /**
+     * No pile is ever more trivial than this. It never binds today: the
+     * money level is held to at least DL 1, whose least pile is 13.
+     */
     moneyPileMin: 5,
 
     // ─── Buried items (in walls) ───
@@ -3012,8 +3028,9 @@ export const BALANCE = {
      * The floor generator's `buried_item_density`: how many items a floor
      * hides inside its walls. PIGO adds the spread itself
      * (`RandRange(n - 2, n + 2)` in `shared/lib/floor-generator/dungeon.ts`),
-     * so 3 is about one to five buried items a floor. A dungeon can override
-     * it with `DungeonDef.buriedItemDensity` (the two Buried Relic rows do).
+     * whose top is exclusive, so 3 is one to four buried items a floor. A
+     * dungeon can override it with `DungeonDef.buriedItemDensity` (the two
+     * Buried Relic rows do).
      * What a buried item IS comes from `BURIED_LOOT_TABLE`
      * (`buried-loot.config.ts`), never `FLOOR_LOOT_POOL`.
      */
@@ -3157,7 +3174,7 @@ export const BALANCE = {
     /** Loose items on the bazaar floor. Fewer than the room's — you came to shop. */
     secretBazaarItems: 2,
     /**
-     * Base prices in Poké for the four stalls that sell a SERVICE, before
+     * Base prices in Poké for the three stalls that sell a SERVICE, before
      * the depth markup (`dungeonShopDepthMarkup`, shared with Kecleon so the
      * two money sinks scale together).
      *
@@ -3171,9 +3188,12 @@ export const BALANCE = {
     /** Distinct wares Ursaring lays out (seeded per floor, like a stall's). */
     secretBazaarWares: 3,
     /**
-     * Swalot's cut: what share of the traded-away item's SELL value he keeps
-     * when picking what to hand back. Below 1 he trades down on average,
-     * which is the gamble — EoS's Swalot is a lottery, not a fair exchange.
+     * Swalot's ceiling: he hands back a floor item other than the one given,
+     * picked evenly among every one whose SELL value is at most this share
+     * of the SELL value traded away (`bazaarTradeReturn`). Above 1, so a lucky
+     * swap can come back a little better, but most of that pool is cheaper
+     * and he trades down on average, which is the gamble — EoS's Swalot is
+     * a lottery, not a fair exchange.
      */
     secretBazaarTradeShare: 1.1,
 
@@ -3292,8 +3312,9 @@ export const BALANCE = {
     kecleonTheftWave: { min: 3, max: 6 },
     /**
      * Rank points docked at run end for walking out with unpaid goods, per
-     * 100 Poké of loot stolen (rounded up, and never more than the cap). The
-     * guild hears about it; the shop brothers talk.
+     * 100 Poké of loot stolen: ceil(stolen ÷ 100 × this), so 150 Poké costs
+     * 3, never more than the cap (`shopTheftRpPenalty`). The guild hears
+     * about it; the shop brothers talk.
      */
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
@@ -3736,7 +3757,7 @@ export const BALANCE = {
      */
     floorItemArtPx: 16,
     throwFallbackRadiusPx: 3,
-    /** Chance grimy food poisons/sleeps the eater (Survivalist IQ halves it). */
+    /** Chance grimy food poisons, sleeps or muzzles the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
 
     // ─── Spawns & enemy AI ───
@@ -5082,9 +5103,9 @@ export const BALANCE = {
     fish3dReelInMs: 600,
     /**
      * Roster storage cap enforced by the pond: a catch is refused (with a
-     * logged line, never silently lost) once storage holds this many. The
-     * roster is otherwise unbounded today; this is fishing-only until a
-     * global cap exists.
+     * logged line, never silently lost) once storage (`partySlot` -1) holds
+     * this many. Only the pond reads it. The whole roster is capped by
+     * `rosterCap` (1000), which every acquisition point checks.
      */
     rosterStorageCap: 500,
 
@@ -6582,8 +6603,9 @@ export const BALANCE = {
 
     // ─── Item catalogue pass, 2026-09-20 (doc 06 §2) ───
     // The knobs the second wave of PMD items turns. Appended as a block so
-    // the catalogue's tuning reads together; every one of them is consulted
-    // from `item-use-handler.ts` and nowhere else.
+    // the catalogue's tuning reads together. The seeds' numbers are read by
+    // their `item-registry.ts` effect rows (which `item-use-handler.ts`
+    // applies); `itemTravelSpeedLevel` by the handler and `item-target.ts`.
     /**
      * Violent Seed: stages added to BOTH Attack and Sp. Attack on the 0–20
      * PMD stage scale (neutral 10), so +3 is three steps up from neutral.
@@ -6702,12 +6724,15 @@ export const BALANCE = {
     linkBoxRequiredAtCounter: false,
     // ─── Kecleon hub shop refreshes (doc 08 §3.1) ───
     /**
-     * Hub shop (green/purple/wares) refresh cost progression. Each refresh
-     * on the same day costs more than the last; a cap prevents a player from
-     * grinding through Poké. Refreshes reset every game day.
+     * Hub shop refresh cost progression: the green and purple counters
+     * (items, TMs). The Wares never refresh (`ShopRefreshService.refreshable`),
+     * and the dialog shows no Refresh on the Mega counter, whose stock ignores
+     * the count. Each refresh on the same day costs more than the last; a cap
+     * prevents a player from grinding through Poké. Refreshes reset every
+     * game day.
      */
     shopRefresh: {
-        /** Poké cost of the first refresh (items, tms, or wares). */
+        /** Poké cost of the first refresh (items or tms). */
         baseCost: 100,
         /** Multiplier for each consecutive refresh: cost N = baseCost × (1.5 ^ N). */
         costMultiplier: 1.5,
@@ -7824,9 +7849,10 @@ export interface EnemyDamageTuningContext {
 
 /**
  * Scale a raw calc damage roll for an enemy → player/ally hit.
- * ROUND (not floor) the scaled value so the 0.8/0.7 scalars are delivered
- * on average instead of always shaved down — flooring collapsed every low
- * roll of an over-leveled matchup to a flat 1. Never below enemyMinDamage.
+ * ROUND (not floor) the scaled value so the enemy, boss and raid scalars
+ * are delivered on average instead of always shaved down — flooring
+ * collapsed every low roll of an over-leveled matchup to a flat 1. Never
+ * below enemyMinDamage.
  */
 export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContext): number {
     if (raw <= 0) return raw;
