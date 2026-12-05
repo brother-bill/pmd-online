@@ -1653,7 +1653,13 @@ export class DungeonPlayer {
                 // destination breaks; the corners stay rock.
                 pos =>
                     this.isWall(pos.x, pos.y) &&
-                    !(this.terrainPolicy?.(0, dig && this.isBreakable(pos.x, pos.y)) ?? false),
+                    !(
+                        this.terrainPolicy?.(
+                            0,
+                            dig && this.isBreakable(pos.x, pos.y),
+                            this.isImpassable(pos.x, pos.y),
+                        ) ?? false
+                    ),
             ) && this.canStandOn(nx, ny, ignoreBodies, dig)
         );
     }
@@ -1664,11 +1670,14 @@ export class DungeonPlayer {
      * dungeon's water/lava kind. Called with the DmaType tile type
      * (0 wall, 1 secondary, 2 floor) and, for a wall, whether that wall is
      * breakable (`DungeonTileData.breakable`), which an Absolute Mover may
-     * step onto. Absent → walls and secondary block.
+     * step onto, and whether it is protected (`DungeonTileData.impassable`),
+     * which a Ghost may not phase into. Absent → walls and secondary block.
      */
-    private terrainPolicy?: (tileType: number, breakable?: boolean) => boolean;
+    private terrainPolicy?: (tileType: number, breakable?: boolean, impassable?: boolean) => boolean;
 
-    setTerrainPolicy(policy: (tileType: number, breakable?: boolean) => boolean): void {
+    setTerrainPolicy(
+        policy: (tileType: number, breakable?: boolean, impassable?: boolean) => boolean,
+    ): void {
         this.terrainPolicy = policy;
     }
 
@@ -1682,7 +1691,8 @@ export class DungeonPlayer {
 
         if (tile.type === 0 || tile.type === 1) {
             const breakable = dig && tile.type === 0 && tile.breakable;
-            if (!(this.terrainPolicy?.(tile.type, breakable) ?? false)) return false;
+            const impassable = tile.type === 0 && tile.impassable;
+            if (!(this.terrainPolicy?.(tile.type, breakable, impassable) ?? false)) return false;
         }
 
         // Body blocking: check if another entity occupies this tile
@@ -1703,6 +1713,14 @@ export class DungeonPlayer {
     /** Whether the wall at (x, y) can be broken (`DungeonTileData.breakable`). */
     private isBreakable(x: number, y: number): boolean {
         return this.dataManager.getTileAt(x, y)?.breakable === true;
+    }
+
+    /**
+     * Whether the wall at (x, y) is protected (`DungeonTileData.impassable`).
+     * Off the map reads as protected, like `isWall`'s out-of-bounds wall.
+     */
+    private isImpassable(x: number, y: number): boolean {
+        return this.dataManager.getTileAt(x, y)?.impassable ?? true;
     }
 
     private updateDirection(dx: number, dy: number) {

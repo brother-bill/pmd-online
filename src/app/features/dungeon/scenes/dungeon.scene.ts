@@ -2152,7 +2152,7 @@ export class DungeonScene extends BaseScene {
      * loud. Retiring the tile means the second pickup never starts.
      */
     private retireClaimedTile(x: number, y: number): void {
-        if (!this.dungeonState.pickUpItem(x, y)) return;
+        if (!this.dungeonState.retireClaimedItem(x, y)) return;
         this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
@@ -3468,11 +3468,11 @@ export class DungeonScene extends BaseScene {
             this.run.dungeon()?.themeTags,
         );
         this.turnEngine.setSecondaryTerrain(secondaryKind);
-        this.player.setTerrainPolicy((tileType, breakable) =>
+        this.player.setTerrainPolicy((tileType, breakable, impassable) =>
             // `adapter`, never `this.playerAdapter`: the body outlives a
             // teardown (a leader switch, the results), and a step tried in
             // that gap read the stats of no leader at all
-            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind, breakable),
+            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind, breakable, impassable),
         );
 
         if (bossFloor) {
@@ -10613,7 +10613,7 @@ export class DungeonScene extends BaseScene {
      * any) belongs to whoever lost a race for it.
      */
     private removeFloorItemAt(tileX: number, tileY: number): void {
-        if (!this.dungeonState.pickUpItem(tileX, tileY)) return;
+        if (!this.dungeonState.retireClaimedItem(tileX, tileY)) return;
         this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
@@ -10647,7 +10647,7 @@ export class DungeonScene extends BaseScene {
         this.dropsInFlight.clear();
         for (const { at, item } of ledger) {
             if (item.by !== undefined) {
-                this.dungeonState.pickUpItem(at.x, at.y);
+                this.dungeonState.retireClaimedItem(at.x, at.y);
                 continue;
             }
             // Still free: a drop we may never have heard about. Re-lay it.

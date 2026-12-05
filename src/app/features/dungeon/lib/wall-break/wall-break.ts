@@ -38,20 +38,27 @@ function onBorder(tiles: Tile[][], at: GridPosition): boolean {
 }
 
 /**
+ * Whether the cell at `at` is a protected wall nothing may enter: an
+ * `f_impassable_wall` (boss arenas, the dojo's ring, secret rooms, the
+ * generator's border) or any cell on the map border, which the flag does not
+ * always mark. A Ghost does not phase into one and an Absolute Mover does
+ * not break one (`canBreakWall`), so the two rules cannot disagree about
+ * which rock is solid.
+ */
+export function isImpassableWall(tiles: Tile[][], at: GridPosition): boolean {
+    if (onBorder(tiles, at)) return true;
+    return tiles[at.x]?.[at.y]?.terrain_flags.f_impassable_wall === true;
+}
+
+/**
  * Whether the wall at `at` can be broken: a `TERRAIN_WALL` that is neither
- * `f_unbreakable` (key doors) nor `f_impassable_wall` (boss rooms, key
- * chambers, the generator's border), and not on the map border, which the
- * flag does not always mark.
+ * `f_unbreakable` (key doors) nor impassable (`isImpassableWall`).
  */
 export function canBreakWall(tiles: Tile[][], at: GridPosition): boolean {
-    if (onBorder(tiles, at)) return false;
+    if (isImpassableWall(tiles, at)) return false;
     const flags = tiles[at.x]?.[at.y]?.terrain_flags;
     if (!flags) return false;
-    return (
-        flags.terrain_type === TerrainType.TERRAIN_WALL &&
-        !flags.f_unbreakable &&
-        !flags.f_impassable_wall
-    );
+    return flags.terrain_type === TerrainType.TERRAIN_WALL && !flags.f_unbreakable;
 }
 
 /**
