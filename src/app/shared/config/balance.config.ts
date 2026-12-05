@@ -3389,8 +3389,10 @@ export const BALANCE = {
         },
         /**
          * Chance a daily board notice of `boardTreasureMinDifficulty` stars
-         * or more also pays a treasure-band item. EoS paid each of the three
-         * on 1.7–2.7% of its 5-star-and-up jobs.
+         * or more also pays a treasure-band item (`lib/items/board-treasure.ts`).
+         * EoS paid each of the three on 1.7–2.7% of its 5-star-and-up jobs.
+         * 5-star notices come only from dungeons past index 85 (one or two a
+         * day), so 0.06 is about one treasure notice every ten days.
          */
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,

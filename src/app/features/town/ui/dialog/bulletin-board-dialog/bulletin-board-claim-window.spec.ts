@@ -19,6 +19,8 @@ import { ProgressService } from '../../../../../core/services/progress/progress.
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
+import { getItemDef } from '../../../../../shared/config/item-registry';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>
@@ -359,6 +361,48 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
 
             expect(earnMoney).not.toHaveBeenCalled();
             expect(instance['notice']()).toBe('story.board.expired.turn-in');
+        });
+    });
+
+    describe("a top-rank notice's treasure (owner 2026-12-04)", () => {
+        /** Today's 5-star notice, under the first id whose treasure roll says `wanted`. */
+        function topRankJob(wanted: boolean): PmdMissionDoc {
+            const base = job(TODAY, posts => ({ ...posts[0], difficulty: 5 }));
+            const mission = base.missionJson as unknown as Mission;
+            for (let i = 0; ; i++) {
+                const id = `daily-${TODAY}-t${i}`;
+                if ((boardTreasure({ ...mission, id }) !== null) === wanted) {
+                    return { ...base, id, missionJson: { ...mission, id } } as unknown as PmdMissionDoc;
+                }
+            }
+        }
+
+        it('is owed under its own fixed grant id, and the notice names it', async () => {
+            const target = topRankJob(true);
+            const treasure = boardTreasure(target.missionJson as unknown as Mission)!;
+            const notice = await turnIn(target);
+
+            const treasureGrants = grant.mock.calls
+                .map(([request]) => request as { id: string })
+                .filter(request => request.id === `mission:${target.id}:treasure`);
+            expect(treasureGrants).toEqual([{ id: `mission:${target.id}:treasure`, itemId: treasure, source: 'mission' }]);
+            // Owed BEFORE the pay-once flip, like the reward item: a reload
+            // between the two keeps the queued grant.
+            const treasureCall = grant.mock.calls.findIndex(
+                ([request]) => (request as { id: string }).id === `mission:${target.id}:treasure`,
+            );
+            expect(grant.mock.invocationCallOrder[treasureCall]).toBeLessThan(setMissionStatus.mock.invocationCallOrder[0]);
+            expect(notice).toContain('story.board.notice.claimed-items');
+            expect(notice).toContain(getItemDef(treasure)!.name);
+        });
+
+        it('pays nothing extra on a notice that carries none', async () => {
+            const target = topRankJob(false);
+            await turnIn(target);
+
+            expect(grant.mock.calls.map(([request]) => (request as { id: string }).id)).not.toContain(
+                `mission:${target.id}:treasure`,
+            );
         });
     });
 });
