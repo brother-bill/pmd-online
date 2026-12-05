@@ -16,6 +16,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
+import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 
 /**
  * G4a — the defensive half of the PMD status set (design doc 30 §1.1):
@@ -62,8 +63,8 @@ function makeContext(entities: DungeonEntity[], turn = { value: 1 }) {
         getPhase: () => 'player',
         addMessage: pushLog(messages),
         removeEntity: () => undefined,
-        applyStatusToEntity: (target, status) =>
-            statusEngine.apply(target, status, pushLog(messages)),
+        applyStatusToEntity: (target, status, source, data) =>
+            statusEngine.apply(target, status, pushLog(messages), source, data),
     };
     return { context, messages, statusEngine, turn };
 }
@@ -199,26 +200,34 @@ describe('Protect', () => {
         expect(statusEngine.apply(target, 'sleep')).toBe(true);
     });
 
-    it('the first use of a streak always lands', () => {
+    it("the first guard of a chain lands at EoS's 75%", () => {
         const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
-        const { context } = makeContext([user]);
-        // Pinned high: only the guaranteed first use can survive this roll.
-        setGameplayRng(() => 0.99);
+        const { context, messages } = makeContext([user]);
+        // Just under the odds: it lands, and the chain has one guard in it.
+        setGameplayRng(() => BALANCE.protectBaseChance - 0.01);
         cast(user, 'Protect', context);
         expect(hasStatus(user, 'protect')).toBe(true);
         expect(user.stats.protectGuard).toEqual({ streak: 1, lastTurn: 1 });
+
+        // At the odds: a first guard can fail, as EoS's 75% says.
+        const other = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
+        const second = makeContext([other]);
+        setGameplayRng(() => BALANCE.protectBaseChance);
+        cast(other, 'Protect', second.context);
+        expect(hasStatus(other, 'protect')).toBe(false);
+        expect(second.messages).toContain('...but it failed!');
+        expect(messages).toContain('Blastoise protected itself!');
     });
 
-    it('decays on consecutive use, and a failure resets the streak', () => {
+    it('decays on consecutive use, and a failure resets the chain', () => {
         const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
         const { context, messages, statusEngine, turn } = makeContext([user]);
-        setGameplayRng(() => 0.99);
 
         cast(user, 'Protect', context);
         expect(hasStatus(user, 'protect')).toBe(true);
 
-        // Next turn, still in the streak: the odds are now the decay itself
-        // (0.5 by default), which a 0.99 roll cannot make.
+        // Next turn, still in the chain: the odds are now 75% × the decay
+        // (0.375 by default), which the pinned 0.5 cannot make.
         turn.value = 2;
         statusEngine.clearAll(user);
         cast(user, 'Protect', context);
@@ -226,16 +235,41 @@ describe('Protect', () => {
         expect(messages).toContain('...but it failed!');
         expect(user.stats.protectGuard).toEqual({ streak: 0, lastTurn: 2 });
 
-        // …and the reset means the very next attempt is free again.
+        // …and the reset means the very next attempt is back at 75%.
         turn.value = 3;
         cast(user, 'Protect', context);
         expect(hasStatus(user, 'protect')).toBe(true);
     });
 
-    it('forgets the streak after protectStreakResetTurns of not guarding', () => {
+    it('Protect, Detect and Endure share one chain (EoS)', () => {
+        const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
+        const { context, turn } = makeContext([user]);
+        cast(user, 'Detect', context);
+        expect(hasStatus(user, 'protect')).toBe(true);
+        turn.value = 2;
+        cast(user, 'Endure', context);
+        expect(hasStatus(user, 'enduring')).toBe(false);
+        expect(user.stats.protectGuard?.streak).toBe(0);
+    });
+
+    it('another move cast between two guards breaks the chain (EoS: the most recent move)', () => {
         const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
         const { context, statusEngine, turn } = makeContext([user]);
-        setGameplayRng(() => 0.99);
+        cast(user, 'Protect', context);
+        expect(user.stats.protectGuard?.streak).toBe(1);
+
+        turn.value = 2;
+        cast(user, 'Withdraw', context);
+        turn.value = 3;
+        statusEngine.clearAll(user);
+        cast(user, 'Protect', context);
+        expect(hasStatus(user, 'protect')).toBe(true);
+        expect(user.stats.protectGuard?.streak).toBe(1);
+    });
+
+    it('forgets the chain after protectStreakResetTurns of not guarding', () => {
+        const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
+        const { context, statusEngine, turn } = makeContext([user]);
 
         cast(user, 'Protect', context);
         expect(user.stats.protectGuard?.streak).toBe(1);
@@ -250,7 +284,6 @@ describe('Protect', () => {
     it('a turn counter that went backwards (new floor, restored save) starts fresh', () => {
         const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
         const { context, statusEngine, turn } = makeContext([user], { value: 400 });
-        setGameplayRng(() => 0.99);
         cast(user, 'Protect', context);
         expect(user.stats.protectGuard?.streak).toBe(1);
 
@@ -260,6 +293,18 @@ describe('Protect', () => {
         expect(hasStatus(user, 'protect')).toBe(true);
     });
 
+    it('lasts EoS\'s PROTECT_TURN_RANGE, 1 or 2 turns', () => {
+        expect(BALANCE.protectTurns).toEqual({ min: 1, max: 2 });
+        const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
+        const { context } = makeContext([user]);
+        cast(user, 'Detect', context);
+        const [status] = getStatuses(user);
+        expect(status.type).toBe('protect');
+        expect(status.turnsLeft).toBeGreaterThanOrEqual(1);
+        expect(status.turnsLeft).toBeLessThanOrEqual(2);
+        expect(status.data?.moveName).toBe('Detect');
+    });
+
     it('the whole family grants the same state', () => {
         for (const moveName of ['Protect', 'Detect', "King's Shield", 'Spiky Shield', 'Baneful Bunker']) {
             const user = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
@@ -267,6 +312,133 @@ describe('Protect', () => {
             cast(user, moveName, context);
             expect(hasStatus(user, 'protect'), moveName).toBe(true);
         }
+    });
+});
+
+describe("the non-EoS shields (doc 83's rule): Protect with a contact punishment", () => {
+    /** Rattata at (2,1) raises `shield`; Machop at (1,1) then uses `moveName` on it. */
+    function shieldThenHit(shield: string, moveName: string) {
+        const attacker = makeEntity({ id: 'enemy-1', speciesName: 'Machop', position: { x: 1, y: 1 } });
+        const holder = makeEntity({
+            id: 'player',
+            speciesName: 'Rattata',
+            position: { x: 2, y: 1 },
+            direction: 'left',
+            isPlayer: true,
+        });
+        const harness = makeContext([attacker, holder]);
+        cast(holder, shield, harness.context);
+        expect(hasStatus(holder, 'protect'), shield).toBe(true);
+        const holderHp = holder.stats.hp;
+        const attackerHp = attacker.stats.hp;
+        const [result] = cast(attacker, moveName, harness.context);
+        return { attacker, holder, result, holderHp, attackerHp, ...harness };
+    }
+
+    it("King's Shield turns a contact move away and lowers the attacker's Attack", () => {
+        const { attacker, holder, result, holderHp, messages } = shieldThenHit("King's Shield", 'Karate Chop');
+        expect(result.hit).toBe(false);
+        expect(holder.stats.hp).toBe(holderHp);
+        // One mainline stage, through the same conversion as every stat move.
+        expect(attacker.stats.statStages.atk).toBe(DEFAULT_PMD_STAT_STAGES.atk - BALANCE.pmdStagesPerMainlineStage);
+        expect(messages).toContain("Machop's Attack fell!");
+    });
+
+    it("Spiky Shield costs a contact attacker an eighth of its max HP", () => {
+        const { attacker, result, attackerHp, messages } = shieldThenHit('Spiky Shield', 'Karate Chop');
+        expect(result.hit).toBe(false);
+        expect(attacker.stats.hp).toBe(attackerHp - Math.floor(attacker.stats.maxHp / 8));
+        expect(messages).toContain("Machop was hurt by Rattata's Spiky Shield!");
+    });
+
+    it('Baneful Bunker poisons a contact attacker, through the status engine', () => {
+        const { attacker } = shieldThenHit('Baneful Bunker', 'Karate Chop');
+        expect(hasStatus(attacker, 'poison')).toBe(true);
+    });
+
+    it('a move that makes no contact is turned away and costs nothing', () => {
+        const { attacker, result, attackerHp } = shieldThenHit('Spiky Shield', 'Ember');
+        expect(result.hit).toBe(false);
+        expect(attacker.stats.hp).toBe(attackerHp);
+    });
+
+    it('plain Protect punishes nothing', () => {
+        const { attacker, attackerHp } = shieldThenHit('Protect', 'Karate Chop');
+        expect(attacker.stats.hp).toBe(attackerHp);
+        expect(attacker.stats.statStages.atk).toBe(DEFAULT_PMD_STAT_STAGES.atk);
+        expect(hasAfflictingStatus(attacker)).toBe(false);
+    });
+});
+
+describe("the team guards (doc 83's rule): one kind of move, the team in the room", () => {
+    /** The player at (2,1) with an ally beside it at (2,2), a Machop at (1,1). */
+    function team(guard: string, foePosition = { x: 1, y: 1 }) {
+        const user = makeEntity({ id: 'player', speciesName: 'Blastoise', position: { x: 2, y: 1 }, isPlayer: true });
+        const ally = makeEntity({ id: 'ally-1', speciesName: 'Squirtle', position: { x: 2, y: 2 }, isAlly: true });
+        const foe = makeEntity({ id: 'enemy-1', speciesName: 'Machop', position: foePosition });
+        const harness = makeContext([user, ally, foe]);
+        const results = cast(user, guard, harness.context);
+        return { user, ally, foe, results, ...harness };
+    }
+
+    it('Wide Guard lands on the user and its teammate in the room', () => {
+        const { user, ally, results } = team('Wide Guard');
+        expect(hasStatus(user, 'wideGuard')).toBe(true);
+        expect(hasStatus(ally, 'wideGuard')).toBe(true);
+        expect(results.map(result => [result.targetId, result.statusApplied])).toEqual([
+            ['player', ['wideGuard']],
+            ['ally-1', ['wideGuard']],
+        ]);
+    });
+
+    it('Wide Guard turns a wide move away and lets a single-target one land', () => {
+        const { user, foe, context } = team('Wide Guard');
+        const hp = user.stats.hp;
+        foe.direction = 'right';
+        const wide = cast(foe, 'Discharge', context).find(result => result.targetId === 'player');
+        expect(wide?.hit).toBe(false);
+        expect(user.stats.hp).toBe(hp);
+        const [single] = cast(foe, 'Karate Chop', context);
+        expect(single.hit).toBe(true);
+        expect(user.stats.hp).toBeLessThan(hp);
+    });
+
+    it('Quick Guard turns away a move from more than a tile off, not an adjacent one', () => {
+        const far = team('Quick Guard', { x: 5, y: 1 });
+        far.foe.direction = 'left';
+        const [distant] = cast(far.foe, 'Water Gun', far.context);
+        expect(distant.hit).toBe(false);
+
+        const near = team('Quick Guard');
+        near.foe.direction = 'right';
+        const [adjacent] = cast(near.foe, 'Karate Chop', near.context);
+        expect(adjacent.hit).toBe(true);
+    });
+
+    it('Crafty Shield turns a status move away and lets a damaging one land', () => {
+        const { user, foe, context } = team('Crafty Shield');
+        foe.direction = 'right';
+        cast(foe, 'Thunder Wave', context);
+        expect(hasStatus(user, 'paralysis')).toBe(false);
+        const [hit] = cast(foe, 'Karate Chop', context);
+        expect(hit.hit).toBe(true);
+    });
+
+    it('Mat Block turns a damaging move away, and fails inside a chain', () => {
+        const { user, foe, context } = team('Mat Block');
+        expect(hasStatus(user, 'matBlock')).toBe(true);
+        foe.direction = 'right';
+        const [hit] = cast(foe, 'Karate Chop', context);
+        expect(hit.hit).toBe(false);
+
+        const chained = makeEntity({ id: 'player', speciesName: 'Blastoise', isPlayer: true });
+        const second = makeContext([chained]);
+        // Even a roll of 0 cannot land a Mat Block that is not the first guard.
+        setGameplayRng(() => 0);
+        cast(chained, 'Protect', second.context);
+        cast(chained, 'Mat Block', second.context);
+        expect(hasStatus(chained, 'matBlock')).toBe(false);
+        expect(second.messages).toContain('...but it failed!');
     });
 });
 

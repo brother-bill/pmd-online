@@ -18,7 +18,7 @@ import {
     stageToMultiplier,
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
-import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
+import type { MoveGuard, PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
 import { landedDamage } from './landed-damage';
 import {
     strikeDamageContext,
@@ -30,7 +30,7 @@ import {
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import type { CombatEvent, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import type { CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
 import type { StatusType } from '../../../../shared/types/status';
 import { logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -43,7 +43,7 @@ import {
     hasStatus,
     isEnduring,
     isHealBlocked,
-    isMoveProof,
+    guardAgainst,
     isRooted,
     mapDexStatus,
     mistBlocksStatDrop,
@@ -493,6 +493,9 @@ export class CombatResolver {
         // The regular attack is deliberately not a move and never recorded:
         // an Encore that locked a Pokémon into spacebar would be a silence,
         // not a lock.
+        // EoS's guard chain asks what the user cast BEFORE this (doc 83
+        // §3.14), so it is read before this cast overwrites it.
+        const previousMove = attacker.stats.lastMoveUsed;
         if (!isRegularAttack) attacker.stats.lastMoveUsed = moveName;
 
         // Look up move data for logging & messages
@@ -597,9 +600,19 @@ export class CombatResolver {
             ];
         }
 
-        // Defensive states (doc 30 §1.1, G4a): Protect and friends are cast
-        // ON the user and never resolved against anybody, so they skip range
-        // resolution the way the weather setters do.
+        // Guards (doc 83 §3.14): Protect, Detect, Endure, the shields and the
+        // team guards, read off the move's mechanics (`move-rules/
+        // protection.ts`). Cast on the user (or its team in the room), never
+        // resolved against a foe, so they skip range resolution too.
+        const guard = getMoveMechanics(moveName).guard;
+        if (guard) {
+            return this.resolveGuard(attacker, action, moveName, guard, moveData, context, previousMove);
+        }
+
+        // The other defensive states (doc 30 §1.1, G4a): the screens,
+        // Safeguard, Mist and the reactive states are cast ON the user and
+        // never resolved against anybody, so they skip range resolution the
+        // way the weather setters do.
         //
         // Safeguard's canon PMD range is "all team members in the room"
         // (pmd-canon-ranges ROOM_PARTY) and this grants it per-entity
@@ -953,10 +966,8 @@ export class CombatResolver {
 
         const messages: LogLine[] = [];
         const statusApplied: string[] = [];
-        // Protect decays on consecutive use; every other state just fails
-        // when it is already up (StatusEngine.apply refuses a duplicate).
-        const guarded = state !== 'protect' || this.rollProtectGuard(attacker, context);
-        if (guarded && context.applyStatusToEntity?.(attacker, state)) {
+        // A state already up fails (StatusEngine.apply refuses a duplicate).
+        if (context.applyStatusToEntity?.(attacker, state)) {
             statusApplied.push(state);
         } else {
             const failed = logLine('dungeon.log.combat.failed');
@@ -976,6 +987,76 @@ export class CombatResolver {
             targetPosition: { ...attacker.position },
             statusApplied,
         };
+    }
+
+    /**
+     * Put a guard up (doc 83 §3.14, `move-rules/protection.ts`): one odds
+     * roll for the use (`rollProtectGuard`, EoS's chain), then the guard's
+     * state on the user, or on the user and its team in its room. No
+     * accuracy roll and no targeting beyond that. The state remembers which
+     * move laid it (`data.moveName`), which is how a shield's punishment is
+     * found when it turns a contact move away.
+     */
+    private static resolveGuard(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveName: string,
+        guard: MoveGuard,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+        previousMove: string | undefined,
+    ): CombatResult[] {
+        context.addMessage(usedMove(attacker, moveName));
+        const base = {
+            hit: true,
+            damage: 0,
+            targetDefeated: false,
+            particleKey: moveData?.particleKey,
+            animationType: moveData?.animationType,
+            attackerPosition: { ...attacker.position },
+        };
+        const failed = (): CombatResult[] => {
+            const line = logLine('dungeon.log.combat.failed');
+            context.addMessage(line);
+            return [
+                {
+                    ...base,
+                    messages: [line],
+                    targetId: attacker.id,
+                    targetPosition: { ...attacker.position },
+                    statusApplied: [],
+                },
+            ];
+        };
+        if (!this.rollProtectGuard(attacker, context, guard, previousMove)) return failed();
+
+        const team =
+            guard.reach === 'team'
+                ? RangeResolver.findTargetsInRange(attacker, moveName, context, action.confused).filter(
+                      body => body.id !== attacker.id && body.stats.hp > 0,
+                  )
+                : [];
+        const data = { moveName };
+        const results: CombatResult[] = [];
+        // A team guard lands on each body as an area move's hits do, one
+        // index each, so every screen prints each body's line with its hit.
+        const spread = guard.reach === 'team';
+        for (const [hitIndex, body] of [attacker, ...team].entries()) {
+            if (spread) context.beginTargetHit?.(hitIndex, body);
+            const landed = context.applyStatusToEntity?.(body, guard.state, attacker, data) ?? false;
+            const result: CombatResult = {
+                ...base,
+                messages: [],
+                targetId: body.id,
+                targetPosition: { ...body.position },
+                statusApplied: landed ? [guard.state] : [],
+                ...(spread ? { hitIndex } : {}),
+            };
+            results.push(result);
+            if (spread) context.endTargetHit?.(hitIndex, body, result);
+        }
+        // Nobody took it (every body already had it up): the use failed.
+        return results.some(result => (result.statusApplied ?? []).length > 0) ? results : failed();
     }
 
     /**
@@ -1418,7 +1499,12 @@ export class CombatResolver {
         };
         const target = this.frontEntity(attacker, action, context);
         if (!target || target.isBoss || target.isDecoy || target.isPassive || target.isRemotePeer) return fail();
-        if (isMoveProof(target)) return fail('dungeon.log.combat.protected', { name: who(target) });
+        const guarding = this.guardOn(target, attacker, moveData);
+        if (guarding) {
+            const turned = fail('dungeon.log.combat.protected', { name: who(target) });
+            this.punishContact(attacker, target, guarding, moveName, context);
+            return turned;
+        }
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)) {
             return fail('dungeon.log.ability.blocked-move', {
                 name: who(target),
@@ -1530,31 +1616,111 @@ export class CombatResolver {
     }
 
     /**
-     * EoS Protect decay: the first guard of a streak always works, each
-     * IMMEDIATE repeat multiplies the odds by BALANCE.protectConsecutiveDecay,
-     * and a failure resets the streak (mainline rule) so spam self-corrects.
-     * Letting `protectStreakResetTurns` elapse without attempting one forgets
-     * the streak — walking away is how you get your free guard back.
+     * The guard on `target` that turns this move away (`guardAgainst`), or
+     * `undefined`. A body never guards against its own move.
+     */
+    private static guardOn(
+        target: DungeonEntity,
+        attacker: DungeonEntity,
+        move: PMDMove | null,
+    ): EntityStatus | undefined {
+        if (target.id === attacker.id) return undefined;
+        return guardAgainst(target, {
+            category: move?.category ?? 'Physical',
+            range: move?.range ?? 'front-1',
+            distance: chebyshev(attacker.position, target.position),
+        });
+    }
+
+    /**
+     * A shield's punishment (doc 83 §3.14): the move that laid the guard
+     * (`data.moveName`) names it, and it lands on an attacker whose CONTACT
+     * move the guard just turned away. A status or a stage goes through the
+     * engine's own paths (Mist, Clear Body and the immunities still apply);
+     * Spiky Shield's share of max HP is dealt the way Rough Skin's is. Draws
+     * only what those paths draw (a status's duration).
+     */
+    private static punishContact(
+        attacker: DungeonEntity,
+        holder: DungeonEntity,
+        guarding: EntityStatus,
+        moveName: string,
+        context: TurnEngineContext,
+    ): void {
+        const shieldName = guarding.data?.moveName;
+        const punish = shieldName ? getMoveMechanics(shieldName).guard?.punish : undefined;
+        if (!punish || attacker.stats.hp <= 0) return;
+        if (!pmdGenerations.get(9).moves.get(moveName)?.flags.contact) return;
+        if (punish.status) context.applyStatusToEntity?.(attacker, punish.status, holder);
+        if (punish.boosts) {
+            const messages: LogLine[] = [];
+            this.applyStatStages(context, attacker, punish.boosts, messages, holder);
+            for (const line of messages) context.addMessage(line);
+        }
+        if (punish.maxHpShare) {
+            const [numerator, denominator] = punish.maxHpShare;
+            const amount = Math.max(1, Math.floor((attacker.stats.maxHp * numerator) / denominator));
+            context.recordFatalDamage?.(attacker, {
+                source: holder.speciesName,
+                move: DEFEAT_SOURCE.contact,
+                damage: amount,
+            });
+            attacker.stats.hp = Math.max(0, attacker.stats.hp - amount);
+            context.addMessage('dungeon.log.combat.guard-hurt', {
+                name: who(attacker),
+                source: who(holder),
+                move: shieldName ?? '',
+            });
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                entityId: attacker.id,
+                damage: amount,
+                remainingHp: attacker.stats.hp,
+                visualDelayMs: 0,
+            });
+            if (attacker.stats.hp <= 0) {
+                emitCombat(context, AppEvents.ENTITY_DEFEATED, { entityId: attacker.id, defeatedBy: holder.id });
+            }
+        }
+    }
+
+    /**
+     * EoS's guard odds (doc 83 §3.14): a guard that starts a chain lands at
+     * `BALANCE.protectBaseChance` (Explorers' 75%), and each guard in a row
+     * before it multiplies that by `BALANCE.protectConsecutiveDecay`. A
+     * failure resets the chain (mainline rule), so spam self-corrects.
      *
-     * Always draws exactly one roll, including the guaranteed first use
-     * (`chance(1)` can't fail — gameplayRng is [0,1)): the seeded stream must
-     * not fork on per-entity state, or a replay diverges the first time
-     * somebody guards.
+     * The chain is EoS's "the user's most recently used move was Protect or
+     * a move that evades enemies' attacks": it holds only while the move
+     * cast before this one was a chain guard too (Protect, Detect, Endure,
+     * a shield, a team guard). Letting `protectStreakResetTurns` pass
+     * without a guard attempt forgets it as well, this game's addition. A
+     * `first` guard (Mat Block) fails outright inside a chain.
+     *
+     * Always draws exactly one roll, even when the odds are 0 or 1: the
+     * seeded stream must not fork on per-entity state, or a replay diverges
+     * the first time somebody guards.
      */
     private static rollProtectGuard(
         attacker: DungeonEntity,
         context: TurnEngineContext,
+        guard: MoveGuard,
+        previousMove: string | undefined,
     ): boolean {
         const turn = context.getTurnNumber();
-        const guard = attacker.stats.protectGuard;
+        const record = attacker.stats.protectGuard;
         // `elapsed < 0` is the clock having gone backwards — a new run, or a
         // quicksave restored onto stats that outlived their turn counter. A
         // stale streak must not follow a Pokémon into a floor it never
         // guarded on, so anything but a real 0..reset gap starts fresh.
-        const elapsed = guard ? turn - guard.lastTurn : Infinity;
+        const elapsed = record ? turn - record.lastTurn : Infinity;
+        const chained = !!previousMove && getMoveMechanics(previousMove).guard !== null;
         const streak =
-            guard && elapsed >= 0 && elapsed <= BALANCE.protectStreakResetTurns ? guard.streak : 0;
-        const success = chance(Math.pow(BALANCE.protectConsecutiveDecay, streak));
+            record && chained && elapsed >= 0 && elapsed <= BALANCE.protectStreakResetTurns ? record.streak : 0;
+        const odds =
+            guard.odds === 'first' && streak > 0
+                ? 0
+                : BALANCE.protectBaseChance * Math.pow(BALANCE.protectConsecutiveDecay, streak);
+        const success = chance(odds);
         attacker.stats.protectGuard = { streak: success ? streak + 1 : 0, lastTurn: turn };
         return success;
     }
@@ -1758,17 +1924,20 @@ export class CombatResolver {
             move = null;
         }
 
-        // Protect (doc 30 §1.1): no damage and no status FROM MOVES. Checked
+        // Protect and the team guards (doc 30 §1.1, doc 83 §3.14): no damage
+        // and no status FROM MOVES of the kind the guard holds. Checked
         // BEFORE the accuracy roll — a guard is not a dodge, so it holds
         // against sure-hit moves too, and the attacker's Practice Swinger
         // must not read a blocked swing as a whiff it can profit from.
         // One chokepoint for damage and status alike: status moves resolve
         // through here as well, and the secondaries never get reached.
-        if (target.id !== attacker.id && isMoveProof(target)) {
+        const guarding = this.guardOn(target, attacker, move);
+        if (guarding) {
             const blocked = move?.category === 'Status'
                 ? statusUnaffectedMessage(target)
                 : logLine('dungeon.log.combat.protected', { name: who(target) });
             context.addMessage(blocked);
+            this.punishContact(attacker, target, guarding, moveName, context);
             return {
                 hit: false,
                 damage: 0,
@@ -3442,8 +3611,10 @@ export class CombatResolver {
             context.addMessage('dungeon.log.combat.failed');
             return { ...base, messages: [logLine('dungeon.log.combat.failed')] };
         }
-        if (isMoveProof(target)) {
+        const guarding = this.guardOn(target, attacker, moveData);
+        if (guarding) {
             context.addMessage('dungeon.log.combat.protected', { name: who(target) });
+            this.punishContact(attacker, target, guarding, moveName, context);
             return { ...base, targetId: target.id, targetPosition: { ...target.position } };
         }
         return this.landFlatHit(attacker, target, moveName, damage, moveData, context);
@@ -3652,7 +3823,7 @@ export class CombatResolver {
         };
         const thrown = this.frontEntity(attacker, action, context);
         if (!thrown || thrown.isBoss || thrown.isDecoy || thrown.isPassive) return fail();
-        if (isMoveProof(thrown)) return fail('dungeon.log.combat.protected', { name: who(thrown) });
+        if (this.guardOn(thrown, attacker, moveData)) return fail('dungeon.log.combat.protected', { name: who(thrown) });
         if (abilityResistsWarp(thrown)) {
             return fail('dungeon.log.ability.suction-cups', {
                 name: who(thrown),

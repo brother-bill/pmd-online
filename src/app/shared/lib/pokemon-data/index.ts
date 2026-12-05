@@ -107,9 +107,11 @@ export type { MechanicField, MoveMechanics } from './pmd-move-mechanics';
 export { getMoveMechanics, MOVE_CATEGORY_RULES } from './pmd-move-mechanics';
 export type {
     DamageFraction,
+    GuardPunishment,
     MechanicSource,
     MoveBoosts,
     MoveEffect,
+    MoveGuard,
     MoveHitCount,
     MoveMechanicCategory,
     MoveMechanicsOverride,
@@ -118,6 +120,14 @@ export type {
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
 export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
+export type { GuardedAttack } from './move-rules/protection';
+export {
+    GUARD_HOLDING_STATES,
+    GUARD_STATES_BY_MOVE,
+    guardHolds,
+    PROTECTION_STATES,
+    PROTECTION_STATES_BY_NAME,
+} from './move-rules/protection';
 export { EOS_NOT_STAGES, EOS_STAT_STAGES } from './move-rules/stat-stages';
 export {
     EOS_DRAIN_SHARE,

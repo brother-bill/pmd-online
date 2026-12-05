@@ -23,6 +23,11 @@ import {
     travelSpeedRestoredKey,
 } from './travel-speed';
 import { logLine, type AddMessage, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import {
+    GUARD_HOLDING_STATES,
+    guardHolds,
+    type GuardedAttack,
+} from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
 
 /**
@@ -874,6 +879,59 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.destinyBond.applied'),
         expireMsg: msg('dungeon.log.status.destinyBond.expired'),
     },
+
+    // ─── The team guards (doc 83 §3.14) ───
+    // Laid on the user and its team in the room, each turning away one kind
+    // of move (`guardHolds`). Protect's length and boss cap: they are its
+    // siblings, narrower and wider.
+    wideGuard: {
+        label: 'Wide Guard',
+        glyph: '🧱',
+        icon: 'Shield_DarkBlue.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.wideGuard.applied'),
+        expireMsg: msg('dungeon.log.status.wideGuard.expired'),
+    },
+    quickGuard: {
+        label: 'Quick Guard',
+        glyph: '⚡',
+        icon: 'Sword_Shield_Orange.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.quickGuard.applied'),
+        expireMsg: msg('dungeon.log.status.quickGuard.expired'),
+    },
+    craftyShield: {
+        label: 'Crafty Shield',
+        glyph: '✨',
+        icon: 'Sword_Shield_Purple.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.craftyShield.applied'),
+        expireMsg: msg('dungeon.log.status.craftyShield.expired'),
+    },
+    matBlock: {
+        label: 'Mat Block',
+        glyph: '🟫',
+        icon: 'Sword_Shield_Brown.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.matBlock.applied'),
+        expireMsg: msg('dungeon.log.status.matBlock.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1015,6 +1073,10 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     healBlock: FREE,
     gastroAcid: FREE,
     destinyBond: FREE,
+    wideGuard: FREE,
+    quickGuard: FREE,
+    craftyShield: FREE,
+    matBlock: FREE,
 };
 
 /** The rows `canAct` asks, in table order. */
@@ -1232,13 +1294,26 @@ export function hasAfflictingStatus(entity: DungeonEntity): boolean {
 }
 
 /**
- * Protect family (Protect / Detect / King's Shield / Spiky Shield / Baneful
- * Bunker): the holder takes no damage and no status FROM MOVES. Traps, items,
- * weather and the belly clock all still reach it — PMD only ever guarded
- * against moves.
+ * Protect family (Protect / Detect and the shields): the holder takes no
+ * damage and no status FROM MOVES. Traps, items, weather and the belly clock
+ * all still reach it — PMD only ever guarded against moves.
  */
 export function isMoveProof(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'protect');
+}
+
+/**
+ * The guard on `holder` that turns this move away, or `undefined`: Protect
+ * for every move, a team guard for its one kind (`guardHolds`, doc 83
+ * §3.14). The whole status comes back, so a shield's `data.moveName` says
+ * which shield it was.
+ */
+export function guardAgainst(holder: DungeonEntity, attack: GuardedAttack): EntityStatus | undefined {
+    for (const state of GUARD_HOLDING_STATES) {
+        const status = getStatuses(holder).find(s => s.type === state);
+        if (status && guardHolds(state, attack)) return status;
+    }
+    return undefined;
 }
 
 /**

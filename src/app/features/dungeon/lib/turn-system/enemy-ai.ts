@@ -348,6 +348,16 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         destinyBond: s => scoreIfAnyTargetLacks(s, 'destinyBond', BALANCE.aiStatusMoveScore),
         healBlock: undefined,
 
+        // ─── Doc 83 §3.14: the team guards ───
+        // Each turns one kind of move from the team in the room, so each is
+        // worth a turn only against a foe that could throw that kind: Wide
+        // and Mat Block with one at hand, Quick Guard with one standing off,
+        // Crafty Shield with one in sight at all.
+        wideGuard: s => (s.nearest <= 1 ? BALANCE.aiDefensiveUtilityScore : 0),
+        matBlock: s => (s.nearest <= 1 ? BALANCE.aiDefensiveUtilityScore : 0),
+        quickGuard: s => (s.targets.length > 0 && s.nearest > 1 ? BALANCE.aiDefensiveUtilityScore : 0),
+        craftyShield: s => (s.targets.length > 0 ? BALANCE.aiDefensiveUtilityScore : 0),
+
         // The plain afflictions are scored by the generic heuristic, not here.
         sleep: undefined,
         poison: undefined,

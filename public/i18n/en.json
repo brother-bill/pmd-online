@@ -9402,7 +9402,11 @@
                 "paused": "Can't act at all.",
                 "healBlock": "No HP can be restored.",
                 "gastroAcid": "Its ability does nothing.",
-                "destinyBond": "Takes the damage its binder takes."
+                "destinyBond": "Takes the damage its binder takes.",
+                "wideGuard": "Moves that reach more than one body are turned away.",
+                "quickGuard": "Moves used from more than a tile away are turned away.",
+                "craftyShield": "Status moves from other Pokémon are turned away.",
+                "matBlock": "Damaging moves from other Pokémon are turned away."
             }
         },
         "wiki": {
@@ -17548,7 +17552,8 @@
                 "defogged": "{{name}}'s protection was blown away!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
-                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone."
+                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
+                "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -17865,6 +17870,22 @@
                     "applied": "{{name}} is bound by destiny!",
                     "expired": "{{name}}'s Destiny Bond faded.",
                     "shared": "Destiny Bond! {{name}} shares {{source}}'s pain and takes {{amount}} damage!"
+                },
+                "wideGuard": {
+                    "applied": "{{name}} is guarded against wide moves!",
+                    "expired": "{{name}}'s Wide Guard wore off!"
+                },
+                "quickGuard": {
+                    "applied": "{{name}} is guarded against distant moves!",
+                    "expired": "{{name}}'s Quick Guard wore off!"
+                },
+                "craftyShield": {
+                    "applied": "{{name}} is shielded from status moves!",
+                    "expired": "{{name}}'s Crafty Shield wore off!"
+                },
+                "matBlock": {
+                    "applied": "{{name}} is sheltered behind a mat!",
+                    "expired": "{{name}}'s Mat Block wore off!"
                 }
             },
             "move": {
@@ -18422,7 +18443,11 @@
                 "paused": "Paused",
                 "healBlock": "Heal Block",
                 "gastroAcid": "Gastro Acid",
-                "destinyBond": "Destiny Bond"
+                "destinyBond": "Destiny Bond",
+                "wideGuard": "Wide Guard",
+                "quickGuard": "Quick Guard",
+                "craftyShield": "Crafty Shield",
+                "matBlock": "Mat Block"
             }
         },
         "pit": {

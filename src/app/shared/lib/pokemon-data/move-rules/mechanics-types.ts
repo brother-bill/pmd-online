@@ -1,4 +1,5 @@
 import type { BoostID } from '@pkmn/data';
+import type { StatusType } from '../../../types/status';
 
 /**
  * The value types of the move mechanics profile that `PMD_MOVE_OVERRIDES`
@@ -43,6 +44,42 @@ export interface MoveHitCount {
 export type MoveSelfKo = 'always' | 'ifHit';
 
 /**
+ * What a guard does to an attacker whose CONTACT move it turned away (doc 83
+ * §3.14): the shields' mainline punishments, each through a state or a
+ * stage the dungeon already has. Every field is optional; a guard with none
+ * of them (Protect, Max Guard) punishes nothing.
+ */
+export interface GuardPunishment {
+    /** A status laid on the attacker (Baneful Bunker's poison, Burning Bulwark's burn). */
+    readonly status?: StatusType;
+    /** Stages laid on the attacker, in mainline stages (King's Shield's Attack -1). */
+    readonly boosts?: MoveBoosts;
+    /** A share of the attacker's max HP it loses (Spiky Shield's eighth). */
+    readonly maxHpShare?: DamageFraction;
+}
+
+/**
+ * A guard move (doc 83 §3.14): the state it lays, on whom, and how its odds
+ * run. What the state holds against is the state's, not the move's
+ * (`guardHolds`), so two moves that lay one state hold the same.
+ */
+export interface MoveGuard {
+    /** The state laid: `protect`, `enduring`, or a team guard. */
+    readonly state: StatusType;
+    /** `self`: the user. `team`: the user and its team in its room. */
+    readonly reach: 'self' | 'team';
+    /**
+     * How its success is rolled. `chain`: Explorers of Sky's guard odds,
+     * lower on a repeat (`BALANCE.protectBaseChance`, then
+     * `protectConsecutiveDecay` per guard in a row). `first`: the same, but
+     * a repeat always fails (Mat Block's first-turn rule, doc 83 §4.2).
+     */
+    readonly odds: 'chain' | 'first';
+    /** What a contact move it turned away costs its user. */
+    readonly punish?: GuardPunishment;
+}
+
+/**
  * The per-move mechanics this game pins over the dex: one optional field per
  * profile field, each beating the EoS row and the rule (doc 83 §4.7). A
  * `null` takes the mechanic away (an override `hits: null` makes a move hit
@@ -60,4 +97,5 @@ export interface MoveMechanicsOverride {
     readonly selfKo?: MoveSelfKo | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    readonly guard?: MoveGuard | null;
 }

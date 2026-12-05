@@ -162,6 +162,8 @@ describe('the self states (dungeon moves 1/2)', () => {
 
     it('Endure: a lethal hit leaves the holder at 1 HP while it lasts', () => {
         const { leader, foe, context, messages } = team();
+        // A guard on EoS's chain lands at 75% (doc 83 §3.14): pinned under it.
+        setGameplayRng(() => 0);
         cast(leader, 'Endure', context);
         expect(hasStatus(leader, 'enduring')).toBe(true);
 
@@ -258,6 +260,8 @@ describe('the self states (dungeon moves 1/2)', () => {
     });
 
     it('the late Protect family is Protect', () => {
+        // A guard on EoS's chain lands at 75% (doc 83 §3.14): pinned under it.
+        setGameplayRng(() => 0);
         for (const move of ['Obstruct', 'Silk Trap', 'Burning Bulwark', 'Max Guard']) {
             const { leader, context } = team();
             cast(leader, move, context);

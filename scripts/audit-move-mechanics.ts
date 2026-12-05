@@ -454,6 +454,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     selfKo: 'self-KO',
     charge: 'charge',
     recharge: 'recharge',
+    guard: 'guard',
 };
 
 /** `range eos`, `cringe eos`: every field (and effect) whose value is not the dex fallback. */
