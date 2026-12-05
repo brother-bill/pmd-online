@@ -31,8 +31,8 @@
  *
  * The seventh is the self and team states of the withheld status moves
  * (dungeon moves 1/2): each one is the Explorers of Sky status its move
- * gives (Enduring, Focus Energy, Aqua Ring, Wish, Sure Shot, Lucky Chant,
- * Decoy), produced off a dex volatile where the dex has one and off
+ * gives (Enduring, Focus Energy, Aqua Ring, Wish, Sure Shot, Set Damage,
+ * Lucky Chant, Decoy), produced off a dex volatile where the dex has one and off
  * `MOVE_INFLICTED_STATUSES` in move-support.ts where it does not.
  *
  * The eighth is the foe-facing half (dungeon moves 2/2): Paused, Heal Block,
@@ -123,6 +123,11 @@ export type StatusType =
     | 'wish'
     /** Sure Shot (Lock-On, Mind Reader): its moves skip the accuracy roll. */
     | 'sureShot'
+    /**
+     * Set Damage (Future Sight, Doom Desire): every attack it lands deals a
+     * set amount, typeless, whatever else applies (EoS).
+     */
+    | 'setDamage'
     /** Lucky Chant: critical hits cannot land on it. */
     | 'luckyChant'
     /** Decoy (Follow Me, Rage Powder): enemies in sight go for it first. */

@@ -1,4 +1,4 @@
-import { getPMDMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { getMoveMechanics, getPMDMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
 import type { StatusType } from '../../../../shared/types/status';
@@ -157,10 +157,16 @@ export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
     //  - Lucky Chant gives the team in the room Lucky Chant.
     //  - Wish gives the user Wish, a raised natural recovery — not the
     //    mainline's delayed heal a turn later.
+    //  - Future Sight and Doom Desire give the user Set Damage, a set 30 HP
+    //    on every attack it lands for a few turns — not the mainline's
+    //    delayed hit, which is Gates to Infinity's and later (doc 83 §3.17).
+    //    Both are status moves in EoS; `PMD_MOVE_OVERRIDES` says so.
     'Lock-On': 'sureShot',
     'Mind Reader': 'sureShot',
     'Lucky Chant': 'luckyChant',
     Wish: 'wish',
+    'Future Sight': 'setDamage',
+    'Doom Desire': 'setDamage',
     // Dungeon moves 2/2: the same shape, aimed at a foe.
     //  - Block, Mean Look, Spider Web: EoS's Shadow Hold, which is this
     //    engine's `immobilized` (cannot walk, may still attack). Laid with no
@@ -684,7 +690,7 @@ export function isCallableMove(moveName: string): boolean {
     if (MOVE_CALLERS[moveName] || WEATHER_SETTING_MOVES[moveName] || FLOOR_CONDITION_MOVES[moveName]) return false;
     if (moveName === 'Double Team' || moveName === 'Struggle' || moveName === BIDE_MOVE) return false;
     const move = pmdGenerations.get(9).moves.get(moveName);
-    if (!move || move.flags.charge) return false;
+    if (!move || getMoveMechanics(moveName).charge) return false;
     return isMoveImplemented(moveName);
 }
 

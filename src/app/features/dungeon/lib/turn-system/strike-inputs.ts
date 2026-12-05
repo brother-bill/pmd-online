@@ -12,6 +12,7 @@
 import {
     getMoveMechanics,
     getPMDMove,
+    hiddenPlaceOf,
     moveDamageRule,
     ohkoAccuracy,
     ohkoRefusal,
@@ -287,8 +288,9 @@ export function strikeDamageContext(
         // calc's own Pokemon has species HP, never these.
         attackerHp: attacker.stats.hp,
         defenderHp: target.stats.hp,
-        // Dig's charge turn is this engine's "underground".
-        defenderDigging: target.stats.charging?.moveName === 'Dig',
+        // Where a two-turn move's charge turn hid the target (Dig's
+        // underground, Fly's sky): read by the moves that double there.
+        defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
         attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.

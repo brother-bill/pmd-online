@@ -427,20 +427,43 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 ### 3.8 Charge, two-turn and recharge (path, with recharge as a rider)
 
 - **Members:** dex `flags.charge` (Solar Beam, Fly, Dig, Skull Bash, Sky
-  Attack, Razor Wind, Dive, Bounce, Phantom Force, Meteor Beam), and
-  `self.volatileStatus: 'mustrecharge'` (Hyper Beam, Giga Impact, Blast
-  Burn, Frenzy Plant, Hydro Cannon, Roar of Time, Rock Wrecker,
-  Prismatic Laser).
+  Attack, Razor Wind, Dive, Bounce, Shadow Force, Phantom Force, Meteor
+  Beam, Electro Shot, Sky Drop, Geomancy, Freeze Shock, Ice Burn) plus
+  Focus Punch, a two-turn move in EoS that the dex does not flag (an `eos`
+  fact), and `self.volatileStatus: 'mustrecharge'` (Hyper Beam, Giga Impact,
+  Blast Burn, Frenzy Plant, Hydro Cannon, Roar of Time, Rock Wrecker,
+  Prismatic Laser, Eternabeam, Meteor Assault).
 - **Charge turn:** stores `stats.charging`. The release fires next turn with
-  `chargedRelease`. The rule lists the skips: sun for Solar Beam and Solar
-  Blade, No-Charger IQ (extra PP), Power Herb if added. Dig and the other
-  semi-invulnerable moves mark the body (`defenderDigging`), and the rule
-  says which moves hit it.
+  `chargedRelease`, PP-free. The skips: the weather table
+  (`weatherSkipsCharge`: Solar Beam and Solar Blade in sun, Electro Shot in
+  rain) and No-Charger IQ (extra PP). The charge rides the combat sheet
+  (`charging`), so the floor host holds it for every body it resolves
+  against (doc 55).
+- **Out of view:** Fly, Bounce and Sky Drop put the user in the sky, Dig
+  underground, Dive underwater, and Shadow Force and Phantom Force nowhere
+  for the charge turn (`hiddenPlaceOf`). `RangeResolver` leaves such a body
+  out of every move but the ones that name its place, so a line passes its
+  tile and an area skips it: Gust, Twister, Thunder and Sky Uppercut reach
+  the sky (with the mainline's Hurricane, Smack Down and Thousand Arrows),
+  Earthquake and Magnitude underground (not Fissure, in EoS), Surf and
+  Whirlpool underwater, and nothing reaches Shadow Force. Gust, Twister,
+  Earthquake, Magnitude, Surf and Whirlpool hit it twice as hard, as their
+  descriptions say (`PMD_VARIABLE_DAMAGE.hiddenBodyScalar`). Struggle cannot
+  reach it either.
 - **Recharge:** a landed damaging hit sets `recharging`. Truant's pause
-  stays the ability engine's.
-- **Replaces:** `dexEarly?.flags.charge` and the by-name `'Solar Beam'` sun
-  test (~574 to ~600) and the `mustrecharge` read (~822).
-- **File:** `move-rules/charge-recharge.ts`.
+  stays the ability engine's. A one-turn lost state (`'lostOnce'`: cringe,
+  recharging) is spent by `canAct` on the holder's next turn and never by
+  the status clock. The clock runs at the end of the turn that laid it, so
+  until 2026-12-05 a Hyper Beam's recharge was gone before the turn it was
+  meant to cost.
+- **Not taken:** EoS doubles a two-turn move's damage at the end of the
+  calc. That doubling is priced against EoS's own low powers, and this game
+  reads the mainline's base power, which already pays for the charge turn
+  (Solar Beam 120, Fly 90), so nothing doubles here. Skull Bash's Defense on
+  the charge turn (EoS, the charge only) and Meteor Beam's and Electro
+  Shot's Sp. Atk (mainline) are not built yet: the stage has to cross the
+  wire with the charge.
+- **File:** `move-rules/deferred.ts`.
 
 ### 3.9 Trapping (rider)
 
@@ -578,18 +601,25 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 
 ### 3.17 Delayed (path)
 
-- **Members:** dex `flags.futuremove` (Future Sight, Doom Desire), and Wish
-  and Yawn as delayed effects.
-- **Today:** Future Sight and Doom Desire are plain damaging hits that land
-  at once. No turn-system file mentions them, which is a mislabeled move
-  under the no-mislabel rule. Yawn's delay is already the status engine's.
-- **Path:** the use marks the target with a `delayed` state carrying the
-  damage computed now (the calc runs at use time, on the host, so every peer
-  replays one number), and the state lands it after `BALANCE.delayedMoveTurns`
-  of the target's turns (EoS: Bulbapedia's Future Sight row). If the target
-  leaves the floor, the hit is lost.
-- **Replaces:** nothing; this is new behavior and its own child ticket.
-- **File:** `move-rules/delayed.ts`.
+- **Members:** dex `flags.futuremove` (Future Sight, Doom Desire), Wish and
+  Yawn.
+- **EoS has no delayed hit.** In the Rescue Team and Explorers games Future
+  Sight and Doom Desire are status moves on the user: each gives it Set
+  Damage for 3-4 turns, under which every attack it lands deals 30 HP
+  (35 in Rescue Team), typeless, whatever else applies (Bulbapedia's
+  "Pokémon Mystery Dungeon series" row of each move, and its Mystery Dungeon
+  status table). The charge-then-hit version is Gates to Infinity's and
+  Super Mystery Dungeon's. This section first read "EoS: Bulbapedia's Future
+  Sight row" as a delay, which that row does not say.
+- **Built (2026-12-05):** the `setDamage` status (`MOVE_INFLICTED_STATUSES`,
+  `BALANCE.setDamageTurns` and `setDamageAmount`), both moves corrected to
+  Status in `PMD_MOVE_OVERRIDES`, and the resolver's `setDamageOf`, which
+  gives every landed strike the set number on the fixed-damage path: no
+  type, no STAB, no critical, no screen, no tuning layer. Before it, both
+  moves were self-range Special moves that did nothing at all.
+- **Wish** is already EoS's: a raised natural recovery for 11-12 turns, not
+  the mainline's heal a turn later. Yawn's delay is the status engine's.
+- **File:** `move-rules/deferred.ts`.
 
 **Behavior (decided): the by-name branches go, the handlers stay.** Each
 `if (moveName === X)` at `combat-resolver.ts` ~604 to ~721 becomes a lookup
@@ -834,7 +864,8 @@ to the filer. This is the split the children follow, in landing order:
    §3.15).
 7. **MR-6, area and walls:** priority to dash, field-wide to room or floor,
    and §5.2's specs (§3.5, §3.13, §4.2, §4.3).
-8. **MR-7, delayed moves:** Future Sight and Doom Desire (§3.17).
+8. **MR-7, delayed moves:** Future Sight and Doom Desire (§3.17), which are
+   EoS's Set Damage rather than a delayed hit.
 9. **MR-8, the wiki and move-info panel** show each field's source.
 
 Two fixes are named in the brief as part of this work. Neither has a

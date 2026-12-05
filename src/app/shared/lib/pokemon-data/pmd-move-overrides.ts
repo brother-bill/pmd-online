@@ -236,11 +236,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     roar: { range: 'front-1', target: 'enemy', cutsCorners: false },
 
     // ─── Deliberate deviations from canon ───
-    // No charge-turn mechanic exists: Solar Beam plays as the line it fires,
-    // instead of canon's charge-then-front-hit.
+    // Solar Beam is EoS's: it charges a turn (none in sunshine) and then
+    // hits the foe in front, cutting corners, which is its canon range row
+    // (pmd-canon-ranges.ts), so this row sets only how it looks. It used to
+    // play as a ten-tile line, from before the charge turn existed.
     solarbeam: {
-        range: 'front-10',
-        cutsCorners: true,
         animationType: 'beam',
         particleKey: 'Solar_Beam_Particle',
         beamKey: 'Beam',
@@ -294,6 +294,13 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // with a Sleepless status". With its canon party range, the dex version
     // hit the caster's own team for damage. See MOVE_INFLICTED_STATUSES.
     uproar: { pmdCategory: 'Status', pmdPower: 0 },
+    // Future Sight and Doom Desire are Special attacks that land two turns
+    // later in the mainline, and status moves in Explorers of Sky: each
+    // "gives the user the Set Damage status condition for 3-4 turns", under
+    // which every attack it lands deals 30 HP (doc 83 §3.17). The delayed
+    // hit is Gates to Infinity's. See MOVE_INFLICTED_STATUSES.
+    futuresight: { pmdCategory: 'Status', pmdPower: 0, particleKey: 'Miracle_Eye_Eye' }, // an eye that sees it coming
+    doomdesire: { pmdCategory: 'Status', pmdPower: 0, particleKey: 'Light_Ball_White' }, // the burst of light, as Luster Purge
 
     // ─── EoS accuracy the dex disagrees with ───
     // Perish Song never misses in the mainline (`accuracy: true`), and the
@@ -509,7 +516,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     counter: { damageRule: 'resolver', particleKey: 'Metal_Burst.None' }, // same move, physical half
     hypnosis: { particleKey: 'Sleep_Z' }, // put to sleep
     dreameater: { particleKey: 'Absorb' }, // a drain, psychic or not
-    futuresight: { particleKey: 'Miracle_Eye_Eye' }, // an eye that sees it coming
     lusterpurge: { particleKey: 'Light_Ball_White' }, // the burst of light it is
     trickroom: { particleKey: 'Gravity' }, // the dump's one field-warp effect
 
@@ -644,7 +650,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     dragonbreath: { particleKey: 'Dragon_Pulse_Charge' }, // dragon energy, not the grey ball
     dragonrage: { damageRule: 'fixed', particleKey: 'Draco_Meteor_Explosion' }, // the dragon family's blast
     bounce: { particleKey: 'Hammer_Arm_Smoke' }, // the landing's dust
-    doomdesire: { particleKey: 'Light_Ball_White' }, // the burst of light, as Luster Purge
     mudsport: { particleKey: 'Mud_Bomb_Hit' }, // mud flung everywhere — `Mud.None` is a 2-frame speck
     nightshade: { damageRule: 'fixed', particleKey: 'Spite' }, // the frightening mirage
     silverwind: { particleKey: 'Gust.None' }, // the white whirlwind, one layer
@@ -690,7 +695,12 @@ export const PMD_VARIABLE_DAMAGE = {
     punishmentMaxBoost: 10,
     neutralStatStage: 10,
     maxStatStage: 20,
-    diggingScalar: 2,
+    /**
+     * A move that names where a two-turn move hid its target (Earthquake on
+     * Dig, Gust on Fly, Surf on Dive) hits it this many times as hard
+     * (`doublesOnHiddenPlace`).
+     */
+    hiddenBodyScalar: 2,
     magnitude: [
         { level: 4, damage: 5, weight: 5 }, { level: 5, damage: 10, weight: 10 },
         { level: 6, damage: 15, weight: 20 }, { level: 7, damage: 25, weight: 30 },

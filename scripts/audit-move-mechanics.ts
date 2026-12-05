@@ -596,8 +596,9 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
 
 /**
  * Where current behavior differs from the doc-83 rule, read off the profile:
- * §4.1's caps, §4.2's dash, §4.3 and §5.2's room for a body, §4.4's hit cap
- * and §3.17's delay (§4.5's one-hit KO limits are built: `move-rules/ohko.ts`).
+ * §4.1's caps, §4.2's dash, §4.3 and §5.2's room for a body and §4.4's hit
+ * cap (§4.5's one-hit KO limits are built: `move-rules/ohko.ts`, and §3.17's
+ * Future Sight and Doom Desire are EoS's Set Damage: `move-rules/deferred.ts`).
  * Each names the category
  * ticket that owns the fix.
  */
@@ -644,9 +645,6 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
     }
     if (mechanics.range === 'floor' && touchesBodies(name, mechanics, target, category)) {
         gaps.push({ gap: 'reaches bodies across the floor; §4.3 and §5.2 hold it to the room', owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §5.2' });
-    }
-    if (dex?.flags.futuremove) {
-        gaps.push({ gap: 'lands at once; §3.17 delays it', owner: 'deferred', file: `${rules}/deferred.ts`, source: 'doc 83 §3.17' });
     }
     // `CANON_MOVE_RANGES` lists every Explorers range group but the plain
     // "enemy in front" one and the user's own, so an EoS move with no row is

@@ -141,8 +141,9 @@ const FLOOR_ALL = [
 const FRONT_NO_CORNERS = ['Snore', 'Rock Smash', 'Me First'];
 
 /**
- * Charge moves — canonically "User" range with a release hit in front.
- * Approximated as the release hit (no charge turn modeled).
+ * Charge moves — canonically "User" range with a release hit in front. The
+ * range here is the release hit's; the charge turn is the turn system's
+ * (`stats.charging`, `move-rules/deferred.ts`), and Bide's is its own.
  */
 const CHARGE_FRONT = [
     'Bide', 'Dig', 'Fly', 'Skull Bash', 'Bounce', 'Dive', 'Revenge', 'Avalanche',
@@ -150,7 +151,11 @@ const CHARGE_FRONT = [
 ];
 const CHARGE_FRONT_CORNERS = ['Razor Wind', 'Solar Beam', 'Sky Attack'];
 
-/** "User" — plus move-callers and inventory moves we treat as self for now. */
+/**
+ * "User" — plus move-callers and inventory moves we treat as self for now.
+ * Future Sight and Doom Desire are here because Explorers of Sky casts them
+ * on the user: each gives it Set Damage (doc 83 §3.17), not a delayed hit.
+ */
 const SELF = [
     'Acid Armor', 'Amnesia', 'Barrier', 'Conversion', 'Counter', 'Defense Curl',
     'Double Team', 'Focus Energy', 'Light Screen', 'Growth', 'Meditate', 'Minimize',

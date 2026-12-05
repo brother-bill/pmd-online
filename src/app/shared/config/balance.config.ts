@@ -2909,6 +2909,15 @@ export const BALANCE = {
     wishTurns: { min: 11, max: 12 },
     wishRegenFraction: 0.033,
     sureShotTurns: { min: 11, max: 12 },
+    /**
+     * Set Damage (Future Sight, Doom Desire, EoS): 3-4 turns, and every attack
+     * the holder lands deals 30 HP (Explorers of Time, Darkness and Sky; the
+     * Rescue Team games dealt 35). Bulbapedia's status table says 2-4 turns
+     * and both move pages 3-4; the move pages win, being the ones that
+     * describe the cast.
+     */
+    setDamageTurns: { min: 3, max: 4 },
+    setDamageAmount: 30,
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
     /**

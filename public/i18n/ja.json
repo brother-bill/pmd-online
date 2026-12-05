@@ -7662,6 +7662,7 @@
                 "luckyChant": "きゅうしょに あたらない。",
                 "paused": "まったく こうどう できない。",
                 "sureShot": "わざが かならず あたる。",
+                "setDamage": "あてた こうげきは すべて {{damage}}の ダメージに なる。",
                 "wish": "まいターン、さいだいHPの {{percent}}%が しぜんに かいふくする。"
             },
             "vitamin": "ドーピングで +{{amount}}"
@@ -17504,6 +17505,10 @@
                     "applied": "{{name}}は ねらいを さだめた！",
                     "expired": "{{name}}の ねらいが さだまらなくなった。"
                 },
+                "setDamage": {
+                    "applied": "{{name}}の こうげきが きまった ダメージに なった！",
+                    "expired": "{{name}}の こうげきが もとに もどった。"
+                },
                 "wish": {
                     "applied": "{{name}}は ねがいごとを した！",
                     "expired": "{{name}}の ねがいごとが きえた。"
@@ -18064,6 +18069,7 @@
                 "luckyChant": "おまじない",
                 "paused": "ていし",
                 "sureShot": "ひっちゅう",
+                "setDamage": "ていがくダメージ",
                 "wish": "ねがいごと"
             }
         },

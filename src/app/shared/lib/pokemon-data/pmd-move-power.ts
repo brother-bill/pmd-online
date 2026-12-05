@@ -6,6 +6,7 @@ import { randInt, weightedIndex } from '../util/rng';
 import { pmdGenerations } from './pmd-generations';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 import type { PMDDamageContext, PMDMove } from './pmd-types';
+import { doublesOnHiddenPlace } from './move-rules/hidden-place';
 
 export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-weight' | 'weight-ratio'
@@ -192,6 +193,9 @@ export function resolveMovePower(
     assertMovePower(move);
     const rule = PMD_MOVE_OVERRIDES[move.id]?.damageRule;
     const config = PMD_VARIABLE_DAMAGE;
+    // A target Dig, Fly or Dive hid, struck by a move that names the place
+    // (doc 83 §3.8): ×2 on the formula's scalar, and on Magnitude's number.
+    const hidden = doublesOnHiddenPlace(move.name, context.defenderHiddenIn) ? config.hiddenBodyScalar : 1;
     let scalar = 1;
     switch (rule) {
         case 'resolver':
@@ -246,7 +250,7 @@ export function resolveMovePower(
             const row = config.magnitude.find(row => row.level === level);
             if (!row) return movePowerError(move.name, 'invalid magnitude level');
             return {
-                fixedDamage: row.damage * (context.defenderDigging ? config.diggingScalar : 1),
+                fixedDamage: row.damage * hidden,
                 fixedTypeModifiers: true,
                 scalar,
             };
@@ -293,5 +297,5 @@ export function resolveMovePower(
     if (move.category !== 'Status' && move.basePower <= 0) {
         return movePowerError(move.name, 'unresolved zero power');
     }
-    return { power: move.basePower, scalar };
+    return { power: move.basePower, scalar: scalar * hidden };
 }
