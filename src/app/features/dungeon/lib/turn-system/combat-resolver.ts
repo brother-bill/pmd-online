@@ -146,7 +146,6 @@ import {
     type MoveHealRule,
 } from './move-support';
 import { who } from './log-ref';
-import { smashFacedWall } from './wall-dig';
 
 
 /**
@@ -287,9 +286,6 @@ const usedMoveOn = (attacker: DungeonEntity, move: string, target: DungeonEntity
         targetLevel: target.stats.level,
         target: who(target),
     });
-
-const wallSmashed = (attacker: DungeonEntity): LogLine =>
-    logLine('dungeon.log.combat.wall-smashed', { name: who(attacker) });
 
 const fainted = (entity: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.fainted', { name: who(entity) });
@@ -684,22 +680,6 @@ export class CombatResolver {
         );
 
         if (targets.length === 0) {
-            // Rock Smash at the rock face (`smashFacedWall`): nobody to hit,
-            // and the wall it faces breaks, so it did not hit "nothing".
-            if (smashFacedWall(attacker, moveName, context)) {
-                context.addMessage(usedMove(attacker, moveName));
-                context.addMessage(wallSmashed(attacker));
-                return [
-                    {
-                        hit: false,
-                        damage: 0,
-                        messages: [],
-                        targetDefeated: false,
-                        ...moveVfx(moveData),
-                        attackerPosition: { ...attacker.position },
-                    },
-                ];
-            }
             context.addMessage(
                 isRegularAttack
                     ? logLine('dungeon.log.combat.attacked-nothing', {
@@ -770,13 +750,6 @@ export class CombatResolver {
             // recoil, Counter, Aftermath) stops there; a status it caught
             // (Static, Flame Body) does not.
             if (attacker.stats.hp <= 0) break;
-        }
-
-        // Rock Smash, once its damage has resolved: the wall it faces breaks.
-        // Behind a body that is only a wall when the body was a Ghost inside
-        // the rock, and then the rock goes too.
-        if (smashFacedWall(attacker, moveName, context)) {
-            context.addMessage(wallSmashed(attacker));
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
