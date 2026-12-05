@@ -168,6 +168,31 @@ describe('mission ledger — load-time normaliser and the debug reset', () => {
         warn.mockRestore();
     });
 
+    it('drops an accepted escort to floor 1 on first access, refunding nothing (owner ruling 2026-12-04)', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const escort = (id: string, targetFloor: number) =>
+            mission(id, { type: 'escort', target: undefined, targetFloor });
+        const { save, db } = harness([
+            missionDoc('daily-2026-12-04-3', {
+                missionJson: escort('daily-2026-12-04-3', 1) as unknown as Record<string, unknown>,
+            }),
+            missionDoc('daily-2026-12-04-5', {
+                missionJson: escort('daily-2026-12-04-5', 2) as unknown as Record<string, unknown>,
+            }),
+            missionDoc('daily-2026-12-04-7'),
+        ]);
+        const profileBefore = JSON.stringify(db.collections.pmdProfile.rows);
+
+        expect((await save.getMissions()).map(m => m.id)).toEqual([
+            'daily-2026-12-04-5',
+            'daily-2026-12-04-7',
+        ]);
+        expect(db.collections.pmdMissions.rows).toHaveLength(2);
+        expect(JSON.stringify(db.collections.pmdProfile.rows)).toBe(profileBefore);
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+    });
+
     it('resetMissions drops one doc, or all of them, claimed included', async () => {
         const { save } = harness([
             missionDoc('a', { status: 'claimed' }),

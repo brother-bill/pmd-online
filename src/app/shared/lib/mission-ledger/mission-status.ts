@@ -1,4 +1,4 @@
-import type { Mission } from '@singularity/pmd-contracts';
+import { isUnfinishableEscort, type Mission } from '@singularity/pmd-contracts';
 
 /**
  * The accepted-mission ledger's rules (doc 05 §1), pure so they can be held
@@ -142,4 +142,30 @@ export function normaliseMissionDocs(docs: readonly MissionDocLike[]): MissionHe
         }
     }
     return heals;
+}
+
+/**
+ * The stored jobs the load-time pass deletes outright: escorts to a floor
+ * the board no longer posts (`isUnfinishableEscort`, owner ruling
+ * 2026-12-04: an escort to floor 1 can never be completed, so it should not
+ * exist). Only a job still waiting to be run goes, which is every such job
+ * there is: it cannot have reached `completed`, and nothing was paid for
+ * it, so nothing is refunded. A `completed` or `claimed` doc stays, however
+ * it got there, because it is either claimable or history.
+ *
+ * An unknown status counts as `accepted` here, the state the normaliser
+ * would heal it to. A `missionJson` that does not look like a mission is
+ * left alone.
+ */
+export function unfinishableEscortJobs<D extends MissionDocLike & { missionJson: Record<string, unknown> }>(
+    docs: readonly D[],
+): D[] {
+    return docs.filter(doc => {
+        if (doc.status === 'completed' || doc.status === 'claimed') return false;
+        const { type, targetFloor } = doc.missionJson;
+        return (
+            typeof targetFloor === 'number' &&
+            isUnfinishableEscort({ type: type as Mission['type'], targetFloor })
+        );
+    });
 }
