@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` since the EoS poisons, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v94e40244.json` since the EoS fixed, OHKO and HP-based damage, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,17 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `43879917` today. The poisons ticking at Explorers of Sky's rates
+- It is `94e40244` today. The fixed, one-hit KO and HP-based damage rules
+  held to Explorers of Sky (2026-12-05, #5461, doc 83 §3.2 to §3.4) moved it
+  from `43879917`: Flail, Reversal, Crush Grip, Wring Out, Low Kick, Grass
+  Knot, Gyro Ball, Trump Card and Punishment multiply calc-scale power
+  instead of an EoS power bar (they dealt 1 to 3), Eruption and Water Spout
+  take EoS's falloff, Psywave takes type matchup and STAB, Super Fang fails
+  on 1 HP, and a one-hit KO has no effect on a higher level. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion
+  94e40244: 112 rows, 85280 sims, 338 candidates"), and
+  `bank.v43879917.json` is gone. §9.5's curve was not re-measured on it.
+- It was `43879917` before that. The poisons ticking at Explorers of Sky's rates
   (2026-12-04, #5509) moved it from `4c24a7e6`: poison is 2 HP at the end
   of the next turn and every 20 after, bad poison 6 HP the same way every 5
   (it was 1 and 2 HP every 2 turns), so a poisoned fighter loses a
