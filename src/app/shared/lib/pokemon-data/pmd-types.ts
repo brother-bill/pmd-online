@@ -173,6 +173,13 @@ export interface PMDDamageContext {
     attackerHasStatus?: boolean;
     defenderHasStatus?: boolean;
     /**
+     * The defender is poisoned or badly poisoned: Venoshock's rule (its
+     * damage doubles, Gates to Infinity and Super Mystery Dungeon). Narrower
+     * than `defenderHasStatus`, which any affliction sets. Omitted = not
+     * poisoned.
+     */
+    defenderPoisoned?: boolean;
+    /**
      * Force the smogon Move's hit count (multi-hit handling): the resolver
      * passes 1 and applies per-strike rolls itself — otherwise the calc
      * folds a fixed 3 strikes into one total and the 2-5 spread never runs.

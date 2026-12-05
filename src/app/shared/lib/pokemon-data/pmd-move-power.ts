@@ -9,7 +9,7 @@ import type { PMDDamageContext, PMDMove } from './pmd-types';
 
 export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-weight' | 'weight-ratio'
-    | 'half-speed' | 'faster-user' | 'pp'
+    | 'half-speed' | 'faster-user' | 'poisoned-target' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift'
     | 'resolver';
@@ -278,6 +278,9 @@ export function resolveMovePower(
             break;
         case 'faster-user':
             scalar = context.attackerFaster ? config.fasterUserScalar : 1;
+            break;
+        case 'poisoned-target':
+            scalar = context.defenderPoisoned ? config.poisonedTargetScalar : 1;
             break;
         case 'pp':
             scalar = tier(required(context.movePpFraction, move.name, 'movePpFraction'), config.ppScalars);

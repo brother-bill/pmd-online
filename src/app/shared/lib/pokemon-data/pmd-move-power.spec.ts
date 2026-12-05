@@ -263,7 +263,7 @@ describe('the moves EoS never had, on their EoS sibling\'s rule', () => {
     const real = { attackerLevel: 30, defenderLevel: 30, attackerHp: 40, defenderHp: 40 };
 
     it.each([
-        ['Electro Ball', 'faster-user'], ['Heavy Slam', 'weight-ratio'], ['Heat Crash', 'weight-ratio'],
+        ['Electro Ball', 'faster-user'], ['Venoshock', 'poisoned-target'], ['Heavy Slam', 'weight-ratio'], ['Heat Crash', 'weight-ratio'],
         ['Hard Press', 'target-hp'], ['Nature\'s Madness', 'fixed'], ['Ruination', 'fixed'],
         ['Guardian of Alola', 'fixed'], ['Final Gambit', 'fixed'],
     ])('%s is on the %s rule', (name, rule) => {
@@ -274,6 +274,13 @@ describe('the moves EoS never had, on their EoS sibling\'s rule', () => {
         const move = getPMDMove('Electro Ball');
         expect(resolveMovePower(move, {}, 10)).toEqual({ power: 60, scalar: 1 });
         expect(resolveMovePower(move, { attackerFaster: true }, 10)).toEqual({ power: 60, scalar: 1.5 });
+    });
+
+    it('Venoshock: the dex\'s 65 power, ×2 on a poisoned or badly poisoned target (GtI, SMD)', () => {
+        const move = getPMDMove('Venoshock');
+        expect(resolveMovePower(move, {}, 10)).toEqual({ power: 65, scalar: 1 });
+        expect(resolveMovePower(move, { defenderHasStatus: true }, 10)).toEqual({ power: 65, scalar: 1 });
+        expect(resolveMovePower(move, { defenderPoisoned: true }, 10)).toEqual({ power: 65, scalar: 2 });
     });
 
     it.each(['Heavy Slam', 'Heat Crash'])('%s: 40 power over the main series\' weight-ratio classes', name => {
