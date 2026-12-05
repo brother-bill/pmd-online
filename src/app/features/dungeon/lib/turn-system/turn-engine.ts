@@ -109,7 +109,7 @@ import {
     isLevelCapped,
 } from '../progression';
 import type { RecruitModifiers } from '../progression';
-import { burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
+import { breaksIntoTile, burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
     iqQuickHealer,
@@ -593,6 +593,18 @@ export class TurnEngine implements TurnEngineContext {
      * move intent instead (`consumeLastMoveSwap`).
      */
     onShopkeeperSwapped?: (from: GridPosition, to: GridPosition) => void;
+    /**
+     * A wall breaker's committed step landed on a breakable wall (Absolute
+     * Mover, `TerrainTraversal.breaksWalls`): `at` is that wall, `breaker`
+     * who broke it. Called BEFORE the move resolves, after the belly cost is
+     * spent and any buried item there is dug out onto the tile
+     * (`digOutBuriedItem`), so the step's own tile check picks it up. The
+     * scene wires it to `applyWallBreak` (which rewrites the data manager
+     * this engine reads walkability from) and an item re-render; in a party
+     * the same hook is where `at` goes out as the `breakWall` intent. With
+     * no hook wired nothing breaks.
+     */
+    onWallBroken?: (at: GridPosition, breaker: DungeonEntity) => void;
     /** MP host: announce shared mission-escort steps; the host already moved the ally locally. */
     onEscortMoved?: (escort: DungeonEntity, to: GridPosition, direction: Direction8) => void;
     /** Fires at the end of every full round — the MP host diffs enemy HP here. */
@@ -2127,6 +2139,7 @@ export class TurnEngine implements TurnEngineContext {
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwapped = false;
         this.leaderVacated = { ...oldPos };
+        this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
         // this lookup is what stands between "trade places" and "stand
         // inside your partner". Fall back to a scan of the live entity list
@@ -2177,6 +2190,25 @@ export class TurnEngine implements TurnEngineContext {
         const committed = this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
         this.recordShopCheckoutBoundary(committed ? 'movement-commit' : 'movement-rejected');
         return Promise.resolve();
+    }
+
+    /**
+     * Absolute Mover: the leader's step onto a breakable wall breaks it
+     * before the step resolves. Only the leader's own step gets here
+     * (`commitPlayerMove`, its main and speed sub-round steps): allies and
+     * the AI plan with `isWalkableFor`, which leaves a breaker's walls solid,
+     * so they follow on foot. A diagonal step's corners were already judged
+     * by `movementCornersClear` as a phaser's are, and only `at` breaks.
+     * Costs `BALANCE.wallBreakBellyCost` (none where the belly clock is off,
+     * the dojo), and a buried item in the wall becomes a floor item there.
+     */
+    private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
+        if (!this.onWallBroken) return;
+        const tile = this.dataManager.getTileAt(at.x, at.y);
+        if (!tile || !breaksIntoTile(tile.type, traversalOf(breaker.stats), tile.breakable)) return;
+        if (!this.bellyDisabled) this.store.depleteBelly(BALANCE.wallBreakBellyCost);
+        this.dungeonState.digOutBuriedItem(at.x, at.y);
+        this.onWallBroken({ x: at.x, y: at.y }, breaker);
     }
 
     /**
@@ -4252,6 +4284,11 @@ export class TurnEngine implements TurnEngineContext {
      * that field is memoized off species and ability and is meant to outlive
      * any one floor — a status must never be able to bake itself into it.
      * Only `walls` moves; a Ghost keeps its water and its lava.
+     *
+     * An Absolute Mover's walls are solid here (no `breakable` is passed to
+     * `canEnterTile`): it breaks a wall only on the leader's own step
+     * (`breakWallUnder`), so every planner that reads this (the AI, an
+     * ally's follow, attack reach) treats rock as rock for it.
      */
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);

@@ -1223,10 +1223,12 @@ export class DungeonPlayer {
      * through? Walls, corner cutting, terrain, rooting and bodies — the
      * check a key press makes (`canMoveToWithDiagonalChecks`), so the click
      * walk's planner cannot disagree with it. `ignoreBodies` asks whether the
-     * step is legal with nobody standing on the tile.
+     * step is legal with nobody standing on the tile. A planned walk never
+     * digs: an Absolute Mover's wall costs belly, so breaking one is a step
+     * the player takes on purpose, and a tapped walk goes round the rock.
      */
     public canWalkStep(sx: number, sy: number, dx: number, dy: number, ignoreBodies = false): boolean {
-        return this.canMoveToWithDiagonalChecks(sx, sy, dx, dy, ignoreBodies);
+        return this.canMoveToWithDiagonalChecks(sx, sy, dx, dy, ignoreBodies, false);
     }
 
     /** Facing in place: Z / C / R or pad Y held, or the HUD's face toggle on. */
@@ -1536,13 +1538,18 @@ export class DungeonPlayer {
      * Main logic for checking whether we can move from (sx, sy) with (dx, dy),
      * taking diagonal corner-block logic into account and special type 0 / type 1 rules.
      */
-    /** `ignoreBodies`: would the step be legal with nobody standing on the tile? */
+    /**
+     * `ignoreBodies`: would the step be legal with nobody standing on the
+     * tile? `dig`: may a wall breaker's step land on a breakable wall (the
+     * engine breaks it as the step commits)? False for a planned walk.
+     */
     private canMoveToWithDiagonalChecks(
         sx: number,
         sy: number,
         dx: number,
         dy: number,
         ignoreBodies = false,
+        dig = true,
     ): boolean {
         // Held or rooted: no direction is walkable (see the hook).
         if (this.movementRooted?.()) return false;
@@ -1564,8 +1571,13 @@ export class DungeonPlayer {
             movementCornersClear(
                 { x: sx, y: sy },
                 { x: nx, y: ny },
-                pos => this.isWall(pos.x, pos.y) && !(this.terrainPolicy?.(0) ?? false),
-            ) && this.canStandOn(nx, ny, ignoreBodies)
+                // A breaker's corner is cleared by a wall it COULD break,
+                // exactly as a phaser's is by one it could enter. Only the
+                // destination breaks; the corners stay rock.
+                pos =>
+                    this.isWall(pos.x, pos.y) &&
+                    !(this.terrainPolicy?.(0, dig && this.isBreakable(pos.x, pos.y)) ?? false),
+            ) && this.canStandOn(nx, ny, ignoreBodies, dig)
         );
     }
 
@@ -1573,11 +1585,13 @@ export class DungeonPlayer {
      * Type-based terrain rules for the leader (terrain-traversal.ts): the
      * scene wires this to canEnterTile with the leader's stats + the
      * dungeon's water/lava kind. Called with the DmaType tile type
-     * (0 wall, 1 secondary, 2 floor). Absent → walls and secondary block.
+     * (0 wall, 1 secondary, 2 floor) and, for a wall, whether that wall is
+     * breakable (`DungeonTileData.breakable`), which an Absolute Mover may
+     * step onto. Absent → walls and secondary block.
      */
-    private terrainPolicy?: (tileType: number) => boolean;
+    private terrainPolicy?: (tileType: number, breakable?: boolean) => boolean;
 
-    setTerrainPolicy(policy: (tileType: number) => boolean): void {
+    setTerrainPolicy(policy: (tileType: number, breakable?: boolean) => boolean): void {
         this.terrainPolicy = policy;
     }
 
@@ -1585,12 +1599,13 @@ export class DungeonPlayer {
      * canStandOn(x, y): can we stand on tile (x,y) orthogonally?
      * DmaType: 0 = wall, 1 = secondary (water/lava), 2 = floor.
      */
-    private canStandOn(x: number, y: number, ignoreBodies = false): boolean {
+    private canStandOn(x: number, y: number, ignoreBodies = false, dig = true): boolean {
         const tile = this.dataManager.getTileAt(x, y);
         if (!tile) return false;
 
         if (tile.type === 0 || tile.type === 1) {
-            if (!(this.terrainPolicy?.(tile.type) ?? false)) return false;
+            const breakable = dig && tile.type === 0 && tile.breakable;
+            if (!(this.terrainPolicy?.(tile.type, breakable) ?? false)) return false;
         }
 
         // Body blocking: check if another entity occupies this tile
@@ -1606,6 +1621,11 @@ export class DungeonPlayer {
         const tile = this.dataManager.getTileAt(x, y);
         if (!tile) return true; // out of bounds => treat as wall
         return tile.type === 0;
+    }
+
+    /** Whether the wall at (x, y) can be broken (`DungeonTileData.breakable`). */
+    private isBreakable(x: number, y: number): boolean {
+        return this.dataManager.getTileAt(x, y)?.breakable === true;
     }
 
     private updateDirection(dx: number, dy: number) {

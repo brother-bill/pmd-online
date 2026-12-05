@@ -7606,7 +7606,7 @@
                 "defender": "Defensa y Def. Esp. ×{{up}}; Ataque y At. Esp. ×{{down}}.",
                 "time-tripper": "+{{levels}} nivel de velocidad de acción.",
                 "all-terrain-hiker": "Cruza el agua y la lava.",
-                "absolute-mover": "Atraviesa las paredes."
+                "absolute-mover": "Rompe las paredes a su paso."
             },
             "state": {
                 "sleep": "No puede actuar hasta que despierte.",
