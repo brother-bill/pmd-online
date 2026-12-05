@@ -128,8 +128,10 @@ export {
     PROTECTION_STATES,
     PROTECTION_STATES_BY_NAME,
 } from './move-rules/protection';
+export { EOS_NOT_STAGES, EOS_STAT_STAGES } from './move-rules/stat-stages';
 export {
     EOS_DRAIN_SHARE,
     EOS_RECOIL_MAX_HP_SHARE,
     resolveRecoilMaxHp,
 } from './move-rules/recoil-drain';
+export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';

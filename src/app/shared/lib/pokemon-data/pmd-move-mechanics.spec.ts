@@ -8,15 +8,44 @@ import { moveDamageRule } from './pmd-move-power';
 import { pmdGenerations } from './pmd-generations';
 import { mapDexStatus } from './move-rules/dex-status';
 import { EOS_CRINGE_PERCENT } from './move-rules/flinch';
+import { DEX_ONHIT_BOOSTS, EOS_STAT_STAGES, nonEosStageSteps } from './move-rules/stat-stages';
+import type { MoveBoosts } from './move-rules/mechanics-types';
 import { MOVE_MECHANIC_CATEGORIES, type MoveMechanicCategory } from './move-rules/move-rule';
 
 /**
  * The move mechanics profile changes no behavior (doc 83 §2, parent #5461):
- * every field is what combat read off the dex before it existed. This spec
+ * every field is what combat read off the dex before it existed, plus the
+ * category tickets' rules since (the cringe chances, #2230; the stat-move
+ * steps, doc 83 §4.9). This spec
  * derives those values here the way combat used to, straight from the gen-9
  * dex and the adapter, and holds the profile to them: for a sample from
  * every category, and then for every move in the dex.
  */
+
+/** The dex's mainline stages doubled, as combat applied every stat move before the stat-moves ticket. */
+function doubled(boosts: MoveBoosts | undefined): MoveBoosts | null {
+    if (!boosts) return null;
+    return Object.fromEntries(
+        Object.entries(boosts).map(([stat, change]) => [stat, change * BALANCE.pmdStagesPerMainlineStage]),
+    );
+}
+
+/**
+ * The stat-moves ticket's rule, in steps: EoS's own row, doc 83 §4.9's
+ * one-step-a-stage rule under its cap for a move EoS never had, otherwise
+ * the dex doubled.
+ */
+function stageSteps(
+    id: string,
+    field: 'boosts' | 'selfBoosts',
+    boosts: MoveBoosts | undefined,
+    onUser: boolean,
+): MoveBoosts | null {
+    const row = EOS_STAT_STAGES[id]?.[field];
+    if (row) return row;
+    if (!(id in PMD_MOVE_DATA) && boosts) return nonEosStageSteps(boosts, onUser);
+    return doubled(boosts);
+}
 
 /** The dex drain share, held to `BALANCE.nonEosDrainShareCap` for a move EoS never had. */
 function cappedDrain(dex: Move | undefined): readonly number[] | null {
@@ -31,6 +60,8 @@ function todaysValues(name: string) {
     const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
     const adapted = getPMDMove(name);
     const multihit = dex?.multihit;
+    const id = dex?.id ?? '';
+    const eosEffect = EOS_STAT_STAGES[id]?.effect;
     const isEos = Object.hasOwn(PMD_MOVE_DATA, dex?.id ?? '');
     // The multi-hit ticket's rule (doc 83 §3.1, §4.4): Sky's counts are the
     // dex's, with Triple Kick rising; a non-EoS count is held to the cap,
@@ -45,8 +76,8 @@ function todaysValues(name: string) {
             : typeof multihit === 'number'
               ? { min: Math.min(multihit, cap), max: Math.min(multihit, cap), ...rising }
               : { min: Math.min(multihit[0], cap), max: Math.min(multihit[1], cap), ...rising },
-        boosts: dex?.boosts ?? null,
-        selfBoosts: dex?.self?.boosts ?? null,
+        boosts: dex ? stageSteps(id, 'boosts', dex.boosts ?? DEX_ONHIT_BOOSTS[id], dex.target === 'self') : null,
+        selfBoosts: dex ? stageSteps(id, 'selfBoosts', dex.self?.boosts, true) : null,
         status: dex?.status ?? null,
         volatileStatus: dex?.volatileStatus ? String(dex.volatileStatus) : null,
         recoil: dex?.recoil ?? null,
@@ -75,13 +106,22 @@ function todaysValues(name: string) {
                       ? own / 100
                       : laid === 'cringe'
                         ? Math.min(dexPercent / 100, BALANCE.nonEosCringeChanceCap)
-                        : dexPercent / 100;
+                        : laid === null && eosEffect
+                          ? eosEffect.percent / 100
+                          : dexPercent / 100;
+            // A stage secondary: EoS's row replaces it outright, else the
+            // rule for a non-EoS move, else the dex doubled.
+            const stagesOf = (boosts: MoveBoosts | undefined, onUser: boolean, field: 'boosts' | 'selfBoosts') => {
+                if (eosEffect && (secondary.boosts || secondary.self?.boosts)) return eosEffect[field] ?? null;
+                if (!boosts) return null;
+                return id in PMD_MOVE_DATA ? doubled(boosts) : nonEosStageSteps(boosts, onUser);
+            };
             return {
                 lays: laid,
                 status: secondary.status ?? null,
                 volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
-                boosts: secondary.boosts ?? null,
-                selfBoosts: secondary.self?.boosts ?? null,
+                boosts: stagesOf(secondary.boosts, false, 'boosts'),
+                selfBoosts: stagesOf(secondary.self?.boosts, true, 'selfBoosts'),
                 chance,
                 dexChance: dexPercent,
             };

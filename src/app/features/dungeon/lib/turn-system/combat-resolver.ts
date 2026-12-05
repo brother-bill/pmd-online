@@ -20,7 +20,14 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveGuard, PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
 import { landedDamage } from './landed-damage';
-import { strikeDamageContext, strikeHitChance, strikeIsSureHit, strikeMoveType, type StrikeUse } from './strike-inputs';
+import {
+    strikeDamageContext,
+    strikeHitChance,
+    strikeIsSureHit,
+    strikeMoveAccuracy,
+    strikeMoveType,
+    type StrikeUse,
+} from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
@@ -725,7 +732,7 @@ export class CombatResolver {
         // Present's gift and Psywave's share are the same kind of thing as
         // Magnitude's level: settled once here, read by every target.
         if (rule === 'present') use.presentPower = rollPresent();
-        if (moveData?.id === 'psywave') use.psywavePercent = rollPsywave();
+        if (moveData?.id === 'psywave') use.psywaveRatio = rollPsywave();
         if (action.damageScale !== undefined) use.damageScale = action.damageScale;
 
         // One target at a time, in RangeResolver's order (doc 07 §3.5): its
@@ -1085,7 +1092,7 @@ export class CombatResolver {
 
         if (!attacker.stats.types.includes('Ghost')) {
             const messages: LogLine[] = [];
-            const boostDeltas = this.applyStatStages(
+            const boostDeltas = this.applyStageSteps(
                 context,
                 attacker,
                 NON_GHOST_CURSE_BOOSTS,
@@ -1973,10 +1980,30 @@ export class CombatResolver {
             };
         }
 
+        // A one-hit KO has no effect on a boss or on a higher level (doc 83
+        // §4.5): said before the accuracy roll, so the refusal draws nothing
+        // and reads as what it is, not as a miss.
+        const ownAccuracy = typeless ? (move?.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target);
+        if (ownAccuracy === null) {
+            const refused = noEffect(target);
+            context.addMessage(refused);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [refused],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+                typeEffectiveness: 0,
+            };
+        }
+
         // A linked chain taxes every cast in it. Scaling the move's OWN
         // accuracy keeps a PMD sure-hit (accuracy 0) sure — see
         // `EntityAction.accuracyScale`.
-        const moveAccuracy = (move?.accuracy ?? 100) * accuracyScale;
+        const moveAccuracy = ownAccuracy * accuracyScale;
         if (!this.checkAccuracy(moveAccuracy, attacker, target, context.getWeather?.())) {
             const missMsg = typeless
                 ? logLine('dungeon.log.combat.missed-attack', {
@@ -2697,7 +2724,7 @@ export class CombatResolver {
             }
         } else if (mechanics.boosts) {
             attempted = true;
-            boostDeltas = this.applyStatStages(context, target, mechanics.boosts, messages, attacker);
+            boostDeltas = this.applyStageSteps(context, target, mechanics.boosts, messages, attacker);
         }
 
         // Rest (doc 30 §1.1, G4d): the dex would sleep the user AND heal it to
@@ -2732,7 +2759,7 @@ export class CombatResolver {
                 }));
                 addDeltas(
                     boostDeltas,
-                    this.applyStatStages(context, target, MOVE_BOOSTS[STOCKPILE_MOVE], messages, attacker),
+                    this.applyStageSteps(context, target, MOVE_BOOSTS[STOCKPILE_MOVE], messages, attacker),
                 );
             } else {
                 messages.push(logLine('dungeon.log.combat.failed'));
@@ -2858,7 +2885,7 @@ export class CombatResolver {
             } else if (gatedOut) {
                 messages.push(statusUnaffectedMessage(target));
             } else {
-                addDeltas(out.boostDeltas, this.applyStatStages(context, target, boosts, messages, attacker));
+                addDeltas(out.boostDeltas, this.applyStageSteps(context, target, boosts, messages, attacker));
             }
         }
 
@@ -2871,7 +2898,7 @@ export class CombatResolver {
                 const stat = pick(open);
                 addDeltas(
                     out.boostDeltas,
-                    this.applyStatStages(context, target, { [stat]: ACUPRESSURE_STAGES }, messages, attacker),
+                    this.applyStageSteps(context, target, { [stat]: ACUPRESSURE_STAGES }, messages, attacker),
                 );
             }
         }
@@ -3048,7 +3075,7 @@ export class CombatResolver {
         // and guards blown away. The Fog goes in the turn engine, with the
         // weather, so every screen on a shared floor clears it.
         if (moveName === DEFOG_MOVE) {
-            addDeltas(out.boostDeltas, this.applyStatStages(context, target, { evasion: -1 }, messages, attacker));
+            addDeltas(out.boostDeltas, this.applyStageSteps(context, target, { evasion: -1 }, messages, attacker));
             for (const state of DEFOG_CLEARS) {
                 if (!hasStatus(target, state)) continue;
                 context.cureStatusOnEntity?.(target, state);
@@ -3064,7 +3091,7 @@ export class CombatResolver {
         const drench = POISONED_ONLY_BOOSTS[moveName];
         if (drench) {
             if (hasStatus(target, 'poison') || hasStatus(target, 'badPoison')) {
-                addDeltas(out.boostDeltas, this.applyStatStages(context, target, drench, messages, attacker));
+                addDeltas(out.boostDeltas, this.applyStageSteps(context, target, drench, messages, attacker));
             } else {
                 messages.push(statusUnaffectedMessage(target));
             }
@@ -3087,7 +3114,7 @@ export class CombatResolver {
                     messages.push(recovered(attacker, healAmount));
                 }
             }
-            addDeltas(out.boostDeltas, this.applyStatStages(context, target, { atk: -1 }, messages, attacker));
+            addDeltas(out.boostDeltas, this.applyStageSteps(context, target, { atk: -1 }, messages, attacker));
             return out;
         }
 
@@ -3332,7 +3359,7 @@ export class CombatResolver {
                 // The attacker's own boost is not an effect "on this
                 // Pokémon", so Shield Dust does not eat it.
                 if (effect.selfBoosts) {
-                    this.applyStatStages(context, attacker, effect.selfBoosts, messages, attacker);
+                    this.applyStageSteps(context, attacker, effect.selfBoosts, messages, attacker);
                 }
                 if (!dusted) {
                     dusted = true;
@@ -3362,13 +3389,13 @@ export class CombatResolver {
                 }
             }
             if (effect.boosts) {
-                const deltas = this.applyStatStages(context, target, effect.boosts, messages, attacker);
+                const deltas = this.applyStageSteps(context, target, effect.boosts, messages, attacker);
                 for (const [key, delta] of Object.entries(deltas)) {
                     applied.boostDeltas[key] = (applied.boostDeltas[key] ?? 0) + delta;
                 }
             }
             if (effect.selfBoosts) {
-                this.applyStatStages(context, attacker, effect.selfBoosts, messages, attacker);
+                this.applyStageSteps(context, attacker, effect.selfBoosts, messages, attacker);
             }
         }
 
@@ -3379,11 +3406,35 @@ export class CombatResolver {
     }
 
     /**
-     * Apply mainline boost data onto the PMD 0–20 stat-stage scale
-     * (±2 PMD stages per mainline stage — doc 07 §3). Returns the
-     * post-clamp PMD deltas actually applied, keyed by stage key.
+     * Apply MAINLINE boost data onto the PMD 0–20 stat-stage scale (±2 PMD
+     * stages per mainline stage — doc 07 §3): what an ability's stage change
+     * still is (Storm Drain's Sp. Atk). A move's stages are steps already
+     * (`applyStageSteps`). Returns the post-clamp PMD deltas actually
+     * applied, keyed by stage key.
      */
     private static applyStatStages(
+        context: TurnEngineContext,
+        target: DungeonEntity,
+        boosts: Partial<Record<string, number | undefined>>,
+        messages: LogLine[],
+        source?: DungeonEntity,
+    ): Record<string, number> {
+        const steps: Record<string, number> = {};
+        for (const [stat, change] of Object.entries(boosts)) {
+            if (change) steps[stat] = change * BALANCE.pmdStagesPerMainlineStage;
+        }
+        return this.applyStageSteps(context, target, steps, messages, source);
+    }
+
+    /**
+     * Apply a move's stage changes, in STEPS on the 0–20 scale: the mechanics
+     * profile's (`move-rules/stat-stages.ts`: EoS's own count, or doc 83
+     * §4.9's rule for a move EoS never had) and the by-name tables' (EoS's
+     * and Super's counts). Simple doubles them, abilities and Mist refuse
+     * drops, Speed moves one travel level whatever the number. Returns the
+     * post-clamp deltas actually applied, keyed by stage key.
+     */
+    private static applyStageSteps(
         context: TurnEngineContext,
         target: DungeonEntity,
         boosts: Partial<Record<string, number | undefined>>,
@@ -3447,8 +3498,7 @@ export class CombatResolver {
             // holder is worth twice as much and so is a Growl. Applied after
             // every refusal above, so an immunity still wins outright rather
             // than blocking twice as much of nothing.
-            const pmdChange =
-                change * BALANCE.pmdStagesPerMainlineStage * abilityStatChangeScalar(target);
+            const pmdChange = change * abilityStatChangeScalar(target);
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
             target.stats.statStages[stageKey] = newStage;

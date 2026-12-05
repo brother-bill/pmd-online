@@ -8,12 +8,13 @@ describe('move rules: fixed damage', () => {
         expect(resolveDamageRule(moveRuleInput('Tackle'))).toEqual({ value: null, source: 'dex' });
     });
 
-    it('holds the fixed, level, one-hit KO and HP rules, not the mainline or resolver ones', () => {
-        for (const name of ['Sonic Boom', 'Fissure', 'Flail', 'Low Kick', 'Magnitude', 'Return']) {
+    it('holds the fixed, level, one-hit KO and HP rules, the non-EoS moves on them, not the resolver ones', () => {
+        for (const name of ['Sonic Boom', 'Fissure', 'Flail', 'Low Kick', 'Magnitude', 'Return', 'Eruption',
+            'Electro Ball', 'Heavy Slam', 'Hard Press']) {
             const input = moveRuleInput(name);
             expect(fixedDamageRule.matches(input, mechanicsOf(input)), name).toBe(true);
         }
-        for (const name of ['Electro Ball', 'Beat Up', 'Tackle']) {
+        for (const name of ['Beat Up', 'Tackle']) {
             const input = moveRuleInput(name);
             expect(fixedDamageRule.matches(input, mechanicsOf(input)), name).toBe(false);
         }

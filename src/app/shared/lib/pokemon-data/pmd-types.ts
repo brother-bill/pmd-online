@@ -116,6 +116,8 @@ export interface PMDDamageContext {
     defenderDigging?: boolean;
     /** Actual Half Speed status; statStages.speed is not travel speed. */
     attackerHalfSpeed?: boolean;
+    /** The user's travel speed is above the target's (Electro Ball's rule). */
+    attackerFaster?: boolean;
     attackerIq?: number;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;
@@ -129,8 +131,8 @@ export interface PMDDamageContext {
      */
     attackerHp?: number;
     defenderHp?: number;
-    /** Psywave's share of the user's level, rolled once per use (`rollPsywave`). */
-    psywavePercent?: number;
+    /** Psywave's share of the user's level in 256ths, rolled once per use (`rollPsywave`). */
+    psywaveRatio?: number;
     /** Present's gift power for this use (`rollPresent`); the heal never reaches the calc. */
     presentPower?: number;
     /** The dungeon the floor belongs to — Hidden Power's type and power. */

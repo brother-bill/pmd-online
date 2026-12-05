@@ -28,6 +28,7 @@ import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
+import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
@@ -40,6 +41,7 @@ import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
@@ -361,8 +363,48 @@ export const ABILITY_TABLE: WikiTable = {
         .map(effect => [effect.name, abilityState(effect.name, effect.mechanic.kind), abilityDetail(effect)]),
 };
 
+/**
+ * Who has each ability as the game reads it: a Pokémon's first ability
+ * (`species.abilities['0']`, as `createEntityStats` takes it), over every
+ * species in the dex and every Mega forme (`megaFormes`, whose ability a
+ * Mega Evolved leader takes). Names in dex order.
+ */
+function abilityHolders(): Map<string, string[]> {
+    const holders: { ability: string; name: string; num: number }[] = [];
+    for (const species of gen.species) {
+        if (species.forme || species.num <= 0) continue;
+        holders.push({ ability: species.abilities['0'], name: species.name, num: species.num });
+    }
+    for (const mega of megaFormes()) {
+        holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
+    }
+    holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
+    const out = new Map<string, string[]>();
+    for (const { ability, name } of holders) out.set(ability, [...(out.get(ability) ?? []), name]);
+    return out;
+}
+
+const ABILITY_HOLDERS = abilityHolders();
+
+/**
+ * Abilities a Pokémon has that the table above does not describe (#5647):
+ * they have no dungeon effect of their own yet. The game shows the
+ * main-series summary for one (the team screen's fallback), so the page
+ * prints that one too.
+ */
+export const ABILITY_UNBUILT: WikiTable = {
+    caption: 'Abilities not built yet',
+    headings: ['Ability', 'Pokémon with it', 'Main-series effect'],
+    rows: [...ABILITY_HOLDERS.keys()]
+        .filter(name => !PMD_ABILITY_EFFECTS[name])
+        .sort((a, b) => a.localeCompare(b))
+        .map(name => [name, ABILITY_HOLDERS.get(name)!.join(', '), gen.abilities.get(name)?.shortDesc ?? '']),
+};
+
 export const ABILITY_COUNTS = {
     total: Object.keys(PMD_ABILITY_EFFECTS).length,
+    /** A Pokémon has it, and the table does not describe it. */
+    unbuilt: ABILITY_UNBUILT.rows.length,
     /** Described and not built yet. */
     inert: Object.values(PMD_ABILITY_EFFECTS).filter(
         e => e.mechanic.kind === 'none' && !ABILITY_HANDLED_ELSEWHERE[e.name],
@@ -1245,7 +1287,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
                 section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
-                section('where-pokemon-live', 'Where each Pokémon lives: search by name, or pick a dungeon.'),
+                section('where-pokemon-live', 'Where each Pokémon lives: search by name, pick a dungeon, or browse the Pokédex.'),
                 section('shiny', 'Shiny Pokémon: the odds, and every way to get one.'),
                 section('rank', 'Team rank, daily jobs on the bulletin board and rescue codes.'),
             ] },
@@ -1491,7 +1533,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], more: { paragraphs: [
                 'Damage is multiplied by the attacker’s stage and divided by the defender’s, on this same table. A critical hit ignores the attacker’s drops and the defender’s raises.',
             ] }, table: STAT_STAGES,
-            difference: `A main-series stage is ${BALANCE.pmdStagesPerMainlineStage} stages here, and each one is worth less: one Swords Dance is ×${stageToMultiplier(10 + 2 * BALANCE.pmdStagesPerMainlineStage)}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4.` },
+            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ×${stageToMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0))}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1504,8 +1546,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'Every move has the same critical chance. Slash and Stone Edge get no extra.' },
             { title: 'Multi-hit and special moves', bullets: [
                 'A 2–5 hit move strikes 2 or 3 times 35% of the time each, and 4 or 5 times 15% each. Each strike rolls its own accuracy, critical hit and damage.',
-                `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level. Super Fang halves the target’s HP, and Endeavor brings it down to yours.`,
-                'Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit. Sturdy at full HP survives with 1 HP.',
+                `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave half to one and a half times your level (this one does take type matchup and STAB). Super Fang halves the target’s HP, so it fails on a target with 1 HP left, and Endeavor brings it down to yours.`,
+                `Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit: ${PMD_MOVE_OVERRIDES['fissure'].pmdAccuracy}% at your own level, 1% more for each level you stand above the target, ${BALANCE.ohkoAccuracyMax}% at most. They have no effect on a boss or on a higher-level target. Sturdy at full HP survives with 1 HP.`,
                 `Counter, Mirror Coat and Metal Burst put a guard on you for ${BALANCE.counterTurns} turns that returns hits as they land.`,
             ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike.' },
             { title: 'Bosses', paragraphs: [
@@ -1588,10 +1630,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/lib/pokemon-data/pmd-ability-effects.ts', 'src/app/features/dungeon/lib/turn-system/ability-engine.ts'],
         topics: [
             { title: 'Every ability', paragraphs: [
+                'A Pokémon has one ability: the first one the main-series games list for it. A Mega Evolved leader takes its Mega’s ability.',
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
-                'An ability outside the table shows its main-series summary, and still affects damage through the calculator.',
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
+            { title: 'Abilities not built yet', paragraphs: [
+                `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon but have no dungeon effect of their own yet. The game shows their main-series summary, given here.`,
+                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Technician powers up weak moves and Fluffy halves contact damage. Nothing else they do happens yet, such as a stat change or a status on contact.',
+            ], table: ABILITY_UNBUILT,
+            note: 'Not built yet, except for what some of them do to damage.' },
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
         ],
     },
@@ -1728,7 +1775,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'where-pokemon-live', title: 'Where Pokémon live',
-        summary: 'Search for a Pokémon to see every dungeon it lives in, or pick a dungeon to see who lives there.',
+        summary: 'Search for a Pokémon to see every dungeon it lives in, pick a dungeon to see who lives there, or browse the Pokédex with every Pokémon’s home.',
         sources: [
             'src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts',
             'src/app/features/dungeon/lib/wildlife/wildlife-tiers.ts',
@@ -1742,6 +1789,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'How common is the share of the Pokémon on a floor that are this one, averaged over the dungeon’s floors. Common, Uncommon, Rare and Very rare are the words the dungeon gate uses, and they compare it with the most common Pokémon there.',
                 'Some Pokémon live only on a band of floors. Recruiting is the base rate before your bonuses; see Recruitment & IQ for the bonuses.',
                 'A searched Pokémon also lists its evolution family and where each of them lives, so if one is hard to find you can recruit another and evolve it.',
+                'The Pokédex lists every Pokémon one generation at a time, in National Dex order, with every place it lives on its row: each dungeon, and any other way to meet it. A Pokémon with no home of its own says which one it evolves from.',
             ], note: 'The dungeon gate hides Rare and Very rare Pokémon until your first clear there. This page shows them all.',
             finder: 'spawn-finder',
             links: [section('recruitment', 'Recruitment & IQ: the bonuses'), section('shiny', 'Shiny Pokémon')] },
@@ -2161,6 +2209,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld. See Moves.`,
                 `${listAnd(UNMODELLED_STATUSES)} are not in the game.`,
                 ...(ABILITY_COUNTS.inert > 0 ? [`${ABILITY_COUNTS.inert} abilities have no effect yet.`] : []),
+                ...(ABILITY_COUNTS.unbuilt > 0 ? [`${ABILITY_COUNTS.unbuilt} abilities that Pokémon have are not built yet, beyond what some of them do to damage. See Abilities.`] : []),
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',

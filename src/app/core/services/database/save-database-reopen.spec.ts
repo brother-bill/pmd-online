@@ -157,6 +157,62 @@ describe('save database reopened after the browser closed it', () => {
         await db.close();
     });
 
+    it('opens every closed connection at once, not one after another (a loaded page pays a frame a step)', async () => {
+        const closed = closedService();
+        const { db, reopen } = await openNotes(closed);
+        await reopen.readAll();
+        let started = 0;
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => (release = resolve));
+        const connections = [0, 1, 2].map(() =>
+            fakeConnection(() => {
+                started += 1;
+                return gate;
+            }),
+        );
+        for (const { connection } of connections) reopen.connectionClosed(connection);
+        const outcome = reopen.reopen();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(started).toBe(3);
+        release();
+        expect(await outcome).toEqual({ ok: true, connections: 3 });
+        await db.close();
+    });
+
+    it('reads every collection at once to check them, and still names the first that changed', async () => {
+        const reopen = new SaveReopen();
+        const answers: (() => void)[] = [];
+        const instance = (collectionName: string, rows: { id: string; _rev: string; _deleted: boolean }[]) => {
+            const fake = {
+                collectionName,
+                schema: { primaryKey: 'id' },
+                changeStream: () => ({ subscribe: () => ({ unsubscribe: () => undefined }) }),
+                close: () => Promise.resolve(),
+                remove: () => Promise.resolve(),
+                getChangedDocumentsSince: () =>
+                    new Promise(resolve => answers.push(() => resolve({ documents: rows, checkpoint: null }))),
+            };
+            return fake as unknown as Parameters<SaveReopen['track']>[0];
+        };
+        const first = [{ id: 'a', _rev: '1-a', _deleted: false }];
+        const second = [{ id: 'b', _rev: '1-b', _deleted: false }];
+        reopen.track(instance('first', first));
+        reopen.track(instance('second', second));
+        const reading = reopen.readAll();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        for (const answer of answers.splice(0)) answer();
+        await reading;
+
+        // Both collections at other revisions now: the first tracked is the one named.
+        second[0]._rev = '2-b';
+        first[0]._rev = '2-a';
+        const verdict = reopen.verify();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(answers).toHaveLength(2);
+        for (const answer of answers.splice(0).reverse()) answer();
+        expect(await verdict).toEqual({ ok: false, reason: 'changed', collection: 'first' });
+    });
+
     it('a connection Dexie already opened again is waited for, not closed', async () => {
         const closed = closedService();
         const { db, reopen } = await openNotes(closed);

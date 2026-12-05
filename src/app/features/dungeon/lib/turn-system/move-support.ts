@@ -207,9 +207,10 @@ export const COMEUPPANCE_MOVE = 'Comeuppance';
  */
 
 /**
- * Stat stages these moves raise, in the dex's own `boosts` shape so each
- * drops straight into `applyStatStages` (Speed moves the travel level, as
- * every Speed change does). One EoS level is one mainline stage.
+ * Stat stages these moves raise, in the dex's own `boosts` shape but counted
+ * in STEPS on the 0–20 scale, as EoS counts them (its `BoostDefensiveStat(…,
+ * 1)` is one step), so each drops straight into `applyStageSteps` (Speed
+ * moves the travel level, as every Speed change does).
  *
  *  - Stockpile: +1 Defense and Sp. Def per stock (EoS), on top of the stock
  *    it stores for Spit Up and Swallow.
@@ -267,9 +268,10 @@ export const SELF_ATTACK_BOOSTS: Readonly<Record<string, readonly Extract<StageK
 export const PLUS_MINUS_MOVES: ReadonlySet<string> = new Set(['Gear Up', 'Magnetic Flux']);
 
 /**
- * Acupressure (EoS): each Pokémon it reaches gets +2 in ONE of Attack,
- * Defense, Sp. Atk and Sp. Def, rolled per Pokémon among the four that are
- * not already at the top. All four maxed is a failure.
+ * Acupressure (EoS): each Pokémon it reaches gets +2 steps in ONE of
+ * Attack, Defense, Sp. Atk and Sp. Def (`DoMoveAcupressure`), rolled per
+ * Pokémon among the four that are not already at the top. All four maxed is
+ * a failure.
  */
 export const ACUPRESSURE_MOVE = 'Acupressure';
 export const ACUPRESSURE_STATS: readonly string[] = ['atk', 'def', 'spa', 'spd'];
@@ -415,7 +417,7 @@ export const DEFOG_CLEARS: readonly StatusType[] = ['mist', 'safeguard', 'reflec
 
 /**
  * Stage drops that only land on a poisoned target (Venom Drench, Super
- * Mystery Dungeon: Attack, Sp. Atk and travel speed).
+ * Mystery Dungeon: Attack, Sp. Atk and travel speed), one step each.
  */
 export const POISONED_ONLY_BOOSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
     'Venom Drench': { atk: -1, spa: -1, spe: -1 },
@@ -423,7 +425,8 @@ export const POISONED_ONLY_BOOSTS: Readonly<Record<string, Readonly<Record<strin
 
 /**
  * Strength Sap (no PMD game; the mainline effect): the user regains HP equal
- * to the target's Attack, and the target's Attack falls one stage.
+ * to the target's Attack, and the target's Attack falls one step, a mainline
+ * stage by doc 83 §4.9's rate.
  */
 export const STRENGTH_SAP_MOVE = 'Strength Sap';
 
@@ -686,9 +689,10 @@ export function isHealBlockedMove(moveName: string): boolean {
 }
 
 /**
- * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
- * drops straight into `applyStatStages` (which then maps `spe` onto the PMD
- * travel-speed level, as it does for every other Speed change).
+ * Non-Ghost Curse's spread, in the dex's own `boosts` shape counted in steps
+ * (one each, EoS's count), so it drops straight into `applyStageSteps`
+ * (which maps `spe` onto the PMD travel-speed level, as it does for every
+ * other Speed change).
  */
 export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, spe: -1 };
 

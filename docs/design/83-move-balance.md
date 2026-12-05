@@ -150,6 +150,19 @@ names, and changed no behavior:
   `combat-resolver.ts` (47) and fails when the count changes, so a child
   that removes one lowers the number.
 
+**As built (stat moves, 2026-12-05).** `move-rules/stat-stages.ts` holds
+`EOS_STAT_STAGES`, every EoS stat move's count and side-effect chance read
+from pret's decompilation of the ROM (`DoMove…` and `ExecuteMoveEffect`'s
+jump table) and pmdsky-debug's chance constants, and `EOS_NOT_STAGES`, the
+EoS moves the dex gives stages whose EoS effect is something else. The
+profile's `boosts`, `selfBoosts` and each effect's stages are steps
+(`StageSteps`), and combat applies them through `applyStageSteps`. The
+by-name tables in `move-support.ts` (`MOVE_BOOSTS`, Acupressure, Defog,
+Venom Drench, Strength Sap, non-Ghost Curse) count in steps too; only an
+ability's stage change still goes through the ×2 conversion. The profile's
+`selfBoosts` (Close Combat's, Draco Meteor's) is still read by nothing in
+combat.
+
 **The audit table** is [83a, the move balance audit](83-move-balance-audit.md):
 every move the game can use (learnsets, egg moves, TMs, every enemy, boss and
 dojo kit, and the starters and partners by level 20), its categories, the
@@ -294,6 +307,52 @@ real `CombatResolver` on a pinned stream.
   rule's own member list.
 - **File:** `move-rules/hp-based.ts`.
 
+**As built (the fixed, OHKO and HP-based ticket, 2026-12-05).** Every move
+in §3.2 to §3.4 was read against its Bulbapedia "Mystery Dungeon series"
+section. Already EoS's, and unchanged: Sonic Boom 20, Dragon Rage 30,
+Seismic Toss and Night Shade the user's level, Endeavor, and the Flail,
+Reversal, Crush Grip and Wring Out tiers. Changed:
+
+- **The power the tiers multiply.** Flail, Reversal, Wring Out, Crush Grip,
+  Low Kick, Grass Knot, Gyro Ball, Trump Card and Punishment carried EoS's
+  power bars (2, 1, 15, 7 …) as `pmdPower`. EoS adds a bar to Attack, so fed
+  to the calc as base power they dealt 1 to 3 damage where Tackle dealt 11
+  to 15. Each now multiplies the main series' own power at the point where
+  EoS's multiplier is ×1 (§6(a)'s calc scale): Flail and Reversal 40, Crush
+  Grip and Wring Out 120, Low Kick and Grass Knot 80, Gyro Ball 26, Trump
+  Card 40, Punishment 60.
+- **Eruption and Water Spout** take EoS's falloff on the user's HP (×1, ×1/2,
+  ×51/256, ×25/256 by quarters, rule `user-hp-falloff`) on the dex's 150.
+- **Psywave** is EoS's: the level times 128/256 to 383/256 (one draw of 256),
+  at least 1, and it takes type matchup and STAB, as Magnitude does.
+- **Super Fang** halves the real HP rounded down, so a target on 1 HP takes 0
+  and the move fails: EoS's Super Fang cannot knock out.
+- **One-hit KOs** roll EoS's 20% (`pmdAccuracy`), and §4.5's limits are built
+  in `move-rules/ohko.ts`: no effect on a boss (boss floor or raid) or a
+  higher-level target, said before the accuracy roll and drawing nothing,
+  then +1% a level above, 50% at most (`BALANCE.ohkoAccuracyPerLevel`,
+  `ohkoAccuracyMax`). The ally scorer, the enemy picker and the wiki
+  calculator read the same gate. EoS itself names no level rule; this is
+  §4.5's run rule. The Colosseum's champions are not bosses to it yet.
+- **The moves EoS never had** take the nearest EoS sibling's rule shape,
+  with the move's own main-series power at the sibling's ×1 point, and the
+  later Mystery Dungeon games' reading where they have the move. No row is
+  `'mainline'` any more, and the rule is gone. Electro Ball: 60, ×1.5 when
+  the user's travel speed is above the target's (`faster-user`, Gyro Ball's
+  rule turned round; Gates to Infinity and Super Mystery Dungeon give it
+  ×1.5). Heavy Slam and Heat Crash: 40 over the main series' weight-ratio
+  classes, both weights read (`weight-ratio`, as those games read them).
+  Hard Press: Wring Out's tiers on 100. Nature's Madness and Ruination:
+  Super Fang's rule, so they fail on 1 HP too. Guardian of Alola: three
+  quarters by the same rule, which never knocks out. Final Gambit: the
+  user's real HP; its faint is §3.16's.
+
+The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
+moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the
+flat, level, Psywave, Endeavor, Final Gambit and Guardian of Alola rules,
+and the halving moves lost it. Crush Grip and Wring Out at full HP now show
+`KO 53% HP`, the calc-scale power they lacked.
+
 ### 3.5 Priority and dash (delivery)
 
 - **Members:** dex `priority > 0` on a damaging move. The EoS ones (Quick
@@ -405,10 +464,19 @@ real `CombatResolver` on a pinned stream.
   `BELLY_DRUM_MOVE`, `STAGE_SWAP_MOVES`, `PSYCH_UP_*`, `HAZE_MOVE`,
   `TOPSY_TURVY_MOVE`, `POISONED_ONLY_BOOSTS`, `TYPE_GATED_BOOSTS` and
   `NON_GHOST_CURSE_BOOSTS`.
-- **Stages:** the dex numbers on EoS's stage scale (`neutralStatStage`
-  10, `maxStatStage` 20).
-- **Chance:** the usual order. A self-boost rider is not capped (it is the
-  user's own effect).
+- **Stages:** in steps on EoS's stage scale (`neutralStatStage` 10,
+  `maxStatStage` 20), which combat applies as they stand. EoS adds a move's
+  count straight onto that scale (pret's decompilation: `BoostOffensiveStat(…,
+  n)` adds `n`), so an EoS move takes EoS's own count: Swords Dance +2,
+  Growl −1, Calm Mind +1 and +1, Metal Sound −3. A move EoS never had takes
+  §4.9. An EoS move with no transcribed count keeps the dex's stages
+  doubled, the conversion every stat move played under before; today that is
+  only the moves whose EoS effect is not a stage (Screech, Charm, Memento and
+  Aurora Beam are stat MULTIPLIERS in EoS, which no body here carries).
+- **Chance:** the usual order: EoS's constant for an EoS move (Crunch 20%,
+  Psychic 20%, Ancient Power 20%, Octazooka 60%), the dex's otherwise. A
+  stage change is not capped (a self-boost is the user's own effect, and a
+  drop costs its target no turn).
 - **Range:** a status move by canon range, `self` without one. A team boost
   is `room` + `party`.
 - **Replaces:** the boost arm of `applySecondaryEffects` (~3391) and the
@@ -716,6 +784,31 @@ These are EoS's own shapes, applied to the moves it never had.
   not read it yet (§3.7); until it does, these moves keep the dex's share
   of the damage, the same as the EoS recoil moves.
 - Rock Head and Liquid Ooze apply as they do to EoS moves.
+
+### 4.9 Stat stage counts
+
+**Behavior (decided, stat-moves ticket, 2026-12-05).** Doc 83 had no number
+for this; the ticket asked for "doc 83's cap" on Shell Smash, Quiver Dance,
+No Retreat, Clangorous Soul, Fillet Away, Coil, Shift Gear, Victory Dance and
+Tidy Up, so the rule is EoS's own shape, in `BALANCE.nonEosStages`:
+
+- **One step per mainline stage** (`stepsPerMainlineStage` 1), EoS's own rate
+  for the moves it shares with the main series.
+- **A lone stat moves at most 2 steps** (`singleStatCap`), as EoS's Swords
+  Dance, Nasty Plot, Iron Defense and Feather Dance do. Cotton Guard is +2.
+- **Each of several stats moves at most 1 step** (`multiStatCap`), as EoS's
+  Bulk Up, Calm Mind, Dragon Dance, Tickle and Ancient Power do. Shell Smash,
+  Fillet Away and Geomancy are +1 to each stat they raise.
+- Raises and drops on a target are counted apart. A drop on the user itself
+  is the move's price (Shell Smash's defenses, Make It Rain's Sp. Atk): it is
+  converted but never capped.
+- Speed is a travel level and moves one level per use, as every speed change
+  does.
+- Tidy Up's +1 Attack and Speed live in the dex's `onHit`, so the rule file
+  reads them out by hand (`DEX_ONHIT_BOOSTS`). The move stays withheld.
+
+A side effect of a non-EoS damaging move (Lumina Crash, Power-Up Punch)
+takes the same counts at the dex's chance.
 
 ## 5. Two cross-cutting rules
 

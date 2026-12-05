@@ -2175,8 +2175,9 @@ export const BALANCE = {
      * hit takes a raid boss's bar in chunks. Boosts are not nerfed; instead a
      * raid boss answers them with Haze's effect (`EnemyAI.raidStageReset`)
      * when a foe Haze reaches carries at least this many POSITIVE Attack plus
-     * Sp. Atk stages over neutral (PMD stages: three Helping Hands, or about
-     * three mainline stages). Never below it, so nobody boosted means no reset.
+     * Sp. Atk stages over neutral (steps on the 0–20 scale: three Helping
+     * Hands, or three Swords Dances, at EoS's counts). Never below it, so
+     * nobody boosted means no reset.
      */
     raidBossResetStageThreshold: 6,
     /**
@@ -2498,7 +2499,13 @@ export const BALANCE = {
     aoeHitStaggerMs: 80,
     /** Burned attackers deal −25% with physical moves (doc 07 §1). */
     burnPhysicalScalar: 0.75,
-    /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
+    /**
+     * Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3).
+     * What abilities, items and traps still read, and the fallback for an
+     * Explorers of Sky move with no transcribed stages. A stat MOVE's stages
+     * are steps already (`move-rules/stat-stages.ts`): EoS's own count, or
+     * `nonEosStages` for a move EoS never had.
+     */
     pmdStagesPerMainlineStage: 2,
 
     /**
@@ -3009,6 +3016,25 @@ export const BALANCE = {
      */
     nonEosCringeChanceCap: 0.3,
     /**
+     * Stat stages for a move Explorers of Sky never had (doc 83 §4.9,
+     * `nonEosStageSteps` in `move-rules/stat-stages.ts`), in steps on the 0–20
+     * scale. EoS adds a move's count straight onto that scale (Swords Dance
+     * +2, Growl −1, Calm Mind +1 and +1), so a mainline stage is one step,
+     * and no EoS stat move raises one stat by more than 2 or each of
+     * several stats by more than 1. Shell Smash, Quiver Dance, No Retreat,
+     * Clangorous Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy
+     * Up are held to that; a drop on the user itself (Shell Smash's
+     * defenses) is the move's price and is converted but not capped.
+     */
+    nonEosStages: {
+        /** Steps per mainline stage: 1, EoS's own rate. */
+        stepsPerMainlineStage: 1,
+        /** The most one use moves a stat when it is the only one moved that way (EoS: Swords Dance +2). */
+        singleStatCap: 2,
+        /** The most one use moves each of several stats moved the same way (EoS: Bulk Up +1 and +1). */
+        multiStatCap: 1,
+    },
+    /**
      * The most a drain move Explorers of Sky never had (Draining Kiss,
      * Oblivion Wing, Horn Leech …) may heal, as a share of the damage it
      * dealt: half, which is what every EoS drain heals (`DoMoveDamageDrain`,
@@ -3027,6 +3053,16 @@ export const BALANCE = {
      * not read this yet; it still charges the dex's share of the damage.
      */
     nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
+    /**
+     * One-hit KOs (Fissure, Guillotine, Sheer Cold, Horn Drill; doc 83
+     * §4.5, `move-rules/ohko.ts`): the accuracy points added for each level
+     * the user stands above its target, on top of EoS's own 20%, and the
+     * most the chance can reach. 50 is the top of the later Mystery Dungeon
+     * games' range for these moves (Gates to Infinity and Super Mystery
+     * Dungeon: 30% to 50%), so no level gap makes a knockout likely.
+     */
+    ohkoAccuracyPerLevel: 1,
+    ohkoAccuracyMax: 50,
     /**
      * Run Away: a non-leader that falls under this share of its max HP is
      * Terrified. The leader is exempt (Run Away's line in
@@ -4162,15 +4198,15 @@ export const BALANCE = {
      *    (Chebyshev). A foe farther off may never arrive, and a boost cast
      *    for nothing is a turn the leader walked alone.
      *  - `allyBuffMaxStage`: the raised stage is under this, on the PMD
-     *    0–20 scale (neutral 10, two per mainline stage): one Swords Dance,
-     *    or two Howls, and then it attacks.
+     *    0–20 scale (neutral 10, at EoS's counts: Swords Dance +2, Howl +1):
+     *    one Swords Dance, or two Howls, and then it attacks.
      *  - `allyBuffMinHp`: at least this share of max HP; a hurt partner's
      *    turn is worth more on a heal or a step back.
      *  - `allyBuffShare`: the chance it spends an eligible turn on it,
      *    rolled once, like a setup row's share.
      */
     allyBuffFoeRange: 4,
-    allyBuffMaxStage: 14,
+    allyBuffMaxStage: 12,
     allyBuffMinHp: 0.5,
     allyBuffShare: 0.5,
     /**
@@ -6383,23 +6419,49 @@ export const BALANCE = {
         pathLengthPx: 40,
         /** The patch is never narrower than one walker across it, world px. */
         minPathWidthPx: 16,
-        /** One chevron every this many px along the patch. */
-        chevronSpacingPx: 14,
+        /**
+         * One row of chevrons every this many px along the patch: three down
+         * a 40 px road, so the chase below has a way to run.
+         */
+        chevronSpacingPx: 13,
+        /**
+         * One column of chevrons every this many px ACROSS the road, so a
+         * wide road mouth is marked across its width rather than by one
+         * small column in its middle (Discord report 2026-12-05, the Guild
+         * Grounds' 96 px road south: "the exit arrow is hard to see"). A
+         * road narrower than two of these keeps the one column.
+         */
+        chevronLaneSpacingPx: 32,
         /**
          * A chevron's half width across the road, and its depth along it,
          * world px. Sized off the first live look (2026-11-13): at 5×4 the
-         * Guild Grounds' chevrons were a blip on its tree band.
+         * Guild Grounds' chevrons were a blip on its tree band, and at 7×6
+         * still hard to see on its pale road (2026-12-05).
          */
-        chevronHalfWidthPx: 7,
-        chevronDepthPx: 6,
+        chevronHalfWidthPx: 9,
+        chevronDepthPx: 8,
+        /**
+         * The dark halo round every chevron and the trigger's outline, world
+         * px wide: gold alone vanishes on the pale sand roads, and the halo
+         * is what separates it from them (and from a dark tree band).
+         */
+        haloWidthPx: 3,
+        haloAlpha: 0.85,
         /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
-        pathWashAlpha: 0.2,
-        triggerWashAlpha: 0.35,
-        /** One breath of the marker, ms; under reduced motion it holds at `restAlpha`. Never dimmer than `minAlpha`. */
-        pulseMs: 1400,
-        minAlpha: 0.7,
-        maxAlpha: 1,
-        restAlpha: 0.9,
+        pathWashAlpha: 0.22,
+        triggerWashAlpha: 0.4,
+        /**
+         * The chase: each row of chevrons brightens in turn, the one nearest
+         * the trigger last, and steps `chaseNudgePx` the way out as it does,
+         * so the marker POINTS by moving. One run down the road takes
+         * `chaseMs`; a row is never dimmer than `chaseMinAlpha` (at 0.45 a
+         * resting row went olive over the Guild Grounds' trees by day). Under
+         * Reduce Motion nothing moves and every chevron holds at `restAlpha`.
+         */
+        chaseMs: 1200,
+        chaseNudgePx: 3,
+        chaseMinAlpha: 0.7,
+        restAlpha: 1,
     },
     /**
      * The Stadium's controls card (`club-controls-card.ts`): how long it

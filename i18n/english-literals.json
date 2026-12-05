@@ -515,7 +515,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-index.ts": {
-            "count": 27,
+            "count": 32,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-words.ts": {
@@ -531,7 +531,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/spawn-finder/spawn-finder.component.ts": {
-            "count": 10,
+            "count": 15,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
@@ -539,7 +539,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 989,
+            "count": 998,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -650,6 +650,10 @@
             "count": 10,
             "reason": "internal 10: move-name key of a lookup table (moves stay English, owner 2026-12-03)"
         },
+        "src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts": {
+            "count": 7,
+            "reason": "internal 7: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
+        },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
             "count": 217,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
@@ -687,7 +691,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
-            "count": 11,
+            "count": 12,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/portrait-forms.generated.ts": {

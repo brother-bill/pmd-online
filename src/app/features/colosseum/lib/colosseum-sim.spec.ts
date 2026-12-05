@@ -326,7 +326,10 @@ describe('friendly fire in the pit (BALANCE.colosseum.aiFriendlyFireWeight)', ()
             }
             return action;
         });
-        for (let seed = 1; seed <= 6; seed++) new ColosseumSim(m, { seed }).run();
+        // Eight seeds: since stat moves play EoS's counts (Leer one step,
+        // not two) the Geodude side thins more slowly, and seeds 1 to 6 end
+        // before it does; 7 and 8 reach it.
+        for (let seed = 1; seed <= 8; seed++) new ColosseumSim(m, { seed }).run();
         spy.mockRestore();
         // It still comes out once the Geodude side has thinned.
         expect(chosen).toBeGreaterThan(0);

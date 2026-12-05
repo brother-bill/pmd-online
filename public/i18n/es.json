@@ -5673,7 +5673,8 @@
                 "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
                 "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
                 "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde.",
-                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes estrictas (móviles, de centros de estudio o de trabajo) lo bloquean. Vuelve a intentarlo o prueba otra red, por ejemplo wifi en lugar de datos móviles."
+                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Vuelve a intentarlo o prueba otra red. Si compartís wifi, uno de los dos puede pasarse a datos móviles.",
+                "no-route-guest": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Inicia sesión y vuelve a intentarlo: con la sesión iniciada, la conexión puede pasar por el servidor de retransmisión del juego, que supera la mayoría de estas redes."
             },
             "desync": {
                 "title": "El piso se desincronizó",
@@ -5711,6 +5712,7 @@
                 "left": "Has salido del equipo.",
                 "no-signaling": "No se pudo conectar con la red de señalización.",
                 "retry": "Reintentar",
+                "sign-in": "Iniciar sesión",
                 "share-hint": "Compártelo con hasta {{count}} amigos y luego entrad en cualquier mazmorra por la puerta.",
                 "tab-party": "Equipo",
                 "tab-spar": "Amistosos",

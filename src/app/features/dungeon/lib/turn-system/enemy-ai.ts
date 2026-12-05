@@ -12,6 +12,7 @@ import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/ut
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import { strikeMoveAccuracy } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -2330,6 +2331,15 @@ export class EnemyAI {
             if (
                 !entity.isAlly &&
                 !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+            ) {
+                continue;
+            }
+            // A one-hit KO that has no effect on any of them (a boss, or a
+            // higher level: doc 83 §4.5) is a wasted turn, not a gamble.
+            if (
+                moveDamageRule(move.id) === 'ohko' &&
+                targets.length > 0 &&
+                targets.every(target => strikeMoveAccuracy(move, entity, target) === null)
             ) {
                 continue;
             }
