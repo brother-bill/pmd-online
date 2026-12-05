@@ -293,5 +293,10 @@ export function resolveMovePower(
     if (move.category !== 'Status' && move.basePower <= 0) {
         return movePowerError(move.name, 'unresolved zero power');
     }
+    // Hex: half again as much on a target with a bad status condition (Gates
+    // to Infinity, Super Mystery Dungeon). The calc never sees a dungeon
+    // status, so its own mainline doubling never fires and this is the one
+    // application.
+    if (move.id === 'hex' && context.defenderHasStatus) scalar *= config.hexStatusScalar;
     return { power: move.basePower, scalar };
 }

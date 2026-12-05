@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **221** carry a risk flag: 78 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **53** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **52** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -50,7 +50,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Cross Poison | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Cross_Poison_(move)) |
 | Dragon Tail | plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only) | `src/app/features/dungeon/lib/turn-system/move-support.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Dragon_Tail_(move)) |
 | Drill Run | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Drill_Run_(move)) |
-| Hex | flat power: no dungeon status reaches the calc, so a statused target takes no extra damage | `src/app/shared/lib/pokemon-data/pmd-damage.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Hex_(move)) |
 | Ivy Cudgel | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Ivy_Cudgel_(move)) |
 | Karate Chop | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Karate_Chop_(move)) |
 | Leaf Blade | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Leaf_Blade_(move)) |
@@ -450,7 +449,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Heat Wave | ✓ | status-chance, range | range eos, burn chance eos | L7 E23 | Charizard, Growlithe, Torkoal +1; boss: Heatran |   | wall room | same |
 | Heavy Slam |  | fixed-damage | damage rule override | L19 E18 | Dondozo, Garganacl, Golurk +5 |   |   | same |
 | Helping Hand | ✓ | range | accuracy eos, range eos | L74 E42 | Cherubi, Cottonee, Gallade +13; boss: Jirachi | Eevee |   | same |
-| Hex |  |   |   | L29 E10 | Drakloak, Lampent, Sinistcha +2 |   |   | differs (no category ticket) |
+| Hex |  |   |   | L29 E10 | Drakloak, Lampent, Sinistcha +2 |   |   | same |
 | Hidden Power | ✓ | fixed-damage | range eos, damage rule override | L9 | Burmy, Elgyem, Solosis +2 |   |   | same |
 | High Horsepower |  |   |   | L7 E4 | Copperajah, Ursaluna |   |   | same |
 | High Jump Kick | ✓ |   |   | L10 E9 | Hawlucha, Mienfoo, Mienshao +3; boss: Pheromosa |   | KO 56% HP | same |

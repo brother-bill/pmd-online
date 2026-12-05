@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculatePMDDamage, pmdWeatherScalar } from './pmd-damage';
+import { calculatePMDDamage, explainPMDDamage, pmdWeatherScalar } from './pmd-damage';
 
 /**
  * PMD pinch abilities (doc 16 / PMD rule): below 25% HP, Torrent doubles
@@ -409,5 +409,37 @@ describe('explicit ability modifiers the calculator cannot reach', () => {
         expect(physical(1.5)).toEqual(physical());
         // Absent (the partner is not on the floor) must be exactly ×1.
         expect(special(1)).toBe(special());
+    });
+});
+
+describe('Hex against a statused target', () => {
+    const base = {
+        attackerLevel: 30,
+        defenderLevel: 30,
+        isCritical: false,
+        isTeamMember: true,
+    } as const;
+    const hex = (defenderHasStatus: boolean) =>
+        explainPMDDamage('Misdreavus', 'Abra', 'Hex', { ...base, defenderHasStatus });
+
+    it('deals half again as much to a target with a bad status condition', () => {
+        const healthy = hex(false);
+        const statused = hex(true);
+        expect(statused.trace.beforeSpread).toBeCloseTo(healthy.trace.beforeSpread! * 1.5, 9);
+        expect(statused.trace.modifiers).toContainEqual(expect.objectContaining({ id: 'move-rule', factor: 1.5 }));
+        expect(healthy.trace.modifiers.map(m => m.id)).not.toContain('move-rule');
+        const [low, high] = healthy.result.damage;
+        expect(statused.result.damage[0]).toBeGreaterThanOrEqual(Math.floor(low * 1.5) - 1);
+        expect(statused.result.damage[1]).toBeGreaterThanOrEqual(Math.floor(high * 1.5) - 1);
+        expect(statused.result.damage[1]).toBeLessThanOrEqual(Math.ceil(high * 1.5) + 1);
+    });
+
+    it('leaves a healthy target and every other move alone', () => {
+        expect(hex(false).result.damage).toEqual(
+            calculatePMDDamage('Misdreavus', 'Abra', 'Hex', base).damage,
+        );
+        // Shadow Ball, same type and user: the status flag changes nothing.
+        expect(calculatePMDDamage('Misdreavus', 'Abra', 'Shadow Ball', { ...base, defenderHasStatus: true }).damage)
+            .toEqual(calculatePMDDamage('Misdreavus', 'Abra', 'Shadow Ball', { ...base, defenderHasStatus: false }).damage);
     });
 });
