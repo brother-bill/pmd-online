@@ -243,9 +243,7 @@ export class PersonalityQuizScene extends BaseScene {
 
         // First quiz only (doc 13 §2): pick the Partner, never the species
         // just chosen. Tent retakes skip this; the bond is already made.
-        if (firstQuiz) {
-            await this.choosePartner(chosen);
-        }
+        if (firstQuiz && !(await this.choosePartner(chosen))) return;
 
         await this.changeScene();
     }
@@ -280,7 +278,7 @@ export class PersonalityQuizScene extends BaseScene {
             if (own) await this.revealNature(own);
             await this.revealStarter(starter.species);
         }
-        await this.choosePartner(starter.species);
+        if (!(await this.choosePartner(starter.species))) return;
         await this.changeScene();
     }
 
@@ -353,21 +351,48 @@ export class PersonalityQuizScene extends BaseScene {
         await firstValueFrom(ref.closed);
     }
 
-    /** One-time partner pick; the choice joins the party at level 5. */
-    private async choosePartner(starterSpecies: string): Promise<void> {
-        const ref = this.dialogService.open<
-            PartnerSelectDialogComponent,
-            PartnerSelectData,
-            string
-        >(PartnerSelectDialogComponent, {
-            data: { excludeSpecies: starterSpecies },
-            disableClose: true,
-        });
-        const partner = await firstValueFrom(ref.closed);
-        if (partner) {
-            // Stamps partnerRosterId — the story cast anchor (doc 13 §13)
-            const entry = await this.saveService.recruitPartner(partner);
-            void this.guildRegistry.register(entry, 'partner');
+    /**
+     * One-time partner pick; the choice joins the party at level 5. True once
+     * the save has its Partner and the first run may go on to the beach.
+     *
+     * The pick has no cancel, but something else can still close it (a
+     * scene handoff, a replaced save, `closeAll()`), and a write can fail.
+     * Neither may walk on to the square without a Partner, which used to
+     * skip the beach and the tutorial (player report 2026-12-03). So while
+     * this scene stands and the save still owes its Partner, the pick is
+     * asked again; once the scene has gone, this goes nowhere and writes
+     * nothing, and the next Play resumes at the pick (`onboarding-owed.ts`).
+     */
+    private async choosePartner(starterSpecies: string): Promise<boolean> {
+        for (;;) {
+            const ref = this.dialogService.open<
+                PartnerSelectDialogComponent,
+                PartnerSelectData,
+                string
+            >(PartnerSelectDialogComponent, {
+                data: { excludeSpecies: starterSpecies },
+                disableClose: true,
+            });
+            const partner = await firstValueFrom(ref.closed);
+            if (partner) {
+                try {
+                    // Stamps partnerRosterId — the story cast anchor (doc 13 §13)
+                    const entry = await this.saveService.recruitPartner(partner);
+                    void this.guildRegistry.register(entry, 'partner');
+                    return true;
+                } catch (error) {
+                    this.logger.error('Could not save the Partner', error);
+                }
+            }
+            if (!this.scene.isActive()) return false;
+            const owed = await this.saveService.onboardingOwed();
+            if (owed === 'partner') continue;
+            if (owed === 'starter') {
+                // The save under this scene was replaced by one with no starter.
+                await this.resumeOnboarding(owed);
+                return false;
+            }
+            return true;
         }
     }
 
@@ -397,8 +422,9 @@ export class PersonalityQuizScene extends BaseScene {
         }
         // The first run, out of the main menu: nothing has been started to go
         // back to. The story begins on the beach (doc 15 A1-1) when there is a
-        // Partner to find the hero there; without one (the pick failed to
-        // save) the square is the only place to arrive.
+        // Partner to find the hero there. The first run never gets here
+        // without one (`choosePartner` asks until it is saved); a save whose
+        // beach is already behind it (a tutorial skipped) goes to the square.
         if ((await beachOwed(this.storyState, this.saveService)) !== null) {
             await this.transitionTo(Scenes.BeachIntro);
             return;
