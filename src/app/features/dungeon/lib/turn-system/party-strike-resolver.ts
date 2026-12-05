@@ -114,6 +114,7 @@ function resolveOnStream(
     const stagesBefore = { ...mirror.stats.statStages };
     const speedBefore = mirror.stats.travelSpeed ?? 1;
     const stocksBefore = mirror.stats.stockpile ?? 0;
+    const failedBefore = mirror.stats.lastMoveFailed === true;
     const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
     const grudgeBefore = mirror.stats.grudge === true;
     // Belly Drum's and Teleport's halves are the owner's (its Belly, its
@@ -235,6 +236,8 @@ function resolveOnStream(
     if (Object.keys(boosts).length > 0) self.boosts = boosts;
     const stocks = mirror.stats.stockpile ?? 0;
     if (stocks !== stocksBefore) self.stockpile = stocks;
+    const failed = mirror.stats.lastMoveFailed === true;
+    if (failed !== failedBefore) self.lastMoveFailed = failed;
     const statusesAfter = new Set((mirror.statuses ?? []).map(status => status.type));
     const cured = statusesBefore.filter(type => !statusesAfter.has(type));
     if (cured.length > 0) self.cured = cured;

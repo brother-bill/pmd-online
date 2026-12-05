@@ -147,7 +147,7 @@ export function speciesNames(): string[] {
  */
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
     undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-weight', 'weight-ratio',
-    'half-speed', 'faster-user', 'pp', 'fixed', 'ohko', 'iq',
+    'half-speed', 'faster-user', 'last-move-failed', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -273,6 +273,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderDigging: false,
         attackerHalfSpeed: false,
         attackerFaster: false,
+        attackerLastMoveFailed: false,
         attackerIq: 0,
         movePpFraction: rule === 'pp' ? 1 : undefined,
         hitsOverride: hits ? 1 : undefined,
