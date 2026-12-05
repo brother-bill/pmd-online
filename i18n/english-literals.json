@@ -207,8 +207,8 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 160,
-            "reason": "internal 160: move-name key of a lookup table"
+            "count": 161,
+            "reason": "internal 161: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
             "count": 14,

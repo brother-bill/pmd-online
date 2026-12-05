@@ -82,15 +82,15 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     dragontail: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the enemy is blown back ten tiles (5 HP to it and anyone it hits), as Roar and Whirlwind do.',
         differs: true,
-        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only)',
+        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` does not hold it)',
         owner: 'none',
         file: MOVE_SUPPORT,
         source: `${BP}Dragon_Tail_(move)`,
     },
     circlethrow: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the enemy is blown back ten tiles (5 HP to it and anyone it hits), as Roar and Whirlwind do.',
-        differs: true,
-        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only)',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: MOVE_SUPPORT,
         source: `${BP}Circle_Throw_(move)`,

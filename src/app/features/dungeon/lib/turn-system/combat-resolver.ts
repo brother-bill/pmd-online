@@ -574,7 +574,10 @@ export class CombatResolver {
         // Dungeon moves 2/2's by-name moves that are not a hit on the tiles
         // in range (move-support.ts): a move that calls another, Haze (the
         // room AND its user), Trick Room (the whole floor but its user), and
-        // Roar / Whirlwind (the one in front, blown down the line).
+        // Roar / Whirlwind (the one in front, blown down the line). A
+        // damaging member of the blow-away set (Circle Throw) is a hit on
+        // the tiles in range like any other, and blows its target after it
+        // lands (the per-target loop below).
         if (MOVE_CALLERS[moveName]) {
             return this.resolveCalledMove(attacker, action, moveName, moveData, context);
         }
@@ -584,7 +587,8 @@ export class CombatResolver {
         if (moveName === TRICK_ROOM_MOVE) {
             return this.resolveTrickRoom(attacker, moveData, context);
         }
-        if (BLOW_AWAY_MOVES.has(moveName)) {
+        const blowsAway = BLOW_AWAY_MOVES.has(moveName);
+        if (blowsAway && (!moveData || moveData.category === 'Status')) {
             return this.resolveBlowAway(attacker, action, moveName, moveData, context);
         }
 
@@ -785,6 +789,12 @@ export class CombatResolver {
             result.hitIndex = hitIndex;
             results.push(result);
             context.endTargetHit?.(hitIndex, target, result);
+            // Circle Throw (Gates to Infinity, Super Mystery Dungeon): a hit
+            // that lands and leaves its target standing blows it back the
+            // way Roar does, after the hit's own lines.
+            if (blowsAway && result.hit && result.damage > 0 && target.stats.hp > 0) {
+                results.push(...this.blowAfterHit(attacker, target, result, moveName, moveData, context));
+            }
             // A user knocked out by what it hit (Rough Skin, Liquid Ooze,
             // recoil, Counter, Aftermath) stops there; a status it caught
             // (Static, Flame Body) does not.
@@ -1549,13 +1559,8 @@ export class CombatResolver {
 
     /**
      * Roar and Whirlwind (EoS): the Pokémon in front is blown straight back,
-     * up to `BALANCE.blowAwayTiles`. A wall it meets costs it
-     * `BALANCE.blowAwayDamage`; a Pokémon it meets costs both of them that,
-     * and it stops on the tile before. What Fling cannot throw cannot be
-     * blown either: a boss, a calm shopkeeper, a decoy, a body behind
-     * Protect, an anchored one. A teammate's mirror on a shared floor is
-     * placed by its owner, so it is refused here rather than moved on one
-     * screen. Sound-based, so Soundproof turns it away.
+     * up to `BALANCE.blowAwayTiles` (`blowBack`). What cannot be blown
+     * (`blowRefusal`) makes the move fail.
      */
     private static resolveBlowAway(
         attacker: DungeonEntity,
@@ -1573,30 +1578,107 @@ export class CombatResolver {
             ...moveVfx(moveData),
             attackerPosition: { ...attacker.position },
         };
-        const fail = (key = 'dungeon.log.combat.failed', params?: LogParams) => {
-            const line = logLine(key, params);
+        const fail = (line: LogLine) => {
             context.addMessage(line);
             return [{ ...base, messages: [line] }];
         };
         const target = this.frontEntity(attacker, action, context);
-        if (!target || target.isBoss || target.isDecoy || target.isPassive || target.isRemotePeer) return fail();
-        if (isMoveProof(target)) return fail('dungeon.log.combat.protected', { name: who(target) });
+        if (!target) return fail(logLine('dungeon.log.combat.failed'));
+        const refusal = this.blowRefusal(target, moveName);
+        if (refusal) return fail(refusal);
+
+        const { blown, results } = this.blowBack(
+            attacker,
+            target,
+            dirToDelta(action.direction ?? attacker.direction),
+            moveName,
+            moveData,
+            context,
+        );
+        if (results.length === 0) {
+            results.push({ ...base, hit: true, targetId: target.id, targetPosition: { ...target.position } });
+        }
+        results[0].messages.unshift(blown);
+        return results;
+    }
+
+    /**
+     * Circle Throw (Gates to Infinity, Super Mystery Dungeon): after its hit
+     * lands, the target is blown back as Roar blows it, away from the
+     * thrower. A body nothing can move (a boss, a decoy, a calm shopkeeper,
+     * a teammate's mirror) just stays put, since the hit itself was not a
+     * failure; Suction Cups and Ingrain still say why it stayed.
+     */
+    private static blowAfterHit(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        hit: CombatResult,
+        moveName: string,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        const delta = {
+            x: Math.sign(target.position.x - attacker.position.x),
+            y: Math.sign(target.position.y - attacker.position.y),
+        };
+        if (delta.x === 0 && delta.y === 0) return [];
+        const refusal = this.blowRefusal(target, moveName);
+        if (refusal) {
+            if (refusal.key !== 'dungeon.log.combat.failed') {
+                context.addMessage(refusal);
+                hit.messages.push(refusal);
+            }
+            return [];
+        }
+        const { blown, results } = this.blowBack(attacker, target, delta, moveName, moveData, context);
+        hit.messages.push(blown);
+        return results;
+    }
+
+    /**
+     * Why `target` cannot be blown away, or null when it can. What Fling
+     * cannot throw cannot be blown either: a boss, a calm shopkeeper, a
+     * decoy, a body behind Protect, an anchored one. A teammate's mirror on
+     * a shared floor is placed by its owner, so it is refused here rather
+     * than moved on one screen. An ability that turns the move away
+     * (Soundproof, for Roar) refuses it too.
+     */
+    private static blowRefusal(target: DungeonEntity, moveName: string): LogLine | null {
+        if (target.isBoss || target.isDecoy || target.isPassive || target.isRemotePeer) {
+            return logLine('dungeon.log.combat.failed');
+        }
+        if (isMoveProof(target)) return logLine('dungeon.log.combat.protected', { name: who(target) });
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)) {
-            return fail('dungeon.log.ability.blocked-move', {
+            return logLine('dungeon.log.ability.blocked-move', {
                 name: who(target),
                 ability: target.stats.ability ?? '',
                 move: moveName,
             });
         }
         if (abilityResistsWarp(target)) {
-            return fail('dungeon.log.ability.suction-cups', {
+            return logLine('dungeon.log.ability.suction-cups', {
                 name: who(target),
                 ability: target.stats.ability ?? '',
             });
         }
-        if (isRooted(target)) return fail('dungeon.log.status.ingrain.anchored', { name: who(target) });
+        if (isRooted(target)) return logLine('dungeon.log.status.ingrain.anchored', { name: who(target) });
+        return null;
+    }
 
-        const delta = dirToDelta(action.direction ?? attacker.direction);
+    /**
+     * Blow `target` along `delta`, up to `BALANCE.blowAwayTiles`. A wall it
+     * meets costs it `BALANCE.blowAwayDamage`; a Pokémon it meets costs both
+     * of them that, and it stops on the tile before. Logs the blown-away
+     * line and returns it with the landing's hits (none when it flew clear).
+     */
+    private static blowBack(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        delta: { x: number; y: number },
+        moveName: string,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): { blown: LogLine; results: CombatResult[] } {
         let landing = { ...target.position };
         let struck: DungeonEntity | undefined;
         let hitWall = false;
@@ -1625,11 +1707,7 @@ export class CombatResolver {
         if (struck && !struck.isDecoy) {
             results.push(this.landFlatHit(attacker, struck, moveName, BALANCE.blowAwayDamage, moveData, context));
         }
-        if (results.length === 0) {
-            results.push({ ...base, hit: true, targetId: target.id, targetPosition: { ...target.position } });
-        }
-        results[0].messages.unshift(blown);
-        return results;
+        return { blown, results };
     }
 
     /**
