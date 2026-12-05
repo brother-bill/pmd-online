@@ -105,10 +105,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     retaliate: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: a Pokémon that knows it gets its Attack sharply raised when a teammate faints.',
-        differs: true,
-        gap: 'plain damage: no Attack rise when a teammate faints',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: RESOLVER,
+        file: 'src/app/features/dungeon/lib/turn-system/retaliate.ts',
         source: `${BP}Retaliate_(move)`,
     },
     clearsmog: {
