@@ -353,10 +353,17 @@ describe('player wiki derived tables', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
         for (const item of XRAY_ITEMS) {
-            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes']).toContain(kind);
+            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried']).toContain(kind);
         }
         for (const item of ZOOM_ITEMS) expect(canZoomDungeon(item.id), item.name).toBe(true);
         expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+    });
+
+    it('says the X-Ray Specs mark buried items in the held table', () => {
+        for (const item of XRAY_ITEMS.filter(i => minimapRevealsFor(i.id).includes('buried'))) {
+            const row = HELD_TABLE.rows.find(([name]) => name === item.name);
+            expect(row?.[1], item.name).toContain('buried items hidden in the walls');
+        }
     });
 
     it('keeps the town-feature table to the place and how to unlock it', () => {

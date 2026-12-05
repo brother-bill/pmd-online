@@ -6750,7 +6750,7 @@
             },
             "specs": {
                 "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
-                "xray-active": "Gafas de Rayos X: objetos y rivales a la vista"
+                "xray-active": "Gafas de Rayos X: objetos, rivales y objetos enterrados a la vista"
             },
             "monsterHouse": {
                 "banner": "¡Es una casa de monstruos!"
@@ -7582,7 +7582,8 @@
             },
             "reveal": {
                 "items": "los objetos",
-                "foes": "los enemigos"
+                "foes": "los enemigos",
+                "buried": "los objetos enterrados"
             },
             "weather": {
                 "sunny": "Los movimientos de tipo Fuego pegan más fuerte; los de tipo Agua, más flojo.",
@@ -17990,6 +17991,7 @@
                     "stairs": "las escaleras",
                     "hiddenStairs": "las escaleras ocultas",
                     "item": "un objeto",
+                    "buried": "un objeto enterrado en la pared",
                     "trap": "una trampa",
                     "wall": "una pared",
                     "floor": "suelo libre",

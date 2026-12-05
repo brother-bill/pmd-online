@@ -13,7 +13,7 @@ import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
@@ -508,11 +508,23 @@ export const EXPLORERS_DIFFERENT: Readonly<Record<string, string>> = {
 function specsLine(item: ItemDef): string | null {
     const reveals = item.held?.revealsOnMap ?? [];
     if (reveals.length > 0) {
-        const what = reveals.map(kind => (kind === 'foes' ? 'Pokémon' : 'items')).join(' and ');
         const reach = BALANCE.xrayRevealRadiusTiles === null
             ? 'anywhere on the floor'
             : `within ${BALANCE.xrayRevealRadiusTiles} tiles`;
-        return `While the leader holds it, the minimap shows ${what} ${reach}, explored or not.`;
+        // Buried items are their own sentence: nothing else puts them on the
+        // map, so "explored or not" undersells them.
+        const open = reveals.filter(kind => kind !== 'buried');
+        const lines: string[] = [];
+        if (open.length > 0) {
+            const what = listAnd(open.map(kind => REVEAL_WORDS[kind]));
+            lines.push(`While the leader holds it, the minimap shows ${what} ${reach}, explored or not.`);
+        }
+        if (reveals.includes('buried')) {
+            lines.push(
+                `It also marks ${REVEAL_WORDS.buried} hidden in the walls ${reach} with a hollow triangle, which nothing else shows.`,
+            );
+        }
+        return lines.join(' ');
     }
     if (item.held?.dungeonZoom) {
         const { min, max } = BALANCE.dungeonZoom;
@@ -1634,7 +1646,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Held items', table: HELD_TABLE },
             { title: 'Throwing items and TMs', table: THROWABLE_TM_TABLE, links: [EXPLORERS_ITEM_PAGES.throwing] },
             { title: 'The Specs', paragraphs: [
-                `Only the leader’s held item counts. ${listAnd(XRAY_ITEMS.map(i => i.name))} show items and Pokémon on the minimap. ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
+                `Only the leader’s held item counts. ${listAnd(XRAY_ITEMS.map(i => i.name))} show items, Pokémon and items buried in the walls on the minimap. ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
                 BALANCE.dungeonZoomRequiresSpecs
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',

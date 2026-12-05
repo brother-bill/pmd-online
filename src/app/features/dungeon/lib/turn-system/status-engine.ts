@@ -1501,6 +1501,83 @@ export function wishRegenPerTurn(entity: DungeonEntity): number {
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
  */
+/** Held-item immunity (Pecha Scarf, Insomniscope… — doc 06 §3.5). */
+function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
+    if (!entity.heldItem) return false;
+    const held = getItemDef(entity.heldItem)?.held;
+    return held?.immuneStatuses?.includes(type) ?? false;
+}
+
+/**
+ * The sleeps a new `type` would take off its holder rather than be refused
+ * by. Nightmare is the one major that lands ON a sleeper: a bad dream is
+ * something that happens to somebody already asleep, and both of its
+ * producers (the move, and Bad Dreams' aura) aim at exactly that. It
+ * REPLACES the sleep rather than stacking, so the sleeper is never carrying
+ * two majors and `canAct` never has to choose between two "is asleep" lines.
+ *
+ * Sleepless is the second state that supersedes, for the same one-slot
+ * reason read the other way round: it takes the sleep (or the drowsiness)
+ * OFF, which is how Uproar wakes a room. Being minor, it can never be
+ * refused by the one-major check, so only the refusals before it matter.
+ * Nothing else in the table supersedes anything.
+ */
+function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
+    if (type === 'nightmare') return SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s));
+    if (type === 'sleepless') return SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s));
+    return [];
+}
+
+/**
+ * Would `StatusEngine.apply` refuse `type` on `entity`? The whole of its
+ * refusal rule, as a pure read: no RNG, no message, nothing written. `apply`
+ * asks it first, and the partner AI asks it before it spends a turn on a
+ * status move (enemy-ai, #5608), so the two can never disagree.
+ *
+ * Checks, in order: the states with a rule of their own (Attract's gender,
+ * a seed with no seeder, a Disable naming no move, Foresight on a
+ * non-Ghost), Sleepless, type immunity, the boss block, held-item, ability
+ * and IQ immunity, Safeguard (majors only: Yawn lands, its eventual sleep
+ * does not), the same state already up, and one major at a time.
+ *
+ * `source` is whoever would inflict it and `data` the state's own payload
+ * (the Encore'd or Disabled move name), as `apply` takes them.
+ */
+export function statusRefused(
+    entity: DungeonEntity,
+    type: StatusType,
+    source?: DungeonEntity,
+    data?: EntityStatus['data'],
+): boolean {
+    const meta = STATUS_META[type];
+    if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) return true;
+    // A seed with no seeder cannot drain anywhere.
+    if (type === 'leechSeed' && !source) return true;
+    // A Disable naming no move seals nothing — the caller is supposed to
+    // have read the target's `lastMoveUsed` (combat-resolver
+    // `applyVolatile`), and a nameless lock would sit there inert.
+    if (type === 'disable' && !data?.moveName) return true;
+    // Exposed only means something to a Ghost — the shipped Foresight
+    // description says so in as many words, and on anyone else it would
+    // be a badge, a log line and no rule. An immunity by TYPE would have
+    // said the opposite of what it means (the immune list is a blocklist,
+    // and this is the one state with an allow-list of exactly one type).
+    if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return true;
+    // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
+    if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
+    if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return true;
+    if (entity.isBoss && meta.bossBlocked) return true;
+    if (isItemImmune(entity, type)) return true;
+    if (abilityBlocksStatus(entity, type)) return true;
+    if (iqBlocksStatus(entity, type)) return true;
+    // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
+    if (meta.major && hasStatus(entity, 'safeguard')) return true;
+    if (hasStatus(entity, type)) return true;
+    if (!meta.major) return false;
+    const superseded = supersededBy(entity, type);
+    return getStatuses(entity).some(s => STATUS_META[s.type].major && !superseded.includes(s.type));
+}
+
 export class StatusEngine {
     constructor(private readonly rng: () => number = gameplayRng) {}
 
@@ -1527,8 +1604,8 @@ export class StatusEngine {
 
     /**
      * Try to apply a status. Returns true when it stuck.
-     * Checks, in order: type immunity, boss block (petrify), held-item
-     * immunity, duplicate, one-major-at-a-time. Bosses take timed statuses
+     * Whether it is refused is `statusRefused`'s answer, the one rule the
+     * partner AI reads too. Bosses take timed statuses
      * at halved duration, further capped per status (doc 03 §1: sleep caps
      * at 1 turn).
      *
@@ -1551,65 +1628,13 @@ export class StatusEngine {
             return false;
         };
 
-        if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) {
-            return refuse();
-        }
-        // A seed with no seeder cannot drain anywhere.
-        if (type === 'leechSeed' && !source) return refuse();
-        // A Disable naming no move seals nothing — the caller is supposed to
-        // have read the target's `lastMoveUsed` (combat-resolver
-        // `applyVolatile`), and a nameless lock would sit there inert.
-        if (type === 'disable' && !data?.moveName) return refuse();
-        // Exposed only means something to a Ghost — the shipped Foresight
-        // description says so in as many words, and on anyone else it would
-        // be a badge, a log line and no rule. An immunity by TYPE would have
-        // said the opposite of what it means (the immune list is a blocklist,
-        // and this is the one state with an allow-list of exactly one type).
-        if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return refuse();
-        // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
-        if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return refuse();
-        if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return refuse();
-        if (entity.isBoss && meta.bossBlocked) return refuse();
-        if (this.isItemImmune(entity, type)) return refuse();
-        if (abilityBlocksStatus(entity, type)) return refuse();
-        if (iqBlocksStatus(entity, type)) return refuse();
-        // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
-        if (meta.major && hasStatus(entity, 'safeguard')) return refuse();
+        if (statusRefused(entity, type, source, data)) return refuse();
 
         entity.statuses ??= [];
-        if (hasStatus(entity, type)) return refuse();
-        // Nightmare is the one major that lands ON a sleeper: a bad dream is
-        // something that happens to somebody already asleep, and both of its
-        // producers (the move, and Bad Dreams' aura) aim at exactly that. It
-        // REPLACES the sleep rather than stacking, so the sleeper is never
-        // carrying two majors and `canAct` never has to choose between two
-        // "is asleep" lines. Nothing else in the table supersedes anything.
-        //
-        // The removal is deferred past the one-major check rather than done
-        // before it, so a refusal never costs the victim the sleep it already
-        // had. (Today that is belt-and-braces — the only majors it displaces
-        // are majors, so a Pokémon that has one cannot also have a burn — but
-        // "take the state off, then refuse" is a shape that goes wrong the
-        // first time somebody makes one of the sleeps minor.)
-        //
-        // Sleepless is the second state that supersedes, for the same
-        // one-slot reason read the other way round: it takes the sleep (or
-        // the drowsiness) OFF, which is how Uproar wakes a room. Being minor,
-        // it can never be refused by the one-major check below, so the
-        // deferral is only about the refusals above it.
-        const superseded = type === 'nightmare'
-            ? SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s))
-            : type === 'sleepless'
-              ? SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s))
-              : [];
-        if (
-            meta.major &&
-            entity.statuses.some(
-                s => STATUS_META[s.type].major && !superseded.includes(s.type),
-            )
-        ) {
-            return refuse();
-        }
+        // Nightmare and Sleepless take the sleep they supersede OFF (see
+        // `supersededBy`), only now that nothing refused them, so a refusal
+        // never costs the victim the sleep it already had.
+        const superseded = supersededBy(entity, type);
         for (const slept of superseded) this.remove(entity, slept);
         if (type === 'sleepless' && superseded.length > 0) {
             addMessage?.('dungeon.log.status.sleepless.woke', { name: who(entity) });
@@ -2140,13 +2165,6 @@ export class StatusEngine {
             this.redrawIndicator(entity, []);
             for (const status of cleared) this.onRemoved?.(entity, status.type);
         }
-    }
-
-    /** Held-item immunity (Pecha Scarf, Insomniscope… — doc 06 §3.5). */
-    private isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
-        if (!entity.heldItem) return false;
-        const held = getItemDef(entity.heldItem)?.held;
-        return held?.immuneStatuses?.includes(type) ?? false;
     }
 
     private remove(entity: DungeonEntity, type: StatusType): void {

@@ -78,7 +78,7 @@ describe('the turn engine: belly warnings and starvation (Explorers of Sky)', ()
             grid,
             { getTileAt: () => ({ type: 2, roomIndex: 0 }) } as never,
             leader as never,
-            { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+            { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
         );
         const internal = engine as unknown as Internal;
         /** One personal tick that drains exactly one belly point. */

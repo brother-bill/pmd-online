@@ -50,6 +50,7 @@ import {
     PSYCHO_SHIFT_MOVE,
     PURIFY_MOVE,
     SELF_ATTACK_BOOSTS,
+    SOURCELESS_INFLICTED,
     SPITE_MOVE,
     STAGE_SWAP_MOVES,
     STRENGTH_SAP_MOVE,
@@ -66,6 +67,7 @@ import {
     hasStatus,
     isInvisibleToEnemies,
     mapDexStatus,
+    statusRefused,
 } from './status-engine';
 import { isOppositeGender } from './gender';
 import { weatherSightRange } from './weather-rules';
@@ -489,6 +491,96 @@ function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonE
  */
 function capPower(move: { id: string; basePower: number }): number {
     return moveDamageRule(move.id) === 'ohko' ? Infinity : move.basePower || 0;
+}
+
+// ─── Partner status gate (#5608) ───
+
+/**
+ * Is this one of the player's partners (`isScoredPartner`)? The partner-only
+ * rules below read this; the Colosseum (`neutralSides`) has sides but no
+ * partners, and an enemy never gets here, so neither scores a move
+ * differently than before.
+ */
+function isPartner(entity: DungeonEntity, context?: TurnEngineContext): boolean {
+    return !!context && isScoredPartner(entity, context);
+}
+
+/**
+ * Is this foe still worth a partner's status or setup turn? Not under
+ * `BALANCE.allyStatusMinTargetHp` of its max HP: that foe is a hit or two
+ * from gone, and the turn is better spent on the hit.
+ */
+function worthAStatusTurn(foe: DungeonEntity): boolean {
+    return foe.stats.hp >= foe.stats.maxHp * BALANCE.allyStatusMinTargetHp;
+}
+
+/**
+ * The state a FOE-facing status move lays on the body it hits, or null for
+ * a move cast on the user, its team or the floor (Protect, Ingrain, a
+ * non-Ghost's Curse, a weather) and for a move that lays no state at all (a
+ * plain stat drop). `apply`'s refusal rule is only a question for the first.
+ */
+function foeFacingState(user: DungeonEntity, moveName: string): StatusType | null {
+    if (SELF_SETUP_MOVES[moveName] || DEFENSIVE_STATUS_MOVES[moveName]) return null;
+    if (moveName === CURSE_MOVE && !user.stats.types.includes('Ghost')) return null;
+    let move;
+    try {
+        move = getPMDMove(moveName);
+    } catch {
+        return null;
+    }
+    if (move.range === 'self' || (move.target !== 'enemy' && move.target !== 'all')) return null;
+    const state = grantedStateOf(moveName);
+    return state && state !== 'decoy' ? state : null;
+}
+
+/**
+ * The two type rules a partner reads off the MOVE rather than the state: a
+ * powder (Stun Spore, Sleep Powder, Spore) on a Grass type, and a status
+ * move that keeps its type's immunities (the dex's `ignoreImmunity: false`,
+ * which is Thunder Wave) on a type its type cannot touch, as Electric cannot
+ * touch Ground. `StatusEngine.apply` does not refuse either cast today (the
+ * paralysis lands on a Sandshrew), so this is the partner's own caution and
+ * not a copy of the engine's rule; the engine's is `statusRefused`.
+ */
+function statusMoveTypeShielded(moveName: string, target: DungeonEntity): boolean {
+    const gen = pmdGenerations.get(9);
+    const dex = gen.moves.get(moveName);
+    if (dex?.category !== 'Status') return false;
+    const types = target.stats.types;
+    if (dex.flags.powder && types.includes('Grass')) return true;
+    return dex.ignoreImmunity === false && types.length > 0 && calcPMDTypeEffectiveness(dex.type, types, gen) === 0;
+}
+
+/**
+ * Could `moveName`, laying `state`, actually land on `target`? Asks the
+ * engine's own refusal rule (`statusRefused`: type and ability immunity,
+ * Safeguard, the same state or another major already up) with the source
+ * and payload the resolver would pass, after the move's own type rule
+ * (`statusMoveTypeShielded`). An Encore or Disable with nothing cast yet
+ * names no move, and the resolver fails it before it asks.
+ */
+function statusCanLand(user: DungeonEntity, moveName: string, state: StatusType, target: DungeonEntity): boolean {
+    if (statusMoveTypeShielded(moveName, target)) return false;
+    const named = target.stats.lastMoveUsed;
+    if ((state === 'encore' || state === 'disable') && !named) return false;
+    const sourceless = !!MOVE_INFLICTED_STATUSES[moveName] && SOURCELESS_INFLICTED.has(state);
+    return !statusRefused(target, state, sourceless ? undefined : user, named ? { moveName: named } : undefined);
+}
+
+/**
+ * Who a partner's status or setup move is scored against (#5608): the foes
+ * in `reach` still worth the turn (`worthAStatusTurn`) and, for a move that
+ * lays a state on them, only those it can land on. Null when nobody is
+ * left, so the move is not a candidate at all.
+ */
+function partnerStatusReach(user: DungeonEntity, moveName: string, reach: DungeonEntity[]): DungeonEntity[] | null {
+    const worth = reach.filter(worthAStatusTurn);
+    if (worth.length === 0) return null;
+    const state = foeFacingState(user, moveName);
+    if (!state) return worth;
+    const landable = worth.filter(t => statusCanLand(user, moveName, state, t));
+    return landable.length > 0 ? landable : null;
 }
 
 /** `score` when at least one target doesn't already have `state` up, else 0. */
@@ -1811,6 +1903,9 @@ export class EnemyAI {
         targets: DungeonEntity[],
         context: TurnEngineContext,
     ): EntityAction | null {
+        // A partner buys no setup against a foe that is nearly down (#5608).
+        // Returns before any roll, so nothing else's stream moves.
+        if (isPartner(entity, context) && !targets.some(worthAStatusTurn)) return null;
         const situation = situationFor(entity, targets, context);
         for (const moveName of entity.moves) {
             // Only the SELF-cast setup family belongs here: the foe-facing
@@ -1872,6 +1967,9 @@ export class EnemyAI {
      *    round (`staysWithLeader`), and the nearer-the-leader test is
      *    skipped there, because that partner never goes to join anyway;
      *  - HP is at least `BALANCE.allyBuffMinHp` of max;
+     *  - the foe is not nearly down: at least `BALANCE.allyStatusMinTargetHp`
+     *    of its max HP, the rule every partner status or setup move keeps
+     *    (`worthAStatusTurn`);
      *  - the move raises the stage that feeds the category of the partner's
      *    best damaging move against that foe (no Swords Dance for a
      *    special attacker), and that stage is under `BALANCE.allyBuffMaxStage`.
@@ -1891,6 +1989,7 @@ export class EnemyAI {
         if (!entity.isAlly || context.neutralSides) return null;
         if (!entity.moves.some(name => SELF_ATTACK_BOOSTS[name])) return null;
         if (entity.stats.hp < entity.stats.maxHp * BALANCE.allyBuffMinHp) return null;
+        if (!worthAStatusTurn(foe)) return null;
         const foeDist = chebyshev(entity.position, foe.position);
         if (foeDist > BALANCE.allyBuffFoeRange) return null;
         // The foe has to be coming at the PARTNER. One nearer the leader is
@@ -2359,6 +2458,8 @@ export class EnemyAI {
         bestDamageScore: number,
         candidates: { name: string; score: number }[],
         context?: TurnEngineContext,
+        /** A partner's damaging pick knocks a foe out this turn (`AllyDamageOption.knocksOut`). */
+        knockoutInHand = false,
     ): void {
         // Status moves are scored as a share of the best damaging move.
         // A move the engine models specifically reads its own situation
@@ -2367,9 +2468,20 @@ export class EnemyAI {
         // already suffering something (`hasAfflictingStatus`, not
         // `statuses.length` — a foe behind a Reflect is still a fair target
         // for a Thunder Wave).
-        if (bestDamageScore > 0 && statusMoves.length > 0) {
+        //
+        // A partner (#5608) is pickier. With a damaging pick that knocks a
+        // foe out this turn (`knockoutInHand`) it casts no status or setup
+        // move at all, and otherwise scores each one only against the foes it
+        // can land on and that are still worth the turn (`partnerStatusReach`).
+        const partner = isPartner(entity, context);
+        if (bestDamageScore > 0 && statusMoves.length > 0 && !(partner && knockoutInHand)) {
             for (const name of statusMoves) {
-                const reach = this.statusMoveTargets(entity, name, targets, context);
+                let reach = this.statusMoveTargets(entity, name, targets, context);
+                if (partner) {
+                    const landable = partnerStatusReach(entity, name, reach);
+                    if (!landable) continue;
+                    reach = landable;
+                }
                 const situation = situationFor(entity, reach, context);
                 // The setup table first: Rest's dex entry names no state at
                 // all, and its row is what keeps it out of melee range.
@@ -2424,7 +2536,16 @@ export class EnemyAI {
             this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context);
         }
         const others: { name: string; score: number }[] = [];
-        this.addStatusCandidates(entity, targets, statusMoves, supportMoves, damage.value, others, context);
+        this.addStatusCandidates(
+            entity,
+            targets,
+            statusMoves,
+            supportMoves,
+            damage.value,
+            others,
+            context,
+            damage.knocksOut,
+        );
         if (others.length === 0) return { moveName: damage.moveName, direction: damage.direction };
         const scores = [damage.value, ...others.map(c => c.score)];
         const index = weightedIndex(scores);

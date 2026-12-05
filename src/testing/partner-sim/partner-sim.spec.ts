@@ -76,7 +76,9 @@ describe('partner fight sim', () => {
         expect(immune.duds.immune).toBe(0);
         expect(immune.actions.regular).toBeGreaterThan(0);
         expect(immune.partnerDamageDealt).toBeGreaterThan(0);
-        const status = (await runPartnerSeeds(scenario('status-kit'), 3)).summary;
+        // About one run in ten casts it (the partner declines Thunder Wave
+        // on the Ground foe, #5608), so three seeds would be a coin toss.
+        const status = (await runPartnerSeeds(scenario('status-kit'), 20)).summary;
         expect(status.actions.status).toBeGreaterThan(0);
         const walk = (await runPartnerSeeds(scenario('walk-away'), 3)).summary;
         expect(walk.maxDistance).toBeGreaterThan(0);
