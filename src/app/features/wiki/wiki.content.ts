@@ -13,7 +13,7 @@ import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
@@ -508,11 +508,23 @@ export const EXPLORERS_DIFFERENT: Readonly<Record<string, string>> = {
 function specsLine(item: ItemDef): string | null {
     const reveals = item.held?.revealsOnMap ?? [];
     if (reveals.length > 0) {
-        const what = reveals.map(kind => (kind === 'foes' ? 'Pokémon' : 'items')).join(' and ');
         const reach = BALANCE.xrayRevealRadiusTiles === null
             ? 'anywhere on the floor'
             : `within ${BALANCE.xrayRevealRadiusTiles} tiles`;
-        return `While the leader holds it, the minimap shows ${what} ${reach}, explored or not.`;
+        // Buried items are their own sentence: nothing else puts them on the
+        // map, so "explored or not" undersells them.
+        const open = reveals.filter(kind => kind !== 'buried');
+        const lines: string[] = [];
+        if (open.length > 0) {
+            const what = listAnd(open.map(kind => REVEAL_WORDS[kind]));
+            lines.push(`While the leader holds it, the minimap shows ${what} ${reach}, explored or not.`);
+        }
+        if (reveals.includes('buried')) {
+            lines.push(
+                `It also marks ${REVEAL_WORDS.buried} hidden in the walls ${reach} with a hollow triangle, which nothing else shows.`,
+            );
+        }
+        return lines.join(' ');
     }
     if (item.held?.dungeonZoom) {
         const { min, max } = BALANCE.dungeonZoom;
@@ -562,7 +574,8 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
     'Rayquaza needs no stone. A Rayquaza leader that knows Dragon Ascent can Mega Evolve the same way.',
     'Take the stone off, or give the leader another item, and the Mega form ends at once. A new or resumed expedition always starts in the base form.',
     'When a floor starts and your leader could Mega Evolve but has not, the dungeon log says so, once each expedition. A leader holding a stone meant for another species is told which species it is for.',
-    'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen. On your own, a partner that is not the leader and holds its own stone starts the dungeon in its Mega form; it has no menu row of its own.',
+    'A partner that is not your leader stays in its base form, even holding its own stone. If you switch leaders, the old leader goes back to its base form.',
+    'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen.',
 ];
 
 export const FOOD_TABLE = itemTable('Food, berries and drinks',
@@ -1633,7 +1646,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Held items', table: HELD_TABLE },
             { title: 'Throwing items and TMs', table: THROWABLE_TM_TABLE, links: [EXPLORERS_ITEM_PAGES.throwing] },
             { title: 'The Specs', paragraphs: [
-                `Only the leader’s held item counts. ${listAnd(XRAY_ITEMS.map(i => i.name))} show items and Pokémon on the minimap. ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
+                `Only the leader’s held item counts. ${listAnd(XRAY_ITEMS.map(i => i.name))} show items, Pokémon and items buried in the walls on the minimap. ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
                 BALANCE.dungeonZoomRequiresSpecs
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',

@@ -82,6 +82,12 @@ export interface AllyDamageOption {
     value: number;
     /** The hostiles it catches that it can hurt. */
     targets: DungeonEntity[];
+    /**
+     * Whether a landed use knocks out at least one of them (its value carries
+     * `BALANCE.allyKoBonus`). A partner holding such a pick spends no turn on
+     * a status or setup move (#5608, `EnemyAI.addStatusCandidates`).
+     */
+    knocksOut: boolean;
 }
 
 /** What one strike of a move is expected to do to one foe. */
@@ -233,9 +239,10 @@ function useValue(
     hostiles: readonly DungeonEntity[],
     context: TurnEngineContext,
     memo: Map<string, StrikeEstimate | null>,
-): { value: number; hurt: DungeonEntity[] } {
+): { value: number; hurt: DungeonEntity[]; knocksOut: boolean } {
     const hurt: DungeonEntity[] = [];
     let value = 0;
+    let knocksOut = false;
     let recoilHp = 0;
     const weakTypePicker = iqWeakTypePicker(entity);
     for (const target of hostiles) {
@@ -248,13 +255,16 @@ function useValue(
         if (!estimate || estimate.expected <= 0 || target.stats.maxHp <= 0) continue;
         const hp = Math.max(1, target.stats.hp);
         let worth = Math.min(estimate.expected, hp) / target.stats.maxHp;
-        if (estimate.landed >= hp) worth += BALANCE.allyKoBonus * estimate.hitChance;
+        if (estimate.landed >= hp) {
+            worth += BALANCE.allyKoBonus * estimate.hitChance;
+            knocksOut = true;
+        }
         if (weakTypePicker && estimate.effectiveness > 1) worth *= 1 + BALANCE.allyWeakTypePickerLean;
         value += worth * targetWeight(entity, target);
         recoilHp += Math.min(estimate.expected, hp);
         hurt.push(target);
     }
-    if (value <= 0 || !moveName) return { value, hurt };
+    if (value <= 0 || !moveName) return { value, hurt, knocksOut };
 
     const dex = pmdGenerations.get(9).moves.get(moveName);
     // A two-turn move spends a turn charging, unless sun (Solar Beam, the
@@ -270,7 +280,7 @@ function useValue(
         if (dex?.mindBlownRecoil) recoil += entity.stats.maxHp / 2;
         value -= (BALANCE.allyRecoilWeight * recoil) / entity.stats.maxHp;
     }
-    return { value, hurt };
+    return { value, hurt, knocksOut };
 }
 
 /** PP left of `moveName` (the regular attack has no PP to spend: Infinity). */
@@ -336,8 +346,10 @@ export function allyDamageOptions(
                 const caught = hostiles.map(t => t.id).sort().join(',');
                 if (seen.has(caught)) continue;
                 seen.add(caught);
-                const { value, hurt } = useValue(entity, moveName, hostiles, context, memo);
-                if (value > 0 && (!best || value > best.value)) best = { moveName, direction, value, targets: hurt };
+                const { value, hurt, knocksOut } = useValue(entity, moveName, hostiles, context, memo);
+                if (value > 0 && (!best || value > best.value)) {
+                    best = { moveName, direction, value, targets: hurt, knocksOut };
+                }
             }
             if (best) options.push(best);
         }

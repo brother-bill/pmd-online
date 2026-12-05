@@ -94,7 +94,7 @@ function makeEngine(options: { enemies?: DungeonEntity[]; allies?: DungeonEntity
         grid,
         { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     engine.setEnemies(enemies);
     // No XP maths in the way of the assertions: a level-up mid-KO would drag

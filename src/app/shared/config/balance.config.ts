@@ -4114,6 +4114,13 @@ export const BALANCE = {
      */
     allyLowHpFightFraction: 0.15,
     /**
+     * A partner spends no turn on a status or setup move against a foe
+     * under this share of its max HP (enemy-ai `pickBestMove`, #5608): a
+     * foe that low is a hit or two from gone, and a Thunder Wave on it is a
+     * turn the foe gets to swing back. Enemies do not read it.
+     */
+    allyStatusMinTargetHp: 0.25,
+    /**
      * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
      * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
      * foe closes in and nothing is adjacent yet.
