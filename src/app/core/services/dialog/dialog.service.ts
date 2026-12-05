@@ -485,6 +485,24 @@ export class DialogService {
             'data'
         >,
     ): Promise<boolean> {
+        return this.ask(data, config).answer;
+    }
+
+    /**
+     * `confirm()`, with the open dialog handed back beside its answer, for a
+     * caller that may have to take the question away before the player
+     * answers it (the dungeon's stairs prompt, closed when the party leaves
+     * the floor without it). `ref.close(false)` answers No for the player;
+     * `ref.close()` resolves `answer` false too, so a caller that withdraws
+     * a question keeps its own note of having done so.
+     */
+    ask(
+        data: ConfirmData,
+        config?: Omit<
+            DialogConfig<ConfirmData, DialogRef<boolean, ConfirmDialogComponent>, BasePortalOutlet>,
+            'data'
+        >,
+    ): { readonly ref: DialogRef<boolean, ConfirmDialogComponent>; readonly answer: Promise<boolean> } {
         const ref = this.open<ConfirmDialogComponent, ConfirmData, boolean>(
             ConfirmDialogComponent,
             {
@@ -497,7 +515,7 @@ export class DialogService {
             },
             { prompt: true },
         );
-        return (await firstValueFrom(ref.closed)) === true;
+        return { ref, answer: firstValueFrom(ref.closed).then(answer => answer === true) };
     }
 
     /**
