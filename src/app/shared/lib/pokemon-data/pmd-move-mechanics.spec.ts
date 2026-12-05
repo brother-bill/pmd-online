@@ -2,6 +2,7 @@ import type { Move } from '@pkmn/data';
 import { BALANCE } from '../../config/balance.config';
 import { getPMDMove } from './pmd-move-adapter';
 import { getMoveMechanics, MOVE_CATEGORY_RULES, type MoveMechanics } from './pmd-move-mechanics';
+import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { moveDamageRule } from './pmd-move-power';
 import { pmdGenerations } from './pmd-generations';
@@ -22,14 +23,20 @@ function todaysValues(name: string) {
     const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
     const adapted = getPMDMove(name);
     const multihit = dex?.multihit;
+    const isEos = Object.hasOwn(PMD_MOVE_DATA, dex?.id ?? '');
+    // The multi-hit ticket's rule (doc 83 §3.1, §4.4): Sky's counts are the
+    // dex's, with Triple Kick rising; a non-EoS count is held to the cap,
+    // and Triple Axel rises too.
+    const cap = isEos ? Infinity : BALANCE.moveRules.hitCap;
+    const rising = dex?.id === 'triplekick' || dex?.id === 'tripleaxel' ? { rising: true } : {};
     return {
         accuracy: adapted.accuracy,
         range: adapted.range,
         hits: !multihit
             ? null
             : typeof multihit === 'number'
-              ? { min: multihit, max: multihit }
-              : { min: multihit[0], max: multihit[1] },
+              ? { min: Math.min(multihit, cap), max: Math.min(multihit, cap), ...rising }
+              : { min: Math.min(multihit[0], cap), max: Math.min(multihit[1], cap), ...rising },
         boosts: dex?.boosts ?? null,
         selfBoosts: dex?.self?.boosts ?? null,
         status: dex?.status ?? null,

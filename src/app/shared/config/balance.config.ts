@@ -2462,13 +2462,29 @@ export const BALANCE = {
      * in pmd-move-overrides.ts is branched by the turn resolver.
      */
     unresolvedMoveDamage: [3, 5] as const,
-    /** Retain modern mainline 2–5 strike odds; not a Sky balance port. */
+    /**
+     * The odds of a [2, 5] multi-hit's strike count: modern mainline's. Every
+     * Explorers of Sky row for such a move (Fury Attack, Bullet Seed, Rock
+     * Blast …) says only "2 to 5 times" (Bulbapedia, read 2026-12-05), so
+     * there is no Sky split to port and this stays.
+     */
     multihitDistribution: [
         { hits: 2, cumulativeChance: 0.35 },
         { hits: 3, cumulativeChance: 0.7 },
         { hits: 4, cumulativeChance: 0.85 },
         { hits: 5, cumulativeChance: 1 },
     ],
+    /**
+     * Doc 83 §4's balance rules for moves Explorers of Sky never had. Only a
+     * move with no `PMD_MOVE_DATA` row reaches them (doc 83 §2).
+     */
+    moveRules: {
+        /**
+         * The most strikes a non-EoS multi-hit makes (doc 83 §4.4, §6(f)'s
+         * default): Population Bomb's 10 becomes 5, power unchanged.
+         */
+        hitCap: 5,
+    },
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */

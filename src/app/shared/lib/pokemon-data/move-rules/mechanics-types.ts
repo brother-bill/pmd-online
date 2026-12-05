@@ -19,6 +19,12 @@ export type DamageFraction = readonly [number, number];
 export interface MoveHitCount {
     readonly min: number;
     readonly max: number;
+    /**
+     * Each strike lands harder than the one before: the nth strike deals n
+     * times its damage (Triple Kick in Explorers of Sky, Triple Axel by doc
+     * 83 §4.4). Absent for a flat move.
+     */
+    readonly rising?: true;
 }
 
 /**
