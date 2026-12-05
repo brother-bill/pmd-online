@@ -18024,6 +18024,7 @@
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
+                "gained-next": "{{name}} got {{amount}} EXP! ({{remaining}} more to Lv {{level}})",
                 "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
                 "level-up-banked": "{{name}}'s real level rose to {{level}}! (Capped here until the first clear.)"
             },
@@ -18227,7 +18228,9 @@
             "leader": {
                 "aria": "{{name}}, you",
                 "exp": "EXP",
-                "exp_aria": "Experience: {{percent}}% of the way to level {{next}}",
+                "exp_next": "Next",
+                "exp_max": "MAX",
+                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
                 "exp_top": "Experience: top level reached"
             },
             "moves": {
