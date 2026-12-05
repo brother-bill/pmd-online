@@ -147,7 +147,7 @@ export function speciesNames(): string[] {
  */
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
     undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-weight', 'weight-ratio',
-    'half-speed', 'faster-user', 'pp', 'fixed', 'ohko', 'iq',
+    'half-speed', 'faster-user', 'poisoned-target', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -287,6 +287,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         // A burn is an afflicting status: Guts reads it.
         attackerHasStatus: inputs.burned,
         defenderHasStatus: false,
+        defenderPoisoned: false,
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
         weather: inputs.weather || undefined,

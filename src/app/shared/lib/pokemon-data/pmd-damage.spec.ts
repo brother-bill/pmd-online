@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePMDDamage, pmdWeatherScalar } from './pmd-damage';
+import type { PMDDamageContext } from './pmd-types';
 
 /**
  * PMD pinch abilities (doc 16 / PMD rule): below 25% HP, Torrent doubles
@@ -409,5 +410,45 @@ describe('explicit ability modifiers the calculator cannot reach', () => {
         expect(physical(1.5)).toEqual(physical());
         // Absent (the partner is not on the floor) must be exactly ×1.
         expect(special(1)).toBe(special());
+    });
+});
+
+/**
+ * Venoshock (Gates to Infinity, Super Mystery Dungeon; Bulbapedia): double
+ * damage on a poisoned or badly poisoned target. The dungeon's statuses never
+ * reach @smogon/calc, so before `defenderPoisoned` the move hit a poisoned
+ * target exactly as hard as a healthy one.
+ */
+describe('Venoshock on a poisoned target', () => {
+    const base = {
+        attackerLevel: 20,
+        defenderLevel: 20,
+        attackerHp: 50,
+        defenderHp: 50,
+        isCritical: false,
+        isTeamMember: true,
+    } as const;
+    const hit = (context: Partial<PMDDamageContext>) =>
+        calculatePMDDamage('Ekans', 'Machop', 'Venoshock', { ...base, ...context });
+
+    it('doubles its damage when the target is poisoned', () => {
+        const healthy = hit({});
+        const poisoned = hit({ defenderPoisoned: true, defenderHasStatus: true });
+        expect(poisoned.damageRolls.length).toBe(healthy.damageRolls.length);
+        poisoned.damageRolls.forEach((roll, i) => {
+            expect(roll).toBeGreaterThanOrEqual(healthy.damageRolls[i] * 2 - 1);
+            expect(roll).toBeLessThanOrEqual(healthy.damageRolls[i] * 2 + 1);
+        });
+    });
+
+    it('is unchanged by any other affliction', () => {
+        expect(hit({ defenderHasStatus: true }).damageRolls).toEqual(hit({}).damageRolls);
+    });
+
+    it('is the only move the flag doubles', () => {
+        const sludge = (defenderPoisoned: boolean) => calculatePMDDamage('Ekans', 'Machop', 'Sludge', {
+            ...base, defenderPoisoned, defenderHasStatus: defenderPoisoned,
+        });
+        expect(sludge(true).damageRolls).toEqual(sludge(false).damageRolls);
     });
 });
