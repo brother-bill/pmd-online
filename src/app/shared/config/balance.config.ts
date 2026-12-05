@@ -2507,6 +2507,13 @@ export const BALANCE = {
      * `nonEosStages` for a move EoS never had.
      */
     pmdStagesPerMainlineStage: 2,
+    /**
+     * Retaliate's Attack rise when a teammate faints (Gates to Infinity and
+     * Super Mystery Dungeon: "sharply", the +2 Swords Dance takes), in steps
+     * on the 0–20 scale, for every Pokémon on the fallen one's side that
+     * knows the move (`turn-system/retaliate.ts`).
+     */
+    retaliateAttackStages: 2,
 
     /**
      * ─── Ability magnitudes (doc 16) ───

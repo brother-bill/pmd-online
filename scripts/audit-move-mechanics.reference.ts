@@ -82,15 +82,15 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     dragontail: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the enemy is blown back ten tiles (5 HP to it and anyone it hits), as Roar and Whirlwind do.',
         differs: true,
-        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only)',
+        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` does not hold it)',
         owner: 'none',
         file: MOVE_SUPPORT,
         source: `${BP}Dragon_Tail_(move)`,
     },
     circlethrow: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the enemy is blown back ten tiles (5 HP to it and anyone it hits), as Roar and Whirlwind do.',
-        differs: true,
-        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only)',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: MOVE_SUPPORT,
         source: `${BP}Circle_Throw_(move)`,
@@ -105,10 +105,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     retaliate: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: a Pokémon that knows it gets its Attack sharply raised when a teammate faints.',
-        differs: true,
-        gap: 'plain damage: no Attack rise when a teammate faints',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: RESOLVER,
+        file: 'src/app/features/dungeon/lib/turn-system/retaliate.ts',
         source: `${BP}Retaliate_(move)`,
     },
     clearsmog: {

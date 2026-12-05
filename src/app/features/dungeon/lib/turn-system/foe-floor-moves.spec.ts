@@ -257,6 +257,48 @@ describe('the moves that move bodies (dungeon moves 2/2)', () => {
         expect(before - foe.stats.hp).toBe(BALANCE.blowAwayDamage);
     });
 
+    it('Circle Throw lands its hit, then blows the foe into the wall like Roar', () => {
+        const { leader, foe, context, messages } = duel();
+        const before = foe.stats.hp;
+        const [hit, wall] = cast(leader, 'Circle Throw', context);
+        expect(hit.hit).toBe(true);
+        expect(hit.damage).toBeGreaterThan(0);
+        expect(hit.targetId).toBe(foe.id);
+        expect(foe.position).toEqual({ x: 11, y: 2 });
+        expect(wall).toMatchObject({ hit: true, damage: BALANCE.blowAwayDamage, targetId: foe.id });
+        expect(before - foe.stats.hp).toBe(hit.damage + BALANCE.blowAwayDamage);
+        expect(messages.some(line => line.includes('was blown away!'))).toBe(true);
+    });
+
+    it('Circle Throw that hits a Pokémon down the line costs both of them', () => {
+        const { leader, foe } = duel();
+        const behind = makeEntity({ id: 'behind', speciesName: 'Rattata', position: { x: 7, y: 2 } });
+        const { context } = makeBoard([leader, foe, behind]);
+        const behindBefore = behind.stats.hp;
+        const results = cast(leader, 'Circle Throw', context);
+        expect(foe.position).toEqual({ x: 6, y: 2 });
+        expect(results.map(result => result.targetId)).toEqual(['foe', 'foe', 'behind']);
+        expect(behindBefore - behind.stats.hp).toBe(BALANCE.blowAwayDamage);
+    });
+
+    it('Circle Throw on a boss is only its hit: the boss stays put and nothing fails', () => {
+        const { leader, foe, context, messages } = duel();
+        foe.isBoss = true;
+        const results = cast(leader, 'Circle Throw', context);
+        expect(results).toHaveLength(1);
+        expect(results[0].damage).toBeGreaterThan(0);
+        expect(foe.position).toEqual({ x: 3, y: 2 });
+        expect(messages.some(line => line.includes('failed') || line.includes('blown away'))).toBe(false);
+    });
+
+    it('a missed Circle Throw blows nobody', () => {
+        const { leader, foe, context } = duel();
+        setGameplayRng(() => 0.999);
+        const results = cast(leader, 'Circle Throw', context);
+        expect(results.every(result => result.damage === 0)).toBe(true);
+        expect(foe.position).toEqual({ x: 3, y: 2 });
+    });
+
     it('Trick Room moves every other Pokémon one travel level', () => {
         const { leader, foe, context } = duel();
         const [result] = cast(leader, 'Trick Room', context);

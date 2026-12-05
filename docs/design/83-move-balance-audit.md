@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **216** carry a risk flag: 78 can chain-disable, 119 can one-shot, 34 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **37** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **31** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **35** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **29** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -43,11 +43,10 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Aqua Cutter | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Aqua_Cutter_(move)) |
 | Attack Order | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Attack_Order_(move)) |
 | Blaze Kick | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Blaze_Kick_(move)) |
-| Circle Throw | plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only) | `src/app/features/dungeon/lib/turn-system/move-support.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Circle_Throw_(move)) |
 | Crabhammer | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Crabhammer_(move)) |
 | Cross Chop | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Cross_Chop_(move)) |
 | Cross Poison | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Cross_Poison_(move)) |
-| Dragon Tail | plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only) | `src/app/features/dungeon/lib/turn-system/move-support.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Dragon_Tail_(move)) |
+| Dragon Tail | plain damage: no blow-away (`BLOW_AWAY_MOVES` does not hold it) | `src/app/features/dungeon/lib/turn-system/move-support.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Dragon_Tail_(move)) |
 | Drill Run | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Drill_Run_(move)) |
 | Ivy Cudgel | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Ivy_Cudgel_(move)) |
 | Karate Chop | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Karate_Chop_(move)) |
@@ -57,7 +56,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Psycho Cut | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Psycho_Cut_(move)) |
 | Razor Leaf | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Razor_Leaf_(move)) |
 | Razor Wind | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Razor_Wind_(move)) |
-| Retaliate | plain damage: no Attack rise when a teammate faints | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Retaliate_(move)) |
 | Shadow Claw | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Shadow_Claw_(move)) |
 | Sky Attack | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Sky_Attack_(move)) |
 | Slash | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Slash_(move)) |
@@ -225,7 +223,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Chatter | ✓ | status-chance | range eos, confusion chance eos | L1 | Chatot |   |   | same |
 | Chip Away |  |   |   | L7 E22 | Gurdurr |   |   | same |
 | Chloroblast |  | self-ko | HP cost rule | L1 |   |   | KO 67% HP | same |
-| Circle Throw |  |   |   | L5 E10 | Pancham, Spidops, Tarountula |   |   | differs (no category ticket) |
+| Circle Throw |  |   |   | L5 E10 | Pancham, Spidops, Tarountula |   |   | same |
 | Clamp | ✓ | trapping | range eos | L4 | Binacle, Clamperl, Shellder |   | chain immobilized | same |
 | Clanging Scales |  |   |   | L2 |   |   |   |   |
 | Clangorous Soul |  | stat-stages, self-ko | stages rule, HP cost rule | L1 | Kommo-o |   |   | same |
@@ -644,7 +642,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Refresh | ✓ | range | accuracy eos, range eos | L15 E33 | Altaria, Corsola, Happiny +4 |   |   | same |
 | Relic Song |  | status-chance | range eos | L1 | boss: Meloetta |   | chain sleep | same |
 | Rest | ✓ |   | accuracy eos, range eos | L56 | Barboach, Beartic, Cetoddle +23 |   |   | same |
-| Retaliate |  |   |   | L25 E7 | Bisharp, Dewott, Doublade +5; boss: Cobalion, Keldeo +2 |   |   | differs (no category ticket) |
+| Retaliate |  |   |   | L25 E7 | Bisharp, Dewott, Doublade +5; boss: Cobalion, Keldeo +2 |   |   | same |
 | Return | ✓ | fixed-damage | range eos, damage rule override | L1 |   |   |   |   |
 | Revelation Dance |  |   |   | L1 | Oricorio |   |   | unchecked |
 | Revenge | ✓ | counter | range eos | L23 E32 | Croagunk, Dewott, Machoke +4; dojo: Croagunk |   |   | same |
