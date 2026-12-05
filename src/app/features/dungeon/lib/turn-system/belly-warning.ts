@@ -1,20 +1,25 @@
-/**
- * The belly's warning lines (the log's "getting empty" and "very hungry"),
- * shared by the turn engine, which prints them, and the click walk, which
- * stops when the belly crosses one (owner 2026-12-04: an auto-walk stops on
- * the hunger warning like it does for an enemy or an item).
- */
-export const BELLY_WARNING_THRESHOLD_HIGH = 20;
-export const BELLY_WARNING_THRESHOLD_LOW = 10;
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**
- * How far into the warnings a belly is: 0 above the first line, 1 at or
- * under 20 ("getting empty"), 2 at or under 10 ("very hungry"), 3 empty
+ * The belly's warning lines (the log's "getting empty" and "very hungry"),
+ * shared by the turn engine, which prints them, the click walk and the held
+ * walk, which stop when the belly crosses one (owner 2026-12-04: an
+ * auto-walk stops on the hunger warning like it does for an enemy or an
+ * item), and the HUD's belly meter, which shows them. The numbers are
+ * `BALANCE.bellyWarningBelow` (Explorers of Sky's, cited there).
+ */
+
+/**
+ * How far into the warnings a belly is: 0 at or above the first line, 1
+ * below it ("getting empty"), 2 below the second ("very hungry"), 3 empty
  * (starving). It only rises as the belly drains, so a rise is a new warning.
  */
-export function bellyWarningLevel(belly: number): 0 | 1 | 2 | 3 {
+export type BellyWarningLevel = 0 | 1 | 2 | 3;
+
+/** The level a belly of `belly` points is at (`BellyWarningLevel`). */
+export function bellyWarningLevel(belly: number): BellyWarningLevel {
     if (belly <= 0) return 3;
-    if (belly <= BELLY_WARNING_THRESHOLD_LOW) return 2;
-    if (belly <= BELLY_WARNING_THRESHOLD_HIGH) return 1;
+    if (belly < BALANCE.bellyWarningBelow.second) return 2;
+    if (belly < BALANCE.bellyWarningBelow.first) return 1;
     return 0;
 }

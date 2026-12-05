@@ -3567,6 +3567,19 @@ export class DungeonScene extends BaseScene {
                 this.dungeonTurnStore.addMessage(REST_STOP_LINES[reason], { name: who(this.playerAdapter) });
             }
         };
+        // A held walk or sprint stops when the belly crosses a warning line,
+        // and starving each step needs a fresh press (#5509,
+        // `hunger-stop.ts`). The warning itself is the engine's line; this
+        // one says why the walk stopped.
+        this.player.bellyWarning = () => bellyWarningLevel(this.dungeonTurnStore.belly());
+        this.player.onHungerStop = level => {
+            if (this.playerAdapter) {
+                this.dungeonTurnStore.addMessage(
+                    level >= 3 ? 'dungeon.log.belly.walk-starving' : 'dungeon.log.belly.walk-stopped',
+                    { name: who(this.playerAdapter) },
+                );
+            }
+        };
 
         // The floor's own staircase (#5511): "Proceed to the next floor?",
         // asked after anything on the stairs was picked up. Solo only for

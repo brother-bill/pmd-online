@@ -3045,6 +3045,31 @@ export const BALANCE = {
      */
     bellyDrainPerTurnThousandths: 100,
     /**
+     * The belly's two warning lines (#5509, EoS parity): the leader is warned
+     * the turn the belly drops BELOW `first`, and again below `second`.
+     * Explorers of Sky, pret/pmd-sky `src/overlay_29_02311010.c` (the
+     * end-of-turn belly drain): `CeilFixedPoint(before) >= 20 &&
+     * CeilFixedPoint(after) < 20` logs `MESSAGE_DE6`, the same test at 10
+     * logs `MESSAGE_DE7`. Ours is the ceiling already (the store keeps whole
+     * points and owes the thousandths, `bellyDrainPerTurnThousandths`), so
+     * "below 20" is belly 19. The English is Rescue Team's, whose routine is
+     * the same (pret/pmd-red `src/dungeon_turn_effects.c`, the strings in
+     * `src/dungeon_strings.c`): "Getting hungry..." and "Getting dizzy from
+     * hunger...". The HUD's belly meter turns hatched at the first line and
+     * segmented at the second, and a held walk stops at each
+     * (`dungeon-player/hunger-stop.ts`).
+     */
+    bellyWarningBelow: { first: 20, second: 10 },
+    /**
+     * HP the leader loses on each of its own turns at 0 belly (#5509, EoS
+     * parity): the same EoS routine calls `ApplyDamageAndEffectsWrapper
+     * (entity, 1, …, DAMAGE_SOURCE_HUNGER)` every turn the belly's ceiling is
+     * 0 (Rescue Team: `DealDamageToEntity_Async(entity, 1,
+     * RESIDUAL_DAMAGE_HUNGER, …)`). Natural regen is paused meanwhile
+     * (`naturalRegenEveryTurns`).
+     */
+    starvationDamagePerTurn: 1,
+    /**
      * Energy Saver [Leader]: the drain above, scaled. EoS only says the Belly
      * "empties slower" (the skill is `IQ_ENERGY_SAVER = 16` in pmdsky-debug's
      * `headers/types/common/enums.h`, and no source found gives its number),

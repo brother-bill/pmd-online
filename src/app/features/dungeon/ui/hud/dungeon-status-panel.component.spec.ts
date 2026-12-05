@@ -14,6 +14,7 @@ import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
 import { hudMeterTone } from './leader-panel/hud-meter.component';
 import { expProgress } from './leader-panel/exp-progress';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**
  * The leader block (doc 69 §3 [G], ticket H2; a row of the party panel since
@@ -252,5 +253,56 @@ describe('the HUD level of a first-clear-capped leader (doc 02 §3.1)', () => {
 
     it('draws no tag on an uncapped leader', () => {
         expect(render([]).capTags()).toEqual([]);
+    });
+});
+
+describe('the belly meter’s hunger state (#5509, owner 2026-12-04: not only a log line)', () => {
+    const { first, second } = BALANCE.bellyWarningBelow;
+    const belly = (value: number, wrap?: (w: string) => string) =>
+        render([], { belly: [value, 100], wrap }).meters()[2];
+
+    it('is plain at and above the first line', () => {
+        for (const value of [100, first]) {
+            const meter = belly(value);
+            expect(meter.getAttribute('data-alert')).toBeNull();
+            expect(meter.getAttribute('data-tone')).toBe('belly');
+            expect(meter.querySelector('.alert-mark')).toBeNull();
+            expect(meter.getAttribute('aria-label')).toBe(`Belly ${value} of 100`);
+        }
+    });
+
+    it('below the first line: hatched, one "!" before the number, and said', () => {
+        const meter = belly(first - 1);
+        expect(meter.getAttribute('data-alert')).toBe('warn');
+        expect(meter.getAttribute('data-tone')).toBe('warn');
+        expect(meter.querySelector('.fill')!.classList).toContain('tone-warn');
+        expect(text(meter.querySelector('.value'))).toBe(`!${first - 1}/100`);
+        expect(meter.getAttribute('aria-label')).toBe(`Belly ${first - 1} of 100, getting hungry`);
+    });
+
+    it('below the second line and empty: segmented, "!!", and said', () => {
+        const low = belly(second - 1);
+        expect(low.getAttribute('data-alert')).toBe('low');
+        expect(low.querySelector('.fill')!.classList).toContain('tone-low');
+        expect(text(low.querySelector('.value'))).toBe(`!!${second - 1}/100`);
+        expect(low.getAttribute('aria-label')).toBe(`Belly ${second - 1} of 100, very hungry`);
+
+        // Empty, the bar has no fill to pattern: the marks and the words carry it.
+        const empty = belly(0);
+        expect(empty.getAttribute('data-alert')).toBe('low');
+        expect(text(empty.querySelector('.value'))).toBe('!!0/100');
+        expect(empty.getAttribute('aria-label')).toBe('Belly 0 of 100, starving');
+    });
+
+    it('says the state in the pack’s words', () => {
+        const wrap = (w: string) => `«${w}»`;
+        expect(belly(first - 1, wrap).getAttribute('aria-label')).toBe(`«Belly ${first - 1} of 100, getting hungry»`);
+        expect(belly(0, wrap).getAttribute('aria-label')).toBe('«Belly 0 of 100, starving»');
+    });
+
+    it('leaves HP and EXP without a mark', () => {
+        const meters = render([], { belly: [0, 100] }).meters();
+        expect(meters[0].getAttribute('data-alert')).toBeNull();
+        expect(meters[1].getAttribute('data-alert')).toBeNull();
     });
 });

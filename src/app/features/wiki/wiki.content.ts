@@ -1323,7 +1323,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Sight and the clock', bullets: [
                 'Enemies see the same way you do. Lingering costs you.',
-                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. A leader with Energy Saver or a hearty café meal slows it (the two do not add up). At zero you lose HP every turn instead. Eat to refill it.`,
+                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. A leader with Energy Saver or a hearty café meal slows it (the two do not add up). You are warned when it drops below ${BALANCE.bellyWarningBelow.first} and again below ${BALANCE.bellyWarningBelow.second}: the Belly on the HUD gets a ! (then !!), and a held walk stops so you notice. At zero you lose ${BALANCE.starvationDamagePerTurn} HP every turn, and each step needs its own press. Eat to refill it.`,
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
