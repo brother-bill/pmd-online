@@ -4666,7 +4666,7 @@
                 "register": "Register"
             },
             "hint": {
-                "team": "Leader + up to 2 members enter dungeons together.",
+                "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
@@ -4690,7 +4690,7 @@
                 "lead_hint": "Leads the team into dungeons",
                 "lead_refused": "Already leading the team",
                 "join": "Join the party",
-                "join_hint": "Leader + up to 2 members",
+                "join_hint": "Leader + up to {{count}} more Pokémon",
                 "rest": "Send to rest",
                 "rest_hint": "Out of the party, back to storage",
                 "party_refused": "The leader is always in the party",
