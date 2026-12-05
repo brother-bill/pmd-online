@@ -380,9 +380,11 @@ describe('determinism', () => {
         // stat moves took EoS's stage counts (Swords Dance +2 steps, not +4;
         // doc 83 §4.9), at 63262338 (2026-12-05), when the fixed, one-hit KO
         // and HP-based damage rules were held to EoS (#5461) on top of them,
-        // and at dbedbb25, when every EoS move took its Explorers range
-        // (Leer and Tail Whip in front, Rock Slide off the room, the range and
-        // field ticket): all combat changes, not token ones.
+        // at dbedbb25, when every EoS move took its Explorers range (Leer
+        // and Tail Whip in front, Rock Slide off the room, the range and field
+        // ticket), and when the status moves and side effects took EoS's
+        // accuracy, chances and durations with the sleep and paralysis guard
+        // (#5461's status ticket): all combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -391,7 +393,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('3d5ff987');
+        expect(h.toString(16).padStart(8, '0')).toBe('0f271a47');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

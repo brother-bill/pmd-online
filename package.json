@@ -93,6 +93,7 @@
         "models:tiers": "node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/derive-model-tiers.ts",
         "emit:owned-art": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/emit-owned-art-list.ts",
         "emit:map-obstacles": "node --experimental-strip-types scripts/emit-map-obstacles.ts",
+        "emit:sprite-sets": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/emit-sprite-sets.ts",
         "emit:sprite-frames": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/emit-sprite-frames.ts",
         "emit:sprite-pose-bodies": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/emit-sprite-pose-bodies.ts",
         "audit:map-collision": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-map-collision.ts",

@@ -4,6 +4,7 @@ import { replayAfterReload, bootPlayer, diagnose, logClock, readLifecycleLog, re
 import type { Diagnosis, Player, PlayerSpec } from '../helpers/party-pair';
 import { startWorldRelay } from '../helpers/world-relay';
 import { closeDialog } from '../helpers/close-dialog';
+import { expectSquareStaged, readSquareStaging, stagingCounts } from '../helpers/square-staged';
 import type { WorldRelay } from '../helpers/world-relay';
 
 /**
@@ -32,7 +33,11 @@ import type { WorldRelay } from '../helpers/world-relay';
  *   mismatch   A creates; B joins a DIFFERENT valid code. Nobody pairs, and
  *              B's diagnostics must say `no-pairing` (no network failure)
  *   cold-join  B (a page that has never been in a party) joins A's code
- *   reload     B reloads; `PartyRejoinService` must bring it back
+ *   reload     B reloads; `PartyRejoinService` must bring it back, and the
+ *              square it comes back to must be whole: the walker, the
+ *              buildings, the keepers and A's ghost, as before the reload
+ *              (`helpers/square-staged.ts`; players saw only the ground
+ *              after "Rejoined party" on 2026-12-03)
  *   lifecycle  synthetic `visibilitychange` hidden→visible on B. Records what
  *              the app does with it; it does NOT reproduce iOS suspending a
  *              page, which no desktop engine here can
@@ -219,13 +224,26 @@ test.describe('Play Together across engines (#1406)', () => {
 
     test('reload: B reloads and PartyRejoinService brings it back to A', async () => {
         test.skip(!linked, 'the cold join never linked, so there is no party to rejoin');
+        const before = await readSquareStaging(b.page);
         const reloadedAt = Date.now();
         await b.page.reload({ waitUntil: 'load' });
         await replayAfterReload(b, relay!);
         const { ms, diag } = await watchLink(LINK_BOUND_MS);
-        await snapshot('reload', { boundMs: LINK_BOUND_MS, linkMsAfterHub: ms, reloadToLinkMs: ms === null ? null : Date.now() - reloadedAt });
+        const reloadToLinkMs = ms === null ? null : Date.now() - reloadedAt;
+        // Read and recorded before any assertion, so a bare square is in the
+        // results file on WebKit too (`record` pairs), not only in a failure.
+        const unstaged = ms === null
+            ? null
+            : await expectSquareStaged(b.page, 'B back in the square after the rejoin', before).then(() => null, (error: unknown) => error);
+        const square = {
+            before: stagingCounts(before),
+            after: stagingCounts(await readSquareStaging(b.page)),
+            staged: ms !== null && unstaged === null,
+        };
+        await snapshot('reload', { boundMs: LINK_BOUND_MS, linkMsAfterHub: ms, reloadToLinkMs, square });
         expect(diag).toEqual(['paired', 'paired']);
         expect((await readParty(b.page)).rejoin).toBe('rejoined');
+        if (unstaged) throw unstaged;
     });
 
     test('lifecycle: a synthetic hidden→visible on B, recorded (not iOS suspension)', async () => {

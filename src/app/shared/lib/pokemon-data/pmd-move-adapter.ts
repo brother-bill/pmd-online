@@ -7,6 +7,7 @@ import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { getCanonMoveRange } from './pmd-canon-ranges';
 import { ruleReach } from './move-rules/range';
+import { eosStatusMoveAccuracy } from './move-rules/status-chance';
 import { pmdGenerations as gens } from './pmd-generations';
 import {
     DEFAULT_PARTICLE_FALLBACK,
@@ -224,7 +225,12 @@ function adaptMove(move: Move): PMDMove {
         type,
         category,
         basePower: override?.pmdPower ?? move.basePower,
-        accuracy: override?.pmdAccuracy ?? (move.accuracy === true ? 100 : move.accuracy),
+        // Override, then EoS (the generated sure hit, then the status moves'
+        // transcribed accuracy, `move-rules/status-chance.ts`), then the dex.
+        accuracy:
+            override?.pmdAccuracy ??
+            eosStatusMoveAccuracy(move.id) ??
+            (move.accuracy === true ? 100 : move.accuracy),
         pp: override?.pmdPp ?? move.pp,
         maxPp: override?.pmdPp ?? move.pp,
         ginseng: 0,

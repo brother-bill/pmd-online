@@ -1,5 +1,4 @@
-import { levelForXp, xpForLevel } from '../../../../../shared/lib/xp-engine/xp-engine';
-import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
+import { xpToNextLevel } from '../../../../../shared/lib/xp-engine/xp-engine';
 
 /** The slice of `EntityStats` the EXP bar reads. */
 export interface ExpStats {
@@ -13,24 +12,21 @@ export interface ExpProgress {
     readonly percent: number;
     /** The level the bar fills toward, or null at the top level. */
     readonly next: number | null;
+    /** EXP still to earn before `next`, or null at the top level. */
+    readonly remaining: number | null;
 }
 
 /**
- * EXP toward the next level, from the Pokémon's REAL total.
+ * EXP toward the next level, from the Pokémon's REAL total (`xpToNextLevel`).
  *
  * A first-clear-capped body fights at `level` (the cap) while `xp` keeps
  * banking its real total (`EntityStats.levelCap`), so the bar reads the real
  * level off the XP, not the capped one: it is the bar the Pokémon will level
- * on once the cap lifts. `xp` is lazily seeded, so a body without one sits at
- * the start of its level.
+ * on once the cap lifts.
  */
 export function expProgress(stats: ExpStats): ExpProgress {
-    const level = stats.xp === undefined ? stats.level : Math.max(stats.level, levelForXp(stats.xp));
-    if (level >= MAX_LEVEL) return { percent: 100, next: null };
-    const floor = xpForLevel(level);
-    const ceil = xpForLevel(level + 1);
-    const xp = stats.xp ?? floor;
-    const span = ceil - floor;
-    const percent = span > 0 ? Math.floor(((xp - floor) / span) * 100) : 0;
-    return { percent: Math.min(100, Math.max(0, percent)), next: level + 1 };
+    const toNext = xpToNextLevel(stats.level, stats.xp);
+    if (!toNext) return { percent: 100, next: null, remaining: null };
+    const percent = toNext.span > 0 ? Math.floor((toNext.into / toNext.span) * 100) : 0;
+    return { percent: Math.min(100, Math.max(0, percent)), next: toNext.next, remaining: toNext.remaining };
 }
