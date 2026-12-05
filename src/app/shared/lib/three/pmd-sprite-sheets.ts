@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
-import { pickSpriteVariant } from '../sprites/sprite-variant';
+import { drawnVariantId } from '../sprites/sprite-variant';
 import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, shadowWidthFromShadow, type RgbaBlock } from './pmd-billboard-math';
 
 /**
@@ -176,12 +176,9 @@ export class PmdSpriteSheets {
     ): Promise<PmdSpriteSheet> {
         const base = `sprites/${id}/`;
         const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
-        const coats = Object.entries(manifest.variants).map(([id, v]) => ({ ...v.metadata, id }));
-        const variantId =
-            pickSpriteVariant(coats, { shiny, ...(form ? { form } : {}) })?.id ??
-            (manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0]);
-        const variant = manifest.variants[variantId];
-        if (!variant) throw new Error(`sprite manifest for ${id} has no variants`);
+        const variantId = drawnVariantId(manifest, { shiny, ...(form ? { form } : {}) });
+        const variant = variantId ? manifest.variants[variantId] : undefined;
+        if (!variant || !variantId) throw new Error(`sprite manifest for ${id} has no variants`);
         const dir = `${base}${variant.metadata?.path ?? variantId}/`;
 
         const roles = resolveAnimationSet(variant.animations, set);

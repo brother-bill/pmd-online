@@ -575,7 +575,7 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 197,
+            "count": 199,
             "reason": "data-known 123: item name/description text (registry rows, describeItem): #5348"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {

@@ -32,7 +32,15 @@ import {
     stageEffectChance,
     statStagesRule,
 } from './move-rules/stat-stages';
-import { resolveStatus, resolveVolatileStatus, statusChanceRule, statusEffectChance } from './move-rules/status-chance';
+import {
+    eosStatusMoveAccuracy,
+    randomStatusChoices,
+    randomStatusEffectChance,
+    resolveStatus,
+    resolveVolatileStatus,
+    statusChanceRule,
+    statusEffectChance,
+} from './move-rules/status-chance';
 import { trapEffectChance, trappingRule } from './move-rules/trapping';
 
 /**
@@ -120,6 +128,7 @@ function adapterFields(moveIdOrName: string, dexAccuracy: number | true | undefi
 function accuracySource(id: string): MechanicSource {
     if (byId(PMD_MOVE_OVERRIDES, id)?.pmdAccuracy !== undefined) return 'override';
     if (byId(PMD_MOVE_DATA, id)?.pmdAccuracy !== undefined) return 'eos';
+    if (eosStatusMoveAccuracy(id) !== undefined) return 'eos';
     return 'dex';
 }
 
@@ -128,8 +137,14 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
     const lays = secondary.volatileStatus ?? secondary.status;
     const laid = lays ? mapDexStatus(String(lays)) : null;
     const dexChance = secondary.chance ?? 100;
+    // A secondary with nothing to lay but a chance is the dex's `onHit`
+    // picking a status (Tri Attack, Dire Claw), which combat never runs; the
+    // status rule file names the list it picks from.
+    const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
+    const laysOneOf = bare ? randomStatusChoices(input.id) : null;
     let resolved: Resolved<number>;
-    if (laid === 'cringe') resolved = flinchChance(input, dexChance);
+    if (laysOneOf) resolved = randomStatusEffectChance(input, laysOneOf, dexChance);
+    else if (laid === 'cringe') resolved = flinchChance(input, dexChance);
     else if (laid === 'immobilized') resolved = trapEffectChance(input, dexChance);
     else if (laid === null) resolved = stageEffectChance(input, dexChance);
     else resolved = statusEffectChance(input, laid, dexChance);
@@ -140,6 +155,7 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
         lays: laid,
         status: secondary.status ?? null,
         volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
+        laysOneOf: laysOneOf ? Object.freeze([...laysOneOf]) : null,
         boosts: stages?.boosts ?? null,
         selfBoosts: stages?.selfBoosts ?? null,
         stagesSource: stages?.source ?? null,

@@ -163,6 +163,31 @@ ability's stage change still goes through the ×2 conversion. The profile's
 `selfBoosts` (Close Combat's, Draco Meteor's) is still read by nothing in
 combat.
 
+**As built (status ticket, 2026-12-05).** §3.11, §4.1's status cap and
+§5.1 for sleep and paralysis:
+
+- `move-rules/status-chance.ts` holds three EoS tables.
+  `EOS_STATUS_MOVE_ACCURACY` is a status move's accuracy, from Bulbapedia's
+  Explorers rows (Thunder Wave 65, Spore 88, Sleep Powder 80, Attract 75).
+  The adapter reads it under an override and over the dex.
+  `EOS_STATUS_PERCENT` is a damaging move's status chance, from the ROM
+  constants pmdsky-debug names in `overlay10.yml` (Thunderbolt 15, Body Slam
+  15, Ice Beam 15, Volt Tackle 0). `RANDOM_STATUS_EFFECTS` covers the
+  secondaries the dex leaves to an `onHit` (Tri Attack, Dire Claw); these lay
+  one status of a list, with one more draw once the chance lands.
+- A turn-costing status (sleep, paralysis, freeze, confusion) on a move EoS
+  never had is held to `BALANCE.nonEosStatusChanceCap`, 30%. Burn and poison
+  are not capped. Serene Grace's second cap is not built.
+- The EoS durations are sleep 3 to 6, confusion 7 to 12, freeze 1 to 3 and
+  infatuation 5 to 6. Paralysis keeps 4 to 7 turns of a coin flip, which
+  costs about as many turns as EoS's flat 2 to 3.
+- §5.1's guard is `RECOVERY_GUARDS` in `status-engine.ts`. When a sleep,
+  nap, nightmare or paralysis comes off a body, `EntityStats.statusRecovery`
+  refuses its return (and Yawn, after a sleep) until `canAct` starts that
+  body's next turn. A paralysis never skips two turns running, and the roll
+  is still drawn. EoS has no such rule to follow, so this is the doc's.
+  Immobilize's half of §5.1 is the trapping ticket's.
+
 **The audit table** is [83a, the move balance audit](83-move-balance-audit.md):
 every move the game can use (learnsets, egg moves, TMs, every enemy, boss and
 dojo kit, and the starters and partners by level 20), its categories, the

@@ -1,4 +1,4 @@
-import { levelForXp, shareXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
+import { levelForXp, shareXp, xpForLevel, xpToNextLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
 import { applyLevelUps } from './level-up';
 import { movesLearnedAtLevel } from './move-learn';
 import { applyPermanentBoosts, createEntityStats } from '../turn-system/entity-stats-factory';
@@ -63,6 +63,25 @@ describe('xp-engine', () => {
         expect(levelForXp(999)).toBe(9);
         expect(levelForXp(0)).toBe(1);
         expect(levelForXp(101 ** 3)).toBe(100); // cap
+    });
+});
+
+describe('xpToNextLevel', () => {
+    it('counts what is left from the real total to the next level', () => {
+        // 5³ = 125 to 6³ = 216
+        expect(xpToNextLevel(5, 170)).toEqual({ level: 5, next: 6, remaining: 46, into: 45, span: 91 });
+        expect(xpToNextLevel(5, 125)?.remaining).toBe(91);
+        expect(xpToNextLevel(5, 215)?.remaining).toBe(1);
+    });
+
+    it('reads the level off the XP, so a capped body or a pending level-up counts from its real level', () => {
+        // Capped at 5 with 1165 banked: really Lv 10 (1000), 11 is 1331.
+        expect(xpToNextLevel(5, 1165)).toEqual({ level: 10, next: 11, remaining: 166, into: 165, span: 331 });
+    });
+
+    it('starts a body with no XP at its level, and has nothing to say at the top', () => {
+        expect(xpToNextLevel(7, undefined)?.remaining).toBe(xpForLevel(8) - xpForLevel(7));
+        expect(xpToNextLevel(100, xpForLevel(100))).toBeNull();
     });
 });
 

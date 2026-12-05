@@ -723,6 +723,8 @@ export const PMD_VARIABLE_DAMAGE = {
     neutralStatStage: 10,
     maxStatStage: 20,
     diggingScalar: 2,
+    /** Hex on a target with a bad status condition: +50% (Gates to Infinity, Super Mystery Dungeon). */
+    hexStatusScalar: 1.5,
     magnitude: [
         { level: 4, damage: 5, weight: 5 }, { level: 5, damage: 10, weight: 10 },
         { level: 6, damage: 15, weight: 20 }, { level: 7, damage: 25, weight: 30 },

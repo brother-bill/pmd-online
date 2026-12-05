@@ -2637,7 +2637,11 @@ export const BALANCE = {
     },
     /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,
-    /** Chance paralysis skips the turn. */
+    /**
+     * Chance paralysis skips the turn. Never two turns running (doc 83
+     * §5.1): a turn after a skipped one always goes ahead, though its roll is
+     * still drawn (`StatusEngine.canAct`).
+     */
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
@@ -2777,8 +2781,12 @@ export const BALANCE = {
      * Infatuation: an opposite-gender foe skips `infatuationSkipChance` of
      * its turns for `infatuationTurns`. Genderless species and same-gender
      * pairs can't be infatuated at all, and Oblivious refuses it outright.
+     * The 5 to 6 turns are Explorers of Sky's (Bulbapedia, "Infatuation",
+     * the Mystery Dungeon section). EoS's infatuation takes every one of
+     * them; the half-chance skip is Gates to Infinity's rule, kept so one
+     * Attract is not five lost turns.
      */
-    infatuationTurns: 8,
+    infatuationTurns: { min: 5, max: 6 },
     infatuationSkipChance: 0.5,
     /**
      * Decoy (Substitute / PMD's Decoy Maker): a bait body with FIXED HP —
@@ -2997,6 +3005,16 @@ export const BALANCE = {
      * moves' own chances are `EOS_CRINGE_PERCENT` (`move-rules/flinch.ts`).
      */
     nonEosCringeChanceCap: 0.3,
+    /**
+     * The most a damaging move Explorers of Sky never had may sleep,
+     * paralyze, freeze or confuse for on a hit, 0 to 1 (doc 83 §4.1's
+     * `statusChanceCap`, its default): Nuzzle's 100% paralysis and Dire
+     * Claw's 50% become 30%. Burn and poison cost no turn and are not
+     * capped. EoS moves keep EoS's own chance (`EOS_STATUS_PERCENT` in
+     * `move-rules/status-chance.ts`), and a status move's effect is its
+     * accuracy, not a chance.
+     */
+    nonEosStatusChanceCap: 0.3,
     /**
      * Stat stages for a move Explorers of Sky never had (doc 83 §4.9,
      * `nonEosStageSteps` in `move-rules/stat-stages.ts`), in steps on the 0–20
