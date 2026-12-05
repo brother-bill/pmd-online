@@ -483,8 +483,10 @@ export const TRICK_ROOM_MOVE = 'Trick Room';
  * Roar and Whirlwind (EoS): the target in front is blown up to
  * `BALANCE.blowAwayTiles` straight back; a wall it hits costs it
  * `BALANCE.blowAwayDamage`, and a Pokémon it hits costs both of them that.
+ * Circle Throw (Gates to Infinity, Super Mystery Dungeon) does the same
+ * after its hit lands: a damaging move here is resolved as a hit first.
  */
-export const BLOW_AWAY_MOVES: ReadonlySet<string> = new Set(['Roar', 'Whirlwind']);
+export const BLOW_AWAY_MOVES: ReadonlySet<string> = new Set(['Roar', 'Whirlwind', 'Circle Throw']);
 
 /**
  * MOVE_BOOSTS rows that reach only one type (Super Mystery Dungeon): Flower

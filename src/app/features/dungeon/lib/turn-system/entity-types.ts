@@ -50,6 +50,11 @@ export interface EntityStatus {
          * mean — each carries its own, in its own row of `statuses`.
          */
         moveName?: string;
+        /**
+         * Paralysis: the holder's last turn was the one it skipped, so the
+         * next is never skipped (doc 83 §5.1, `StatusEngine.canAct`).
+         */
+        skippedLastTurn?: boolean;
     };
 }
 
@@ -322,6 +327,15 @@ export interface EntityStats {
      * Plain data by contract — stats cross the MP wire and survive a save.
      */
     protectGuard?: { streak: number; lastTurn: number };
+    /**
+     * Chain-disable guard (doc 83 §5.1): the states this body cannot be given
+     * again until it starts a turn of its own, set when a sleep or a
+     * paralysis comes off it (`RECOVERY_GUARDS` in status-engine.ts) and
+     * cleared by `StatusEngine.canAct`. So a body that wakes always gets a
+     * turn before anything can put it back to sleep. Plain data by contract,
+     * like `protectGuard`.
+     */
+    statusRecovery?: StatusType[];
     /**
      * The last move this entity actually CAST (the regular attack is not a
      * move and never lands here). Encore reads it at application time — a
@@ -731,6 +745,12 @@ export interface TurnEngineContext {
      * learns the same moves however it was gained.
      */
     learnLevelUpMoves?(entity: DungeonEntity, oldLevel: number, newLevel: number): Promise<void>;
+    /**
+     * A TM taught `entity` a move and the disc is spent (doc 03 §5). The
+     * scene writes the new moveset to the roster at once, as the relearner
+     * does, rather than at the next checkpoint (`persistLeader`).
+     */
+    moveTaught?(entity: DungeonEntity): void;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
     /**

@@ -5065,6 +5065,14 @@ export class TestApiService implements TestApiHookSink {
              */
             placeFloorItem: (itemKey: string, dx = 0, dy = 0, count = 1) =>
                 this.turnEngine?.debugPlaceFloorItem(itemKey, dx, dy, count) ?? null,
+            /**
+             * Lay an ordinary staircase on a tile beside the leader, on THIS
+             * client only (stairs are not shared floor state), so a spec
+             * steps onto it for the real stairs prompt. The tile, or null on
+             * one the leader cannot step onto. See `TurnEngine.debugPlaceStairs`.
+             */
+            placeStairs: (dx: number, dy: number) =>
+                this.turnEngine?.debugPlaceStairs(dx, dy) ?? null,
             /** Take what is on a tile (leader-relative), through the real
              *  pickup + multiplayer claim. */
             takeFloorItem: (dx = 0, dy = 0) =>
