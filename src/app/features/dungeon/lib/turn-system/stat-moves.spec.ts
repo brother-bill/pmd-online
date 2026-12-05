@@ -16,7 +16,7 @@ import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
- * Stat moves at Explorers of Sky's own count (doc 83 §3.10 and §4.8, parent
+ * Stat moves at Explorers of Sky's own count (doc 83 §3.10 and §4.9, parent
  * #5461). EoS adds a move's stages straight onto the 0 to 20 scale, so its
  * Swords Dance is +2 steps and its Growl −1, where the dex's stages doubled
  * made them +4 and −2. A move EoS never had is one step a mainline stage,

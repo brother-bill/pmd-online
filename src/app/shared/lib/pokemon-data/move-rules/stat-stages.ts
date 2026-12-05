@@ -28,7 +28,7 @@ import {
  *     n)` adds `n`), so its Swords Dance is +2 steps and its Growl −1, where
  *     the dex's stages doubled (`BALANCE.pmdStagesPerMainlineStage`) made
  *     them +4 and −2;
- *   - a move EoS never had takes doc 83 §4.8's rule (`nonEosStages`): one
+ *   - a move EoS never had takes doc 83 §4.9's rule (`nonEosStages`): one
  *     step per mainline stage, EoS's own rate, held to EoS's cap;
  *   - an EoS move with no row keeps the dex's stages doubled, as it always
  *     played (the multiplier moves below, and anything not transcribed).
@@ -209,13 +209,13 @@ function toSteps(boosts: MoveBoosts | null, perStage: number): StageSteps | null
     return Object.freeze(out);
 }
 
-/** The dex fallback: mainline stages doubled, how every stat move played before doc 83 §4.8. */
+/** The dex fallback: mainline stages doubled, how every stat move played before doc 83 §4.9. */
 export function dexSteps(boosts: MoveBoosts | null): StageSteps | null {
     return toSteps(boosts, BALANCE.pmdStagesPerMainlineStage);
 }
 
 /**
- * Doc 83 §4.8, a stat move EoS never had: one step per mainline stage
+ * Doc 83 §4.9, a stat move EoS never had: one step per mainline stage
  * (`nonEosStages.stepsPerMainlineStage`, EoS's own rate), and no stat moved
  * further than EoS moves one. A move that raises ONE stat raises it at most
  * `singleStatCap` (EoS's Swords Dance, Nasty Plot and Iron Defense are +2);
@@ -244,7 +244,7 @@ export function nonEosStageSteps(boosts: MoveBoosts | null, onUser: boolean): St
     return Object.freeze(out);
 }
 
-/** The rule layer: §4.8's steps for a move EoS never had, nothing for an EoS move. */
+/** The rule layer: §4.9's steps for a move EoS never had, nothing for an EoS move. */
 function ruleSteps(input: MoveRuleInput, boosts: MoveBoosts | null, onUser: boolean): StageSteps | null | undefined {
     if (input.isEos || !boosts) return undefined;
     return nonEosStageSteps(boosts, onUser);
@@ -257,7 +257,7 @@ function eosField(input: MoveRuleInput, field: 'boosts' | 'selfBoosts'): StageSt
 }
 
 /**
- * A status move's stages on its target, in steps: override, EoS, §4.8's
+ * A status move's stages on its target, in steps: override, EoS, §4.9's
  * rule, then the dex doubled. A self-targeted move's drops are its cost.
  */
 export function resolveBoosts(input: MoveRuleInput): Resolved<StageSteps | null> {
@@ -270,7 +270,7 @@ export function resolveBoosts(input: MoveRuleInput): Resolved<StageSteps | null>
     });
 }
 
-/** The move's own `self.boosts`, in steps: override, EoS, §4.8's rule, then the dex doubled. */
+/** The move's own `self.boosts`, in steps: override, EoS, §4.9's rule, then the dex doubled. */
 export function resolveSelfBoosts(input: MoveRuleInput): Resolved<StageSteps | null> {
     const dex = copyBoosts(input.dex?.self?.boosts);
     return resolveLayers({
@@ -293,7 +293,7 @@ export interface StageEffect {
 
 /**
  * The stages one dex secondary moves, in steps: EoS's row when the move has
- * one (its stat, count and target replace the dex's), §4.8's rule for a move
+ * one (its stat, count and target replace the dex's), §4.9's rule for a move
  * EoS never had, else the dex doubled.
  */
 export function resolveStageEffect(

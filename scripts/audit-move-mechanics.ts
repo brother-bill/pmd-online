@@ -392,8 +392,8 @@ export const ONE_SHOT_SHARE = 0.5;
  */
 export const DOC83_STATUS_CHANCE_CAP = 0.3;
 
-/** Doc 83 §4.4's hit cap (§6(f)'s recommended default), the same way. */
-export const DOC83_HIT_CAP = 5;
+/** Doc 83 §4.4's hit cap, read from where the multi-hit rule reads it. */
+export const DOC83_HIT_CAP = BALANCE.moveRules.hitCap;
 
 /** The category tickets under #5461 that own a gap, by the doc-83 rule file they change. */
 export type GapOwner = ReferenceOwner;
@@ -512,7 +512,10 @@ export function referenceOneShotShare(name: string, mechanics: MoveMechanics): n
     const type = move.type as TypeName;
     const attacker = type === 'Normal' ? 'Arceus' : `Arceus-${type}`;
     const defenders: readonly [string, TypeName][] = [['Arceus', 'Normal'], ['Arceus-Water', 'Water'], ['Arceus-Steel', 'Steel'], ['Arceus-Fire', 'Fire']];
-    const strikes = mechanics.hits?.max ?? 1;
+    // Every strike of the longest use; a rising move's nth strike counts n
+    // times (Triple Kick's three are worth 1 + 2 + 3).
+    const max = mechanics.hits?.max ?? 1;
+    const strikes = mechanics.hits?.rising ? (max * (max + 1)) / 2 : max;
     let best: number | null = null;
     for (const level of REFERENCE_LEVELS) {
         for (const [defender, defenderType] of defenders) {

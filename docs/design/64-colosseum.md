@@ -2278,7 +2278,7 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 that a bank ships for it.
 
 - It is `0918954e` today. Stat moves taking Explorers of Sky's own stage
-  counts (2026-12-05, doc 83 §3.10 and §4.8) moved it from `43879917`: a
+  counts (2026-12-05, doc 83 §3.10 and §4.9) moved it from `43879917`: a
   Swords Dance is +2 steps where it was +4, a Growl or Leer −1 where it was
   −2, and a move EoS never had is one step a mainline stage under a cap, so
   every stat move in a bout does half what it did. The bank was regenerated

@@ -444,7 +444,7 @@ export const POISONED_ONLY_BOOSTS: Readonly<Record<string, Readonly<Record<strin
 /**
  * Strength Sap (no PMD game; the mainline effect): the user regains HP equal
  * to the target's Attack, and the target's Attack falls one step, a mainline
- * stage by doc 83 §4.8's rate.
+ * stage by doc 83 §4.9's rate.
  */
 export const STRENGTH_SAP_MOVE = 'Strength Sap';
 

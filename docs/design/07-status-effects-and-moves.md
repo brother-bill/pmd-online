@@ -98,7 +98,7 @@ Wire the data that `@pkmn/dex` already gives us (`move.secondaries`,
    through a status-move executor: status infliction (Thunder Wave, Spore),
    stat stages (Growl, Swords Dance — map mainline ±boosts onto the 0–20 PMD
    scale, ±2 PMD stages per mainline stage; since 2026-12-05 a move's stages
-   are Explorers of Sky's own count instead, doc 83 §3.10 and §4.8),
+   are Explorers of Sky's own count instead, doc 83 §3.10 and §4.9),
    healing (Recover = 50% max HP),
    weather moves (weather system exists — Rain Dance etc. just set it).
 3. **PMD overrides**: `pmd-move-overrides.ts` already exists for range data —

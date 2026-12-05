@@ -2463,13 +2463,29 @@ export const BALANCE = {
      * in pmd-move-overrides.ts is branched by the turn resolver.
      */
     unresolvedMoveDamage: [3, 5] as const,
-    /** Retain modern mainline 2–5 strike odds; not a Sky balance port. */
+    /**
+     * The odds of a [2, 5] multi-hit's strike count: modern mainline's. Every
+     * Explorers of Sky row for such a move (Fury Attack, Bullet Seed, Rock
+     * Blast …) says only "2 to 5 times" (Bulbapedia, read 2026-12-05), so
+     * there is no Sky split to port and this stays.
+     */
     multihitDistribution: [
         { hits: 2, cumulativeChance: 0.35 },
         { hits: 3, cumulativeChance: 0.7 },
         { hits: 4, cumulativeChance: 0.85 },
         { hits: 5, cumulativeChance: 1 },
     ],
+    /**
+     * Doc 83 §4's balance rules for moves Explorers of Sky never had. Only a
+     * move with no `PMD_MOVE_DATA` row reaches them (doc 83 §2).
+     */
+    moveRules: {
+        /**
+         * The most strikes a non-EoS multi-hit makes (doc 83 §4.4, §6(f)'s
+         * default): Population Bomb's 10 becomes 5, power unchanged.
+         */
+        hitCap: 5,
+    },
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */
@@ -2985,7 +3001,7 @@ export const BALANCE = {
      */
     nonEosCringeChanceCap: 0.3,
     /**
-     * Stat stages for a move Explorers of Sky never had (doc 83 §4.8,
+     * Stat stages for a move Explorers of Sky never had (doc 83 §4.9,
      * `nonEosStageSteps` in `move-rules/stat-stages.ts`), in steps on the 0–20
      * scale. EoS adds a move's count straight onto that scale (Swords Dance
      * +2, Growl −1, Calm Mind +1 and +1), so a mainline stage is one step,
@@ -3003,6 +3019,25 @@ export const BALANCE = {
         /** The most one use moves each of several stats moved the same way (EoS: Bulk Up +1 and +1). */
         multiStatCap: 1,
     },
+    /**
+     * The most a drain move Explorers of Sky never had (Draining Kiss,
+     * Oblivion Wing, Horn Leech …) may heal, as a share of the damage it
+     * dealt: half, which is what every EoS drain heals (`DoMoveDamageDrain`,
+     * `DoMoveAbsorb` and `DoMoveDreamEater` all halve the damage, at least
+     * 1). A smaller dex share stands. Doc 83 §4.8; the EoS moves' own shares
+     * are `EOS_DRAIN_SHARE` (`move-rules/recoil-drain.ts`).
+     */
+    nonEosDrainShareCap: [1, 2],
+    /**
+     * Recoil for a move Explorers of Sky never had (Wave Crash, Wild Charge,
+     * Head Charge …), as a share of the user's MAX HP, the way EoS's own
+     * recoil is paid (doc 83 §4.8): `heavy` for a move whose dex share of the
+     * damage is `heavyFromDexShare` or more (Head Smash's quarter, Light of
+     * Ruin), `normal` for the rest (every other EoS recoil move's eighth).
+     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`. Combat does
+     * not read this yet; it still charges the dex's share of the damage.
+     */
+    nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**
      * Run Away: a non-leader that falls under this share of its max HP is
      * Terrified. The leader is exempt (Run Away's line in

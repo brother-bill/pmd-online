@@ -2,6 +2,7 @@ import type { Move } from '@pkmn/data';
 import { BALANCE } from '../../config/balance.config';
 import { getPMDMove } from './pmd-move-adapter';
 import { getMoveMechanics, MOVE_CATEGORY_RULES, type MoveMechanics } from './pmd-move-mechanics';
+import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { moveDamageRule } from './pmd-move-power';
 import { pmdGenerations } from './pmd-generations';
@@ -9,14 +10,13 @@ import { mapDexStatus } from './move-rules/dex-status';
 import { EOS_CRINGE_PERCENT } from './move-rules/flinch';
 import { DEX_ONHIT_BOOSTS, EOS_STAT_STAGES, nonEosStageSteps } from './move-rules/stat-stages';
 import type { MoveBoosts } from './move-rules/mechanics-types';
-import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { MOVE_MECHANIC_CATEGORIES, type MoveMechanicCategory } from './move-rules/move-rule';
 
 /**
  * The move mechanics profile changes no behavior (doc 83 §2, parent #5461):
  * every field is what combat read off the dex before it existed, plus the
  * category tickets' rules since (the cringe chances, #2230; the stat-move
- * steps, doc 83 §4.8). This spec
+ * steps, doc 83 §4.9). This spec
  * derives those values here the way combat used to, straight from the gen-9
  * dex and the adapter, and holds the profile to them: for a sample from
  * every category, and then for every move in the dex.
@@ -31,7 +31,7 @@ function doubled(boosts: MoveBoosts | undefined): MoveBoosts | null {
 }
 
 /**
- * The stat-moves ticket's rule, in steps: EoS's own row, doc 83 §4.8's
+ * The stat-moves ticket's rule, in steps: EoS's own row, doc 83 §4.9's
  * one-step-a-stage rule under its cap for a move EoS never had, otherwise
  * the dex doubled.
  */
@@ -47,6 +47,14 @@ function stageSteps(
     return doubled(boosts);
 }
 
+/** The dex drain share, held to `BALANCE.nonEosDrainShareCap` for a move EoS never had. */
+function cappedDrain(dex: Move | undefined): readonly number[] | null {
+    const drain = dex?.drain;
+    if (!drain || !dex) return null;
+    const cap = BALANCE.nonEosDrainShareCap;
+    return !(dex.id in PMD_MOVE_DATA) && drain[0] / drain[1] > cap[0] / cap[1] ? [...cap] : drain;
+}
+
 /** What combat read for a move before the profile, field by field. */
 function todaysValues(name: string) {
     const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
@@ -54,20 +62,28 @@ function todaysValues(name: string) {
     const multihit = dex?.multihit;
     const id = dex?.id ?? '';
     const eosEffect = EOS_STAT_STAGES[id]?.effect;
+    const isEos = Object.hasOwn(PMD_MOVE_DATA, dex?.id ?? '');
+    // The multi-hit ticket's rule (doc 83 §3.1, §4.4): Sky's counts are the
+    // dex's, with Triple Kick rising; a non-EoS count is held to the cap,
+    // and Triple Axel rises too.
+    const cap = isEos ? Infinity : BALANCE.moveRules.hitCap;
+    const rising = dex?.id === 'triplekick' || dex?.id === 'tripleaxel' ? { rising: true } : {};
     return {
         accuracy: adapted.accuracy,
         range: adapted.range,
         hits: !multihit
             ? null
             : typeof multihit === 'number'
-              ? { min: multihit, max: multihit }
-              : { min: multihit[0], max: multihit[1] },
+              ? { min: Math.min(multihit, cap), max: Math.min(multihit, cap), ...rising }
+              : { min: Math.min(multihit[0], cap), max: Math.min(multihit[1], cap), ...rising },
         boosts: dex ? stageSteps(id, 'boosts', dex.boosts ?? DEX_ONHIT_BOOSTS[id], dex.target === 'self') : null,
         selfBoosts: dex ? stageSteps(id, 'selfBoosts', dex.self?.boosts, true) : null,
         status: dex?.status ?? null,
         volatileStatus: dex?.volatileStatus ? String(dex.volatileStatus) : null,
         recoil: dex?.recoil ?? null,
-        drain: dex?.drain ?? null,
+        // The drain ticket's rule (doc 83 §4.8): a drain EoS never had (no
+        // EoS PP row) heals at most the cap's share; EoS's own are its half.
+        drain: cappedDrain(dex),
         priority: dex?.priority ?? 0,
         damageRule: dex ? (moveDamageRule(dex.id) ?? null) : null,
         // Combat fired a self-KO only on `'always'`; the ally AI refused any truthy one.
