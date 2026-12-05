@@ -9,9 +9,11 @@ describe('move rules: range', () => {
         expect(resolveRange(moveRuleInput('Surf')).value).toBe(getPMDMove('Surf').range);
     });
 
-    it('says whether the range is an override, canon or the classifier', () => {
+    it('says whether the range is an override, canon, a rule or the classifier', () => {
         expect(resolveRange(moveRuleInput('Surf')).source).toBe('eos');
-        expect(resolveRange(moveRuleInput('Jet Punch')).source).toBe('dex');
+        // Jet Punch's dash is §4.2's rule; Raging Bull's front tile is the classifier's shape.
+        expect(resolveRange(moveRuleInput('Jet Punch')).source).toBe('rule');
+        expect(resolveRange(moveRuleInput('Raging Bull')).source).toBe('dex');
         const pinned = { ...moveRuleInput('Surf'), override: { range: 'room' as const } };
         expect(resolveRange(pinned).source).toBe('override');
     });

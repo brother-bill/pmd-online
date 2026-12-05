@@ -1,5 +1,7 @@
+import type { Move } from '@pkmn/data';
 import { getCanonMoveRange } from '../pmd-canon-ranges';
-import type { PMDMoveRange } from '../pmd-types';
+import { pmdGenerations } from '../pmd-generations';
+import type { PMDMoveRange, PMDMoveTarget } from '../pmd-types';
 import {
     resolveLayers,
     type MoveCategoryRule,
@@ -8,12 +10,102 @@ import {
 } from './move-rule';
 
 /**
- * Priority and area reach (doc 83 §3.5, §3.13). Priority means nothing in
- * a turn order where everyone acts once, and doc 83 §4.2 turns it into the
- * dash; a field-wide move reaches the user's room or the floor's state
- * (§4.3). Neither rule is built yet: the range is the adapter's (override,
- * then the canon table, then `classifyMove`) and the priority is the dex's.
+ * Priority and area reach (doc 83 §3.5, §3.13, §4.2, §4.3).
+ *
+ * The adapter resolves a move's reach in doc 83 §2's order: the override
+ * row, then the Explorers of Sky row (`CANON_MOVE_RANGES`, which holds
+ * every EoS move), then the two rules below, then `classifyMove`'s shape
+ * heuristics. So these rules only ever answer for a move EoS never had.
+ *
+ * - **Priority to the dash (§4.2).** The dungeon has no in-turn order to
+ *   move up, so priority becomes reach: a damaging move with priority above
+ *   zero is `front-2`, physical and special alike, without cutting corners,
+ *   as EoS's own dash group does not. +1, +2 and above all map the same way
+ *   (§6(d)'s default). A negative priority means nothing and is dropped.
+ * - **Field-wide to the room or the floor (§4.3).** A floor state (a
+ *   weather, a terrain, a room such as Trick Room) is `floor` with target
+ *   `all`, which touches no body. Anything that touches a body is `room`
+ *   (§6(e)'s default): hazards are laid in the user's room, team moves reach
+ *   the teammates in it, and a damaging or status move aimed at everyone
+ *   reaches everyone in it.
+ *
+ * Neither rule reaches through a wall: `RangeResolver` walks and floods only
+ * the tiles the user could stand on, and drops a body inside a wall unless
+ * the user could stand there too (doc 83 §5.2).
  */
+
+/** A move's dungeon reach: its range, who it is aimed at, and whether it cuts corners. */
+export interface MoveReach {
+    readonly range: PMDMoveRange;
+    readonly target: PMDMoveTarget;
+    readonly cutsCorners: boolean;
+}
+
+/** §4.2: the dash. Two tiles, no corner cutting (EoS's dash group). */
+export const DASH_REACH: MoveReach = Object.freeze({ range: 'front-2', target: 'enemy', cutsCorners: false });
+
+/** §4.3: a weather, terrain or room. One floor state; no body is a target. */
+export const FLOOR_STATE_REACH: MoveReach = Object.freeze({ range: 'floor', target: 'all', cutsCorners: true });
+
+/** §4.3: everyone in the user's room, allies included (Earthquake's reach, doc 07 §3.5). */
+const ROOM_ALL_REACH: MoveReach = Object.freeze({ range: 'room', target: 'all', cutsCorners: true });
+
+/** §4.3: the foes in the user's room (a hazard's room, a status move aimed at every foe). */
+const ROOM_FOES_REACH: MoveReach = Object.freeze({ range: 'room', target: 'enemy', cutsCorners: true });
+
+/** §4.3: the user and its teammates in the room (a screen, Tailwind, a team heal). */
+const ROOM_PARTY_REACH: MoveReach = Object.freeze({ range: 'room', target: 'party', cutsCorners: true });
+
+/**
+ * The dex targets a status move uses on itself or one teammate. A sound
+ * move aimed this way (Clangorous Soul) is not a room move.
+ */
+const SELF_OR_ALLY_TARGETS: ReadonlySet<string> = new Set(['self', 'adjacentAlly', 'adjacentAllyOrSelf']);
+
+/** §4.2: a damaging move with priority above zero is the dash. */
+export function priorityReach(move: Move): MoveReach | undefined {
+    if (move.category === 'Status' || (move.priority ?? 0) <= 0) return undefined;
+    return DASH_REACH;
+}
+
+/** Whether a field-wide move sets one floor state rather than touching bodies. */
+function setsFloorState(move: Move): boolean {
+    return !!(move.weather || move.terrain || move.pseudoWeather);
+}
+
+/** §4.3: a field-wide or side-wide move's room or floor. */
+export function fieldReach(move: Move): MoveReach | undefined {
+    if (move.category !== 'Status') {
+        // A damaging move aimed at everyone (the dex's Earthquake shape).
+        return move.target === 'all' ? ROOM_ALL_REACH : undefined;
+    }
+    switch (move.target) {
+        case 'all':
+            // Snowscape, Psychic Terrain: one floor state. Teatime and Court
+            // Change act on bodies, so they reach the room instead.
+            return setsFloorState(move) ? FLOOR_STATE_REACH : ROOM_ALL_REACH;
+        case 'foeSide':
+            // Sticky Web: traps on tiles in the user's room.
+            return ROOM_FOES_REACH;
+        case 'allySide':
+        case 'allyTeam':
+            // Aurora Veil, Gear Up: the teammates in the user's room.
+            return ROOM_PARTY_REACH;
+        case 'allAdjacent':
+        case 'allAdjacentFoes':
+            // A status move that harms bodies: every foe in the room.
+            return ROOM_FOES_REACH;
+    }
+    const isSound = !!(move.flags as Record<string, number | boolean> | undefined)?.['sound'];
+    // A sound status move is heard by every foe in the room (Noble Roar).
+    if (isSound && !SELF_OR_ALLY_TARGETS.has(move.target)) return ROOM_FOES_REACH;
+    return undefined;
+}
+
+/** The category rules' reach for a move with no override or EoS row: the dash first, then the field. */
+export function ruleReach(move: Move): MoveReach | undefined {
+    return priorityReach(move) ?? fieldReach(move);
+}
 
 /** The ranges that reach past the tiles around the user. */
 const AREA_RANGES: ReadonlySet<PMDMoveRange> = new Set<PMDMoveRange>(['around-2', 'room', 'floor']);
@@ -25,11 +117,32 @@ export function resolvePriority(input: MoveRuleInput): Resolved<number> {
 
 /**
  * The adapter's range, with the layer it came from: the override row's
- * `range`, the canon table (an EoS row), or the classifier (the dex).
+ * `range`, the EoS row (`CANON_MOVE_RANGES`), one of this file's rules, or
+ * `classifyMove`'s shape heuristics (the dex).
  */
 export function resolveRange(input: MoveRuleInput): Resolved<PMDMoveRange> {
-    const source = input.override?.range !== undefined ? 'override' : getCanonMoveRange(input.id) ? 'eos' : 'dex';
+    let source: Resolved<PMDMoveRange>['source'] = 'dex';
+    if (input.override?.range !== undefined) source = 'override';
+    else if (getCanonMoveRange(input.id)) source = 'eos';
+    else {
+        const classified = classifiedDex(input);
+        if (classified && ruleReach(classified)) source = 'rule';
+    }
     return { value: input.range, source };
+}
+
+/**
+ * The dex entry the adapter classified: gen 9, else the newest generation
+ * that has the move, the same walk back `getPMDMove` takes (Corrosive Gas
+ * is gen 8 only).
+ */
+function classifiedDex(input: MoveRuleInput): Move | undefined {
+    if (input.dex) return input.dex;
+    for (let gen = 8; gen >= 3; gen--) {
+        const found = pmdGenerations.get(gen).moves.get(input.id);
+        if (found) return found;
+    }
+    return undefined;
 }
 
 export const rangeRule: MoveCategoryRule = {
