@@ -166,5 +166,15 @@
  *     stream are identical. Buried piles roll on the same curve on their
  *     own stream. A v10 code's floor promised other sums of money on the
  *     same squares.
+ *
+ * 12 — the Tunnel Wand (2026-12-05) is dug out of walls: it joined
+ *     `BURIED_LOOT_TABLE` as a rare row (weight 2, the total 200 → 202) and
+ *     comes from nowhere else (no shop weight, no `floorLoot`, so
+ *     FLOOR_LOOT_POOL and the shop rolls are untouched). Every buried roll's
+ *     row boundaries moved, so comparing the pinned floors field by field,
+ *     only `buried` moved (one Gummi at Tiny Woods; a Sitrus Berry turned TM
+ *     Dig and a Gummi at Sky Tower). Tiles, floor items, traps, spawn tiles
+ *     and both rng streams are identical. A v11 code's floor promised other
+ *     buried items in the same walls.
  */
-export const GENERATOR_VERSION = 11;
+export const GENERATOR_VERSION = 12;
