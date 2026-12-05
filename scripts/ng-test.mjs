@@ -19,10 +19,15 @@
 // answered, and the plugin's own `close` at dispose becomes a no-op. That is
 // only right for a build that runs once, so the wrapper refuses to start
 // without `--watch=false`. It prints one `[ng-test]` line when it lets the
-// compilation go. No line means the patch never ran (an @angular/build bump
-// that moved the class, or NG_BUILD_PARALLEL_TS=0, whose in-process
-// compilation this does not touch), and the build then costs what it did
-// before. scripts/ng-test.test.mjs pins the plugin's shape this relies on.
+// compilation go, ending in the seconds since this process started, e.g.
+// `[ng-test] spec compilation released after diagnostics, before bundling
+// (93.4s after start)`: the type-check and emit of the spec program, which is
+// the compile's share of a run's wall time (bundling and vitest follow; the
+// `[unit-profile]` block at the end, vitest-profile-reporter.ts, splits the
+// vitest part by file). Printed only, never a limit. No line means the
+// patch never ran (an @angular/build bump that moved the class, or
+// NG_BUILD_PARALLEL_TS=0, whose in-process compilation this does not
+// touch), and the build then costs what it did before. scripts/ng-test.test.mjs pins the plugin's shape this relies on.
 //
 // Usage (from apps/pmd-online/): node scripts/ng-test.mjs --watch=false [ng test args]
 // Tests: node --test scripts/ng-test.test.mjs (also `test:ng-test`)
@@ -66,6 +71,14 @@ export function releaseAfterDiagnostics(Compilation, onReleased = () => {}) {
     };
 }
 
+/**
+ * The line printed when the compilation is let go, with the seconds since the
+ * process started (`performance.now()` counts from Node's time origin).
+ */
+export function releasedLine(elapsedMs) {
+    return `[ng-test] spec compilation released after diagnostics, before bundling (${(elapsedMs / 1000).toFixed(1)}s after start)`;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const args = process.argv.slice(2);
     if (!args.includes('--watch=false')) {
@@ -74,9 +87,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     const root = angularBuildRoot();
     const { ParallelCompilation } = require(join(root, PARALLEL_COMPILATION));
-    releaseAfterDiagnostics(ParallelCompilation, () =>
-        console.error('[ng-test] spec compilation released after diagnostics, before bundling'),
-    );
+    releaseAfterDiagnostics(ParallelCompilation, () => console.error(releasedLine(performance.now())));
     // `ng` reads its command line from argv[2] on.
     process.argv.splice(2, 0, 'test');
     require(join(dirname(require.resolve('@angular/cli/package.json', { paths: [process.cwd()] })), 'bin/ng.js'));
