@@ -7606,7 +7606,7 @@
                 "defender": "ぼうぎょと とくぼう ×{{up}}、こうげきと とくこう ×{{down}}。",
                 "time-tripper": "こうどうの はやさ +{{levels}}レベル。",
                 "all-terrain-hiker": "みずや マグマの うえを わたれる。",
-                "absolute-mover": "かべの なかを すすめる。"
+                "absolute-mover": "かべを こわして すすめる。"
             },
             "state": {
                 "sleep": "めが さめるまで こうどう できない。",

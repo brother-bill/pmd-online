@@ -53,6 +53,7 @@ import { REST_STOP_LINES, type RestWatch } from '../lib/dungeon-player/rest-hold
 import { who } from '../lib/turn-system/log-ref';
 import { isCalmShopkeeper } from '../lib/turn-system/entity-queries';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
+import { applyWallBreak } from '../lib/wall-break/apply-wall-break';
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../lib/dungeon-state';
@@ -559,6 +560,19 @@ export class DungeonScene extends BaseScene {
     background!: GameObjects.Image;
     private objectManager!: DungeonObjectManager;
     private itemManager!: DungeonItemManager;
+
+    /**
+     * Break the wall at `at` on this floor: the tiles the renderer drew it
+     * from, the renderer (and so the turn engine's walkability) and the
+     * store's terrain (`applyWallBreak`), then the floor's items.
+     */
+    private breakWallAt(at: GridPosition): void {
+        const renderer = this.dungeonRenderer;
+        const tiles = renderer?.renderedTiles();
+        if (!renderer || !tiles) return;
+        if (!applyWallBreak({ tiles, renderer, store: this.dungeonTurnStore }, at)) return;
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+    }
     /** Dev-only tile-grid overlay — created only behind the debug-tools gate. */
     private dungeonDebugger?: DungeonDebugger;
     private dungeonGenerationResult!: DungeonGenerationResult;
@@ -3408,6 +3422,11 @@ export class DungeonScene extends BaseScene {
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
+        // Absolute Mover (`breaksWalls`): the leader's step onto a breakable
+        // wall. The engine has spent the belly and dug any buried item out
+        // onto the tile; the wall becomes ground everywhere it lives, and the
+        // items are redrawn so a dug-out one shows if the bag cannot take it.
+        this.turnEngine.onWallBroken = at => this.breakWallAt(at);
         if (runActive) {
             this.turnEngine.setDungeonLevel(this.run.dl());
         }
@@ -3422,11 +3441,11 @@ export class DungeonScene extends BaseScene {
             this.run.dungeon()?.themeTags,
         );
         this.turnEngine.setSecondaryTerrain(secondaryKind);
-        this.player.setTerrainPolicy(tileType =>
+        this.player.setTerrainPolicy((tileType, breakable) =>
             // `adapter`, never `this.playerAdapter`: the body outlives a
             // teardown (a leader switch, the results), and a step tried in
             // that gap read the stats of no leader at all
-            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind),
+            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind, breakable),
         );
 
         if (bossFloor) {

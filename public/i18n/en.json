@@ -9346,7 +9346,7 @@
                 "defender": "Defense and Sp. Def x{{up}}; Attack and Sp. Atk x{{down}}.",
                 "time-tripper": "+{{levels}} action-speed level.",
                 "all-terrain-hiker": "Crosses water and lava.",
-                "absolute-mover": "Walks through walls."
+                "absolute-mover": "Breaks through walls."
             },
             "state": {
                 "sleep": "Cannot act until it wakes.",

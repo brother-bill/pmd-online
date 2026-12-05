@@ -7,7 +7,9 @@
  *   nothing to swim in, nothing to be immune to, and a Ghost is no lighter
  *   than anyone else — only something that flies crosses it. (Falling in is
  *   deliberately out of scope; a chasm is simply impassable to the rest.)
- * - Walls: Ghost types phase through
+ * - Walls: Ghost types phase through. An Absolute Mover (`breaksWalls`)
+ *   breaks a BREAKABLE wall instead (`canBreakWall`, `lib/wall-break`): the
+ *   leader's step onto one turns it into ground before the move resolves.
  *
  * Tile types here are DmaType (dungeon-data-manager): 0 wall,
  * 1 secondary (water, lava or chasm — which one is a per-dungeon property,
@@ -18,6 +20,15 @@ export type SecondaryTerrainKind = 'water' | 'lava' | 'chasm';
 
 export interface TerrainTraversal {
     walls: boolean;
+    /**
+     * Absolute Mover: a step onto a breakable wall breaks it (the turn
+     * engine's `onWallBroken`). Optional because `stats.traversal` is
+     * memoized and outlives a floor (a resumed snapshot from before the field
+     * has none), and because spec literals build traversals without it.
+     * Only roster members carry IQ skills, so no enemy ever has it. Phasing
+     * (`walls`) wins: a Ghost with the skill still walks through.
+     */
+    breaksWalls?: boolean;
     water: boolean;
     lava: boolean;
     /** Airborne only — see the chasm note above. */
@@ -78,15 +89,34 @@ export function traversalOf(stats?: {
     return stats.traversal ?? GROUNDED;
 }
 
-/** Whether an entity with the given traversal may occupy a tile of this DmaType. */
+/**
+ * Whether an entity with the given traversal may occupy a tile of this
+ * DmaType. `breakable` is the tile's own flag (`DungeonTileData.breakable`):
+ * a wall breaker may enter a wall only when it is true. A caller that leaves
+ * it out (the engine's planning, the AI, attack reach) treats every wall as
+ * solid for a breaker, which is what makes it follow on foot.
+ */
 export function canEnterTile(
     tileType: number,
     traversal: TerrainTraversal,
     secondary: SecondaryTerrainKind,
+    breakable = false,
 ): boolean {
-    if (tileType === 0) return traversal.walls;
+    if (tileType === 0) return traversal.walls || (breakable && traversal.breaksWalls === true);
     if (tileType === 1) return traversal[secondary];
     return true;
+}
+
+/**
+ * Whether a step onto this tile breaks it: a breakable wall, under a breaker
+ * that does not simply phase through it (a Ghost keeps phasing).
+ */
+export function breaksIntoTile(
+    tileType: number,
+    traversal: TerrainTraversal,
+    breakable: boolean,
+): boolean {
+    return tileType === 0 && breakable && traversal.breaksWalls === true && !traversal.walls;
 }
 
 /** Whether this tile is lava (secondary terrain in a lava-themed dungeon). */
