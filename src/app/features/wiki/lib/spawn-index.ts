@@ -273,6 +273,7 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
             other: other.get(name) ?? [],
             recruitLine: recruitText(recruit),
             otherLines: (other.get(name) ?? []).map(otherSourceText),
+            otherShort: (other.get(name) ?? []).map(otherSourceShort),
         };
     });
     species.sort((a, b) => a.dexNo - b.dexNo || a.name.localeCompare(b.name));
@@ -306,5 +307,18 @@ export function otherSourceText(source: OtherSource): string {
             ? 'Caught at Whiscash Pond (legendary: the Super Rod, after clearing the dungeon it guards).'
             : `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}).`;
         case 'partner': return 'Offered as a partner after the personality quiz.';
+    }
+}
+
+/** `Boss of Mt. Steel`, `Whiscash Pond (rare)`: a way in, in the few words a Pokédex row has room for. */
+export function otherSourceShort(source: OtherSource): string {
+    switch (source.kind) {
+        case 'boss': return source.group
+            ? `Boss of ${dungeonNameOf(source.dungeonId)}, in a group`
+            : `Boss of ${dungeonNameOf(source.dungeonId)}`;
+        case 'raid': return 'Weekly raid';
+        case 'pit': return `${PIT_NAME}, floor ${source.floor}`;
+        case 'fishing': return `Whiscash Pond (${FISH_TIER_WORDS[source.tier]})`;
+        case 'partner': return 'Partner choice';
     }
 }
