@@ -326,7 +326,10 @@ describe('friendly fire in the pit (BALANCE.colosseum.aiFriendlyFireWeight)', ()
             }
             return action;
         });
-        for (let seed = 1; seed <= 6; seed++) new ColosseumSim(m, { seed }).run();
+        // Twelve seeds, not six: since the Machops' Leer reaches only the foe
+        // in front (its Explorers range, 2026-12-05), the Geodude side thins
+        // to a quake in seeds 9 and 10 and in none of 1 to 8.
+        for (let seed = 1; seed <= 12; seed++) new ColosseumSim(m, { seed }).run();
         spy.mockRestore();
         // It still comes out once the Geodude side has thinned.
         expect(chosen).toBeGreaterThan(0);
