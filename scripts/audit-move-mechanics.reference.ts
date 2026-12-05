@@ -57,10 +57,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     hex: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: 50% more damage on a target with a bad status condition.',
-        differs: true,
-        gap: 'flat power: no dungeon status reaches the calc, so a statused target takes no extra damage',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Hex_(move)`,
     },
     venoshock: {
