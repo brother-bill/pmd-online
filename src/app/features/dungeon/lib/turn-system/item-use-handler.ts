@@ -1043,6 +1043,20 @@ export class ItemUseHandler {
             return true;
         }
         if (effect.kind === 'teach-move') return this.teachMove(effect.move, def, target, context);
+        if (effect.kind === 'level-change') {
+            // A Joy Seed's level, or a Golden Seed's five, learns what an
+            // experience level-up learns, keep-4 prompt and all: the same
+            // walk over every level crossed (`level-up-moves.ts`). For our
+            // own team only, as the XP path is: a teammate's body learns on
+            // its own client, and an enemy's moveset is not ours to grow.
+            const before = target.stats.level;
+            const used = this.executeSync(effect, def, user, target, context, chosenMove);
+            const after = target.stats.level;
+            if (after > before && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
+                await context.learnLevelUpMoves?.(target, before, after);
+            }
+            return used;
+        }
         return this.executeSync(effect, def, user, target, context, chosenMove);
     }
 
