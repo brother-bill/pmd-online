@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **219** carry a risk flag: 77 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **54** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
+- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **53** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -69,7 +69,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Surging Strikes | always a critical hit in the dex; crits at the flat rate here | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Surging_Strikes_(move)) |
 | Triple Arrows | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Triple_Arrows_(move)) |
 | Venoshock | flat power: poison never reaches the calc, so a poisoned target takes no extra damage | `src/app/shared/lib/pokemon-data/pmd-damage.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Venoshock_(move)) |
-| Volt Switch | plain damage: no swap with the teammate behind | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Volt_Switch_(move)) |
 | Wicked Blow | always a critical hit in the dex; crits at the flat rate here | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Wicked_Blow_(move)) |
 
 ### charge, recharge and delayed
@@ -859,7 +858,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Vine Whip | ✓ |   | range eos | L25 E3 | Bellsprout, Chespin, Flabébé +1 | Bulbasaur, Snivy |   | same |
 | Vise Grip | ✓ |   |   | L19 | Corphish, Grubbin, Klang +1 |   |   | same |
 | Vital Throw | ✓ |   | accuracy eos | L10 E3 | Machoke, Makuhita, Pancham +1 |   |   | same |
-| Volt Switch |  |   |   | L9 | Emolga, Heliolisk, Kilowattrel +1; boss: Thundurus |   |   | differs (no category ticket) |
+| Volt Switch |  |   |   | L9 | Emolga, Heliolisk, Kilowattrel +1; boss: Thundurus |   |   | same |
 | Volt Tackle | ✓ | status-chance, recoil-drain | range eos | E4 |   |   | chain paralysis, KO 53% HP | same |
 | Wake-Up Slap | ✓ |   |   | L20 E16 | Froslass, Gurdurr, Hariyama +9; boss: Meloetta |   |   | same |
 | Water Gun | ✓ |   | range eos | L119 E3 | Anorith, Azurill, Barboach +37; boss: Suicune | Froakie, Mudkip, Oshawott +3 |   | same |

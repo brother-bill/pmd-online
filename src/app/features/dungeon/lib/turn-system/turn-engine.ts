@@ -155,6 +155,7 @@ import {
     strikesOnCast,
     TERRAINS,
     TOGGLED_CONDITIONS,
+    VOLT_SWITCH_MOVE,
     WEATHER_SETTING_MOVES,
     type FloorConditionType,
 } from './move-support';
@@ -238,6 +239,12 @@ export interface PlayerStrike {
     hits: ReplicatedHit[];
     /** Every log line the strike printed here, in order — the event carries them. */
     log: LogLine[];
+    /**
+     * Volt Switch traded tiles with this teammate player (`swapTeammates`).
+     * Neither body moved here: the floor host orders both steps behind the
+     * strike (`FloorHost.resolvedStrike`).
+     */
+    swapWith?: string;
 }
 
 /**
@@ -530,6 +537,13 @@ export class TurnEngine implements TurnEngineContext {
      */
     strikesViaHost?: () => boolean;
     /**
+     * Co-op: the floor host orders a Volt Switch trade between two players
+     * (`PlayerStrike.swapWith` → `HostStrikeOutcome.swapWith`, doc 55). True
+     * on a host-combat floor. Unset, or false (a spar, a legacy floor), and
+     * such a trade is refused: nobody would move the other player's body.
+     */
+    partySwapsOrdered?: () => boolean;
+    /**
      * Send one of our strikes to the floor host (doc 55 §4.4). Null when it
      * could not be sent (the floor is recovering), which ends the swing.
      */
@@ -765,10 +779,24 @@ export class TurnEngine implements TurnEngineContext {
     private attackMirror: { action: EntityAction; sent: boolean } | null = null;
     /** Lines `addMessage` printed while one mirrored strike resolved (`resolveMirrored`). */
     private strikeLog: LogLine[] | null = null;
+    /** The teammate player one mirrored strike traded tiles with (`swapTeammates`), for its `swapWith`. */
+    private strikeSwap: string | null = null;
+    /**
+     * The walks of the trades a strike made (`swapTeammates`). The grid
+     * moved at the hit frame; the bodies walk once the swing is over
+     * (`playSwapWalks`), so a sprite is never tweened out of its own attack.
+     */
+    private swapWalks: (() => void)[] = [];
     /** …and where each of its targets' lines end (`endTargetHit`, doc 55 §4.2). */
     private strikeLogEnds: Map<CombatResult, number> | null = null;
     /** The scene's lines about the target being hit now (`addLocalMessage`); null between hits. */
     private targetHitLines: LogLine[] | null = null;
+
+    /**
+     * PUPPET: wild Pokémon whose replayed strike was a Volt Switch, until
+     * their next ordered step, which may be its trade (`applyReplicatedEnemyMove`).
+     */
+    private readonly voltSwitchers = new Set<string>();
 
     /** Wakes a loop parked on the closed turn gate (`waitForTurnGate`). */
     private wakeTurnGate: (() => void) | null = null;
@@ -3743,6 +3771,7 @@ export class TurnEngine implements TurnEngineContext {
             } catch (error) {
                 this.flushTargetHitLines();
                 this.areaHits.abortStrike();
+                this.swapWalks = [];
                 throw error;
             }
             const landed = this.areaHits.endStrike(results);
@@ -3759,6 +3788,7 @@ export class TurnEngine implements TurnEngineContext {
             await this.awaitAnimation(
                 animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
             );
+            this.playSwapWalks();
             first = false;
         }
     }
@@ -3783,6 +3813,7 @@ export class TurnEngine implements TurnEngineContext {
         this.onPlayerStrikeResolving?.();
         let results: CombatResult[] = [];
         this.strikeLog = [];
+        this.strikeSwap = null;
         const logEnds = new Map<CombatResult, number>();
         this.strikeLogEnds = logEnds;
         try {
@@ -3790,7 +3821,9 @@ export class TurnEngine implements TurnEngineContext {
             return results;
         } finally {
             const log = this.strikeLog;
+            const swapWith = this.strikeSwap;
             this.strikeLog = null;
+            this.strikeSwap = null;
             this.strikeLogEnds = null;
             const followUp = mirror.sent;
             mirror.sent = true;
@@ -3811,6 +3844,7 @@ export class TurnEngine implements TurnEngineContext {
                     logEnds,
                 ),
                 log,
+                ...(swapWith !== null ? { swapWith } : {}),
             });
         }
     }
@@ -5898,6 +5932,68 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * TurnEngineContext: Volt Switch's trade (`CombatResolver`'s
+     * `switchWithTeammateBehind`, which has judged the pair). Solo, the two
+     * trade tiles now and walk once the swing is over. On a shared floor a
+     * player's tile is the floor host's to order: our own leader's trade
+     * with a teammate player is recorded for the strike's `swapWith`, and
+     * the only bodies traded here are the host's own wild Pokémon, which it
+     * announces like any step. Anything else there (an escort, our leader
+     * with one) is refused rather than moved on one screen.
+     */
+    swapTeammates(user: DungeonEntity, mate: DungeonEntity): boolean {
+        if (user.isRemotePeer || mate.isRemotePeer) {
+            if (user !== this.playerAdapter || !mate.isRemotePeer) return false;
+            if (this.strikeLog === null || this.strikeSwap !== null || this.partySwapsOrdered?.() !== true) return false;
+            this.strikeSwap = (mate as RemotePeerEntity).peerId;
+            return true;
+        }
+        if (this.mpRoundMode?.() === true && (this.isPuppet() || !isEnemy(user) || !isEnemy(mate))) return false;
+        const from = { ...user.position };
+        const to = { ...mate.position };
+        this.entityGrid.swapEntities(user, mate);
+        if (user === this.playerAdapter || mate === this.playerAdapter) {
+            this.store.setOnShopCarpet(this.dungeonState.isShopTileAt(this.playerAdapter.position.x, this.playerAdapter.position.y));
+            this.markTilesAroundPlayer(this.playerAdapter.position);
+        }
+        this.store.syncEntities(this.snapshotEntities());
+        this.swapWalks.push(() => {
+            this.walkSwapped(user, from, to);
+            this.walkSwapped(mate, to, from);
+        });
+        return true;
+    }
+
+    /** Play the walks `swapTeammates` queued, once the strike's swing is over. */
+    private playSwapWalks(): void {
+        const walks = this.swapWalks;
+        this.swapWalks = [];
+        for (const walk of walks) walk();
+    }
+
+    /**
+     * One half of a Volt Switch trade, drawn: the leader walks under the
+     * order (a warp flight when it cannot, `displaceWalkTo`), anybody else
+     * walks on its own tween chain. A wild Pokémon's step is announced to the
+     * party, and an escort's, as every displacement of theirs is.
+     */
+    private walkSwapped(entity: DungeonEntity, from: GridPosition, to: GridPosition): void {
+        if (entity.stats.hp <= 0) return;
+        const direction = deltaToDir(to.x - from.x, to.y - from.y);
+        if (entity === this.playerAdapter) {
+            this.playerAdapter.displaceWalkTo(to);
+            return;
+        }
+        this.queueReplicatedMoveAnim(entity.id, () =>
+            entity.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
+        );
+        this.announceEscortMove(entity, to, direction);
+        if (isEnemy(entity) && !this.isPuppet()) {
+            this.onEnemyActed?.(entity, { type: 'move', direction, targetPosition: { ...to } });
+        }
+    }
+
+    /**
      * The displacement every warp and placement shares: grid, sprite, the
      * shop's theft rule, escort and enemy announcements, the store sync.
      */
@@ -5983,6 +6079,7 @@ export class TurnEngine implements TurnEngineContext {
     applyReplicatedEnemyMove(enemyId: string, to: GridPosition, direction: Direction8): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
+        const voltSwitched = this.voltSwitchers.delete(enemyId);
         const oldPos = { ...enemy.position };
         const isKeeper = enemyId === KECLEON_SHOPKEEPER_ID;
         // On the host this is only ever a trade somebody made with him
@@ -6003,6 +6100,40 @@ export class TurnEngine implements TurnEngineContext {
             occupant &&
             occupant !== enemy &&
             isWalkingPartyAlly(occupant) &&
+            this.entityGrid.isIndexed(enemy) &&
+            chebyshev(oldPos, to) === 1
+        ) {
+            this.entityGrid.swapEntities(enemy, occupant);
+            this.store.syncEntities(this.snapshotEntities());
+            this.queueReplicatedMoveAnim(enemyId, () =>
+                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
+            );
+            this.queueReplicatedMoveAnim(occupant.id, () =>
+                occupant.executeAction(
+                    {
+                        type: 'move',
+                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
+                        targetPosition: oldPos,
+                    },
+                    this,
+                ),
+            );
+            return;
+        }
+        // Volt Switch between two wild Pokémon (`swapTeammates`): the host
+        // orders the user's half first, a step onto its partner's tile, and
+        // it arrives with the partner still standing there. That is the
+        // trade; the partner's own order then finds it already home. Only
+        // the step right behind a replayed Volt Switch trades: any other
+        // step onto a body keeps waiting for the tile, as before.
+        if (
+            voltSwitched &&
+            occupant &&
+            occupant !== enemy &&
+            isEnemy(occupant) &&
+            !occupant.isPassive &&
+            !occupant.isDecoy &&
+            occupant.stats.hp > 0 &&
             this.entityGrid.isIndexed(enemy) &&
             chebyshev(oldPos, to) === 1
         ) {
@@ -6162,6 +6293,9 @@ export class TurnEngine implements TurnEngineContext {
         moveName?: string,
         hits?: ReplicatedHit[],
     ): Promise<void> {
+        // Now, not when the replay runs: the trade's steps are ordered right
+        // behind this attack and may be applied before its replay starts.
+        if (moveName === VOLT_SWITCH_MOVE) this.voltSwitchers.add(enemyId);
         const replay = this.replicatedEnemyAttackQueue.then(() =>
             this.replayEnemyAttack(enemyId, direction, moveName, hits),
         );
@@ -7791,6 +7925,7 @@ export class TurnEngine implements TurnEngineContext {
             getAllCombatants: () => this.getAllCombatants(),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
+            swapTeammates: (user, mate) => this.swapTeammates(user, mate),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
         };

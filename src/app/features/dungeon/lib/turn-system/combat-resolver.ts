@@ -137,6 +137,7 @@ import {
     STRENGTH_SAP_MOVE,
     TEAM_CURE_MOVES,
     TELEPORT_MOVE,
+    VOLT_SWITCH_MOVE,
     TOPSY_TURVY_MOVE,
     TRICK_ROOM_MOVE,
     TYPE_GATED_BOOSTS,
@@ -692,6 +693,8 @@ export class CombatResolver {
                           move: moveName,
                       }),
             );
+            // Volt Switch's trade does not wait on a hit: the move was used.
+            if (moveName === VOLT_SWITCH_MOVE) this.switchWithTeammateBehind(attacker, action, context);
             return [
                 {
                     hit: false,
@@ -802,6 +805,10 @@ export class CombatResolver {
                 defeatedBy: attacker.id,
             });
         }
+
+        // Volt Switch: after its hits, the user trades tiles with the
+        // teammate right behind it.
+        if (moveName === VOLT_SWITCH_MOVE) this.switchWithTeammateBehind(attacker, action, context);
 
         return results;
     }
@@ -1468,6 +1475,39 @@ export class CombatResolver {
         }
         results[0].messages.unshift(blown);
         return results;
+    }
+
+    /**
+     * Volt Switch (Gates to Infinity, Super Mystery Dungeon): "If there is a
+     * teammate right behind the user, the user will switch positions with
+     * the teammate." Behind is the tile opposite the way the move went (a
+     * confused swing's rolled direction included), and a teammate is a body
+     * on the user's own side: the leader, a recruit, an escort or a
+     * teammate player for the party, another wild Pokémon for a wild one.
+     * Never a decoy or the calm shopkeeper, and nobody is moved when the
+     * user went down to its own move (Rough Skin, recoil). Ingrain holds
+     * either body where it is. Hit or miss, and with nothing in front: the
+     * move was used, which is what the swap follows. Nothing is drawn, so
+     * the seeded stream keeps its shape.
+     */
+    private static switchWithTeammateBehind(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        context: TurnEngineContext,
+    ): void {
+        if (attacker.stats.hp <= 0) return;
+        const ahead = dirToDelta(action.direction ?? attacker.direction);
+        const behind = { x: attacker.position.x - ahead.x, y: attacker.position.y - ahead.y };
+        const mate = context.getEntityAt(behind);
+        if (!mate || mate === attacker || mate.stats.hp <= 0 || mate.isDecoy || mate.isPassive) return;
+        if (isEnemy(mate) !== isEnemy(attacker)) return;
+        const anchored = [attacker, mate].find(body => isRooted(body));
+        if (anchored) {
+            context.addMessage('dungeon.log.status.ingrain.anchored', { name: who(anchored) });
+            return;
+        }
+        if (!context.swapTeammates?.(attacker, mate)) return;
+        context.addMessage('dungeon.log.combat.switched-places', { name: who(attacker), target: who(mate) });
     }
 
     /**

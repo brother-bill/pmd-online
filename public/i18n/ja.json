@@ -17176,6 +17176,7 @@
                 "attack-maxed": "{{name}}の {{stat}}が さいだいまで あがった！",
                 "belly-drum": "{{name}}は はらだいこで おなかを 1まで へらした！",
                 "blown-away": "{{name}}は ふきとばされた！",
+                "switched-places": "{{name}}は {{target}}と いれかわった！",
                 "called-move": "{{name}}の わざが {{move}}に なった！",
                 "defogged": "{{name}}の まもりが ふきとばされた！",
                 "grudge": "{{name}}は おんねんを いだいた！",

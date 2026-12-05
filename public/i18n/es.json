@@ -17176,6 +17176,7 @@
                 "attack-maxed": "¡{{stat}} de {{name}} subió al máximo!",
                 "belly-drum": "¡{{name}} tamborileó hasta dejar su barriga en 1!",
                 "blown-away": "¡{{name}} salió volando!",
+                "switched-places": "¡{{name}} cambió de sitio con {{target}}!",
                 "called-move": "¡El movimiento de {{name}} se convirtió en {{move}}!",
                 "defogged": "¡La protección de {{name}} se disipó!",
                 "grudge": "¡{{name}} guarda rencor!",

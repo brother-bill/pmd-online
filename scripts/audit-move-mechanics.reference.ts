@@ -98,8 +98,8 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     voltswitch: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the user swaps places with a teammate right behind it.',
-        differs: true,
-        gap: 'plain damage: no swap with the teammate behind',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: RESOLVER,
         source: `${BP}Volt_Switch_(move)`,

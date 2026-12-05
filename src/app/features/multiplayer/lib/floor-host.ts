@@ -1,7 +1,8 @@
 import type { ItemResolution } from './item-resolution';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { KECLEON_SHOPKEEPER_ID } from '../../../shared/config/shops/kecleon-shop.config';
-import { chebyshev, deltaToDir } from '../../../shared/lib/grid/grid-util';
+import { chebyshev, deltaToDir, DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../shared/types/grid';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import type {
     FloorEvent,
@@ -82,6 +83,12 @@ export interface HostStrikeOutcome {
     animMs?: number;
     /** A later swing of a turn its first swing already spent. */
     followUp?: boolean;
+    /**
+     * Volt Switch: the teammate player right behind the attacker, with whom
+     * it trades tiles. Host-local (never on the wire): `resolvedStrike`
+     * orders the trade as two free `peerMoved`s behind the strike.
+     */
+    swapWith?: string;
 }
 
 /**
@@ -1188,7 +1195,38 @@ export class FloorHost {
             ...(animMs !== undefined ? { animMs } : {}),
             ...(outcome.followUp ? { followUp: true as const } : {}),
         });
-        return this.spendAndMaybeAdvance(state, [resolved, ...after.map(body => this.emit(body))]);
+        const aftermath = after.map(body => this.emit(body));
+        return this.spendAndMaybeAdvance(state, [resolved, ...aftermath, ...this.strikeSwap(state, from, outcome)]);
+    }
+
+    /**
+     * Volt Switch's trade between two players (`HostStrikeOutcome.swapWith`):
+     * the attacker steps onto the tile of the teammate right behind it and
+     * the teammate onto the attacker's, as two `peerMoved`s that are `free`
+     * (the strike already spent the attacker's turn, and the teammate did
+     * nothing). Every screen walks them in order behind the strike, each
+     * player's own client its own body (`FloorSyncService.onSwapped`).
+     *
+     * Checked against the shared board rather than trusted: both on this
+     * floor, on one team, off the stairs, the attacker on the tile it struck
+     * from and the teammate on the one behind it. A pair that no longer
+     * stands that way (a second swing after the first trade) trades nothing.
+     */
+    private strikeSwap(state: FloorSimState, from: string, outcome: HostStrikeOutcome): FloorEvent[] {
+        const partnerId = outcome.swapWith;
+        if (partnerId === undefined || partnerId === from) return [];
+        const peer = state.peers[from];
+        const partner = state.peers[partnerId];
+        if (!peer || !partner || teamOf(state, partnerId) !== teamOf(state, from)) return [];
+        if (isAtStairs(state, from) || isAtStairs(state, partnerId)) return [];
+        if (!Object.hasOwn(DIRECTION_OFFSETS, outcome.direction)) return [];
+        const ahead = DIRECTION_OFFSETS[outcome.direction as Direction8];
+        if (!sameTile(peer.pos, outcome.at)) return [];
+        if (!sameTile(partner.pos, { x: outcome.at.x - ahead.x, y: outcome.at.y - ahead.y })) return [];
+        return [
+            this.emit({ kind: 'peerMoved', peerId: from, to: { ...partner.pos }, roomIndex: partner.roomIndex, free: true }),
+            this.emit({ kind: 'peerMoved', peerId: partnerId, to: { ...peer.pos }, roomIndex: peer.roomIndex, free: true }),
+        ];
     }
 
     /**

@@ -17542,6 +17542,7 @@
                 "called-move": "{{name}}'s move turned into {{move}}!",
                 "stats-reset": "{{name}}'s stat changes were removed!",
                 "blown-away": "{{name}} was blown away!",
+                "switched-places": "{{name}} switched places with {{target}}!",
                 "stages-swapped": "{{name}} switched stat changes with {{target}}!",
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
