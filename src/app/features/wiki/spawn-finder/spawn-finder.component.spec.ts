@@ -1,6 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { SpawnIndex } from '../lib/spawn-index';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
+import { DEX_GENERATIONS } from '../lib/spawn-words';
 import { liveSpawnIndex } from './spawn-finder-data';
 import { FINDER_RESULT_LIMIT, WikiSpawnFinderComponent } from './spawn-finder.component';
 import { WikiSpawnIndexService } from './spawn-index.service';
@@ -151,6 +152,72 @@ describe('WikiSpawnFinderComponent', () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.mode()).toBe('pokemon');
         expect(fixture.componentInstance.query()).toBe(index.dungeonById.get(place.dungeonId)!.rows[0].species);
+    });
+
+    it('browses the Pokédex a generation at a time, with every Pokémon’s homes on its row', async () => {
+        const { fixture, root } = await render();
+        await loaded(fixture);
+        const dexButton = [...root.querySelectorAll('.modes button')].find(b => text(b) === 'Pokédex')!;
+        (dexButton as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(dexButton.getAttribute('aria-pressed')).toBe('true');
+        const kanto = index.species.filter(s => s.dexNo >= 1 && s.dexNo <= 151);
+        const rows = () => [...root.querySelectorAll('tbody tr')];
+        expect(rows()).toHaveLength(kanto.length);
+        expect(text(root.querySelector('caption'))).toBe('Pokédex: Generation 1 (Kanto), No. 1–151');
+        const living = kanto.filter(s => s.foundIn.length > 0).length;
+        expect(text(root.querySelector('[role="status"]'))).toBe(`Generation 1 (Kanto): ${kanto.length} Pokémon, ${living} of them live in a dungeon.`);
+        // Row order is the dex's; the row head is the Pokémon, its number the cell before.
+        const first = rows()[0];
+        expect(text(first.children[0])).toBe('1');
+        expect(first.children[1].tagName).toBe('TH');
+        expect(first.children[1].getAttribute('scope')).toBe('row');
+        expect(text(first.children[1].querySelector('button'))).toBe('Bulbasaur');
+        // Every dungeon Pikachu lives in, then its other ways in (a partner).
+        const pikachu = index.speciesByName.get('Pikachu')!;
+        const pikachuRow = rows().find(row => text(row.querySelector('th button')) === 'Pikachu')!;
+        for (const { dungeonId } of pikachu.foundIn) expect(text(pikachuRow.children[2])).toContain(index.dungeonById.get(dungeonId)!.name);
+        expect(text(pikachuRow.children[2])).toContain('Partner choice');
+        expect(text(pikachuRow.children[3])).toContain('Yes');
+        // A Pokémon met only as a boss says so, and has no wild recruit.
+        const mewtwoRow = rows().find(row => text(row.querySelector('th button')) === 'Mewtwo')!;
+        expect(text(mewtwoRow.children[2])).toContain('Boss of');
+        expect(text(mewtwoRow.children[3])).toBe('Not wild');
+
+        // Another generation, then a type filter on it.
+        const select = root.querySelector<HTMLSelectElement>('.filters select')!;
+        select.value = String(DEX_GENERATIONS.findIndex(g => g.gen === 4));
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        const sinnoh = index.species.filter(s => s.dexNo >= 387 && s.dexNo <= 493);
+        expect(rows()).toHaveLength(sinnoh.length);
+        expect(text(rows()[0].querySelector('th button'))).toBe('Turtwig');
+        const typeSelect = root.querySelectorAll<HTMLSelectElement>('.filters select')[1];
+        typeSelect.value = 'Dragon';
+        typeSelect.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        const dragons = sinnoh.filter(s => s.types.includes('Dragon'));
+        expect(rows().map(row => text(row.querySelector('th button')))).toEqual(dragons.map(s => s.name));
+        expect(text(root.querySelector('[role="status"]'))).toBe(`Generation 4 (Sinnoh): ${dragons.length} of its ${sinnoh.length} Pokémon match the filters.`);
+
+        // From a row to that Pokémon's card.
+        rows()[0].querySelector('button')!.click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.mode()).toBe('pokemon');
+        expect(fixture.componentInstance.query()).toBe(dragons[0].name);
+    });
+
+    it('names the Pokémon a homeless one evolves from', async () => {
+        const { fixture, root } = await render();
+        await loaded(fixture);
+        const homeless = index.species.find(s =>
+            s.foundIn.length === 0 && s.other.length === 0 && s.family?.steps.some(step => step.to === s.name))!;
+        const from = homeless.family!.steps.find(step => step.to === homeless.name)!.from;
+        fixture.componentInstance.setMode('dex');
+        fixture.componentInstance.generation.set(DEX_GENERATIONS.findIndex(g => homeless.dexNo >= g.from && homeless.dexNo <= g.to));
+        fixture.detectChanges();
+        const row = [...root.querySelectorAll('tbody tr')].find(r => text(r.querySelector('th button')) === homeless.name)!;
+        expect(text(row.children[2])).toBe(`No wild home: evolves from ${from}`);
     });
 
     it('says when the tables did not load, and tries again', async () => {
