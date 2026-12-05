@@ -3,9 +3,9 @@ import type { StatusType } from '../../../types/status';
 import type { PMDMoveOverride } from '../pmd-move-overrides';
 import type { MoveDamageRule } from '../pmd-move-power';
 import type { PMDMoveRange } from '../pmd-types';
-import type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, StageSteps } from './mechanics-types';
+import type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, MoveTrap, StageSteps } from './mechanics-types';
 
-export type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, StageSteps } from './mechanics-types';
+export type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, MoveTrap, StageSteps } from './mechanics-types';
 
 /**
  * The move categories of doc 83 §3, one rule file each in this folder. A
@@ -187,6 +187,8 @@ export interface MoveMechanicFields {
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */
     readonly recharge: boolean;
+    /** `trapping.ts`: the hold the move lays, its chance and its length. `null` for none. */
+    readonly trap: MoveTrap | null;
 }
 
 /** What each rule file exports: which moves its category holds (doc 83 §3). */

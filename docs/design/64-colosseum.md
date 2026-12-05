@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` since the EoS stat-move counts, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.vfcc773d0.json` since the EoS trapping moves, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,15 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `0918954e` today. Stat moves taking Explorers of Sky's own stage
+- It is `fcc773d0` today. The trapping moves taking Explorers of Sky's
+  own holds (2026-12-05, doc 83 §3.9 and §5.1) moved it from `0918954e`:
+  Bind, Clamp, Fire Spin, Whirlpool, Sand Tomb and Magma Storm constrict
+  on 10% of hits where they held on every one, a constriction lasts 3 to 5
+  turns, and a freed body cannot be held again for one turn. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion
+  fcc773d0: 108 rows, 81008 sims, 342 candidates"), and
+  `bank.v0918954e.json` is gone. §9.5's curve was not re-measured on it.
+- It was `0918954e` before that. Stat moves taking Explorers of Sky's own stage
   counts (2026-12-05, doc 83 §3.10 and §4.9) moved it from `43879917`: a
   Swords Dance is +2 steps where it was +4, a Growl or Leer −1 where it was
   −2, and a move EoS never had is one step a mainline stage under a cap, so

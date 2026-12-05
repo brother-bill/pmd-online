@@ -33,7 +33,7 @@ import {
     statStagesRule,
 } from './move-rules/stat-stages';
 import { resolveStatus, resolveVolatileStatus, statusChanceRule, statusEffectChance } from './move-rules/status-chance';
-import { trapEffectChance, trappingRule } from './move-rules/trapping';
+import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
 /**
  * One move's mechanics as the dungeon plays them (doc 83 §2): the record
@@ -188,6 +188,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolveSelfKo(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        trap: resolveTrap(input),
     };
     const fields: MoveMechanicFields = {
         accuracy: input.accuracy,
@@ -205,6 +206,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        trap: resolved.trap.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
@@ -221,6 +223,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        trap: resolved.trap.source,
     });
 
     return Object.freeze({

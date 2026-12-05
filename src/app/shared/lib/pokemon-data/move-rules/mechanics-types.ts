@@ -43,6 +43,28 @@ export interface MoveHitCount {
 export type MoveSelfKo = 'always' | 'ifHit';
 
 /**
+ * The hold a trapping move lays (doc 83 §3.9, `move-rules/trapping.ts`), as
+ * the dungeon's `immobilized`:
+ *
+ * - `'bind'` remembers its binder (`sourceId`): the binder squeezes it on the
+ *   status tick and walking off frees the victim. EoS's Constriction (Bind,
+ *   Clamp, Fire Spin, Whirlpool, Sand Tomb, Magma Storm) and its Wrapped.
+ * - `'hold'` has no author: EoS's Shadow Hold (Mean Look, Block, Spider
+ *   Web), which nobody squeezes and walking away frees nobody.
+ */
+export interface MoveTrap {
+    readonly kind: 'bind' | 'hold';
+    /**
+     * The chance a landed hit lays it, 0 to 1, before Serene Grace. A status
+     * move's hold is its whole effect, so its chance is its accuracy and this
+     * is 1.
+     */
+    readonly chance: number;
+    /** How many of the holder's turns it lasts, both ends included (before a boss's halving). */
+    readonly turns: readonly [number, number];
+}
+
+/**
  * The per-move mechanics this game pins over the dex: one optional field per
  * profile field, each beating the EoS row and the rule (doc 83 §4.7). A
  * `null` takes the mechanic away (an override `hits: null` makes a move hit
