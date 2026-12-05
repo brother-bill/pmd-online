@@ -150,6 +150,18 @@ names, and changed no behavior:
   `combat-resolver.ts` (47) and fails when the count changes, so a child
   that removes one lowers the number.
 
+**The audit table** is [83a, the move balance audit](83-move-balance-audit.md):
+every move the game can use (learnsets, egg moves, TMs, every enemy, boss and
+dojo kit, and the starters and partners by level 20), its categories, the
+source of each field, who uses it, its risk flags (chain-disable, one-shot,
+reach past walls), and, for the moves enemies or starters use plus every
+risk-flagged one, where it differs from Bulbapedia's Mystery Dungeon data or
+the rules below and which category ticket owns the fix. It is generated:
+`pnpm run audit:move-mechanics -- --write` rewrites it, and `-- --check`
+fails when a change to a move, a kit or a spawn table has left it stale. A
+Bulbapedia verdict for a move is added to
+`scripts/audit-move-mechanics.reference.ts`, with the page read.
+
 ## 3. The categories
 
 Each move has **one damage path** and **zero or more riders**. The damage
