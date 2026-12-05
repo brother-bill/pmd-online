@@ -17103,7 +17103,26 @@
             "empty": "The water is still. Nobody on the roster is ready to evolve yet.",
             "need-ribbon": "You need a Luminous Ribbon for that evolution.",
             "need-item": "You need a {{item}} for that evolution.",
-            "need-special-item": "You need a special item for that evolution."
+            "need-special-item": "You need a special item for that evolution.",
+            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself.",
+            "need-item-line": "→ {{into}} needs:",
+            "need-iq-line": "→ {{into}} needs IQ {{need}} (now {{iq}}). Feed it Gummis to raise its IQ.",
+            "need-iq-ribbon-line": "→ {{into}} needs IQ {{need}} (now {{iq}}) and:",
+            "need-move-line": "→ {{into}} needs to know {{move}}, at Lv. {{level}} or above.",
+            "have-none": "(none in your bag)",
+            "have-bag": "({{count}} in your bag)",
+            "have-storage": "({{count}} in storage: take one out to your bag)",
+            "where": "Where to find one:",
+            "source": {
+                "stall": "Kecleon evolution shops, on some floors of {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, lying on dungeon floors or past a sealed staircase (Xatu opens it in town)",
+                "box-chamber": "{{boxes}}, past a sealed staircase in a dungeon (Xatu opens it in town)",
+                "box-floor": "{{boxes}}, lying on dungeon floors (Xatu opens it in town)",
+                "floor": "Lying on dungeon floors",
+                "counter": "The Kecleon Shop in town, on some days",
+                "import": "Kecleon Imports at the Post, on some days",
+                "none": "No dungeon, box or shop gives one yet."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",

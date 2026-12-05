@@ -15766,7 +15766,26 @@
             "empty": "El agua está en calma: nadie del equipo está listo para evolucionar todavía.",
             "need-ribbon": "Necesitas un Lazo Luminoso para esa evolución.",
             "need-item": "Necesitas {{item}} para esa evolución.",
-            "need-special-item": "Necesitas un objeto especial para esa evolución."
+            "need-special-item": "Necesitas un objeto especial para esa evolución.",
+            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto.",
+            "need-item-line": "→ {{into}} necesita:",
+            "need-iq-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}). Dale Gominolas para subir su CI.",
+            "need-iq-ribbon-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}) y:",
+            "need-move-line": "→ {{into}} necesita conocer {{move}}, a partir del Nv. {{level}}.",
+            "have-none": "(no tienes ninguno en la bolsa)",
+            "have-bag": "({{count}} en la bolsa)",
+            "have-storage": "({{count}} en el almacén: saca uno a la bolsa)",
+            "where": "Dónde conseguirlo:",
+            "source": {
+                "stall": "Tiendas de evolución Kecleon, en algunos pisos de {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, en el suelo de las mazmorras o tras una escalera sellada (Xatu la abre en el pueblo)",
+                "box-chamber": "{{boxes}}, tras una escalera sellada en una mazmorra (Xatu la abre en el pueblo)",
+                "box-floor": "{{boxes}}, en el suelo de las mazmorras (Xatu la abre en el pueblo)",
+                "floor": "En el suelo de las mazmorras",
+                "counter": "La Tienda de Kecleon del pueblo, algunos días",
+                "import": "Importaciones Kecleon, en la Oficina de trueque, algunos días",
+                "none": "Todavía no lo da ninguna mazmorra, caja ni tienda."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
