@@ -40,8 +40,8 @@ import type { WikiDiagram, WikiFigure, WikiLink, WikiMore, WikiSection, WikiTabl
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
-import type { DungeonSpawnRow, SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
-import { TIER_WORDS, floorsText, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
+import type { SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
+import { placeText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
 import {
     DUNGEON_MYSTERY_URL,
     FLOOR_GENERATION_ROWS,
@@ -255,10 +255,6 @@ ${more.bullets.map(bullet => html`<li>${bullet}</li>
 `;
 }
 
-/** `Tiny Woods (common, 7.7%, every floor)`: one place in words. */
-function placeWords(name: string, row: DungeonSpawnRow): string {
-    return `${name} (${TIER_WORDS[row.tier].toLowerCase()}, ${percentText(row.share)}, ${floorsText(row, true)})`;
-}
 
 /**
  * The reader's "Where Pokémon live" finder as plain tables: the two views it
@@ -276,7 +272,7 @@ export function renderSpawnFinder(site: SiteContext, index: SpawnIndex = liveSpa
 <thead><tr><th scope="col">Dungeon</th><th scope="col">How to get there</th><th scope="col">Pokémon</th></tr></thead>
 <tbody>
 ${index.dungeons.map(dungeon => html`<tr><th scope="row">${site.link(dungeonPath(dungeon.id), dungeon.name)}</th><td>${dungeon.reach}</td><td>${
-        dungeon.rows.map(row => placeWords(row.species, row)).join('; ')
+        dungeon.rows.map(row => placeText(row.species, row)).join('; ')
     }</td></tr>
 `)}</tbody>
 </table>
@@ -286,7 +282,7 @@ ${index.dungeons.map(dungeon => html`<tr><th scope="row">${site.link(dungeonPath
 <tbody>
 ${living.map(species => html`<tr><th scope="row">${site.link(speciesPath(species.name), species.name)}</th><td>${
         [species.ja && html`<span lang="ja">${species.ja}</span>`, species.es && html`<span lang="es">${species.es}</span>`].filter(Boolean).map((name, i) => (i ? html`, ${name}` : name))
-    }</td><td>${species.foundIn.map(({ dungeonId, row }) => placeWords(dungeonName(dungeonId), row)).join('; ')}</td><td>${species.recruitLine}</td></tr>
+    }</td><td>${species.foundIn.map(({ dungeonId, row }) => placeText(dungeonName(dungeonId), row)).join('; ')}</td><td>${species.recruitLine}</td></tr>
 `)}</tbody>
 </table>
 <table>

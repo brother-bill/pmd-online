@@ -7,6 +7,8 @@ import {
 } from '../../../services/party-session.service';
 import { DojoSessionService } from '../../../services/dojo-session.service';
 import { TurnCredentialsService } from '../../../services/turn-credentials.service';
+import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { normalizeShareCode } from '../../../../../shared/lib/net/share-code';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -83,12 +85,19 @@ let nextPartyDialogId = 0;
  * the code and that the party is still open when a relay answered and found
  * nobody, check the connection when no relay could be reached. Either way
  * the room stays open, so the notice says a teammate can still arrive.
+ *
+ * A teammate who answered and could not be reached (`no-route`) is a network
+ * that blocks a direct path: two devices on one Wi-Fi with no hairpin and no
+ * multicast, a school or work network, mobile data. The game's TURN relay
+ * gets past most of those, and api-time hands its credentials to signed-in
+ * players only (doc 52 §2.4), so a guest is told to sign in before Retry
+ * (`no-route-guest`, with a Sign in button) rather than to change networks.
  */
-export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null): string {
+export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null, signedIn = true): string {
     if (linked) return 'story.party.join.connected';
     if (unanswered === 'no-peer') return 'story.party.join.no-peer';
     if (unanswered === 'no-relay') return 'story.party.join.no-relay';
-    if (unanswered === 'no-route') return 'story.party.join.no-route';
+    if (unanswered === 'no-route') return signedIn ? 'story.party.join.no-route' : 'story.party.join.no-route-guest';
     return 'story.party.join.waiting';
 }
 
@@ -213,6 +222,9 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                  "waiting" until a teammate's link is live, then "connected"
                  once — a single announcement, not one per transport step. -->
             <p class="notice join-notice" role="status">{{ text }}</p>
+            @if (offerSignIn()) {
+            <button type="button" libGameBtn variant="secondary" class="sign-in-join" (click)="signIn()">{{ t('story.party.dialog.sign-in') }}</button>
+            }
             @if (canRetryJoin()) {
             <button type="button" libGameBtn variant="secondary" class="retry-join" (click)="retryJoin()">{{ t('story.party.dialog.retry') }}</button>
             }
@@ -473,6 +485,8 @@ export class PartyDialogComponent {
     protected readonly trades = inject(TradePromptService);
     private readonly crashReports = inject(CrashReportService);
     private readonly turnCredentials = inject(TurnCredentialsService);
+    private readonly auth = inject(PmdAuthService);
+    private readonly authFlow = inject(AuthFlowHostService);
 
     private readonly uid = nextPartyDialogId++;
     /** The one reason line every disabled Trade button is described by. */
@@ -494,8 +508,18 @@ export class PartyDialogComponent {
     protected readonly joinNotice = computed(() => {
         const code = this.joinedCode();
         if (code === null || this.session.shareCode() !== code) return null;
-        return String(this.trans.instant(joinNoticeKey(this.session.hasLivePeers(), this.session.joinUnanswered()), { code }));
+        return String(this.trans.instant(this.joinNoticeKey(), { code }));
     });
+    private readonly joinNoticeKey = computed(() =>
+        joinNoticeKey(this.session.hasLivePeers(), this.session.joinUnanswered(), this.auth.isSignedIn()));
+    /** A guest whose teammate could not be reached: signing in brings the relay (`no-route-guest`). */
+    protected readonly offerSignIn = computed(() =>
+        this.joinNotice() !== null && this.joinNoticeKey() === 'story.party.join.no-route-guest');
+
+    /** The sign-in dialog over this one; Retry then joins with the TURN set the session brings. */
+    protected signIn(): void {
+        this.authFlow.openSignIn().catch(this.crashReports.reportRejection('PartyDialog.signIn'));
+    }
     protected readonly tab = signal<'party' | 'spar'>('party');
     protected readonly tabs = [
         { key: 'party' as const, label: this.t('story.party.dialog.tab-party') },
