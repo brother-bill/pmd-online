@@ -110,7 +110,9 @@ export type {
     MechanicSource,
     MoveBoosts,
     MoveEffect,
+    MoveExplosion,
     MoveHitCount,
+    MoveHpCost,
     MoveMechanicCategory,
     MoveMechanicsOverride,
     MoveSelfKo,
@@ -125,3 +127,12 @@ export {
     resolveRecoilMaxHp,
 } from './move-rules/recoil-drain';
 export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';
+export {
+    DEX_HP_COSTS,
+    EOS_EXPLOSION_FOE_DAMAGE,
+    EOS_EXPLOSIONS,
+    EOS_HP_COSTS,
+    explosionDamage,
+    hpCostAmount,
+    type ExplosionBody,
+} from './move-rules/self-ko';

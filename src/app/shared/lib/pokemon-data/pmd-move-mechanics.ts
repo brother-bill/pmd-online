@@ -24,7 +24,7 @@ import { multiHitRule, resolveHits } from './move-rules/multi-hit';
 import { protectionRule } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
-import { resolveSelfKo, selfKoRule } from './move-rules/self-ko';
+import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
 import {
     resolveBoosts,
     resolveSelfBoosts,
@@ -186,6 +186,8 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolveRange(input),
         damageRule: resolveDamageRule(input),
         selfKo: resolveSelfKo(input),
+        explosion: resolveExplosion(input),
+        hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
     };
@@ -203,6 +205,8 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolved.range.value,
         damageRule: resolved.damageRule.value,
         selfKo: resolved.selfKo.value,
+        explosion: resolved.explosion.value,
+        hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
     };
@@ -219,6 +223,8 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolved.range.source,
         damageRule: resolved.damageRule.source,
         selfKo: resolved.selfKo.source,
+        explosion: resolved.explosion.source,
+        hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
     });

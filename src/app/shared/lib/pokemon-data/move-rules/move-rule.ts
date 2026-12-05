@@ -3,9 +3,27 @@ import type { StatusType } from '../../../types/status';
 import type { PMDMoveOverride } from '../pmd-move-overrides';
 import type { MoveDamageRule } from '../pmd-move-power';
 import type { PMDMoveRange } from '../pmd-types';
-import type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, StageSteps } from './mechanics-types';
+import type {
+    DamageFraction,
+    MoveBoosts,
+    MoveExplosion,
+    MoveHitCount,
+    MoveHpCost,
+    MoveMechanicsOverride,
+    MoveSelfKo,
+    StageSteps,
+} from './mechanics-types';
 
-export type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, StageSteps } from './mechanics-types';
+export type {
+    DamageFraction,
+    MoveBoosts,
+    MoveExplosion,
+    MoveHitCount,
+    MoveHpCost,
+    MoveMechanicsOverride,
+    MoveSelfKo,
+    StageSteps,
+} from './mechanics-types';
 
 /**
  * The move categories of doc 83 §3, one rule file each in this folder. A
@@ -181,8 +199,12 @@ export interface MoveMechanicFields {
     readonly range: PMDMoveRange;
     /** `fixed-damage.ts`: this game's damage rule, `null` for the plain calc. */
     readonly damageRule: MoveDamageRule | null;
-    /** `self-ko.ts`. */
+    /** `self-ko.ts`: the dex's self-KO flag (the ally AI's refusal), not what the user pays. */
     readonly selfKo: MoveSelfKo | null;
+    /** `self-ko.ts`: the move is an EoS explosion that takes its user in too. */
+    readonly explosion: MoveExplosion | null;
+    /** `self-ko.ts`: what the move costs its user's HP. */
+    readonly hpCost: MoveHpCost | null;
     /** `deferred.ts`: a two-turn move's charge turn. */
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */

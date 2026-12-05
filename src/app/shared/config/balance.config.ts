@@ -2761,12 +2761,11 @@ export const BALANCE = {
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
     /**
-     * Ghost Curse: the user pays this share of its OWN max HP to lay it, and
-     * the cursed then bleeds `curseDamage` every `curseEveryTurns` ticks for
-     * `curseTurns`. The price is what keeps it out of the AI's spam pile —
+     * Ghost Curse: the cursed bleeds `curseDamage` every `curseEveryTurns`
+     * ticks for `curseTurns`. Its user's price is EoS's own, half its current
+     * HP (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile:
      * a Gengar that curses twice has spent its floor.
      */
-    curseUserHpFraction: 0.25,
     curseDamage: 2,
     curseEveryTurns: 2,
     curseTurns: 10,
@@ -2973,8 +2972,6 @@ export const BALANCE = {
      * Pokémon pays in HP, and the drum fails when that would leave it at 0.
      */
     bellyDrumHpFraction: 0.5,
-    /** Shed Tail's price for its decoy, as a share of max HP (mainline: half). */
-    shedTailHpFraction: 0.5,
     /**
      * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
      * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
