@@ -157,12 +157,13 @@ describe('fixed damage reads the real bodies (EoS parity)', () => {
         expect(user.stats.hp).toBe(0);
     });
 
-    it('Psywave is one rolled share of the user level, between half and one and a half', () => {
-        const { user, context } = duel('Drowzee', 'Machop', 30);
+    it("Psywave is one rolled share of the user level, EoS's 128/256 to 383/256, then STAB", () => {
+        const { user, context } = duel('Drowzee', 'Rattata', 30);
         const [hit] = use(user, 'Psywave', context);
-        expect(hit.damage).toBeGreaterThanOrEqual(15);
-        expect(hit.damage).toBeLessThanOrEqual(45);
-        expect(PMD_VARIABLE_DAMAGE.psywavePercents.map(p => Math.floor((30 * p) / 100))).toContain(hit.damage);
+        // The pinned 0.5 draws the middle share, 256/256: the level, then Psychic STAB on a neutral target.
+        const [min, max] = PMD_VARIABLE_DAMAGE.psywaveRatio256;
+        expect(min + Math.floor(PINNED * (max - min + 1))).toBe(256);
+        expect(hit.damage).toBe(Math.floor(30 * 1.5));
     });
 });
 
