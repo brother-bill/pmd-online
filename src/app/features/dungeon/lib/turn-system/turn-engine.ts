@@ -919,6 +919,12 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * A TM taught `entity` a move (`ItemUseHandler`, after the disc is
+     * spent): the scene writes the moveset to the roster there and then.
+     */
+    onMoveTaught?: (entity: DungeonEntity) => void;
+
+    /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
      * onto the tile; resolves with its index, or null to leave the item.
      *
@@ -7819,6 +7825,7 @@ export class TurnEngine implements TurnEngineContext {
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
+            moveTaught: entity => this.onMoveTaught?.(entity),
         };
     }
 

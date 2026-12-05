@@ -523,6 +523,9 @@ type ResolvedStrikeEvent = Extract<FloorEventBody, { kind: 'strikeResolved' }>;
 type UsedItemEvent = Extract<FloorEventBody, { kind: 'itemUsed' }>;
 type PeerThrewEvent = Extract<FloorEventBody, { kind: 'peerThrew' }>;
 
+/** What a roster write from the floor may change (`SaveService.updateRosterEntry`). */
+type RosterPatch = Parameters<SaveService['updateRosterEntry']>[1];
+
 /**
  * The floor's weather, in the log. Keyed off the weather id so a pool entry
  * added without its line fails `validate:story-keys` rather than shipping
@@ -3823,6 +3826,13 @@ export class DungeonScene extends BaseScene {
             });
             const forgotten = await firstValueFrom(ref.closed);
             return forgotten ?? null;
+        };
+
+        // A TM's move is the roster's the moment the disc is spent
+        this.turnEngine.onMoveTaught = entity => {
+            void this.persistTaughtMove(entity).catch(
+                this.crashReports.reportRejection('dungeon/persist-taught-move'),
+            );
         };
 
         // Full-bag swap/leave prompt (doc 06 §3.1)
@@ -12674,25 +12684,32 @@ export class DungeonScene extends BaseScene {
         return opponents;
     }
 
-    /** Auto-save checkpoint (doc 09 §1): party level/xp/moves/pp back to the roster. */
+    /**
+     * Auto-save checkpoint (doc 09 §1): party level/xp/moves/pp back to the
+     * roster.
+     *
+     * Every value is read BEFORE the first write is awaited. The floor
+     * advance calls this unawaited and tears the board down on its next line
+     * (`cleanupTurnSystem`), so an ally read after the leader's write found
+     * no grid and was never written: an ally's levels, XP and moves from a
+     * floor reached the roster only if it was still standing at the run's end.
+     */
     private async persistLeader(owned?: () => boolean): Promise<void> {
         if (owned && !owned()) return;
-        const update = (id: string, patch: Parameters<SaveService['updateRosterEntry']>[1]) => owned
-            ? this.saveService.updateRosterEntry(id, patch, owned)
-            : this.saveService.updateRosterEntry(id, patch);
         // Pit runs never write progression back (level-5 copies, pit-config)
         if (this.run.isPit()) return;
         // Dojo bouts never write progression back either (dojo-config), and
         // for a stronger reason: the entrant IS a discarded copy, so a write
         // here would push a level-capped stat block over the real member.
         if (this.run.isDojo()) return;
+        const writes: [string, RosterPatch][] = [];
         if (this.leaderEntry && this.playerAdapter) {
             const pp = this.turnEngine?.getPpSnapshot(this.playerAdapter.id);
             // Links are edited from the ground menu mid-run (doc 30 §1.6), so
             // they persist alongside the moves they belong to — a chain the
             // player arranged on B2F is still arranged next time they enter.
             const moveLinks = this.turnEngine?.getMoveLinks();
-            await update(this.leaderEntry.id, {
+            writes.push([this.leaderEntry.id, {
                 // `bankedLevel`, never `stats.level`: a first-clear-capped
                 // body fights at the cap, and the roster keeps its REAL level
                 // plus whatever XP it banked (doc 02 §3.1).
@@ -12701,19 +12718,61 @@ export class DungeonScene extends BaseScene {
                 moves: [...this.playerAdapter.moves],
                 ...(pp ? { pp } : {}),
                 ...(moveLinks ? { moveLinks } : {}),
-            });
+            }]);
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
-            if (owned && !owned()) return;
             if (!this.allyRoster.has(ally.id)) continue;
             const pp = this.turnEngine?.getPpSnapshot(ally.id);
-            await update(ally.id, {
+            writes.push([ally.id, {
                 level: bankedLevel(ally.stats),
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
                 ...(pp ? { pp } : {}),
-            });
+            }]);
         }
+        for (const [id, patch] of writes) {
+            if (owned && !owned()) return;
+            await (owned
+                ? this.saveService.updateRosterEntry(id, patch, owned)
+                : this.saveService.updateRosterEntry(id, patch));
+        }
+    }
+
+    /**
+     * A TM taught on the floor is the roster's at once (player report
+     * 2026-12-04: "my Calm mind TM that i used didnt save"), written the way
+     * the relearner and the town's item use write one: the moves, the links
+     * normalized against them, and the live PP. It used to wait for a
+     * checkpoint (`persistLeader`), so a reload mid-floor resumed the
+     * floor-start quicksave without the move, and a partner's move reached
+     * the roster only if the partner was still standing at the run's end.
+     *
+     * The run is then quicksaved, as Rest parks it: the parked bag no longer
+     * holds the disc and the parked PP lines up with the new moveset. A
+     * reload would otherwise resume a bag that still held the TM over a
+     * roster that already knew its move.
+     *
+     * Pit and dojo bodies are copies and write nothing (`persistLeader`).
+     * Everything is read before the first await: the floor can go meanwhile.
+     */
+    private async persistTaughtMove(entity: DungeonEntity): Promise<void> {
+        if (this.run.isPit() || this.run.isDojo()) return;
+        const rosterId = this.rosterIdFor(entity.id);
+        if (!rosterId) return;
+        const moves = [...entity.moves];
+        const pp = this.turnEngine?.getPpSnapshot(entity.id);
+        // The leader's links are the engine's (they can be edited mid-run);
+        // an ally's are its roster row's, kept on their gaps by the in-place
+        // replace and trimmed by `normalizeMoveLinks`, as the relearner does.
+        const links = entity.id === this.playerAdapter?.id
+            ? this.turnEngine?.getMoveLinks()
+            : this.allyRoster.get(entity.id)?.moveLinks;
+        await this.saveService.updateRosterEntry(rosterId, {
+            moves,
+            moveLinks: normalizeMoveLinks(moves, links),
+            ...(pp ? { pp } : {}),
+        });
+        if (this.run.isActive() && !this.run.isTutorial?.()) await this.quicksaveRun();
     }
 
     /** Advance to the next floor (same tileset, new layout) */

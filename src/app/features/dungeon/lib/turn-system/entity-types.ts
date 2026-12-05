@@ -738,6 +738,12 @@ export interface TurnEngineContext {
      * Resolves with the forgotten move's name, or null to skip learning.
      */
     promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
+    /**
+     * A TM taught `entity` a move and the disc is spent (doc 03 §5). The
+     * scene writes the new moveset to the roster at once, as the relearner
+     * does, rather than at the next checkpoint (`persistLeader`).
+     */
+    moveTaught?(entity: DungeonEntity): void;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
     /**
