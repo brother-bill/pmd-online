@@ -1,5 +1,7 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { mainBundleName, runningMainBundle, type BuildIdentity } from './build-identity';
 
 /**
  * The commits a deployed build was cut from, as `version.json` records them.
@@ -38,9 +40,11 @@ interface BuildInfo {
     readonly version: string;
     readonly revision: BuildRevision | null;
     readonly builtAt: string | null;
+    /** `build.main`: the main bundle the deploy recorded, or null. */
+    readonly main: string | null;
 }
 
-const DEV_BUILD: BuildInfo = { version: DEV_BUILD_VERSION, revision: null, builtAt: null };
+const DEV_BUILD: BuildInfo = { version: DEV_BUILD_VERSION, revision: null, builtAt: null, main: null };
 
 /**
  * Which build this browser is running, read from the `version.json` the
@@ -49,7 +53,8 @@ const DEV_BUILD: BuildInfo = { version: DEV_BUILD_VERSION, revision: null, built
  * ```
  * { app, version: "YYYY.MM.DD+<singularity sha7>",
  *   revision: { singularity, "pmd-online": <submodule sha> },
- *   built_at, deps_digest }
+ *   built_at, deps_digest,
+ *   build: { index_sha256, main: "main-<hash>.js" } }
  * ```
  *
  * `public/version.json` ships the local placeholder (`version: "dev"`), which
@@ -75,6 +80,8 @@ const DEV_BUILD: BuildInfo = { version: DEV_BUILD_VERSION, revision: null, built
 export class BuildVersionService {
     private readonly info = signal<BuildInfo>(DEV_BUILD);
     private loading: Promise<void> | null = null;
+    /** Read once: the `<script>` that loaded this page does not change under it. */
+    private readonly mainBundle = runningMainBundle(inject(DOCUMENT, { optional: true }));
 
     /** The stamped `version` string, e.g. `2026.09.23+abc1234`; `'dev'` locally. */
     readonly version = computed(() => this.info().version);
@@ -116,8 +123,35 @@ export class BuildVersionService {
      * `AppUpdateService.chunkFailed` compares with `version()`.
      */
     async servedVersion(): Promise<string | null> {
+        return (await this.servedBuild())?.version ?? null;
+    }
+
+    /**
+     * The build the server is serving NOW, by both its names (version and
+     * main bundle, `build-identity.ts`), or null when it cannot say. What
+     * the update prompt compares with {@link running}.
+     */
+    async servedBuild(): Promise<BuildIdentity | null> {
         const info = await this.fetchInfo();
-        return info.version === DEV_BUILD_VERSION ? null : info.version;
+        if (info.version === DEV_BUILD_VERSION) return null;
+        return { version: info.version, main: info.main };
+    }
+
+    /**
+     * The main bundle this page is running (`main-<hash>.js`, read from the
+     * `<script>` that loaded it), or null (the dev server's unhashed
+     * `main.js`, a spec). Unlike {@link version}, which is what the server
+     * said at boot, this is the code in this tab: a tab the service worker
+     * answered from its cache names its cached bundle here.
+     */
+    runningMain(): string | null {
+        return this.mainBundle;
+    }
+
+    /** This tab's build as the update prompt compares it. */
+    running(): BuildIdentity {
+        const version = this.version();
+        return { version: version === DEV_BUILD_VERSION ? null : version, main: this.runningMain() };
     }
 
     private async fetchInfo(): Promise<BuildInfo> {
@@ -141,6 +175,7 @@ function parseBuildInfo(raw: unknown): BuildInfo {
         version,
         revision: parseRevision(raw['revision']),
         builtAt: nonEmptyString(raw['built_at']),
+        main: isRecord(raw['build']) ? mainBundleName(nonEmptyString(raw['build']['main'])) : null,
     };
 }
 

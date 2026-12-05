@@ -3,6 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { SwUpdate } from '@angular/service-worker';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
+import { compareBuilds, type BuildIdentity } from '../build-version/build-identity';
 import { recordWorkerFailedBuild, workerRetiredFor } from './worker-registration';
 
 /**
@@ -56,6 +57,14 @@ export function browserLabel(userAgent: string): string {
     return 'unknown';
 }
 
+/**
+ * Where a tab notes, as Reload is pressed, the main bundle it was running
+ * (sessionStorage: a reload keeps it, a new tab does not). If the page that
+ * comes back runs that same bundle, the reload did not reach the newer build,
+ * and asking again would be the loop players met on 2026-12-02.
+ */
+export const RELOADED_FROM_KEY = 'pmd-update-reloaded-from';
+
 /** How the prompt reloads the page; specs pass their own. */
 export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELOAD', {
     providedIn: 'root',
@@ -93,6 +102,19 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   remembered (`worker-registration.ts`): no worker registers again on
  *   that build, and one report says why it failed, once per build per
  *   device. A newer deploy tries the worker once more.
+ * - **The prompt never shows on the newest build** (Discord report
+ *   2026-12-02: Reload kept coming back, and only a hard refresh or a private
+ *   window cleared it). Every reason to ask (a ready version, a dropped
+ *   worker, a missing chunk) first compares this tab's main bundle with the
+ *   one the server's `version.json` names (`build-identity.ts`). The same
+ *   bundle is no prompt: the worker's manifest changes with every build,
+ *   even one whose code did not, and `version()` is only what the server
+ *   said at boot, not what this tab runs.
+ * - **One reload clears it.** Reload notes the bundle it leaves
+ *   ({@link RELOADED_FROM_KEY}); a page that comes back on that same bundle
+ *   was not brought onto the new build by the reload, so it never asks again
+ *   for that bundle. Whatever served the old one (the worker and its caches)
+ *   is taken away instead, so the next load comes from the network.
  * - **A static page the worker answered** (#5123): a worker from before
  *   `ngsw-config.json` excluded `/about/`, `/guide/`, `/wiki/<page>/` and the
  *   language trees answers them with the cached game.
@@ -124,6 +146,10 @@ export class AppUpdateService {
     private reportWorkerFailure: ((report: WorkerFailureReport) => void) | null = null;
     private readonly pendingReports: WorkerFailureReport[] = [];
 
+    /** Reload was pressed on this bundle and the page came back on it ({@link RELOADED_FROM_KEY}); read on first use. */
+    private reloadStuck: boolean | null = null;
+    private clearingStuckWorker: Promise<void> | null = null;
+
     private readonly ready = signal(false);
     private readonly dismissed = signal(false);
     private started = false;
@@ -137,7 +163,7 @@ export class AppUpdateService {
         this.started = true;
 
         const versions = updates.versionUpdates.subscribe(event => {
-            if (event.type === 'VERSION_READY') this.offer();
+            if (event.type === 'VERSION_READY') void this.versionReady();
             else if (event.type === 'VERSION_INSTALLATION_FAILED') void this.workerFailed(event.type, event.error);
         });
         const broken = updates.unrecoverable.subscribe(event => void this.workerFailed(event.type, event.reason));
@@ -177,6 +203,7 @@ export class AppUpdateService {
             await Promise.race([dropping.catch(() => undefined), bound]);
             clearTimeout(timer);
         }
+        this.noteReloadFrom();
         this.reloadPage();
     }
 
@@ -211,10 +238,26 @@ export class AppUpdateService {
     }
 
     private async checkServedBuild(): Promise<void> {
-        const booted = this.build.version();
-        if (booted === DEV_BUILD_VERSION) return;
-        const served = await this.build.servedVersion();
-        if (served !== null && served !== booted) this.offer();
+        const running = this.build.running();
+        if (!running.main && running.version === null) return;
+        const served = await this.build.servedBuild();
+        if (compareBuilds(running, served).verdict === 'other') this.offer();
+    }
+
+    /**
+     * The worker has a newer manifest ready. Its manifest changes with every
+     * build (`ngsw.json` carries a timestamp), so it is asked whether the
+     * server's main bundle is this tab's: then the code is the newest already
+     * and there is nothing to reload for. Only the bundles may say so: a tab
+     * the worker answered from its cache read the server's version string at
+     * boot, so the strings match while the code does not. A server that
+     * cannot say leaves it to the worker.
+     */
+    private async versionReady(): Promise<void> {
+        const served = await this.build.servedBuild();
+        const { verdict, byBundle } = compareBuilds(this.build.running(), served);
+        if (byBundle && verdict === 'same') return;
+        this.offer();
     }
 
     /**
@@ -248,8 +291,52 @@ export class AppUpdateService {
     }
 
     private offer(): void {
+        if (this.reloadDidNotHelp()) {
+            void this.clearStuckWorker();
+            return;
+        }
         this.dismissed.set(false);
         this.ready.set(true);
+    }
+
+    /**
+     * True when this page runs the very bundle Reload was pressed on: the
+     * reload was answered by the old build (a worker still serving its cache,
+     * a stale copy on the way), so the prompt would only come back. A page on
+     * another bundle clears the note: that reload worked.
+     */
+    private reloadDidNotHelp(): boolean {
+        if (this.reloadStuck !== null) return this.reloadStuck;
+        const running = this.build.runningMain();
+        const session = this.session();
+        let left: string | null = null;
+        try {
+            left = session?.getItem(RELOADED_FROM_KEY) ?? null;
+            if (left !== null && left !== running) session?.removeItem(RELOADED_FROM_KEY);
+        } catch {
+            /* no session storage: nothing was noted, so nothing is stuck */
+        }
+        this.reloadStuck = running !== null && left === running;
+        return this.reloadStuck;
+    }
+
+    /** Reload is about to leave this bundle; the next page checks it left (see {@link reloadDidNotHelp}). */
+    private noteReloadFrom(): void {
+        const running = this.build.runningMain();
+        if (!running) return;
+        try {
+            this.session()?.setItem(RELOADED_FROM_KEY, running);
+        } catch {
+            /* no session storage: the guard is off, the reload still happens */
+        }
+    }
+
+    /** The reload came back on the old bundle: take away what served it, once, quietly. */
+    private clearStuckWorker(): Promise<void> {
+        this.clearingStuckWorker ??= this.removeWorker().then(() => {
+            this.workerRetired = true;
+        });
+        return this.clearingStuckWorker;
     }
 
     /** One drop at a time: events that arrive while one runs share it. */
@@ -270,7 +357,8 @@ export class AppUpdateService {
     private async dropWorker(event: string, error: string): Promise<void> {
         const booted = this.build.version();
         // Measured before the caches go, which changes the figure.
-        const [served, estimate] = await Promise.all([this.build.servedVersion(), this.storageEstimate()]);
+        const [servedBuild, estimate] = await Promise.all([this.build.servedBuild(), this.storageEstimate()]);
+        const served = servedBuild?.version ?? null;
         const failedOn = served ?? (booted !== DEV_BUILD_VERSION ? booted : null);
         const record = failedOn === null ? 'unsaved' : recordWorkerFailedBuild(this.storage(), failedOn);
         if (failedOn !== null && (record === 'recorded' || (record === 'unsaved' && !this.reportedHere.has(failedOn)))) {
@@ -289,15 +377,31 @@ export class AppUpdateService {
         // Gone for the rest of this tab: a check would wait on a worker forever.
         this.workerRetired = true;
 
-        // A reload changes something when the server has another build than
-        // the one this tab booted, or when the tab came from the worker's
-        // cache (once per build: a worker that keeps answering after it was
-        // unregistered must not bring the prompt back on every load). The
-        // same build from the network, or a server that cannot say, is the
-        // loop the owner saw: no prompt, the worker is simply gone.
-        const newerServed = served !== null && booted !== DEV_BUILD_VERSION && served !== booted;
-        const fromCache = served !== null && this.controlledAtBoot && record === 'recorded';
-        if (newerServed || fromCache) this.offer();
+        if (this.reloadHelpsAfterDrop(servedBuild, record)) this.offer();
+    }
+
+    /**
+     * After the worker is gone, would a reload bring another build?
+     *
+     * When both main bundles are known they say it outright (`same`: no
+     * prompt), except that a tab the worker answered from its cache, on a
+     * build this device already failed on, is not asked again: the last
+     * reload evidently did not get past that worker.
+     *
+     * Without them, the version strings: a server on another build than
+     * the one this tab booted, or a tab that came from the worker's cache
+     * (once per build, for the same reason). The same build from the
+     * network, or a server that cannot say, is the loop the owner saw: no
+     * prompt, the worker is simply gone.
+     */
+    private reloadHelpsAfterDrop(served: BuildIdentity | null, record: ReturnType<typeof recordWorkerFailedBuild>): boolean {
+        if (served === null) return false;
+        const { verdict, byBundle } = compareBuilds(this.build.running(), served);
+        if (byBundle) return verdict === 'other' && !(this.controlledAtBoot && record === 'known');
+        const booted = this.build.version();
+        const newerServed = served.version !== null && booted !== DEV_BUILD_VERSION && served.version !== booted;
+        const fromCache = this.controlledAtBoot && record === 'recorded';
+        return newerServed || fromCache;
     }
 
     /**
@@ -361,6 +465,14 @@ export class AppUpdateService {
     private storage(): Storage | null {
         try {
             return this.document.defaultView?.localStorage ?? null;
+        } catch {
+            return null;
+        }
+    }
+
+    private session(): Storage | null {
+        try {
+            return this.document.defaultView?.sessionStorage ?? null;
         } catch {
             return null;
         }
