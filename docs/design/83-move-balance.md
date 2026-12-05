@@ -150,6 +150,19 @@ names, and changed no behavior:
   `combat-resolver.ts` (47) and fails when the count changes, so a child
   that removes one lowers the number.
 
+**As built (stat moves, 2026-12-05).** `move-rules/stat-stages.ts` holds
+`EOS_STAT_STAGES`, every EoS stat move's count and side-effect chance read
+from pret's decompilation of the ROM (`DoMove…` and `ExecuteMoveEffect`'s
+jump table) and pmdsky-debug's chance constants, and `EOS_NOT_STAGES`, the
+EoS moves the dex gives stages whose EoS effect is something else. The
+profile's `boosts`, `selfBoosts` and each effect's stages are steps
+(`StageSteps`), and combat applies them through `applyStageSteps`. The
+by-name tables in `move-support.ts` (`MOVE_BOOSTS`, Acupressure, Defog,
+Venom Drench, Strength Sap, non-Ghost Curse) count in steps too; only an
+ability's stage change still goes through the ×2 conversion. The profile's
+`selfBoosts` (Close Combat's, Draco Meteor's) is still read by nothing in
+combat.
+
 **The audit table** is [83a, the move balance audit](83-move-balance-audit.md):
 every move the game can use (learnsets, egg moves, TMs, every enemy, boss and
 dojo kit, and the starters and partners by level 20), its categories, the
@@ -206,8 +219,11 @@ names.
 
 - **Members:** dex `multihit` (Fury Attack, Double Kick, Bonemerang, Bullet
   Seed, Triple Axel, Population Bomb), unless an override says otherwise.
-- **Power:** per strike, the move's power. There is no escalation, so Triple
-  Axel's 20/40/60 is not modeled (an override may add it).
+- **Power:** per strike, the move's power. A rising move's nth strike deals
+  n times its damage (`MoveHitCount.rising`, `strikeDamageFactor`), on the
+  same per-use damage factor Me First's boost rides, so no draw is added:
+  Triple Kick by its EoS row (Bulbapedia: "2× and 3× damage multipliers for
+  the second and third hits"), Triple Axel by §4.4.
 - **Accuracy:** one check per strike, and a miss does not end the sequence
   (doc 16). The dex's `multiaccuracy` changes nothing, because every
   multi-hit move already checks each strike.
@@ -224,6 +240,17 @@ names.
   `hits.max > 1` is the test), and `rollMultihitCount` (~4010) moves into
   the rule file.
 - **File:** `move-rules/multi-hit.ts`.
+
+**As built (MR-1, 2026-12-05).** `EOS_HITS` holds all 17 moves EoS has
+that strike more than once, each read off its Bulbapedia page's Explorers
+rows: Arm Thrust, Barrage, Bone Rush, Bullet Seed, Comet Punch, Double
+Slap, Fury Attack, Fury Swipes, Icicle Spear, Pin Missile, Rock Blast and
+Spike Cannon 2 to 5; Bonemerang, Double Hit, Double Kick and Twineedle 2;
+Triple Kick 3, rising. Every count matches the dex, so Triple Kick's rising
+kicks are the only EoS change. None of those pages gives a split for "2 to
+5", so `BALANCE.multihitDistribution` stays. The non-EoS rows go through
+`cappedHitCount` (§4.4). `multi-hit-moves.spec.ts` drives both through the
+real `CombatResolver` on a pinned stream.
 
 ### 3.2 Fixed and level damage (path)
 
@@ -280,6 +307,52 @@ names.
   rule's own member list.
 - **File:** `move-rules/hp-based.ts`.
 
+**As built (the fixed, OHKO and HP-based ticket, 2026-12-05).** Every move
+in §3.2 to §3.4 was read against its Bulbapedia "Mystery Dungeon series"
+section. Already EoS's, and unchanged: Sonic Boom 20, Dragon Rage 30,
+Seismic Toss and Night Shade the user's level, Endeavor, and the Flail,
+Reversal, Crush Grip and Wring Out tiers. Changed:
+
+- **The power the tiers multiply.** Flail, Reversal, Wring Out, Crush Grip,
+  Low Kick, Grass Knot, Gyro Ball, Trump Card and Punishment carried EoS's
+  power bars (2, 1, 15, 7 …) as `pmdPower`. EoS adds a bar to Attack, so fed
+  to the calc as base power they dealt 1 to 3 damage where Tackle dealt 11
+  to 15. Each now multiplies the main series' own power at the point where
+  EoS's multiplier is ×1 (§6(a)'s calc scale): Flail and Reversal 40, Crush
+  Grip and Wring Out 120, Low Kick and Grass Knot 80, Gyro Ball 26, Trump
+  Card 40, Punishment 60.
+- **Eruption and Water Spout** take EoS's falloff on the user's HP (×1, ×1/2,
+  ×51/256, ×25/256 by quarters, rule `user-hp-falloff`) on the dex's 150.
+- **Psywave** is EoS's: the level times 128/256 to 383/256 (one draw of 256),
+  at least 1, and it takes type matchup and STAB, as Magnitude does.
+- **Super Fang** halves the real HP rounded down, so a target on 1 HP takes 0
+  and the move fails: EoS's Super Fang cannot knock out.
+- **One-hit KOs** roll EoS's 20% (`pmdAccuracy`), and §4.5's limits are built
+  in `move-rules/ohko.ts`: no effect on a boss (boss floor or raid) or a
+  higher-level target, said before the accuracy roll and drawing nothing,
+  then +1% a level above, 50% at most (`BALANCE.ohkoAccuracyPerLevel`,
+  `ohkoAccuracyMax`). The ally scorer, the enemy picker and the wiki
+  calculator read the same gate. EoS itself names no level rule; this is
+  §4.5's run rule. The Colosseum's champions are not bosses to it yet.
+- **The moves EoS never had** take the nearest EoS sibling's rule shape,
+  with the move's own main-series power at the sibling's ×1 point, and the
+  later Mystery Dungeon games' reading where they have the move. No row is
+  `'mainline'` any more, and the rule is gone. Electro Ball: 60, ×1.5 when
+  the user's travel speed is above the target's (`faster-user`, Gyro Ball's
+  rule turned round; Gates to Infinity and Super Mystery Dungeon give it
+  ×1.5). Heavy Slam and Heat Crash: 40 over the main series' weight-ratio
+  classes, both weights read (`weight-ratio`, as those games read them).
+  Hard Press: Wring Out's tiers on 100. Nature's Madness and Ruination:
+  Super Fang's rule, so they fail on 1 HP too. Guardian of Alola: three
+  quarters by the same rule, which never knocks out. Final Gambit: the
+  user's real HP; its faint is §3.16's.
+
+The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
+moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the
+flat, level, Psywave, Endeavor, Final Gambit and Guardian of Alola rules,
+and the halving moves lost it. Crush Grip and Wring Out at full HP now show
+`KO 53% HP`, the calc-scale power they lacked.
+
 ### 3.5 Priority and dash (delivery)
 
 - **Members:** dex `priority > 0` on a damaging move. The EoS ones (Quick
@@ -315,12 +388,41 @@ names.
 - **Members:** dex `recoil` (Take Down, Double-Edge, Brave Bird, Wood
   Hammer, Head Smash), `drain` (Absorb, Giga Drain, Drain Punch, Horn Leech),
   and `mindBlownRecoil` / `struggleRecoil`.
-- **Amount:** the dex fraction of damage dealt, at least 1 (as now).
+- **Amount:** a share of the damage dealt, at least 1. Drain is EoS's
+  share (`EOS_DRAIN_SHARE`), then §4.8's cap, then the dex. Recoil is still
+  the dex's share of the damage (see "EoS facts" below).
 - **Order:** both apply even on a KO. Recoil can faint the user, and the
   dead-sweep handles the body. Liquid Ooze reverses drain.
 - **Replaces:** the drain/recoil block that reads `dexMove.drain` /
   `dexMove.recoil` (`combat-resolver.ts` ~2545 to ~2610).
 - **File:** `move-rules/recoil-drain.ts`.
+- **EoS facts (2026-12-05).** Read from the ROM's move handlers in the
+  pret/pmd-sky decompilation (`asm/overlay_29_*.s`, under the names
+  pmdsky-debug gives them). Bulbapedia's pages were not reachable from the
+  job.
+  - Every EoS drain heals **half** the damage dealt, at least 1:
+    `DoMoveDamageDrain` (Mega Drain, Giga Drain, Leech Life, Drain Punch),
+    `DoMoveAbsorb` and `DoMoveDreamEater`. That is the dex's share for all
+    six, so no EoS drain changed. Liquid Ooze (ability 0x3a) turns the share
+    into damage to the user, as combat already does.
+  - EoS recoil is **not a share of the damage**. Each handler reads the
+    user's own max HP (capped at 999) and charges an **eighth** of it, at
+    least 1, through `CalcRecoilDamageFixed`: `DoMoveDamageWithRecoil`
+    (Take Down, Submission, Volt Tackle, Wood Hammer, Brave Bird),
+    `DoMoveDoubleEdge` and `DoMoveFlareBlitz`. `DoMoveHeadSmash` charges a
+    **quarter**. Rock Head (ability 7) skips it, and nothing is charged
+    when no damage was dealt. `EOS_RECOIL_MAX_HP_SHARE` and
+    `resolveRecoilMaxHp` record this. Combat does not read them yet,
+    because the recoil block needs a max-HP basis, and that block is in
+    `combat-resolver.ts`, which the MR-3 recoil/drain ticket left alone.
+    Until a follow-up switches the block (and the ally scorer's recoil
+    estimate in `ally-move-scoring.ts`, which reads the dex directly),
+    recoil stays the dex's share of the damage.
+  - Crash damage on a miss (Jump Kick, High Jump Kick) exists in EoS:
+    `DoMoveJumpKick` and `DoMoveHiJumpKick` compute the damage the strike
+    would have dealt and hurt the user by **half** of it, at least 1. This
+    game has no crash damage at all yet, so a miss costs nothing. Adding it
+    is resolver work, left to a follow-up ticket.
 
 ### 3.8 Charge, two-turn and recharge (path, with recharge as a rider)
 
@@ -362,10 +464,19 @@ names.
   `BELLY_DRUM_MOVE`, `STAGE_SWAP_MOVES`, `PSYCH_UP_*`, `HAZE_MOVE`,
   `TOPSY_TURVY_MOVE`, `POISONED_ONLY_BOOSTS`, `TYPE_GATED_BOOSTS` and
   `NON_GHOST_CURSE_BOOSTS`.
-- **Stages:** the dex numbers on EoS's stage scale (`neutralStatStage`
-  10, `maxStatStage` 20).
-- **Chance:** the usual order. A self-boost rider is not capped (it is the
-  user's own effect).
+- **Stages:** in steps on EoS's stage scale (`neutralStatStage` 10,
+  `maxStatStage` 20), which combat applies as they stand. EoS adds a move's
+  count straight onto that scale (pret's decompilation: `BoostOffensiveStat(…,
+  n)` adds `n`), so an EoS move takes EoS's own count: Swords Dance +2,
+  Growl −1, Calm Mind +1 and +1, Metal Sound −3. A move EoS never had takes
+  §4.9. An EoS move with no transcribed count keeps the dex's stages
+  doubled, the conversion every stat move played under before; today that is
+  only the moves whose EoS effect is not a stage (Screech, Charm, Memento and
+  Aurora Beam are stat MULTIPLIERS in EoS, which no body here carries).
+- **Chance:** the usual order: EoS's constant for an EoS move (Crunch 20%,
+  Psychic 20%, Ancient Power 20%, Octazooka 60%), the dex's otherwise. A
+  stage change is not capped (a self-boost is the user's own effect, and a
+  drop costs its target no turn).
 - **Range:** a status move by canon range, `self` without one. A team boost
   is `room` + `party`.
 - **Replaces:** the boost arm of `applySecondaryEffects` (~3391) and the
@@ -580,10 +691,17 @@ help the user's own team.
 - A non-EoS fixed count above `hitCap` (default **5**) is capped at 5, with
   power unchanged. Today that is Population Bomb (10) alone. §6(f) offers
   keeping 10 at reduced power instead.
-- `[2, 5]` keeps the 35/35/15/15 distribution. Skill Link's "always 5" is
-  `hitCap`.
-- Escalating moves (Triple Axel, Triple Kick) keep flat power unless an
-  override adds escalation.
+- `[2, 5]` keeps the 35/35/15/15 distribution (Scale Shot, Water Shuriken,
+  Tail Slap). Skill Link's "always 5" is `hitCap`.
+- Dragon Darts' two strikes both land on its one target (a dungeon move
+  has no second foe beside the first to split them over), and Surging
+  Strikes keeps its three. Its always-a-critical-hit is the crit roll's
+  ticket, not this one.
+- **Behavior (decided, MR-1): Triple Axel rises the way EoS's Triple Kick
+  does**, its second and third strikes 2× and 3× (mainline's 20/40/60 in
+  damage), rather than flat. Triple Kick is an EoS fact (§3.1), and a move
+  that plays like it should read like it. Like every multi-hit here, a miss
+  does not end it (doc 16).
 
 ### 4.5 OHKO and self-KO limits
 
@@ -615,6 +733,49 @@ EoS row too, so it is also how this game deliberately differs from EoS. A
 spec (`move-rules/overrides.spec.ts`) fails if an override sets a field to
 the value it already resolves to without it, so the table only holds real
 deviations.
+
+### 4.8 Recoil and drain
+
+These are EoS's own shapes, applied to the moves it never had.
+
+- **Drain:** a non-EoS drain heals at most
+  `BALANCE.nonEosDrainShareCap`, **half** the damage dealt, which is what
+  every EoS drain heals. Draining Kiss and Oblivion Wing (three quarters in
+  the dex) heal half. Parabolic Charge, Horn Leech, Bitter Blade and Matcha
+  Gotcha already heal half and keep it. Combat applies this now.
+- **Recoil:** a non-EoS recoil is charged the way EoS charges recoil, as a
+  share of the user's max HP (`BALANCE.nonEosRecoilMaxHpShare`). It is a
+  **quarter** when the dex share of the damage is half or more (Head
+  Smash's tier: Light of Ruin), and an **eighth** otherwise (Wave Crash,
+  Head Charge, Wild Charge). `resolveRecoilMaxHp` resolves it. Combat does
+  not read it yet (§3.7); until it does, these moves keep the dex's share
+  of the damage, the same as the EoS recoil moves.
+- Rock Head and Liquid Ooze apply as they do to EoS moves.
+
+### 4.9 Stat stage counts
+
+**Behavior (decided, stat-moves ticket, 2026-12-05).** Doc 83 had no number
+for this; the ticket asked for "doc 83's cap" on Shell Smash, Quiver Dance,
+No Retreat, Clangorous Soul, Fillet Away, Coil, Shift Gear, Victory Dance and
+Tidy Up, so the rule is EoS's own shape, in `BALANCE.nonEosStages`:
+
+- **One step per mainline stage** (`stepsPerMainlineStage` 1), EoS's own rate
+  for the moves it shares with the main series.
+- **A lone stat moves at most 2 steps** (`singleStatCap`), as EoS's Swords
+  Dance, Nasty Plot, Iron Defense and Feather Dance do. Cotton Guard is +2.
+- **Each of several stats moves at most 1 step** (`multiStatCap`), as EoS's
+  Bulk Up, Calm Mind, Dragon Dance, Tickle and Ancient Power do. Shell Smash,
+  Fillet Away and Geomancy are +1 to each stat they raise.
+- Raises and drops on a target are counted apart. A drop on the user itself
+  is the move's price (Shell Smash's defenses, Make It Rain's Sp. Atk): it is
+  converted but never capped.
+- Speed is a travel level and moves one level per use, as every speed change
+  does.
+- Tidy Up's +1 Attack and Speed live in the dex's `onHit`, so the rule file
+  reads them out by hand (`DEX_ONHIT_BOOSTS`). The move stays withheld.
+
+A side effect of a non-EoS damaging move (Lumina Crash, Power-Up Punch)
+takes the same counts at the dex's chance.
 
 ## 5. Two cross-cutting rules
 

@@ -66,7 +66,7 @@ export interface FakeSprite {
      * The last config `play()` was given, verbatim. An ambient prop's phase
      * offset lives in `delay`, which the key alone cannot show.
      */
-    playConfig: { key: string; delay?: number; startFrame?: number } | null;
+    playConfig: { key: string; delay?: number; startFrame?: number; repeat?: number; skipMissedFrames?: boolean } | null;
     anims: {
         currentAnim: { key: string } | null;
         isPlaying: boolean;
@@ -77,7 +77,7 @@ export interface FakeSprite {
         play(config: string | { key: string; repeat?: number; frameRate?: number }): FakeSprite;
     };
     play(
-        config: string | { key: string; delay?: number; startFrame?: number },
+        config: string | { key: string; delay?: number; startFrame?: number; repeat?: number; skipMissedFrames?: boolean },
         ignoreIfPlaying?: boolean,
     ): FakeSprite;
     setFrame(frame: string): FakeSprite;

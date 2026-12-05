@@ -165,7 +165,7 @@ describe('CombatResolver enemy damage tuning', () => {
         expect(appliedStatuses).toContainEqual({ targetId: 'enemy-1', status: 'paralysis' });
     });
 
-    it('maps pure status stat drops onto the PMD scale at ×2 (Growl)', () => {
+    it("lays a pure status stat drop at EoS's own count, one step (Growl)", () => {
         const player = makeEntity({
             id: 'player',
             speciesName: 'Pikachu',
@@ -181,7 +181,7 @@ describe('CombatResolver enemy damage tuning', () => {
 
         CombatResolver.resolve(player, { type: 'attack', moveName: 'Growl' }, context);
 
-        expect(enemy.stats.statStages.atk).toBe(8);
+        expect(enemy.stats.statStages.atk).toBe(9);
     });
 
     it('executes pure status infliction moves (Thunder Wave)', () => {

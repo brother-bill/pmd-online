@@ -270,7 +270,12 @@ describe('partner move scoring in the partner fight sim', () => {
      * sim, on main with "Let's go together" keeping to its engagement set
      * (#2277) and the self-boost turn (#2270): the partner's damage dealt and turns taken summed over the 200
      * runs, the mean rounds a run lasted (to the clear or the leader's
-     * fall) and the runs that cleared.
+     * fall) and the runs that cleared. `buff-kit` was re-measured the same
+     * way on 2026-12-05 (the old picker: `isScoredPartner` false), when
+     * the foe Machop's Low Kick went from 2 or 3 damage, an EoS power bar
+     * fed to the calc, to the calc's own 80 power (doc 83): it was
+     * { dealt: 5245, partnerTurns: 1295, rounds: 6.475, cleared: 195 }, and
+     * every other row measured exactly as it stands.
      */
     const BEFORE: Record<string, { dealt: number; partnerTurns: number; rounds: number; cleared: number }> = {
         'immune-target': { dealt: 8, partnerTurns: 1985, rounds: 9.925, cleared: 158 },
@@ -278,11 +283,7 @@ describe('partner move scoring in the partner fight sim', () => {
         'low-hp-finisher': { dealt: 2185, partnerTurns: 1344, rounds: 6.72, cleared: 181 },
         'corridor-crowd': { dealt: 0, partnerTurns: 2689, rounds: 13.445, cleared: 116 },
         'status-kit': { dealt: 2791, partnerTurns: 1422, rounds: 7.11, cleared: 176 },
-        // Cleared re-measured 2026-12-05 (195 → 194): its Machop and
-        // Spearow carry Leer, which the range rules ticket put on Explorers'
-        // front tile instead of the whole room, and that moves the seeded
-        // stream by one run.
-        'buff-kit': { dealt: 5245, partnerTurns: 1295, rounds: 6.475, cleared: 194 },
+        'buff-kit': { dealt: 5066, partnerTurns: 1289, rounds: 6.445, cleared: 186 },
         'low-hp-heal': { dealt: 4560, partnerTurns: 1376, rounds: 6.95, cleared: 113 },
     };
     const fights = PARTNER_SCENARIOS.filter(s => s.policy === 'fight');

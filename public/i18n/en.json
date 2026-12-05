@@ -9700,7 +9700,7 @@
                     "chance": "{{percent}}% chance",
                     "never": "Never",
                     "none": "None",
-                    "buried": "{{range}}, out of reach for now",
+                    "buried": "{{range}}, inside the walls",
                     "riversNone": "None on {{percent}}% of floors",
                     "riversSome": "{{count}} on {{percent}}% of floors",
                     "monsterHouseSkipped": "None yet (set to {{percent}}%)"
@@ -17413,7 +17413,9 @@
                 "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
                 "stairs-found": "You found stairs! Moving to the next floor...",
                 "poke-picked-up": "Picked up {{amount}} Poké!",
-                "item-picked-up": "You picked up {{item}}!"
+                "item-picked-up": "You picked up {{item}}!",
+                "ally-picked-up": "{{name}} pulled {{item}} out of the wall!",
+                "ally-poke-picked-up": "{{name}} pulled {{amount}} Poké out of the wall!"
             },
             "trap": {
                 "floated-over": "{{name}} floated over {{trap}}!",
@@ -17544,7 +17546,8 @@
                 "defogged": "{{name}}'s protection was blown away!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
-                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone."
+                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
+                "wall-smashed": "{{name}} smashed the wall to rubble!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -17621,7 +17624,10 @@
                 "take-bag-full": "The bag is full ({{used}}/{{max}}), so the {{item}} stays with {{name}}. Give {{name}} an item from the bag to swap it out instead.",
                 "take-nothing": "{{name}} isn't holding anything.",
                 "revived": "The {{item}} activated! {{name}} was revived!",
-                "target-gone": "That Pokémon isn't here to use it on!"
+                "target-gone": "That Pokémon isn't here to use it on!",
+                "tunnel-one": "A tunnel opened through 1 wall!",
+                "tunnel-many": "A tunnel opened through {{count}} walls!",
+                "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through."
             },
             "status": {
                 "poison": {

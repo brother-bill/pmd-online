@@ -7961,7 +7961,7 @@
                     "chance": "{{percent}}% の かくりつ",
                     "never": "なし",
                     "none": "なし",
-                    "buried": "{{range}}、いまは とれません",
+                    "buried": "{{range}}、かべの なかに うまっている",
                     "riversNone": "{{percent}}% の フロアで なし",
                     "riversSome": "{{percent}}% の フロアで {{count}}ほん",
                     "monsterHouseSkipped": "いまは なし（せっていは {{percent}}%）"
@@ -17055,7 +17055,9 @@
                 "stairs-sealed": "かいだんは かたく ふうじられている。 カギが あれば あけられそうだ。",
                 "stairs-found": "かいだんを みつけた！ つぎの フロアへ すすむ…",
                 "poke-picked-up": "{{amount}}ポケ ひろった！",
-                "item-picked-up": "{{item}}を ひろった！"
+                "item-picked-up": "{{item}}を ひろった！",
+                "ally-picked-up": "{{name}}は かべの なかから {{item}}を とりだした！",
+                "ally-poke-picked-up": "{{name}}は かべの なかから {{amount}}ポケ とりだした！"
             },
             "trap": {
                 "floated-over": "{{name}}は {{trap}}の うえを うかんで とおりすぎた！",
@@ -17186,7 +17188,8 @@
                 "stages-swapped": "{{name}}は {{target}}と のうりょくへんかを いれかえた！",
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
                 "teleported": "{{name}}は ワープした！",
-                "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。"
+                "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。",
+                "wall-smashed": "{{name}}は かべを こなごなに くだいた！"
             },
             "stat": {
                 "rose": "{{name}}の {{stat}}が あがった！",
@@ -17263,7 +17266,10 @@
                 "take-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は {{name}}が もったままだ。 バッグの どうぐを {{name}}に わたせば いれかえられる。",
                 "take-nothing": "{{name}}は なにも もっていない。",
                 "revived": "{{item}}が はつどうした！ {{name}}は ふっかつした！",
-                "target-gone": "その ポケモンは ここに いない！"
+                "target-gone": "その ポケモンは ここに いない！",
+                "tunnel-one": "かべを 1つ ほりぬいた！",
+                "tunnel-many": "かべを {{count}}つ ほりぬいた！",
+                "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。"
             },
             "status": {
                 "poison": {

@@ -252,6 +252,20 @@ describe('buried item API', () => {
         expect(state.getBuriedItemAt(x, y)).toEqual(buried);
     });
 
+    it('a party claim retires the floor item first, then the buried one', () => {
+        const { state, x, y } = oneWall();
+        // A teammate's Ghost took it out of the rock: the claim retires it here.
+        expect(state.retireClaimedItem(x, y)).toBe(true);
+        expect(state.hasBuriedItemAt(x, y)).toBe(false);
+        expect(state.retireClaimedItem(x, y)).toBe(false);
+
+        // A floor item on the tile is what a claim there is about.
+        const other = oneWall();
+        other.state.setItemAt(other.x, other.y, 'apple', 1);
+        expect(other.state.retireClaimedItem(other.x, other.y)).toBe(true);
+        expect(other.state.hasBuriedItemAt(other.x, other.y)).toBe(true);
+    });
+
     it('a rollback of a dig puts the dug-out item back into the wall', () => {
         const { state, x, y } = oneWall();
         const dug = state.digOutBuriedItem(x, y)!;

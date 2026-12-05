@@ -40,6 +40,7 @@ import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
@@ -1491,7 +1492,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], more: { paragraphs: [
                 'Damage is multiplied by the attacker’s stage and divided by the defender’s, on this same table. A critical hit ignores the attacker’s drops and the defender’s raises.',
             ] }, table: STAT_STAGES,
-            difference: `A main-series stage is ${BALANCE.pmdStagesPerMainlineStage} stages here, and each one is worth less: one Swords Dance is ×${stageToMultiplier(10 + 2 * BALANCE.pmdStagesPerMainlineStage)}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4.` },
+            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ×${stageToMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0))}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1504,8 +1505,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'Every move has the same critical chance. Slash and Stone Edge get no extra.' },
             { title: 'Multi-hit and special moves', bullets: [
                 'A 2–5 hit move strikes 2 or 3 times 35% of the time each, and 4 or 5 times 15% each. Each strike rolls its own accuracy, critical hit and damage.',
-                `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level. Super Fang halves the target’s HP, and Endeavor brings it down to yours.`,
-                'Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit. Sturdy at full HP survives with 1 HP.',
+                `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave half to one and a half times your level (this one does take type matchup and STAB). Super Fang halves the target’s HP, so it fails on a target with 1 HP left, and Endeavor brings it down to yours.`,
+                `Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit: ${PMD_MOVE_OVERRIDES['fissure'].pmdAccuracy}% at your own level, 1% more for each level you stand above the target, ${BALANCE.ohkoAccuracyMax}% at most. They have no effect on a boss or on a higher-level target. Sturdy at full HP survives with 1 HP.`,
                 `Counter, Mirror Coat and Metal Burst put a guard on you for ${BALANCE.counterTurns} turns that returns hits as they land.`,
             ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike.' },
             { title: 'Bosses', paragraphs: [

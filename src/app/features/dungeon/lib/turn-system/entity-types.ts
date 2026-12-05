@@ -11,6 +11,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
+import type { WallBreakOptions } from '../wall-break/wall-break';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -696,6 +697,15 @@ export interface TurnEngineContext {
      * body's PP, which the damage rule reports as missing context.
      */
     movePpFraction?(entity: DungeonEntity, moveName: string): number | undefined;
+    /**
+     * Break the breakable wall at `at` through the engine's one break path
+     * (`TurnEngine.breakWallAt`, which ends in `onWallBroken`, so a party
+     * floor shares it as the `breakWall` intent). True when it broke; false,
+     * touching nothing, for open ground, an unbreakable, impassable or border
+     * wall, or where no break hook is wired (the Colosseum, a headless run).
+     * Rock Smash and the Tunnel Wand call it (`wall-dig.ts`).
+     */
+    breakWallAt?(at: GridPosition, breaker: DungeonEntity, options?: WallBreakOptions): boolean;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
     /**

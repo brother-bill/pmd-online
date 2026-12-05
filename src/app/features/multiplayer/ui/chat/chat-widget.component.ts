@@ -71,7 +71,8 @@ import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
-import { dungeonLogView, LOG_TONE_GLYPHS, type DungeonLogView } from './dungeon-log-view';
+import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
+import { DungeonLogLineComponent } from './dungeon-log-line.component';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -201,6 +202,7 @@ const LOG_STICK_EPSILON_PX = 24;
         LibGameButtonDirective,
         LibGameMenuComponent,
         ChatKeyboardComponent,
+        DungeonLogLineComponent,
         RankBadgeComponent,
         NgTemplateOutlet,
         HudDockItemDirective,
@@ -345,22 +347,10 @@ const LOG_STICK_EPSILON_PX = 24;
                 [attr.tabindex]="chat.panelOpen() || store.hudFocusActive() ? 0 : -1"
                 [attr.aria-label]="panelTitle()">
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
-                <!-- Doc 69 §5.2: names bold and coloured by side, numbers
-                     bold, a glyph per tone. The row's accessible name is the
-                     plain sentence, so nothing is announced twice and the
-                     colour carries no meaning the words do not. -->
+                <!-- Doc 69 §5.2: the row, its tone glyph and the battle
+                     log's colours are DungeonLogLineComponent's. -->
                 @let view = logView(line.message);
-                <p class="message" [attr.data-tone]="view.tone" [attr.aria-label]="view.text">
-                    <svg class="tone-glyph" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
-                        <path fill-rule="evenodd" [attr.d]="toneGlyphs[view.tone]" />
-                    </svg>
-                    @for (seg of view.segments; track $index) {
-                    @switch (seg.kind) {
-                    @case ('text') {<span>{{ seg.text }}</span>}
-                    @case ('entity') {<b class="who" [attr.data-side]="seg.side">{{ seg.text }}</b>}
-                    @default {<b>{{ seg.text }}</b>}
-                    } }
-                </p>
+                <p appDungeonLogLine [view]="view"></p>
                 } @else { @let entry = line.entry;
                 @if (chat.panelOpen() && chat.canReport(entry)) {
                 <!-- A stranger's typed line in Zosma, while composing: the
@@ -1160,78 +1150,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 align-self: flex-end;
             }
 
-            /*
-             * ── The battle log's colours (doc 69 §5.2, ticket H8) ───────
-             *
-             * Names bold whatever their side, coloured by it; numbers and
-             * other terms bold in the line's colour; the line coloured by
-             * its tone, with a glyph whose SHAPE says the tone too (1.4.1).
-             * Every colour here is held to 4.5:1 on the panel, both ends of
-             * its gradient (ui-colours.config.spec.ts). Only a floor has
-             * these lines.
-             */
-            .message {
-                margin: 0;
-                align-self: stretch;
-                /* Same rhythm as .line — a combat line and a chat line are
-                   consecutive rows of one transcript, so they cannot carry
-                   different leading without the log looking ragged. No
-                   min-height here: a <p> is not a target, so it keeps flex's
-                   'min-height: auto'; the flex-shrink is restated anyway so
-                   both kinds of row survive an overflowing log identically
-                   (see the note on .line). */
-                padding: 0.03em 0.35em;
-                flex-shrink: 0;
-                overflow-wrap: anywhere;
-            }
-
-            .message b {
-                font-weight: bold;
-            }
-
-            .message .who[data-side='self'] {
-                color: var(--pmd-gold);
-            }
-
-            .message .who[data-side='ally'] {
-                color: var(--pmd-ok);
-            }
-
-            .message .who[data-side='peer'] {
-                color: var(--pmd-info);
-            }
-
-            .message .who[data-side='foe'] {
-                color: var(--dhud-log-foe);
-            }
-
-            .message[data-tone='levelUp'],
-            .message[data-tone='reward'] {
-                color: var(--pmd-gold);
-            }
-
-            .message[data-tone='hurt'],
-            .message[data-tone='danger'] {
-                color: var(--dhud-log-danger);
-            }
-
-            .message[data-tone='heal'] {
-                color: var(--pmd-ok);
-            }
-
-            .message[data-tone='status'] {
-                color: var(--pmd-warn);
-            }
-
-            .tone-glyph {
-                display: inline-block;
-                width: 0.62em;
-                height: 0.62em;
-                margin-right: 0.3em;
-                vertical-align: -0.04em;
-                fill: currentColor;
-                shape-rendering: crispEdges;
-            }
+            /* The battle log's rows (.message) and their colours are
+               DungeonLogLineComponent's (dungeon-log-line.component.ts). */
 
             /* Folded (the chevron; L on a floor): the newest two lines,
                the last thing said and what led to it (owner 2026-11-10:
@@ -1753,12 +1673,11 @@ const LOG_STICK_EPSILON_PX = 24;
                         visibility 0s;
                 }
 
+                /* Going idle, 'visibility' waits out the 400ms fade: only
+                   the delays change, so the list above still applies. */
                 .chat-panel.resting.idle .chat-log,
                 .chat-panel.resting.idle .log-title {
-                    transition:
-                        opacity 400ms ease,
-                        max-height 400ms ease,
-                        visibility 0s linear 400ms;
+                    transition-delay: 0s, 0s, 400ms;
                 }
 
                 @keyframes chat-panel-in {
@@ -2660,8 +2579,6 @@ export class ChatWidgetComponent {
     protected logView(message: TurnMessage): DungeonLogView {
         return dungeonLogView(message, (key, params) => this.t(key, params));
     }
-
-    protected readonly toneGlyphs = LOG_TONE_GLYPHS;
 
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───
 

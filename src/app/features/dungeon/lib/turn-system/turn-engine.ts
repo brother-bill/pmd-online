@@ -1,3 +1,4 @@
+import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
     cafeMealXpMultiplier,
@@ -2194,6 +2195,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.shopkeeperSwapped = true;
             } else {
                 this.swappedAllies.add(occupant.id);
+                // A phasing leader in a wall trading places with a phasing
+                // ally pushes it into the rock, and it takes what is buried
+                // there (EoS). Only that case is queued: a swapped ally
+                // springs no trap the leader just stood on, as before.
+                if (this.tileHandler.allyPicksUpAt(occupant, oldPos)) {
+                    this.queueTrapStep(occupant, oldPos);
+                }
             }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
@@ -2222,12 +2230,37 @@ export class TurnEngine implements TurnEngineContext {
      * the dojo), and a buried item in the wall becomes a floor item there.
      */
     private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
-        if (!this.onWallBroken) return;
         const tile = this.dataManager.getTileAt(at.x, at.y);
         if (!tile || !breaksIntoTile(tile.type, traversalOf(breaker.stats), tile.breakable)) return;
-        if (!this.bellyDisabled) this.store.depleteBelly(BALANCE.wallBreakBellyCost);
-        this.dungeonState.digOutBuriedItem(at.x, at.y);
+        this.breakWallAt(at, breaker, { bellyCost: BALANCE.wallBreakBellyCost });
+    }
+
+    /**
+     * The one way this engine breaks a wall: Absolute Mover's step
+     * (`breakWallUnder`), Rock Smash and the Tunnel Wand (`wall-dig.ts`,
+     * through `TurnEngineContext.breakWallAt`). `at` must be a BREAKABLE wall
+     * (`DungeonTileData.breakable`, `canBreakWall`); anything else (open
+     * ground, an unbreakable, impassable or border wall, a wall already
+     * broken) is refused and nothing is spent. So is every wall when no
+     * `onWallBroken` hook is wired.
+     *
+     * In order: the belly (`options.bellyCost`, none by default and none
+     * where the belly clock is off), the buried item (dug out onto the tile,
+     * or with `buried: 'destroy'` taken out of the game, `WallBreakOptions`),
+     * then the hook, which opens the wall in the tiles, the renderer, the data
+     * manager this engine reads walkability from, and the store, and in a
+     * party sends it to the host.
+     */
+    breakWallAt(at: GridPosition, breaker: DungeonEntity, options: WallBreakOptions = {}): boolean {
+        if (!this.onWallBroken) return false;
+        const tile = this.dataManager.getTileAt(at.x, at.y);
+        if (!tile || tile.type !== 0 || !tile.breakable) return false;
+        const bellyCost = options.bellyCost ?? 0;
+        if (bellyCost > 0 && !this.bellyDisabled) this.store.depleteBelly(bellyCost);
+        if (options.buried === 'destroy') this.dungeonState.takeBuriedItem(at.x, at.y);
+        else this.dungeonState.digOutBuriedItem(at.x, at.y);
         this.onWallBroken({ x: at.x, y: at.y }, breaker);
+        return true;
     }
 
     /**
@@ -2453,6 +2486,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.bellyDrainThousandths -= points * 1000;
                 this.store.depleteBelly(points);
             }
+            // A turn spent standing inside a wall (a Ghost phasing through)
+            // costs `BALANCE.inWallBellyPerTurn` on top, Explorers of Sky's
+            // in-wall drain. The leader's tile only: the team shares one
+            // Belly, so an ally in the rock costs nothing.
+            if (this.standsInWall(this.playerAdapter)) {
+                this.store.depleteBelly(BALANCE.inWallBellyPerTurn);
+            }
         }
 
         const belly = this.store.belly();
@@ -2510,6 +2550,12 @@ export class TurnEngine implements TurnEngineContext {
         if (!(await this.applyPartyWeatherChip())) return false;
         this.applyNaturalRegen();
         return true;
+    }
+
+    /** Whether `entity` is standing on a wall tile (DmaType 0). */
+    private standsInWall(entity: DungeonEntity): boolean {
+        if (entity.stats.hp <= 0) return false;
+        return this.dataManager.getTileAt(entity.position.x, entity.position.y)?.type === 0;
     }
 
     /**
@@ -4313,6 +4359,8 @@ export class TurnEngine implements TurnEngineContext {
             tile.type,
             seen ? { ...traversal, walls: false } : traversal,
             this.secondaryTerrain,
+            false,
+            tile.impassable,
         );
     }
 
@@ -4752,8 +4800,10 @@ export class TurnEngine implements TurnEngineContext {
         pos: GridPosition,
         opts?: { trapType: string },
     ): void {
-        // Cheap gate: the overwhelming majority of steps are onto bare floor
-        if (!opts && !this.hasTrapAt(pos)) return;
+        // Cheap gate: the overwhelming majority of steps are onto bare floor.
+        // The tile check also runs for a phasing ally stepping into a wall
+        // with an item buried in it, which it takes (`allyPicksUpAt`).
+        if (!opts && !this.hasTrapAt(pos) && !this.tileHandler.allyPicksUpAt(entity, pos)) return;
         this.pendingTrapSteps.push({ entity, pos: { ...pos }, trapType: opts?.trapType });
     }
 

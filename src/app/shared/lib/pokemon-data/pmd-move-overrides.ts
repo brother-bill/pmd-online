@@ -76,37 +76,54 @@ export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy'>;
 export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // Variable/fixed moves must opt into a rule. EoS values: each move's
     // Bulbapedia "Pokémon Mystery Dungeon series" table; see also docs/faq/movelist.txt.
-    grassknot: { pmdPower: 1, damageRule: 'target-weight' },
-    flail: { pmdPower: 2, damageRule: 'user-hp' },
-    reversal: { pmdPower: 2, damageRule: 'user-hp' },
-    gyroball: { pmdPower: 1, damageRule: 'half-speed' },
-    crushgrip: { pmdPower: 15, damageRule: 'target-hp' },
-    wringout: { pmdPower: 1, damageRule: 'target-hp' },
-    trumpcard: { pmdPower: 1, damageRule: 'pp' },
+    // The multiplier tiers are EoS's (`PMD_VARIABLE_DAMAGE`), but the POWER
+    // they multiply is on @smogon/calc's scale (doc 83 §6(a)): EoS's power
+    // bars (Flail 2, Wring Out 1, Low Kick 7) are added to Attack in EoS's
+    // own formula, and fed to this one as base power they dealt 1 to 3
+    // damage where Tackle dealt 11 to 15. Each power is the main series' own
+    // at the point where EoS's multiplier is ×1.
+    grassknot: { pmdPower: 80, damageRule: 'target-weight' }, // main series 50-99.9 kg; EoS ×1 is 50-60 kg
+    flail: { pmdPower: 40, damageRule: 'user-hp' }, // main series at half HP, where EoS starts raising it
+    reversal: { pmdPower: 40, damageRule: 'user-hp' }, // as Flail
+    gyroball: { pmdPower: 26, damageRule: 'half-speed' }, // main series at equal Speed: ⌊25 × 1⌋ + 1
+    crushgrip: { pmdPower: 120, damageRule: 'target-hp' }, // main series at full HP
+    wringout: { pmdPower: 120, damageRule: 'target-hp' }, // main series at full HP
+    trumpcard: { pmdPower: 40, damageRule: 'pp' }, // main series with five or more PP left
+    // Eruption and Water Spout keep the dex's 150 and take EoS's falloff on
+    // the user's HP, in place of the calc's 150 × HP ÷ max HP.
+    eruption: { damageRule: 'user-hp-falloff' },
+    waterspout: { damageRule: 'user-hp-falloff' },
 
-    // No EoS counterpart (introduced after gen 4): keep the existing calc's
-    // speed-ratio, weight-ratio and target-HP rules, explicitly, not a fallback.
-    electroball: { damageRule: 'mainline' },
-    heavyslam: { damageRule: 'mainline' },
-    heatcrash: { damageRule: 'mainline' },
-    hardpress: { damageRule: 'mainline' },
+    // No EoS counterpart (introduced after gen 4): doc 83 §3.2's rule, the
+    // nearest EoS sibling's rule shape, with each move's own main-series
+    // power at the sibling's ×1 point, and the later Mystery Dungeon games'
+    // reading where they have the move (Bulbapedia).
+    electroball: { pmdPower: 60, damageRule: 'faster-user' }, // Gyro Ball turned round: ×1.5 when faster (GtI, SMD); 60 at equal Speed
+    heavyslam: { pmdPower: 40, damageRule: 'weight-ratio' }, // Low Kick's weight classes over both weights (GtI, SMD)
+    heatcrash: { pmdPower: 40, damageRule: 'weight-ratio' }, // as Heavy Slam
+    hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
     // bodies rather than @smogon/calc's species-built ones: the calc's
     // Final Gambit spent an HP total the user does not have, and Dragon Rage
     // was mainline's 40 instead of EoS's 30. No variance, crit, stat or STAB
-    // term; a mainline 0x match-up is still no effect.
+    // term; a mainline 0x match-up is still no effect. Psywave alone takes
+    // type matchup and STAB, as in EoS.
     sonicboom: { damageRule: 'fixed' },
-    finalgambit: { damageRule: 'fixed' }, // the user's HP, and the user faints
-    superfang: { damageRule: 'fixed', particleKey: 'Fangs_RSE' }, // the GBA-style bite
+    // The user's real HP (the main series' rule; Gates to Infinity leaves the
+    // user at 1 HP instead). The faint is the self-KO rule's (§3.16).
+    finalgambit: { damageRule: 'fixed' },
+    superfang: { damageRule: 'fixed', particleKey: 'Fangs_RSE' }, // the GBA-style bite; fails on 1 HP (EoS)
     naturesmadness: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
     ruination: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
-    guardianofalola: { damageRule: 'fixed' }, // three quarters of the target's HP
+    guardianofalola: { damageRule: 'fixed' }, // three quarters of the target's HP, by Super Fang's rule
     endeavor: { damageRule: 'fixed', particleKey: 'Crush_Grip_Hit' }, // the HP-scaled crush family
-    // One-hit KOs: the target's whole HP. Sturdy refuses them outright.
-    fissure: { damageRule: 'ohko' },
-    guillotine: { damageRule: 'ohko' },
-    sheercold: { damageRule: 'ohko' },
-    horndrill: { damageRule: 'ohko', particleKey: 'Guillotine' }, // the OHKO family's own art
+    // One-hit KOs: the target's whole HP. Sturdy at full HP survives on 1.
+    // EoS's 20% accuracy, then doc 83 §4.5's limits (`move-rules/ohko.ts`):
+    // no effect on a boss or a higher level, +1% a level above, 50% at most.
+    fissure: { damageRule: 'ohko', pmdAccuracy: 20 },
+    guillotine: { damageRule: 'ohko', pmdAccuracy: 20 },
+    sheercold: { damageRule: 'ohko', pmdAccuracy: 20 },
+    horndrill: { damageRule: 'ohko', pmdAccuracy: 20, particleKey: 'Guillotine' }, // the OHKO family's own art
     // Variable type or power, settled once per use by the turn resolver.
     present: { damageRule: 'present' }, // a 40/80/120 gift, or the target healed
     naturalgift: { damageRule: 'natural-gift' }, // the held Berry's type and power
@@ -124,7 +141,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
 
-    punishment: { pmdPower: 1, damageRule: 'punishment' }, // boost count, ignores boosted Defense
+    punishment: { pmdPower: 60, damageRule: 'punishment' }, // main series with no boosts; EoS adds them to Attack and ignores boosted Defense
 
     // ─── Particles for common melee (ranges come from canon/classifier) ───
     tackle: { particleKey: 'Hit_Neutral' },
@@ -507,7 +524,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     doublekick: { particleKey: 'Close_Combat' }, // the limb flurry
     triplekick: { particleKey: 'Close_Combat' },
     rollingkick: { particleKey: 'Close_Combat' },
-    lowkick: { pmdPower: 7, damageRule: 'target-weight', particleKey: 'Close_Combat' },
+    lowkick: { pmdPower: 80, damageRule: 'target-weight', particleKey: 'Close_Combat' }, // as Grass Knot
     jumpkick: { particleKey: 'Sky_Uppercut' }, // a strike from above
     highjumpkick: { particleKey: 'Sky_Uppercut' },
     submission: { particleKey: 'Superpower' }, // the grapple
@@ -644,11 +661,32 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
 export const PMD_VARIABLE_DAMAGE = {
     userHpScalars: [[0.25, 2], [0.5, 1.5], [Infinity, 1]],
     targetHpScalars: [[0.25, 25 / 256], [0.5, 51 / 256], [0.75, 0.5], [Infinity, 1]],
+    /**
+     * Eruption and Water Spout (EoS): the same falloff as Crush Grip's, read
+     * off the USER's HP: ×1 above three quarters, ×1/2 at 51-75%, ×51/256 at
+     * 26-50% and ×25/256 at a quarter or less (Bulbapedia, both pages).
+     */
+    userHpFalloffScalars: [[0.25, 25 / 256], [0.5, 51 / 256], [0.75, 0.5], [Infinity, 1]],
     weightScalars: [
         [20, 153 / 256], [30, 179 / 256], [40, 204 / 256], [50, 230 / 256],
         [60, 1], [70, 281 / 256], [80, 307 / 256], [200, 332 / 256], [Infinity, 358 / 256],
     ],
     halfSpeedScalar: 2,
+    /**
+     * Electro Ball, which EoS never had: Gates to Infinity and Super Mystery
+     * Dungeon give it 50% more damage when the user is faster, read off
+     * travel speed (Bulbapedia). Gyro Ball's Half Speed rule, turned round.
+     */
+    fasterUserScalar: 1.5,
+    /**
+     * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
+     * games that have them read both weights (Bulbapedia: "the lighter the
+     * target is in comparison to the user, the greater the power"), so the
+     * rule keeps the main series' weight-ratio classes. Each row is
+     * [target ÷ user ceiling, inclusive; multiplier on the move's 40 power],
+     * which is 40 / 60 / 80 / 100 / 120 power, as the main series.
+     */
+    weightRatioScalars: [[0.2, 3], [0.25, 2.5], [1 / 3, 2], [0.5, 1.5], [Infinity, 1]],
     ppScalars: [[0.2, 2.5], [0.5, 2], [0.7, 1.5], [Infinity, 1]],
     maxStockpile: 3,
     punishmentMaxBoost: 10,
@@ -665,12 +703,24 @@ export const PMD_VARIABLE_DAMAGE = {
         [499, 30], [599, 35], [699, 40], [Infinity, 45]],
     frustrationDamage: [[49, 45], [99, 40], [199, 35], [299, 30], [399, 25],
         [499, 20], [599, 15], [699, 10], [Infinity, 5]],
-    /** EoS: a flat 20 and a flat 30 damage (movelist.txt). */
+    /** EoS: a flat 20 and a flat 30 damage (movelist.txt; Bulbapedia's Explorers rows agree). */
     sonicBoomDamage: 20,
     dragonRageDamage: 30,
-    /** Psywave: the user's level x (50 + 10n)% for n in 0..10, one draw per use (gen 4). */
-    psywavePercents: [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150],
-    /** Super Fang / Nature's Madness / Ruination halve current HP; Guardian of Alola takes 3/4. */
+    /**
+     * Psywave (EoS): the user's level times 128/256 to 383/256, one draw per
+     * use (`rollPsywave`), at least 1 and at most 199 before type matchup
+     * and STAB, which (unlike the main series) both apply. Bulbapedia,
+     * Psywave, "Mystery Dungeon series".
+     */
+    psywaveRatio256: [128, 383],
+    psywaveMaxDamage: 199,
+    /**
+     * Super Fang (EoS) halves the target's current HP, rounded down, so a
+     * target at 1 HP takes 0 and the move fails: it cannot knock out
+     * (Bulbapedia: "unable to KO a target that is at 1 HP"). Nature's
+     * Madness and Ruination take the same rule; Guardian of Alola takes 3/4
+     * by it, which can never knock out either.
+     */
     halveHpFraction: 0.5,
     guardianOfAlolaFraction: 0.75,
     /**

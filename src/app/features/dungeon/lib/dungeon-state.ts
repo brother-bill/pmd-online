@@ -335,6 +335,17 @@ export class DungeonStateManager {
     }
 
     /**
+     * A party claim settled this tile (doc 10 §2: a teammate's pickup, a
+     * race we lost, a joiner's ledger): its floor item is gone, or, with no
+     * floor item there, the item buried in its wall, which a phasing
+     * teammate took out of the rock. Returns whether anything went.
+     */
+    retireClaimedItem(x: number, y: number): boolean {
+        if (this.pickUpItem(x, y)) return true;
+        return this.takeBuriedItem(x, y) !== null;
+    }
+
+    /**
      * Put a buried item back (a party rollback: the host refused the dig or
      * the take). An unpicked floor item of the same key still on the tile is
      * the dug-out copy of this one, so it goes back into the wall with it.

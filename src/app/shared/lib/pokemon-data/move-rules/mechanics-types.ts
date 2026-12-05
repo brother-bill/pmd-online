@@ -9,6 +9,15 @@ import type { BoostID } from '@pkmn/data';
 /** A stat-stage change in mainline stages, as the dex writes it. */
 export type MoveBoosts = Readonly<Partial<Record<BoostID, number>>>;
 
+/**
+ * A stat-stage change in steps on Explorers of Sky's 0 to 20 scale (10
+ * neutral), the unit the bodies store: what the mechanics profile resolves
+ * a move's stages to (`move-rules/stat-stages.ts`). Swords Dance is
+ * `{ atk: 2 }` in both units by EoS's own count, Growl `{ atk: -1 }`. Speed is a
+ * travel level, moved one level per use in the sign's direction.
+ */
+export type StageSteps = Readonly<Partial<Record<BoostID, number>>>;
+
 /** A share of the damage dealt, as the dex writes it: `[numerator, denominator]`. */
 export type DamageFraction = readonly [number, number];
 
@@ -19,6 +28,12 @@ export type DamageFraction = readonly [number, number];
 export interface MoveHitCount {
     readonly min: number;
     readonly max: number;
+    /**
+     * Each strike lands harder than the one before: the nth strike deals n
+     * times its damage (Triple Kick in Explorers of Sky, Triple Axel by doc
+     * 83 §4.4). Absent for a flat move.
+     */
+    readonly rising?: true;
 }
 
 /**
@@ -38,8 +53,10 @@ export interface MoveMechanicsOverride {
     readonly recoil?: DamageFraction | null;
     readonly drain?: DamageFraction | null;
     readonly priority?: number;
-    readonly boosts?: MoveBoosts | null;
-    readonly selfBoosts?: MoveBoosts | null;
+    /** In steps (`StageSteps`), not the dex's mainline stages. */
+    readonly boosts?: StageSteps | null;
+    /** In steps (`StageSteps`), not the dex's mainline stages. */
+    readonly selfBoosts?: StageSteps | null;
     readonly selfKo?: MoveSelfKo | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;

@@ -1,6 +1,8 @@
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { SimpleDungeonRenderer } from '../dungeon-renderer/simple-dungeon-renderer';
+import type { DungeonStateManager } from '../dungeon-state';
 import type { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
 import { breakWall } from './wall-break';
 
@@ -28,4 +30,31 @@ export function applyWallBreak(targets: WallBreakTargets, at: GridPosition): boo
     targets.renderer.retileAround(at, targets.tiles);
     targets.store.setTerrainAt(at.x, at.y, targets.tiles[at.x][at.y].terrain_flags.terrain_type);
     return true;
+}
+
+/** A party wall break also touches the floor's items: the buried one comes out. */
+export interface PartyWallBreakTargets extends WallBreakTargets {
+    items: Pick<DungeonStateManager, 'digOutBuriedItem'>;
+}
+
+/**
+ * A wall a TEAMMATE broke (the ordered `wallBroken`, or a snapshot's broken
+ * walls): the same `applyWallBreak` the breaker's own step made, then its
+ * buried item dug out onto the ground, the step the breaker's engine took
+ * first (`TurnEngine.breakWallUnder`). Returns whether anything changed, so
+ * the caller knows to redraw the items.
+ *
+ * Idempotent, and that is what lets every copy of the event be applied
+ * blindly: the breaker's own wall is already ground and already dug, and a
+ * second report of one wall finds both done. The dig runs whenever the tile
+ * is open ground, not only when this call opened it, and finds nothing when
+ * the item is gone: a claim the party settled first (`retireClaimedItem`)
+ * took it out of the rock, and the breaker's own dig took it before.
+ */
+export function applyPartyWallBreak(targets: PartyWallBreakTargets, at: GridPosition): boolean {
+    const broke = applyWallBreak(targets, at);
+    const tile = targets.tiles[at.x]?.[at.y];
+    if (!tile || tile.terrain_flags.terrain_type === TerrainType.TERRAIN_WALL) return broke;
+    const dug = targets.items.digOutBuriedItem(at.x, at.y) !== null;
+    return broke || dug;
 }

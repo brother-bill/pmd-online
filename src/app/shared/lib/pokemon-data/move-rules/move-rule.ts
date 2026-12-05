@@ -3,9 +3,9 @@ import type { StatusType } from '../../../types/status';
 import type { PMDMoveOverride } from '../pmd-move-overrides';
 import type { MoveDamageRule } from '../pmd-move-power';
 import type { PMDMoveRange } from '../pmd-types';
-import type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo } from './mechanics-types';
+import type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, StageSteps } from './mechanics-types';
 
-export type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo } from './mechanics-types';
+export type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo, StageSteps } from './mechanics-types';
 
 /**
  * The move categories of doc 83 §3, one rule file each in this folder. A
@@ -60,10 +60,12 @@ export interface MoveEffect {
     readonly status: string | null;
     /** The dex's volatile id (`'flinch'`, `'confusion'`), when it has one. */
     readonly volatileStatus: string | null;
-    /** Stages laid on the target. */
-    readonly boosts: MoveBoosts | null;
-    /** Stages laid on the user. */
-    readonly selfBoosts: MoveBoosts | null;
+    /** Stages laid on the target, in steps (`stat-stages.ts`). */
+    readonly boosts: StageSteps | null;
+    /** Stages laid on the user, in steps (`stat-stages.ts`). */
+    readonly selfBoosts: StageSteps | null;
+    /** The layer `boosts` and `selfBoosts` came from, `null` when the effect moves no stage. */
+    readonly stagesSource: MechanicSource | null;
     /** The dungeon's chance, 0 to 1, before Serene Grace. */
     readonly chance: number;
     /** The dex's chance, in percent. */
@@ -161,10 +163,10 @@ export interface MoveMechanicFields {
     readonly hits: MoveHitCount | null;
     /** One per dex secondary, each with its chance from `flinch.ts`, `trapping.ts`, `status-chance.ts` or `stat-stages.ts`. */
     readonly effects: readonly MoveEffect[];
-    /** `stat-stages.ts`: a status move's stages on its target. */
-    readonly boosts: MoveBoosts | null;
-    /** `stat-stages.ts`: the move's own `self.boosts` (no turn-system file reads it yet). */
-    readonly selfBoosts: MoveBoosts | null;
+    /** `stat-stages.ts`: a status move's stages on its target, in steps. */
+    readonly boosts: StageSteps | null;
+    /** `stat-stages.ts`: the move's own `self.boosts`, in steps (no turn-system file reads it yet). */
+    readonly selfBoosts: StageSteps | null;
     /** `status-chance.ts`: the dex's top-level major status (a status move's). */
     readonly status: string | null;
     /** `status-chance.ts`: the dex's top-level volatile (Wrap's trap, Confuse Ray's confusion). */

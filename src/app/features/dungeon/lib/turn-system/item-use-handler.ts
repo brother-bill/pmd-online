@@ -38,6 +38,7 @@ import {
 import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
+import { digTunnel } from './wall-dig';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
@@ -1433,6 +1434,24 @@ export class ItemUseHandler {
             case 'link-box':
                 context.addMessage('dungeon.log.item.link-box', { item: name });
                 return false;
+
+            case 'tunnel': {
+                // The Tunnel Wand (`digTunnel`). Nothing to dig is not a use:
+                // the wand stays in the bag and the turn is not spent, the
+                // way the Key answers away from a sealed staircase.
+                const dug = digTunnel(user, context).length;
+                if (dug === 0) {
+                    context.addMessage('dungeon.log.item.tunnel-nothing', { item: name });
+                    return false;
+                }
+                context.addMessage(usedItem(user, name));
+                context.addMessage(
+                    dug === 1
+                        ? logLine('dungeon.log.item.tunnel-one')
+                        : logLine('dungeon.log.item.tunnel-many', { count: dug }),
+                );
+                return true;
+            }
 
             case 'none':
             default:

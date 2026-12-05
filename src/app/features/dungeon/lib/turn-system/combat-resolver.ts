@@ -14,12 +14,20 @@ import {
     rollPresent,
     rollHitCount,
     rollPsywave,
+    strikeDamageFactor,
     stageToMultiplier,
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
 import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
 import { landedDamage } from './landed-damage';
-import { strikeDamageContext, strikeHitChance, strikeIsSureHit, strikeMoveType, type StrikeUse } from './strike-inputs';
+import {
+    strikeDamageContext,
+    strikeHitChance,
+    strikeIsSureHit,
+    strikeMoveAccuracy,
+    strikeMoveType,
+    type StrikeUse,
+} from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatEvent, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
@@ -138,6 +146,7 @@ import {
     type MoveHealRule,
 } from './move-support';
 import { who } from './log-ref';
+import { smashFacedWall } from './wall-dig';
 
 
 /**
@@ -279,6 +288,9 @@ const usedMoveOn = (attacker: DungeonEntity, move: string, target: DungeonEntity
         target: who(target),
     });
 
+const wallSmashed = (attacker: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.wall-smashed', { name: who(attacker) });
+
 const fainted = (entity: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.fainted', { name: who(entity) });
 
@@ -398,7 +410,8 @@ export class CombatResolver {
      * requesting the next. Never pre-roll hits after a KO.
      *
      * Sky rechecks accuracy and crits per hit and continues after misses.
-     * Keep our existing dex hit counts/odds and damage balance (doc 16).
+     * The count and any rising damage are the move's `hits` (doc 83 §3.1:
+     * Sky's counts, the [2, 5] odds of doc 16, the hit cap of §4.4).
      */
     static *strikes(
         attacker: DungeonEntity,
@@ -424,8 +437,13 @@ export class CombatResolver {
         for (let strike = 0; strike < count; strike++) {
             const living = targets.filter(target => target.stats.hp > 0);
             if (attacker.stats.hp <= 0 || living.length === 0) break;
+            // A rising move's nth strike deals n times its damage (Triple
+            // Kick in EoS, Triple Axel by doc 83 §4.4), on the same factor
+            // Me First's boost rides: no draw, so the stream keeps its shape.
+            const factor = strikeDamageFactor(hits, strike);
+            const strikeAction = factor === 1 ? action : { ...action, damageScale: (action.damageScale ?? 1) * factor };
             yield () => {
-                const results = this.resolveStrike(attacker, action, context, living);
+                const results = this.resolveStrike(attacker, strikeAction, context, living);
                 landed += results.filter(result => result.hit && result.damage > 0).length;
                 return results;
             };
@@ -666,6 +684,22 @@ export class CombatResolver {
         );
 
         if (targets.length === 0) {
+            // Rock Smash at the rock face (`smashFacedWall`): nobody to hit,
+            // and the wall it faces breaks, so it did not hit "nothing".
+            if (smashFacedWall(attacker, moveName, context)) {
+                context.addMessage(usedMove(attacker, moveName));
+                context.addMessage(wallSmashed(attacker));
+                return [
+                    {
+                        hit: false,
+                        damage: 0,
+                        messages: [],
+                        targetDefeated: false,
+                        ...moveVfx(moveData),
+                        attackerPosition: { ...attacker.position },
+                    },
+                ];
+            }
             context.addMessage(
                 isRegularAttack
                     ? logLine('dungeon.log.combat.attacked-nothing', {
@@ -705,7 +739,7 @@ export class CombatResolver {
         // Present's gift and Psywave's share are the same kind of thing as
         // Magnitude's level: settled once here, read by every target.
         if (rule === 'present') use.presentPower = rollPresent();
-        if (moveData?.id === 'psywave') use.psywavePercent = rollPsywave();
+        if (moveData?.id === 'psywave') use.psywaveRatio = rollPsywave();
         if (action.damageScale !== undefined) use.damageScale = action.damageScale;
 
         // One target at a time, in RangeResolver's order (doc 07 §3.5): its
@@ -736,6 +770,13 @@ export class CombatResolver {
             // recoil, Counter, Aftermath) stops there; a status it caught
             // (Static, Flame Body) does not.
             if (attacker.stats.hp <= 0) break;
+        }
+
+        // Rock Smash, once its damage has resolved: the wall it faces breaks.
+        // Behind a body that is only a wall when the body was a Ghost inside
+        // the rock, and then the rock goes too.
+        if (smashFacedWall(attacker, moveName, context)) {
+            context.addMessage(wallSmashed(attacker));
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -997,7 +1038,7 @@ export class CombatResolver {
 
         if (!attacker.stats.types.includes('Ghost')) {
             const messages: LogLine[] = [];
-            const boostDeltas = this.applyStatStages(
+            const boostDeltas = this.applyStageSteps(
                 context,
                 attacker,
                 NON_GHOST_CURSE_BOOSTS,
@@ -1797,10 +1838,30 @@ export class CombatResolver {
             };
         }
 
+        // A one-hit KO has no effect on a boss or on a higher level (doc 83
+        // §4.5): said before the accuracy roll, so the refusal draws nothing
+        // and reads as what it is, not as a miss.
+        const ownAccuracy = typeless ? (move?.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target);
+        if (ownAccuracy === null) {
+            const refused = noEffect(target);
+            context.addMessage(refused);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [refused],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+                typeEffectiveness: 0,
+            };
+        }
+
         // A linked chain taxes every cast in it. Scaling the move's OWN
         // accuracy keeps a PMD sure-hit (accuracy 0) sure — see
         // `EntityAction.accuracyScale`.
-        const moveAccuracy = (move?.accuracy ?? 100) * accuracyScale;
+        const moveAccuracy = ownAccuracy * accuracyScale;
         if (!this.checkAccuracy(moveAccuracy, attacker, target, context.getWeather?.())) {
             const missMsg = typeless
                 ? logLine('dungeon.log.combat.missed-attack', {
@@ -2521,7 +2582,7 @@ export class CombatResolver {
             }
         } else if (mechanics.boosts) {
             attempted = true;
-            boostDeltas = this.applyStatStages(context, target, mechanics.boosts, messages, attacker);
+            boostDeltas = this.applyStageSteps(context, target, mechanics.boosts, messages, attacker);
         }
 
         // Rest (doc 30 §1.1, G4d): the dex would sleep the user AND heal it to
@@ -2556,7 +2617,7 @@ export class CombatResolver {
                 }));
                 addDeltas(
                     boostDeltas,
-                    this.applyStatStages(context, target, MOVE_BOOSTS[STOCKPILE_MOVE], messages, attacker),
+                    this.applyStageSteps(context, target, MOVE_BOOSTS[STOCKPILE_MOVE], messages, attacker),
                 );
             } else {
                 messages.push(logLine('dungeon.log.combat.failed'));
@@ -2682,7 +2743,7 @@ export class CombatResolver {
             } else if (gatedOut) {
                 messages.push(statusUnaffectedMessage(target));
             } else {
-                addDeltas(out.boostDeltas, this.applyStatStages(context, target, boosts, messages, attacker));
+                addDeltas(out.boostDeltas, this.applyStageSteps(context, target, boosts, messages, attacker));
             }
         }
 
@@ -2695,7 +2756,7 @@ export class CombatResolver {
                 const stat = pick(open);
                 addDeltas(
                     out.boostDeltas,
-                    this.applyStatStages(context, target, { [stat]: ACUPRESSURE_STAGES }, messages, attacker),
+                    this.applyStageSteps(context, target, { [stat]: ACUPRESSURE_STAGES }, messages, attacker),
                 );
             }
         }
@@ -2872,7 +2933,7 @@ export class CombatResolver {
         // and guards blown away. The Fog goes in the turn engine, with the
         // weather, so every screen on a shared floor clears it.
         if (moveName === DEFOG_MOVE) {
-            addDeltas(out.boostDeltas, this.applyStatStages(context, target, { evasion: -1 }, messages, attacker));
+            addDeltas(out.boostDeltas, this.applyStageSteps(context, target, { evasion: -1 }, messages, attacker));
             for (const state of DEFOG_CLEARS) {
                 if (!hasStatus(target, state)) continue;
                 context.cureStatusOnEntity?.(target, state);
@@ -2888,7 +2949,7 @@ export class CombatResolver {
         const drench = POISONED_ONLY_BOOSTS[moveName];
         if (drench) {
             if (hasStatus(target, 'poison') || hasStatus(target, 'badPoison')) {
-                addDeltas(out.boostDeltas, this.applyStatStages(context, target, drench, messages, attacker));
+                addDeltas(out.boostDeltas, this.applyStageSteps(context, target, drench, messages, attacker));
             } else {
                 messages.push(statusUnaffectedMessage(target));
             }
@@ -2911,7 +2972,7 @@ export class CombatResolver {
                     messages.push(recovered(attacker, healAmount));
                 }
             }
-            addDeltas(out.boostDeltas, this.applyStatStages(context, target, { atk: -1 }, messages, attacker));
+            addDeltas(out.boostDeltas, this.applyStageSteps(context, target, { atk: -1 }, messages, attacker));
             return out;
         }
 
@@ -3156,7 +3217,7 @@ export class CombatResolver {
                 // The attacker's own boost is not an effect "on this
                 // Pokémon", so Shield Dust does not eat it.
                 if (effect.selfBoosts) {
-                    this.applyStatStages(context, attacker, effect.selfBoosts, messages, attacker);
+                    this.applyStageSteps(context, attacker, effect.selfBoosts, messages, attacker);
                 }
                 if (!dusted) {
                     dusted = true;
@@ -3186,13 +3247,13 @@ export class CombatResolver {
                 }
             }
             if (effect.boosts) {
-                const deltas = this.applyStatStages(context, target, effect.boosts, messages, attacker);
+                const deltas = this.applyStageSteps(context, target, effect.boosts, messages, attacker);
                 for (const [key, delta] of Object.entries(deltas)) {
                     applied.boostDeltas[key] = (applied.boostDeltas[key] ?? 0) + delta;
                 }
             }
             if (effect.selfBoosts) {
-                this.applyStatStages(context, attacker, effect.selfBoosts, messages, attacker);
+                this.applyStageSteps(context, attacker, effect.selfBoosts, messages, attacker);
             }
         }
 
@@ -3203,11 +3264,35 @@ export class CombatResolver {
     }
 
     /**
-     * Apply mainline boost data onto the PMD 0–20 stat-stage scale
-     * (±2 PMD stages per mainline stage — doc 07 §3). Returns the
-     * post-clamp PMD deltas actually applied, keyed by stage key.
+     * Apply MAINLINE boost data onto the PMD 0–20 stat-stage scale (±2 PMD
+     * stages per mainline stage — doc 07 §3): what an ability's stage change
+     * still is (Storm Drain's Sp. Atk). A move's stages are steps already
+     * (`applyStageSteps`). Returns the post-clamp PMD deltas actually
+     * applied, keyed by stage key.
      */
     private static applyStatStages(
+        context: TurnEngineContext,
+        target: DungeonEntity,
+        boosts: Partial<Record<string, number | undefined>>,
+        messages: LogLine[],
+        source?: DungeonEntity,
+    ): Record<string, number> {
+        const steps: Record<string, number> = {};
+        for (const [stat, change] of Object.entries(boosts)) {
+            if (change) steps[stat] = change * BALANCE.pmdStagesPerMainlineStage;
+        }
+        return this.applyStageSteps(context, target, steps, messages, source);
+    }
+
+    /**
+     * Apply a move's stage changes, in STEPS on the 0–20 scale: the mechanics
+     * profile's (`move-rules/stat-stages.ts`: EoS's own count, or doc 83
+     * §4.9's rule for a move EoS never had) and the by-name tables' (EoS's
+     * and Super's counts). Simple doubles them, abilities and Mist refuse
+     * drops, Speed moves one travel level whatever the number. Returns the
+     * post-clamp deltas actually applied, keyed by stage key.
+     */
+    private static applyStageSteps(
         context: TurnEngineContext,
         target: DungeonEntity,
         boosts: Partial<Record<string, number | undefined>>,
@@ -3271,8 +3356,7 @@ export class CombatResolver {
             // holder is worth twice as much and so is a Growl. Applied after
             // every refusal above, so an immunity still wins outright rather
             // than blocking twice as much of nothing.
-            const pmdChange =
-                change * BALANCE.pmdStagesPerMainlineStage * abilityStatChangeScalar(target);
+            const pmdChange = change * abilityStatChangeScalar(target);
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
             target.stats.statStages[stageKey] = newStage;

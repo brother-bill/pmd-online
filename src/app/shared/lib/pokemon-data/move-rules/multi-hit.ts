@@ -15,8 +15,43 @@ import {
  * end the run (doc 16); the targets are locked at the first strike.
  */
 
-/** Explorers of Sky hit counts that differ from the dex. None transcribed yet. */
-const EOS_HITS: Readonly<Record<string, MoveHitCount>> = {};
+const TWO_TO_FIVE: MoveHitCount = Object.freeze({ min: 2, max: 5 });
+const TWICE: MoveHitCount = Object.freeze({ min: 2, max: 2 });
+
+/**
+ * Explorers of Sky's strike count for every move it has that strikes more
+ * than once, read off each move's Bulbapedia page ("In the Mystery Dungeon
+ * series", the Explorers rows) on 2026-12-05. Each says "2 to 5 times",
+ * "twice" or "3 times", the same counts as the dex, so only Triple Kick
+ * plays differently for being here: Explorers gives its second and third
+ * kicks 2× and 3× damage. Keyed by dex id.
+ */
+const EOS_HITS: Readonly<Record<string, MoveHitCount>> = Object.freeze({
+    armthrust: TWO_TO_FIVE,
+    barrage: TWO_TO_FIVE,
+    bonerush: TWO_TO_FIVE,
+    bulletseed: TWO_TO_FIVE,
+    cometpunch: TWO_TO_FIVE,
+    doubleslap: TWO_TO_FIVE,
+    furyattack: TWO_TO_FIVE,
+    furyswipes: TWO_TO_FIVE,
+    iciclespear: TWO_TO_FIVE,
+    pinmissile: TWO_TO_FIVE,
+    rockblast: TWO_TO_FIVE,
+    spikecannon: TWO_TO_FIVE,
+    bonemerang: TWICE,
+    doublehit: TWICE,
+    doublekick: TWICE,
+    twineedle: TWICE,
+    triplekick: Object.freeze({ min: 3, max: 3, rising: true }),
+});
+
+/**
+ * Moves Explorers never had whose strikes rise the way its Triple Kick's do
+ * (doc 83 §4.4). Mainline Triple Axel is 20, 40 and 60 power; here its
+ * second and third strikes deal 2× and 3×, as Triple Kick's.
+ */
+const RISING_NON_EOS: ReadonlySet<string> = new Set(['tripleaxel']);
 
 /** The dex's `multihit` as a count, or `null` for a single strike. */
 export function dexHitCount(multihit: number | readonly number[] | undefined): MoveHitCount | null {
@@ -26,15 +61,37 @@ export function dexHitCount(multihit: number | readonly number[] | undefined): M
 }
 
 /**
+ * Doc 83 §4.4 for a move Explorers never had: a count above
+ * `BALANCE.moveRules.hitCap` is cut to it (Population Bomb's 10 is 5, power
+ * unchanged), and Triple Axel rises. `undefined` when the rule changes
+ * nothing, so an untouched move still says its count is the dex's. A
+ * [2, 5] count (Scale Shot, Water Shuriken, Tail Slap) is under the cap and
+ * keeps `BALANCE.multihitDistribution`; Dragon Darts' 2 land on its one
+ * target, and Surging Strikes keeps its 3.
+ */
+export function cappedHitCount(input: MoveRuleInput, dex: MoveHitCount | null): MoveHitCount | undefined {
+    if (input.isEos || !dex) return undefined;
+    const cap = BALANCE.moveRules.hitCap;
+    const rising = RISING_NON_EOS.has(input.id);
+    if (dex.max <= cap && !rising) return undefined;
+    return Object.freeze({
+        min: Math.min(dex.min, cap),
+        max: Math.min(dex.max, cap),
+        ...(rising ? { rising: true as const } : {}),
+    });
+}
+
+/**
  * The move's strike count: override, then EoS, then the hit cap (doc 83
- * §4.4, not built yet, so no rule), then the dex.
+ * §4.4), then the dex.
  */
 export function resolveHits(input: MoveRuleInput): Resolved<MoveHitCount | null> {
+    const dex = dexHitCount(input.dex?.multihit);
     return resolveLayers({
         override: input.mechanics?.hits,
         eos: byId(EOS_HITS, input.id),
-        rule: undefined,
-        dex: dexHitCount(input.dex?.multihit),
+        rule: cappedHitCount(input, dex),
+        dex,
     });
 }
 
@@ -58,11 +115,25 @@ export function rollHitCount(hits: MoveHitCount | null): number {
     return min + randInt(max - min + 1);
 }
 
-/** The mean of `rollHitCount`'s odds: what the ally AI expects a use to land. */
+/**
+ * The factor on one strike's damage, by its place in the use (0 for the
+ * first): `n` for the nth strike of a rising move, 1 otherwise. Draws
+ * nothing.
+ */
+export function strikeDamageFactor(hits: MoveHitCount | null, strikeIndex: number): number {
+    return hits?.rising ? strikeIndex + 1 : 1;
+}
+
+/**
+ * What the ally AI expects one use to land, in strikes of the move's own
+ * damage: the mean of `rollHitCount`'s odds, or for a rising fixed count the
+ * sum of its strikes' factors (Triple Kick's 1 + 2 + 3 = 6). Every rising
+ * move has a fixed count.
+ */
 export function expectedHitCount(hits: MoveHitCount | null): number {
     if (!hits) return 1;
     const { min, max } = hits;
-    if (min === max) return min;
+    if (min === max) return hits.rising ? (max * (max + 1)) / 2 : max;
     if (min === 2 && max === 5) {
         let mean = 0;
         let below = 0;
