@@ -1093,11 +1093,40 @@ function toward(x: number, y: number, tx: number, ty: number): KitchenDir {
 }
 
 /**
+ * `walkPath`'s answers, per grid. The search reads nothing but the grid,
+ * which is compiled once and shared by every state that walks it
+ * (`compileKitchenGrid`), and an unlagged chef steers by it every tick of
+ * every walk (`steer`): repeating the same searches was 38% of the solo
+ * crew's time in `kitchen-day-one.spec.ts` (profiled 2026-12-04). A path
+ * is shared, so callers only read it.
+ */
+const walkPaths = new WeakMap<KitchenGrid, Map<number, Map<number, readonly number[] | null>>>();
+
+/**
  * Cells to walk from `from` to the nearest cell a chef may stand on
  * (`isChefWay`: the aisle too) in reach of `target` (Chebyshev ≤ 1),
  * excluding `from`. [] = already there; null = no way.
  */
-function walkPath(grid: KitchenGrid, from: number, target: number): number[] | null {
+function walkPath(grid: KitchenGrid, from: number, target: number): readonly number[] | null {
+    let byFrom = walkPaths.get(grid);
+    if (!byFrom) {
+        byFrom = new Map();
+        walkPaths.set(grid, byFrom);
+    }
+    let byTarget = byFrom.get(from);
+    if (!byTarget) {
+        byTarget = new Map();
+        byFrom.set(from, byTarget);
+    }
+    let path = byTarget.get(target);
+    if (path === undefined) {
+        path = searchWalkPath(grid, from, target);
+        byTarget.set(target, path);
+    }
+    return path;
+}
+
+function searchWalkPath(grid: KitchenGrid, from: number, target: number): readonly number[] | null {
     const inReach = (c: number) => cellChebyshev(grid, c, target) <= 1;
     if (inReach(from)) return [];
     const prev = new Map<number, number>([[from, -1]]);

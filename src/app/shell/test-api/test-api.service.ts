@@ -4877,6 +4877,20 @@ export class TestApiService implements TestApiHookSink {
                 };
             },
 
+            /**
+             * Ask the relay for a world peer's card token (#4541,
+             * `PartySessionService.requestWorldCard`), as clicking their
+             * ghost does, without the card. The relay answers every `card`
+             * frame it reads (null for a peer in another room), in order on
+             * this socket, so `zosma-party.spec.ts` uses the answer as a
+             * barrier: whatever the relay did with our earlier frames, and
+             * whatever it sent us before it, is done. Null here is also a
+             * timeout, so the spec waits for the answer on the wire.
+             *
+             *   await __pmdTestApi.worldCardToken(peerId)  // string | null
+             */
+            worldCardToken: (peerId: string) => this.session.requestWorldCard(peerId),
+
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({
                 round: this.floorSync.round(),

@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { PMD_AUTH_CONFIG } from './pmd-auth.providers';
 
 /**
@@ -16,19 +17,13 @@ import { PMD_AUTH_CONFIG } from './pmd-auth.providers';
 describe('the cookie session, app-wide', () => {
     const APP = join(import.meta.dirname, '../../..');
 
-    function sources(dir: string): string[] {
-        return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-            const full = join(dir, entry.name);
-            if (entry.isDirectory()) return sources(full);
-            return entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [full] : [];
-        });
-    }
+    const sources = (dir: string): readonly string[] => appSourceFiles(dir, { extensions: ['.ts'] });
 
     it('no app source attaches an Authorization header, or reads a token to put in one', () => {
         // Split so this file does not match its own search.
         const forbidden = [/\bAuthorization\b/, new RegExp(`Bear${'er'} \\$\\{`), /bearerHeader/, /getValidAccessToken/];
         const offenders = sources(APP).flatMap(file => {
-            const text = readFileSync(file, 'utf-8');
+            const text = appSourceText(file);
             return forbidden.filter(pattern => pattern.test(text)).map(pattern => `${relative(APP, file)}: ${pattern}`);
         });
         expect(offenders).toEqual([]);

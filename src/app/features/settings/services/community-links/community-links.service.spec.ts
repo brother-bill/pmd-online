@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
+import { appSourceFiles, appSourceText, APP_ROOT } from '../../../../../testing/app-sources';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -144,7 +145,7 @@ describe('CommunityLinksService', () => {
     it('is never reached from boot: only Settings imports it', () => {
         const importers = sourceFiles('src')
             .filter((file) => !file.endsWith('.spec.ts'))
-            .filter((file) => readFileSync(file, 'utf8').includes('community-links.service'));
+            .filter((file) => appSourceText(file).includes('community-links.service'));
 
         expect(importers.length).toBeGreaterThan(0);
         for (const file of importers) {
@@ -156,10 +157,7 @@ describe('CommunityLinksService', () => {
     });
 });
 
+/** Every `.ts` under `dir`, specs included, as a path relative to the app root (`src/...`). */
 function sourceFiles(dir: string): string[] {
-    return readdirSync(dir).flatMap((name) => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sourceFiles(path);
-        return path.endsWith('.ts') ? [path] : [];
-    });
+    return appSourceFiles(dir, { extensions: ['.ts'], specs: true }).map((file) => relative(APP_ROOT, file));
 }

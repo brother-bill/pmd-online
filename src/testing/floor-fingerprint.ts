@@ -13,8 +13,9 @@
  * ORDER is part of what is being pinned: the floor seed derives the layout,
  * the gameplay stream is seeded from `gameplaySeedForFloor(floorSeed)`, the trap
  * salt is the raw floor seed, and item/money rolls are drawn during
- * `processGenerationResult`. Move any of those and this fingerprint moves,
- * which is exactly the alarm we want.
+ * `processGenerationResult`. Buried items follow, from `buryItems` on their
+ * own stream off the floor seed, so they move nothing above them. Move any
+ * of those and this fingerprint moves, which is exactly the alarm we want.
  *
  * What it deliberately does NOT do is touch Phaser. The enemy ROSTER
  * (species, level, shiny) is rolled from the same gameplay stream inside
@@ -48,6 +49,8 @@ export interface FloorFingerprint {
     stairTiles: string;
     /** `"x,y:itemKey:count"` per floor item, in scan order. */
     items: string;
+    /** `"x,y:itemKey:count"` per item buried in a wall, in scan order. */
+    buried: string;
     /** `"x,y:trapType"` per trap. */
     traps: string;
     monsterHouse: string;
@@ -129,6 +132,7 @@ export function fingerprintFloor(
         // A registry run's floor profile id is its dungeon's id
         // (`DungeonRunService.floorProfileId`), as a rescuer's is.
         floorProfileId: def.id,
+        dungeon: def,
         trapBlocksWay: (x, y) => trapBlocksWayOut(state.trapTypeAt(x, y)),
     });
     const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];
@@ -144,6 +148,7 @@ export function fingerprintFloor(
             ? { x: info.hidden_stairs_spawn_x, y: info.hidden_stairs_spawn_y }
             : undefined,
     );
+    state.buryItems(tiles, floorSeed);
     // The bonus Wonder Tile, which the scene lays next (before the stall and
     // the seal, neither of which this fingerprint builds). It reads only the
     // generator's flags, so it is part of what a rescue code promises.
@@ -173,6 +178,10 @@ export function fingerprintFloor(
             .join('|'),
         items: state
             .getItemLocations()
+            .map(i => `${i.x},${i.y}:${i.itemKey}:${i.count}`)
+            .join('|'),
+        buried: state
+            .getBuriedItemLocations()
             .map(i => `${i.x},${i.y}:${i.itemKey}:${i.count}`)
             .join('|'),
         traps: state

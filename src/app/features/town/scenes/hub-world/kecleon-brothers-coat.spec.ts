@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 import { StoryScript } from '../../../story/lib/story-script';
 import { castLines, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
@@ -140,19 +140,15 @@ describe('the Kecleon brothers each wear their own coat (#5072 R36)', () => {
 // reach process via globalThis — a bare `process` fails the bundle step.
 const APP_ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
 
-function sourceFiles(dir: string): string[] {
-    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) return sourceFiles(path);
-        return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
-    });
+function sourceFiles(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 describe('no cast table writes its own TM brother', () => {
     it('every tmshop speaker row in src/app is TM_KECLEON_CAST, never a bare species row', () => {
         const offenders: string[] = [];
         for (const file of sourceFiles(join(APP_ROOT, 'src/app'))) {
-            const text = readFileSync(file, 'utf8');
+            const text = appSourceText(file);
             const name = relative(APP_ROOT, file);
             // A row naming a species for the TM brother: that is the green face again.
             if (/\btmshop\s*:\s*\{[^}]*\bspecies\s*:/.test(text)) offenders.push(`${name}: a tmshop row with its own species`);

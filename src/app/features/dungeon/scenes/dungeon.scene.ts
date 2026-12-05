@@ -7348,7 +7348,13 @@ export class DungeonScene extends BaseScene {
             hiddenStairs,
             trapBlocksWay: (x, y) => trapBlocksWayOut(this.dungeonState.trapTypeAt(x, y)),
             ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
-                seeded ? { dungeonLevel: this.run.dl(), floorProfileId: this.run.floorProfileId() } : {}),
+                seeded
+                  ? {
+                        dungeonLevel: this.run.dl(),
+                        floorProfileId: this.run.floorProfileId(),
+                        dungeon: this.run.dungeon(),
+                    }
+                  : {}),
         });
         if (generated.attempts > 1 || generated.carved) {
             this.logger.info(
@@ -7390,6 +7396,13 @@ export class DungeonScene extends BaseScene {
                 ? { x: hiddenAt.hidden_stairs_spawn_x, y: hiddenAt.hidden_stairs_spawn_y }
                 : undefined,
         );
+        // Buried items (in walls), on their own stream off the floor seed, so
+        // the gameplay stream above is spent exactly as before. Regular seeded
+        // floors only: the tutorial buries nothing, and free roam has no seed
+        // every peer shares.
+        if (seeded && !tutorial && floorSeed !== undefined) {
+            this.dungeonState.buryItems(lastStep.dungeon_data.list_tiles, floorSeed);
+        }
 
         // Kecleon's stall (doc 30 §1.3): the generator has been marking the
         // room all along — this is where the floor finally reads the flag.
