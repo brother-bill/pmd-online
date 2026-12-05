@@ -17647,6 +17647,7 @@
             },
             "exp": {
                 "gained": "{{name}}は {{amount}}の けいけんちを えた！",
+                "gained-next": "{{name}}は {{amount}}の けいけんちを えた！（Lv {{level}}まで あと{{remaining}}）",
                 "level-up": "{{name}}は レベル{{level}}に あがった！（HP +{{hp}}）",
                 "level-up-banked": "{{name}}の本来のレベルが{{level}}に上がった！（初回クリアまではここで制限中）"
             },
@@ -17869,7 +17870,9 @@
             "leader": {
                 "aria": "{{name}}（きみ）",
                 "exp": "けいけんち",
-                "exp_aria": "けいけんち：Lv {{next}}まで {{percent}}%",
+                "exp_next": "つぎ",
+                "exp_max": "MAX",
+                "exp_aria": "けいけんち：Lv {{next}}まで あと{{remaining}}（{{percent}}%）",
                 "exp_top": "けいけんち：さいこうレベルに とうたつ"
             },
             "level_up": {

@@ -17647,6 +17647,7 @@
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",
+                "gained-next": "¡{{name}} ganó {{amount}} puntos de Exp.! (Faltan {{remaining}} para el Nv. {{level}})",
                 "level-up": "¡{{name}} subió al nivel {{level}}! (+{{hp}} PS)",
                 "level-up-banked": "¡El nivel real de {{name}} subió a {{level}}! (Limitado aquí hasta la primera superación)."
             },
@@ -17869,7 +17870,9 @@
             "leader": {
                 "aria": "{{name}}, tú",
                 "exp": "EXP",
-                "exp_aria": "Experiencia: {{percent}}% del camino al nivel {{next}}",
+                "exp_next": "Sig.",
+                "exp_max": "MÁX",
+                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
                 "exp_top": "Experiencia: nivel máximo alcanzado"
             },
             "level_up": {

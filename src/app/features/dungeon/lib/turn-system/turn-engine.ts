@@ -103,6 +103,7 @@ import {
     toggleMoveLink,
     wildRecruitChance,
     xpForLevel,
+    xpToNextLevel,
     xpYield,
     PMD_RECRUIT_DATA,
     bankedLevel,
@@ -8160,11 +8161,16 @@ export class TurnEngine implements TurnEngineContext {
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
-            // leader's — the 50% ally split was invisible before
-            this.addMessage('dungeon.log.exp.gained', {
-                name: who(member),
-                amount: gained,
-            });
+            // leader's — the 50% ally split was invisible before — with
+            // what is left to the next REAL level (Discord request
+            // 2026-12-05), the same reading as the HUD's EXP bar.
+            const toNext = xpToNextLevel(member.stats.level, member.stats.xp);
+            this.addMessage(
+                toNext ? 'dungeon.log.exp.gained-next' : 'dungeon.log.exp.gained',
+                toNext
+                    ? { name: who(member), amount: gained, remaining: toNext.remaining, level: toNext.next }
+                    : { name: who(member), amount: gained },
+            );
 
             // First-clear cap (doc 02 §3.1): the XP is the real Pokémon's and
             // stays banked; the body keeps fighting at the cap. The log still

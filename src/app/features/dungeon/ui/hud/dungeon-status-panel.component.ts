@@ -5,7 +5,7 @@ import { bellyWarningLevel } from '../../lib/turn-system/belly-warning';
 import { DungeonHudMeterComponent, type HudMeterAlert } from './leader-panel/hud-meter.component';
 import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
 import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
-import { expProgress } from './leader-panel/exp-progress';
+import { expProgress, type ExpProgress } from './leader-panel/exp-progress';
 
 /** The belly meter's spoken reading at each `bellyWarningLevel`. */
 const BELLY_ARIA = [
@@ -74,10 +74,10 @@ const BELLY_ARIA = [
                     class="meter exp"
                     kind="exp"
                     layout="inline"
-                    [key]="t('dungeon.hud.leader.exp')"
+                    [key]="expKey()"
                     [value]="exp().percent"
                     [max]="100"
-                    [display]="exp().percent + '%'"
+                    [display]="expDisplay()"
                     [label]="expLabel()" />
                 <app-dungeon-hud-meter
                     class="meter belly"
@@ -190,9 +190,9 @@ export class DungeonStatusPanelComponent {
     protected readonly name = computed(() => this.player()?.speciesName ?? '');
     protected readonly hp = computed(() => this.player()?.stats?.hp ?? 0);
     protected readonly maxHp = computed(() => this.player()?.stats?.maxHp ?? 0);
-    protected readonly exp = computed(() => {
+    protected readonly exp = computed((): ExpProgress => {
         const stats = this.player()?.stats;
-        return stats ? expProgress(stats) : { percent: 0, next: null };
+        return stats ? expProgress(stats) : { percent: 0, next: null, remaining: null };
     });
 
     /**
@@ -212,12 +212,27 @@ export class DungeonStatusPanelComponent {
         return this.t(key, { belly: this.store.belly(), max: this.store.maxBelly() });
     }
 
+    /**
+     * The EXP meter's key and number: the EXP still to earn before the next
+     * level (Discord request 2026-12-05: "show EXP to next level"), keyed
+     * Next, the bar still filling toward it. At the top level there is no
+     * next one, so it reads EXP / MAX. Read at render, like `expLabel`.
+     */
+    protected expKey(): string {
+        return this.t(this.exp().next === null ? 'dungeon.hud.leader.exp' : 'dungeon.hud.leader.exp_next');
+    }
+
+    protected expDisplay(): string {
+        const { remaining } = this.exp();
+        return remaining === null ? this.t('dungeon.hud.leader.exp_max') : String(remaining);
+    }
+
     /** Read at render so a language switch re-reads it. */
     protected expLabel(): string {
-        const { percent, next } = this.exp();
+        const { percent, next, remaining } = this.exp();
         return next === null
             ? this.t('dungeon.hud.leader.exp_top')
-            : this.t('dungeon.hud.leader.exp_aria', { percent, next });
+            : this.t('dungeon.hud.leader.exp_aria', { percent, next, remaining });
     }
 
 }
