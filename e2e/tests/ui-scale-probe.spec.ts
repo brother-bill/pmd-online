@@ -130,6 +130,9 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
+ *   All of that on one page load is more than 90s on a loaded runner, so
+ *   this one test is `test.slow()` (its comment has the measurements); a
+ *   further fold goes to another test, not into this one.
  * - **Small phone, 360x640, every station** (hub audit 2026-11-06): COLD
  *   BOOT, for the same reason as the 390x844 phone (the touch media queries
  *   are context options), and a second one because CDP's touch emulation,
@@ -1029,6 +1032,16 @@ test.describe('portrait phone, 390x844', () => {
     test('the floor holds, the main menu panels do not overlap, a dialog stays on screen, and the move wheel works by touch', async ({
         page,
     }) => {
+        // A cold boot, the title screen, a dialog, two roads walked there and
+        // back, a dungeon floor, a story box and a party vote at three sizes,
+        // the log arrow at five, and a cast: one page load, the folds the
+        // header lists. 28s with the box to itself, 42s on two CPUs, and on
+        // about half a CPU (a nightly runner's share) it ran out its 90s on
+        // the log arrow's first turn, the story box and the roads having
+        // taken about 4x their quiet time. The nightly has failed here since
+        // 2026-11-29, the night after #1962 added the party vote; #2234 has
+        // since added the log arrow.
+        test.slow();
         await openApp(page);
         // The main menu is up from boot — no quiz, no CDN — and its options
         // render once i18n has loaded.

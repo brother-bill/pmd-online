@@ -4,8 +4,8 @@ import EN from '../../public/i18n/en.json';
 /**
  * The floor's own staircase asks before it leaves (#5511): "Proceed to the
  * next floor?", a confirm dialog with Proceed and Cancel (`stairsPrompt`,
- * `TurnEngine.onConfirmStairs`). Solo only: with a teammate on the floor
- * the step proposes the stairs vote at once, as before.
+ * `TurnEngine.onConfirmStairs`). A party is asked too (ticket
+ * stairs-prompt-party), with the vote's countdown in a note while one is open.
  *
  * Found by its title, the English pack's own row, so a spec never matches
  * the hidden or sealed staircase's prompts (those have titles of their own).

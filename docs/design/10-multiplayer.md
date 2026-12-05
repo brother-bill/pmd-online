@@ -354,6 +354,47 @@ This ticket provisions neither.
 >    39's generic intent sequence: that later work
 >    must absorb the guarantee rather than layering a second stairs retry on
 >    top. Host re-election on the next floor is as described.
+> 5. **The stairs prompt asks in a party too** (ticket stairs-prompt-party,
+>    #5511 part 3; solo since part 1). **The invariant: a vote, once
+>    proposed, always ends with the WHOLE party on the next floor, and no
+>    message ever withdraws from it.** The owner once took a Cancel out
+>    because one player canceled while the rest of the party was pulled
+>    down; this design keeps Cancel by making it send nothing at all.
+>    `co-op-stairs-prompt.spec.ts` holds it on two and three clients.
+>    - *No vote open:* stepping on the stairs opens "Proceed to the next
+>      floor?". Cancel sends nothing: no proposal, no stairs wait, no
+>      `stairsWait` report, no `atStairs` presence, so the player stays a
+>      live combatant and the party never hears of it. Proceed is the path
+>      every step took before the prompt (FLOOR_ADVANCED → the vote).
+>    - *A vote open:* the same prompt, with the vote's countdown in its
+>      note ("The team leaves in Ns either way"). Proceed is ready; Cancel
+>      is only "not ready", and the vote's timer pulls that player down with
+>      everyone else. A teammate's proposal arriving while the prompt is
+>      open joins the vote and leaves the prompt standing. Receivers still
+>      get a log line, never a dialog, and a downed player still follows at
+>      once with no prompt.
+>    - *Taken away:* nothing else closes a dialog on a floor change, so the
+>      scene holds the open question about leaving (the stairs prompt,
+>      "leave anyway?", the hidden and sealed offers) and closes it when the
+>      vote resolves or the floor is torn down. Its answer comes back null,
+>      which the engine neither acts on nor logs, and an answer from an
+>      older floor build is dropped the same way: a late Proceed would
+>      otherwise propose a vote on the NEXT floor at once and take the party
+>      past a floor. A detour taken while a vote is open joins it and keeps
+>      the vote's destination.
+>    - *The turn clock:* the engine awaits the question inside the step
+>      that reached the stairs, before that step is mirrored, so an open
+>      prompt keeps the round waiting on that player until the host's turn
+>      clock (item 2) waits them out. When that clock runs out on us, the
+>      open prompt is answered Cancel, which costs nothing and never splits.
+>    - *From beside:* a player who canceled stands on the stairs as a live
+>      body, the host refuses a step onto a teammate's tile and a swap needs
+>      both players, so the walk-up prompt's "Stairs" (and the ground menu's
+>      row) is also offered from any tile beside the floor's exit while a
+>      teammate stands on it (`TurnEngine.stairsOffer`). Its Proceed leaves
+>      by that staircase through the same prompt, and the stairs wait begins
+>      on the player's own tile. Client-only: no host or wire change, so a
+>      mixed-build party behaves as before for whoever runs the older build.
 
 1. Host detects lock condition (player+enemy adjacency/aggro in room R) →
    broadcasts `combatStart(R, order)` — order: players by join time, then
@@ -365,8 +406,9 @@ This ticket provisions neither.
    AFK backstop.
 3. Lock ends when no hostile enemies remain in R or all players left R →
    `combatEnd(R)` → free movement resumes.
-4. Floor advance in MP: stairs prompt "wait for party?" — any player stepping
-   stairs starts a 30s vote/countdown (PMD Sky-style); floor N+1 host
+4. Floor advance in MP: stairs prompt "wait for party?" — any player taking
+   the stairs starts a 10s vote/countdown (PMD Sky-style; see item 4 and 5
+   above); floor N+1 host
    re-elected among those present. A parked player leaves combat quorum on
    the ordered `peerAtStairs` transition; when an enemy defeat, stairs entry,
    KO, or departure removes the final engaged participant, the host closes

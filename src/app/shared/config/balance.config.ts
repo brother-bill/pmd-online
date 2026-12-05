@@ -3006,15 +3006,34 @@ export const BALANCE = {
     /** Share of floor item spawns that are Poké piles instead of items. */
     moneyPileChance: 0.22,
     /**
-     * One Poké pile = moneyPileBase + moneyPilePerDL·DL, ±moneyPileVariance.
+     * One Poké pile = moneyPilePerDL · DL · (1 + moneyPileDepthBonus · (floor − 1)),
+     * ±moneyPileVariance (`moneyPileCenter`, `features/dungeon/lib/money-curve.ts`).
      *
-     * Was 30 + 12·DL, which put 200-Poké piles in dungeon ~10 and 600-Poké
-     * piles in dungeon ~50 — both roughly half the game too early. At 15 + 6
-     * the curve lands 200 around dungeon 32 and 600 only in the last stretch
-     * (DL 100 → 615), so a big pile reads as a late-game find again.
+     * Proportional to the dungeon level, with no flat base (owner 2026-12-04,
+     * player feedback "money reward scaling with dungeon level, to prevent
+     * spamming Tiny Woods"). It is the shape of the PMD games' per-dungeon
+     * "Base Money" tier (UPokecenter's floor data): Tiny Woods 1, Mt. Steel 3,
+     * Magma Cavern 7, Sky Tower 8, the post-game 7–12 and the deepest floors
+     * 25, a tier that grows with progress from next to nothing. The old curve
+     * was 15 + 6·DL, whose flat 15 more than doubled a DL 3 pile (33 against
+     * 18 now) and so made the first dungeons pay half as much a floor as the
+     * mid game (now a third). From about DL 30 on the two curves agree within
+     * a few percent.
+     *
+     * Before that it was 30 + 12·DL, which put 200-Poké piles in dungeon ~10
+     * and 600-Poké piles in dungeon ~50, both roughly half the game too early.
      */
-    moneyPileBase: 15,
     moneyPilePerDL: 6,
+    /**
+     * Extra pile value per floor below B1F. The PMD tier climbs inside a long
+     * dungeon as well (Purity Forest 7 → 12 over 99F, Joyous Tower and Far-off
+     * Sea 8 → 12, Stormy Sea 2 → 12 over 40F), so a deep floor pays more than
+     * the first. At 0.003 the 98th floor of the last dungeon pays 1.29× its
+     * first, and a short early dungeon stays flat (Tiny Woods B3F: 1.006×),
+     * as Tiny Woods is in PMD. The Pit passes floor 1: its DL already climbs
+     * with depth (`pitDungeonLevel`), and this would count the depth twice.
+     */
+    moneyPileDepthBonus: 0.003,
     /** ±fraction on a pile roll (0.4 = 60%..140% of the curve value). */
     moneyPileVariance: 0.4,
     /**
@@ -3022,6 +3041,14 @@ export const BALANCE = {
      * money level is held to at least DL 1, whose least pile is 13.
      */
     moneyPileMin: 5,
+    /**
+     * Victory money for a dungeon clear (`clearMoney`, doc 03 §1): this times
+     * the dungeon level, paid on every clear. It was 50 + 25·DL, and the flat
+     * 50 was 40% of a Tiny Woods clear (125), the bonus a 4-floor dungeon
+     * repeated most often. Proportional now, as the piles are (owner
+     * 2026-12-04): Tiny Woods 75, DL 12 300, DL 100 2,500.
+     */
+    clearMoneyPerDL: 25,
 
     // ─── Buried items (in walls) ───
     /**
@@ -5524,7 +5551,7 @@ export const BALANCE = {
          * Rolls are `rollsBase` plus one per `floorsPerExtraRoll` floors
          * cleared, capped at `rollsMax`; each roll is `qtyMin`–`qtyMax` units.
          * So a 5-floor Tiny Woods clear is 3 rolls of about 2 wood or twigs —
-         * roughly 18 Poké at sell price against its 125-Poké `clearMoney`. The
+         * roughly 18 Poké at sell price against its 75-Poké `clearMoney`. The
          * haul is worth crafting, never worth farming for the till.
          */
         haul: {

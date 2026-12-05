@@ -284,7 +284,7 @@ describe('iq-skills — wired effects', () => {
         expect(iqTrapAvoider(ent(999, 'A'))).toBe(false); // A not in DG
         expect(iqLavaEvader(ent(300, 'A'))).toBe(true);
         expect(iqHouseAvoider(ent(800, 'A'))).toBe(true);
-        // Cheerleader (BE, 30) aura; Absolute Mover (J, 990) wall-phase.
+        // Cheerleader (BE, 30) aura; Absolute Mover (J, 990) wall-break.
         expect(iqCheerleader(ent(30, 'B'))).toBe(true);
         expect(iqCheerleader(ent(29, 'B'))).toBe(false);
         expect(iqCheerleader(ent(999, 'A'))).toBe(false); // A not in BE
@@ -347,7 +347,7 @@ describe('iq-skills — wired effects', () => {
         expect(s2.travelSpeed).toBe(1);
     });
 
-    it('Absolute Mover (J, 990) flips the walls traversal flag (phase through walls)', () => {
+    it('Absolute Mover (J, 990) sets breaksWalls, never the Ghost phasing flag', () => {
         const s = {
             iq: 990,
             iqGroup: 'J',
@@ -356,7 +356,13 @@ describe('iq-skills — wired effects', () => {
             traversal: { walls: false, water: false, lava: false, burnsOnLava: true },
         } as unknown as EntityStats;
         applyIqStatSkills(s);
-        expect(s.traversal).toEqual({ walls: true, water: false, lava: false, burnsOnLava: true });
+        expect(s.traversal).toEqual({
+            walls: false,
+            breaksWalls: true,
+            water: false,
+            lava: false,
+            burnsOnLava: true,
+        });
         // Wrong group → walls stay blocked.
         const s2 = {
             iq: 999,
@@ -367,6 +373,7 @@ describe('iq-skills — wired effects', () => {
         } as unknown as EntityStats;
         applyIqStatSkills(s2);
         expect(s2.traversal!.walls).toBe(false);
+        expect(s2.traversal!.breaksWalls).toBeUndefined();
     });
 
     it('All-Terrain Hiker (AFHI, req 400) flips water/lava traversal, not walls', () => {

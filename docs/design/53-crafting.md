@@ -959,7 +959,8 @@ like any other small piece. The Crafting Table is `medium` (850 / 210).
 
 The haul cannot outpay the clear. A Tiny Woods clear yields about 2 rolls ×
 2 units × 3 Poké, which is roughly 12 Poké of materials at sell price.
-`clearMoney` is `50 + dungeonLevel × 25` (`expedition-settlement.ts:51-53`).
+`clearMoney` is `dungeonLevel × BALANCE.clearMoneyPerDL` (25, so 75 for
+Tiny Woods; `expedition-settlement.ts`).
 Materials are worth something because they are crafted, not because they are
 sold.
 

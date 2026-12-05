@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DungeonStateManager } from './dungeon-state';
+import { moneyPileCenter } from './money-curve';
 import { DungeonGenerator } from './dungeon-generator/dungeon-generator';
 import type { Tile } from '../../../shared/lib/floor-generator';
 import {
@@ -184,7 +185,7 @@ describe('buried items', () => {
                 total++;
                 if (item.itemKey === POKE_MONEY_ITEM_ID) {
                     // The money-pile curve at DL 10, on the buried stream.
-                    const base = BALANCE.moneyPileBase + 10 * BALANCE.moneyPilePerDL;
+                    const base = moneyPileCenter(10);
                     expect(item.count).toBeGreaterThanOrEqual(
                         Math.max(BALANCE.moneyPileMin, Math.floor(base * (1 - BALANCE.moneyPileVariance))),
                     );

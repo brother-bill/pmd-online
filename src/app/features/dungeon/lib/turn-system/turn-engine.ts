@@ -109,7 +109,7 @@ import {
     isLevelCapped,
 } from '../progression';
 import type { RecruitModifiers } from '../progression';
-import { burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
+import { breaksIntoTile, burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
     iqQuickHealer,
@@ -309,6 +309,15 @@ export interface TurnPacingReport {
  * Which half of the world phase a tick runs (see processWorldPhase).
  * 'all' is solo/classic; a party splits the personal and shared clocks.
  */
+/**
+ * The answer to a question about leaving the floor (the stairs prompt, the
+ * detours' offers, "leave anyway?"): true leaves, false stays and says so,
+ * and null is a question the floor took away before it was answered (a
+ * party's stairs vote resolved, or the floor was rebuilt, while it was
+ * open), which neither leaves nor says anything (ticket stairs-prompt-party).
+ */
+export type LeaveAnswer = boolean | null;
+
 export type WorldPhaseScope = 'all' | 'shared' | 'personal';
 
 export class TurnEngine implements TurnEngineContext {
@@ -533,7 +542,7 @@ export class TurnEngine implements TurnEngineContext {
      * so a scene that never wires it simply has an inert extra staircase
      * rather than a run that walks into an unbuilt floor.
      */
-    onHiddenStairs?: () => Promise<boolean>;
+    onHiddenStairs?: () => Promise<LeaveAnswer>;
     /**
      * The leader stepped onto the floor's own staircase (#5511, the EoS
      * "Proceed / Cancel"): resolve true to leave. Asked AFTER anything lying
@@ -542,13 +551,13 @@ export class TurnEngine implements TurnEngineContext {
      * once, as every step onto the stairs did before the prompt, so a
      * harness that never wires it keeps its meaning.
      */
-    onConfirmStairs?: () => Promise<boolean>;
+    onConfirmStairs?: () => Promise<LeaveAnswer>;
     /**
      * The leader stepped onto a SEALED staircase holding a Key (doc 30
      * §1.3.3): resolve true to spend the Key and take the chamber detour.
      * Unset = declined, same inert-extra-staircase fallback as above.
      */
-    onSealedStairs?: () => Promise<boolean>;
+    onSealedStairs?: () => Promise<LeaveAnswer>;
     /**
      * Is a mission objective staged on THIS floor still unfinished (a
      * client waiting, an outlaw loose, a quest item on the ground)? Read
@@ -563,7 +572,7 @@ export class TurnEngine implements TurnEngineContext {
      * that wires the question's trigger but not the dialog must not trap
      * the leader on the floor.
      */
-    onLeaveUnfinishedMission?: () => Promise<boolean>;
+    onLeaveUnfinishedMission?: () => Promise<LeaveAnswer>;
     /**
      * The leader stepped up to a deliver client while carrying what they
      * want (doc 05): resolve true to hand ONE over. Unlike the staircases,
@@ -599,6 +608,18 @@ export class TurnEngine implements TurnEngineContext {
      * move intent instead (`consumeLastMoveSwap`).
      */
     onShopkeeperSwapped?: (from: GridPosition, to: GridPosition) => void;
+    /**
+     * A wall breaker's committed step landed on a breakable wall (Absolute
+     * Mover, `TerrainTraversal.breaksWalls`): `at` is that wall, `breaker`
+     * who broke it. Called BEFORE the move resolves, after the belly cost is
+     * spent and any buried item there is dug out onto the tile
+     * (`digOutBuriedItem`), so the step's own tile check picks it up. The
+     * scene wires it to `applyWallBreak` (which rewrites the data manager
+     * this engine reads walkability from) and an item re-render; in a party
+     * the same hook is where `at` goes out as the `breakWall` intent. With
+     * no hook wired nothing breaks.
+     */
+    onWallBroken?: (at: GridPosition, breaker: DungeonEntity) => void;
     /** MP host: announce shared mission-escort steps; the host already moved the ally locally. */
     onEscortMoved?: (escort: DungeonEntity, to: GridPosition, direction: Direction8) => void;
     /** Fires at the end of every full round — the MP host diffs enemy HP here. */
@@ -1639,6 +1660,10 @@ export class TurnEngine implements TurnEngineContext {
                     this.running = false;
                     break;
                 }
+                // The floor was torn down while its question was open (a
+                // party's stairs vote resolved): this step belongs to a floor
+                // that is gone, so it is never mirrored onto the next one.
+                if (tileResult.stairs && this.halted) break;
 
                 if (tileResult.type === 'trap' && tileResult.trapType) {
                     // The leader's trap resolves here, ahead of the movement
@@ -2133,6 +2158,7 @@ export class TurnEngine implements TurnEngineContext {
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwapped = false;
         this.leaderVacated = { ...oldPos };
+        this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
         // this lookup is what stands between "trade places" and "stand
         // inside your partner". Fall back to a scan of the live entity list
@@ -2183,6 +2209,25 @@ export class TurnEngine implements TurnEngineContext {
         const committed = this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
         this.recordShopCheckoutBoundary(committed ? 'movement-commit' : 'movement-rejected');
         return Promise.resolve();
+    }
+
+    /**
+     * Absolute Mover: the leader's step onto a breakable wall breaks it
+     * before the step resolves. Only the leader's own step gets here
+     * (`commitPlayerMove`, its main and speed sub-round steps): allies and
+     * the AI plan with `isWalkableFor`, which leaves a breaker's walls solid,
+     * so they follow on foot. A diagonal step's corners were already judged
+     * by `movementCornersClear` as a phaser's are, and only `at` breaks.
+     * Costs `BALANCE.wallBreakBellyCost` (none where the belly clock is off,
+     * the dojo), and a buried item in the wall becomes a floor item there.
+     */
+    private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
+        if (!this.onWallBroken) return;
+        const tile = this.dataManager.getTileAt(at.x, at.y);
+        if (!tile || !breaksIntoTile(tile.type, traversalOf(breaker.stats), tile.breakable)) return;
+        if (!this.bellyDisabled) this.store.depleteBelly(BALANCE.wallBreakBellyCost);
+        this.dungeonState.digOutBuriedItem(at.x, at.y);
+        this.onWallBroken({ x: at.x, y: at.y }, breaker);
     }
 
     /**
@@ -2939,6 +2984,7 @@ export class TurnEngine implements TurnEngineContext {
                         this.store.syncEntities(this.snapshotEntities());
                         return;
                     }
+                    if (tileResult.stairs && this.halted) return;
                     // A doubled-speed step onto a trap sprang it in the log
                     // and nowhere else — the sub-round never applied the
                     // effect (the only trap path that didn't).
@@ -4252,6 +4298,11 @@ export class TurnEngine implements TurnEngineContext {
      * that field is memoized off species and ability and is meant to outlive
      * any one floor — a status must never be able to bake itself into it.
      * Only `walls` moves; a Ghost keeps its water and its lava.
+     *
+     * An Absolute Mover's walls are solid here (no `breakable` is passed to
+     * `canEnterTile`): it breaks a wall only on the leader's own step
+     * (`breakWallUnder`), so every planner that reads this (the AI, an
+     * ally's follow, attack reach) treats rock as rock for it.
      */
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
@@ -7267,7 +7318,31 @@ export class TurnEngine implements TurnEngineContext {
      * `offerStairs` would refuse.
      */
     stairsOfferHere(): StairsOffer['kind'] | null {
-        return this.tileHandler.standingStairsOffer(this.playerAdapter.position)?.kind ?? null;
+        return this.stairsOffer()?.kind ?? null;
+    }
+
+    /**
+     * The staircase `offerStairs` would ask about, and whether it is BESIDE
+     * the leader rather than under them: the one under the leader first,
+     * else the floor's exit on a neighboring tile while a teammate's body
+     * stands on it (ticket stairs-prompt-party). A teammate who answered
+     * Cancel stays on the stairs as a live combatant, the floor host refuses
+     * a step onto a teammate's tile and a swap needs both players, so an
+     * idle teammate there would otherwise leave the party no way off the
+     * floor. From beside, the question and its answer are the same ones;
+     * only the leader stays on their own tile. The detours are never offered
+     * from beside: neither is the only way on.
+     */
+    stairsOffer(): (StairsOffer & { readonly beside: boolean }) | null {
+        const here = this.playerAdapter.position;
+        const under = this.tileHandler.standingStairsOffer(here);
+        if (under) return { ...under, beside: false };
+        for (const offset of ALL_OFFSETS) {
+            const at = { x: here.x + offset.x, y: here.y + offset.y };
+            if (this.tileHandler.standingStairsOffer(at)?.kind !== 'plain') continue;
+            if (this.entityGrid.getAt(at)?.isRemotePeer) return { kind: 'plain', at, beside: true };
+        }
+        return null;
     }
 
     /**
@@ -7281,7 +7356,10 @@ export class TurnEngine implements TurnEngineContext {
      *
      * Only at the leader's own prompt, never mid-round, never while a talk
      * or another stairs question is open. True when the floor is being
-     * left.
+     * left. In a party it also asks about the floor's exit from a tile
+     * beside it while a teammate stands on it (`stairsOffer`): Proceed
+     * leaves by that staircase, and the stairs wait begins where the leader
+     * stands.
      *
      * A Proceed lands while the loop is parked in `waitForAction`, which
      * would otherwise go on waiting for an action on a floor already left.
@@ -7296,7 +7374,7 @@ export class TurnEngine implements TurnEngineContext {
     async offerStairs(): Promise<boolean> {
         if (this.askingStairs || this.talking || this.halted || !this.running) return false;
         if (this.store.phase() !== 'player' || !this.playerAdapter.promptOpen) return false;
-        const offer = this.tileHandler.standingStairsOffer(this.playerAdapter.position);
+        const offer = this.stairsOffer();
         if (!offer) return false;
         this.askingStairs = true;
         let left: boolean;
@@ -7356,12 +7434,29 @@ export class TurnEngine implements TurnEngineContext {
      * and back, which asks again. Unwired leaves at once.
      */
     private async offerPlainStairs(at: GridPosition): Promise<boolean> {
-        if (this.onConfirmStairs && !(await this.onConfirmStairs())) {
-            this.addMessage('dungeon.log.stairs.stayed');
-            return false;
+        if (this.onConfirmStairs) {
+            const answer = await this.onConfirmStairs();
+            if (this.withdrawn(answer)) return false;
+            if (!answer) {
+                this.addMessage('dungeon.log.stairs.stayed');
+                return false;
+            }
         }
         this.tileHandler.leaveByStairs(at, this);
         return true;
+    }
+
+    /**
+     * A question about leaving that the floor took away before it was
+     * answered (ticket stairs-prompt-party): the scene answered null (the
+     * party's stairs vote resolved, or the floor was rebuilt, while it was
+     * open), or this engine was halted while it waited, which is the floor
+     * going without it. Nothing leaves and nothing is said: a "stayed" line
+     * on the floor the party is leaving would be false, and a late Proceed
+     * on the next floor would propose a vote there at once and skip it.
+     */
+    private withdrawn(answer: LeaveAnswer): boolean {
+        return answer === null || this.halted;
     }
 
     /**
@@ -7384,14 +7479,18 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async confirmLeavingUnfinishedMission(): Promise<boolean> {
         if (!this.floorMissionPending?.() || !this.onLeaveUnfinishedMission) return true;
-        if (await this.onLeaveUnfinishedMission()) return true;
+        const answer = await this.onLeaveUnfinishedMission();
+        if (this.withdrawn(answer)) return false;
+        if (answer) return true;
         this.addMessage('dungeon.log.stairs.mission-stayed');
         return false;
     }
 
     private async offerHiddenStairs(): Promise<boolean> {
         if (!this.onHiddenStairs) return false;
-        if (!(await this.onHiddenStairs())) {
+        const answer = await this.onHiddenStairs();
+        if (this.withdrawn(answer)) return false;
+        if (!answer) {
             this.addMessage('dungeon.log.stairs.hidden-declined');
             return false;
         }
@@ -7436,7 +7535,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async offerSealedStairs(at?: GridPosition): Promise<boolean> {
         if (!this.onSealedStairs) return false;
-        if (!(await this.onSealedStairs())) {
+        const answer = await this.onSealedStairs();
+        if (this.withdrawn(answer)) return false;
+        if (!answer) {
             this.addMessage('dungeon.log.stairs.sealed-declined');
             return false;
         }

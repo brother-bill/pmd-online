@@ -54,6 +54,7 @@ export {
     resolveMega,
     megaEligibility,
     megaFormeByName,
+    megaFormeByStone,
 } from './pmd-mega';
 
 // Ability effects (PMD-authentic descriptions + structured mechanics)
