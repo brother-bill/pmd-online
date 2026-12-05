@@ -16,8 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **219** carry a risk flag: 77 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **54** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
+- **220** carry a risk flag: 77 can chain-disable, 121 can one-shot, 40 reach past walls.
+- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **53** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -38,7 +38,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 
 | Move | Gap | File | Source |
 |---|---|---|---|
-| Acrobatics | always doubled: the held item never reaches the calc, so a holder hits as hard as an empty hand | `src/app/features/dungeon/lib/turn-system/strike-inputs.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Acrobatics_(move)) |
 | Aeroblast | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Aeroblast_(move)) |
 | Air Cutter | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Air_Cutter_(move)) |
 | Aqua Cutter | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Aqua_Cutter_(move)) |
@@ -161,7 +160,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Acid | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L28 E6 | Bellsprout, Cradily, Ekans +8 |   |   | same |
 | Acid Armor | ✓ | stat-stages | accuracy eos, stages eos, range eos | L22 E21 | Alcremie, Cryogonal, Glimmet +7; boss: Meltan |   |   | same |
 | Acid Spray |  | stat-stages | range eos, side stages rule | L22 E19 | Eelektrik, Glimmet, Mareanie +2 |   |   | same |
-| Acrobatics |  |   |   | L22 | Emolga, Fletchinder, Fletchling +5 |   |   | differs (no category ticket) |
+| Acrobatics |  | fixed-damage | damage rule override | L22 | Emolga, Fletchinder, Fletchling +5 |   | KO 51% HP | same |
 | Acupressure | ✓ | range | accuracy eos, range eos | L8 E16 | Dodrio, Drapion, Maractus +3 |   |   | same |
 | Aerial Ace | ✓ |   | accuracy eos | L37 E6 TM | Dewott, Ducklett, Fletchinder +9 |   |   | same |
 | Aeroblast | ✓ |   | range eos | L1 | Lugia; boss: Lugia |   |   | differs (no category ticket) |

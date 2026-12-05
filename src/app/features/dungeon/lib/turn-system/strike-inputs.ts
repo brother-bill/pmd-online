@@ -291,6 +291,8 @@ export function strikeDamageContext(
         defenderDigging: target.stats.charging?.moveName === 'Dig',
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
         attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
+        // Acrobatics doubles only for an empty hand.
+        attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
