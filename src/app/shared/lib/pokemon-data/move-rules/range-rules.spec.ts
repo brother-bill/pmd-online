@@ -135,7 +135,7 @@ describe('§4.3: field-wide to the room or the floor', () => {
     it('a damaging move aimed at everyone reaches everyone in the room', () => {
         // The dex has no gen-5-onward damaging `all` move outside the canon
         // table, so Earthquake's shape stands in for one.
-        const quake = variant('earthquake', { target: 'all', name: 'Quake Variant', id: 'quakevariant' as Move['id'] });
+        const quake = variant('earthquake', { target: 'all', name: 'Quake Variant' as Move['name'], id: 'quakevariant' as Move['id'] });
         expect(fieldReach(quake)).toEqual({ range: 'room', target: 'all', cutsCorners: true });
         expect(classifyMove(quake).range).toBe('room');
     });
