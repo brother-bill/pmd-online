@@ -3210,6 +3210,14 @@ export class CombatResolver {
                     applied.statusApplied.push(status);
                 }
             }
+            // One status of a list (Tri Attack, Dire Claw): one more draw,
+            // made only once the chance has landed.
+            if (effect.laysOneOf) {
+                const status = pick(effect.laysOneOf);
+                if (context.applyStatusToEntity?.(target, status, attacker)) {
+                    applied.statusApplied.push(status);
+                }
+            }
             if (effect.volatileStatus) {
                 const status = mapDexStatus(effect.volatileStatus);
                 if (
