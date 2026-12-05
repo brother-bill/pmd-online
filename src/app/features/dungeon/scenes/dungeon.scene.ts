@@ -186,7 +186,7 @@ import {
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
-import { carryBagIntoRun, stockDojoBag } from './carry-bag';
+import { restoredRunBag, stockDojoBag, stockRunBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
 import { resolveHostedStrike, type StrikeIntent } from './host-strike';
@@ -3174,17 +3174,12 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
             const resume = this.run.consumeResume();
             if (resume) {
-                // Quicksave resume (doc 05 §4): saved floor/belly/loot, not the bag
+                // Quicksave resume (doc 05 §4): the saved floor, belly and
+                // run bag, stack for stack. The home bag joins it below.
                 this.dungeonTurnStore.resumeRunState(
                     resume.floor,
                     resume.belly,
-                    resume.inventory.map(i => ({
-                        itemKey: i.itemKey,
-                        count: i.count,
-                        // `sticky: false` would stop clean stacks merging —
-                        // the flag is absent-or-true by contract
-                        ...(i.sticky ? { sticky: true as const } : {}),
-                    })),
+                    restoredRunBag(resume.inventory),
                     resume.turnCount ?? 0,
                     resume.money ?? 0,
                     resume.shopHostile ?? false,
@@ -3225,23 +3220,26 @@ export class DungeonScene extends BaseScene {
                         floor: joinFloor,
                     });
                 }
-                // Carry the persisted bag into the run (doc 08 §3/§4) — the
-                // items MOVE with the team (`carryBagIntoRun`). A dojo bout
-                // takes no bag: a fixed kit, or on the open mat a COPY that
-                // is never written back (`stockDojoBag`).
-                if (this.run.isDojo()) {
-                    this.dojoWalkedOut = false;
-                    await stockDojoBag(this.saveService, this.dungeonTurnStore, this.run);
-                } else {
-                    try {
-                        await carryBagIntoRun(
-                            this.saveService,
-                            this.dungeonTurnStore,
-                            this.run.isActive(),
-                        );
-                    } catch {
-                        /* no bag yet */
-                    }
+            }
+            // Carry the persisted bag into the run (doc 08 §3/§4) — the
+            // items MOVE with the team, under the rank's slot cap
+            // (`stockRunBag`). A resume carries it too, on top of the parked
+            // bag: what was taken out of storage while the run was parked
+            // comes along. A dojo bout takes no bag (and never resumes): a
+            // fixed kit, or on the open mat a COPY that is never written
+            // back (`stockDojoBag`).
+            if (this.run.isDojo()) {
+                this.dojoWalkedOut = false;
+                await stockDojoBag(this.saveService, this.dungeonTurnStore, this.run);
+            } else {
+                try {
+                    await stockRunBag(
+                        this.saveService,
+                        this.dungeonTurnStore,
+                        this.run.isActive(),
+                    );
+                } catch {
+                    /* no bag yet */
                 }
             }
             // Well rested (doc 58 §4.2, item 5): an expedition spends the
