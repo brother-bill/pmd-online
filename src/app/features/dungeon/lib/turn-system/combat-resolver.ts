@@ -5,12 +5,14 @@ import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '
 import { isDevMode } from '@angular/core';
 import {
     calculatePMDDamage,
+    getMoveMechanics,
     getPMDMove,
     moveDamageRule,
     MovePowerError,
     PMD_VARIABLE_DAMAGE,
     rollMagnitude,
     rollPresent,
+    rollHitCount,
     rollPsywave,
     stageToMultiplier,
     pmdGenerations,
@@ -82,7 +84,6 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
-import { secondaryChance } from './secondary-chance';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, isGrounded } from './floor-conditions';
 import {
@@ -404,10 +405,8 @@ export class CombatResolver {
         action: EntityAction,
         context: TurnEngineContext,
     ): Generator<() => CombatResult[]> {
-        const multihit = action.moveName
-            ? pmdGenerations.get(9).moves.get(action.moveName)?.multihit
-            : undefined;
-        if (!multihit) {
+        const hits = action.moveName ? getMoveMechanics(action.moveName).hits : null;
+        if (!hits) {
             yield () => this.resolveStrike(attacker, action, context);
             return;
         }
@@ -420,7 +419,7 @@ export class CombatResolver {
             yield () => this.resolveStrike(attacker, action, context, targets);
             return;
         }
-        const count = this.rollMultihitCount(multihit as number | number[]);
+        const count = rollHitCount(hits);
         let landed = 0;
         for (let strike = 0; strike < count; strike++) {
             const living = targets.filter(target => target.stats.hp > 0);
@@ -497,8 +496,8 @@ export class CombatResolver {
         // with chargedRelease set. Attacker-local state: in MP the release
         // turn replicates like any attack, the charge turn replicates as a
         // no-damage action.
-        const dexEarly = pmdGenerations.get(9).moves.get(moveName);
-        if (dexEarly?.flags.charge && !action.chargedRelease) {
+        const mechanics = getMoveMechanics(moveName);
+        if (mechanics.charge && !action.chargedRelease) {
             // PMD/mainline sun rule: Solar Beam skips its charge in sunshine
             const sunnySkip = moveName === 'Solar Beam' && context.getWeather?.() === 'sunny';
             // No-Charger IQ (doc 16): the charge turn is skipped outright and
@@ -742,7 +741,7 @@ export class CombatResolver {
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
         // like cringe by the status engine's canAct)
         if (
-            dexEarly?.self?.volatileStatus === 'mustrecharge' &&
+            mechanics.recharge &&
             results.some(r => r.hit && r.damage > 0)
         ) {
             context.applyStatusToEntity?.(attacker, 'recharging');
@@ -763,7 +762,7 @@ export class CombatResolver {
         // user does not faint, which is what Damp's line in
         // pmd-ability-effects.ts promises. The hits it made still land.
         const damp =
-            dexEarly?.selfdestruct === 'always'
+            mechanics.selfKo === 'always'
                 ? abilitySuppressesExplosions(this.everyoneOnFloor(context))
                 : undefined;
         if (damp) {
@@ -772,7 +771,7 @@ export class CombatResolver {
                 ability: damp.stats.ability ?? '',
             });
         }
-        if (!damp && dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
+        if (!damp && mechanics.selfKo === 'always' && attacker.stats.hp > 0) {
             emitCombat(context, AppEvents.SCREEN_FLASH, { preset: 'explosion' });
             context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage: attacker.stats.hp });
             attacker.stats.hp = 0;
@@ -1894,7 +1893,7 @@ export class CombatResolver {
             !iqBlocksCrit(target) &&
             !blocksIncomingCrits(target);
 
-        const dexMove = pmdGenerations.get(9).moves.get(moveName);
+        const mechanics = getMoveMechanics(moveName);
 
         // Calculate damage using the pokemon-data layer. A `'resolver'` move
         // is branched by name in `resolveStrike` and never gets here; one that
@@ -2269,14 +2268,15 @@ export class CombatResolver {
             });
         }
 
-        // Drain / recoil straight from dex data (no-mislabel rule: Absorb
+        // Drain / recoil from the move's mechanics (no-mislabel rule: Absorb
         // must heal, Take Down must recoil — both apply even on a KO, like
         // the games). Recoil can faint the attacker; the turn engine's
         // dead-sweep handles the 0-HP body like Counter/Aftermath recoil.
-        if (dexMove?.drain && finalDamage > 0 && attacker.stats.hp > 0) {
+        const { drain, recoil: recoilShare } = mechanics;
+        if (drain && finalDamage > 0 && attacker.stats.hp > 0) {
             const share = Math.max(
                 1,
-                Math.floor((finalDamage * dexMove.drain[0]) / dexMove.drain[1]),
+                Math.floor((finalDamage * drain[0]) / drain[1]),
             );
             if (abilityReversesDrain(target)) {
                 // Liquid Ooze: the drainer takes what it tried to take. It can
@@ -2323,14 +2323,14 @@ export class CombatResolver {
         // Rock Head: the holder pays no recoil at all — checked here rather
         // than zeroing the number, so nothing reports a 0-damage recoil hit.
         if (
-            dexMove?.recoil &&
+            recoilShare &&
             finalDamage > 0 &&
             attacker.stats.hp > 0 &&
             !abilityIgnoresRecoil(attacker)
         ) {
             const recoil = Math.max(
                 1,
-                Math.floor((finalDamage * dexMove.recoil[0]) / dexMove.recoil[1]),
+                Math.floor((finalDamage * recoilShare[0]) / recoilShare[1]),
             );
             context.recordFatalDamage?.(attacker, { source: DEFEAT_SOURCE.recoil, move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
@@ -2402,8 +2402,8 @@ export class CombatResolver {
             // remembers its binder, so the status tick can squeeze for it
             // and free the victim the moment the binder walks off. An
             // `immobilized` with no source is still the ability version.
-            const topVolatile = dexMove?.volatileStatus
-                ? mapDexStatus(String(dexMove.volatileStatus))
+            const topVolatile = mechanics.volatileStatus
+                ? mapDexStatus(mechanics.volatileStatus)
                 : null;
             if (
                 topVolatile &&
@@ -2490,6 +2490,7 @@ export class CombatResolver {
 
         const gen = pmdGenerations.get(9);
         const moveData = gen.moves.get(moveName);
+        const mechanics = getMoveMechanics(moveName);
         let attempted = false;
         const statusApplied: string[] = [];
         let boostDeltas: Record<string, number> = {};
@@ -2518,9 +2519,9 @@ export class CombatResolver {
             ) {
                 statusApplied.push(inflicted);
             }
-        } else if (moveData?.boosts) {
+        } else if (mechanics.boosts) {
             attempted = true;
-            boostDeltas = this.applyStatStages(context, target, moveData.boosts, messages, attacker);
+            boostDeltas = this.applyStatStages(context, target, mechanics.boosts, messages, attacker);
         }
 
         // Rest (doc 30 §1.1, G4d): the dex would sleep the user AND heal it to
@@ -2532,9 +2533,9 @@ export class CombatResolver {
             if (context.applyStatusToEntity?.(target, 'napping', attacker)) {
                 statusApplied.push('napping');
             }
-        } else if (moveData?.status) {
+        } else if (mechanics.status) {
             attempted = true;
-            const status = mapDexStatus(moveData.status);
+            const status = mapDexStatus(mechanics.status);
             if (status && context.applyStatusToEntity?.(target, status, attacker)) {
                 statusApplied.push(status);
             }
@@ -2560,9 +2561,9 @@ export class CombatResolver {
             } else {
                 messages.push(logLine('dungeon.log.combat.failed'));
             }
-        } else if (moveData?.volatileStatus) {
+        } else if (mechanics.volatileStatus) {
             attempted = true;
-            const status = mapDexStatus(String(moveData.volatileStatus));
+            const status = mapDexStatus(mechanics.volatileStatus);
             if (
                 status &&
                 this.applyVolatile(attacker, target, status, m => messages.push(m), context)
@@ -3113,10 +3114,10 @@ export class CombatResolver {
     }
 
     /**
-     * Roll dex secondary effects for a damaging hit (status procs, stat drops,
-     * self boosts). Thunderbolt gets its 10% paralysis for free from dex data;
-     * a move with a dungeon chance of its own (`pmdEffectChance`, every EoS
-     * flinch move) rolls that instead.
+     * Roll a damaging hit's effects (status procs, stat drops, self boosts):
+     * the move's mechanics profile, one effect per dex secondary, each with
+     * the dungeon's chance for it (Thunderbolt's 10% paralysis is the dex's;
+     * Fake Out's cringe is EoS's 35%, from `move-rules/flinch.ts`).
      * Returns what actually landed on the TARGET so the host can replicate
      * the identical outcome to puppet clients (attacker self-boosts stay
      * host-local — puppets no longer resolve enemy combat).
@@ -3128,10 +3129,8 @@ export class CombatResolver {
         context: TurnEngineContext,
     ): { statusApplied: string[]; boostDeltas: Record<string, number> } {
         const applied = { statusApplied: [] as string[], boostDeltas: {} as Record<string, number> };
-        const gen = pmdGenerations.get(9);
-        const moveData = gen.moves.get(moveName);
-        const secondaries = moveData?.secondaries ?? [];
-        if (!moveData || secondaries.length === 0) return applied;
+        const { effects } = getMoveMechanics(moveName);
+        if (effects.length === 0) return applied;
 
         // Serene Grace multiplies the attacker's chances; Shield Dust refuses
         // whatever they roll. Shield Dust deliberately does NOT skip the loop:
@@ -3145,22 +3144,19 @@ export class CombatResolver {
 
         const messages: LogLine[] = [];
         let dusted = false;
-        for (const secondary of secondaries) {
+        for (const effect of effects) {
             // The dungeon's chance, not mainline's: EoS's own per move and
             // status (Fake Out cringes 35%, not 100%), a non-EoS flinch held
-            // to the cap (`secondaryChance`). Still one draw per
-            // secondary, whatever the chance.
-            const lays = secondary.volatileStatus ?? secondary.status;
-            const laid = lays ? mapDexStatus(String(lays)) : null;
-            const base = secondaryChance(moveData.id, laid, secondary.chance ?? 100);
-            const chance = Math.min(1, base * chanceScalar);
+            // to the cap (`move-rules/flinch.ts`). Still one draw per
+            // effect, whatever the chance.
+            const chance = Math.min(1, effect.chance * chanceScalar);
             if (gameplayRng() >= chance) continue;
 
             if (targetImmune) {
                 // The attacker's own boost is not an effect "on this
                 // Pokémon", so Shield Dust does not eat it.
-                if (secondary.self?.boosts) {
-                    this.applyStatStages(context, attacker, secondary.self.boosts, messages, attacker);
+                if (effect.selfBoosts) {
+                    this.applyStatStages(context, attacker, effect.selfBoosts, messages, attacker);
                 }
                 if (!dusted) {
                     dusted = true;
@@ -3174,14 +3170,14 @@ export class CombatResolver {
                 continue;
             }
 
-            if (secondary.status) {
-                const status = mapDexStatus(secondary.status);
+            if (effect.status) {
+                const status = mapDexStatus(effect.status);
                 if (status && context.applyStatusToEntity?.(target, status, attacker)) {
                     applied.statusApplied.push(status);
                 }
             }
-            if (secondary.volatileStatus) {
-                const status = mapDexStatus(String(secondary.volatileStatus));
+            if (effect.volatileStatus) {
+                const status = mapDexStatus(effect.volatileStatus);
                 if (
                     status &&
                     this.applyVolatile(attacker, target, status, m => messages.push(m), context)
@@ -3189,14 +3185,14 @@ export class CombatResolver {
                     applied.statusApplied.push(status);
                 }
             }
-            if (secondary.boosts) {
-                const deltas = this.applyStatStages(context, target, secondary.boosts, messages, attacker);
+            if (effect.boosts) {
+                const deltas = this.applyStatStages(context, target, effect.boosts, messages, attacker);
                 for (const [key, delta] of Object.entries(deltas)) {
                     applied.boostDeltas[key] = (applied.boostDeltas[key] ?? 0) + delta;
                 }
             }
-            if (secondary.self?.boosts) {
-                this.applyStatStages(context, attacker, secondary.self.boosts, messages, attacker);
+            if (effect.selfBoosts) {
+                this.applyStatStages(context, attacker, effect.selfBoosts, messages, attacker);
             }
         }
 
@@ -3740,25 +3736,6 @@ export class CombatResolver {
                 defeatedBy: holder.id,
             });
         }
-    }
-
-    /**
-     * Strike count for a multi-hit move. Mainline [2,5] distribution:
-     * 2 or 3 strikes 35% each, 4 or 5 strikes 15% each; fixed counts stay
-     * fixed; other ranges roll uniform. Single draw (or none for 1-hit).
-     */
-    private static rollMultihitCount(multihit?: number | number[]): number {
-        if (!multihit) return 1;
-        if (typeof multihit === 'number') return multihit;
-        const [min, max] = multihit;
-        if (min === 2 && max === 5) {
-            const r = gameplayRng();
-            for (const entry of BALANCE.multihitDistribution) {
-                if (r < entry.cumulativeChance) return entry.hits;
-            }
-            return max;
-        }
-        return min + randInt(max - min + 1);
     }
 
     /**
