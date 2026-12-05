@@ -33,18 +33,19 @@ describe('stairsPrompt — "Proceed to the next floor?" (#5511)', () => {
 });
 
 describe('confirmStairs — the dungeon\'s answer', () => {
-    it('solo: opens the dialog and returns its answer', async () => {
-        for (const answer of [true, false]) {
+    it('no vote open (solo, or a party nobody has led down yet): the plain question, and its answer', async () => {
+        for (const answer of [true, false, null]) {
             const confirm = vi.fn(async () => answer);
-            await expect(confirmStairs({ partyOnFloor: () => false, confirm, t })).resolves.toBe(answer);
+            await expect(confirmStairs({ voteSecondsLeft: () => undefined, confirm, t })).resolves.toBe(answer);
             expect(confirm).toHaveBeenCalledOnce();
             expect(confirm).toHaveBeenCalledWith(stairsPrompt(t));
         }
     });
 
-    it('with a teammate on the floor: Proceed, and no dialog (ticket stairs-prompt-party)', async () => {
+    it('a party\'s vote open: asked all the same, with its countdown in the note (ticket stairs-prompt-party)', async () => {
         const confirm = vi.fn(async () => false);
-        await expect(confirmStairs({ partyOnFloor: () => true, confirm, t })).resolves.toBe(true);
-        expect(confirm).not.toHaveBeenCalled();
+        await expect(confirmStairs({ voteSecondsLeft: () => 6.5, confirm, t })).resolves.toBe(false);
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(confirm).toHaveBeenCalledWith(stairsPrompt(t, 6.5));
     });
 });
