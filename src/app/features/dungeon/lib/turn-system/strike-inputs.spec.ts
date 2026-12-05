@@ -254,11 +254,11 @@ describe('strikeDamageContext', () => {
             attacker,
             target,
             'Magnitude',
-            { magnitudeLevel: 7, stockpileCount: 2, psywavePercent: 120 },
+            { magnitudeLevel: 7, stockpileCount: 2, psywaveRatio: 300 },
             harness([attacker, target]),
             false,
         );
-        expect(ctx).toMatchObject({ magnitudeLevel: 7, stockpileCount: 2, psywavePercent: 120, isCritical: false });
+        expect(ctx).toMatchObject({ magnitudeLevel: 7, stockpileCount: 2, psywaveRatio: 300, isCritical: false });
     });
 
     it('Cheerleader on an adjacent same-side ally raises the stages the calc sees', () => {
