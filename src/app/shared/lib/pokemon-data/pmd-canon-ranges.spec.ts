@@ -50,8 +50,14 @@ describe('canon PMD move ranges', () => {
     });
 
     it('explicit game overrides still beat canon (deliberate deviations)', () => {
-        // No charge mechanic: Solar Beam ships as a line
-        expect(getPMDMove('Solar Beam').range).toBe('front-10');
+        // Canon is the foe in front; kept ranged for parity with Thunder Wave
+        expect(getPMDMove('Will-O-Wisp').range).toBe('front-10');
+    });
+
+    it('Solar Beam takes its canon row: it charges, then hits in front cutting corners', () => {
+        const solarBeam = getPMDMove('Solar Beam');
+        expect(solarBeam.range).toBe('front-1');
+        expect(solarBeam.cutsCorners).toBe(true);
     });
 
     it('animation types follow the resolved range', () => {

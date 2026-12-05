@@ -143,7 +143,7 @@ describe('EoS variable damage', () => {
         expect(b.damage).toEqual(a.damage);
         expect(rng).toHaveBeenCalledTimes(1);
         expect(calculatePMDDamage('Geodude', 'Squirtle', 'Magnitude', {
-            magnitudeLevel, defenderDigging: true,
+            magnitudeLevel, defenderHiddenIn: 'underground',
         }).damage).toEqual([75, 75]);
     });
 

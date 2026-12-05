@@ -59,6 +59,7 @@ import {
     moveDamageRule,
     pmdGenerations,
     PMD_VARIABLE_DAMAGE,
+    weatherSkipsCharge,
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDMove } from '../../../../shared/lib/pokemon-data';
 import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
@@ -277,12 +278,10 @@ function useValue(
     if (value <= 0 || !moveName) return { value, hurt, knocksOut };
 
     const dex = pmdGenerations.get(9).moves.get(moveName);
-    // A two-turn move spends a turn charging, unless sun (Solar Beam, the
-    // resolver's one by-name skip) or No-Charger skips it.
-    const skipsCharge =
-        (dex?.id === 'solarbeam' && context.getWeather?.() === 'sunny') ||
-        iqNoCharger(entity);
-    if (dex?.flags.charge && !skipsCharge) value *= BALANCE.allyChargeMoveShare;
+    // A two-turn move spends a turn charging, unless the weather (Solar Beam
+    // in sun, the resolver's `weatherSkipsCharge`) or No-Charger skips it.
+    const skipsCharge = weatherSkipsCharge(moveName, context.getWeather?.()) || iqNoCharger(entity);
+    if (getMoveMechanics(moveName).charge && !skipsCharge) value *= BALANCE.allyChargeMoveShare;
     // Recoil, as a share of the partner's own max HP.
     if (entity.stats.maxHp > 0 && !abilityIgnoresRecoil(entity)) {
         let recoil = 0;

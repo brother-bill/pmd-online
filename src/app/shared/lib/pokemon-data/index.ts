@@ -125,3 +125,10 @@ export {
     resolveRecoilMaxHp,
 } from './move-rules/recoil-drain';
 export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';
+export {
+    doublesOnHiddenPlace,
+    hiddenPlaceOf,
+    reachesHiddenPlace,
+    weatherSkipsCharge,
+    type HiddenPlace,
+} from './move-rules/deferred';

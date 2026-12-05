@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` since the EoS fixed, OHKO and HP-based damage on top of them, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.vc0f4134f.json` since the EoS charge, recharge and Set Damage rules on top of them, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,19 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `63262338` today. The fixed, one-hit KO and HP-based damage rules
+- It is `c0f4134f` today. The charge, recharge and Set Damage rules held to
+  Explorers of Sky (2026-12-05, #5461, doc 83 §3.8 and §3.17) moved it from
+  `63262338`: a body on the charge turn of Fly, Dig, Dive, Bounce or Shadow
+  Force is out of reach of every move but the ones that name its place (and
+  Gust, Earthquake and Surf double on it), a Hyper Beam's recharge now costs
+  the turn it promised instead of being ticked away first, Focus Punch
+  charges, Solar Beam hits in front rather than down a ten-tile line, and
+  Future Sight and Doom Desire give their user Set Damage (every hit lands
+  for 30) where they did nothing. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion c0f4134f: 109 rows, 84144
+  sims, 336 candidates"), and `bank.v63262338.json` is gone. §9.5's curve was
+  not re-measured on it.
+- It was `63262338` before that. The fixed, one-hit KO and HP-based damage rules
   held to Explorers of Sky (2026-12-05, #5461, doc 83 §3.2 to §3.4) moved it
   from `0918954e`: Flail, Reversal, Crush Grip, Wring Out, Low Kick, Grass
   Knot, Gyro Ball, Trump Card and Punishment multiply calc-scale power

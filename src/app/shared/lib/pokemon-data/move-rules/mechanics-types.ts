@@ -61,3 +61,11 @@ export interface MoveMechanicsOverride {
     readonly charge?: boolean;
     readonly recharge?: boolean;
 }
+
+/**
+ * Where a two-turn move puts its user for the charge turn (Explorers of Sky's
+ * Flying, Bouncing, Digging, Diving and Shadow Force statuses): out of view,
+ * so no move reaches it but the few that name the place
+ * (`move-rules/deferred.ts`). A leaf type, read by the damage context.
+ */
+export type HiddenPlace = 'sky' | 'underground' | 'underwater' | 'vanished';
