@@ -16,10 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **218** carry a risk flag: 77 can chain-disable, 118 can one-shot, 40 reach past walls.
-- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **54** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
-- **221** carry a risk flag: 78 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **52** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
+- **220** carry a risk flag: 78 can chain-disable, 118 can one-shot, 40 reach past walls.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **52** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -363,10 +361,6 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Fiery Wrath |  | flinch |   | L1 |   |   | chain cringe | same |
 | Fillet Away |  | stat-stages, self-ko | stages rule, HP cost rule | L1 |   |   |   |   |
 | Final Gambit |  | fixed-damage, self-ko | damage rule override, HP cost rule | L8 E18 | Accelgor, Annihilape, Basculin +2 |   | KO fixed | same |
-| Fire Blast | ✓ | status-chance | range eos | L21 TM | Braixen, Crocalor, Delphox +13; boss: Blacephalon, Entei |   |   | same |
-| Fire Fang | ✓ | flinch, status-chance | cringe chance eos | L39 E37 | Arcanine, Charizard, Charmander +5; boss: Heatran, Reshiram |   | chain cringe | same |
-| Fillet Away |  | stat-stages, self-ko | stages rule | L1 |   |   |   |   |
-| Final Gambit |  | fixed-damage, self-ko | damage rule override | L8 E18 | Accelgor, Annihilape, Basculin +2 |   | KO fixed, KO self | same |
 | Fire Blast | ✓ | status-chance | range eos, burn chance eos | L21 TM | Braixen, Crocalor, Delphox +13; boss: Blacephalon, Entei |   |   | same |
 | Fire Fang | ✓ | flinch, status-chance | burn chance eos, cringe chance eos | L39 E37 | Arcanine, Charizard, Charmander +5; boss: Heatran, Reshiram |   | chain cringe | same |
 | Fire Lash |  | stat-stages | side stages rule | L4 | Centiskorch, Sizzlipede |   |   | same |
