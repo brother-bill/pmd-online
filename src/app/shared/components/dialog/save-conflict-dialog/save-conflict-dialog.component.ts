@@ -165,7 +165,7 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
             .outcomes {
                 margin: 0 0 8px;
                 padding-inline-start: 1.2em;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 
