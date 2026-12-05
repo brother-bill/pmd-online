@@ -7402,7 +7402,8 @@
                 "connected": "Connected to party {{code}}: another player is linked.",
                 "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
                 "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later.",
-                "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Strict networks (some mobile, school and work networks) can block this. Choose Retry, or try another network, for example Wi-Fi instead of mobile data."
+                "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Choose Retry, or try another network. On the same Wi-Fi, one of you can switch to mobile data.",
+                "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks."
             },
             "dialog": {
                 "label": "Play together",
@@ -7424,7 +7425,8 @@
                 "no-signaling": "Could not reach the signaling network.",
                 "bad-code": "Codes are 6 letters/numbers, e.g. QK7PW3.",
                 "left": "Left the party.",
-                "retry": "Retry"
+                "retry": "Retry",
+                "sign-in": "Sign in"
             },
             "desync": {
                 "title": "The floor went out of sync",

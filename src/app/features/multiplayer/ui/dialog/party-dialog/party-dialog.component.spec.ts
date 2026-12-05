@@ -11,6 +11,7 @@ import { DojoSessionService } from '../../../services/dojo-session.service';
 import { TurnCredentialsService } from '../../../services/turn-credentials.service';
 import { WorldDirectoryService } from '../../../services/world-directory.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { PartyDialogComponent } from './party-dialog.component';
 import { PartyStatusDialogComponent } from '../party-status-dialog/party-status-dialog.component';
 import { environment } from '../../../../../../environments/environment';
@@ -87,8 +88,10 @@ class FakeTrades {
     }
 }
 
-async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number } = {}) {
+async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedIn?: boolean } = {}) {
     const session = new FakeSession();
+    const signedIn = signal(opts.signedIn ?? false);
+    const openSignIn = vi.fn(async () => undefined);
     const trades = new FakeTrades();
     const confirm = vi.fn(async () => opts.confirm ?? false);
     const close = vi.fn();
@@ -102,7 +105,8 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number } = {}) 
             { provide: TurnCredentialsService, useValue: { prefetch } },
             // The Zosma row's services; with no world configured it renders nothing.
             { provide: WorldDirectoryService, useValue: { load: async () => null, worlds: signal(null), stale: signal(false) } },
-            { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+            { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
+            { provide: AuthFlowHostService, useValue: { openSignIn } },
             { provide: GAME_CLOCK, useValue: { deviceOffsetMs: () => opts.deviceOffsetMs ?? null, ensureSynced: async () => false } },
             { provide: DialogRef, useValue: { close } },
             {
@@ -140,7 +144,7 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number } = {}) 
         Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
             b => (b.textContent ?? '').trim() === name,
         );
-    return { fixture, root, session, trades, confirm, close, prefetch, button };
+    return { fixture, root, session, trades, confirm, close, prefetch, button, signedIn, openSignIn };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -250,8 +254,8 @@ describe('PartyDialogComponent — a full party', () => {
  * session's live-link state before it says anybody connected.
  */
 describe('PartyDialogComponent — joining', () => {
-    async function joined() {
-        const ui = await setup();
+    async function joined(opts: { signedIn?: boolean } = {}) {
+        const ui = await setup(opts);
         ui.fixture.componentInstance['joinCode'].set('qk7pw3');
         ui.button('Join')!.click();
         await ui.fixture.whenStable();
@@ -301,11 +305,13 @@ describe('PartyDialogComponent — joining', () => {
     });
 
     it('says a teammate answered but could not be reached, and offers Retry (Sentry 2026-12-02)', async () => {
-        const ui = await joined();
+        const ui = await joined({ signedIn: true });
         expect(ui.button('Retry')).toBeFalsy();
         ui.session.joinUnanswered.set('no-route');
         ui.fixture.detectChanges();
         expect(ui.root.querySelector('.join-notice')!.textContent).toContain('story.party.join.no-route {"code":"QK7PW3"}');
+        // Signed in, the room already had the relay: nothing to sign in for.
+        expect(ui.button('Sign in')).toBeFalsy();
         const joinParty = vi.spyOn(ui.session, 'joinParty');
         ui.button('Retry')!.click();
         await ui.fixture.whenStable();
@@ -315,6 +321,34 @@ describe('PartyDialogComponent — joining', () => {
         ui.session.live.set(true);
         ui.fixture.detectChanges();
         expect(ui.button('Retry')).toBeFalsy();
+    });
+
+    it('tells a guest who could not reach a teammate to sign in for the relay, and offers Sign in beside Retry (doc 52 §2.4)', async () => {
+        const ui = await joined({ signedIn: false });
+        ui.session.joinUnanswered.set('no-route');
+        ui.fixture.detectChanges();
+        const notice = ui.root.querySelector('.join-notice')!;
+        expect(notice.textContent).toContain('story.party.join.no-route-guest {"code":"QK7PW3"}');
+        expect(ui.button('Retry')).toBeTruthy();
+        ui.button('Sign in')!.click();
+        expect(ui.openSignIn).toHaveBeenCalledTimes(1);
+
+        // Signed in now: the plain notice, no Sign in, and Retry joins with the relay.
+        ui.signedIn.set(true);
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')).toBe(notice);
+        expect(notice.textContent).toContain('story.party.join.no-route {"code":"QK7PW3"}');
+        expect(ui.button('Sign in')).toBeFalsy();
+        expect(ui.button('Retry')).toBeTruthy();
+    });
+
+    it('offers Sign in for an unreachable teammate only, never while waiting or when nobody answered', async () => {
+        const ui = await joined({ signedIn: false });
+        expect(ui.button('Sign in')).toBeFalsy();
+        ui.session.joinUnanswered.set('no-peer');
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')!.textContent).toContain('story.party.join.no-peer');
+        expect(ui.button('Sign in')).toBeFalsy();
     });
 
     it('drops the acknowledgement once the party is left', async () => {

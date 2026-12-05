@@ -880,3 +880,38 @@ resume and tickets (elapsed time, the client never reads `exp`), TURN
 credentials (relative TTL), floor sync, votes, trades, the café (`ServerClock`
 against the relay's times), rescue and SOS deadlines, the daily board and raid
 week, and rhythm (server time when trusted, otherwise its own offset).
+
+## §9 Joining by code fails on one Wi-Fi or a strict network (2026-12-05)
+
+Two players reported on Discord that joining by code fails on the same
+Wi-Fi and on a restricted network. Their issue and connection reports were
+requested and had not arrived when this was written, so the cause is not
+confirmed. The code points two ways:
+
+- **Same Wi-Fi.** Every host candidate goes out as an mDNS name (§1), so two
+  devices on one network pair host↔host only where multicast DNS resolves,
+  and srflx↔srflx only where the router hairpins. Client isolation, guest
+  networks and mesh systems often allow neither. A TURN relay candidate on
+  either side gets past both.
+- **Guests get no TURN** (§2.4, §6). A signed-out player's room is STUN-only,
+  so for a guest both cases end in `no-route`. The join notice then told them
+  to try "Wi-Fi instead of mobile data", which is wrong advice for players
+  already on one Wi-Fi.
+
+**As built.** `joinNoticeKey` takes whether the player is signed in. A guest
+whose teammate answered and could not be reached gets
+`story.party.join.no-route-guest`, which says that signing in lets the
+connection go through the game's relay, and a Sign in button
+(`AuthFlowHostService.openSignIn`) beside Retry. Retry after signing in joins
+with the TURN set. The signed-in `no-route` text now covers one shared Wi-Fi
+too (one of the two can switch to mobile data).
+
+**What the reports should settle.** The `turn-creds` entry and the attempt's
+`transport` (`stun-only` with `signed-out`, or `turn-not-gathered`), the
+local and remote candidate counts (`relay:0` on both sides means no TURN in
+the pairing), and the join `stage` (`pairing` is a route failure,
+`announced` is signaling). A `turn-not-gathered` while signed in points at
+the relay or a network that blocks 3478 on UDP and TCP, which TLS on 443
+(phase B) would answer. Guests in `stun-only` point at opening the TURN
+endpoint to guests (`@Public()` with a per-IP throttle, §2.4), an api-time
+change.
