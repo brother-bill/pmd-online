@@ -1,4 +1,4 @@
-import { getPMDMove, GUARD_STATES_BY_MOVE, pmdGenerations, PROTECTION_STATES } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, pmdGenerations, PROTECTION_STATES_BY_NAME } from '../../../../shared/lib/pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
 import type { StatusType } from '../../../../shared/types/status';
@@ -18,11 +18,6 @@ export const WEATHER_SETTING_MOVES: Record<string, WeatherType> = {
     Snowscape: 'hail',
 };
 
-/** A dex id's display name, the key every by-name table here uses. */
-function dexName(id: string): string {
-    return pmdGenerations.get(9).moves.get(id)?.name ?? id;
-}
-
 /**
  * The defensive-state moves (doc 30 §1.1, G4a) and the PMD state each one
  * grants. The protecting rows are built from `move-rules/protection.ts`
@@ -33,9 +28,9 @@ function dexName(id: string): string {
  * from; the resolver reads the guards off `getMoveMechanics(...).guard`.
  */
 export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
-    ...Object.fromEntries(
-        Object.entries({ ...GUARD_STATES_BY_MOVE, ...PROTECTION_STATES }).map(([id, state]) => [dexName(id), state]),
-    ),
+    // Built at module load, before the dex has loaded, so these rows come
+    // by display name from the rule file and never through the dex.
+    ...PROTECTION_STATES_BY_NAME,
     // EoS's reactive states (movelist.txt): each is cast on the user and
     // answers the hits it takes while it lasts (`CombatResolver.reflectDamage`).
     // Their dex category stays Physical/Special — that is the category they

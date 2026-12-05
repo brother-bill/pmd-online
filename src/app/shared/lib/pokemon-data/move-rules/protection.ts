@@ -38,12 +38,14 @@ import { byId, resolveLayers, type MoveCategoryRule, type MoveRuleInput, type Re
  *    is also protected from the effects of moves"; items, traps and
  *    explosions still reach it.
  *
- * Keyed by dex id.
+ * Keyed by display name, the key the turn system's by-name tables use; the
+ * dex ids are derived (`byDexId`), so nothing here reads the dex, which
+ * loads after this module does.
  */
-const EOS_GUARDS: Readonly<Record<string, MoveGuard>> = Object.freeze({
-    protect: Object.freeze({ state: 'protect', reach: 'self', odds: 'chain' }),
-    detect: Object.freeze({ state: 'protect', reach: 'self', odds: 'chain' }),
-    endure: Object.freeze({ state: 'enduring', reach: 'self', odds: 'chain' }),
+const EOS_GUARD_NAMES: Readonly<Record<string, MoveGuard>> = Object.freeze({
+    Protect: Object.freeze({ state: 'protect', reach: 'self', odds: 'chain' }),
+    Detect: Object.freeze({ state: 'protect', reach: 'self', odds: 'chain' }),
+    Endure: Object.freeze({ state: 'enduring', reach: 'self', odds: 'chain' }),
 });
 
 /** A self shield: EoS's Protect, plus what a turned-away contact move costs. */
@@ -82,21 +84,31 @@ function teamGuard(state: StatusType, odds: MoveGuard['odds'] = 'chain'): MoveGu
  *    "first turn only" becomes the first guard, as doc 83 §4.2 turns a
  *    first-turn rule into a first use.
  *
- * Keyed by dex id.
+ * Keyed by display name, as the EoS table is.
  */
-const RULE_GUARDS: Readonly<Record<string, MoveGuard>> = Object.freeze({
-    kingsshield: shield({ boosts: { atk: -1 } }),
-    spikyshield: shield({ maxHpShare: [1, 8] }),
-    banefulbunker: shield({ status: 'poison' }),
-    obstruct: shield({ boosts: { def: -2 } }),
-    silktrap: shield({ boosts: { spe: -1 } }),
-    burningbulwark: shield({ status: 'burn' }),
-    maxguard: shield(),
-    wideguard: teamGuard('wideGuard'),
-    quickguard: teamGuard('quickGuard'),
-    craftyshield: teamGuard('craftyShield'),
-    matblock: teamGuard('matBlock', 'first'),
+const RULE_GUARD_NAMES: Readonly<Record<string, MoveGuard>> = Object.freeze({
+    "King's Shield": shield({ boosts: { atk: -1 } }),
+    'Spiky Shield': shield({ maxHpShare: [1, 8] }),
+    'Baneful Bunker': shield({ status: 'poison' }),
+    Obstruct: shield({ boosts: { def: -2 } }),
+    'Silk Trap': shield({ boosts: { spe: -1 } }),
+    'Burning Bulwark': shield({ status: 'burn' }),
+    'Max Guard': shield(),
+    'Wide Guard': teamGuard('wideGuard'),
+    'Quick Guard': teamGuard('quickGuard'),
+    'Crafty Shield': teamGuard('craftyShield'),
+    'Mat Block': teamGuard('matBlock', 'first'),
 });
+
+/** A display-name table re-keyed by dex id (`@pkmn/data`'s rule: lowercase, letters and digits only). */
+function byDexId<T>(table: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
+    return Object.freeze(
+        Object.fromEntries(Object.entries(table).map(([name, value]) => [name.toLowerCase().replace(/[^a-z0-9]/g, ''), value])),
+    );
+}
+
+const EOS_GUARDS = byDexId(EOS_GUARD_NAMES);
+const RULE_GUARDS = byDexId(RULE_GUARD_NAMES);
 
 /** The guard a move puts up: override, then EoS, then doc 83's rule. No dex layer. */
 export function resolveGuard(input: MoveRuleInput): Resolved<MoveGuard | null> {
@@ -111,14 +123,29 @@ export function resolveGuard(input: MoveRuleInput): Resolved<MoveGuard | null> {
 /**
  * The protecting states that are not guards, each the EoS status its move
  * gives its user (doc 30 §1.1, G4a). Their lengths are the status engine's.
- * Keyed by dex id.
+ * Keyed by display name.
  */
-export const PROTECTION_STATES: Readonly<Record<string, StatusType>> = Object.freeze({
-    reflect: 'reflect',
-    lightscreen: 'lightScreen',
-    safeguard: 'safeguard',
-    mist: 'mist',
+const PROTECTION_STATE_NAMES: Readonly<Record<string, StatusType>> = Object.freeze({
+    Reflect: 'reflect',
+    'Light Screen': 'lightScreen',
+    Safeguard: 'safeguard',
+    Mist: 'mist',
 });
+
+/**
+ * Every protecting move by display name with the state it lays: the guards
+ * and the other states. The turn system's `DEFENSIVE_STATUS_MOVES` is built
+ * from this, at module load, which is why no row here needs the dex.
+ */
+export const PROTECTION_STATES_BY_NAME: Readonly<Record<string, StatusType>> = Object.freeze({
+    ...Object.fromEntries(
+        Object.entries({ ...EOS_GUARD_NAMES, ...RULE_GUARD_NAMES }).map(([name, guard]) => [name, guard.state]),
+    ),
+    ...PROTECTION_STATE_NAMES,
+});
+
+/** The protecting states that are not guards, keyed by dex id. */
+export const PROTECTION_STATES: Readonly<Record<string, StatusType>> = byDexId(PROTECTION_STATE_NAMES);
 
 /** Every guard move, keyed by dex id, with the state it lays. */
 export const GUARD_STATES_BY_MOVE: Readonly<Record<string, StatusType>> = Object.freeze(

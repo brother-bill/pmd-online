@@ -4,6 +4,7 @@ import {
     GUARD_STATES_BY_MOVE,
     guardHolds,
     PROTECTION_MOVE_IDS,
+    PROTECTION_STATES_BY_NAME,
     protectionRule,
     resolveGuard,
     type GuardedAttack,
@@ -38,6 +39,12 @@ describe('move rules: protection', () => {
 
     it('keys its lists by dex id', () => {
         for (const id of PROTECTION_MOVE_IDS) expect(moveRuleInput(id).dex?.id, id).toBe(id);
+    });
+
+    it("keys the by-name table by the dex's own display names (it is built before the dex loads)", () => {
+        for (const name of Object.keys(PROTECTION_STATES_BY_NAME)) {
+            expect(moveRuleInput(name).dex?.name, name).toBe(name);
+        }
     });
 
     it('takes Protect, Detect and Endure from Explorers of Sky: one chain, the user only', () => {

@@ -126,6 +126,7 @@ export {
     GUARD_STATES_BY_MOVE,
     guardHolds,
     PROTECTION_STATES,
+    PROTECTION_STATES_BY_NAME,
 } from './move-rules/protection';
 export {
     EOS_DRAIN_SHARE,
