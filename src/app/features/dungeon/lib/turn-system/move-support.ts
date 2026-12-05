@@ -389,15 +389,6 @@ export const GRUDGE_MOVE = 'Grudge';
 export const TELEPORT_MOVE = 'Teleport';
 
 /**
- * Volt Switch (Gates to Infinity, Super Mystery Dungeon): damage, then the
- * user trades tiles with a teammate standing right behind it, if there is
- * one (`swapTeammates`). U-turn is not here on purpose: it is in Explorers
- * of Sky, which plays it as plain damage, and the swap only starts in Gates
- * to Infinity.
- */
-export const VOLT_SWITCH_MOVE = 'Volt Switch';
-
-/**
  * Dungeon moves 2/2: the foe-facing and floor-wide moves whose effect the dex
  * keeps in an `onHit`, a `condition` or a field hook we do not run. Same
  * contract as the first half's tables: the resolver branches on exactly

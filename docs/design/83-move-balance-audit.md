@@ -858,7 +858,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Vine Whip | ✓ |   | range eos | L25 E3 | Bellsprout, Chespin, Flabébé +1 | Bulbasaur, Snivy |   | same |
 | Vise Grip | ✓ |   |   | L19 | Corphish, Grubbin, Klang +1 |   |   | same |
 | Vital Throw | ✓ |   | accuracy eos | L10 E3 | Machoke, Makuhita, Pancham +1 |   |   | same |
-| Volt Switch |  |   |   | L9 | Emolga, Heliolisk, Kilowattrel +1; boss: Thundurus |   |   | same |
+| Volt Switch |  |   | teammate swap rule | L9 | Emolga, Heliolisk, Kilowattrel +1; boss: Thundurus |   |   | same |
 | Volt Tackle | ✓ | status-chance, recoil-drain | range eos | E4 |   |   | chain paralysis, KO 53% HP | same |
 | Wake-Up Slap | ✓ |   |   | L20 E16 | Froslass, Gurdurr, Hariyama +9; boss: Meloetta |   |   | same |
 | Water Gun | ✓ |   | range eos | L119 E3 | Anorith, Azurill, Barboach +37; boss: Suicune | Froakie, Mudkip, Oshawott +3 |   | same |

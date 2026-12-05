@@ -60,4 +60,5 @@ export interface MoveMechanicsOverride {
     readonly selfKo?: MoveSelfKo | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    readonly swapsBehind?: boolean;
 }

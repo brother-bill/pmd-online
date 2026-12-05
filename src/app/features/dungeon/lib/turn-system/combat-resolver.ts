@@ -137,7 +137,6 @@ import {
     STRENGTH_SAP_MOVE,
     TEAM_CURE_MOVES,
     TELEPORT_MOVE,
-    VOLT_SWITCH_MOVE,
     TOPSY_TURVY_MOVE,
     TRICK_ROOM_MOVE,
     TYPE_GATED_BOOSTS,
@@ -694,7 +693,7 @@ export class CombatResolver {
                       }),
             );
             // Volt Switch's trade does not wait on a hit: the move was used.
-            if (moveName === VOLT_SWITCH_MOVE) this.switchWithTeammateBehind(attacker, action, context);
+            if (mechanics.swapsBehind) this.switchWithTeammateBehind(attacker, action, context);
             return [
                 {
                     hit: false,
@@ -806,9 +805,9 @@ export class CombatResolver {
             });
         }
 
-        // Volt Switch: after its hits, the user trades tiles with the
-        // teammate right behind it.
-        if (moveName === VOLT_SWITCH_MOVE) this.switchWithTeammateBehind(attacker, action, context);
+        // Volt Switch (`swapsBehind`, move-rules/teammate-swap.ts): after
+        // its hits, the user trades tiles with the teammate right behind it.
+        if (mechanics.swapsBehind) this.switchWithTeammateBehind(attacker, action, context);
 
         return results;
     }

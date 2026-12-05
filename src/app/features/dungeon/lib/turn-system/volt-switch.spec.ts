@@ -12,7 +12,6 @@ import { TurnEngine } from './turn-engine';
 import { createEntityStats } from './entity-stats-factory';
 import { resolvePartyStrike } from './party-strike-resolver';
 import { RemotePeerEntity } from './remote-peer-entity';
-import { VOLT_SWITCH_MOVE } from './move-support';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { FLOOR_SEED, partyStrikeWorld } from '../../../../../testing/party-strike.harness';
 import { pushLog } from '../../../../../testing/log-text';
@@ -74,7 +73,7 @@ function board(entities: DungeonEntity[]) {
 }
 
 function cast(user: DungeonEntity, context: TurnEngineContext, direction = user.direction) {
-    return CombatResolver.resolve(user, { type: 'attack', moveName: VOLT_SWITCH_MOVE, direction }, context);
+    return CombatResolver.resolve(user, { type: 'attack', moveName: 'Volt Switch', direction }, context);
 }
 
 /** The leader at (2, 2) facing right, a foe in front of it. */
@@ -206,7 +205,7 @@ describe('Volt Switch on a shared floor (doc 55): the floor host records the tra
             },
         };
         const run = () =>
-            resolvePartyStrike(ctx, base.mirror, { moveName: VOLT_SWITCH_MOVE, direction: 'right' }, { floorSeed: FLOOR_SEED, seq: 1 }, { localPeerId: 'aaa-host' });
+            resolvePartyStrike(ctx, base.mirror, { moveName: 'Volt Switch', direction: 'right' }, { floorSeed: FLOOR_SEED, seq: 1 }, { localPeerId: 'aaa-host' });
         return { ...base, mate, run };
     }
 
@@ -337,7 +336,7 @@ describe("Volt Switch in the turn engine (`TurnEngine.swapTeammates`)", () => {
         engine.puppetEnemyPhase = () => true;
 
         // The replay itself is not this spec's: only that the attack was Volt Switch.
-        void engine.applyReplicatedEnemyAttack('enemy-0', 'left', VOLT_SWITCH_MOVE, []).catch(() => undefined);
+        void engine.applyReplicatedEnemyAttack('enemy-0', 'left', 'Volt Switch', []).catch(() => undefined);
         engine.applyReplicatedEnemyMove('enemy-0', { x: 5, y: 4 }, 'right');
         engine.applyReplicatedEnemyMove('enemy-1', { x: 4, y: 4 }, 'left');
 

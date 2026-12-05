@@ -77,7 +77,7 @@ import {
     wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
-import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import {
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
@@ -155,7 +155,6 @@ import {
     strikesOnCast,
     TERRAINS,
     TOGGLED_CONDITIONS,
-    VOLT_SWITCH_MOVE,
     WEATHER_SETTING_MOVES,
     type FloorConditionType,
 } from './move-support';
@@ -6295,7 +6294,7 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<void> {
         // Now, not when the replay runs: the trade's steps are ordered right
         // behind this attack and may be applied before its replay starts.
-        if (moveName === VOLT_SWITCH_MOVE) this.voltSwitchers.add(enemyId);
+        if (moveName !== undefined && getMoveMechanics(moveName).swapsBehind) this.voltSwitchers.add(enemyId);
         const replay = this.replicatedEnemyAttackQueue.then(() =>
             this.replayEnemyAttack(enemyId, direction, moveName, hits),
         );

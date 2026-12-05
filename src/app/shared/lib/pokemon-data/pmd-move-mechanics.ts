@@ -6,6 +6,7 @@ import { pmdGenerations } from './pmd-generations';
 import type { PMDMoveRange } from './pmd-types';
 import { counterRule } from './move-rules/counter';
 import { deferredRule, resolveCharge, resolveRecharge } from './move-rules/deferred';
+import { resolveSwapsBehind } from './move-rules/teammate-swap';
 import { mapDexStatus } from './move-rules/dex-status';
 import { fixedDamageRule, resolveDamageRule } from './move-rules/fixed-damage';
 import { flinchChance, flinchRule } from './move-rules/flinch';
@@ -188,6 +189,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolveSelfKo(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        swapsBehind: resolveSwapsBehind(input),
     };
     const fields: MoveMechanicFields = {
         accuracy: input.accuracy,
@@ -205,6 +207,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        swapsBehind: resolved.swapsBehind.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
@@ -221,6 +224,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        swapsBehind: resolved.swapsBehind.source,
     });
 
     return Object.freeze({
