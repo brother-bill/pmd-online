@@ -2485,6 +2485,26 @@ export const BALANCE = {
          * default): Population Bomb's 10 becomes 5, power unchanged.
          */
         hitCap: 5,
+        /**
+         * The highest chance a damaging move EoS never had may lay a
+         * turn-costing status at (doc 83 §4.1, §6(c)'s default: 30%), 0 to
+         * 1, before Serene Grace. Today only the trapping rule reads it
+         * (Infestation, Snap Trap, Thunder Cage, Spirit Shackle, Anchor
+         * Shot: the dex's 100% becomes 30%); the status ticket's sleep,
+         * paralysis, freeze and confusion read it when that ticket lands.
+         */
+        statusChanceCap: 0.3,
+        /**
+         * Doc 83 §5.1's chain-disable guard for a hold: once an
+         * `immobilized` comes off a body (it ran out, its binder walked
+         * off, a cure), nothing can immobilize that body again for this
+         * many of its own turns. Every source obeys it (a trapping move,
+         * Arena Trap, Mean Look), and an EoS move too, because EoS has no
+         * such guard: `TryInflictConstrictionStatus` and
+         * `TryInflictShadowHoldStatus` refuse only a body that is still
+         * held. With 1, the freed body gets one round to walk away.
+         */
+        immobilizeGraceTurns: 1,
     },
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,

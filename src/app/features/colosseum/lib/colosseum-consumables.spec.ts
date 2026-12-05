@@ -378,7 +378,9 @@ describe('determinism', () => {
         // reading stat stages off the EoS table (+10 is ×2.25, not ×4), and
         // when the flinch moves took their EoS cringe chances (#5461), and
         // when stat moves took EoS's stage counts (Swords Dance +2 steps,
-        // not +4; doc 83 §4.9): all combat changes, not token ones.
+        // not +4; doc 83 §4.9), and when the binding moves took EoS's 10%
+        // constriction and a hold its one-turn grace (doc 83 §3.9): all
+        // combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -387,7 +389,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('3a5d5d1e');
+        expect(h.toString(16).padStart(8, '0')).toBe('f9ab6c6d');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

@@ -387,10 +387,10 @@ export const ONE_SHOT_SHARE = 0.5;
 
 /**
  * Doc 83 §4.1's cap for a turn-costing status on a damaging move EoS never
- * had (§6(c)'s recommended default). Not a `BALANCE` number yet: the status
- * ticket adds it, and this audit reads it from there once it exists.
+ * had (§6(c)'s recommended default), read from where the trapping rule
+ * reads it.
  */
-export const DOC83_STATUS_CHANCE_CAP = 0.3;
+export const DOC83_STATUS_CHANCE_CAP = BALANCE.moveRules.statusChanceCap;
 
 /** Doc 83 §4.4's hit cap, read from where the multi-hit rule reads it. */
 export const DOC83_HIT_CAP = BALANCE.moveRules.hitCap;
@@ -454,6 +454,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     selfKo: 'self-KO',
     charge: 'charge',
     recharge: 'recharge',
+    trap: 'trap',
 };
 
 /** `range eos`, `cringe eos`: every field (and effect) whose value is not the dex fallback. */
@@ -480,6 +481,9 @@ function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTar
         }
         const inflicted = MOVE_INFLICTED_STATUSES[name];
         if (inflicted) laid.push(inflicted);
+        // The hold a trapping move lays (`move-rules/trapping.ts`), Spirit
+        // Shackle's and Anchor Shot's included, which no dex field names.
+        if (mechanics.trap && mechanics.trap.chance > 0) laid.push('immobilized');
     }
     return laid;
 }
@@ -625,6 +629,14 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
                 source: 'doc 83 §4.1',
             });
         }
+    }
+    if (!eos && category !== 'Status' && mechanics.trap && mechanics.trap.chance > DOC83_STATUS_CHANCE_CAP) {
+        gaps.push({
+            gap: `immobilize ${Math.round(mechanics.trap.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
+            owner: 'trapping',
+            file: `${rules}/trapping.ts`,
+            source: 'doc 83 §4.1',
+        });
     }
     if (category !== 'Status' && mechanics.priority > 0 && mechanics.sources.range === 'dex' && mechanics.range !== 'front-2') {
         gaps.push({ gap: `priority +${mechanics.priority} plays as ${mechanics.range}; §4.2 makes it the front-2 dash`, owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §4.2' });

@@ -13,7 +13,7 @@ import {
 } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
-import type { DungeonEntity, EntityStatus } from './entity-types';
+import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -1538,11 +1538,27 @@ function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
  * a seed with no seeder, a Disable naming no move, Foresight on a
  * non-Ghost), Sleepless, type immunity, the boss block, held-item, ability
  * and IQ immunity, Safeguard (majors only: Yawn lands, its eventual sleep
- * does not), the same state already up, and one major at a time.
+ * does not), the same state already up, the chain-disable grace after one
+ * came off (`inChainGrace`), and one major at a time.
  *
  * `source` is whoever would inflict it and `data` the state's own payload
  * (the Encore'd or Disabled move name), as `apply` takes them.
  */
+/**
+ * Doc 83 §5.1's chain-disable guard: the states that, once they come off a
+ * body, cannot be put back on it for a while, and for how many of its own
+ * turns. Only the hold is here today (the trapping ticket); cringe and sleep
+ * join it with their own tickets.
+ */
+function chainGraceTurns(type: StatusType): number {
+    return type === 'immobilized' ? BALANCE.moveRules.immobilizeGraceTurns : 0;
+}
+
+/** Is `type` refused on `entity` because one just came off it (`chainGraceTurns`)? */
+export function inChainGrace(entity: DungeonEntity, type: StatusType): boolean {
+    return (entity.statusGrace?.[type] ?? 0) > 0;
+}
+
 export function statusRefused(
     entity: DungeonEntity,
     type: StatusType,
@@ -1573,6 +1589,8 @@ export function statusRefused(
     // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
     if (meta.major && hasStatus(entity, 'safeguard')) return true;
     if (hasStatus(entity, type)) return true;
+    // Doc 83 §5.1: a body just freed from a hold cannot be held again yet.
+    if (inChainGrace(entity, type)) return true;
     if (!meta.major) return false;
     const superseded = supersededBy(entity, type);
     return getStatuses(entity).some(s => STATUS_META[s.type].major && !superseded.includes(s.type));
@@ -1613,6 +1631,9 @@ export class StatusEngine {
      * (the Encore'd move name). Both end up in `EntityStatus.data` for the
      * G4b states that remember their author — a Leech Seed with no seeder
      * has nowhere to send the HP, so it is refused rather than laid inert.
+     *
+     * `options.turns` is a move's own length for the state (a trapping
+     * move's hold, `MoveTrap.turns`), drawn in place of the table's.
      */
     apply(
         entity: DungeonEntity,
@@ -1620,6 +1641,7 @@ export class StatusEngine {
         addMessage?: AddMessage,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean {
         const meta = STATUS_META[type];
         // All entry routes share this refusal, before any duration RNG draw.
@@ -1647,7 +1669,7 @@ export class StatusEngine {
         // Beneficial states are the holder's own doing and are left alone —
         // a Natural Cure that expired its owner's Reflect early would be a
         // penalty wearing a cure's name.
-        let turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        let turnsLeft = meta.duration ? this.rollDuration(options?.turns ?? meta.duration) : -1;
         if (!meta.beneficial) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
         if (entity.isBoss && turnsLeft > 0) {
             // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
@@ -1713,6 +1735,9 @@ export class StatusEngine {
         addMessage: AddMessage | undefined,
         env: StatusTickEnv | undefined,
     ): { damage: number } {
+        // Before anything comes off this tick, so a hold that ends now keeps
+        // its full grace through the round that follows.
+        this.tickChainGrace(entity);
         const statuses = entity.statuses;
         if (!statuses || statuses.length === 0) return { damage: 0 };
 
@@ -2159,6 +2184,8 @@ export class StatusEngine {
 
     /** Floor transition: clear every status (PMD rule). Stat stages reset separately. */
     clearAll(entity: DungeonEntity): void {
+        // A new floor starts with nothing held and nothing in grace.
+        delete entity.statusGrace;
         const cleared = entity.statuses ?? [];
         if (cleared.length) {
             entity.statuses = [];
@@ -2170,10 +2197,32 @@ export class StatusEngine {
     private remove(entity: DungeonEntity, type: StatusType): void {
         const held = entity.statuses ?? [];
         entity.statuses = held.filter(s => s.type !== type);
-        if (entity.statuses.length !== held.length) this.onRemoved?.(entity, type);
+        if (entity.statuses.length === held.length) return;
+        // Doc 83 §5.1: whatever took the state off (it ran out, the binder
+        // walked off, a cure), the body is free of it for a while.
+        const grace = chainGraceTurns(type);
+        if (grace > 0) entity.statusGrace = { ...entity.statusGrace, [type]: grace };
+        this.onRemoved?.(entity, type);
     }
 
-    private rollDuration([min, max]: [number, number]): number {
+    /**
+     * One turn off every chain-disable grace the body is in (`inChainGrace`).
+     * Run at the top of the holder's own tick, so a grace set by this tick's
+     * expiry is spent by the NEXT tick: the freed body gets the whole round
+     * in between. No roll.
+     */
+    private tickChainGrace(entity: DungeonEntity): void {
+        const grace = entity.statusGrace;
+        if (!grace) return;
+        const left: Partial<Record<StatusType, number>> = {};
+        for (const [type, turns] of Object.entries(grace) as [StatusType, number][]) {
+            if (turns > 1) left[type] = turns - 1;
+        }
+        if (Object.keys(left).length > 0) entity.statusGrace = left;
+        else delete entity.statusGrace;
+    }
+
+    private rollDuration([min, max]: readonly [number, number]): number {
         return min + Math.floor(this.rng() * (max - min + 1));
     }
 }

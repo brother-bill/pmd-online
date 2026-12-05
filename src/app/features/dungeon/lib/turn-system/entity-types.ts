@@ -53,6 +53,16 @@ export interface EntityStatus {
     };
 }
 
+/** How a status is laid, beyond who laid it and its payload (`StatusEngine.apply`). */
+export interface ApplyStatusOptions {
+    /**
+     * The move's own length for it, both ends included (a trapping move's
+     * `MoveTrap.turns`), in place of the table's `duration`. Still one draw,
+     * still halved for a boss.
+     */
+    readonly turns?: readonly [number, number];
+}
+
 export type TurnPhase = 'player' | 'ally' | 'enemy' | 'world' | 'idle';
 
 /**
@@ -388,6 +398,14 @@ export interface DungeonEntity {
     midStep?: boolean;
     /** Active status conditions; lazily initialized by the StatusEngine. */
     statuses?: EntityStatus[];
+    /**
+     * Doc 83 §5.1's chain-disable grace: a state that just came off this
+     * body, mapped to how many of its own turns it is still refused for
+     * (`StatusEngine`'s `inChainGrace`; only `immobilized` today). Absent
+     * when nothing is in grace. Local to the copy that ticks the body, as
+     * its statuses' counters are.
+     */
+    statusGrace?: Partial<Record<StatusType, number>>;
     /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */
     heldItem?: string | null;
     /**
@@ -637,6 +655,7 @@ export interface TurnEngineContext {
         status: StatusType,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean;
     /**
      * Take every AFFLICTION off `target` (`StatusEngine.cureAfflictions`):
