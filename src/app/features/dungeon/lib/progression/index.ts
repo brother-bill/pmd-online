@@ -50,6 +50,6 @@ export {
     tiersCrossed,
 } from '../../../../shared/lib/rank/rank-engine';
 export type { RankProgress } from '../../../../shared/lib/rank/rank-engine';
-export { evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
-export type { EvolutionOption } from './evolution';
+export { evolutionNeedsFor, evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
+export type { EvolutionNeed, EvolutionOption } from './evolution';
 export type { RecruitModifiers, PMDRecruitData } from './recruitment';
