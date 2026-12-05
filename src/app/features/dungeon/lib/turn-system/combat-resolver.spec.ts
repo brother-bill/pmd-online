@@ -146,7 +146,10 @@ describe('CombatResolver enemy damage tuning', () => {
         expect(results[0].damage).toBe(Math.max(1, Math.floor(raw * 0.75)));
     });
 
-    it('procs dex secondary effects (Nuzzle always paralyzes)', () => {
+    it("procs a secondary effect at the move's dungeon chance (Nuzzle, held to the non-EoS cap)", () => {
+        // Nuzzle's dex paralysis is 100%; doc 83 §4.1 holds a move EoS never
+        // had to `nonEosStatusChanceCap` (30%). A roll of 0.2 lands under it.
+        setGameplayRng(() => 0.2);
         const player = makeEntity({
             id: 'player',
             speciesName: 'Pikachu',

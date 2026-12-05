@@ -6891,6 +6891,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.sealedMoves = undefined;
         stats.grudge = undefined;
         stats.protectGuard = undefined;
+        stats.statusRecovery = undefined;
         stats.lastMoveUsed = undefined;
         this.fatalDamage = null;
         this.mercyEndureUsed = false;

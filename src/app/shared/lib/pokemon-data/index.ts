@@ -118,3 +118,9 @@ export type {
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
 export { expectedHitCount, rollHitCount } from './move-rules/multi-hit';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
+export {
+    EOS_STATUS_MOVE_ACCURACY,
+    EOS_STATUS_PERCENT,
+    EOS_STATUS_UNSOURCED,
+    RANDOM_STATUS_EFFECTS,
+} from './move-rules/status-chance';

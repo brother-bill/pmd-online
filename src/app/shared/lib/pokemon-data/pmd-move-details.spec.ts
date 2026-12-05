@@ -38,7 +38,7 @@ describe('moveDetails', () => {
             type: 'Grass',
             category: 'Status',
             basePower: 0,
-            accuracy: 75,
+            accuracy: 80, // EoS's (status-chance.ts), not mainline's 75
             maxPp: 13,
             range: 'around-1',
             target: 'enemy',

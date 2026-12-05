@@ -137,9 +137,10 @@ describe('cringe chances: the table', () => {
         expect(effectChance('fakeout', 'cringe')).toBe(FAKE_OUT_EOS);
     });
 
-    it("keeps each of a fang's two effects apart: the cringe is EoS's, the burn still the dex's", () => {
-        expect(effectChance('firefang', 'cringe')).toBe(0.25);
-        expect(effectChance('firefang', 'burn')).toBe(0.1);
+    it("keeps each of a fang's two effects apart: two EoS chances, from two constants", () => {
+        expect(effectChance('firefang', 'cringe')).toBe(0.25); // FIRE_FANG_CRINGE_CHANCE
+        expect(effectChance('firefang', 'burn')).toBe(0.25); // FLARE_BLITZ_BURN_CHANCE, which it shares
+        expect(effectChance('icefang', 'freeze')).toBe(0.15); // ICE_FANG_FREEZE_CHANCE, not the dex's 10
     });
 
     it('leaves a secondary that lays no status (a stat change) at the dex chance', () => {
