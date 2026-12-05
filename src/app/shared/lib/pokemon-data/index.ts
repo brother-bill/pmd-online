@@ -125,3 +125,15 @@ export {
     resolveRecoilMaxHp,
 } from './move-rules/recoil-drain';
 export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';
+export {
+    BIDE_RELEASE_MULTIPLIER,
+    COUNTER_EFFECTS,
+    REACTIVE_STATE_RULES,
+    REACTIVE_STATES,
+    counterEffect,
+    isStoringMove,
+    reflectedShare,
+    type CounterEffect,
+    type ReactiveState,
+    type ReactiveStateRule,
+} from './move-rules/counter';

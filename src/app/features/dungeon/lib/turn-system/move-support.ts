@@ -1,4 +1,4 @@
-import { getPMDMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, isStoringMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
 import type { StatusType } from '../../../../shared/types/status';
@@ -49,11 +49,15 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     'Light Screen': 'lightScreen',
     Safeguard: 'safeguard',
     Mist: 'mist',
-    // EoS's reactive states (movelist.txt): each is cast on the user and
-    // answers the hits it takes while it lasts (`CombatResolver.reflectDamage`).
-    // Their dex category stays Physical/Special — that is the category they
-    // answer — but none of them deals damage itself.
+    // EoS's reactive states: each is cast on the user and answers the hits
+    // it takes while it lasts (`CombatResolver.reflectDamage`). These rows
+    // are the counter rule's (`COUNTER_EFFECTS` in `move-rules/counter.ts`,
+    // where EoS's Payback lays Counter too); `move-rules-parity.spec.ts`
+    // holds them equal. Spelled out rather than built from the dex, which is
+    // not loaded yet when this module is. Their dex category stays
+    // Physical/Special, but none of them deals damage itself.
     Counter: 'counter',
+    Payback: 'counter',
     'Mirror Coat': 'mirrorCoat',
     'Metal Burst': 'metalBurst',
 };
@@ -203,16 +207,14 @@ export const UPROAR_MOVE = 'Uproar';
  * `isMoveImplemented` already offers them; these names are the one place
  * the resolver and the AI agree on which moves they are.
  *
- *  - **Bide** stores the damage it takes over a two-turn charge and pays it
- *    back doubled.
  *  - **Beat Up** summons the user's team to surround it (no damage).
  *  - **Fling** throws the foe in front at another foe.
- *  - **Comeuppance** (no EoS counterpart) keeps the mainline payback.
+ *
+ * The Bide wait (Bide, Revenge, Avalanche) and Comeuppance's payback are the
+ * counter rule's (`counterEffect` in `move-rules/counter.ts`), not names here.
  */
-export const BIDE_MOVE = 'Bide';
 export const BEAT_UP_MOVE = 'Beat Up';
 export const FLING_MOVE = 'Fling';
-export const COMEUPPANCE_MOVE = 'Comeuppance';
 
 /**
  * Dungeon moves 1/2: the self and team moves whose effect the dex keeps in
@@ -682,7 +684,7 @@ const FOE_AND_FLOOR_MOVES: ReadonlySet<string> = new Set([
  */
 export function isCallableMove(moveName: string): boolean {
     if (MOVE_CALLERS[moveName] || WEATHER_SETTING_MOVES[moveName] || FLOOR_CONDITION_MOVES[moveName]) return false;
-    if (moveName === 'Double Team' || moveName === 'Struggle' || moveName === BIDE_MOVE) return false;
+    if (moveName === 'Double Team' || moveName === 'Struggle' || isStoringMove(moveName)) return false;
     const move = pmdGenerations.get(9).moves.get(moveName);
     if (!move || move.flags.charge) return false;
     return isMoveImplemented(moveName);
@@ -726,7 +728,7 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    the calc (fixed/weight/level-based damage and the one-hit KOs
  *    included), combat-resolver applies drain + recoil from dex data, and
  *    the moves whose EoS effect is not damage at all are branched by name
- *    (DEFENSIVE_STATUS_MOVES' reactive states, BIDE_MOVE and friends).
+ *    (DEFENSIVE_STATUS_MOVES' reactive states, the Bide wait and friends).
  *  - Status moves are implemented iff their dex data maps onto something
  *    resolveStatusEffect applies: stat stages (`boosts`), a status or
  *    volatile that maps into the PMD status set, or self-heal — or they set
@@ -786,11 +788,12 @@ export function hitsAllySide(moveName: string): boolean {
 /**
  * Does casting this move strike anybody? False for a Status move, for the
  * reactive states (their dex category is a damaging one, but the cast only
- * puts a state on the user) and for Bide, whose cast is the wait. Extra
- * Striker and the weather double-strike repeat only a cast that does.
+ * puts a state on the user) and for the Bide wait (Bide, Revenge,
+ * Avalanche). Extra Striker and the weather double-strike repeat only a
+ * cast that does.
  */
 export function strikesOnCast(moveName: string): boolean {
-    if (DEFENSIVE_STATUS_MOVES[moveName] || moveName === BIDE_MOVE) return false;
+    if (DEFENSIVE_STATUS_MOVES[moveName] || isStoringMove(moveName)) return false;
     try {
         return getPMDMove(moveName).category !== 'Status';
     } catch {

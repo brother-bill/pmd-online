@@ -2,6 +2,7 @@ import type { DamageSource } from './defeat-report';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
+import { REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
@@ -696,9 +697,10 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
 
     // ─── The reactive three (EoS, movelist.txt's status glossary) ───
     // Counter, Mirror Coat and Metal Burst are not payback MOVES in EoS but
-    // states the user wears: "this status lasts a certain number of turns",
-    // and while it does, a hit the holder survives goes back at whoever
-    // dealt it (`CombatResolver.reflectDamage`). Self-cast, so beneficial —
+    // states the user wears for EoS's 7 to 12 turns (Metal Burst 8 to 11,
+    // `REACTIVE_STATE_RULES` in `move-rules/counter.ts`), and while it
+    // lasts, a hit the holder survives goes back at whoever dealt it
+    // (`CombatResolver.reflectDamage`). Self-cast, so beneficial —
     // a Wonder Tile must not strip a guard the holder paid a turn for.
     counter: {
         label: 'Counter',
@@ -706,7 +708,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_Red.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.counterTurns, BALANCE.counterTurns],
+        duration: [...REACTIVE_STATE_RULES.counter.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.counter.applied'),
@@ -718,7 +720,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_Pink.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.mirrorCoatTurns, BALANCE.mirrorCoatTurns],
+        duration: [...REACTIVE_STATE_RULES.mirrorCoat.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.mirrorCoat.applied'),
@@ -730,7 +732,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_LightBlue.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.metalBurstTurns, BALANCE.metalBurstTurns],
+        duration: [...REACTIVE_STATE_RULES.metalBurst.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.metalBurst.applied'),

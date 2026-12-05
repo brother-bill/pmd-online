@@ -42,6 +42,7 @@ import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
+import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
@@ -66,6 +67,9 @@ function percent(fraction: number): string {
 }
 
 const commas = (n: number): string => n.toLocaleString('en');
+
+/** A `[min, max]` turn count as the wiki says it: "7 to 12", or "6" when fixed. */
+const turnSpan = ([min, max]: readonly [number, number]): string => (min === max ? String(min) : `${min} to ${max}`);
 
 const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -1548,8 +1552,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A 2–5 hit move strikes 2 or 3 times 35% of the time each, and 4 or 5 times 15% each. Each strike rolls its own accuracy, critical hit and damage.',
                 `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave half to one and a half times your level (this one does take type matchup and STAB). Super Fang halves the target’s HP, so it fails on a target with 1 HP left, and Endeavor brings it down to yours.`,
                 `Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit: ${PMD_MOVE_OVERRIDES['fissure'].pmdAccuracy}% at your own level, 1% more for each level you stand above the target, ${BALANCE.ohkoAccuracyMax}% at most. They have no effect on a boss or on a higher-level target. Sturdy at full HP survives with 1 HP.`,
-                `Counter, Mirror Coat and Metal Burst put a guard on you for ${BALANCE.counterTurns} turns that returns hits as they land.`,
-            ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike.' },
+                `Counter and Payback put a guard on you for ${turnSpan(REACTIVE_STATE_RULES.counter.turns)} turns that sends a physical hit or a regular attack straight back, Mirror Coat the same for a special hit, and Metal Burst half of any hit for ${turnSpan(REACTIVE_STATE_RULES.metalBurst.turns)} turns. Only a foe next to you is hit back, and only by a hit you survive.`,
+                `Bide, Revenge and Avalanche make you stand still and store the damage you take until your next turn, then hit the foe in front for ${BIDE_RELEASE_MULTIPLIER} times that. Assurance does ×${PMD_VARIABLE_DAMAGE.targetHalfHpScalar} to a target at half HP or less.`,
+            ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike. Payback, Revenge and Avalanche work as in Explorers of Sky too, not as a plain hit. Bide holds for one turn here, not four.' },
             { title: 'Bosses', paragraphs: [
                 'Bosses have more HP than their level gives, and more again for each extra teammate.',
             ], table: BOSS_TABLE },

@@ -564,6 +564,63 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   moves.
 - **File:** `move-rules/counter.ts`.
 
+**As built (the counter-moves ticket, 2026-12-05).** Each move was read
+against its Bulbapedia "Mystery Dungeon series" section (the Explorers
+rows). `move-rules/counter.ts` now holds the table from move to effect
+(`COUNTER_EFFECTS`) and each move's numbers (`REACTIVE_STATE_RULES`,
+`BIDE_RELEASE_MULTIPLIER`, Comeuppance's scalar), which used to sit in
+`BALANCE` by state name. The resolver reads `counterEffect`, and
+`DEFENSIVE_STATUS_MOVES` takes its reactive rows from the same table.
+`combat-resolver.ts` lost three by-name branches (budget 47 → 44).
+
+- **Counter:** EoS's whole hit back, from a physical move AND the regular
+  attack (it answered moves only), at an adjacent attacker only (it reached
+  any distance), for 7 to 12 turns (6 was a pick: EoS's text names no
+  number, Bulbapedia's row does).
+- **Payback** "gives the user the Counter status" in EoS. It was a plain
+  50-power hit; it is now Counter, by the same row.
+- **Mirror Coat:** unchanged (the whole special hit, adjacent only), 7 to 12
+  turns.
+- **Metal Burst:** unchanged (half, adjacent, any hit), 8 to 11 turns. Its
+  description said "every foe around it"; the attacker is the one hit, and
+  the line says so now.
+- **Bide:** unchanged at ×2 at the foe in front.
+- **Revenge and Avalanche** give "the Bide status" in EoS. They were plain
+  hits; they are now the Bide wait, by the same row.
+- **Assurance** "deals double damage if the target's HP is at half or below"
+  in EoS. The calc only doubled it against Parental Bond's second hit, so it
+  never doubled here. It takes the `target-half-hp` rule now (×2 at half HP
+  or less, read off the real body).
+- **Comeuppance:** no Mystery Dungeon row; the main series' 1.5× of the last
+  hit stays.
+- **Lash Out** (in no Mystery Dungeon game) takes Gyro Ball's ×2 on a slowed
+  user, read off the stages: ×2 while any of the user's stages (all but
+  travel speed) is below neutral (`lowered-user`). The calc is built with no
+  boosts, so its own Lash Out rule never fired.
+- **Retaliate** (Gates to Infinity and Super Mystery Dungeon: a knower's
+  Attack rises two stages when a teammate faints) and **Stomping Tantrum**
+  (Rescue Team DX: more damage after a failed move) still play as plain
+  hits. Each needs a memory the engine does not keep (a teammate's faint, a
+  failed use), so each is a ticket of its own; the audit already lists both
+  under "no category ticket".
+- **Bide's wait** is the engine's two-turn charge, so it stores until the
+  user's next turn. EoS holds it four turns. Holding it longer means a
+  turn count on `charging` that crosses the party wire, so that is its own
+  ticket too.
+
+**The one-shot risk.** A reflection is flat: no calc, no enemy tuning layer.
+It is bounded by what the holder survived, so a holder with HP to spare and
+little Defense sends back more than its attacker's whole HP. Measured
+through the real resolver (`counter-moves.spec.ts`): a Lv 20 Machop's Cross
+Chop on a Lv 25 Chansey holding Counter deals 115, and the reflection knocks
+out the 61 HP Machop. A higher-level holder of ordinary bulk takes less
+(Wobbuffet at Lv 30 took 39 of a Lv 20 Pinsir's 59 HP), because its
+defenses rise with its level. Bide doubles what it stored. A boss holds a
+reactive state two turns at most (`defensiveStatusBossMaxTurns`). The audit
+flags every move that sends back at least the whole hit `KO reflected`
+(Counter, Payback, Mirror Coat, the Bide wait, Comeuppance). Whether to cap
+it is §6(g).
+
 ### 3.16 Self-KO and HP cost (rider after the use)
 
 - **Members:** dex `selfdestruct: 'always'` (Explosion, Self-Destruct,
@@ -813,6 +870,13 @@ number is a `BALANCE.moveRules` entry.
 - **(f) Very long hit counts (Population Bomb's 10).** **Recommend: cap at
   5 with power unchanged.** Alternative: keep 10 at half power, or keep 10
   as-is (200 total power at 20 each).
+- **(g) Reflected damage at enemy level.** A Counter, Mirror Coat or Bide
+  holder with HP to spare and little Defense can send back more than its
+  attacker's whole HP (§3.15, as built). Cap it? **Recommend: no cap**, as
+  Explorers of Sky has none, with the `KO reflected` flag keeping such
+  holders visible when spawn tables are tuned. Alternative: an enemy's
+  reflection or release at the player's side capped at half the target's
+  max HP.
 
 ## 7. Children
 
