@@ -2978,6 +2978,25 @@ export const BALANCE = {
      */
     nonEosCringeChanceCap: 0.3,
     /**
+     * The most a drain move Explorers of Sky never had (Draining Kiss,
+     * Oblivion Wing, Horn Leech …) may heal, as a share of the damage it
+     * dealt: half, which is what every EoS drain heals (`DoMoveDamageDrain`,
+     * `DoMoveAbsorb` and `DoMoveDreamEater` all halve the damage, at least
+     * 1). A smaller dex share stands. Doc 83 §4.8; the EoS moves' own shares
+     * are `EOS_DRAIN_SHARE` (`move-rules/recoil-drain.ts`).
+     */
+    nonEosDrainShareCap: [1, 2],
+    /**
+     * Recoil for a move Explorers of Sky never had (Wave Crash, Wild Charge,
+     * Head Charge …), as a share of the user's MAX HP, the way EoS's own
+     * recoil is paid (doc 83 §4.8): `heavy` for a move whose dex share of the
+     * damage is `heavyFromDexShare` or more (Head Smash's quarter, Light of
+     * Ruin), `normal` for the rest (every other EoS recoil move's eighth).
+     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`. Combat does
+     * not read this yet; it still charges the dex's share of the damage.
+     */
+    nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
+    /**
      * Run Away: a non-leader that falls under this share of its max HP is
      * Terrified. The leader is exempt (Run Away's line in
      * `pmd-ability-effects.ts` says so), which is the only thing that keeps

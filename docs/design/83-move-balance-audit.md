@@ -171,7 +171,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 
 | Move | EoS | Categories | Not from the dex | Reached by | Enemies | Starters by Lv 20 | Risk | Check |
 |---|---|---|---|---|---|---|---|---|
-| Absorb | ✓ | recoil-drain |   | L69 E5 | Budew, Cottonee, Cutiefly +8 | Treecko, Turtwig |   | same |
+| Absorb | ✓ | recoil-drain | drain eos | L69 E5 | Budew, Cottonee, Cutiefly +8 | Treecko, Turtwig |   | same |
 | Accelerock |  | range |   | L2 |   |   |   |   |
 | Acid | ✓ | stat-stages | range eos | L28 E6 | Bellsprout, Cradily, Ekans +8 |   |   | same |
 | Acid Armor | ✓ | stat-stages | accuracy eos, range eos | L22 E21 | Alcremie, Cryogonal, Glimmet +7; boss: Meltan |   |   | same |
@@ -329,9 +329,9 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Dragon Rage | ✓ | fixed-damage | range eos, damage rule override | L27 E6 | Axew, Charizard, Charmander +7 | Axew, Charmander | KO fixed | same |
 | Dragon Rush | ✓ | flinch | cringe chance eos | L22 E27 | Cyclizar, Deino, Dracovish +13; boss: Guzzlord, Naganadel |   | chain cringe | same |
 | Dragon Tail |  |   |   | L19 E14 | Dipplin, Dracozolt, Jangmo-o |   |   | differs (no category ticket) |
-| Drain Punch | ✓ | recoil-drain | range eos | L5 E13 TM | boss: Marshadow |   |   | same |
-| Draining Kiss |  | recoil-drain |   | L20 E1 | Milcery, Spritzee, Swirlix +2; boss: Enamorus |   |   | same |
-| Dream Eater | ✓ | recoil-drain |   | L16 E5 | Darkrai, Gardevoir, Gastly +9; boss: Darkrai, Lunala |   |   | differs (range and field) |
+| Drain Punch | ✓ | recoil-drain | drain eos, range eos | L5 E13 TM | boss: Marshadow |   |   | same |
+| Draining Kiss |  | recoil-drain | drain rule | L20 E1 | Milcery, Spritzee, Swirlix +2; boss: Enamorus |   |   | same |
+| Dream Eater | ✓ | recoil-drain | drain eos | L16 E5 | Darkrai, Gardevoir, Gastly +9; boss: Darkrai, Lunala |   |   | differs (range and field) |
 | Drill Peck | ✓ |   |   | L18 E5 | Corviknight, Corvisquire, Cramorant +11 |   |   | same |
 | Drill Run |  |   | range eos | L3 E2 | Drilbur, Excadrill |   |   | differs (no category ticket) |
 | Drum Beating |  | stat-stages |   | L1 |   |   |   |   |
@@ -427,7 +427,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Gear Grind |  | multi-hit |   | L3 | Klang |   | KO 102% HP | same |
 | Gear Up |  | range |   | L3 |   |   |   |   |
 | Geomancy |  | stat-stages, range, deferred | range eos | L1 |   |   |   |   |
-| Giga Drain | ✓ | recoil-drain |   | L53 E27 | Beautifly, Cottonee, Gloom +19; boss: Calyrex, Virizion |   |   | differs (range and field) |
+| Giga Drain | ✓ | recoil-drain | drain eos | L53 E27 | Beautifly, Cottonee, Gloom +19; boss: Calyrex, Virizion |   |   | differs (range and field) |
 | Giga Impact | ✓ | deferred |   | L28 | Aerodactyl, Axew, Chesnaught +12; boss: Guzzlord, Koraidon +5 |   | KO 67% HP | same |
 | Gigaton Hammer |  |   |   | L1 |   |   | KO 69% HP | unchecked |
 | Glacial Lance |  |   |   | L1 |   |   | KO 53% HP | unchecked |
@@ -527,7 +527,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Leaf Storm | ✓ | stat-stages | range eos | L35 E22 | Bellossom, Celebi, Eldegoss +23; boss: Celebi, Wo-Chien |   | KO 56% HP | same |
 | Leaf Tornado |  | stat-stages |   | L5 E1 |   | Snivy |   | same |
 | Leafage |  |   |   | L15 | Capsakid, Fomantis, Gossifleur +1 |   |   | same |
-| Leech Life | ✓ | recoil-drain |   | L26 E5 | Araquanid, Dewpider, Joltik +6 |   |   | same |
+| Leech Life | ✓ | recoil-drain | drain eos | L26 E5 | Araquanid, Dewpider, Joltik +6 |   |   | same |
 | Leech Seed | ✓ | status-chance | range eos | L60 E47 | Arboliva, Breloom, Cherubi +9; boss: Shaymin | Bulbasaur, Snivy |   | same |
 | Leer | ✓ | stat-stages, range |   | L246 E9 | Archen, Bagon, Bunnelby +50; boss: Raikou; dojo: Zangoose | Axew, Chimchar, Cubone +6 | wall room | differs (range and field) |
 | Lick | ✓ | status-chance |   | L44 E9 | Fidough, Froakie, Gastly +4; dojo: Kecleon | Froakie, Munchlax | chain paralysis | same |
@@ -557,7 +557,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Me First | ✓ | counter | range eos | L17 E35 | Absol, Fletchinder, Fletchling +5 |   |   | same |
 | Mean Look | ✓ | trapping |   | L32 E29 | Crobat, Dusclops, Dusknoir +11 |   | chain immobilized | same |
 | Meditate | ✓ | stat-stages | accuracy eos, range eos | L9 E13 | Drowzee, Hypno, Meditite +1 |   |   | same |
-| Mega Drain | ✓ | recoil-drain |   | L66 E6 | Bellossom, Breloom, Budew +19; boss: Calyrex |   |   | same |
+| Mega Drain | ✓ | recoil-drain | drain eos | L66 E6 | Bellossom, Breloom, Budew +19; boss: Calyrex |   |   | same |
 | Mega Kick | ✓ |   |   | L7 E2 | Hitmonlee, Mudbray, Mudsdale +1 |   | KO 53% HP | same |
 | Mega Punch | ✓ |   |   | L7 E6 | Golett, Hitmonchan; boss: Mew, Regigigas |   |   | same |
 | Megahorn | ✓ |   | range eos | L23 E8 | Clodsire, Falinks, Goldeen +8; boss: Tapu Bulu, Xerneas |   | KO 53% HP | same |
@@ -604,7 +604,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | No Retreat |  | stat-stages |   | L1 |   |   |   |   |
 | Noble Roar |  | stat-stages, range |   | L20 | Dondozo, Hakamo-o, Jangmo-o |   | wall room | same |
 | Nuzzle |  | status-chance |   | L22 E3 | Pawmi, Toxel, Yamper |   | chain paralysis | differs (status) |
-| Oblivion Wing |  | recoil-drain | range eos | L1 |   |   |   |   |
+| Oblivion Wing |  | recoil-drain | drain rule, range eos | L1 |   |   |   |   |
 | Obstruct |  | protection |   | L1 |   |   |   |   |
 | Octazooka | ✓ | stat-stages | range eos | L2 E5 | Octillery |   |   | same |
 | Odor Sleuth | ✓ | status-chance, range | range eos | L40 E11 | Electrike, Growlithe, Lillipup +9 | Munchlax, Phanpy, Tepig | wall room | same |
