@@ -93,6 +93,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // the user's HP, in place of the calc's 150 × HP ÷ max HP.
     eruption: { damageRule: 'user-hp-falloff' },
     waterspout: { damageRule: 'user-hp-falloff' },
+    // Assurance doubles on a target at half HP or less (EoS), on the dex's
+    // 60. The main series' "hit already this turn" has no dungeon meaning.
+    assurance: { damageRule: 'target-half-hp' },
 
     // No EoS counterpart (introduced after gen 4): doc 83 §3.2's rule, the
     // nearest EoS sibling's rule shape, with each move's own main-series
@@ -102,6 +105,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     heavyslam: { pmdPower: 40, damageRule: 'weight-ratio' }, // Low Kick's weight classes over both weights (GtI, SMD)
     heatcrash: { pmdPower: 40, damageRule: 'weight-ratio' }, // as Heavy Slam
     hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
+    lashout: { damageRule: 'lowered-user' }, // Gyro Ball's ×2, on a lowered stage; 75 when none is
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
     // bodies rather than @smogon/calc's species-built ones: the calc's
     // Final Gambit spent an HP total the user does not have, and Dragon Rage
@@ -130,16 +134,23 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     hiddenpower: { damageRule: 'hidden-power' }, // the dungeon's type and power
 
     // Turn-system effects, NOT attack powers: the combat resolver branches
-    // each by name before range resolution (combat-resolver.ts), and the
-    // damage entry point rejects a call into the power formula.
-    // Counter / Mirror Coat / Metal Burst lay reactive statuses on the user
-    // (EoS: docs/faq/movelist.txt), Bide stores the damage it takes for a
-    // turn, Beat Up summons the team and Fling throws the foe in front.
-    // Comeuppance has no EoS counterpart and keeps the mainline payback.
+    // each before range resolution (combat-resolver.ts), and the damage
+    // entry point rejects a call into the power formula. What each counter
+    // move does, with its numbers, is `move-rules/counter.ts`: Counter,
+    // Payback, Mirror Coat and Metal Burst lay reactive states on the user,
+    // and Bide, Revenge and Avalanche store the damage the user takes and
+    // pay it back doubled (EoS gives Payback the Counter status and the
+    // other two the Bide status). Comeuppance has no EoS counterpart and
+    // keeps the mainline payback. Beat Up summons the team and Fling throws
+    // the foe in front. Each keeps its dex category: the one a reactive
+    // state answers, and what marks the move as one that fights.
     beatup: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0 }, // EoS "Other"
     fling: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, particleKey: 'Knock_Off', vfxAnchor: 'target' }, // EoS "Other"; something thrown at them — it lands on them, not the thrower
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
+    payback: { damageRule: 'resolver' }, // the Counter status (EoS)
+    revenge: { damageRule: 'resolver' }, // the Bide status (EoS)
+    avalanche: { damageRule: 'resolver' }, // the Bide status (EoS)
 
     punishment: { pmdPower: 60, damageRule: 'punishment' }, // main series with no boosts; EoS adds them to Attack and ignores boosted Defense
 
@@ -676,6 +687,18 @@ export const PMD_VARIABLE_DAMAGE = {
      * travel speed (Bulbapedia). Gyro Ball's Half Speed rule, turned round.
      */
     fasterUserScalar: 1.5,
+    /**
+     * Assurance (EoS): "deals double damage if the target's HP is at half or
+     * below" (Bulbapedia, the Explorers row), read off the real body.
+     */
+    targetHalfHpScalar: 2,
+    /**
+     * Lash Out, which no Mystery Dungeon game has: Gyro Ball's ×2 on a slowed
+     * user, read off the stages instead. Any of the user's stages below
+     * neutral doubles it, on the main series' 75 (×1). A dungeon has no "this
+     * turn" to lower a stat in, so a lowered stage counts while it lasts.
+     */
+    loweredUserScalar: 2,
     /**
      * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
      * games that have them read both weights (Bulbapedia: "the lighter the
