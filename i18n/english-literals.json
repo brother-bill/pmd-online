@@ -222,10 +222,6 @@
             "count": 6,
             "reason": "data-known 5: item name; internal 1: move-name lookup key"
         },
-        "src/app/features/dungeon/lib/turn-system/wall-dig.ts": {
-            "count": 1,
-            "reason": "internal 1: the move name Rock Smash, a lookup key (move names stay English, owner)"
-        },
         "src/app/features/dungeon/scenes/ally-revive-prompt.ts": {
             "count": 1,
             "reason": "data-known 1: the item name Reviver Seed, passed as a param (#5348)"
@@ -579,8 +575,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 199,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line included: #5348"
+            "count": 197,
+            "reason": "data-known 123: item name/description text (registry rows, describeItem): #5348"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
