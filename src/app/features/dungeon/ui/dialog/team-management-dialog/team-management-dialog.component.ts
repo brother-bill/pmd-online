@@ -126,6 +126,14 @@ interface BoxCell {
 const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 
 /**
+ * How many Pokémon may follow the leader, the `{{count}}` of the party-size
+ * hints (the Team tab's and Join the party's). Read from the slot rule, so
+ * the words cannot drift from it again: they said "up to 2 members" long
+ * after the party was capped at leader + 1 (players' report, 2026-12).
+ */
+const PARTY_SIZE_PARAMS = { count: MAX_PARTY_SLOT } as const;
+
+/**
  * Which of the body's three faces is showing. Info and Give are sub-panels
  * that REPLACE the box: a page of prose cannot live in a 48px cell, and a
  * cell whose size depends on its state cannot be measured (doc 29 §6.1).
@@ -1694,6 +1702,7 @@ export class TeamManagementDialogComponent {
                         : resting
                           ? 'story.register.menu.join_hint'
                           : 'story.register.menu.rest_hint',
+                    PARTY_SIZE_PARAMS,
                 ),
                 disabled: leader || homeless !== null,
             },
@@ -1817,7 +1826,10 @@ export class TeamManagementDialogComponent {
 
     protected tabHint(): string {
         if (this.selectMode()) return this.t('story.register.free.select_hint');
-        return this.t(`story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`);
+        return this.t(
+            `story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`,
+            PARTY_SIZE_PARAMS,
+        );
     }
 
     protected originLabel(origin: (typeof this.origins)[number]): string {
