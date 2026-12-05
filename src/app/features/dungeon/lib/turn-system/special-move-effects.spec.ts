@@ -149,12 +149,12 @@ describe('fixed damage reads the real bodies (EoS parity)', () => {
         expect(messages.join(' ')).toMatch(/but it failed/i);
     });
 
-    it("Final Gambit spends the user's real HP, and the user faints for it", () => {
+    it("Final Gambit spends the user's real HP, and leaves the user at 1 HP (doc 83 §4.5)", () => {
         const { user, foe, context } = duel('Wobbuffet', 'Machop', 50);
         user.stats.hp = 12;
         expect(use(user, 'Final Gambit', context)[0].damage).toBe(12);
         expect(foe.stats.hp).toBe(foe.stats.maxHp - 12);
-        expect(user.stats.hp).toBe(0);
+        expect(user.stats.hp).toBe(1);
     });
 
     it("Psywave is one rolled share of the user level, EoS's 128/256 to 383/256, then STAB", () => {

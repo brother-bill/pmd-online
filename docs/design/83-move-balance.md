@@ -599,7 +599,57 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Rule:** §4.5's self-KO limits. Damp still stops an explosion.
 - **Replaces:** the `selfdestruct === 'always'` read (`combat-resolver.ts`
   ~843) and the by-name `BELLY_DRUM_MOVE` / `CURSE_MOVE` costs.
-- **File:** `move-rules/self-cost.ts`.
+- **File:** `move-rules/self-ko.ts` (built under that name, not `self-cost.ts`).
+- **EoS facts (2026-12-05).** Read from the ROM as the pret/pmd-sky
+  decompilation has it (`DoMoveExplosion`, `DoMoveSelfdestruct`,
+  `TryExplosion`, `CalcExplosionDamage`, `EXPLOSION_FIXED_DAMAGES`,
+  `DoMoveMemento`, `DoMoveHealingWish`, `DoMoveLunarDance`,
+  `ExecuteMoveEffect`'s `IsHealingWishOrLunarDance` step,
+  `TryInflictCurseStatus` and `DoMoveBellyDrum`), and checked against
+  Bulbapedia's Explorers rows for Explosion, Memento, Healing Wish and
+  Curse, which say the same.
+  - **No EoS move faints its own user outright.** Explosion and
+    Self-Destruct are one explosion centered on the user, radius 2 (5×5) and
+    1 (3×3). Every body in the square takes it and the user takes it last:
+    a team member loses half its current HP (at least 1), anyone else a
+    flat 80 (radius 2) or 40 (radius 1), and a Fire type half of either.
+    The bite reads no type matchup, so a Ghost is hit too. So an enemy
+    Explosion can never one-shot a teammate above 1 HP, which answers the
+    one-shot flag the audit raised (`KO 109% HP` on Explosion, `KO 89% HP`
+    on Self-Destruct). An enemy that explodes takes the flat bite itself,
+    and a teammate on 1 HP still loses 1, so `KO self` stays on these two.
+  - Damp on any Pokémon on the floor, or rain, stops the whole explosion:
+    nobody is hurt, the user included. Before this, Damp only spared the
+    user and the hits still landed.
+  - The blast also breaks the breakable walls and destroys the ground
+    items in its square. This game does not do that yet: a wall broken by
+    a move needs the floor host's `breakWall` intent and the scene's retile
+    for every body in range, which is its own ticket. The two move
+    descriptions no longer promise it.
+  - Memento sets its user's HP to 1 and warps it once the move is done,
+    when it reached a target. Healing Wish and Lunar Dance leave the user
+    at 1 HP after the move whatever it reached (the user is in its own
+    target list and skipped), so a wish with nobody to heal now costs it
+    too. Lunar Dance stays withheld (its teammate PP refill).
+  - A Ghost's Curse halves its user's current HP, rounded down and never
+    below 1, and costs nothing when Safeguard or a status guard turns it
+    away or nobody stands in front. It was a quarter of max HP, paid on
+    every attempt.
+  - Belly Drum costs Belly, not HP (a body with no Belly still pays half
+    its max HP here, this game's own rule). Substitute is EoS's Decoy Maker
+    and costs nothing. Both were already so.
+- **As built (2026-12-05).** The profile has two new fields beside the
+  dex's `selfKo` flag (still the ally AI's refusal): `explosion` (radius
+  and flat bite) and `hpCost` (`to-one-hp`, `current-hp` or `max-hp`, with
+  `when`: `always`, `if-hit` or `up-front`). EoS's rows are
+  `EOS_EXPLOSIONS` and `EOS_HP_COSTS`, the transcribed mainline prices
+  `DEX_HP_COSTS`. Combat reads them: the explosion's bite is a `fixed`
+  damage rule over the real bodies (`defenderOnTeam`, `defenderTypes`), and
+  the user's own share, the after-use price and the up-front price are
+  `catchUserInBlast`, `payAfterUse` and `payUpFront` in
+  `combat-resolver.ts`. Shed Tail's price moved off its by-name branch, so
+  `move-branch-budget.spec.ts` is at 46. `self-ko-moves.spec.ts` pins every
+  kind through the real resolver.
 
 ### 3.17 Delayed (path)
 
@@ -701,12 +751,29 @@ help the user's own team.
   immune and get the "unaffected" line. Accuracy is
   `30 + (user level − target level)` clamped to [30, 50], so a level gap
   cannot make it a sure kill.
-- **Self-KO:** Explosion and friends keep "the user faints, hit or miss".
-  Two limits are added. A self-KO move is never chosen by the ally AI unless
-  the tactic allows it (today's tactic gate), and a self-KO in a co-op party
-  counts as a faint for the run's revive and defeat rules, never as a free
-  sacrifice. The HP costs (Belly Drum's half, Clangorous Soul's third) fail
-  when the user's HP is at or below the cost (mainline's rule).
+- **Self-KO:** a self-KO move is never chosen by the ally AI unless the
+  tactic allows it (today's tactic gate), and a user knocked out by its own
+  move counts as a faint for the run's revive and defeat rules, never as a
+  free sacrifice.
+- **Behavior (decided, self-KO ticket, 2026-12-05): no move's price faints
+  its user.** This section first said Explosion and friends keep "the user
+  faints, hit or miss". The ROM says otherwise (§3.16): no EoS move faints
+  its own user outright, so the moves EoS never had take EoS's shapes:
+  - a dex self-KO that blows up (Misty Explosion) is an EoS explosion as
+    wide as its dex reach: all adjacent, so Self-Destruct's radius 1 and 40;
+  - a dex self-KO that faints when it works (Final Gambit) leaves the user
+    at 1 HP instead, as Memento does. Its damage is still the user's HP;
+  - a mainline HP price keeps its share of max HP (Mind Blown, Steel Beam
+    and Chloroblast half, Shed Tail and Fillet Away half, Clangorous Soul a
+    third), rounded down, at least 1, and never takes the user below 1 HP,
+    as a Ghost's Curse never does. Mind Blown and Steel Beam pay hit or
+    miss, Chloroblast only when it dealt damage, as in the main series.
+  - Shed Tail, Clangorous Soul and Fillet Away pay before they act and fail
+    at no cost when the user's HP is at or below the price (mainline's
+    rule). Belly Drum costs Belly in EoS, so it is not one of them.
+  The only way a user still faints from its own move is an explosion's
+  share: an enemy takes the flat bite, and a teammate on 1 HP loses 1.
+  Recoil is §3.7's and can knock its user out, as EoS's recoil can.
 
 ### 4.6 Power and accuracy
 

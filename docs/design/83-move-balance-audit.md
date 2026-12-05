@@ -16,8 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **221** carry a risk flag: 78 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **52** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
+- **220** carry a risk flag: 78 can chain-disable, 118 can one-shot, 40 reach past walls.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **52** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -27,7 +27,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **Reached by:** `L` level-up learnsets and `E` egg learnsets (species counts), `TM` a disc.
 - **Enemies:** the species whose spawn kit carries it, then bosses and dojo opponents.
 - **Starters by Lv 20:** quiz starters and partners whose level-5 kit or level-up moves through 20 carry it.
-- **Risk:** `chain <status>` lays a turn-costing state of §5.1; `KO fixed`, `KO one-hit`, `KO self`, or `KO n% HP` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels 10, 30, 50, 80); `wall room` or `wall floor` reaches bodies by room or floor range.
+- **Risk:** `chain <status>` lays a turn-costing state of §5.1; `KO self` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); `KO fixed`, `KO one-hit` or `KO n% HP` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels 10, 30, 50, 80); `wall room` or `wall floor` reaches bodies by room or floor range.
 - **Check:** for the priority subset only. `same` found no difference; `differs` names who owns the fix; `unchecked` is a damaging move in no category whose dex effect is handled nowhere by name, which plays as plain damage and still wants a Bulbapedia check.
 
 ## Differences
@@ -121,7 +121,6 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Astral Barrage |  | No additional effect. Hits adjacent foes. |   |   |
 | Blood Moon |  | Cannot be selected the turn after it's used. |   |   |
 | Bolt Beak |  | Power doubles if user moves before the target. | Arctozolt, Dracozolt |   |
-| Chloroblast |  | User loses 50% max HP. |   |   |
 | Core Enforcer |  | Nullifies the foe(s) Ability if the foe(s) move first. | boss: Zygarde |   |
 | Double Shock |  | User's Electric type: typeless; must be Electric. | Pawmot |   |
 | Dragon Energy |  | Less power as user's HP decreases. Hits foe(s). | boss: Regidrago |   |
@@ -245,11 +244,11 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Charm | ✓ | stat-stages |   | L78 E61 | Azurill, Buneary, Cottonee +27 |   |   | same |
 | Chatter | ✓ | status-chance | range eos, confusion chance eos | L1 | Chatot |   |   | same |
 | Chip Away |  |   |   | L7 E22 | Gurdurr |   |   | same |
-| Chloroblast |  |   |   | L1 |   |   | KO 67% HP | unchecked |
+| Chloroblast |  | self-ko | HP cost rule | L1 |   |   | KO 67% HP | same |
 | Circle Throw |  |   |   | L5 E10 | Pancham, Spidops, Tarountula |   |   | differs (no category ticket) |
 | Clamp | ✓ | trapping |   | L4 | Binacle, Clamperl, Shellder |   | chain immobilized | same |
 | Clanging Scales |  |   |   | L2 |   |   |   |   |
-| Clangorous Soul |  | stat-stages, self-ko | stages rule | L1 | Kommo-o |   |   | same |
+| Clangorous Soul |  | stat-stages, self-ko | stages rule, HP cost rule | L1 | Kommo-o |   |   | same |
 | Clear Smog |  |   |   | L11 E26 | Charcadet, Trubbish; boss: Munkidori |   |   | differs (stat moves) |
 | Close Combat | ✓ | stat-stages | self stages eos | L49 E16 | Annihilape, Crabominable, Crabrawler +22; boss: Cobalion, Koraidon +9 |   | KO 53% HP | same |
 | Coil |  | stat-stages | stages rule, range eos | L11 E1 | Dudunsparce, Eelektrik, Sandaconda +4 |   |   | same |
@@ -273,7 +272,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Crunch | ✓ | stat-stages | stages chance eos, side stages eos | L154 E30 | Aerodactyl, Araquanid, Arctibax +77; boss: Heatran, Okidogi +6 |   |   | same |
 | Crush Claw | ✓ | stat-stages | stages chance eos, side stages eos | L14 E31 | Anorith, Armaldo, Braviary +1 |   |   | same |
 | Crush Grip | ✓ | fixed-damage | damage rule override | L1 |   |   | KO 53% HP | same |
-| Curse | ✓ | status-chance, self-ko | range eos | L62 E174 | Bergmite, Bibarel, Bidoof +21; boss: Shuppet | Turtwig |   | same |
+| Curse | ✓ | status-chance, self-ko | range eos, HP cost eos | L62 E174 | Bergmite, Bibarel, Bidoof +21; boss: Shuppet | Turtwig |   | same |
 | Dark Pulse | ✓ | flinch | range eos, cringe chance eos | L30 E11 TM | Cofagrigus, Darkrai, Gastly +13; boss: Chi-Yu, Chien-Pao +6 |   | chain cringe | same |
 | Dark Void | ✓ | status-chance, range | accuracy eos, range eos | L1 | Darkrai |   | chain sleep, wall room | same |
 | Darkest Lariat |  |   |   | L1 |   |   |   |   |
@@ -343,7 +342,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Esper Wing |  | stat-stages | side stages rule | L1 |   |   |   |   |
 | Eternabeam |  | deferred |   | L1 | boss: Eternatus |   | KO 69% HP | same |
 | Expanding Force |  |   |   | L1 | Armarouge; boss: Azelf, Mesprit |   |   | unchecked |
-| Explosion | ✓ | range, self-ko | accuracy eos, range eos | L44 E21 | Azelf, Baltoy, Boldore +25; boss: Regice, Regidrago +2 |   | KO self, KO 109% HP | same |
+| Explosion | ✓ | fixed-damage, range, self-ko | accuracy eos, range eos, damage rule override, explosion eos | L44 E21 | Azelf, Baltoy, Boldore +25; boss: Regice, Regidrago +2 |   | KO self | same |
 | Extrasensory | ✓ | flinch | cringe chance eos | L28 E29 | Azelf, Bronzong, Bronzor +8; boss: Azelf, Chimecho +7 |   | chain cringe | differs (range and field) |
 | Extreme Speed | ✓ | range | range eos | L9 E5 | Arcanine, Deoxys-Speed, Lucario +1; boss: Arceus, Deoxys |   |   | same |
 | Facade | ✓ |   |   | L11 | Bunnelby, Chimchar, Diggersby +3 |   |   | same |
@@ -360,8 +359,8 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Fickle Beam |  |   |   | L1 |   |   |   |   |
 | Fiery Dance |  | stat-stages | side stages rule | L2 |   |   |   |   |
 | Fiery Wrath |  | flinch |   | L1 |   |   | chain cringe | same |
-| Fillet Away |  | stat-stages, self-ko | stages rule | L1 |   |   |   |   |
-| Final Gambit |  | fixed-damage, self-ko | damage rule override | L8 E18 | Accelgor, Annihilape, Basculin +2 |   | KO fixed, KO self | same |
+| Fillet Away |  | stat-stages, self-ko | stages rule, HP cost rule | L1 |   |   |   |   |
+| Final Gambit |  | fixed-damage, self-ko | damage rule override, HP cost rule | L8 E18 | Accelgor, Annihilape, Basculin +2 |   | KO fixed | same |
 | Fire Blast | ✓ | status-chance | range eos, burn chance eos | L21 TM | Braixen, Crocalor, Delphox +13; boss: Blacephalon, Entei |   |   | same |
 | Fire Fang | ✓ | flinch, status-chance | burn chance eos, cringe chance eos | L39 E37 | Arcanine, Charizard, Charmander +5; boss: Heatran, Reshiram |   | chain cringe | same |
 | Fire Lash |  | stat-stages | side stages rule | L4 | Centiskorch, Sizzlipede |   |   | same |
@@ -442,7 +441,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Heal Block | ✓ | status-chance, range | accuracy eos, range eos | L25 E2 | Baltoy, Bronzong, Bronzor +11; boss: Latios |   | wall room | same |
 | Heal Order | ✓ |   | accuracy eos, range eos | L1 |   |   |   |   |
 | Heal Pulse |  |   | range eos | L17 E16 | Audino, Hatenna, Hatterene +1 |   |   | same |
-| Healing Wish | ✓ | range, self-ko | accuracy eos, range eos | L22 E14 | Blissey, Buneary, Celebi +10; boss: Arceus |   | KO self | same |
+| Healing Wish | ✓ | range, self-ko | accuracy eos, range eos, HP cost eos | L22 E14 | Blissey, Buneary, Celebi +10; boss: Arceus |   |   | same |
 | Heart Stamp |  | flinch |   | L2 E1 | Woobat |   | chain cringe | same |
 | Heart Swap | ✓ |   | accuracy eos, range eos | L2 |   |   |   |   |
 | Heat Crash |  | fixed-damage | damage rule override | L6 | Emboar, Pignite |   |   | same |
@@ -544,7 +543,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Mega Kick | ✓ |   |   | L7 E2 | Hitmonlee, Mudbray, Mudsdale +1 |   | KO 53% HP | same |
 | Mega Punch | ✓ |   |   | L7 E6 | Golett, Hitmonchan; boss: Mew, Regigigas |   |   | same |
 | Megahorn | ✓ |   | range eos | L23 E8 | Clodsire, Falinks, Goldeen +8; boss: Tapu Bulu, Xerneas |   | KO 53% HP | same |
-| Memento | ✓ | stat-stages, range, self-ko | range eos | L37 E46 | Gholdengo, Grimer, Hoppip +17 |   | KO self, wall room | same |
+| Memento | ✓ | stat-stages, range, self-ko | range eos, HP cost eos | L37 E46 | Gholdengo, Grimer, Hoppip +17 |   | wall room | same |
 | Metal Burst | ✓ | counter | accuracy eos, range eos, damage rule override | L16 E7 | Aggron, Archaludon, Aron +5 |   |   | same |
 | Metal Claw | ✓ | stat-stages | stages chance eos, side stages eos | L50 E26 | Anorith, Dialga, Drilbur +9; boss: Cobalion, Registeel |   |   | same |
 | Metal Sound | ✓ | stat-stages | stages eos, range eos | L41 E12 | Aggron, Aron, Bisharp +9 |   |   | same |
@@ -554,7 +553,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Mighty Cleave |  |   |   | L1 |   |   |   |   |
 | Milk Drink | ✓ | range | accuracy eos, range eos | L3 E2 | Gogoat, Skiddo |   |   | same |
 | Mimic | ✓ | counter | range eos | L11 E10 | Bonsly, Chatot, Jigglypuff |   |   | same |
-| Mind Blown |  | recoil-drain, self-ko |   | L1 | boss: Blacephalon |   | KO 67% HP | same |
+| Mind Blown |  | recoil-drain, self-ko | HP cost rule | L1 | boss: Blacephalon |   | KO 67% HP | same |
 | Mind Reader | ✓ |   | accuracy eos, range eos | L12 E23 | Breloom, Meditite, Nincada +1 |   |   | same |
 | Minimize | ✓ | stat-stages | accuracy eos, stages eos, range eos | L19 | Clefable, Drifloon, Grimer +3 |   |   | same |
 | Mirror Coat | ✓ | counter | accuracy eos, range eos, damage rule override | L27 E41 | Araquanid, Corsola, Cursola +12 |   |   | same |
@@ -706,7 +705,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Seed Bomb | ✓ |   | range eos | L30 E20 | Breloom, Bulbasaur, Capsakid +9 |   |   | same |
 | Seed Flare | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L2 |   |   | KO 53% HP | same |
 | Seismic Toss | ✓ | fixed-damage | range eos, damage rule override | L12 E15 | Mankey, Pinsir | Machop | KO fixed | same |
-| Self-Destruct | ✓ | self-ko | accuracy eos, range eos | L23 E11 | Baltoy, Claydol, Electrode +4 |   | KO self, KO 89% HP | same |
+| Self-Destruct | ✓ | fixed-damage, self-ko | accuracy eos, range eos, damage rule override, explosion eos | L23 E11 | Baltoy, Claydol, Electrode +4 |   | KO self | same |
 | Shadow Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L51 TM | Chandelure, Cofagrigus, Drifblim +21; boss: Blacephalon, Pecharunt +1 |   |   | same |
 | Shadow Bone |  | stat-stages | side stages rule | L2 |   |   |   |   |
 | Shadow Claw | ✓ |   |   | L12 E3 TM | Kecleon, Mimikyu, Sableye; boss: Giratina |   |   | differs (no category ticket) |
@@ -714,7 +713,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Shadow Punch | ✓ |   | accuracy eos | L8 E2 | Dusclops, Dusknoir, Golett +1 |   |   | same |
 | Shadow Sneak | ✓ | range | range eos | L31 E20 | Aegislash, Dusknoir, Duskull +6; boss: Shuppet |   |   | same |
 | Sharpen | ✓ | stat-stages | accuracy eos, stages eos, range eos | L6 |   |   |   |   |
-| Shed Tail |  | protection, self-ko |   | L2 | Orthworm |   |   | same |
+| Shed Tail |  | protection, self-ko | HP cost rule | L2 | Orthworm |   |   | same |
 | Sheer Cold | ✓ | fixed-damage | accuracy override, damage rule override | L22 | Abomasnow, Beartic, Cryogonal +10 |   | KO one-hit | same |
 | Shell Side Arm |  | status-chance |   | L1 |   |   |   |   |
 | Shell Smash |  | stat-stages | stages rule, range eos | L12 E5 | Barbaracle, Binacle, Dwebble +4 |   |   | same |
