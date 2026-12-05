@@ -197,49 +197,75 @@ export class SaveReopen {
      * Open every connection the browser closed, then check every collection
      * holds what the tab knew it held. Connections that close while it runs
      * are opened too, before it answers.
+     *
+     * The connections are opened together, and the collections read
+     * together, never one after another. Every IndexedDB callback waits for
+     * a turn of the page's main thread, which the game's frames hold, so a
+     * reopen done one step at a time costs its step count times a frame:
+     * some fifty steps (sixteen opens, then two reads a collection) took
+     * 13s of the 15s bound (`BALANCE.saveReopen.timeoutMs`) under a 20x CPU
+     * throttle, and on a loaded nightly runner a healthy reopen ran out of
+     * it and closed the save for good (run 47478114769, 2026-12-05).
      */
     async reopen(): Promise<SaveReopenOutcome> {
         let opened = 0;
         while (this.closed.size > 0) {
-            const [connection, closedIdb] = this.closed.entries().next().value as [SaveConnection, unknown];
-            this.closed.delete(connection);
-            try {
-                // Dexie may already have opened it again on its own (a read
-                // that met the dead connection): then `open()` just waits
-                // for that. Still on the dead one: drop it first, keeping
-                // the Dexie usable (`disableAutoOpen: false`).
-                if (closedIdb !== null && connection.backendDB() === closedIdb) connection.close({ disableAutoOpen: false });
-                await connection.open();
-                opened += 1;
-            } catch (error) {
-                return { ok: false, reason: 'open-failed', error };
-            }
+            const batch = [...this.closed];
+            this.closed.clear();
+            const results = await Promise.allSettled(batch.map(([connection, closedIdb]) => openAgain(connection, closedIdb)));
+            const failed = results.find(result => result.status === 'rejected');
+            if (failed) return { ok: false, reason: 'open-failed', error: failed.reason };
+            opened += batch.length;
         }
         const changed = await this.verify();
         return changed ?? { ok: true, connections: opened };
     }
 
-    /** The first collection that does not hold what the tab knew, or null when every one does. */
+    /**
+     * The first collection (in the order they were tracked) that does not
+     * hold what the tab knew, or null when every one does. Every collection
+     * is read at once (see `reopen`); the verdict is still taken in order.
+     */
     async verify(): Promise<SaveReopenOutcome | null> {
-        for (const tracked of this.instances) {
-            const collection = collectionOf(tracked.instance);
-            const known = tracked.revisions;
-            if (!known) return { ok: false, reason: 'unverified', collection };
-            let found: Map<string, { rev: string; deleted: boolean }>;
-            try {
-                found = await readRevisions(tracked.instance, primaryPathOf(tracked.instance));
-            } catch (error) {
-                return { ok: false, reason: 'open-failed', collection, error };
-            }
+        const tracked = [...this.instances];
+        // A collection the tab never read has nothing to check against, and is not read now.
+        const reads = await Promise.all(
+            tracked.map(entry =>
+                entry.revisions
+                    ? readRevisions(entry.instance, primaryPathOf(entry.instance)).then(
+                          found => ({ found }),
+                          (error: unknown) => ({ error }),
+                      )
+                    : Promise.resolve(null),
+            ),
+        );
+        for (const [index, entry] of tracked.entries()) {
+            const collection = collectionOf(entry.instance);
+            // Taken after the reads: the change stream kept it current meanwhile.
+            const known = entry.revisions;
+            const read = reads[index];
+            if (!known || !read) return { ok: false, reason: 'unverified', collection };
+            if ('error' in read) return { ok: false, reason: 'open-failed', collection, error: read.error };
             for (const [id, rev] of known) {
-                if (found.get(id)?.rev !== rev) return { ok: false, reason: 'changed', collection };
+                if (read.found.get(id)?.rev !== rev) return { ok: false, reason: 'changed', collection };
             }
-            for (const [id, row] of found) {
+            for (const [id, row] of read.found) {
                 if (!known.has(id) && !row.deleted) return { ok: false, reason: 'changed', collection };
             }
         }
         return null;
     }
+}
+
+/**
+ * Open one connection the browser closed. Dexie may already have opened it
+ * again on its own (a read that met the dead connection): then `open()` just
+ * waits for that. Still on the dead one: drop it first, keeping the Dexie
+ * usable (`disableAutoOpen: false`).
+ */
+async function openAgain(connection: SaveConnection, closedIdb: unknown): Promise<void> {
+    if (closedIdb !== null && connection.backendDB() === closedIdb) connection.close({ disableAutoOpen: false });
+    await connection.open();
 }
 
 /** Resolves once `doc` is visible: at once when it is, or when there is no document. */

@@ -53,7 +53,7 @@ import { REST_STOP_LINES, type RestWatch } from '../lib/dungeon-player/rest-hold
 import { who } from '../lib/turn-system/log-ref';
 import { isCalmShopkeeper } from '../lib/turn-system/entity-queries';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
-import { applyWallBreak } from '../lib/wall-break/apply-wall-break';
+import { applyPartyWallBreak, applyWallBreak } from '../lib/wall-break/apply-wall-break';
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../lib/dungeon-state';
@@ -564,13 +564,38 @@ export class DungeonScene extends BaseScene {
     /**
      * Break the wall at `at` on this floor: the tiles the renderer drew it
      * from, the renderer (and so the turn engine's walkability) and the
-     * store's terrain (`applyWallBreak`), then the floor's items.
+     * store's terrain (`applyWallBreak`), then the floor's items. In a party
+     * the break goes to the host as well (`reportWallBreak`), from inside the
+     * step's commit, so it is on the wire before the step's own `move`.
      */
     private breakWallAt(at: GridPosition): void {
         const renderer = this.dungeonRenderer;
         const tiles = renderer?.renderedTiles();
         if (!renderer || !tiles) return;
         if (!applyWallBreak({ tiles, renderer, store: this.dungeonTurnStore }, at)) return;
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        if (this.session.isActive()) this.floorSync.reportWallBreak(at);
+    }
+
+    /**
+     * A wall the party broke, as the floor learned it: a teammate's ordered
+     * `wallBroken`, or a snapshot's list (a late joiner, a rejoin, a host
+     * change). The wall opens and its buried item comes out onto the ground
+     * (`applyPartyWallBreak`); both are no-ops for a wall already open here,
+     * our own break's echo included. The host's enemy AI paths over it from
+     * here, since walkability is the renderer's data manager.
+     */
+    private openPartyWalls(walls: readonly GridPosition[]): void {
+        const renderer = this.dungeonRenderer;
+        const tiles = renderer?.renderedTiles();
+        if (!renderer || !tiles) return;
+        let changed = false;
+        for (const at of walls) {
+            const targets = { tiles, renderer, store: this.dungeonTurnStore, items: this.dungeonState };
+            if (applyPartyWallBreak(targets, at)) changed = true;
+        }
+        if (!changed) return;
+        this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
     /** Dev-only tile-grid overlay — created only behind the debug-tools gate. */
@@ -2152,7 +2177,7 @@ export class DungeonScene extends BaseScene {
      * loud. Retiring the tile means the second pickup never starts.
      */
     private retireClaimedTile(x: number, y: number): void {
-        if (!this.dungeonState.pickUpItem(x, y)) return;
+        if (!this.dungeonState.retireClaimedItem(x, y)) return;
         this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
@@ -3468,11 +3493,11 @@ export class DungeonScene extends BaseScene {
             this.run.dungeon()?.themeTags,
         );
         this.turnEngine.setSecondaryTerrain(secondaryKind);
-        this.player.setTerrainPolicy((tileType, breakable) =>
+        this.player.setTerrainPolicy((tileType, breakable, impassable) =>
             // `adapter`, never `this.playerAdapter`: the body outlives a
             // teardown (a leader switch, the results), and a step tried in
             // that gap read the stats of no leader at all
-            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind, breakable),
+            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind, breakable, impassable),
         );
 
         if (bossFloor) {
@@ -4159,6 +4184,11 @@ export class DungeonScene extends BaseScene {
                 this.reportResolvedTrap(report, 'sprung');
             this.floorSync.onTrapResolved = trap => this.applyReplicatedTrap(trap);
             this.floorSync.onFloorTrapsSynced = ledger => this.reconcileFloorTraps(ledger);
+            // Broken walls (Absolute Mover): ours goes out from `breakWallAt`
+            // (the engine's `onWallBroken`), a teammate's opens here, and a
+            // snapshot's list opens every one the party broke before we came.
+            this.floorSync.onWallBroken = at => this.openPartyWalls([at]);
+            this.floorSync.onFloorWallsSynced = walls => this.openPartyWalls(walls);
             // …and enemies (doc 51 §3): an adopted snapshot fixed the
             // reducer's roster, and this makes the bodies on screen follow.
             this.floorSync.onEnemiesAdopted = roster => void this.repairEnemyRoster(roster);
@@ -10613,7 +10643,7 @@ export class DungeonScene extends BaseScene {
      * any) belongs to whoever lost a race for it.
      */
     private removeFloorItemAt(tileX: number, tileY: number): void {
-        if (!this.dungeonState.pickUpItem(tileX, tileY)) return;
+        if (!this.dungeonState.retireClaimedItem(tileX, tileY)) return;
         this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
@@ -10647,7 +10677,7 @@ export class DungeonScene extends BaseScene {
         this.dropsInFlight.clear();
         for (const { at, item } of ledger) {
             if (item.by !== undefined) {
-                this.dungeonState.pickUpItem(at.x, at.y);
+                this.dungeonState.retireClaimedItem(at.x, at.y);
                 continue;
             }
             // Still free: a drop we may never have heard about. Re-lay it.

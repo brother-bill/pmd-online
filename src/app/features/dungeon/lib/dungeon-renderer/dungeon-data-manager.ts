@@ -12,6 +12,12 @@ export interface DungeonTileData {
      * the map border. Filled by the renderer from the generator's tiles.
      */
     breakable: boolean;
+    /**
+     * Whether this is a protected wall nothing may enter (`isImpassableWall`,
+     * `lib/wall-break`): an `f_impassable_wall` or the map border. A Ghost
+     * does not phase into it (`canEnterTile`). False for every non-wall.
+     */
+    impassable: boolean;
     metadata?: {
         // items?: any[];
         // enemies?: any[];
@@ -40,6 +46,7 @@ export class DungeonDataManager {
             variant,
             roomIndex: data.roomIndex,
             breakable: data.breakable ?? false,
+            impassable: data.impassable ?? false,
             metadata: data.metadata,
         });
     }

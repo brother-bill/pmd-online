@@ -369,8 +369,9 @@ describe('damage claims: the PMD multipliers after the type swap (pmd-damage.ts,
     });
 
     it('Helping Hand is a stage boost, not a multiplier: +1 Attack and Sp. Atk, read as the attack-stage factor', () => {
+        // In steps on the 0-20 scale, EoS's count (move-support.ts).
         expect(MOVE_BOOSTS['Helping Hand']).toEqual({ atk: 1, spa: 1 });
-        const stage = DEFAULT_PMD_STAT_STAGES.atk + BALANCE.pmdStagesPerMainlineStage;
+        const stage = DEFAULT_PMD_STAT_STAGES.atk + 1;
         const helped = explain('Rattata', 'Pikachu', 'Tackle', {
             attackerStatStages: { ...DEFAULT_PMD_STAT_STAGES, atk: stage },
         });

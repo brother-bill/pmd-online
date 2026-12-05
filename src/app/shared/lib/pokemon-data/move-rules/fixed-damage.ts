@@ -9,14 +9,15 @@ import {
 /**
  * Fixed, level, one-hit KO and HP-based damage (doc 83 §3.2 to §3.4): Sonic
  * Boom, Seismic Toss, Magnitude, Return, Low Kick, Flail, Crush Grip,
- * Fissure. The number is the move's rule (`resolveMovePower` in
- * `pmd-move-power.ts`, over the EoS tables in `PMD_VARIABLE_DAMAGE`), and
- * the rule is named by this game's override row. `'mainline'` keeps the
- * calc's own formula and `'resolver'` is a turn-system move (`counter.ts`),
- * so neither is this category.
+ * Eruption, Fissure, and the moves EoS never had on their EoS sibling's rule
+ * (Electro Ball, Heavy Slam, Hard Press, Nature's Madness). The number is the
+ * move's rule (`resolveMovePower` in `pmd-move-power.ts`, over the EoS tables
+ * in `PMD_VARIABLE_DAMAGE`), and the rule is named by this game's override
+ * row. `'resolver'` is a turn-system move (`counter.ts`), so not this
+ * category. When a one-hit KO may land is `ohko.ts`.
  */
 
-const NOT_THIS_CATEGORY: ReadonlySet<MoveDamageRule> = new Set<MoveDamageRule>(['mainline', 'resolver']);
+const NOT_THIS_CATEGORY: ReadonlySet<MoveDamageRule> = new Set<MoveDamageRule>(['resolver']);
 
 /** The move's damage rule: the override row's `damageRule`, else the plain calc (`null`). */
 export function resolveDamageRule(input: MoveRuleInput): Resolved<MoveDamageRule | null> {

@@ -6,7 +6,7 @@ import { DmaType, DungeonTileSelector } from './dungeon-tile-selector';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
-import { canBreakWall, cellsAround } from '../wall-break/wall-break';
+import { canBreakWall, cellsAround, isImpassableWall } from '../wall-break/wall-break';
 
 export class SimpleDungeonRenderer {
     private dataManager: DungeonDataManager;
@@ -149,6 +149,9 @@ export class SimpleDungeonRenderer {
                 variant: '0', // Initial variant, will be properly selected in dataManager
                 roomIndex: tile.room_index,
                 breakable: canBreakWall(tileMap, { x, y }),
+                impassable:
+                    tile.terrain_flags.terrain_type === TerrainType.TERRAIN_WALL &&
+                    isImpassableWall(tileMap, { x, y }),
             },
             tileIndex,
         );

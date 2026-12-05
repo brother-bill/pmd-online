@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` since the EoS poisons, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` since the EoS fixed, OHKO and HP-based damage on top of them, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,16 +2277,36 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `32f22a77` today. The status moves and side effects taking
+- It is `SIMVER_TBD` today. The status moves and side effects taking
   Explorers of Sky's numbers (2026-12-05, #5461's status ticket) moved it
-  from `43879917`: a status move rolls its EoS accuracy (Thunder Wave 65,
+  from `63262338`: a status move rolls its EoS accuracy (Thunder Wave 65,
   Spore 88), a damaging move its EoS status chance (Thunderbolt 15,
   Body Slam 15), a gen-5-onward move is held to a 30% turn-costing status,
   confusion lasts 7 to 12 turns and freeze 1 to 3, a body that wakes or
   sheds a paralysis takes a turn before it can get it back, and a paralysis
   never skips two turns running. The bank was regenerated with
-  `pnpm sim:colosseum bank --shards 2` ("simVersion 32f22a77: 111 rows,
-  84576 sims, 332 candidates"), and `bank.v43879917.json` is gone. §9.5's
+  `pnpm sim:colosseum bank --shards 2` ("BANK_LINE_TBD"), and
+  `bank.v63262338.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `32f22a77` over `43879917`,
+  before the stat-move counts and the fixed-damage rules landed beside it.)
+- It was `63262338` before that. The fixed, one-hit KO and HP-based damage rules
+  held to Explorers of Sky (2026-12-05, #5461, doc 83 §3.2 to §3.4) moved it
+  from `0918954e`: Flail, Reversal, Crush Grip, Wring Out, Low Kick, Grass
+  Knot, Gyro Ball, Trump Card and Punishment multiply calc-scale power
+  instead of an EoS power bar (they dealt 1 to 3), Eruption and Water Spout
+  take EoS's falloff, Psywave takes type matchup and STAB, Super Fang fails
+  on 1 HP, and a one-hit KO has no effect on a higher level. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion 63262338: 108 rows, 79648 sims, 346 candidates"), and
+  `bank.v0918954e.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `94e40244` over `43879917`,
+  before the stat-move counts landed beside it.)
+- It was `0918954e` before that. Stat moves taking Explorers of Sky's own stage
+  counts (2026-12-05, doc 83 §3.10 and §4.9) moved it from `43879917`: a
+  Swords Dance is +2 steps where it was +4, a Growl or Leer −1 where it was
+  −2, and a move EoS never had is one step a mainline stage under a cap, so
+  every stat move in a bout does half what it did. The bank was regenerated
+  with `pnpm sim:colosseum bank --shards 3` ("simVersion 0918954e: 105 rows,
+  78944 sims, 345 candidates"), and `bank.v43879917.json` is gone. §9.5's
   curve was not re-measured on it.
 - It was `43879917` before that. The poisons ticking at Explorers of Sky's rates
   (2026-12-04, #5509) moved it from `4c24a7e6`: poison is 2 HP at the end

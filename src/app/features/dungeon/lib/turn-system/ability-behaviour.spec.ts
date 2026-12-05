@@ -227,9 +227,9 @@ describe('ability behaviour: the damage path', () => {
             strike(attacker, target, 'Growl', ctx);
             return target.stats.statStages.atk;
         };
-        // Growl is -1 mainline = -2 PMD stages from the neutral 10.
-        expect(growl('Sturdy')).toBe(8);
-        expect(growl('Simple')).toBe(6);
+        // Growl is EoS's one step down from the neutral 10 (stat-stages.ts).
+        expect(growl('Sturdy')).toBe(9);
+        expect(growl('Simple')).toBe(8);
     });
 
     it('Shield Dust refuses a move’s after-effect but still draws its roll', () => {

@@ -10,7 +10,6 @@ import { CombatResolver } from './combat-resolver';
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
-import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { pushLog } from '../../../../../testing/log-text';
 import { describeStatus } from '../status/describe-status';
@@ -33,7 +32,6 @@ import type { LogLine } from '../../../../shared/lib/log-line/log-line';
  */
 
 const NEUTRAL = DEFAULT_PMD_STAT_STAGES.atk;
-const PER_MAINLINE = BALANCE.pmdStagesPerMainlineStage;
 
 function makeEntity(
     overrides: Partial<DungeonEntity> & Pick<DungeonEntity, 'id' | 'speciesName'>,
@@ -91,13 +89,13 @@ describe('stat stages: one signed counter per stat', () => {
     it('a raise after a drop moves the same counter back toward neutral (moves)', () => {
         const { player, enemy, context } = pair();
 
-        // Growl: Attack −1 mainline = −2 PMD.
+        // Growl: Attack one step down (EoS's count).
         CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Growl' }, context);
-        expect(player.stats.statStages.atk).toBe(NEUTRAL - PER_MAINLINE);
+        expect(player.stats.statStages.atk).toBe(NEUTRAL - 1);
 
-        // Swords Dance: Attack +2 mainline = +4 PMD, net +2.
+        // Swords Dance: Attack two steps up, net +1.
         CombatResolver.resolve(player, { type: 'attack', moveName: 'Swords Dance' }, context);
-        expect(player.stats.statStages.atk).toBe(NEUTRAL - PER_MAINLINE + 2 * PER_MAINLINE);
+        expect(player.stats.statStages.atk).toBe(NEUTRAL + 1);
         expect(Object.keys(player.stats.statStages).sort()).toEqual(
             Object.keys(DEFAULT_PMD_STAT_STAGES).sort(),
         );
@@ -110,7 +108,7 @@ describe('stat stages: one signed counter per stat', () => {
         CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Growl' }, context);
         CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Growl' }, context);
 
-        // +4 then −2 −2: back to exactly neutral, nothing left over.
+        // +2 then −1 −1: back to exactly neutral, nothing left over.
         expect(player.stats.statStages.atk).toBe(NEUTRAL);
         const atkRow = describeStatus(player).stages.find(row => row.stat === 'atk');
         expect(atkRow).toMatchObject({ stage: 0, neutral: true });
@@ -154,7 +152,7 @@ describe('stat stages: one signed counter per stat', () => {
         const report = describeStatus(player);
         const atkRows = report.stages.filter(row => row.stat === 'atk');
         expect(atkRows).toHaveLength(1);
-        expect(atkRows[0]).toMatchObject({ stage: PER_MAINLINE, neutral: false });
+        expect(atkRows[0]).toMatchObject({ stage: 1, neutral: false });
         // No stage ever shows up as a separate modifier row beside the table.
         expect(report.modifiers.filter(row => row.source === 'status')).toEqual([]);
     });
