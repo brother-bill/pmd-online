@@ -2644,7 +2644,11 @@ export const BALANCE = {
     },
     /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,
-    /** Chance paralysis skips the turn. */
+    /**
+     * Chance paralysis skips the turn. Never two turns running (doc 83
+     * §5.1): a turn after a skipped one always goes ahead, though its roll is
+     * still drawn (`StatusEngine.canAct`).
+     */
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
@@ -2768,12 +2772,11 @@ export const BALANCE = {
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
     /**
-     * Ghost Curse: the user pays this share of its OWN max HP to lay it, and
-     * the cursed then bleeds `curseDamage` every `curseEveryTurns` ticks for
-     * `curseTurns`. The price is what keeps it out of the AI's spam pile —
+     * Ghost Curse: the cursed bleeds `curseDamage` every `curseEveryTurns`
+     * ticks for `curseTurns`. Its user's price is EoS's own, half its current
+     * HP (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile:
      * a Gengar that curses twice has spent its floor.
      */
-    curseUserHpFraction: 0.25,
     curseDamage: 2,
     curseEveryTurns: 2,
     curseTurns: 10,
@@ -2785,8 +2788,12 @@ export const BALANCE = {
      * Infatuation: an opposite-gender foe skips `infatuationSkipChance` of
      * its turns for `infatuationTurns`. Genderless species and same-gender
      * pairs can't be infatuated at all, and Oblivious refuses it outright.
+     * The 5 to 6 turns are Explorers of Sky's (Bulbapedia, "Infatuation",
+     * the Mystery Dungeon section). EoS's infatuation takes every one of
+     * them; the half-chance skip is Gates to Infinity's rule, kept so one
+     * Attract is not five lost turns.
      */
-    infatuationTurns: 8,
+    infatuationTurns: { min: 5, max: 6 },
     infatuationSkipChance: 0.5,
     /**
      * Decoy (Substitute / PMD's Decoy Maker): a bait body with FIXED HP —
@@ -2980,8 +2987,6 @@ export const BALANCE = {
      * Pokémon pays in HP, and the drum fails when that would leave it at 0.
      */
     bellyDrumHpFraction: 0.5,
-    /** Shed Tail's price for its decoy, as a share of max HP (mainline: half). */
-    shedTailHpFraction: 0.5,
     /**
      * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
      * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
@@ -3007,6 +3012,16 @@ export const BALANCE = {
      * moves' own chances are `EOS_CRINGE_PERCENT` (`move-rules/flinch.ts`).
      */
     nonEosCringeChanceCap: 0.3,
+    /**
+     * The most a damaging move Explorers of Sky never had may sleep,
+     * paralyze, freeze or confuse for on a hit, 0 to 1 (doc 83 §4.1's
+     * `statusChanceCap`, its default): Nuzzle's 100% paralysis and Dire
+     * Claw's 50% become 30%. Burn and poison cost no turn and are not
+     * capped. EoS moves keep EoS's own chance (`EOS_STATUS_PERCENT` in
+     * `move-rules/status-chance.ts`), and a status move's effect is its
+     * accuracy, not a chance.
+     */
+    nonEosStatusChanceCap: 0.3,
     /**
      * Stat stages for a move Explorers of Sky never had (doc 83 §4.9,
      * `nonEosStageSteps` in `move-rules/stat-stages.ts`), in steps on the 0–20

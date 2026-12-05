@@ -10,6 +10,7 @@
  * - growth curve = medium-fast (level³), the mainline median
  */
 
+import { pmdXpForLevel } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { MAX_LEVEL } from '../../types/pokemon';
 
@@ -59,4 +60,35 @@ export { pmdXpForLevel as xpForLevel } from '@singularity/pmd-contracts';
 export function levelForXp(xp: number): number {
     if (xp <= 0) return 1;
     return Math.min(MAX_LEVEL, Math.max(1, Math.floor(Math.cbrt(xp))));
+}
+
+/** Where a Pokémon stands between two levels: what `xpToNextLevel` returns. */
+export interface XpToNextLevel {
+    /** The level it is really at, read off its total (a capped body's real one). */
+    readonly level: number;
+    /** The level it is filling toward. */
+    readonly next: number;
+    /** EXP still to earn before `next`: at least 1. */
+    readonly remaining: number;
+    /** EXP earned since `level` began. */
+    readonly into: number;
+    /** EXP between `level` and `next`. */
+    readonly span: number;
+}
+
+/**
+ * EXP toward the next level, from the Pokémon's REAL total, or null at the
+ * top level. A first-clear-capped body fights at `level` (the cap) while `xp`
+ * keeps banking its real total, so the level is read off the XP, never below
+ * `level`. `xp` is lazily seeded, so a body without one sits at the start of
+ * its level. The dungeon HUD's EXP bar and the log's EXP line both read this.
+ */
+export function xpToNextLevel(level: number, xp: number | undefined): XpToNextLevel | null {
+    const real = xp === undefined ? level : Math.max(level, levelForXp(xp));
+    if (real >= MAX_LEVEL) return null;
+    const floor = pmdXpForLevel(real);
+    const ceil = pmdXpForLevel(real + 1);
+    const into = Math.max(0, (xp ?? floor) - floor);
+    const span = ceil - floor;
+    return { level: real, next: real + 1, remaining: Math.max(1, span - into), into, span };
 }

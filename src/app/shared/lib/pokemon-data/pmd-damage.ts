@@ -189,7 +189,14 @@ function computePMDDamage(
     }
 
     const adapted = getPMDMove(moveName, genNum);
-    const resolved = resolveMovePower(adapted, context, defender.species.weightkg, attacker.species.weightkg);
+    // The live body's types when the caller has them (an explosion halves on
+    // Fire), else the species'.
+    const resolved = resolveMovePower(
+        adapted,
+        context.defenderTypes ? context : { ...context, defenderTypes: [...defender.types] },
+        defender.species.weightkg,
+        attacker.species.weightkg,
+    );
     const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
