@@ -1,15 +1,58 @@
 import { setGameplayRng } from '../../util/rng';
 import { BALANCE } from '../../../config/balance.config';
 import { mechanicsOf, moveRuleInput } from '../pmd-move-mechanics';
-import { dexHitCount, expectedHitCount, multiHitRule, resolveHits, rollHitCount } from './multi-hit';
+import {
+    cappedHitCount,
+    dexHitCount,
+    expectedHitCount,
+    multiHitRule,
+    resolveHits,
+    rollHitCount,
+    strikeDamageFactor,
+} from './multi-hit';
 
 describe('move rules: multi-hit', () => {
     it('reads the dex count: a range, a fixed count, or none', () => {
-        expect(resolveHits(moveRuleInput('Fury Attack'))).toEqual({ value: { min: 2, max: 5 }, source: 'dex' });
-        expect(resolveHits(moveRuleInput('Double Kick')).value).toEqual({ min: 2, max: 2 });
-        expect(resolveHits(moveRuleInput('Population Bomb')).value).toEqual({ min: 10, max: 10 });
+        expect(resolveHits(moveRuleInput('Tail Slap'))).toEqual({ value: { min: 2, max: 5 }, source: 'dex' });
+        expect(resolveHits(moveRuleInput('Twin Beam'))).toEqual({ value: { min: 2, max: 2 }, source: 'dex' });
         expect(resolveHits(moveRuleInput('Tackle')).value).toBeNull();
+        expect(dexHitCount(10)).toEqual({ min: 10, max: 10 });
         expect(dexHitCount(undefined)).toBeNull();
+    });
+
+    it('takes Explorers of Sky\'s count for every EoS multi-hit, the same as the dex but for Triple Kick\'s rise', () => {
+        const eos = [
+            'Arm Thrust', 'Barrage', 'Bone Rush', 'Bullet Seed', 'Comet Punch', 'Double Slap', 'Fury Attack',
+            'Fury Swipes', 'Icicle Spear', 'Pin Missile', 'Rock Blast', 'Spike Cannon',
+            'Bonemerang', 'Double Hit', 'Double Kick', 'Twineedle', 'Triple Kick',
+        ];
+        for (const name of eos) {
+            const input = moveRuleInput(name);
+            expect(input.isEos, name).toBe(true);
+            const resolved = resolveHits(input);
+            expect(resolved.source, name).toBe('eos');
+            const dex = dexHitCount(input.dex?.multihit);
+            expect({ min: resolved.value?.min, max: resolved.value?.max }, name).toEqual(dex);
+        }
+        expect(resolveHits(moveRuleInput('Triple Kick')).value).toEqual({ min: 3, max: 3, rising: true });
+        expect(resolveHits(moveRuleInput('Fury Attack')).value?.rising).toBeUndefined();
+    });
+
+    it('caps a non-EoS count at BALANCE.moveRules.hitCap and lets Triple Axel rise (doc 83 §4.4)', () => {
+        const cap = BALANCE.moveRules.hitCap;
+        expect(resolveHits(moveRuleInput('Population Bomb'))).toEqual({ value: { min: cap, max: cap }, source: 'rule' });
+        expect(resolveHits(moveRuleInput('Triple Axel'))).toEqual({ value: { min: 3, max: 3, rising: true }, source: 'rule' });
+        expect(cappedHitCount(moveRuleInput('Surging Strikes'), { min: 3, max: 3 })).toBeUndefined();
+        expect(cappedHitCount(moveRuleInput('Scale Shot'), { min: 2, max: 5 })).toBeUndefined();
+        // An EoS move never reaches the rule, whatever its count.
+        expect(cappedHitCount(moveRuleInput('Fury Attack'), { min: 9, max: 9 })).toBeUndefined();
+    });
+
+    it('scales a rising move\'s nth strike by n and nothing else', () => {
+        const kick = resolveHits(moveRuleInput('Triple Kick')).value;
+        expect([0, 1, 2].map(strike => strikeDamageFactor(kick, strike))).toEqual([1, 2, 3]);
+        expect(strikeDamageFactor({ min: 2, max: 5 }, 3)).toBe(1);
+        expect(strikeDamageFactor(null, 0)).toBe(1);
     });
 
     it('takes an override over the dex', () => {
@@ -42,6 +85,8 @@ describe('move rules: multi-hit', () => {
         expect(expectedHitCount({ min: 2, max: 2 })).toBe(2);
         expect(expectedHitCount({ min: 2, max: 4 })).toBe(3);
         expect(expectedHitCount({ min: 2, max: 5 })).toBeCloseTo(3.1);
+        // A rising use is worth 1 + 2 + 3 strikes of its first.
+        expect(expectedHitCount({ min: 3, max: 3, rising: true })).toBe(6);
     });
 
     it('holds a move with more than one strike', () => {

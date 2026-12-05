@@ -1,0 +1,146 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed from the ONE shared factory.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { CombatResolver } from './combat-resolver';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
+import { getMoveMechanics } from '../../../../shared/lib/pokemon-data/pmd-move-mechanics';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { createEntityStats } from './entity-stats-factory';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
+
+/**
+ * Doc 83 §3.1 and §4.4 through the real `CombatResolver`: an Explorers of
+ * Sky move strikes as many times as Sky's row says, a move Sky never had is
+ * held to `BALANCE.moveRules.hitCap`, and a rising move's strikes land 1×,
+ * 2× and 3×. The gameplay stream is pinned, so every count and every draw
+ * is exact: one draw for a [2, 5] count, none for a fixed one, then
+ * accuracy, crit and variance per strike (nothing here has a secondary).
+ */
+
+function body(id: string, speciesName: string, x: number, isPlayer: boolean): DungeonEntity {
+    return {
+        id,
+        speciesName,
+        pokemonId: '0000',
+        position: { x, y: 1 },
+        direction: isPlayer ? 'right' : 'left',
+        stats: createEntityStats(speciesName, 30),
+        moves: ['Tackle'],
+        isPlayer,
+        isAlly: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+    };
+}
+
+/** `attackerSpecies` one tile left of a 10,000-HP Snorlax, facing it. */
+function duel(attackerSpecies: string) {
+    const attacker = body('p', attackerSpecies, 1, true);
+    const target = body('e', 'Snorlax', 2, false);
+    target.stats.hp = target.stats.maxHp = 10_000;
+    const messages: string[] = [];
+    const context: TurnEngineContext = {
+        getEntityAt: pos => [attacker, target].find(e => e.position.x === pos.x && e.position.y === pos.y),
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'player',
+        addMessage: pushLog(messages),
+        removeEntity: () => undefined,
+        addDamageTrace: () => undefined,
+        applyStatusToEntity: () => true,
+    };
+    return { attacker, target, context, messages };
+}
+
+/**
+ * One use of `moveName` on a stream that answers `first` to its first draw
+ * and 0.5 after: every strike hits, none crits, and each takes the middle
+ * roll, so two strikes of a flat move deal the same.
+ */
+function use(attackerSpecies: string, moveName: string, first = 0.5) {
+    const rng = vi.fn(() => 0.5).mockReturnValueOnce(first);
+    setGameplayRng(rng);
+    const { attacker, target, context, messages } = duel(attackerSpecies);
+    const results = CombatResolver.resolve(attacker, { type: 'attack', moveName }, context);
+    return { results, damage: results.map(result => result.damage), draws: rng.mock.calls.length, messages, target };
+}
+
+describe('multi-hit moves: Explorers of Sky counts and the hit cap', () => {
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+    });
+
+    it('strikes an EoS [2, 5] move as often as Sky says, on BALANCE.multihitDistribution', () => {
+        expect(getMoveMechanics('Fury Swipes').sources.hits).toBe('eos');
+        for (const entry of BALANCE.multihitDistribution) {
+            // Just under the entry's cumulative chance is that entry's count.
+            const { damage, draws, messages } = use('Meowth', 'Fury Swipes', entry.cumulativeChance - 0.01);
+            expect(damage).toHaveLength(entry.hits);
+            expect(new Set(damage).size).toBe(1);
+            expect(draws).toBe(1 + entry.hits * 3);
+            expect(messages.join(' ')).toContain(`Hit ${entry.hits} times!`);
+        }
+    });
+
+    it('strikes an EoS fixed count with no count draw (Double Kick twice)', () => {
+        expect(getMoveMechanics('Double Kick').sources.hits).toBe('eos');
+        const { damage, draws } = use('Hitmonlee', 'Double Kick');
+        expect(damage).toHaveLength(2);
+        expect(draws).toBe(2 * 3);
+    });
+
+    it('caps Population Bomb, a move Sky never had, at five strikes with its power unchanged', () => {
+        expect(getMoveMechanics('Population Bomb').hits).toEqual({ min: BALANCE.moveRules.hitCap, max: BALANCE.moveRules.hitCap });
+        expect(getMoveMechanics('Population Bomb').sources.hits).toBe('rule');
+        const { damage, draws, messages } = use('Maushold', 'Population Bomb');
+        expect(damage).toHaveLength(5);
+        expect(new Set(damage).size).toBe(1);
+        expect(damage[0]).toBeGreaterThan(0);
+        expect(draws).toBe(5 * 3);
+        expect(messages.join(' ')).toContain('Hit 5 times!');
+    });
+
+    it('keeps the counts the cap does not reach: Surging Strikes 3, Dragon Darts 2 on its one target', () => {
+        const surging = use('Urshifu-Rapid-Strike', 'Surging Strikes');
+        expect(surging.damage).toHaveLength(3);
+        expect(surging.draws).toBe(3 * 3);
+        expect(getMoveMechanics('Surging Strikes').sources.hits).toBe('dex');
+
+        const darts = use('Dragapult', 'Dragon Darts');
+        expect(darts.damage).toHaveLength(2);
+        expect(darts.results.every(result => result.targetId === 'e')).toBe(true);
+    });
+
+    it('rolls a non-EoS [2, 5] move (Scale Shot, Water Shuriken) on the same odds', () => {
+        expect(use('Dragonite', 'Scale Shot', 0.9).damage).toHaveLength(5);
+        expect(use('Dragonite', 'Scale Shot', 0.2).damage).toHaveLength(2);
+        expect(use('Greninja', 'Water Shuriken', 0.5).damage).toHaveLength(3);
+    });
+
+    it.each([
+        ['Triple Kick', 'Hitmontop', 'eos'],
+        ['Triple Axel', 'Weavile', 'rule'],
+    ] as const)('%s rises: its second and third strikes deal 2x and 3x, with no extra draw', (move, species, source) => {
+        expect(getMoveMechanics(move).sources.hits).toBe(source);
+        const { damage, draws, target } = use(species, move);
+        expect(damage).toHaveLength(3);
+        const [one, two, three] = damage;
+        expect(one).toBeGreaterThan(0);
+        // The factor lands on the strike's damage before it is floored.
+        expect(two).toBeGreaterThanOrEqual(2 * one);
+        expect(two).toBeLessThan(2 * (one + 1));
+        expect(three).toBeGreaterThanOrEqual(3 * one);
+        expect(three).toBeLessThan(3 * (one + 1));
+        expect(target.stats.hp).toBe(10_000 - one - two - three);
+        expect(draws).toBe(3 * 3);
+    });
+});

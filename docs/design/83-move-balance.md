@@ -206,8 +206,11 @@ names.
 
 - **Members:** dex `multihit` (Fury Attack, Double Kick, Bonemerang, Bullet
   Seed, Triple Axel, Population Bomb), unless an override says otherwise.
-- **Power:** per strike, the move's power. There is no escalation, so Triple
-  Axel's 20/40/60 is not modeled (an override may add it).
+- **Power:** per strike, the move's power. A rising move's nth strike deals
+  n times its damage (`MoveHitCount.rising`, `strikeDamageFactor`), on the
+  same per-use damage factor Me First's boost rides, so no draw is added:
+  Triple Kick by its EoS row (Bulbapedia: "2× and 3× damage multipliers for
+  the second and third hits"), Triple Axel by §4.4.
 - **Accuracy:** one check per strike, and a miss does not end the sequence
   (doc 16). The dex's `multiaccuracy` changes nothing, because every
   multi-hit move already checks each strike.
@@ -224,6 +227,17 @@ names.
   `hits.max > 1` is the test), and `rollMultihitCount` (~4010) moves into
   the rule file.
 - **File:** `move-rules/multi-hit.ts`.
+
+**As built (MR-1, 2026-12-05).** `EOS_HITS` holds all 17 moves EoS has
+that strike more than once, each read off its Bulbapedia page's Explorers
+rows: Arm Thrust, Barrage, Bone Rush, Bullet Seed, Comet Punch, Double
+Slap, Fury Attack, Fury Swipes, Icicle Spear, Pin Missile, Rock Blast and
+Spike Cannon 2 to 5; Bonemerang, Double Hit, Double Kick and Twineedle 2;
+Triple Kick 3, rising. Every count matches the dex, so Triple Kick's rising
+kicks are the only EoS change. None of those pages gives a split for "2 to
+5", so `BALANCE.multihitDistribution` stays. The non-EoS rows go through
+`cappedHitCount` (§4.4). `multi-hit-moves.spec.ts` drives both through the
+real `CombatResolver` on a pinned stream.
 
 ### 3.2 Fixed and level damage (path)
 
@@ -574,10 +588,17 @@ help the user's own team.
 - A non-EoS fixed count above `hitCap` (default **5**) is capped at 5, with
   power unchanged. Today that is Population Bomb (10) alone. §6(f) offers
   keeping 10 at reduced power instead.
-- `[2, 5]` keeps the 35/35/15/15 distribution. Skill Link's "always 5" is
-  `hitCap`.
-- Escalating moves (Triple Axel, Triple Kick) keep flat power unless an
-  override adds escalation.
+- `[2, 5]` keeps the 35/35/15/15 distribution (Scale Shot, Water Shuriken,
+  Tail Slap). Skill Link's "always 5" is `hitCap`.
+- Dragon Darts' two strikes both land on its one target (a dungeon move
+  has no second foe beside the first to split them over), and Surging
+  Strikes keeps its three. Its always-a-critical-hit is the crit roll's
+  ticket, not this one.
+- **Behavior (decided, MR-1): Triple Axel rises the way EoS's Triple Kick
+  does**, its second and third strikes 2× and 3× (mainline's 20/40/60 in
+  damage), rather than flat. Triple Kick is an EoS fact (§3.1), and a move
+  that plays like it should read like it. Like every multi-hit here, a miss
+  does not end it (doc 16).
 
 ### 4.5 OHKO and self-KO limits
 
