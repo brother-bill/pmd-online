@@ -97,7 +97,7 @@ describe('the leader wears its roster coat', () => {
 });
 
 describe('a party ally wears its roster coat', () => {
-    it('shiny, and mega while holding its own stone', async () => {
+    it('shiny, and never mega, even holding its own stone (only the leader Mega Evolves, owner 2026-12-04)', async () => {
         const { scene, loadPokemon } = makeScene({
             entityGrid: new EntityGrid(),
             allyCarry: new Map(),
@@ -118,7 +118,13 @@ describe('a party ally wears its roster coat', () => {
             scene,
             '0006',
             'Charizard',
-            expect.objectContaining({ shiny: true, mega: 'Mega-X' }),
+            expect.objectContaining({ shiny: true }),
+        );
+        expect(loadPokemon).toHaveBeenCalledWith(
+            scene,
+            '0006',
+            'Charizard',
+            expect.not.objectContaining({ mega: expect.anything() }),
         );
     });
 });

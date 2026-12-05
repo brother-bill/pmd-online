@@ -574,7 +574,8 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
     'Rayquaza needs no stone. A Rayquaza leader that knows Dragon Ascent can Mega Evolve the same way.',
     'Take the stone off, or give the leader another item, and the Mega form ends at once. A new or resumed expedition always starts in the base form.',
     'When a floor starts and your leader could Mega Evolve but has not, the dungeon log says so, once each expedition. A leader holding a stone meant for another species is told which species it is for.',
-    'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen. On your own, a partner that is not the leader and holds its own stone starts the dungeon in its Mega form; it has no menu row of its own.',
+    'A partner that is not your leader stays in its base form, even holding its own stone. If you switch leaders, the old leader goes back to its base form.',
+    'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen.',
 ];
 
 export const FOOD_TABLE = itemTable('Food, berries and drinks',
