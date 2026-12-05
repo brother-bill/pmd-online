@@ -7,16 +7,24 @@ import { SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { registerDistrictArt } from '../../../../core/scenes/district-kit/district-lighting';
 import type { ExitDirection, ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
-import { exitChevronTips } from '../../../../core/scenes/district-kit/district-exit-signs';
+import { exitChevronLanes, exitChevronRows } from '../../../../core/scenes/district-kit/district-exit-signs';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /** `PMD_GOLD` as a number, for Graphics. */
 const GOLD = Number.parseInt(PMD_GOLD.slice(1), 16);
-/** The chevrons' outline: dark, so the gold reads on pale sand and on dark trees alike. */
+/** The chevrons' and the trigger's halo: dark, so the gold reads on pale sand and on dark trees alike. */
 const OUTLINE = 0x1a1208;
 
 /** Where the shipped arrow art points, and how far each way out turns it. */
 const ARROW_ANGLE: Readonly<Record<ExitDirection, number>> = { right: 0, down: 90, left: 180, up: -90 };
+
+/** The unit step the way out, which a row of chevrons nudges along as it lights. */
+const NUDGE: Readonly<Record<ExitDirection, { x: number; y: number }>> = {
+    right: { x: 1, y: 0 },
+    left: { x: -1, y: 0 },
+    down: { x: 0, y: 1 },
+    up: { x: 0, y: -1 },
+};
 
 export interface DistrictExitMarkerOptions {
     readonly reducedMotion: boolean;
@@ -33,13 +41,18 @@ export interface DistrictExitMarkerOptions {
  *
  * Until the generated art ships (`EXIT_MARKER_ART`), each marker is the
  * UI's own wayfinding: a gold wash and outline of EXACTLY the trigger rect,
- * so what fires is what is drawn, a fainter wash over the road patch, and a
- * row of gold chevrons down it pointing the way out. It has to read over a
- * tree band: the Guild Grounds' shipped painting (`north-v3.png`) paints
- * trees right over its road south. It breathes slowly, never dimmer than
- * `BALANCE.exitMarker.minAlpha`; under reduced motion it holds still. With the art shipped, the road patch is the path tile and the
- * trigger carries the arrow, lit with the map like the painting under them;
- * the trigger outline stays, so the size still reads.
+ * so what fires is what is drawn, a fainter wash over the road patch, and
+ * rows of gold chevrons down it pointing the way out, in as many columns
+ * as the road is wide (`exitChevronRows`). It has to read over a tree band
+ * (the Guild Grounds' shipped painting, `north-v3.png`, paints trees right
+ * over its road south) and over a pale sand road, so every chevron and the
+ * outline carry a dark halo (Discord report 2026-12-05: "the exit arrow is
+ * hard to see"). The rows light up in turn toward the trigger and step that
+ * way as they do, so the marker points by moving (`BALANCE.exitMarker`'s
+ * chase); under reduced motion every row holds still at full strength.
+ * With the art shipped, the road patch is the path tile and the trigger
+ * carries the arrow, lit with the map like the painting under them; the
+ * trigger outline stays, so the size still reads.
  *
  * Depth `DISTRICT_DEPTHS.exitMarker`: on the ground, over the painting and
  * its ground light, under everything that stands.
@@ -56,44 +69,62 @@ export class DistrictExitMarkers {
         readonly signs: readonly ExitSign[],
         private readonly options: DistrictExitMarkerOptions,
     ) {
-        for (const sign of signs) this.guides.push(this.drawGuide(sign));
+        for (const sign of signs) this.guides.push(...this.drawGuide(sign));
         if (signs.length && (EXIT_MARKER_ART.path.shipped || EXIT_MARKER_ART.arrow.shipped)) {
             void this.drawArt().catch(() => undefined);
         }
     }
 
-    /** The chevrons and the trigger outline for one sign. */
-    private drawGuide(sign: ExitSign): Phaser.GameObjects.Graphics {
+    /**
+     * One sign's guide: a ground layer (both washes and the trigger's
+     * outline, which hold still) and one layer per row of chevrons, so the
+     * rows can light up in turn toward the way out.
+     */
+    private drawGuide(sign: ExitSign): Phaser.GameObjects.Graphics[] {
         const tuning = BALANCE.exitMarker;
-        const g = this.scene.add.graphics().setDepth(DISTRICT_DEPTHS.exitMarker);
-        g.setName(`exit-marker:${sign.name}`);
+        const ground = this.scene.add.graphics().setDepth(DISTRICT_DEPTHS.exitMarker);
+        ground.setName(`exit-marker:${sign.name}`);
         const { trigger, path } = sign;
-        g.fillStyle(GOLD, tuning.pathWashAlpha).fillRect(path.x, path.y, path.w, path.h);
-        g.fillStyle(GOLD, tuning.triggerWashAlpha).fillRect(trigger.x, trigger.y, trigger.w, trigger.h);
-        g.lineStyle(1, GOLD, 0.9).strokeRect(trigger.x + 0.5, trigger.y + 0.5, Math.max(0, trigger.w - 1), Math.max(0, trigger.h - 1));
+        ground.fillStyle(GOLD, tuning.pathWashAlpha).fillRect(path.x, path.y, path.w, path.h);
+        ground.fillStyle(GOLD, tuning.triggerWashAlpha).fillRect(trigger.x, trigger.y, trigger.w, trigger.h);
+        const outline = { x: trigger.x + 0.5, y: trigger.y + 0.5, w: Math.max(0, trigger.w - 1), h: Math.max(0, trigger.h - 1) };
+        ground.lineStyle(tuning.haloWidthPx, OUTLINE, tuning.haloAlpha).strokeRect(outline.x, outline.y, outline.w, outline.h);
+        ground.lineStyle(1, GOLD, 1).strokeRect(outline.x, outline.y, outline.w, outline.h);
+
         const horizontal = sign.dir === 'left' || sign.dir === 'right';
-        const across = horizontal ? sign.path.h : sign.path.w;
-        const half = Math.min(tuning.chevronHalfWidthPx, across / 2);
+        const lanes = exitChevronLanes(sign);
+        const laneWidth = (horizontal ? path.h : path.w) / lanes.length;
+        const half = Math.min(tuning.chevronHalfWidthPx, laneWidth / 2);
         const depth = tuning.chevronDepthPx;
-        for (const tip of exitChevronTips(sign)) {
-            const [a, b, c] = chevron(tip.x, tip.y, sign.dir, half, depth);
-            g.fillStyle(GOLD, 1).fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
-            g.lineStyle(1, OUTLINE, 0.9).strokeTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
-        }
-        if (this.options.reducedMotion) {
-            g.setAlpha(tuning.restAlpha);
-        } else {
-            g.setAlpha(tuning.minAlpha);
-            this.tweens.push(this.scene.tweens.add({
-                targets: g,
-                alpha: tuning.maxAlpha,
-                duration: tuning.pulseMs / 2,
-                ease: 'Sine.easeInOut',
-                yoyo: true,
-                repeat: -1,
-            }));
-        }
-        return g;
+        const rows = exitChevronRows(sign);
+        const nudge = NUDGE[sign.dir];
+        const layers = rows.map((tips, index) => {
+            const g = this.scene.add.graphics().setDepth(DISTRICT_DEPTHS.exitMarker);
+            g.setName(`exit-marker:${sign.name}:${index}`);
+            for (const tip of tips) {
+                const [a, b, c] = chevron(tip.x, tip.y, sign.dir, half, depth);
+                // The halo first, the gold over it: what shows of the halo is a dark rim outside the gold.
+                g.lineStyle(tuning.haloWidthPx, OUTLINE, tuning.haloAlpha).strokeTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+                g.fillStyle(GOLD, 1).fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+            }
+            if (this.options.reducedMotion) {
+                g.setAlpha(tuning.restAlpha);
+            } else {
+                g.setAlpha(tuning.chaseMinAlpha);
+                this.tweens.push(this.scene.tweens.add({
+                    targets: g,
+                    alpha: 1,
+                    x: nudge.x * tuning.chaseNudgePx,
+                    y: nudge.y * tuning.chaseNudgePx,
+                    ...chaseTiming(index, rows.length, tuning.chaseMs),
+                    ease: 'Sine.easeInOut',
+                    yoyo: true,
+                    repeat: -1,
+                }));
+            }
+            return g;
+        });
+        return [ground, ...layers];
     }
 
     /** The shipped road tile and arrow, loaded once for the game, drawn under the guides. */
@@ -184,4 +215,16 @@ export function chevron(
         case 'up':
             return [{ x, y }, { x: x - half, y: y + depth }, { x: x + half, y: y + depth }];
     }
+}
+
+/**
+ * When row `index` of `rows` lights in a chase of `chaseMs`: each row rises
+ * and falls over half the chase, the first at the start and the last
+ * finishing as the chase ends, then waits out the rest before it goes
+ * again, so every row repeats once per chase and the light runs one way.
+ */
+export function chaseTiming(index: number, rows: number, chaseMs: number): { duration: number; delay: number; repeatDelay: number } {
+    const duration = chaseMs / 4;
+    const delay = rows > 1 ? (index * (chaseMs / 2)) / (rows - 1) : 0;
+    return { duration, delay, repeatDelay: chaseMs - 2 * duration };
 }

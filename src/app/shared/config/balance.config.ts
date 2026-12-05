@@ -2637,7 +2637,11 @@ export const BALANCE = {
     },
     /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,
-    /** Chance paralysis skips the turn. */
+    /**
+     * Chance paralysis skips the turn. Never two turns running (doc 83
+     * §5.1): a turn after a skipped one always goes ahead, though its roll is
+     * still drawn (`StatusEngine.canAct`).
+     */
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
@@ -2778,8 +2782,12 @@ export const BALANCE = {
      * Infatuation: an opposite-gender foe skips `infatuationSkipChance` of
      * its turns for `infatuationTurns`. Genderless species and same-gender
      * pairs can't be infatuated at all, and Oblivious refuses it outright.
+     * The 5 to 6 turns are Explorers of Sky's (Bulbapedia, "Infatuation",
+     * the Mystery Dungeon section). EoS's infatuation takes every one of
+     * them; the half-chance skip is Gates to Infinity's rule, kept so one
+     * Attract is not five lost turns.
      */
-    infatuationTurns: 8,
+    infatuationTurns: { min: 5, max: 6 },
     infatuationSkipChance: 0.5,
     /**
      * Decoy (Substitute / PMD's Decoy Maker): a bait body with FIXED HP —
@@ -3000,6 +3008,16 @@ export const BALANCE = {
      * moves' own chances are `EOS_CRINGE_PERCENT` (`move-rules/flinch.ts`).
      */
     nonEosCringeChanceCap: 0.3,
+    /**
+     * The most a damaging move Explorers of Sky never had may sleep,
+     * paralyze, freeze or confuse for on a hit, 0 to 1 (doc 83 §4.1's
+     * `statusChanceCap`, its default): Nuzzle's 100% paralysis and Dire
+     * Claw's 50% become 30%. Burn and poison cost no turn and are not
+     * capped. EoS moves keep EoS's own chance (`EOS_STATUS_PERCENT` in
+     * `move-rules/status-chance.ts`), and a status move's effect is its
+     * accuracy, not a chance.
+     */
+    nonEosStatusChanceCap: 0.3,
     /**
      * Stat stages for a move Explorers of Sky never had (doc 83 §4.9,
      * `nonEosStageSteps` in `move-rules/stat-stages.ts`), in steps on the 0–20
@@ -6404,23 +6422,49 @@ export const BALANCE = {
         pathLengthPx: 40,
         /** The patch is never narrower than one walker across it, world px. */
         minPathWidthPx: 16,
-        /** One chevron every this many px along the patch. */
-        chevronSpacingPx: 14,
+        /**
+         * One row of chevrons every this many px along the patch: three down
+         * a 40 px road, so the chase below has a way to run.
+         */
+        chevronSpacingPx: 13,
+        /**
+         * One column of chevrons every this many px ACROSS the road, so a
+         * wide road mouth is marked across its width rather than by one
+         * small column in its middle (Discord report 2026-12-05, the Guild
+         * Grounds' 96 px road south: "the exit arrow is hard to see"). A
+         * road narrower than two of these keeps the one column.
+         */
+        chevronLaneSpacingPx: 32,
         /**
          * A chevron's half width across the road, and its depth along it,
          * world px. Sized off the first live look (2026-11-13): at 5×4 the
-         * Guild Grounds' chevrons were a blip on its tree band.
+         * Guild Grounds' chevrons were a blip on its tree band, and at 7×6
+         * still hard to see on its pale road (2026-12-05).
          */
-        chevronHalfWidthPx: 7,
-        chevronDepthPx: 6,
+        chevronHalfWidthPx: 9,
+        chevronDepthPx: 8,
+        /**
+         * The dark halo round every chevron and the trigger's outline, world
+         * px wide: gold alone vanishes on the pale sand roads, and the halo
+         * is what separates it from them (and from a dark tree band).
+         */
+        haloWidthPx: 3,
+        haloAlpha: 0.85,
         /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
-        pathWashAlpha: 0.2,
-        triggerWashAlpha: 0.35,
-        /** One breath of the marker, ms; under reduced motion it holds at `restAlpha`. Never dimmer than `minAlpha`. */
-        pulseMs: 1400,
-        minAlpha: 0.7,
-        maxAlpha: 1,
-        restAlpha: 0.9,
+        pathWashAlpha: 0.22,
+        triggerWashAlpha: 0.4,
+        /**
+         * The chase: each row of chevrons brightens in turn, the one nearest
+         * the trigger last, and steps `chaseNudgePx` the way out as it does,
+         * so the marker POINTS by moving. One run down the road takes
+         * `chaseMs`; a row is never dimmer than `chaseMinAlpha` (at 0.45 a
+         * resting row went olive over the Guild Grounds' trees by day). Under
+         * Reduce Motion nothing moves and every chevron holds at `restAlpha`.
+         */
+        chaseMs: 1200,
+        chaseNudgePx: 3,
+        chaseMinAlpha: 0.7,
+        restAlpha: 1,
     },
     /**
      * The Stadium's controls card (`club-controls-card.ts`): how long it

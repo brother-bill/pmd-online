@@ -169,6 +169,83 @@ export function evolutionOptionsFor(
 }
 
 /**
+ * An evolution the Luminous Spring cannot offer YET, and what the player has
+ * to bring for it (player reports 2026-12-04: Skitty, Gligar and Buneary
+ * were simply missing from the Spring, and the Luminous Ribbon would not
+ * take them, with nothing saying why).
+ *
+ *  - `item`: a specific evolution item (Moon Stone, Razor Fang …), which the
+ *    Luminous Ribbon never stands in for;
+ *  - `iq`: an IQ threshold, and with `needsRibbon` a Luminous Ribbon too
+ *    (EoS's Sun / Lunar Ribbon evolutions);
+ *  - `ribbon`: the Luminous Ribbon on its own (a trade or friendship
+ *    evolution the PMD table does not cover);
+ *  - `move`: a move it must know, from a level on.
+ *
+ * Plain level evolutions (and the level-gated gender ones) are left out:
+ * the level is the whole requirement and the team menu already shows it.
+ * An edge this member can NEVER take (its gender is the wrong one) is left
+ * out too, rather than listed as something to work toward.
+ */
+export interface EvolutionNeed {
+    toSpecies: string;
+    toDexNo: number;
+    need: 'item' | 'iq' | 'ribbon' | 'move';
+    /** item: the evolution item's id. */
+    item?: string;
+    /** iq: the IQ it must reach. */
+    iqReq?: number;
+    /** iq: it also takes a Luminous Ribbon. */
+    needsRibbon?: boolean;
+    /** move: the move it must know, and the level it must be at least. */
+    move?: string;
+    level?: number;
+}
+
+/** The requirement behind one edge this member cannot take yet, or undefined. */
+function needOf(req: EvoReq, gender: 'M' | 'F' | undefined): Omit<EvolutionNeed, 'toSpecies' | 'toDexNo'> | undefined {
+    switch (req.method) {
+        case 'level':
+        case 'gender':
+            return undefined;
+        case 'item':
+            if (req.gender && gender !== req.gender) return undefined;
+            return req.item ? { need: 'item', item: req.item } : undefined;
+        case 'iq':
+            return { need: 'iq', iqReq: req.iqReq, ...(req.needsRibbon ? { needsRibbon: true } : {}) };
+        case 'move':
+            return { need: 'move', move: req.move, level: req.level };
+    }
+}
+
+/**
+ * The evolutions of `species` that are not on offer right now and need
+ * more than a level (`EvolutionNeed`): the other half of
+ * `evolutionOptionsFor`, over the same edges and the same rules, so an edge
+ * is in exactly one of the two lists or (a plain level, a wrong gender) in
+ * neither.
+ */
+export function evolutionNeedsFor(
+    species: string,
+    level: number,
+    ribbonsInBag: number,
+    iq = 0,
+    bagItemIds: readonly string[] = [],
+    moves: readonly string[] = [],
+    gender?: 'M' | 'F',
+): EvolutionNeed[] {
+    const ctx: EvoContext = { level, iq, ribbonsInBag, bagItemIds, moves, gender };
+    const needs: EvolutionNeed[] = [];
+    for (const { evolved, req } of evolutionEdges(species)) {
+        const ready = req ? evalReq(req, ctx) : fallbackMeta(evolved, level, ribbonsInBag);
+        if (ready) continue;
+        const need = req ? needOf(req, gender) : evolved.evoLevel ? undefined : { need: 'ribbon' as const };
+        if (need) needs.push({ toSpecies: evolved.name, toDexNo: evolved.num, ...need });
+    }
+    return needs;
+}
+
+/**
  * Every species `species` can ever become at the Luminous Spring, whatever
  * its level, bag or IQ — the edges `evolutionOptionsFor` filters.
  *

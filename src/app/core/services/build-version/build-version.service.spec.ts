@@ -92,6 +92,61 @@ describe('BuildVersionService', () => {
         expect(service.shortRevision()).toEqual({ singularity: 'abc1234', app: null });
     });
 
+    describe('the build the server serves now, by both its names (the update prompt)', () => {
+        it('reads the stamp\'s main bundle beside its version, uncached, every time', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValue(
+                answer(() => ({ ...stamped, build: { index_sha256: 'f'.repeat(64), main: 'main-5XQJZYP6.js' } })),
+            );
+            await expect(service.servedBuild()).resolves.toEqual({ version: '2026.09.23+abc1234', main: 'main-5XQJZYP6.js' });
+            await expect(service.servedVersion()).resolves.toBe('2026.09.23+abc1234');
+            expect(fetch).toHaveBeenCalledTimes(2);
+            expect(fetch).toHaveBeenCalledWith(BUILD_VERSION_URL, { cache: 'no-store' });
+        });
+
+        it('names no bundle for a stamp from before `build`, or a `build.main` that is not one', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValueOnce(answer(() => stamped));
+            await expect(service.servedBuild()).resolves.toEqual({ version: '2026.09.23+abc1234', main: null });
+            fetch.mockResolvedValueOnce(answer(() => ({ ...stamped, build: { main: 'index.html' } })));
+            await expect(service.servedBuild()).resolves.toEqual({ version: '2026.09.23+abc1234', main: null });
+            fetch.mockResolvedValueOnce(answer(() => ({ ...stamped, build: 'main-5XQJZYP6.js' })));
+            await expect(service.servedBuild()).resolves.toEqual({ version: '2026.09.23+abc1234', main: null });
+        });
+
+        it('cannot say for the dev placeholder or an unreachable server', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValueOnce(answer(() => ({ app: 'pmd-online', version: 'dev' })));
+            await expect(service.servedBuild()).resolves.toBeNull();
+            fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+            await expect(service.servedBuild()).resolves.toBeNull();
+        });
+    });
+
+    describe('the build this tab runs', () => {
+        afterEach(() => document.querySelectorAll('script[data-spec-main]').forEach(script => script.remove()));
+
+        it('names the main bundle the page loaded, not the version the server answered', async () => {
+            const script = document.createElement('script');
+            script.type = 'module';
+            script.setAttribute('src', 'main-OLD00000.js');
+            script.dataset['specMain'] = '';
+            document.head.append(script);
+
+            const { service, fetch } = build();
+            fetch.mockResolvedValue(answer(() => ({ ...stamped, build: { main: 'main-NEW11111.js' } })));
+            await service.load();
+            expect(service.runningMain()).toBe('main-OLD00000.js');
+            expect(service.running()).toEqual({ version: '2026.09.23+abc1234', main: 'main-OLD00000.js' });
+        });
+
+        it('names none on a page without a hashed main bundle, and no version before the stamp', () => {
+            const { service } = build();
+            expect(service.runningMain()).toBeNull();
+            expect(service.running()).toEqual({ version: null, main: null });
+        });
+    });
+
     describe('fails soft to "dev"', () => {
         const cases: [string, () => Promise<Response>][] = [
             ['a missing file (404)', async () => answer(() => '<!doctype html>', 404)],

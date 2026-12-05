@@ -105,9 +105,26 @@ export default defineConfig({
         /*
          * `sources: false` drops the copy of every spec file Playwright
          * otherwise packs into each trace. The viewer keeps its filmstrip,
-         * actions, console and network — the parts anyone opens a trace for.
+         * actions and console — the parts anyone opens a trace for.
+         *
+         * `snapshots: false` (2026-12-05, nightly run 47494281938's "the
+         * floor never went live" in `secondary-terrain`). Snapshots are DOM
+         * snapshots plus the network recorder, and the recorder asks the
+         * RENDERER for every response body (`Network.getResponseBody`),
+         * through the page's main thread. That is the thread the game runs
+         * on. One dungeon entry is about 1,450 responses, among them a
+         * 5 MB floor theme and 3 MB chunks, and this mode records EVERY test
+         * so it can keep the first failure's trace. With the CPU short (four
+         * times slower under CDP throttling, cold assets), the body requests
+         * queued up behind the game: single 17–30 s main-thread stalls, and
+         * Tiny Woods' first floor went live after 12, 26, 36, 46, 48, 73 and
+         * 119 s, three of them past the 90 s floor wait. With snapshots off,
+         * the same floor went live in 4.6–6.1 s, five runs out of five.
+         * The cost is the trace's network tab and DOM snapshots, which show
+         * a blank canvas anyway. The asset mirror's summary and the console
+         * still report failed loads.
          */
-        trace: { mode: 'retain-on-first-failure', sources: false },
+        trace: { mode: 'retain-on-first-failure', sources: false, snapshots: false },
         screenshot: 'only-on-failure',
         // Explicit, because video is the one artifact that would dwarf the
         // traces: 90s of 1920×1080 canvas per failing test.

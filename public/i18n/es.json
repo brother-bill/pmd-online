@@ -2937,7 +2937,7 @@
                 "register": "Registro"
             },
             "hint": {
-                "team": "El líder y hasta 2 miembros entran juntos en las mazmorras.",
+                "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
                 "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
@@ -2961,7 +2961,7 @@
                 "lead_hint": "Guía al equipo por las mazmorras",
                 "lead_refused": "Ya lidera el equipo",
                 "join": "Unir al equipo",
-                "join_hint": "Líder + hasta 2 miembros",
+                "join_hint": "Líder + hasta {{count}} Pokémon más",
                 "rest": "Enviar a descansar",
                 "rest_hint": "Fuera del equipo, de vuelta al almacén",
                 "party_refused": "El líder siempre está en el equipo",
@@ -5673,7 +5673,8 @@
                 "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
                 "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
                 "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde.",
-                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes estrictas (móviles, de centros de estudio o de trabajo) lo bloquean. Vuelve a intentarlo o prueba otra red, por ejemplo wifi en lugar de datos móviles."
+                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Vuelve a intentarlo o prueba otra red. Si compartís wifi, uno de los dos puede pasarse a datos móviles.",
+                "no-route-guest": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Inicia sesión y vuelve a intentarlo: con la sesión iniciada, la conexión puede pasar por el servidor de retransmisión del juego, que supera la mayoría de estas redes."
             },
             "desync": {
                 "title": "El piso se desincronizó",
@@ -5711,6 +5712,7 @@
                 "left": "Has salido del equipo.",
                 "no-signaling": "No se pudo conectar con la red de señalización.",
                 "retry": "Reintentar",
+                "sign-in": "Iniciar sesión",
                 "share-hint": "Compártelo con hasta {{count}} amigos y luego entrad en cualquier mazmorra por la puerta.",
                 "tab-party": "Equipo",
                 "tab-spar": "Amistosos",
@@ -15764,7 +15766,26 @@
             "empty": "El agua está en calma: nadie del equipo está listo para evolucionar todavía.",
             "need-ribbon": "Necesitas un Lazo Luminoso para esa evolución.",
             "need-item": "Necesitas {{item}} para esa evolución.",
-            "need-special-item": "Necesitas un objeto especial para esa evolución."
+            "need-special-item": "Necesitas un objeto especial para esa evolución.",
+            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto.",
+            "need-item-line": "→ {{into}} necesita:",
+            "need-iq-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}). Dale Gominolas para subir su CI.",
+            "need-iq-ribbon-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}) y:",
+            "need-move-line": "→ {{into}} necesita conocer {{move}}, a partir del Nv. {{level}}.",
+            "have-none": "(no tienes ninguno en la bolsa)",
+            "have-bag": "({{count}} en la bolsa)",
+            "have-storage": "({{count}} en el almacén: saca uno a la bolsa)",
+            "where": "Dónde conseguirlo:",
+            "source": {
+                "stall": "Tiendas de evolución Kecleon, en algunos pisos de {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, en el suelo de las mazmorras o tras una escalera sellada (Xatu la abre en el pueblo)",
+                "box-chamber": "{{boxes}}, tras una escalera sellada en una mazmorra (Xatu la abre en el pueblo)",
+                "box-floor": "{{boxes}}, en el suelo de las mazmorras (Xatu la abre en el pueblo)",
+                "floor": "En el suelo de las mazmorras",
+                "counter": "La Tienda de Kecleon del pueblo, algunos días",
+                "import": "Importaciones Kecleon, en la Oficina de trueque, algunos días",
+                "none": "Todavía no lo da ninguna mazmorra, caja ni tienda."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -17645,6 +17666,7 @@
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",
+                "gained-next": "¡{{name}} ganó {{amount}} puntos de Exp.! (Faltan {{remaining}} para el Nv. {{level}})",
                 "level-up": "¡{{name}} subió al nivel {{level}}! (+{{hp}} PS)",
                 "level-up-banked": "¡El nivel real de {{name}} subió a {{level}}! (Limitado aquí hasta la primera superación)."
             },
@@ -17867,7 +17889,9 @@
             "leader": {
                 "aria": "{{name}}, tú",
                 "exp": "EXP",
-                "exp_aria": "Experiencia: {{percent}}% del camino al nivel {{next}}",
+                "exp_next": "Sig.",
+                "exp_max": "MÁX",
+                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
                 "exp_top": "Experiencia: nivel máximo alcanzado"
             },
             "level_up": {

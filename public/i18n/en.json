@@ -4666,7 +4666,7 @@
                 "register": "Register"
             },
             "hint": {
-                "team": "Leader + up to 2 members enter dungeons together.",
+                "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
@@ -4690,7 +4690,7 @@
                 "lead_hint": "Leads the team into dungeons",
                 "lead_refused": "Already leading the team",
                 "join": "Join the party",
-                "join_hint": "Leader + up to 2 members",
+                "join_hint": "Leader + up to {{count}} more Pokémon",
                 "rest": "Send to rest",
                 "rest_hint": "Out of the party, back to storage",
                 "party_refused": "The leader is always in the party",
@@ -7402,7 +7402,8 @@
                 "connected": "Connected to party {{code}}: another player is linked.",
                 "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
                 "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later.",
-                "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Strict networks (some mobile, school and work networks) can block this. Choose Retry, or try another network, for example Wi-Fi instead of mobile data."
+                "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Choose Retry, or try another network. On the same Wi-Fi, one of you can switch to mobile data.",
+                "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks."
             },
             "dialog": {
                 "label": "Play together",
@@ -7424,7 +7425,8 @@
                 "no-signaling": "Could not reach the signaling network.",
                 "bad-code": "Codes are 6 letters/numbers, e.g. QK7PW3.",
                 "left": "Left the party.",
-                "retry": "Retry"
+                "retry": "Retry",
+                "sign-in": "Sign in"
             },
             "desync": {
                 "title": "The floor went out of sync",
@@ -17101,7 +17103,26 @@
             "empty": "The water is still. Nobody on the roster is ready to evolve yet.",
             "need-ribbon": "You need a Luminous Ribbon for that evolution.",
             "need-item": "You need a {{item}} for that evolution.",
-            "need-special-item": "You need a special item for that evolution."
+            "need-special-item": "You need a special item for that evolution.",
+            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself.",
+            "need-item-line": "→ {{into}} needs:",
+            "need-iq-line": "→ {{into}} needs IQ {{need}} (now {{iq}}). Feed it Gummis to raise its IQ.",
+            "need-iq-ribbon-line": "→ {{into}} needs IQ {{need}} (now {{iq}}) and:",
+            "need-move-line": "→ {{into}} needs to know {{move}}, at Lv. {{level}} or above.",
+            "have-none": "(none in your bag)",
+            "have-bag": "({{count}} in your bag)",
+            "have-storage": "({{count}} in storage: take one out to your bag)",
+            "where": "Where to find one:",
+            "source": {
+                "stall": "Kecleon evolution shops, on some floors of {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, lying on dungeon floors or past a sealed staircase (Xatu opens it in town)",
+                "box-chamber": "{{boxes}}, past a sealed staircase in a dungeon (Xatu opens it in town)",
+                "box-floor": "{{boxes}}, lying on dungeon floors (Xatu opens it in town)",
+                "floor": "Lying on dungeon floors",
+                "counter": "The Kecleon Shop in town, on some days",
+                "import": "Kecleon Imports at the Post, on some days",
+                "none": "No dungeon, box or shop gives one yet."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -18003,6 +18024,7 @@
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
+                "gained-next": "{{name}} got {{amount}} EXP! ({{remaining}} more to Lv {{level}})",
                 "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
                 "level-up-banked": "{{name}}'s real level rose to {{level}}! (Capped here until the first clear.)"
             },
@@ -18206,7 +18228,9 @@
             "leader": {
                 "aria": "{{name}}, you",
                 "exp": "EXP",
-                "exp_aria": "Experience: {{percent}}% of the way to level {{next}}",
+                "exp_next": "Next",
+                "exp_max": "MAX",
+                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
                 "exp_top": "Experience: top level reached"
             },
             "moves": {
