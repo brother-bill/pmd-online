@@ -95,6 +95,7 @@ import {
     levelForXp,
     linkAccuracyScale,
     linkBoxRequiredAt,
+    learnLevelUpMoves,
     linksAfterAppend,
     moveSlot,
     normalizeMoveLinks,
@@ -177,7 +178,6 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { who } from './log-ref';
-import { learnLevelUpMoves } from './level-up-moves';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
@@ -8203,7 +8203,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * The shared learnset walk (`level-up-moves.ts`) with this engine's
+     * The shared learnset walk (`learnLevelUpMoves`, `move-learn.ts`) with this engine's
      * PP tracker, log, keep-4 dialog and the leader's move links. The XP
      * path and a level-raising item (`TurnEngineContext.learnLevelUpMoves`)
      * both come through here, so a level learns the same moves however it

@@ -1046,7 +1046,7 @@ export class ItemUseHandler {
         if (effect.kind === 'level-change') {
             // A Joy Seed's level, or a Golden Seed's five, learns what an
             // experience level-up learns, keep-4 prompt and all: the same
-            // walk over every level crossed (`level-up-moves.ts`). For our
+            // walk over every level crossed (`learnLevelUpMoves`). For our
             // own team only, as the XP path is: a teammate's body learns on
             // its own client, and an enemy's moveset is not ours to grow.
             const before = target.stats.level;

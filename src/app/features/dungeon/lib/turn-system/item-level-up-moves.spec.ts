@@ -18,7 +18,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { ItemUseHandler } from './item-use-handler';
-import { learnLevelUpMoves, type LevelUpMoveDeps } from './level-up-moves';
+import { learnLevelUpMoves, type LevelUpMoveDeps } from '../progression';
 import { StatusEngine } from './status-engine';
 import { TurnEngine } from './turn-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';

@@ -726,7 +726,7 @@ export interface TurnEngineContext {
     promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
     /**
      * Learn the level-up moves of every level from `oldLevel + 1` to
-     * `newLevel`, keep-4 prompt included (`level-up-moves.ts`). The XP path
+     * `newLevel`, keep-4 prompt included (`move-learn.ts`). The XP path
      * and a level-raising item (Joy Seed, Golden Seed) share it, so a level
      * learns the same moves however it was gained.
      */
