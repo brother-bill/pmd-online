@@ -69,7 +69,9 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         await h.save.updateHome({ tier: 4, terrain: 'safari' });
         const value = manifest();
         expect(await h.core.begin(value)).toBe(true);
-        expect(await h.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 1 }]);
+        // The stuck copy is credited by its own receipt, then freed: a skip
+        // leaves the dungeon, and leaving frees every stuck item (doc 30 §1.4).
+        expect(await h.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]);
         const profile = await h.save.getProfile();
         expect(profile.money).toBe(107); expect(profile.rankPoints).toBe(0);
         expect(profile.story).toMatchObject({ v: 3 });
@@ -87,7 +89,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         expect((await h.save.getProfile()).money).toBe(107);
     });
 
-    it.each([1, 2, 3, 4, 5, 6, 7])('recovers after actual committed step %s and a database reopen without repeated money/sticky/loose credits', async interrupted => {
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])('recovers after actual committed step %s and a database reopen without repeated money/sticky/loose credits', async interrupted => {
         const h = await harness(), value = manifest();
         await h.db.withSaveMutation(h.db.saveGeneration, () => true, () => h.db.beginTutorialSkipSettlement(value));
         const actual = h.db.withSaveMutation.bind(h.db); let steps = 0;
@@ -98,7 +100,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         const next = await h.reload();
         expect(await next.core.recoverPending()).toBe(true);
         expect((await next.save.getProfile()).money).toBe(107);
-        expect(await next.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 1 }]);
+        expect(await next.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]);
         expect((await next.save.getRoster()).find(row => row.id === 'hero')).toMatchObject(value.members[0]);
     });
 
@@ -239,7 +241,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
     it('queues actual full-bag/full-storage loose overflow and no quest items, then delivers once space opens', async () => {
         const h = await harness(), value = manifest({ members: [], goods: [{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }] });
         await h.save.setBag(Array.from({ length: await h.save.getBagCap() }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })));
-        await h.save.bankToStorage('reviver_seed', 64);
+        await h.save.bankToStorage('reviver_seed', (await h.save.getStorageCaps()).kangaskhan);
         expect(await h.core.begin(value)).toBe(true);
         expect((await h.store.queued()).map(row => [row.id, row.itemId, row.qty])).toEqual([[tutorialSkipGrantId(value.id, 'oran_berry'), 'oran_berry', 2]]);
         await h.save.removeFromBag('filler_0');
@@ -361,7 +363,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
     it('a real make-room decline held inside its ownership read cannot discard an owed grant after account retirement', async () => {
         const h = await harness(), value = manifest({ members: [], goods: [{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }] });
         await h.save.setBag(Array.from({ length: await h.save.getBagCap() }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })));
-        await h.save.bankToStorage('reviver_seed', 64);
+        await h.save.bankToStorage('reviver_seed', (await h.save.getStorageCaps()).kangaskhan);
         expect(await h.core.begin(value)).toBe(true);
         const id = tutorialSkipGrantId(value.id, 'oran_berry'), gate = deferred(), entered = deferred();
         let armed = false;
@@ -440,7 +442,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         expect(retire).toHaveBeenCalledOnce(); expect(terminal.skipped).toBe(true);
         active = true; expect(terminal.claimNormal()).toBe(false);
         expect((await h.save.getProfile()).money).toBe(107);
-        expect(await h.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 1 }]);
+        expect(await h.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]);
     });
     it('confirms a genuinely committed insert after a rejected acknowledgement before retiring and recovering once', async () => {
         const h = await harness(), value = manifest();
@@ -516,7 +518,7 @@ describe('Play after a skip and a wiki round trip always gets into the game', ()
         expect(profile.money).toBe(107);
         expect(profile.storyFlags).toMatchObject({ 'tutorial-skipped': true, 'act1-awakening': true, 'act1-tutorial': true,
             [tutorialSkipCompletedFlag(value.id)]: true });
-        expect(await next.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 1 }]);
+        expect(await next.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]);
         expect(await play(next.core)).toBe(true);
         expect((await next.save.getProfile()).money).toBe(107);
     });

@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import { Scenes } from '../enums/scenes';
 import {
     SCENE_REGISTRY,
@@ -60,19 +61,15 @@ const ENTER_BINDINGS: readonly { file: string; scene: Scenes }[] = [
 const ENTER_BINDING = /\.on\(\s*['"]keydown-ENTER['"]|KeyCodes\.ENTER\b|addKeys?\(\s*['"]ENTER['"]/;
 
 /** Every .ts file under src/app, so a new scene cannot hide from the scan. */
-function sourceFiles(dir: string, found: string[] = []): string[] {
-    for (const entry of readdirSync(join(appRoot, 'src/app', dir), { withFileTypes: true })) {
-        const path = dir ? `${dir}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) sourceFiles(path, found);
-        else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) found.push(path);
-    }
-    return found;
+function sourceFiles(dir: string): string[] {
+    const app = join(appRoot, 'src/app');
+    return appSourceFiles(join(app, dir), { extensions: ['.ts'] }).map(file => relative(app, file).split('\\').join('/'));
 }
 
 describe('scene registry — ENTER ownership is declared once', () => {
     it('lists every source file that binds ENTER', () => {
         const binding = sourceFiles('').filter(file =>
-            ENTER_BINDING.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
+            ENTER_BINDING.test(appSourceText(join(appRoot, 'src/app', file))),
         );
         // Both directions: a new binder must be added here (and to the
         // registry), and a removed binding must not leave a stale claim.
@@ -134,7 +131,7 @@ describe('scene registry — ENTER ownership is declared once', () => {
         // district since doc 32 §6 H4).
         for (const dir of ['features/dungeon/scenes', 'features/town/scenes/district', 'features/town/scenes/hub-world']) {
             const bound = sourceFiles(dir).filter(file =>
-                ENTER_BINDING.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
+                ENTER_BINDING.test(appSourceText(join(appRoot, 'src/app', file))),
             );
             expect(bound, dir).toEqual([]);
         }
@@ -260,7 +257,7 @@ describe('scene registry — where Escape opens the town menu', () => {
     it('lists every scene source that binds Escape, and each that opens the menu on it vetoes the menu itself', () => {
         const bound = /\.on\(\s*['"]keydown-ESC['"]|KeyCodes\.ESC\b/;
         const binding = sourceFiles('').filter(file =>
-            bound.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
+            bound.test(appSourceText(join(appRoot, 'src/app', file))),
         );
         expect(binding.sort()).toEqual(ESC_BINDINGS.map(e => e.file).sort());
         for (const { file, scene, vetoed } of ESC_BINDINGS) {
@@ -268,7 +265,7 @@ describe('scene registry — where Escape opens the town menu', () => {
                 expect(sceneEscOpensMenu(scene), `${file} binds Escape`).toBe(false);
                 continue;
             }
-            const source = readFileSync(join(appRoot, 'src/app', file), 'utf8');
+            const source = appSourceText(join(appRoot, 'src/app', file));
             expect(source, `${file} vetoes the menu while its Escape is live`).toMatch(
                 new RegExp(`override ${vetoed}\\(\\): boolean \\{\\s*return super\\.${vetoed}\\(\\) && !this\\.kitchen;`),
             );

@@ -73,6 +73,7 @@ export type MapCursorThing =
     | 'stairs'
     | 'hiddenStairs'
     | 'item'
+    | 'buried'
     | 'trap'
     | 'wall'
     | 'floor'

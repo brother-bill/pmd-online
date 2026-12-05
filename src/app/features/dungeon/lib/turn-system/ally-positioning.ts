@@ -50,6 +50,72 @@ export function lowHpStepBack(
     return best;
 }
 
+/** What `crowdSafeStep` asks the board. */
+export interface CrowdStepProbe {
+    /** Foes at or above this count beside a tile make it a crowd (`BALANCE.allyCrowdFoes`). */
+    crowd: number;
+    /**
+     * How many living foes could strike a body standing on `pos` (the melee
+     * corner rule). The AI leaves out the foes already beside the leader
+     * (`EnemyAI.foesBeside`): stepping in beside them is joining his fight.
+     */
+    foesBeside: (pos: GridPosition) => number;
+    /** The mover may walk there this turn (walkable, corners clear, nobody on it). */
+    canStep: (pos: GridPosition) => boolean;
+    /**
+     * What the mover's best RANGED shot would be worth from `pos`: an
+     * option of the partner's scorer that catches a foe more than a tile
+     * away (in the order's engagement set, when it has one), valued as
+     * that scorer values it, so an area move counts every foe it catches.
+     * 0 when nothing reaches at range from there.
+     */
+    rangedValueFrom: (pos: GridPosition) => number;
+    /** Standing still keeps the mover beside the leader. */
+    holdKeepsLeader: boolean;
+    /** Further limits on a replacement step ("Let's go together": stay beside the leader). */
+    allows?: (pos: GridPosition) => boolean;
+}
+
+/**
+ * The crowd rule on a partner's step toward a foe (#5608): a step onto a
+ * tile `probe.crowd` or more foes could strike is not taken when
+ *
+ * 1. another legal step, onto a tile short of a crowd, puts a foe in reach
+ *    of a ranged move: that step is taken instead (the best ranged value
+ *    wins, ties to `ALL_OFFSETS`' order), or
+ * 2. holding keeps the mover beside the leader: it holds (`null`).
+ *
+ * Otherwise the step stands as given. A step that is no crowd is returned
+ * unchanged without a probe of anything else. No RNG, so a replay holds.
+ *
+ * The caller decides when a step is a step toward a foe the order allows;
+ * this never turns a hold into a step for an order that holds.
+ */
+export function crowdSafeStep(
+    from: GridPosition,
+    step: GridPosition,
+    probe: CrowdStepProbe,
+): GridPosition | null {
+    if (probe.foesBeside(step) < probe.crowd) return step;
+    let best: GridPosition | null = null;
+    let bestValue = 0;
+    for (const offset of ALL_OFFSETS) {
+        const pos = { x: from.x + offset.x, y: from.y + offset.y };
+        if (pos.x === step.x && pos.y === step.y) continue;
+        if (!probe.canStep(pos)) continue;
+        if (probe.allows && !probe.allows(pos)) continue;
+        if (probe.foesBeside(pos) >= probe.crowd) continue;
+        const value = probe.rangedValueFrom(pos);
+        if (value > bestValue) {
+            best = pos;
+            bestValue = value;
+        }
+    }
+    if (best) return best;
+    if (probe.holdKeepsLeader) return null;
+    return step;
+}
+
 /** Every tile within `radius` of `center` (chebyshev), the center left out. */
 function ringOf(center: GridPosition, radius: number): GridPosition[] {
     const out: GridPosition[] = [];

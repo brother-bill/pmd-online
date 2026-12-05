@@ -118,7 +118,7 @@ async function saveHarness() {
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
     const save = TestBed.inject(SaveService);
     // The harness has no home row; the pools' own arithmetic is pinned below.
-    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64 });
+    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64 });
     await save.updateProfile({ money: 100, rankPoints: 0, storyFlags: {} });
     return { db, save };
 }
@@ -293,13 +293,13 @@ describe('the run bag', () => {
 
 // ─── Rank caps and storage (rank.config.ts, storage-pools.ts, doc 57) ───
 
-describe('rank caps and the two storage limits', () => {
+describe('rank caps and the storage limits', () => {
     it('doc 04 table and wiki "The bag": the bag runs 16 slots at Normal to 56 at Guildmaster', () => {
         expect(RANK_TIERS.map(tier => tier.bagSlots)).toEqual([16, 20, 24, 28, 32, 36, 40, 44, 48, 56]);
     });
 
-    it('doc 57 §2 (STALE TEXT, fixed): Kangaskhan runs 64 at Normal to 999 at Guildmaster, not "512 at Master"', () => {
-        expect(RANK_TIERS[0].storageCap).toBe(64);
+    it('doc 57 §2 (STALE TEXT, fixed): Kangaskhan runs 80 at Normal to 999 at Guildmaster, not "512 at Master"', () => {
+        expect(RANK_TIERS[0].storageCap).toBe(80);
         expect(RANK_TIERS.find(tier => tier.name === 'Master')?.storageCap).toBe(512);
         expect(RANK_TIERS[RANK_TIERS.length - 1]).toMatchObject({ name: 'Guildmaster', storageCap: 999 });
     });
@@ -317,15 +317,16 @@ describe('rank caps and the two storage limits', () => {
         expect(storageCost('wood', 100)).toBe(2);
     });
 
-    it('doc 57 §1: deposit boxes count toward Kangaskhan, furniture materials and tools toward home', () => {
+    it('doc 57 §1, §7: deposit boxes count toward Kangaskhan, furniture and tools toward home, materials toward their shelf', () => {
         expect(storagePoolFor('box_nifty')).toBe('kangaskhan');
-        expect(storagePoolFor('wood')).toBe('home');
+        expect(storagePoolFor('needle')).toBe('home');
+        expect(storagePoolFor('wood')).toBe('materials');
         expect(storagePoolFor('power_band')).toBe('kangaskhan');
     });
 
-    it('doc 57 §4 (STALE TEXT, fixed): the storage dialog has no copy of BASE_CATEGORIES left, its "Base & garden" view is the home pool', () => {
+    it('doc 57 §4 (STALE TEXT, fixed): the storage dialog has no copy of BASE_CATEGORIES left, its "Base & garden" view is the home limits\' rows', () => {
         for (const id of Object.keys(ITEM_REGISTRY)) {
-            expect(matchesStorageKind(id, 'base'), id).toBe(storagePoolFor(id) === 'home');
+            expect(matchesStorageKind(id, 'base'), id).toBe(storagePoolFor(id) !== 'kangaskhan');
         }
     });
 
@@ -334,14 +335,14 @@ describe('rank caps and the two storage limits', () => {
             { itemId: 'oran_berry', qty: 70, lockedQty: 0 },
             { itemId: 'reviver_seed', qty: 10, lockedQty: 5 },
         ];
-        const once = balanceStorage(rows, { kangaskhan: 64, home: 500 });
+        const once = balanceStorage(rows, { kangaskhan: 64, home: 500, materials: 500 });
         expect(once.map(r => r.qty + r.lockedQty)).toEqual([70, 15]);
         expect(once.reduce((n, r) => n + r.qty, 0)).toBe(64);
-        expect(balanceStorage(once, { kangaskhan: 64, home: 500 })).toEqual(once);
+        expect(balanceStorage(once, { kangaskhan: 64, home: 500, materials: 500 })).toEqual(once);
     });
 
     it('doc 30 §1.4 "undepositable" / storage-pools.ts planPoolDeposit: stuck copies never leave the bag', () => {
-        const plan = planPoolDeposit([{ itemId: 'oran_berry', qty: 5, stickyQty: 2 }], [], { kangaskhan: 64, home: 500 });
+        const plan = planPoolDeposit([{ itemId: 'oran_berry', qty: 5, stickyQty: 2 }], [], { kangaskhan: 64, home: 500, materials: 500 });
         expect(plan.moves).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
         expect(plan.sticky).toBe(2);
     });
@@ -404,7 +405,7 @@ function heldFixture(actions: EntityAction[], allyHeld: string | null, bagCap: n
     grid.add(ally as unknown as DungeonEntity);
     const engine: TurnEngine = new TurnEngine(
         store, grid, { getTileAt: () => null } as never, player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockResolvedValue();

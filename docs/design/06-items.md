@@ -48,6 +48,18 @@ plan and named the first version of each row._
 | Throwables | Gravelerock (stack, 10 dmg arc), Iron Thorn (pierce line), Silver Spike |
 | Money/keys | Poké (floor pickup → wallet), Key (locked chambers — later) |
 
+_Added 2026-12-04 (#5509, EoS parity): every berry, seed and drink eaten from
+the bag also restores `BALANCE.eatenItemBelly` (5) belly, Explorers of Sky's
+"Fullness: +5" (sources in that row's docstring). The rule is
+`fillsBellyWhenEaten` (`item-registry.ts`): not an item whose effect is
+already `heal-belly` (Dream Juice), not the Reviver Seeds, not food. It is
+applied once per bag use in `ItemUseHandler.useItem` (before the send on a
+party floor's host-resolved branch, since the belly is the owner's), never
+in `execute`, so Nature Gifter's shares and Item Master's held-item eats add
+nothing. A thrown item fills nobody. The team has one belly, so a berry fed
+to a partner fills it, as an Apple does. The Gummi's 20 is
+`BALANCE.gummiDungeonBelly` now._
+
 ## §3 Mechanics to build
 
 1. **Bag limit** — inventory store gains a cap from team rank (16→56, doc 04).
@@ -87,6 +99,17 @@ plan and named the first version of each row._
    then half PP from a Reviver Seed or all PP from a Max Reviver Seed. A
    party teammate is stood up by the floor host at half HP and half PP from
    either seed, doc 10 §5).
+   **Belly (2026-12-04, #5509):** a seed that revives the LEADER fills the
+   team's Belly to max, as Explorers of Sky does (its `ApplyDamage` sets
+   `belly = max_belly` on the revive, pret/pmd-sky
+   `src/overlay_29_02308FBC.c`). That covers the leader's own bag seed
+   (`tryReviverIntercept`) and a teammate's seed on a downed party player
+   (`reviveDownedPlayer(hp, { refillBelly: true })` from
+   `DungeonScene.handleCoopRevive`). Before, a leader who starved stood up
+   at full HP on an empty Belly and starved again on the next turn. Waking
+   on a new floor spends no seed and refills nothing, and an ally's revive
+   (the prompt, or Item Master's held seed) leaves the team's Belly alone:
+   allies have none of their own here, where EoS gives each member one.
 5. **Held items** — `held` slot on party members; hooks: damage calc
    modifiers (bands/scarves feed `calculatePMDDamage` extras), status
    immunity checks (doc 07), recruit bonus (doc 03).
@@ -337,6 +360,14 @@ against the CDN, reports missing; also probe for a CDN-side manifest/index
 to discover what else is available ("we have a lot of usable assets" —
 enumerate them once, pick textures from reality). Same script style as the
 dungeon registry validator (doc 02 §7); both run in `pnpm validate:content`.
+
+Present is not the same as right. The berry and seed shelf was audited on
+2026-12-04 (phearow's list). Five berries the dump draws no sprite for wear
+another berry's, five seeds share a sprite with another seed, and five wear
+a herb leaf. The list and the art order for all fifteen are
+`docs/art/orders/2026-12-04-berry-seed-icons.md`.
+`src/app/shared/config/berry-seed-icons.spec.ts` pins the verdict on every
+berry and seed row, so a new row, or an art change, has to be audited too.
 
 ## Definition of done (M7)
 

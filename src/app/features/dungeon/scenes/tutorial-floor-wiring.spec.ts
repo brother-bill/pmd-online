@@ -53,7 +53,7 @@ function fixture() {
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         // The developer gate, shut: a player's floor.
         debugTools: { canUseDevTools: () => false, isOn: () => false },
-        dungeonActionService: { setInputGate: vi.fn() },
+        dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
         onBus: (event: string, handler: (data: { x: number; y: number; itemKey: string; count: number }) => unknown) => {
             handlers.set(event, [...handlers.get(event) ?? [], handler]);
         },
@@ -263,6 +263,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         };
         const engine = new TurnEngine(store as never, new EntityGrid(), { getTileAt: () => null } as never, leader as never, {
             getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never);
         vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
         vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockResolvedValue();
@@ -362,7 +363,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         const recordClear = vi.fn();
         const clearRunState = vi.fn();
         Object.assign(scene, {
-            saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag, earnMoney },
+            saveService: { setStoryFlag: vi.fn(async () => undefined), unstickAll: vi.fn(async () => 0), returnLootToBag, earnMoney },
             progression: { recordClear },
             db: { clearRunState },
         });
@@ -392,7 +393,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         Object.assign(scene, {
             leaderEntry: { id: 'hero' },
             playerAdapter: { id: 'hero', stats: { level: 6, xp: 33 }, moves: ['Tackle', 'Growl'] },
-            saveService: { setStoryFlag: vi.fn(async () => undefined), updateRosterEntry, returnLootToBag },
+            saveService: { setStoryFlag: vi.fn(async () => undefined), updateRosterEntry, returnLootToBag, unstickAll: vi.fn(async () => 0) },
         });
         Object.assign((scene as unknown as { turnEngine: object }).turnEngine, {
             getPpSnapshot: () => undefined, getMoveLinks: () => undefined,
@@ -434,7 +435,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         let finish!: () => void;
         const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
         const earnMoney = vi.fn().mockResolvedValue(undefined);
-        Object.assign(scene, { saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag, earnMoney } });
+        Object.assign(scene, { saveService: { setStoryFlag: vi.fn(async () => undefined), unstickAll: vi.fn(async () => 0), returnLootToBag, earnMoney } });
         Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
         Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
             inventory: () => [{ itemKey: 'oran_berry', count: 3 }], runMoney: () => 20, endReason: () => 'defeat',
@@ -463,7 +464,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         const getHomeIfOwned = vi.fn(async () => ({ tier }));
         Object.assign(scene, {
             tutorialChildFound: true,
-            saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag: vi.fn(async () => undefined), getHomeIfOwned },
+            saveService: { setStoryFlag: vi.fn(async () => undefined), unstickAll: vi.fn(async () => 0), returnLootToBag: vi.fn(async () => undefined), getHomeIfOwned },
             homeDeeds: { grantTutorialPlot: vi.fn(grantTutorialPlot) },
             crashReports: fakeCrashReports(),
         });
@@ -510,7 +511,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         let finish!: () => void;
         const returnLootToBag = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
         const earnMoney = vi.fn();
-        Object.assign(scene, { saveService: { setStoryFlag: vi.fn(async () => undefined), returnLootToBag, earnMoney } });
+        Object.assign(scene, { saveService: { setStoryFlag: vi.fn(async () => undefined), unstickAll: vi.fn(async () => 0), returnLootToBag, earnMoney } });
         Object.assign((scene as unknown as { run: object }).run, { runSeed: () => seed });
         Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
             inventory: () => [], runMoney: () => 20, endReason: () => 'defeat',

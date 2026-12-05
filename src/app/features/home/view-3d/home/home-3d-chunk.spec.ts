@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -93,12 +94,8 @@ esbuild.build({
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
 
-function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sources(path);
-        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 describe('Home 3D lazy chunk (ticket #1583)', () => {
@@ -133,7 +130,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         const importers = sources(join(APP_ROOT, 'src'))
             .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
             .filter(path => !path.startsWith(join(APP_ROOT, 'src', 'testing') + sep))
-            .filter(path => /view-3d\/home\//.test(readFileSync(path, 'utf-8')))
+            .filter(path => /view-3d\/home\//.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
         expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, LAKE_VIEW].sort());
         // The lake takes the room's input helpers and nothing else of the room.

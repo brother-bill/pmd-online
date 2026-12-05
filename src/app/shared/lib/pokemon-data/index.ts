@@ -54,6 +54,7 @@ export {
     resolveMega,
     megaEligibility,
     megaFormeByName,
+    megaFormeByStone,
 } from './pmd-mega';
 
 // Ability effects (PMD-authentic descriptions + structured mechanics)
@@ -99,8 +100,21 @@ export type { MoveDamageRule } from './pmd-move-power';
 
 // Move overrides data
 export type { PMDMoveOverride } from './pmd-move-overrides';
-export {
-    EOS_CRINGE_MOVES,
-    PMD_MOVE_OVERRIDES,
-    PMD_VARIABLE_DAMAGE,
-} from './pmd-move-overrides';
+export { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
+
+// Move mechanics: the one record combat reads instead of the dex (doc 83 §2)
+export type { MechanicField, MoveMechanics } from './pmd-move-mechanics';
+export { getMoveMechanics, MOVE_CATEGORY_RULES } from './pmd-move-mechanics';
+export type {
+    DamageFraction,
+    MechanicSource,
+    MoveBoosts,
+    MoveEffect,
+    MoveHitCount,
+    MoveMechanicCategory,
+    MoveMechanicsOverride,
+    MoveSelfKo,
+} from './move-rules/move-rule';
+export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
+export { expectedHitCount, rollHitCount } from './move-rules/multi-hit';
+export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';

@@ -4698,7 +4698,7 @@
                 "give_hint": "Pick one out of the bag",
                 "take": "Take the {{item}}",
                 "take_hint": "Back into the bag",
-                "take_refused": "Stuck fast: only a Cleanse Orb frees it",
+                "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
                 "feed": "Feed a Gummi",
                 "feed_hint": "Raises IQ"
             },
@@ -8140,6 +8140,7 @@
                 "base": "Base & garden",
                 "home_all": "All home",
                 "crafting": "Crafting materials & tools",
+                "materials": "Materials shelf",
                 "furniture": "Home furniture & garden"
             },
             "withdraw": "Withdraw",
@@ -8204,7 +8205,7 @@
             "sticky": {
                 "marker": "Stuck",
                 "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
-                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off. Find a Cleanse Orb.",
+                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off until a Cleanse Orb or the way out of the dungeon frees it.",
                 "cantDeposit": "Kangaskhan: “Mm. That one is stuck fast to your bag. A Cleanse Orb, then.”"
             },
             "target": {
@@ -8478,7 +8479,7 @@
             },
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
-                "xray-active": "X-Ray Specs: items and foes shown"
+                "xray-active": "X-Ray Specs: items, foes and buried items shown"
             },
             "monsterHouse": {
                 "banner": "It's a monster house!"
@@ -9317,11 +9318,12 @@
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
                 "none": "No passive effect while held.",
-                "sticky": "Stuck fast: only a Cleanse Orb gets it off."
+                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off."
             },
             "reveal": {
                 "items": "items",
-                "foes": "foes"
+                "foes": "foes",
+                "buried": "buried items"
             },
             "weather": {
                 "sunny": "Fire moves hit harder; Water moves hit softer.",
@@ -9345,7 +9347,7 @@
                 "defender": "Defense and Sp. Def x{{up}}; Attack and Sp. Atk x{{down}}.",
                 "time-tripper": "+{{levels}} action-speed level.",
                 "all-terrain-hiker": "Crosses water and lava.",
-                "absolute-mover": "Walks through walls."
+                "absolute-mover": "Breaks through walls."
             },
             "state": {
                 "sleep": "Cannot act until it wakes.",
@@ -17541,7 +17543,8 @@
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
-                "spite": "{{name}}'s {{move}} lost all its PP!"
+                "spite": "{{name}}'s {{move}} lost all its PP!",
+                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone."
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -17575,6 +17578,7 @@
                 "catch-bag-full": "The bag is full ({{used}}/{{max}})! The {{item}} fell to the ground.",
                 "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
                 "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
+                "belly-side": "Belly restored by {{amount}}.",
                 "pp-all": "{{name}} drank the {{item}}! All PP restored!",
                 "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",
                 "pp-full": "All moves have full PP!",
@@ -17884,10 +17888,13 @@
             "belly": {
                 "very-hungry": "You're getting very hungry...",
                 "getting-empty": "Your belly is getting empty...",
-                "starving": "You're starving! You lost 1 HP."
+                "starving": "You're starving! You lost {{amount}} HP.",
+                "walk-stopped": "{{name}} stops walking. Eat something soon!",
+                "walk-starving": "{{name}} is starving! Each step needs a fresh press now."
             },
             "weather": {
-                "buffets": "The {{weather}} buffets you! Lost 1 HP.",
+                "buffets": "The {{weather}} buffets you! Lost {{amount}} HP.",
+                "buffets-ally": "The {{weather}} buffets {{name}}! Lost {{amount}} HP.",
                 "fainted": "{{name}} fainted from the {{weather}}!",
                 "changed": "The weather changed to {{weather}}!",
                 "flavor": {
@@ -17929,7 +17936,9 @@
                 "shiny-nearby": "✨ Something on this floor is sparkling…",
                 "shop-here": "There is a Kecleon shop on this floor!",
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
-                "pit-shift": "The pit shifts... it feels like {{dungeon}} here."
+                "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
+                "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
+                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -18095,6 +18104,9 @@
             "belly": "Belly",
             "hp_aria": "HP {{hp}} of {{max}}",
             "belly_aria": "Belly {{belly}} of {{max}}",
+            "belly_aria_hungry": "Belly {{belly}} of {{max}}, getting hungry",
+            "belly_aria_very_hungry": "Belly {{belly}} of {{max}}, very hungry",
+            "belly_aria_starving": "Belly {{belly}} of {{max}}, starving",
             "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
             "conditions": "Weather and conditions",
             "weather": {
@@ -18149,7 +18161,8 @@
                 "rest": "Rest (save & leave)",
                 "use": "Use",
                 "give": "Give",
-                "sell": "Sell"
+                "sell": "Sell",
+                "stairs": "Stairs"
             },
             "buffer": {
                 "kind": {
@@ -18245,7 +18258,13 @@
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
                 "bag_empty": "The bag is empty",
-                "bag_empty_aria": "Bag, empty"
+                "bag_empty_aria": "Bag, empty",
+                "aria_paged": "Quick items, page {{page}} of {{total}}",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "Items page {{page}} of {{total}}",
+                "prev": "Previous items",
+                "next": "Next items",
+                "page_hint": "{{label}} ({{key}} or {{pad}})"
             },
             "team": {
                 "aria": "Team",
@@ -18330,12 +18349,14 @@
                     "stairs": "the stairs",
                     "hiddenStairs": "the hidden stairs",
                     "item": "an item",
+                    "buried": "an item buried in the wall",
                     "trap": "a trap",
                     "wall": "a wall",
                     "floor": "open ground",
                     "unexplored": "unexplored"
                 }
-            }
+            },
+            "stairs_prompt": "Use the stairs"
         },
         "swap": {
             "title": "Bag full!",
@@ -18834,11 +18855,13 @@
         "bag": "Bag {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
         "home": "Home storage {{used}}/{{max}}",
+        "materials": "Materials shelf {{used}}/{{max}}",
         "locked": "🔒 {{n}} waiting over the limit",
         "aria": {
             "bag": "{{used}} of {{max}} bag slots used",
             "kangaskhan": "{{used}} of {{max}} Kangaskhan storage spaces used",
-            "home": "{{used}} of {{max}} home storage stacks used"
+            "home": "{{used}} of {{max}} home storage stacks used",
+            "materials": "{{used}} of {{max}} materials shelf stacks used"
         }
     },
     "purse": {

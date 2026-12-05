@@ -7,13 +7,15 @@
  * `BALANCE` for the per-floor chances, `FLOOR_LOOT_POOL`'s weights for floor
  * loot, `CHAMBER_TIER_WEIGHTS` for the chamber's tier, `tier2BoxWeightsAt`
  * for which tier-2 box it holds at a dungeon level, `depositBoxPrizesFor`
- * for what each box holds, `dailyShopCandidates` / `dailyShopStockSizes` for the
- * green Kecleon counter and the contracts' vault list for Pelipper's Import
- * stall. So a retune moves these numbers with it, and
- * `src/testing/treasure-sim/treasure-rates.spec.ts` runs the real draws
- * (floor generation, the loot roll, `chamberTreasure`, `openDepositBox`,
- * `dailyShopStock`, `importStockForDayKey`) and fails when what they do
- * stops matching what this file says. The wiki renders from here.
+ * for what each box holds, `EVOLUTION_STALL_DUNGEONS` and
+ * `BALANCE.evolutionItems` for the evolution stalls, `dailyShopCandidates` /
+ * `dailyShopStockSizes` for the green Kecleon counter and the contracts'
+ * vault list for Pelipper's Import stall. So a retune moves these numbers
+ * with it, and `src/testing/treasure-sim/treasure-rates.spec.ts` runs the
+ * real draws (floor generation, the loot roll, `chamberTreasure`,
+ * `openDepositBox`, `floorStallStock` / `layShopWares`, `dailyShopStock`,
+ * `importStockForDayKey`) and fails when what they do stops matching what
+ * this file says. The wiki renders from here.
  *
  * Every odds value is a probability in [0, 1]. Where the odds depend on
  * depth (a tier-2 box's choice, and everything inside one), the functions
@@ -30,6 +32,8 @@ import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, floorLootEntries } from '../../config/item-registry';
 import { RANK_TIERS } from '../../config/rank.config';
+import { EVOLUTION_STALL_DUNGEONS } from '../../config/shops/evolution-stall.config';
+import type { StallBand } from '../../config/shops/evolution-stall.config';
 import { dailyShopCandidates, dailyShopStockSizes } from '../../config/shops/shop.config';
 import { CHAMBER_TIER_WEIGHTS, depositBoxPrizesFor, tier2BoxWeightsAt } from './deposit-box';
 import { evolutionItemsInBand } from './evolution-bands';
@@ -133,6 +137,51 @@ export function floorBoxPrizeOdds(itemId: string): number {
         (sum, box) => sum + floorItemTileOdds(box.id) * boxPrizeOdds(box.id, itemId),
         0,
     );
+}
+
+// ─── evolution stalls ───
+
+/** The bands a stall sells, in `EVOLUTION_BANDS` order (treasure is never sold). */
+const STALL_BANDS: readonly StallBand[] = ['common', 'special'];
+
+/** The dungeons whose Kecleon stall can be an evolution stall of `band`, in registry-table order. */
+export function evolutionStallDungeons(band: StallBand): string[] {
+    return Object.entries(EVOLUTION_STALL_DUNGEONS)
+        .filter(([, sells]) => sells === band)
+        .map(([id]) => id);
+}
+
+/** The mean number of items on an evolution stall's shelf (`stallStockSize`, a uniform count). */
+export function evolutionStallMeanStock(): number {
+    const { min, max } = BALANCE.evolutionItems.stallStockSize;
+    return (min + max) / 2;
+}
+
+/**
+ * The odds one evolution stall of `band` stocks `itemId`. The shelf is a
+ * uniform count of distinct items drawn uniformly without replacement from
+ * the band's list, so each item's odds are the mean count over the list's
+ * length. Zero for an item of another band (or none).
+ */
+export function evolutionStallShelfOdds(itemId: string, band: StallBand): number {
+    const pool = evolutionItemsInBand(band);
+    if (!pool.includes(itemId)) return 0;
+    return Math.min(1, evolutionStallMeanStock() / pool.length);
+}
+
+/**
+ * The odds one Kecleon stall in a dungeon that sells `band` stocks
+ * `itemId`: that it is an evolution stall (`stallShare`) times the shelf
+ * odds. An ordinary stall never stocks an evolution item.
+ */
+export function evolutionStallOdds(itemId: string, band: StallBand): number {
+    return BALANCE.evolutionItems.stallShare * evolutionStallShelfOdds(itemId, band);
+}
+
+/** The band of stall that can sell `itemId`, or null (not an evolution item, or treasure band). */
+function stallBandOf(itemId: string): StallBand | null {
+    const band = ITEM_REGISTRY[itemId]?.evolutionBand;
+    return band && (STALL_BANDS as readonly string[]).includes(band) ? (band as StallBand) : null;
 }
 
 // ─── the green Kecleon counter ───
@@ -251,6 +300,10 @@ function byBox(odds: (boxId: string) => number): Readonly<Record<string, number>
     return Object.fromEntries(DEPOSIT_BOXES.map(box => [box.id, odds(box.id)]));
 }
 
+function byStallBand<T>(value: (band: StallBand) => T): Readonly<Record<StallBand, T>> {
+    return { common: value('common'), special: value('special') };
+}
+
 /** A depth-dependent rate at the two ends of the tier-2 ramp. */
 function atEnds<T>(odds: (dungeonLevel: number) => T): { readonly shallow: T; readonly deep: T } {
     const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
@@ -268,6 +321,7 @@ function computeTreasureRates() {
     const tier2Boxes = DEPOSIT_BOXES.filter(box => box.tier === 2).map(box => box.id);
     const ribbonTypes = evolutionItemsInBand('treasure');
     const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
+    const waterStoneBand = stallBandOf(WATER_STONE_ID);
     const anyOf = (boxId: string, ids: readonly string[]) =>
         ids.reduce((sum, id) => sum + boxPrizeOdds(boxId, id), 0);
     return {
@@ -309,6 +363,27 @@ function computeTreasureRates() {
                 ),
             },
         },
+        /**
+         * Evolution stalls (`evolution-stall.config.ts`): on the dungeons
+         * listed, a share of the floor's Kecleon stalls sell one band of
+         * evolution items instead of the ordinary shelf.
+         */
+        evolutionStall: {
+            /** Each stall dungeon and the band its stalls sell. */
+            dungeons: EVOLUTION_STALL_DUNGEONS,
+            /** The same, by band: which dungeons to hunt a band in. */
+            dungeonsByBand: byStallBand(evolutionStallDungeons),
+            /** A Kecleon stall in a stall dungeon is an evolution stall. */
+            stallShare: BALANCE.evolutionItems.stallShare,
+            /** Distinct items on one evolution stall's shelf (a uniform count), and its mean. */
+            stockSize: { ...BALANCE.evolutionItems.stallStockSize, mean: evolutionStallMeanStock() },
+            /** How many items each band's shelf draws from. */
+            poolSize: byStallBand(band => evolutionItemsInBand(band).length),
+            /** One item of the band is on one evolution stall's shelf. */
+            perItemPerEvolutionStall: byStallBand(band => evolutionStallShelfOdds(evolutionItemsInBand(band)[0], band)),
+            /** One item of the band is on one Kecleon stall in a dungeon that sells the band. */
+            perItemPerStall: byStallBand(band => evolutionStallOdds(evolutionItemsInBand(band)[0], band)),
+        },
         boxPrizes: {
             /** How many prizes each box draws from (uniformly): a tier-2 box its own bands. */
             poolSize: byBox(id => depositBoxPrizesFor(id).length),
@@ -321,6 +396,12 @@ function computeTreasureRates() {
             /** One tier-2 box from a chamber, by depth. */
             perTier2Box: atEnds(dl => tier2BoxPrizeOdds([WATER_STONE_ID], dl)),
             perChamber: atEnds(dl => chamberPrizeOdds(WATER_STONE_ID, dl)),
+            /** The dungeons whose evolution stalls can sell one (the common band's). */
+            stallDungeons: waterStoneBand ? evolutionStallDungeons(waterStoneBand) : [],
+            /** One evolution stall in one of those dungeons stocks one. */
+            perEvolutionStall: waterStoneBand ? evolutionStallShelfOdds(WATER_STONE_ID, waterStoneBand) : 0,
+            /** One Kecleon stall in one of those dungeons stocks one. */
+            perStall: waterStoneBand ? evolutionStallOdds(WATER_STONE_ID, waterStoneBand) : 0,
             /** Evolution items are on no counter and no floor: tier-2 boxes are the only box find. */
             greenCounter: greenCounterOdds(WATER_STONE_ID, RANK_TIER_NUMBERS)[0],
             importStall: importStallOdds(WATER_STONE_ID),

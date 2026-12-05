@@ -78,5 +78,5 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'Nature Gifter':
         'When it leads, a helpful berry or seed it eats also works on every ally on the floor that needs it.',
     'Time Tripper': 'It moves faster.',
-    'Absolute Mover': 'It can walk through walls.',
+    'Absolute Mover': 'It can break through walls.',
 };

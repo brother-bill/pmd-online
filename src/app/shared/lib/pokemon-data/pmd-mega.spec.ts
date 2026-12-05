@@ -3,7 +3,9 @@ import {
     megaStoneId,
     resolveMega,
     megaEligibility,
+    megaFormeByStone,
 } from './pmd-mega';
+import { ITEM_REGISTRY, describeItem } from '../../config/item-registry';
 import { createEntityStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
 
 describe('pmd-mega', () => {
@@ -71,5 +73,31 @@ describe('pmd-mega', () => {
         // Mega X gains the Dragon type + Tough Claws
         expect(mega.types).toEqual(['Fire', 'Dragon']);
         expect(mega.ability).toBe('Tough Claws');
+    });
+
+    it('names whose stone it is, whoever holds it (the wrong-stone hint)', () => {
+        expect(megaFormeByStone('sceptilite')?.baseSpecies).toBe('Sceptile');
+        expect(megaFormeByStone('charizardite_y')?.forme).toBe('Mega-Y');
+        expect(megaFormeByStone('power_band')).toBeUndefined();
+        expect(megaFormeByStone(null)).toBeUndefined();
+    });
+
+    it('every registry stone names the species the runtime rule Mega Evolves with it', () => {
+        const stones = Object.values(ITEM_REGISTRY).filter(item => item.megaStone);
+        expect(stones.length).toBeGreaterThanOrEqual(40);
+        for (const stone of stones) {
+            const forme = megaFormeByStone(stone.id);
+            expect(forme, stone.id).toBeDefined();
+            expect(stone.megaFor, stone.id).toBe(forme!.baseSpecies);
+            expect(resolveMega(stone.megaFor!, stone.id), stone.id).toBe(forme);
+        }
+    });
+
+    it('a stone’s description says how it is used: its species, the leader, the dungeon menu', () => {
+        const text = describeItem('sceptilite');
+        expect(text).toContain('Sceptile’s Mega Stone');
+        expect(text).toContain('leader');
+        expect(text).toContain('choose Mega Evolve');
+        expect(text).not.toMatch(/enters dungeons/);
     });
 });

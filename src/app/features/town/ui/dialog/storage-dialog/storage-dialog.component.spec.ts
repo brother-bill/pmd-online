@@ -81,12 +81,13 @@ describe('StorageDialogComponent', () => {
                         getStorageUsage: async () => ({
                             kangaskhan: { used: 47, cap: 200, locked: 4 },
                             home: { used: 0, cap: 500, locked: 0 },
+                            materials: { used: 0, cap: 999, locked: 0 },
                         }),
                         getBagCap: async () => 40,
                         depositToStorage: async () => true,
                         depositBagToStorage: async () => ({
                             moves: [{ itemId: 'oran-berry', qty: 12 }],
-                            leftover: { kangaskhan: 0, home: 0 },
+                            leftover: { kangaskhan: 0, home: 0, materials: 0 },
                             sticky: 3,
                         }),
                         withdrawFromStorage: async () => true,
@@ -641,10 +642,11 @@ describe('StorageDialogComponent', () => {
         vi.spyOn(save, 'getStorageUsage').mockResolvedValue({
             kangaskhan: { used: 47, cap: 52, locked: 4 },
             home: { used: 0, cap: 500, locked: 0 },
+            materials: { used: 0, cap: 999, locked: 0 },
         });
         vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
             moves: [{ itemId: 'oran-berry', qty: 5 }],
-            leftover: { kangaskhan: 7, home: 0 },
+            leftover: { kangaskhan: 7, home: 0, materials: 0 },
             sticky: 3,
         });
         const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
@@ -754,7 +756,7 @@ describe('StorageDialogComponent', () => {
         const el = await render();
         expect(cells(el)).toHaveLength(2);
         const filter = el.querySelector<HTMLSelectElement>('.filter-input')!;
-        expect([...filter.options].map(o => o.value)).toEqual(['all', 'dungeon', 'held', 'crafting', 'furniture']);
+        expect([...filter.options].map(o => o.value)).toEqual(['all', 'dungeon', 'held', 'materials', 'crafting', 'furniture']);
 
         filter.value = 'furniture';
         filter.dispatchEvent(new Event('change'));
@@ -1101,10 +1103,11 @@ describe('StorageDialogComponent', () => {
             expect(counters(el)).toEqual([]);
         });
 
-        it('shows both storage limits under "Everything", and each filter its own', async () => {
+        it('shows every storage limit under "Everything", and each filter its own', async () => {
             vi.spyOn(TestBed.inject(SaveService), 'getStorageUsage').mockResolvedValue({
                 kangaskhan: { used: 47, cap: 200, locked: 0 },
                 home: { used: 12, cap: 500, locked: 0 },
+                materials: { used: 30, cap: 999, locked: 0 },
             });
             const el = await render();
             await openSide(el, 'vault');
@@ -1118,23 +1121,31 @@ describe('StorageDialogComponent', () => {
                 shown: logText('capacity.home', { used: 12, max: 500 }),
                 read: logText('capacity.aria.home', { used: 12, max: 500 }),
             };
-            expect(counters(el)).toEqual([kangaskhan, home]);
+            const materials = {
+                pool: 'materials',
+                shown: logText('capacity.materials', { used: 30, max: 999 }),
+                read: logText('capacity.aria.materials', { used: 30, max: 999 }),
+            };
+            expect(counters(el)).toEqual([kangaskhan, home, materials]);
             expect(el.querySelector('h3.section')!.textContent).toContain(logText('story.storage.vault'));
 
             filterTo(el, 'furniture');
             expect(counters(el)).toEqual([home]);
+            filterTo(el, 'materials');
+            expect(counters(el)).toEqual([materials]);
             filterTo(el, 'dungeon');
             expect(counters(el)).toEqual([kangaskhan]);
             filterTo(el, 'held');
             expect(counters(el)).toEqual([kangaskhan]);
             filterTo(el, 'all');
-            expect(counters(el)).toEqual([kangaskhan, home]);
+            expect(counters(el)).toEqual([kangaskhan, home, materials]);
         });
 
         it('gives each limit its own locked note, through the language pack', async () => {
             vi.spyOn(TestBed.inject(SaveService), 'getStorageUsage').mockResolvedValue({
                 kangaskhan: { used: 47, cap: 200, locked: 4 },
                 home: { used: 500, cap: 500, locked: 2 },
+                materials: { used: 0, cap: 999, locked: 0 },
             });
             const el = await render();
             await openSide(el, 'vault');
@@ -1162,6 +1173,7 @@ describe('StorageDialogComponent', () => {
             vi.spyOn(TestBed.inject(SaveService), 'getStorageUsage').mockResolvedValue({
                 kangaskhan: { used: 47, cap: 200, locked: 4 },
                 home: { used: 12, cap: 500, locked: 0 },
+                materials: { used: 0, cap: 999, locked: 0 },
             });
             const el = await render();
             await openSide(el, 'vault');
@@ -1204,13 +1216,19 @@ describe('StorageDialogComponent', () => {
                     ['held', ['power_band']],
                     // The Oran Berry is a recipe input since crafting v2's berry baskets.
                     ['crafting', ['oran_berry', 'wood', 'chisel', 'watering_can', 'reviver_seed']],
+                    ['materials', ['wood']],
                     ['furniture', ['stump_chair', 'garden_sunflower', 'watering_can']],
                 ] as const) {
                     filter(el, kind);
                     expect(shownIds()).toEqual(ids);
                     if (side === 'vault') {
                         const pools = [...el.querySelectorAll<HTMLElement>('.counter[data-pool]')].map(node => node.dataset['pool']);
-                        expect(pools).toEqual(kind === 'all' || kind === 'crafting' ? ['kangaskhan', 'home'] : kind === 'furniture' ? ['home'] : ['kangaskhan']);
+                        expect(pools).toEqual(
+                            kind === 'all' || kind === 'crafting' ? ['kangaskhan', 'home', 'materials']
+                                : kind === 'furniture' ? ['home']
+                                    : kind === 'materials' ? ['materials']
+                                        : ['kangaskhan'],
+                        );
                     }
                 }
             }
@@ -1231,6 +1249,8 @@ describe('StorageDialogComponent', () => {
             const el = await render();
             filter(el, 'crafting');
             expect(shownIds()).toEqual(['wood', 'chisel', 'watering_can']);
+            filter(el, 'materials');
+            expect(shownIds()).toEqual(['wood']);
             filter(el, 'furniture');
             expect(shownIds()).toEqual(['stump_chair', 'garden_sunflower', 'watering_can']);
             filter(el, 'base');
@@ -1347,7 +1367,7 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('.elsewhere')).toBeNull();
         });
 
-        it("counts the home limit only, with subset filters and no travelling Pokémon tab", async () => {
+        it("counts the home limits only, with subset filters and no travelling Pokémon tab", async () => {
             useScope('home');
             const el = await render();
             const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
@@ -1355,13 +1375,22 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
             // Nor a Minecraft one, so the chest never asks.
             expect(minecraftList).not.toHaveBeenCalled();
-            expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual(['base', 'crafting', 'furniture']);
+            expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual(['base', 'materials', 'crafting', 'furniture']);
 
             await openSide(el, 'vault');
-            const pools = [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(
+            const pools = (): (string | undefined)[] => [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(
                 counter => counter.dataset['pool'],
             );
-            expect(pools).toEqual(['home']);
+            // Home storage and the materials shelf; never Kangaskhan's,
+            // not even under Crafting, whose Reviver Seed the chest does not list.
+            expect(pools()).toEqual(['home', 'materials']);
+            const select = el.querySelector<HTMLSelectElement>('.filter-input')!;
+            for (const [kind, want] of [['materials', ['materials']], ['furniture', ['home']], ['crafting', ['home', 'materials']]] as const) {
+                select.value = kind;
+                select.dispatchEvent(new Event('change'));
+                fixture.detectChanges();
+                expect(pools(), kind).toEqual(want);
+            }
         });
 
         it('deposits home items only: one at a time and the whole-bag unpack', async () => {
@@ -1380,7 +1409,7 @@ describe('StorageDialogComponent', () => {
 
             // The unpack asks in the chest's words, counts only the 32 loose
             // home copies (1 stool + 30 wood + 1 chisel), and asks the save
-            // for the home pool alone.
+            // for the home limits alone: home storage and the materials shelf.
             el.querySelector<HTMLButtonElement>('.deposit-bag')!.click();
             await settle();
             expect(el.querySelector('.deposit-bag')!.textContent!.trim()).toBe(
@@ -1388,7 +1417,7 @@ describe('StorageDialogComponent', () => {
             );
             expect(confirm.mock.calls[0][0].title).toBe('story.storage.home.bulk.title');
             expect(confirm.mock.calls[0][0].body).toBe('story.storage.home.bulk.body');
-            expect(bulk).toHaveBeenCalledWith('home');
+            expect(bulk).toHaveBeenCalledWith(['home', 'materials']);
 
             for (const [itemId] of deposit.mock.calls) expect(HOME_IDS.has(itemId)).toBe(true);
         });
@@ -1416,7 +1445,7 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('.elsewhere')).toBeNull();
         });
 
-        it("leaves Kangaskhan's counter as it was: everything, both limits, three tabs", async () => {
+        it("leaves Kangaskhan's counter reaching everything: every limit, three tabs", async () => {
             useScope(undefined);
             const save = TestBed.inject(SaveService);
             const bulk = vi.spyOn(save, 'depositBagToStorage');
@@ -1425,7 +1454,7 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.kangaskhan.title');
             expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
-                'all', 'dungeon', 'held', 'crafting', 'furniture',
+                'all', 'dungeon', 'held', 'materials', 'crafting', 'furniture',
             ]);
             expect(ids(el)).toEqual(MIXED_BAG.map(row => row.itemId));
             expect(el.querySelector('.elsewhere')).toBeNull();
@@ -1441,7 +1470,7 @@ describe('StorageDialogComponent', () => {
             const pools = [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(
                 counter => counter.dataset['pool'],
             );
-            expect(pools).toEqual(['kangaskhan', 'home']);
+            expect(pools).toEqual(['kangaskhan', 'home', 'materials']);
         });
     });
 });

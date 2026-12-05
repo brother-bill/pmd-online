@@ -496,24 +496,26 @@ describe('economy claims — the Persian Bank (save.service.ts)', () => {
 });
 
 describe('economy claims — money piles (dungeon-state.ts)', () => {
-    function pile(dungeonLevel: number, roll: number): number {
+    function pile(dungeonLevel: number, roll: number, floor = 1): number {
         const state = new DungeonStateManager();
-        state.setMoneyLevel(dungeonLevel);
+        state.setMoneyLevel(dungeonLevel, floor);
         setGameplayRng(() => roll);
         return (state as unknown as { rollMoneyAmount(): number }).rollMoneyAmount();
     }
 
-    it('one pile = moneyPileBase + moneyPilePerDL × DL, ±40%: DL 100 centers on 615', () => {
-        expect(pile(100, 0.5)).toBe(615);
-        expect(pile(100, 0)).toBe(Math.round(615 * 0.6));
-        expect(pile(100, 0.999_999)).toBe(Math.round(615 * 1.4));
-        expect(pile(32, 0.5)).toBe(15 + 6 * 32);
+    it('one pile = moneyPilePerDL × DL × the depth climb, ±40%: DL 100 B1F centers on 600', () => {
+        expect(pile(100, 0.5)).toBe(600);
+        expect(pile(100, 0)).toBe(Math.round(600 * 0.6));
+        expect(pile(100, 0.999_999)).toBe(Math.round(600 * 1.4));
+        expect(pile(32, 0.5)).toBe(6 * 32);
+        // Floor 98 of a DL 100 dungeon: 600 × (1 + 0.003 × 97) = 774.6 → 775.
+        expect(pile(100, 0.5, 98)).toBe(775);
     });
 
-    it('DL is held to at least 1, so the moneyPileMin floor of 5 is never what binds (the least pile is 13)', () => {
+    it('DL is held to at least 1, and the least pile is the moneyPileMin floor of 5', () => {
         expect(pile(0, 0)).toBe(pile(1, 0));
-        expect(pile(1, 0)).toBe(Math.round(21 * 0.6));
-        expect(pile(1, 0)).toBeGreaterThan(BALANCE.moneyPileMin);
+        // 6 × 0.6 = 3.6 → 4, under the floor.
+        expect(pile(1, 0)).toBe(BALANCE.moneyPileMin);
     });
 });
 

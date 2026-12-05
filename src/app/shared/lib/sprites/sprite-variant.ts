@@ -52,8 +52,10 @@ export type MegaRule =
     /** Cutscenes, menus, the evolution scene: the base forme, whatever it holds. */
     | 'never'
     /**
-     * Its own stone decides: a party ally enters a dungeon mega while holding
-     * it, and the leader walks the town as that forme (visual only there).
+     * The forme its own held stone gives. No dungeon body uses it: only the
+     * leader Mega Evolves (owner, 2026-12-04), and a party ally holding its
+     * stone stays in its base forme. Town uses it for the leader's look: it
+     * walks the town as that forme, visual only (owner, 2026-12-04).
      */
     | 'held-stone'
     /**

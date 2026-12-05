@@ -6411,6 +6411,7 @@
                 "base": "Base y jardín",
                 "home_all": "Todo del hogar",
                 "crafting": "Materiales y herramientas de artesanía",
+                "materials": "Estante de materiales",
                 "furniture": "Muebles del hogar y jardín"
             },
             "withdraw": "Retirar",
@@ -6749,7 +6750,7 @@
             },
             "specs": {
                 "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
-                "xray-active": "Gafas de Rayos X: objetos y rivales a la vista"
+                "xray-active": "Gafas de Rayos X: objetos, rivales y objetos enterrados a la vista"
             },
             "monsterHouse": {
                 "banner": "¡Es una casa de monstruos!"
@@ -7581,7 +7582,8 @@
             },
             "reveal": {
                 "items": "los objetos",
-                "foes": "los enemigos"
+                "foes": "los enemigos",
+                "buried": "los objetos enterrados"
             },
             "weather": {
                 "sunny": "Los movimientos de tipo Fuego pegan más fuerte; los de tipo Agua, más flojo.",
@@ -7605,7 +7607,7 @@
                 "defender": "Defensa y Def. Esp. ×{{up}}; Ataque y At. Esp. ×{{down}}.",
                 "time-tripper": "+{{levels}} nivel de velocidad de acción.",
                 "all-terrain-hiker": "Cruza el agua y la lava.",
-                "absolute-mover": "Atraviesa las paredes."
+                "absolute-mover": "Rompe las paredes a su paso."
             },
             "state": {
                 "sleep": "No puede actuar hasta que despierte.",
@@ -17183,7 +17185,8 @@
                 "stages-inverted": "¡Los cambios de características de {{name}} se invirtieron!",
                 "stages-swapped": "¡{{name}} intercambió sus cambios de características con {{target}}!",
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
-                "teleported": "¡{{name}} se teletransportó!"
+                "teleported": "¡{{name}} se teletransportó!",
+                "mega-failed": "{{name}} no puede megaevolucionar ahora: no lleva su propia megapiedra."
             },
             "stat": {
                 "rose": "¡{{name}} aumentó su {{stat}}!",
@@ -17217,6 +17220,7 @@
                 "catch-bag-full": "¡La bolsa está llena ({{used}}/{{max}})! {{item}} cayó al suelo.",
                 "heal-hp": "¡{{name}} se comió {{item}}! Recuperó {{amount}} PS.",
                 "heal-belly": "¡{{name}} se comió {{item}}! Su barriga se llenó en {{amount}}.",
+                "belly-side": "La barriga se llenó en {{amount}}.",
                 "pp-all": "¡{{name}} se bebió {{item}}! ¡Recuperó todos los PP!",
                 "pp-one": "¡{{name}} se bebió {{item}}! Se restauraron los PP de {{move}}.",
                 "pp-full": "¡Todos los movimientos tienen los PP al máximo!",
@@ -17526,10 +17530,13 @@
             "belly": {
                 "very-hungry": "Tienes muchísima hambre...",
                 "getting-empty": "Tu barriga se está vaciando...",
-                "starving": "¡Te mueres de hambre! Perdiste 1 PS."
+                "starving": "¡Te mueres de hambre! Perdiste {{amount}} PS.",
+                "walk-stopped": "{{name}} deja de caminar. ¡Come algo pronto!",
+                "walk-starving": "¡{{name}} se muere de hambre! Ahora cada paso necesita su propia pulsación."
             },
             "weather": {
-                "buffets": "¡{{weather}} te azota! Perdiste 1 PS.",
+                "buffets": "¡{{weather}} te azota! Perdiste {{amount}} PS.",
+                "buffets-ally": "¡{{weather}} azota a {{name}}! Perdió {{amount}} PS.",
                 "fainted": "¡{{name}} se debilitó a causa de {{weather}}!",
                 "changed": "¡El tiempo cambió a {{weather}}!",
                 "flavor": {
@@ -17571,7 +17578,9 @@
                 "shiny-nearby": "✨ Algo brilla en este piso…",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
-                "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}."
+                "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
+                "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
+                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -17737,6 +17746,9 @@
             "belly": "Barriga",
             "hp_aria": "PS {{hp}} de {{max}}",
             "belly_aria": "Barriga {{belly}} de {{max}}",
+            "belly_aria_hungry": "Barriga {{belly}} de {{max}}, con hambre",
+            "belly_aria_very_hungry": "Barriga {{belly}} de {{max}}, con muchísima hambre",
+            "belly_aria_starving": "Barriga {{belly}} de {{max}}, muriéndote de hambre",
             "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
             "conditions": "Tiempo y estados",
             "weather": {
@@ -17791,7 +17803,8 @@
                 "rest": "Descansar (guardar y salir)",
                 "use": "Usar",
                 "give": "Dar",
-                "sell": "Vender"
+                "sell": "Vender",
+                "stairs": "Escaleras"
             },
             "buffer": {
                 "kind": {
@@ -17841,7 +17854,13 @@
                 "bag_empty": "La bolsa está vacía",
                 "bag_empty_aria": "Bolsa, vacía",
                 "menu": "Menú",
-                "slot_aria": "{{item}}, {{count}}, {{key}}"
+                "slot_aria": "{{item}}, {{count}}, {{key}}",
+                "aria_paged": "Objetos rápidos, página {{page}} de {{total}}",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "Objetos, página {{page}} de {{total}}",
+                "prev": "Objetos anteriores",
+                "next": "Objetos siguientes",
+                "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
                 "aria": "{{name}}, tú",
@@ -17972,12 +17991,14 @@
                     "stairs": "las escaleras",
                     "hiddenStairs": "las escaleras ocultas",
                     "item": "un objeto",
+                    "buried": "un objeto enterrado en la pared",
                     "trap": "una trampa",
                     "wall": "una pared",
                     "floor": "suelo libre",
                     "unexplored": "sin explorar"
                 }
-            }
+            },
+            "stairs_prompt": "Usar las escaleras"
         },
         "swap": {
             "title": "¡Bolsa llena!",
@@ -18490,11 +18511,13 @@
         "bag": "Bolsa {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
         "home": "Almacén de casa {{used}}/{{max}}",
+        "materials": "Estante de materiales {{used}}/{{max}}",
         "locked": "🔒 {{n}} esperando por encima del límite",
         "aria": {
             "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
             "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
-            "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas"
+            "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas",
+            "materials": "{{used}} de {{max}} pilas del estante de materiales ocupadas"
         }
     },
     "purse": {

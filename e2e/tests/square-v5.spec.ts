@@ -68,7 +68,11 @@ interface HubStations {
 const report = (page: Page): Promise<V5Report | null> => page.evaluate(() => (window as any).__pmdTestApi.squareV5());
 const hubStations = (page: Page): Promise<HubStations | null> => page.evaluate(() => (window as any).__pmdTestApi.hubStations());
 
-/** The live contract every player's square is built from. */
+/**
+ * The live contract every player's square is built from. Read with
+ * `page.request`, which Node sends with no `Origin` (the CDN's origin guard
+ * refuses a localhost one, epic 77), and which no context route sees.
+ */
 const LIVE_CONTRACT = 'https://assets.tahatime.com/feature/hub-world/square-v5/square-v5.json';
 /** Its sprite atlas's index (`scripts/square_v5_atlas.py`). */
 const LIVE_ATLAS = 'https://assets.tahatime.com/feature/hub-world/square-v5/atlas/square-v5-atlas.json';

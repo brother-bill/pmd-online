@@ -158,7 +158,9 @@ describe('partner buff rung — when it does not', () => {
         const w = world({ moves: ['Swords Dance', 'Scratch'], foes: [{ x: 3, y: 2 }] });
         const actions = decisions(w.engine, w.partner);
         expect(cast(actions, 'Swords Dance')).toBe(0);
-        expect(actions.every(a => a.type === 'attack' && a.moveName === 'Scratch')).toBe(true);
+        // The swing: Scratch, or the regular attack it ties with (a
+        // partner's tie goes to the one that spends no PP, ally-move-scoring).
+        expect(actions.every(a => a.type === 'attack' && (a.moveName === 'Scratch' || a.moveName === undefined))).toBe(true);
     });
 
     it('never with a foe adjacent while another approaches', () => {
@@ -217,6 +219,12 @@ describe('partner buff rung — when it does not', () => {
     it('never under allyBuffMinHp', () => {
         const w = world({ moves: ['Swords Dance', 'Scratch'] });
         w.partner.stats.hp = Math.ceil(w.partner.stats.maxHp * BALANCE.allyBuffMinHp) - 1;
+        expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
+    });
+
+    it('never for a foe under allyStatusMinTargetHp (a nearly-downed foe is worth a hit, not setup)', () => {
+        const w = world({ moves: ['Swords Dance', 'Scratch'] });
+        w.foes[0]!.stats.hp = Math.max(1, Math.ceil(w.foes[0]!.stats.maxHp * BALANCE.allyStatusMinTargetHp) - 1);
         expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
     });
 

@@ -4,12 +4,12 @@ import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import { WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, STAT_STAGES,
-    BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
+    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
-    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence,
+    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
@@ -25,16 +25,20 @@ import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { DEFAULT_PMD_STAT_STAGES } from '../../shared/lib/pokemon-data/pmd-types';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../shared/config/balance.config';
-import { ITEM_REGISTRY, canZoomDungeon, describeItem, minimapRevealsFor } from '../../shared/config/item-registry';
+import {
+    GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, canZoomDungeon, describeItem, getItemDef, minimapRevealsFor,
+} from '../../shared/config/item-registry';
 import { bossDropItem } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
-import { TRAP_DEFS } from '../../shared/config/trap-table';
+import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { STATUS_META } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
-import { recruitLevelBand } from '../dungeon/lib/progression/recruitment';
+import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
+import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
+import { calculateMatchup, defaultInputs } from './damage-calculator/damage-calculator';
 import { CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
 import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
@@ -235,6 +239,7 @@ describe('battle calculations', () => {
         expect(text).toContain(`×${BALANCE.enemyDamageScalar}`);
         expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
+        expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
         expect(STAT_STAGES.rows).toHaveLength(21);
         expect(STAT_STAGES.rows[10]).toEqual(['0', '×1']);
         expect(STAT_STAGES.rows[12]).toEqual(['+2', '×1.25']);
@@ -348,10 +353,17 @@ describe('player wiki derived tables', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
         for (const item of XRAY_ITEMS) {
-            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes']).toContain(kind);
+            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried']).toContain(kind);
         }
         for (const item of ZOOM_ITEMS) expect(canZoomDungeon(item.id), item.name).toBe(true);
         expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+    });
+
+    it('says the X-Ray Specs mark buried items in the held table', () => {
+        for (const item of XRAY_ITEMS.filter(i => minimapRevealsFor(i.id).includes('buried'))) {
+            const row = HELD_TABLE.rows.find(([name]) => name === item.name);
+            expect(row?.[1], item.name).toContain('buried items hidden in the walls');
+        }
     });
 
     it('keeps the town-feature table to the place and how to unlock it', () => {
@@ -411,24 +423,32 @@ describe('player wiki derived tables', () => {
 });
 
 /**
+ * The Info sentence every seed (berry, drink) eaten from the bag adds: EoS's
+ * "Fullness: +5" (#5509; Mystery Dungeon Wiki's Explorers of Sky item pages,
+ * e.g. `Explorers_of_Sky:Sleep_Seed`), which made these seeds MORE like
+ * Explorers of Sky, not less.
+ */
+const ATE_BELLY = ` Used in a dungeon, it also restores ${BALANCE.eatenItemBelly} belly.`;
+
+/**
  * Items said to work as in Explorers of Sky. Each was checked against its
  * Bulbapedia page; the text below is what the game said then. If an effect
  * changes, re-check it there before updating this list.
  */
 const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
-    sleep_seed: 'Inflicts sleep on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    joy_seed: "Raises the eater's level by 1.",
-    doom_seed: "Lowers the eater's level by 1. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).",
-    golden_seed: "Raises the eater's level by 5.",
-    warp_seed: 'Warps the user to a random spot on the floor. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    totter_seed: 'Inflicts confusion on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    blinker_seed: 'Inflicts blinker on the target. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
-    heal_seed: 'Cures every status condition. Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).',
+    sleep_seed: `Inflicts sleep on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    joy_seed: `Raises the eater's level by 1.${ATE_BELLY}`,
+    doom_seed: `Lowers the eater's level by 1.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    golden_seed: `Raises the eater's level by 5.${ATE_BELLY}`,
+    warp_seed: `Warps the user to a random spot on the floor.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    totter_seed: `Inflicts confusion on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    blinker_seed: `Inflicts blinker on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    heal_seed: `Cures every status condition.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     // Timed since 2026-10-06 (`travel-speed.ts`), as Explorers of Sky times
     // every item speed-up; the text said "the rest of the floor" until the
     // item effects audit (2026-12-03).
-    quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
-    life_seed: 'Permanently raises max HP by 5.',
+    quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.${ATE_BELLY}`,
+    life_seed: `Permanently raises max HP by 5.${ATE_BELLY}`,
     escape_orb: 'Whisks the team out of the dungeon, ending the expedition safely.',
     petrify_orb: 'Petrifies every foe in the room in place.',
     totter_orb: 'Confuses every foe in the room.',
@@ -520,6 +540,66 @@ describe('player wiki claims', () => {
         expect(rules).toContain(`${BALANCE.coopTurnTimeoutMs / 1000}-second clock`);
         expect(rules).toContain('Cutscene readers are exempt');
         expect(rules).toContain('at least two players');
+    });
+});
+
+/**
+ * The lines the #5448 audits found stale ("code right, text stale"), each held
+ * to the engine number or behavior its audit pinned: `damage-claims.spec.ts`,
+ * `item-effects-claims.spec.ts`, `odds-claims.spec.ts` and
+ * `economy-claims.spec.ts`.
+ */
+describe('player wiki lines the #5448 audits corrected', () => {
+    it('says a ×0 pairing does no damage, as the dungeon and the calculator deal it (damage-claims: "a true immunity does 0")', () => {
+        const text = prose('battle');
+        expect(text).not.toMatch(/every hit does at least 1|usually does only that 1/);
+        const chart = section('battle').topics.find(t => t.title === 'The type chart')!;
+        expect(chart.note).toContain('does no damage at all');
+        expect(chart.note).toContain('listed as ×0.5 does exactly 1');
+        const matchup = calculateMatchup({
+            ...defaultInputs(),
+            attacker: { species: 'Rattata', level: 50, ability: 'Run Away', item: '', stage: 0 },
+            defender: { species: 'Gastly', level: 50, ability: 'Levitate', item: '', stage: 0 },
+            move: 'Tackle',
+        });
+        expect(matchup.noDamage).toBe('no-effect');
+        expect(matchup.range).toEqual([0, 0]);
+        // A main-series immunity (×0.5) is exactly 1 on every roll.
+        expect(new Set(calculatePMDDamage('Sandshrew', 'Pidgey', 'Mud-Slap', { attackerLevel: 50 }).damageRolls)).toEqual(new Set([1]));
+    });
+
+    it('gives Grimy Food all three outcomes at BALANCE.grimyStatusChance (item-effects-claims: poison, sleep or muzzled)', () => {
+        const line = WIKI_CURATED.trapEffects[TrapType.Grimy];
+        expect(line).toContain(`${Math.round(BALANCE.grimyStatusChance * 1000) / 10}% chance`);
+        expect(line).toContain('poisoned, asleep or muzzled');
+        // The same three words as the item's Info text, which item-effects-claims holds to the pool.
+        expect(describeItem('grimy_food')).toContain('poisoned, asleep or muzzled');
+        expect(line).not.toMatch(/poison or sleep/);
+    });
+
+    it('reads the Gummi belly and IQ from the registry, and names the Gummi that is only food', () => {
+        expect(BELLY_GUMMIS.map(item => item.id)).toEqual(['rainbow_gummi']);
+        const food = section('items').topics.find(t => t.title === 'Food, berries and drinks')!.paragraphs!.join(' ');
+        expect(food).toContain('except the Rainbow Gummi, which only fills the Belly');
+        const iq = section('recruitment').topics.find(t => t.title === 'Gummis and IQ')!.paragraphs!.join(' ');
+        expect(iq).toContain(`restores ${GUMMI_DUNGEON_BELLY} Belly`);
+        const flat = (id: string) => { const e = getItemDef(id)!.effect; return e.kind === 'iq-gain' ? e.flat : undefined; };
+        expect(iq).toContain(`A Wonder Gummi gives +${flat('wonder_gummi')} and Nectar +${flat('nectar')}`);
+    });
+
+    it('quotes the engine’s Fast Friend bonus and the boss roll’s own terms (odds-claims: no level band or Fast Friend on a boss)', () => {
+        const recruiting = section('recruitment').topics.find(t => t.title === 'Recruiting')!.paragraphs!.join(' ');
+        expect(recruiting).toContain(`Fast Friend (${Math.round(FAST_FRIEND_RECRUIT_BONUS * 100)}%)`);
+        expect(recruiting).not.toMatch(/the same bonuses/);
+        expect(recruiting).toContain(`${Math.round(bossRecruitChance() * 100)}% plus your rank bonus and held items`);
+        expect(recruiting).toContain(`at most ${Math.round(bossRecruitChance({ rankBonus: 1, itemBonus: 1, iqBonus: 1 }) * 100)}%`);
+        expect(recruiting).toContain('The leader level bonus and Fast Friend do not count for a boss');
+    });
+
+    it('says rank points can go down for theft, by BALANCE’s numbers (economy-claims: "rank points CAN go down")', () => {
+        const text = prose('rank');
+        expect(text).not.toMatch(/only go up/);
+        expect(text).toContain(`${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero`);
     });
 });
 
@@ -732,5 +812,34 @@ describe('Shiny Pokémon (owner 2026-12-02)', () => {
         expect(links.filter(link => link.href === '/wiki#where-pokemon-live').length).toBeGreaterThanOrEqual(2);
         const finder = WIKI_SECTIONS.find(section => section.id === 'where-pokemon-live')!;
         expect(finder.topics.filter(topic => topic.finder === 'spawn-finder')).toHaveLength(1);
+    });
+});
+
+describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
+    const stoneRows = STONE_TABLE.rows.filter(([name]) =>
+        Object.values(ITEM_REGISTRY).some(item => item.megaStone && item.name === name));
+
+    it('names the dungeon menu row by the label the game gives it', () => {
+        expect(MEGA_EVOLUTION_ROW).toBe(enText('dungeon.hud.buffer.kind.mega'));
+        expect(MEGA_EVOLUTION_TEXT.join(' ')).toContain(`choose ${MEGA_EVOLUTION_ROW}`);
+    });
+
+    it('says what the code does: the leader, its own species, the turn, the rest of the run, Dragon Ascent', () => {
+        const text = MEGA_EVOLUTION_TEXT.join(' ');
+        expect(text).toContain('Only your leader can Mega Evolve');
+        expect(text).toContain('own species only');
+        expect(text).toContain('costs the turn');
+        expect(text).toContain('rest of the expedition');
+        expect(text).toContain('Dragon Ascent');
+    });
+
+    it('no longer claims a held stone makes its holder enter dungeons Mega Evolved', () => {
+        expect(stoneRows.length).toBeGreaterThanOrEqual(40);
+        for (const [name, line] of stoneRows) {
+            expect(line, name).not.toMatch(/enters dungeons already Mega Evolved/);
+            expect(line, name).toContain('leader holding it can Mega Evolve');
+        }
+        const sceptilite = stoneRows.find(([name]) => name === 'Sceptilite');
+        expect(sceptilite?.[1]).toContain('Sceptile’s Mega Stone');
     });
 });

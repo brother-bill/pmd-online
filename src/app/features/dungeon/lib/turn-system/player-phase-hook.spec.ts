@@ -78,6 +78,7 @@ function fixture(rounds: number) {
             getStairLocations: () => [],
             getItemLocations: () => [],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     engine.onPlayerPhase = () => events.push(`phase:${turns}:${phase}`);

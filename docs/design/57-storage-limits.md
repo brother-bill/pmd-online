@@ -1,4 +1,4 @@
-# 57 — Storage limits: Kangaskhan, home storage and the bag
+# 57 — Storage limits: Kangaskhan, home storage, the materials shelf and the bag
 
 _Provenance: decided with the operator on 2026-10-06 (ticket #1580) and
 written by part 1 of its 7 child tickets. **Status: the rules, the numbers
@@ -11,21 +11,25 @@ follow. **Part 3 shows them:** Kangaskhan's bag tab counts `capacity.bag`,
 her storage tab counts the limits the filter shows (both under
 "Everything", home under "Base & garden", Kangaskhan's under the rest), each
 with its own locked note, and the run results name the limit overspill went
-to. Line numbers were read at `4719f192` and drift._
+to. Line numbers were read at `4719f192` and drift. **§7 (2026-12-04)**
+split crafting materials off home storage onto a shelf of their own, with
+one flat, high limit (owner: "it should have a cap, but a high cap"); the
+sections above it say where that changed them._
 
 ---
 
-## §1 Two limits on the same rows
+## §1 Three limits on the same rows
 
 Storage is still one collection, `pmdStorage`, one row per item
-(`{itemId, qty, lockedQty?}`). There are now two limits on those rows, and
+(`{itemId, qty, lockedQty?}`). There are now three limits on those rows, and
 which one a row counts toward is **worked out from its item id every time,
 never stored** (`storagePoolFor`). A re-categorized item moves limits with no
 migration.
 
 | Pool | Items | Cost of a row | Limit |
 |---|---|---|---|
-| `home` | category `furniture`, `material` or `tool` — the storage dialog's "Base & garden" set, `BASE_CATEGORIES` | `slotsForQty`: a stack of up to 99 is 1, a non-stackable piece is 1 | `BALANCE.homeStorageStacksByTier[clampHomeTier(tier)]` |
+| `home` | category `furniture` or `tool` | `slotsForQty`: a stack of up to 99 is 1, a non-stackable piece is 1 | `BALANCE.homeStorageStacksByTier[clampHomeTier(tier)]` |
+| `materials` | category `material` (§7) | `slotsForQty`, as home | `BALANCE.materialShelfStacks` (999), flat |
 | `kangaskhan` | everything else, deposit boxes and evolution items included | stackable throwables (`throwable` and `stackable`: Gravelerock, Geo Pebble, Iron Thorn, Silver Spike, Golden Thorn) cost `slotsForQty`, so 22 Gravelerocks are 1 and 100 are 2; anything else costs its `qty` | `rankForRp(rp).storageCap`, unchanged |
 
 - **Only `qty` counts.** Locked copies (`lockedQty`) are by definition the
@@ -40,10 +44,11 @@ migration.
 ## §2 The numbers
 
 `homeStorageStacksByTier: [500, 500, 1000, 2000, 2000]` — campsite, cabin,
-house, extension, yard. `balance.config.spec.ts` holds it, like every
+house, extension, yard. `materialShelfStacks: 999`, the same for every save
+(§7). `balance.config.spec.ts` holds it, like every
 `*ByTier` table, to `HOME_TIER_COUNT` rows.
 
-The Kangaskhan limit is the rank table's `storageCap` (64 at Normal, 512
+The Kangaskhan limit is the rank table's `storageCap` (80 at Normal, 512
 at Master and 999 at Guildmaster, `rank.config.ts`). Only its counting changes: a pile of
 throwables stops costing one unit per stone.
 
@@ -61,14 +66,19 @@ line, so the bag reads the same way as the two storage limits.
 `shared/lib/items/storage-pools.ts`, pure and the one place that knows these
 rules:
 
-- `StoragePool = 'kangaskhan' | 'home'`, `STORAGE_POOLS`, `storagePoolFor(itemId)`.
-- `BASE_CATEGORIES`. The storage dialog no longer keeps its own copy: its
+- `StoragePool = 'kangaskhan' | 'home' | 'materials'`, `STORAGE_POOLS`,
+  `storagePoolFor(itemId)`, `perPool(value)` (a record with every pool),
+  `storageFirst(itemId)` (every pool but Kangaskhan's, the grant order of
+  doc 53 §1.5) and `STORAGE_COUNTER_KEYS` (each limit's counter keys, which
+  the storage dialog, the make-room panel and the run results share).
+- `BASE_CATEGORIES`, what the home chest takes (furniture, materials,
+  tools: `HOME_CHEST_POOLS`, the home limit and the shelf). The storage dialog no longer keeps its own copy: its
   views come from `matchesStorageKind` and `storagePoolsForKind` here, so the
   tab and the pool cannot disagree.
 - `countsByStack(itemId)` (every home item, and the stackable throwables) and
   `storageCost(itemId, qty)`.
 - `poolUsage(rows, pool)`, where rows are `StorageRow` (`{itemId, qty, lockedQty?}`).
-- `homeStorageCap(tier | undefined)`.
+- `homeStorageCap(tier | undefined)` and `materialShelfCap()`.
 - `storageRoomFor(rows, itemId, caps)`: the largest qty of that item that
   fits in its pool. Room inside the item's partial stack is free when it
   counts by stack. A pool already over its limit takes nothing, the same
@@ -83,9 +93,9 @@ rules:
   cost by that many units: 51 of 150 Wood frees a stack) and
   `balanceStorage(rows, caps)`, the pure balancer of §5.
 
-`caps` is a `StorageCaps`, `{ kangaskhan, home }`, each in its pool's own
-unit; `SaveService.getStorageCaps()` reads them (rank, and `pmdHome` 'main''s
-tier).
+`caps` is a `StorageCaps`, `{ kangaskhan, home, materials }`, each in its
+pool's own unit; `SaveService.getStorageCaps()` reads them (rank, `pmdHome`
+'main''s tier, and the shelf's flat number).
 
 ## §5 Migration
 
@@ -138,3 +148,60 @@ replace. Each keeps today's wording:
 | `dungeon.swap.swap` | a swap button's text, "Swap {{name}}" (added beside the four asked for) |
 
 All of these are in `item-swap-dialog.component.ts`.
+
+## §7 The materials shelf (2026-12-04)
+
+From a player's list on the community Discord: "Separate storage for
+crafting materials." The owner's answer to whether that shelf is capped:
+"it should have a cap, but a high cap."
+
+**The rule.** Every item of category `material` (wood, stone, ores, cloth,
+dye, the garden's blooms, compost and the rest: 36 ids today) counts toward
+its own limit, `materials`, and toward nothing else. Furniture and tools
+keep the home limit. Kangaskhan's limit is unchanged.
+
+**Behavior (decided):**
+
+- **A limit, not a container.** The shelf is a third limit over the same
+  `pmdStorage` rows, derived from the item id like the other two. No schema
+  bump, no new collection, no api-time change, and crafting reads exactly
+  what it read before: bag and storage, storage first (doc 53 §1.5, §3.4).
+  A material was never stored anywhere but `pmdStorage`; only which number
+  it counts against moved.
+- **Counted in stacks of 99**, as home storage is, so one counter unit
+  means the same thing on both home-side limits and a pile of 150 Wood is
+  two.
+- **One flat number, `BALANCE.materialShelfStacks: 999`**, at every rank and
+  home tier. 999 stacks is 98,901 copies, about 2,700 of each material, where
+  the dearest recipe spends 20 of one; it is twice the campsite's whole home
+  limit, so no ordinary player meets it, and it is still a number, so a
+  runaway grant cannot grow a save without end. Flat rather than a ladder:
+  materials are what a player spends to climb the home tiers, and a shelf
+  that grew with the house would ration the climb.
+- **Grants go to the shelf first** (`storageFirst`), as they went to home
+  storage; a full shelf spills into the bag, then into "owed". A full home
+  no longer turns wood away, and a full shelf never turns a chair away.
+- **The storage dialog** gets a "Materials shelf" view in its filter, on both
+  doors (Kangaskhan's counter: Everything, Dungeon items, Held items,
+  Materials shelf, Crafting materials & tools, Home furniture & garden; the
+  home chest: All home, Materials shelf, Crafting…, Furniture…). The view
+  lists exactly the shelf's rows and counts exactly its limit
+  (`capacity.materials`, "Materials shelf {{used}}/{{max}}"). Everything and
+  Crafting count all three limits; All home counts home and the shelf. The
+  home chest takes deposits for both home-side limits (`HOME_CHEST_POOLS`),
+  so a plank goes in the same chest as a chair, and it never shows
+  Kangaskhan's counter. A filter rather than a new tab, because the tabs
+  are the two sides of a move (bag, storage) and the filter is already how
+  the dialog shows a part of storage.
+- **The make-room panel and the run results** name the shelf's counter when
+  the arrival or the overspill held a material, through the same
+  `STORAGE_COUNTER_KEYS`.
+
+**Migration.** None to write. The balancer (§5) runs per limit over
+`STORAGE_POOLS`, so a returning save's first drain moves its materials onto
+the shelf, gives home storage back the stacks they held there and promotes
+any furniture or tools waiting over the home limit into that room. Every
+row's `qty + lockedQty` is kept.
+
+**Keys** (en, es, ja): `capacity.materials`, `capacity.aria.materials` ("{{used}}
+of {{max}} materials shelf stacks used"), `story.storage.filter.materials`.

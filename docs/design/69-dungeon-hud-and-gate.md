@@ -423,6 +423,13 @@ would ask, throw-only stacks open the Throw page. A stuck stack is refused
 with the bag's reason either way, and the menu opens only on the player's
 turn.
 
+**2026-12-04 (owner: a bag with more than eight stacks had no way to reach
+the rest from the bar).** The slots are a paged strip now: every usable
+stack, eight to a page, with ‹ › at its sides (disabled at the ends) and a
+"2/3" count. Shift+1…8 press the page on show. The keys, the wheel, a swipe
+and LT / RT follow doc 86 §3-§4
+([86-input-focus-standards.md](86-input-focus-standards.md)).
+
 ### [J] Bag and menu buttons, bottom bar far right
 
 **Bag** opens the ground menu on its items page; **Menu** opens the main

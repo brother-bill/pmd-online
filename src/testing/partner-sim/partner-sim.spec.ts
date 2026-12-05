@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../app/shared/config/balance.config';
 import {
     PARTNER_SCENARIOS,
     dudReason,
@@ -68,9 +69,16 @@ describe('partner fight sim', () => {
     });
 
     it('measures what each scenario is about', async () => {
+        // A partner no longer casts at a target its move cannot touch
+        // (ally-move-scoring.ts): against the Ghost it swings the typeless
+        // regular attack, which the sim plays as the engine does (no PP).
         const immune = (await runPartnerSeeds(scenario('immune-target'), 3)).summary;
-        expect(immune.duds.immune).toBeGreaterThan(0);
-        const status = (await runPartnerSeeds(scenario('status-kit'), 3)).summary;
+        expect(immune.duds.immune).toBe(0);
+        expect(immune.actions.regular).toBeGreaterThan(0);
+        expect(immune.partnerDamageDealt).toBeGreaterThan(0);
+        // About one run in ten casts it (the partner declines Thunder Wave
+        // on the Ground foe, #5608), so three seeds would be a coin toss.
+        const status = (await runPartnerSeeds(scenario('status-kit'), 20)).summary;
         expect(status.actions.status).toBeGreaterThan(0);
         const walk = (await runPartnerSeeds(scenario('walk-away'), 3)).summary;
         expect(walk.maxDistance).toBeGreaterThan(0);
@@ -90,6 +98,25 @@ describe('partner fight sim', () => {
         }
         const buff = (await runPartnerSeeds(scenario('self-buff'), 6)).summary;
         expect(buff.actions.buff).toBeGreaterThan(0);
+    });
+
+    it('keeps the partner out of the crowd pocket under "Go after foes" (#5608)', async () => {
+        // The rule off (`allyCrowdFoes` out of reach) is the partner from
+        // before it: it walked into the pocket and fainted there.
+        const pocket = scenario('crowd-pocket');
+        const seeds = 20;
+        const shipped = BALANCE.allyCrowdFoes;
+        (BALANCE as { allyCrowdFoes: number }).allyCrowdFoes = Number.POSITIVE_INFINITY;
+        let baseline;
+        try {
+            baseline = (await runPartnerSeeds(pocket, seeds, 'go-after-foes')).summary;
+        } finally {
+            (BALANCE as { allyCrowdFoes: number }).allyCrowdFoes = shipped;
+        }
+        const guarded = (await runPartnerSeeds(pocket, seeds, 'go-after-foes')).summary;
+        expect(guarded.partnerDamageTaken).toBeLessThan(baseline.partnerDamageTaken);
+        expect(guarded.partnerFaintRate).toBeLessThan(baseline.partnerFaintRate);
+        expect(guarded.turns).toBeLessThanOrEqual(baseline.turns * 1.05);
     });
 
     it('honors the order it is given', async () => {

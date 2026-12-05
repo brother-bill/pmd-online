@@ -473,6 +473,13 @@ export interface PmdPitPartyMember {
     level: number;
     xp: number;
     moves: string[];
+    /**
+     * The copy's own move links (doc 30 §1.6), made on `moves` during the
+     * run. Never the roster's: the copy's moveset is not the roster's, and
+     * the roster keeps its own links for when the run is over. Absent on a
+     * snapshot from before links were parked, which resumes with none.
+     */
+    moveLinks?: boolean[];
     heldItem?: string | null;
 }
 

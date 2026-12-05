@@ -124,11 +124,23 @@ export interface ParsedBoard {
 
 const key = (p: GridPosition) => `${p.x},${p.y}`;
 
-/** Read an ASCII board (glyphs in the file header). Throws on a board missing `@` or `P`. */
+/**
+ * Read an ASCII board (glyphs in the file header). Throws on a board missing `@` or `P`.
+ *
+ * `walkable` and `roomIndex` are read on every step of every body's search
+ * (the AI's `isWalkable` and `getRoomIndex` land here), so both are flat
+ * arrays over the board's cells rather than string-keyed lookups. Off the
+ * board, or at a position that is not a whole tile, `walkable` is false and
+ * `roomIndex` is `ROOM_NONE`.
+ */
 export function parseBoard(rows: readonly string[]): ParsedBoard {
     const height = rows.length;
     const width = Math.max(...rows.map(r => r.length));
-    const open = new Set<string>();
+    const cell = (pos: GridPosition): number =>
+        Number.isInteger(pos.x) && Number.isInteger(pos.y) && pos.x >= 0 && pos.x < width && pos.y >= 0 && pos.y < height
+            ? pos.y * width + pos.x
+            : -1;
+    const open = new Uint8Array(width * height);
     let leader: GridPosition | null = null;
     let partner: GridPosition | null = null;
     let goal: GridPosition | null = null;
@@ -138,7 +150,7 @@ export function parseBoard(rows: readonly string[]): ParsedBoard {
         [...row].forEach((ch, x) => {
             if (ch === '#' || ch === ' ') return;
             const pos = { x, y };
-            open.add(key(pos));
+            open[y * width + x] = 1;
             if (ch === '@') leader = pos;
             else if (ch === 'P') partner = pos;
             else if (ch === '>') goal = pos;
@@ -148,27 +160,35 @@ export function parseBoard(rows: readonly string[]): ParsedBoard {
         });
     });
     if (!leader || !partner) throw new Error('A board needs an @ and a P');
-    const walkable = (pos: GridPosition) => open.has(key(pos));
+    const walkable = (pos: GridPosition) => {
+        const i = cell(pos);
+        return i >= 0 && open[i] === 1;
+    };
     // Room tiles as the AI reads them (`EnemyAI.isInRoom`), one index per connected run.
     const isRoomTile = (pos: GridPosition) =>
         walkable(pos) &&
         PMD_DIRECTIONS.filter(d => walkable({ x: pos.x + DIRECTION_OFFSETS[d].x, y: pos.y + DIRECTION_OFFSETS[d].y })).length >=
             BALANCE.roomNeighborThreshold;
-    const rooms = new Map<string, number>();
+    // -1 is "no room yet"; a room tile ends up with its run's index.
+    const rooms = new Int32Array(width * height).fill(-1);
+    const hasRoom = (pos: GridPosition) => {
+        const i = cell(pos);
+        return i >= 0 && rooms[i]! >= 0;
+    };
     let next = 0;
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
             const start = { x, y };
-            if (!isRoomTile(start) || rooms.has(key(start))) continue;
+            if (!isRoomTile(start) || hasRoom(start)) continue;
             const id = next++;
             const queue = [start];
-            rooms.set(key(start), id);
+            rooms[cell(start)] = id;
             while (queue.length) {
                 const at = queue.shift()!;
                 for (const d of PMD_DIRECTIONS) {
                     const n = { x: at.x + DIRECTION_OFFSETS[d].x, y: at.y + DIRECTION_OFFSETS[d].y };
-                    if (!rooms.has(key(n)) && isRoomTile(n)) {
-                        rooms.set(key(n), id);
+                    if (!hasRoom(n) && isRoomTile(n)) {
+                        rooms[cell(n)] = id;
                         queue.push(n);
                     }
                 }
@@ -184,7 +204,10 @@ export function parseBoard(rows: readonly string[]): ParsedBoard {
         foes: foes.filter(Boolean),
         traps,
         goal,
-        roomIndex: pos => rooms.get(key(pos)) ?? ROOM_NONE,
+        roomIndex: pos => {
+            const i = cell(pos);
+            return i >= 0 && rooms[i]! >= 0 ? rooms[i]! : ROOM_NONE;
+        },
     };
 }
 
@@ -282,7 +305,31 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         policy: 'fight',
     },
     {
-        // Thunder Wave on a Ground type does nothing; on the Rattata it lands once.
+        // The partner stands in a corridor mouth, the leader behind it, and
+        // three foes wait in the room two tiles off. The one step in is a
+        // tile two of them stand beside (#5608: `BALANCE.allyCrowdFoes`);
+        // its Ember reaches one tile, so the mouth is where it fights them
+        // one at a time. Run it under `go-after-foes` to see the step.
+        id: 'crowd-pocket',
+        title: 'crowd pocket: Ember partner in a corridor mouth, three foes in the room beyond',
+        board: [
+            '##########',
+            '####.....#',
+            '####.1...#',
+            '##@P..3..#',
+            '####.2...#',
+            '####.....#',
+            '##########',
+        ],
+        leader: { species: 'Machop', level: 9, moves: ['Karate Chop', 'Leer'] },
+        partner: { species: 'Charmander', level: 9, moves: ['Ember', 'Scratch'] },
+        foes: [{ species: 'Rattata', level: 7 }, { species: 'Sentret', level: 7 }, { species: 'Zigzagoon', level: 7 }],
+        policy: 'stand',
+    },
+    {
+        // The engine lets Thunder Wave paralyze a Ground type, but a partner
+        // declines it there (enemy-ai `statusMoveTypeShielded`, #5608); on
+        // the Rattata it lands once.
         id: 'status-kit',
         title: 'status kit: Thunder Wave vs a Ground foe and a Normal foe',
         board: [
@@ -376,7 +423,8 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
 
 /**
  * A partner turn: a cast by what the move is (`moveKind`), `regular` for
- * Struggle with every move out of PP, `move` a step, `wait` a turn spent
+ * the typeless regular attack or Struggle with every move out of PP, `move`
+ * a step, `wait` a turn spent
  * standing (or a step or cast refused), `none` a turn a status took.
  */
 export type PartnerActionKind = 'damage' | 'status' | 'buff' | 'heal' | 'other-move' | 'regular' | 'move' | 'wait' | 'none';
@@ -503,8 +551,48 @@ function makeEntity(id: string, spec: SimBodySpec, moves: string[], side: Body['
 }
 
 /** The kit a spec fights with. */
-async function kitFor(spec: SimBodySpec): Promise<string[]> {
+async function kitFor(spec: SimBodySpec): Promise<readonly string[]> {
     return spec.moves ? [...spec.moves] : await getDefaultMoveset(spec.species, spec.level);
+}
+
+/**
+ * What a scenario sets up the same way on every seed: its board and each
+ * body's kit. A seed's run gets fresh bodies, PP, traps and grid, and a
+ * copy of each kit, so nothing here is written to after it is built.
+ */
+interface ScenarioSetup {
+    board: ParsedBoard;
+    leaderKit: readonly string[];
+    partnerKit: readonly string[];
+    foeKits: readonly (readonly string[])[];
+}
+
+/**
+ * One setup per scenario OBJECT (a scenario is read, never written), so a
+ * 200-seed sweep parses its board and loads its movesets once rather than
+ * 200 times. Keyed on the object, not its id: a probe's own scenario under
+ * a shipped id gets its own setup.
+ */
+const SETUPS = new WeakMap<PartnerScenario, Promise<ScenarioSetup>>();
+
+function scenarioSetup(scenario: PartnerScenario): Promise<ScenarioSetup> {
+    let setup = SETUPS.get(scenario);
+    if (!setup) {
+        setup = buildScenarioSetup(scenario);
+        // A failed setup is not kept: the next call throws afresh.
+        setup.catch(() => SETUPS.delete(scenario));
+        SETUPS.set(scenario, setup);
+    }
+    return setup;
+}
+
+async function buildScenarioSetup(scenario: PartnerScenario): Promise<ScenarioSetup> {
+    const board = parseBoard(scenario.board);
+    const leaderKit = await kitFor(scenario.leader);
+    const partnerKit = await kitFor(scenario.partner);
+    const foeKits: (readonly string[])[] = [];
+    for (const spec of scenario.foes) foeKits.push(await kitFor(spec));
+    return { board, leaderKit, partnerKit, foeKits };
 }
 
 export class PartnerFightSim {
@@ -534,8 +622,9 @@ export class PartnerFightSim {
     private constructor(
         private readonly scenario: PartnerScenario,
         private readonly options: PartnerSimOptions,
+        private readonly setupShared: ScenarioSetup,
     ) {
-        this.board = parseBoard(scenario.board);
+        this.board = setupShared.board;
         this.stream = mulberry32(options.seed | 0);
         this.status = new StatusEngine(() => this.stream());
         // The trap effects used here (damage, status, stages) never read the store.
@@ -567,22 +656,23 @@ export class PartnerFightSim {
         };
     }
 
-    /** Build the scenario's bodies (movesets load asynchronously) and its fixed route. */
+    /** Build the scenario's bodies (on its shared board and kits, `scenarioSetup`) and its fixed route. */
     static async create(scenario: PartnerScenario, options: PartnerSimOptions): Promise<PartnerFightSim> {
-        const sim = new PartnerFightSim(scenario, options);
-        await sim.setup();
+        const sim = new PartnerFightSim(scenario, options, await scenarioSetup(scenario));
+        sim.setup();
         return sim;
     }
 
-    private async setup(): Promise<void> {
+    private setup(): void {
         const b = this.board;
+        const kits = this.setupShared;
         if (b.foes.length !== this.scenario.foes.length) {
             throw new Error(`${this.scenario.id}: the board has ${b.foes.length} foes, the scenario ${this.scenario.foes.length}`);
         }
-        this.leader = this.add(makeEntity('player', this.scenario.leader, await kitFor(this.scenario.leader), 'team', b.leader), 'team');
-        this.partner = this.add(makeEntity('ally-1', this.scenario.partner, await kitFor(this.scenario.partner), 'team', b.partner), 'team');
+        this.leader = this.add(makeEntity('player', this.scenario.leader, [...kits.leaderKit], 'team', b.leader), 'team');
+        this.partner = this.add(makeEntity('ally-1', this.scenario.partner, [...kits.partnerKit], 'team', b.partner), 'team');
         for (const [i, spec] of this.scenario.foes.entries()) {
-            this.add(makeEntity(`foe-${i + 1}`, spec, await kitFor(spec), 'wild', b.foes[i]!), 'wild');
+            this.add(makeEntity(`foe-${i + 1}`, spec, [...kits.foeKits[i]!], 'wild', b.foes[i]!), 'wild');
         }
         if (this.scenario.policy === 'walk-away') {
             if (!b.goal) throw new Error(`${this.scenario.id}: walk-away needs a > on the board`);
@@ -597,16 +687,30 @@ export class PartnerFightSim {
         return entity;
     }
 
-    /** Play it out. */
+    /**
+     * Play it out. `CombatResolver` writes a `console.debug` line for every
+     * hit; a sweep is thousands of fights, and under vitest each line is
+     * captured and shipped to the reporter, which nobody reads (`trace` is
+     * the sim's own record of a run). They are muted for the fight, as the
+     * Colosseum's specs and harness mute them, and the console is put back
+     * before `run` returns: the loop is synchronous, so nothing else logs
+     * in between.
+     */
     run(): PartnerSimMetrics {
         const cap = this.scenario.turnCap ?? 60;
-        while (this.turn < cap) {
-            withGameplayRng(this.stream, () => this.playRound());
-            const end = this.ended();
-            if (end) {
-                this.m.outcome = end;
-                break;
+        const debug = console.debug;
+        console.debug = () => undefined;
+        try {
+            while (this.turn < cap) {
+                withGameplayRng(this.stream, () => this.playRound());
+                const end = this.ended();
+                if (end) {
+                    this.m.outcome = end;
+                    break;
+                }
             }
+        } finally {
+            console.debug = debug;
         }
         this.m.turns = this.turn;
         this.m.meanDistance = this.distanceRounds ? this.distanceSum / this.distanceRounds : 0;
@@ -820,15 +924,18 @@ export class PartnerFightSim {
             return;
         }
         if (action.direction) entity.direction = action.direction;
-        // As the engine does for an AI body: no move named is its first slot.
-        const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
-        // Counted by the move that resolves; 'regular' is Struggle alone.
+        // No move named: for the team it is the typeless regular attack (no
+        // PP, the engine's `performEntityAttack`); for a foe it is its first
+        // slot, as the engine does for an enemy.
+        const regular = !action.moveName && (entity.isPlayer || entity.isAlly);
+        const moveName = regular ? undefined : (action.moveName ?? entity.moves[0] ?? 'Tackle');
+        // Counted by the move that resolves; 'regular' is the regular attack or Struggle.
         const kind = isPartner ? moveKind(moveName) : 'none';
         if (kind === 'buff' && this.living('wild').some(f => chebyshev(f.position, entity.position) <= 1)) {
             this.m.buffsBesideFoe++;
         }
         const before = new Map(this.living().map(e => [e.id, e.stats.hp]));
-        if (!action.chargedRelease) {
+        if (!action.chargedRelease && moveName) {
             if (!this.pp.hasAnyUsableMove(entity.id)) {
                 this.struggle(entity, before);
                 if (isPartner) this.m.actions.regular++;
@@ -848,7 +955,7 @@ export class PartnerFightSim {
             this.m.actions[kind]++;
             if (why) this.m.duds[why]++;
         }
-        this.options.trace?.(`t${this.turn} ${name} ${moveName} ${action.direction ?? ''}${why ? ` (wasted: ${why})` : ''}: ` +
+        this.options.trace?.(`t${this.turn} ${name} ${moveName ?? 'regular attack'} ${action.direction ?? ''}${why ? ` (wasted: ${why})` : ''}: ` +
             this.bodies.filter(b => before.has(b.entity.id) && before.get(b.entity.id) !== b.entity.stats.hp)
                 .map(b => `${b.entity.speciesName} ${before.get(b.entity.id)}→${b.entity.stats.hp}`).join(', '));
         this.settle(entity, before);

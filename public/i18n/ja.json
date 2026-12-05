@@ -6411,6 +6411,7 @@
                 "base": "ベースとにわ",
                 "home_all": "家のもの すべて",
                 "crafting": "素材と 道具",
+                "materials": "そざいの たな",
                 "furniture": "家具と にわ"
             },
             "withdraw": "ひきだす",
@@ -6749,7 +6750,7 @@
             },
             "specs": {
                 "zoom-locked": "そんなに　とおくまでは　みえない！　とおめメガネが　あれば　ズームできる。",
-                "xray-active": "レントゲンメガネ：アイテムと　てきが　みえる"
+                "xray-active": "レントゲンメガネ：アイテムと　てきと　うまった　アイテムが　みえる"
             },
             "monsterHouse": {
                 "banner": "モンスターハウスだ！"
@@ -7581,7 +7582,8 @@
             },
             "reveal": {
                 "items": "どうぐ",
-                "foes": "てき"
+                "foes": "てき",
+                "buried": "うまった どうぐ"
             },
             "weather": {
                 "sunny": "ほのおタイプの わざが つよくなり、みずタイプの わざが よわくなる。",
@@ -7605,7 +7607,7 @@
                 "defender": "ぼうぎょと とくぼう ×{{up}}、こうげきと とくこう ×{{down}}。",
                 "time-tripper": "こうどうの はやさ +{{levels}}レベル。",
                 "all-terrain-hiker": "みずや マグマの うえを わたれる。",
-                "absolute-mover": "かべの なかを すすめる。"
+                "absolute-mover": "かべを こわして すすめる。"
             },
             "state": {
                 "sleep": "めが さめるまで こうどう できない。",
@@ -17183,7 +17185,8 @@
                 "stages-inverted": "{{name}}の のうりょくへんかが ひっくりかえった！",
                 "stages-swapped": "{{name}}は {{target}}と のうりょくへんかを いれかえた！",
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
-                "teleported": "{{name}}は ワープした！"
+                "teleported": "{{name}}は ワープした！",
+                "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。"
             },
             "stat": {
                 "rose": "{{name}}の {{stat}}が あがった！",
@@ -17217,6 +17220,7 @@
                 "catch-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は じめんに おちた。",
                 "heal-hp": "{{name}}は {{item}}を たべた！ HPが {{amount}} かいふくした。",
                 "heal-belly": "{{name}}は {{item}}を たべた！ おなかが {{amount}} ふくれた。",
+                "belly-side": "おなかが {{amount}} ふくれた。",
                 "pp-all": "{{name}}は {{item}}を のんだ！ すべての PPが かいふくした！",
                 "pp-one": "{{name}}は {{item}}を のんだ！ {{move}}の PPが かいふくした。",
                 "pp-full": "すべての わざの PPは まんタンだ！",
@@ -17526,10 +17530,13 @@
             "belly": {
                 "very-hungry": "おなかが とても へってきた…",
                 "getting-empty": "おなかが すいてきた…",
-                "starving": "おなかが ぺこぺこだ！ HPが 1 へった。"
+                "starving": "おなかが ぺこぺこだ！ HPが {{amount}} へった。",
+                "walk-stopped": "{{name}}は あるくのを やめた。はやく なにか たべよう！",
+                "walk-starving": "{{name}}は おなかが ぺこぺこだ！ ここからは 1歩ずつ おしなおそう。"
             },
             "weather": {
-                "buffets": "{{weather}}が おそいかかる！ HPが 1 へった。",
+                "buffets": "{{weather}}が おそいかかる！ HPが {{amount}} へった。",
+                "buffets-ally": "{{weather}}が {{name}}に おそいかかる！ HPが {{amount}} へった。",
                 "fainted": "{{name}}は {{weather}}で たおれた！",
                 "changed": "てんきが {{weather}}に かわった！",
                 "flavor": {
@@ -17571,7 +17578,9 @@
                 "shiny-nearby": "✨ この フロアで なにかが きらめいている…",
                 "shop-here": "この フロアには カクレオンの みせが ある！",
                 "evolution-shop-here": "この フロアには カクレオンの しんかの みせが ある！",
-                "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。"
+                "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。",
+                "mega-ready": "{{name}}は メガシンカ できる！ メニュー（Escキー・STARTボタン・Ⓧ）を ひらいて 「メガシンカ」を えらぼう。",
+                "mega-wrong-stone": "{{name}}は {{stone}}を もっているが、 それで メガシンカ できるのは {{species}}だけだ。"
             },
             "stairs": {
                 "hidden-revealed": "みたことの ない かいだんが ある…",
@@ -17737,6 +17746,9 @@
             "belly": "おなか",
             "hp_aria": "HP {{hp}}／{{max}}",
             "belly_aria": "おなか {{belly}}／{{max}}",
+            "belly_aria_hungry": "おなか {{belly}}／{{max}}、すいてきた",
+            "belly_aria_very_hungry": "おなか {{belly}}／{{max}}、とても へっている",
+            "belly_aria_starving": "おなか {{belly}}／{{max}}、ぺこぺこ",
             "ally_hp_aria": "{{name}}：HP {{hp}}／{{max}}",
             "conditions": "てんきと じょうたい",
             "weather": {
@@ -17791,7 +17803,8 @@
                 "rest": "やすむ（セーブして でる）",
                 "use": "つかう",
                 "give": "わたす",
-                "sell": "うる"
+                "sell": "うる",
+                "stairs": "かいだん"
             },
             "buffer": {
                 "kind": {
@@ -17841,7 +17854,13 @@
                 "bag_empty": "バッグは からっぽ",
                 "bag_empty_aria": "バッグ、からっぽ",
                 "menu": "メニュー",
-                "slot_aria": "{{item}}、{{count}}こ、{{key}}"
+                "slot_aria": "{{item}}、{{count}}こ、{{key}}",
+                "aria_paged": "クイックどうぐ、{{total}}ページちゅう {{page}}ページめ",
+                "page": "{{page}}/{{total}}",
+                "page_aria": "どうぐ {{total}}ページちゅう {{page}}ページめ",
+                "prev": "まえの どうぐ",
+                "next": "つぎの どうぐ",
+                "page_hint": "{{label}}（{{key}} または {{pad}}）"
             },
             "leader": {
                 "aria": "{{name}}（きみ）",
@@ -17972,12 +17991,14 @@
                     "stairs": "階段",
                     "hiddenStairs": "隠し階段",
                     "item": "道具",
+                    "buried": "壁に埋まった道具",
                     "trap": "ワナ",
                     "wall": "壁",
                     "floor": "通れる床",
                     "unexplored": "未探索"
                 }
-            }
+            },
+            "stairs_prompt": "かいだんを つかう"
         },
         "swap": {
             "title": "どうぐばこが いっぱい！",
@@ -18490,11 +18511,13 @@
         "bag": "どうぐばこ {{used}}/{{max}}",
         "kangaskhan": "ガルーラ {{used}}/{{max}}",
         "home": "いえの 倉庫 {{used}}/{{max}}",
+        "materials": "そざいの たな {{used}}/{{max}}",
         "locked": "🔒 {{n}}こ じょうげんを こえて まっている",
         "aria": {
             "bag": "どうぐばこ {{max}}スロット ちゅう {{used}}スロット しよう",
             "kangaskhan": "ガルーラの 倉庫 {{max}} ちゅう {{used}} しよう",
-            "home": "いえの 倉庫 {{max}}スタック ちゅう {{used}}スタック しよう"
+            "home": "いえの 倉庫 {{max}}スタック ちゅう {{used}}スタック しよう",
+            "materials": "そざいの たな {{max}}スタック ちゅう {{used}}スタック しよう"
         }
     },
     "purse": {
