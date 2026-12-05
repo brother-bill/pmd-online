@@ -6551,6 +6551,31 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Probe/debug: lay an ordinary staircase (the floor's way down, neither
+     * hidden nor sealed) on the tile `dx`/`dy` from the leader, and report
+     * the tile (`__pmdTestApi.placeStairs`, #5511 part 4).
+     *
+     * For the two-client stairs spec: a generated floor's exit is wherever
+     * the seed put it, and walking a leader there measures the route, not
+     * the prompt. One step onto this tile is the real step, through the real
+     * tile handler and stairs prompt. Local only, like `debugPlaceFloorItem`:
+     * stairs are not shared floor state, and a party's vote carries only the
+     * floor number, so each client lays its own beside its own leader.
+     *
+     * Refused (null) on the leader's own tile, on a tile the leader cannot
+     * enter, and on one somebody stands on: a step there would be a turn to
+     * face them, never the stairs.
+     */
+    debugPlaceStairs(dx: number, dy: number): GridPosition | null {
+        if (dx === 0 && dy === 0) return null;
+        const pos = this.playerAdapter.position;
+        const at = { x: pos.x + dx, y: pos.y + dy };
+        if (!this.isWalkableFor(this.playerAdapter, at) || this.entityGrid.getAt(at)) return null;
+        this.dungeonState.setStairsAt(at.x, at.y);
+        return at;
+    }
+
+    /**
      * Probe/debug: take what is on a tile through the REAL tile handler —
      * same pickup, same `ITEM_PICKED_UP`, same multiplayer claim as walking
      * onto it. `dx`/`dy` are relative to the leader and default to its own
