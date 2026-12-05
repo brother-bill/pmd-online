@@ -30,6 +30,23 @@ const WALL_ONLY_FLAGS = [
     'f_key_door_escort_locked',
 ] as const;
 
+/**
+ * How one wall break treats what was in the wall (`TurnEngine.breakWallAt`).
+ *
+ * `buried` is what becomes of an item buried there: `'dig'` (the default,
+ * and every caller today: Absolute Mover, Rock Smash, the Tunnel Wand) lays
+ * it on the new ground; `'destroy'` takes it out of the game, which is what a
+ * blast through rock would do. A teammate's copy of a broken wall still digs
+ * (`applyPartyWallBreak`, the `wallBroken` event carries no option), so the
+ * first caller that destroys on a party floor puts the option on the wire
+ * too.
+ */
+export interface WallBreakOptions {
+    /** Belly the team pays for this wall (none by default, none where the belly clock is off). */
+    bellyCost?: number;
+    buried?: 'dig' | 'destroy';
+}
+
 /** True when `at` lies on the map's outermost ring (or off the map). */
 function onBorder(tiles: Tile[][], at: GridPosition): boolean {
     const maxX = tiles.length - 1;
