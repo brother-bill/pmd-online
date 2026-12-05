@@ -464,6 +464,7 @@ export function fieldSources(mechanics: MoveMechanics): string[] {
     }
     for (const effect of mechanics.effects) {
         if (effect.source !== 'dex') out.push(`${effect.lays ?? 'stages'} chance ${effect.source}`);
+        if (effect.stagesSource !== null && effect.stagesSource !== 'dex') out.push(`side stages ${effect.stagesSource}`);
     }
     return out;
 }

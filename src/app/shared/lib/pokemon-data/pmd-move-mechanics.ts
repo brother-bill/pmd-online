@@ -25,7 +25,13 @@ import { protectionRule } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveSelfKo, selfKoRule } from './move-rules/self-ko';
-import { resolveBoosts, resolveSelfBoosts, stageEffectChance, statStagesRule } from './move-rules/stat-stages';
+import {
+    resolveBoosts,
+    resolveSelfBoosts,
+    resolveStageEffect,
+    stageEffectChance,
+    statStagesRule,
+} from './move-rules/stat-stages';
 import { resolveStatus, resolveVolatileStatus, statusChanceRule, statusEffectChance } from './move-rules/status-chance';
 import { trapEffectChance, trappingRule } from './move-rules/trapping';
 
@@ -37,10 +43,10 @@ import { trapEffectChance, trappingRule } from './move-rules/trapping';
  * category's balance rule, then the gen-9 dex. `sources` says which layer
  * each field came from.
  *
- * This record changes no behavior. Each field is today's value, and nothing
- * here draws: the hit count is a spec (`rollHitCount` draws for it, once per
- * use, where combat always has), and each effect's chance is still one draw
- * per secondary per landed strike.
+ * Nothing here draws: the hit count is a spec (`rollHitCount` draws for it,
+ * once per use, where combat always has), and each effect's chance is still
+ * one draw per secondary per landed strike. Stat stages come out in steps on
+ * EoS's 0 to 20 scale (`StageSteps`), which combat applies as they stand.
  */
 export interface MoveMechanics extends MoveMechanicFields {
     /** The dex id (for a move the dex does not know, the name lowercased and stripped). */
@@ -127,12 +133,16 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
     else if (laid === 'immobilized') resolved = trapEffectChance(input, dexChance);
     else if (laid === null) resolved = stageEffectChance(input, dexChance);
     else resolved = statusEffectChance(input, laid, dexChance);
+    const dexBoosts = copyBoosts(secondary.boosts);
+    const dexSelfBoosts = copyBoosts(secondary.self?.boosts);
+    const stages = dexBoosts || dexSelfBoosts ? resolveStageEffect(input, dexBoosts, dexSelfBoosts) : null;
     return Object.freeze({
         lays: laid,
         status: secondary.status ?? null,
         volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
-        boosts: copyBoosts(secondary.boosts),
-        selfBoosts: copyBoosts(secondary.self?.boosts),
+        boosts: stages?.boosts ?? null,
+        selfBoosts: stages?.selfBoosts ?? null,
+        stagesSource: stages?.source ?? null,
         chance: resolved.value,
         dexChance,
         source: resolved.source,

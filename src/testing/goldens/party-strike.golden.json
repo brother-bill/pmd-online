@@ -381,7 +381,7 @@
       ],
       "self": {
         "boosts": {
-          "atk": 4
+          "atk": 2
         }
       },
       "log": [
@@ -454,17 +454,17 @@
           "hits": [
             {
               "miss": false,
-              "damage": 20,
+              "damage": 17,
               "crit": false,
               "eff": 1,
               "targetEnemyId": "enemy-1",
-              "hpAfter": 9
+              "hpAfter": 12
             }
           ]
         }
       ],
       "self": {
-        "damage": 5
+        "damage": 4
       },
       "log": [
         {
@@ -481,8 +481,8 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Pidgey",
-            "damage": 20,
-            "hp": 9,
+            "damage": 17,
+            "hp": 12,
             "maxHp": 29
           }
         },
@@ -496,7 +496,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 23,
+    "mirrorHp": 24,
     "enemies": [
       {
         "id": "enemy-0",
@@ -504,7 +504,7 @@
       },
       {
         "id": "enemy-1",
-        "hp": 9
+        "hp": 12
       },
       {
         "id": "enemy-2",
@@ -543,12 +543,11 @@
           "hits": [
             {
               "miss": false,
-              "damage": 9,
+              "damage": 7,
               "crit": false,
               "eff": 1,
               "targetEnemyId": "enemy-1",
-              "hpAfter": 0,
-              "fainted": true
+              "hpAfter": 5
             }
           ]
         }
@@ -568,24 +567,16 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Pidgey",
-            "damage": 9,
-            "hp": 0,
+            "damage": 7,
+            "hp": 5,
             "maxHp": 29
-          }
-        },
-        {
-          "key": "dungeon.log.combat.fainted",
-          "params": {
-            "name": "Pidgey"
           }
         }
       ],
-      "defeats": [
-        "enemy-1"
-      ],
+      "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 23,
+    "mirrorHp": 24,
     "enemies": [
       {
         "id": "enemy-0",
@@ -593,7 +584,7 @@
       },
       {
         "id": "enemy-1",
-        "hp": 0
+        "hp": 5
       },
       {
         "id": "enemy-2",
@@ -634,11 +625,11 @@
           "hits": [
             {
               "miss": false,
-              "damage": 4,
+              "damage": 3,
               "crit": false,
               "eff": 0.7,
               "targetEnemyId": "enemy-2",
-              "hpAfter": 25
+              "hpAfter": 26
             }
           ]
         }
@@ -671,8 +662,8 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Geodude",
-            "damage": 4,
-            "hp": 25,
+            "damage": 3,
+            "hp": 26,
             "maxHp": 29
           }
         }
@@ -680,7 +671,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 23,
+    "mirrorHp": 24,
     "enemies": [
       {
         "id": "enemy-0",
@@ -688,11 +679,11 @@
       },
       {
         "id": "enemy-1",
-        "hp": 0
+        "hp": 5
       },
       {
         "id": "enemy-2",
-        "hp": 25
+        "hp": 26
       }
     ]
   },
@@ -714,26 +705,62 @@
               "attacker": {
                 "x": 3,
                 "y": 2
+              },
+              "target": {
+                "x": 4,
+                "y": 2
               }
             }
           ],
-          "hits": []
+          "sfx": {
+            "outcome": "hit"
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 7,
+              "crit": false,
+              "eff": 1,
+              "targetEnemyId": "enemy-1",
+              "hpAfter": 0,
+              "fainted": true
+            }
+          ]
         }
       ],
       "self": {},
       "log": [
         {
-          "key": "dungeon.log.combat.attacked-nothing",
+          "key": "dungeon.log.combat.attacked",
           "params": {
             "level": 10,
-            "name": "Pikachu"
+            "name": "Pikachu",
+            "targetLevel": 10,
+            "target": "Pidgey"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Pidgey",
+            "damage": 7,
+            "hp": 0,
+            "maxHp": 29
+          }
+        },
+        {
+          "key": "dungeon.log.combat.fainted",
+          "params": {
+            "name": "Pidgey"
           }
         }
       ],
-      "defeats": [],
+      "defeats": [
+        "enemy-1"
+      ],
       "extraPp": []
     },
-    "mirrorHp": 23,
+    "mirrorHp": 24,
     "enemies": [
       {
         "id": "enemy-0",
@@ -745,7 +772,7 @@
       },
       {
         "id": "enemy-2",
-        "hp": 25
+        "hp": 26
       }
     ]
   }
