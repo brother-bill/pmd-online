@@ -1,0 +1,232 @@
+import { ACQUISITION_CATALOG, GIFT_CATALOG } from '@singularity/pmd-contracts';
+import { describe, expect, it } from 'vitest';
+
+import SETS from '../testing/fixtures/sprite-sets.json';
+import { CORE_SPRITE_ANIMATIONS, coreGaps } from '../testing/sprite-sets';
+import type { SpriteSetEntry, SpriteSets } from '../testing/sprite-sets';
+import { DUNGEON_SPAWN_TABLES } from './features/dungeon/config/dungeon-spawn-tables.generated';
+import { PARTNER_CANDIDATES } from './features/story/config/partner-registry';
+import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
+import { getPMDSpriteInfo } from './shared/lib/pokemon-data';
+import { drawnVariantId, speciesFormVariant } from './shared/lib/sprites/sprite-variant';
+import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/sprite-variant';
+
+/**
+ * Every species a player can meet or own draws a COMPLETE sprite (player
+ * report 2026-12-03: Gimmighoul rendered broken).
+ *
+ * The data is what the CDN offers, frozen by `pnpm run emit:sprite-sets`
+ * (`src/testing/fixtures/sprite-sets.json`). The species are every one the
+ * game can put in front of a player or into a roster: the gift catalog
+ * (every species the client renders with its own sprite, so every one an
+ * admin gift, an evolution or a Minecraft arrival can hand over), the wild
+ * spawn tables, the wild-recruit pools, the quiz starters and the partner
+ * candidates. Each goes through the SAME rules the game draws with:
+ * `getPMDSpriteInfo` for its sprite directory, `speciesFormVariant` for the
+ * form it asks for, and `drawnVariantId` for the variant it gets.
+ *
+ * A species fails here when:
+ *  - it has no sprite of its own (`substitute`) or no manifest (`no-manifest`);
+ *  - its manifest has no variant at all to draw (`no-variant`);
+ *  - the variant drawn is not its own form (`stand-in <key> for <key>`): the
+ *    form's art is not on the CDN and another form of the species stands in;
+ *  - the variant drawn, plain or shiny, lacks a core animation
+ *    (`CORE_SPRITE_ANIMATIONS`: `lacks Attack`, `shiny lacks Hurt`…). The
+ *    driver falls back (Idle for an attack, a slowed Walk for Idle), so the
+ *    sprite is never blank, but it is incomplete.
+ *
+ * `KNOWN` is the list of what the CDN cannot draw today, each a fix for the
+ * asset pipeline (SpriteCollab art, then a re-dump), never for the game. It
+ * only shrinks: a species whose art lands drops out and this fails until its
+ * row goes, and a new gap fails until somebody looks at it.
+ */
+
+const sets = SETS as SpriteSets;
+
+/**
+ * The gaps on the CDN as of 2026-12-05 (`emit:sprite-sets`), by species:
+ * 55 of the ~1,170 checked, 25 of them met in the wild. Grouped by what is
+ * missing. `stand-in A for B` is manifest keys: drawn A, its own form B.
+ */
+const KNOWN: Readonly<Record<string, readonly string[]>> = {
+    // ── A form with no sprite: another form of the species stands in. The
+    // manifest names a default it does not carry (`baseVariantId`), or the
+    // forme's SpriteCollab form (`speciesFormVariant`) has a portrait and no
+    // sprite. Gimmighoul 0999: SpriteCollab has no Chest Form sprite, so a
+    // Chest Gimmighoul walks as the Roaming Form (the player report).
+    'Calyrex-Ice': ['stand-in 0000 for 0001'],
+    'Calyrex-Shadow': ['stand-in 0000 for 0002'],
+    'Dudunsparce-Three-Segment': ['stand-in 0000 for 0001'],
+    Falinks: ['stand-in 0002 for 0000'],
+    Gimmighoul: ['stand-in 0001 for 0000'],
+    'Gourgeist-Large': ['stand-in 0000 for 0002'],
+    'Gourgeist-Small': ['stand-in 0000 for 0001'],
+    'Keldeo-Resolute': ['stand-in 0000 for 0001'],
+    Miraidon: ['stand-in 0001 for 0000'],
+    'Necrozma-Dawn-Wings': ['stand-in 0000 for 0002'],
+    'Necrozma-Dusk-Mane': ['stand-in 0000 for 0001'],
+    Oricorio: ['stand-in 0001 for 0000'],
+    'Oricorio-Pa\'u': ['stand-in 0001 for 0002'],
+    'Oricorio-Sensu': ['stand-in 0001 for 0003'],
+    'Pikachu-Alola': ['stand-in 0000 for 0013'],
+    'Pikachu-Belle': ['stand-in 0000 for 0003'],
+    'Pikachu-Hoenn': ['stand-in 0000 for 0009'],
+    'Pikachu-Kalos': ['stand-in 0000 for 0012'],
+    'Pikachu-Original': ['stand-in 0000 for 0008'],
+    'Pikachu-Partner': ['stand-in 0000 for 0014'],
+    'Pikachu-PhD': ['stand-in 0000 for 0005'],
+    'Pikachu-Pop-Star': ['stand-in 0000 for 0004'],
+    'Pikachu-Rock-Star': ['stand-in 0000 for 0002'],
+    'Pikachu-Sinnoh': ['stand-in 0000 for 0010'],
+    'Pikachu-Unova': ['stand-in 0000 for 0011'],
+    'Pikachu-World': ['stand-in 0000 for 0015'],
+    Pyroar: ['stand-in 0000/0000/0002 for 0000', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    'Stunfisk-Galar': ['stand-in 0000 for 0001', 'lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    'Thundurus-Therian': ['stand-in 0000 for 0001'],
+    'Tornadus-Therian': ['stand-in 0000 for 0001'],
+    // ── No Walk: the sheet is Idle and little else, so the body glides in
+    // its Idle (and attacks, flinches and sleeps in it too).
+    Aromatisse: ['lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    Dolliv: ['lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    'Gouging Fire': ['lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    Grafaiai: ['lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    'Iron Treads': ['lacks Walk', 'lacks Attack', 'lacks Hurt'],
+    'Raging Bolt': ['lacks Walk', 'lacks Attack', 'lacks Hurt'],
+    Stunfisk: ['lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    'Ting-Lu': ['lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    Toucannon: ['lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    // ── No Idle: it stands in a slowed Walk (`ANIMATION_FALLBACKS`).
+    Beedrill: ['lacks Idle'],
+    Cascoon: ['lacks Idle'],
+    Dragonair: ['lacks Idle'],
+    Lileep: ['lacks Idle'],
+    Mothim: ['lacks Idle'],
+    Silcoon: ['lacks Idle'],
+    // ── Short of an attack, a flinch or a sleep pose: the driver falls back
+    // to Idle for the missing one.
+    Arctovish: ['lacks Hurt', 'lacks Sleep'],
+    Copperajah: ['lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    Dedenne: ['shiny lacks Hurt'],
+    'Eternatus-Eternamax': ['lacks Hurt', 'lacks Sleep'],
+    Jellicent: ['lacks Attack', 'lacks Hurt'],
+    Orthworm: ['lacks Hurt'],
+    Pecharunt: ['lacks Attack'],
+    'Sirfetch’d': ['lacks Attack', 'lacks Hurt', 'lacks Sleep'],
+    Stonjourner: ['lacks Hurt', 'lacks Sleep'],
+    Toedscool: ['lacks Attack', 'lacks Hurt'],
+};
+
+/** The species to check, each with where it comes from (for the failure message). */
+function roster(): Map<string, Set<string>> {
+    const species = new Map<string, Set<string>>();
+    const add = (name: string, source: string) => {
+        const sources = species.get(name) ?? new Set<string>();
+        sources.add(source);
+        species.set(name, sources);
+    };
+    for (const name of Object.keys(GIFT_CATALOG.species)) add(name, 'gift catalog');
+    for (const [dungeon, pool] of Object.entries(DUNGEON_SPAWN_TABLES)) {
+        for (const entry of pool) add(entry.species, `spawns in ${dungeon}`);
+    }
+    for (const [dungeon, { pool }] of Object.entries(ACQUISITION_CATALOG.dungeons)) {
+        for (const entry of pool) add(entry.species, `recruitable in ${dungeon}`);
+    }
+    for (const pair of Object.values(QUIZ_CONFIG.nature_to_pokemon)) {
+        for (const name of pair) add(name, 'quiz starter');
+    }
+    for (const name of PARTNER_CANDIDATES) add(name, 'partner candidate');
+    return species;
+}
+
+/** A fixture row as the manifest the variant rules read: names only, no animations. */
+function asManifest(entry: SpriteSetEntry): SpriteVariantManifest {
+    const variants: SpriteVariantManifest['variants'] = {};
+    for (const [key, name] of Object.entries(entry.variants)) {
+        variants[key] = { animations: {}, metadata: { id: key, name, path: key } };
+    }
+    return { default_variant: entry.default, variants };
+}
+
+/** What `species` draws, and every way it falls short of complete. */
+function audit(species: string): { spriteId: string; drawn?: string; faults: string[] } {
+    const info = getPMDSpriteInfo(species);
+    if (info.isSubstitute) return { spriteId: info.spriteId, faults: ['substitute'] };
+    const entry = sets.sprites[info.spriteId];
+    if (!entry) return { spriteId: info.spriteId, faults: ['no-manifest'] };
+
+    const manifest = asManifest(entry);
+    const form = speciesFormVariant(species) ?? undefined;
+    const want: SpriteVariant = form ? { form } : {};
+    const drawn = drawnVariantId(manifest, want);
+    if (!drawn) return { spriteId: info.spriteId, faults: ['no-variant'] };
+
+    const faults: string[] = [];
+    const own = form ?? entry.default;
+    if (drawn !== own) faults.push(`stand-in ${drawn} for ${own}`);
+    const plainGaps = entry.gaps?.[drawn] ?? [];
+    for (const gap of plainGaps) faults.push(`lacks ${gap}`);
+    // The shiny coat is its own sheet: only what IT lacks beyond the plain one.
+    const shiny = drawnVariantId(manifest, { ...want, shiny: true });
+    for (const gap of shiny && shiny !== drawn ? (entry.gaps?.[shiny] ?? []) : []) {
+        if (!plainGaps.includes(gap)) faults.push(`shiny lacks ${gap}`);
+    }
+    return { spriteId: info.spriteId, drawn, faults };
+}
+
+describe('every species a player can meet or own draws a complete sprite', () => {
+    const species = roster();
+
+    it('reads a fixture measured against the same core animations', () => {
+        expect(sets.animations).toEqual(Object.keys(CORE_SPRITE_ANIMATIONS));
+        expect(Object.keys(sets.sprites).length).toBeGreaterThan(900);
+        // The gift catalog alone is ~1,160 species: a short roster is a broken import.
+        expect(species.size).toBeGreaterThan(1000);
+    });
+
+    it('matches the known gaps on the CDN, and nothing new', () => {
+        const found: Record<string, string[]> = {};
+        for (const name of [...species.keys()].sort()) {
+            const { faults } = audit(name);
+            if (faults.length > 0) found[name] = faults;
+        }
+        const message = Object.entries(found)
+            .filter(([name, faults]) => JSON.stringify(KNOWN[name] ?? []) !== JSON.stringify(faults))
+            .map(([name, faults]) => {
+                const { spriteId } = audit(name);
+                return `${name} (sprites/${spriteId}, ${[...species.get(name)!].slice(0, 3).join('; ')}): ${faults.join(', ')}`;
+            })
+            .join('\n');
+        expect(found, `new or changed sprite gaps:\n${message}`).toEqual(KNOWN);
+    });
+
+    it('never lists a species the roster does not have', () => {
+        expect(Object.keys(KNOWN).filter(name => !species.has(name))).toEqual([]);
+    });
+});
+
+describe('Gimmighoul (player report 2026-12-03)', () => {
+    it('its manifest names a default it does not carry: the CDN has the Roaming Form only', () => {
+        const entry = sets.sprites['0999'];
+        expect(entry.default).toBe('0000');
+        expect(entry.variants).toEqual({ '0001': 'Roaming', '0001/0001': 'Roaming_Shiny' });
+        expect(entry.gaps).toBeUndefined();
+    });
+
+    it('both forms draw the Roaming sheet, complete, never the missing default', () => {
+        expect(audit('Gimmighoul')).toEqual({ spriteId: '0999', drawn: '0001', faults: ['stand-in 0001 for 0000'] });
+        expect(audit('Gimmighoul-Roaming')).toEqual({ spriteId: '0999', drawn: '0001', faults: [] });
+    });
+
+    it('a shiny of either form wears the Roaming shiny coat', () => {
+        const manifest = asManifest(sets.sprites['0999']);
+        expect(drawnVariantId(manifest, { shiny: true })).toBe('0001/0001');
+        expect(drawnVariantId(manifest, { shiny: true, form: '0001' })).toBe('0001/0001');
+    });
+});
+
+describe('the core animation rule', () => {
+    it('takes any sleep pose the driver would', () => {
+        expect(coreGaps(['Idle', 'Walk', 'Attack', 'Hurt', 'Laying'])).toEqual([]);
+        expect(coreGaps(['Idle', 'Walk'])).toEqual(['Attack', 'Hurt', 'Sleep']);
+    });
+});
