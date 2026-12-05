@@ -77,7 +77,7 @@ import {
     wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
-import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import {
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
@@ -86,7 +86,9 @@ import {
     abilitySleepAura,
     abilitySpeedBoostInterval,
     abilitySuppressesExplosions,
-    activeAbility,
+    abilityBlocksIndirectDamage,
+    abilityNamed,
+    hasAbilityMechanic,
 } from './ability-engine';
 import {
     applyLevelUps,
@@ -161,6 +163,11 @@ import {
 } from './move-support';
 import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
+
+/** Weather chip passes this body by: its type, or Magic Guard (only a direct hit hurts it). */
+function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
+    return weatherChipImmune(entity.stats.types, weather) || abilityBlocksIndirectDamage(entity);
+}
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver } from './range-resolver';
@@ -1760,7 +1767,7 @@ export class TurnEngine implements TurnEngineContext {
                         // swings in one turn.
                         this.addMessage('dungeon.log.ability.strike-again', {
                             name: who(this.playerAdapter),
-                            ability: this.playerAdapter.stats.ability ?? '',
+                            ability: abilityNamed(this.playerAdapter, 'weatherDoubleStrike'),
                         });
                         await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
                     }
@@ -2607,7 +2614,7 @@ export class TurnEngine implements TurnEngineContext {
 
         // The leader. A downed spectator (0 HP) is not chipped again.
         const leader = this.playerAdapter;
-        if (leader.stats.hp > 0 && !weatherChipImmune(leader.stats.types, weather)) {
+        if (leader.stats.hp > 0 && !chipImmune(leader, weather)) {
             moved = true;
             this.recordFatalDamage(leader, {
                 source: weather ? { key: `dungeon.hud.weather.${weather}` } : DEFEAT_SOURCE.weather,
@@ -2628,7 +2635,7 @@ export class TurnEngine implements TurnEngineContext {
         // Local allies, the same chip on the same turn (they were never
         // chipped at all before #5509, while their regen paused for it).
         for (const ally of this.getAllAllies()) {
-            if (ally.stats.hp <= 0 || weatherChipImmune(ally.stats.types, weather)) continue;
+            if (ally.stats.hp <= 0 || chipImmune(ally, weather)) continue;
             moved = true;
             ally.stats.hp -= chip;
             this.addMessage('dungeon.log.weather.buffets-ally', {
@@ -2785,7 +2792,7 @@ export class TurnEngine implements TurnEngineContext {
             // still bled on a teammate's rounds and never healed.
             const chip = BALANCE.damagingWeatherDamage;
             for (const enemy of this.enemies) {
-                if (!weatherChipImmune(enemy.stats.types, weatherTick) && enemy.stats.hp > 0) {
+                if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
                         enemy.stats.hp = 0;
@@ -5678,7 +5685,7 @@ export class TurnEngine implements TurnEngineContext {
      * level deep (via the raw StatusEngine) to avoid a chain-recursion loop.
      */
     private applySynchronize(source: DungeonEntity, status: StatusType): void {
-        if (getPMDAbilityMechanic(activeAbility(source))?.kind !== 'synchronize') return;
+        if (!hasAbilityMechanic(source, 'synchronize')) return;
         if (status !== 'burn' && status !== 'poison' && status !== 'badPoison' && status !== 'paralysis') {
             return;
         }
@@ -5714,7 +5721,7 @@ export class TurnEngine implements TurnEngineContext {
             spares?: (entity: DungeonEntity) => boolean;
         } = {},
     ): number {
-        if (getPMDAbilityMechanic(activeAbility(defeated))?.kind !== 'faintExplode') return 0;
+        if (!hasAbilityMechanic(defeated, 'faintExplode')) return 0;
         const say = opts.say ?? ((key: string, params?: LogParams) => this.addMessage(key, params));
         // Damp: its line promises Aftermath does not go off while a holder
         // is on the floor. Same guard the Self-Destruct moves
@@ -5723,7 +5730,7 @@ export class TurnEngine implements TurnEngineContext {
         if (damp) {
             say('dungeon.log.ability.prevents-explosions', {
                 name: who(damp),
-                ability: damp.stats.ability ?? '',
+                ability: abilityNamed(damp, 'suppressExplosions'),
             });
             return 0;
         }
@@ -5889,7 +5896,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.ability.bad-dreams', {
                     name: who(victim),
                     source: who(holder),
-                    ability: holder.stats.ability ?? '',
+                    ability: abilityNamed(holder, 'sleepAura'),
                 });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: victim.id,

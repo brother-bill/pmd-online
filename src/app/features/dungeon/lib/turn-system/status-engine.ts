@@ -10,6 +10,8 @@ import {
     abilityBoostsSpeedOnCringe,
     abilityCuresInWeather,
     abilityEndTurnCureChance,
+    abilityNamed,
+    abilityStatusBleed,
     abilityStatusDuration,
 } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
@@ -91,6 +93,13 @@ export interface StatusTickEnv {
  * value so the determinism goldens see byte-identical arithmetic; a scale of
  * 0 is a real off switch, and anything between rounds to the nearest HP.
  */
+/** A bleed's beat under an ability's scalar: whole HP, at least 1 unless zeroed. */
+function bledDamage(damage: number, scalar: number): number {
+    if (scalar === 1) return damage;
+    if (scalar <= 0) return 0;
+    return Math.max(1, Math.floor(damage * scalar));
+}
+
 function scaleTickDamage(damage: number, scale: number): number {
     if (scale === 1 || damage <= 0) return damage;
     if (scale <= 0) return 0;
@@ -1534,11 +1543,12 @@ export function isInvisibleToEnemies(entity: DungeonEntity): boolean {
 }
 
 /**
- * Exposed (doc 30 §1.1, G4d): a Ghost that has been seen stops walking
- * through walls. The shipped Foresight description is the whole rule — "it
- * also afflicts a targeted GHOST-TYPE Pokémon with an Exposed status" — so
- * this is asked only where wall-walking is decided, and nothing else about
- * being a Ghost changes.
+ * Exposed (doc 30 §1.1, G4d): a Ghost that has been seen. Two rules read it:
+ * Normal- and Fighting-type moves reach it at the type chart's own value
+ * (EoS: `GhostImmunityIsActive` reads the Exposed flag, the same switch
+ * Scrappy throws; `strikeDamageContext` passes it to the damage calc as
+ * `defenderExposed`), and it stops walking through walls. The second used
+ * to be the only one, which is why Foresight looked like it did nothing.
  */
 export function isExposed(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'exposed');
@@ -1805,7 +1815,7 @@ export class StatusEngine {
             if (raiseTravelSpeedBase(entity.stats, BALANCE.abilities.speedLevelsPerBoost) !== 0) {
                 addMessage?.('dungeon.log.ability.movement-speed-up', {
                     name: who(entity),
-                    ability: entity.stats.ability ?? '',
+                    ability: abilityNamed(entity, 'cringeSpeedBoost'),
                 });
             }
         }
@@ -1865,7 +1875,7 @@ export class StatusEngine {
                 this.redrawIndicator(entity, entity.statuses ?? []);
                 addMessage?.('dungeon.log.ability.hydration', {
                     name: who(entity),
-                    ability: entity.stats.ability ?? '',
+                    ability: abilityNamed(entity, 'weatherCure'),
                 });
                 return { damage: 0 };
             }
@@ -1880,7 +1890,7 @@ export class StatusEngine {
             this.redrawIndicator(entity, entity.statuses ?? []);
             addMessage?.('dungeon.log.ability.shed-status', {
                 name: who(entity),
-                ability: entity.stats.ability ?? '',
+                ability: abilityNamed(entity, 'endTurnCure'),
             });
             return { damage: 0 };
         }
@@ -1897,7 +1907,11 @@ export class StatusEngine {
                 status.data ??= {};
                 status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
                 if (dotBeatLands(dot, status.data.tickCounter)) {
-                    const dealt = scaleTickDamage(dot.damage, scale);
+                    // Poison Heal turns the beat into HP back; Heatproof
+                    // halves a burn's; Magic Guard zeroes every one.
+                    const bleed = abilityStatusBleed(entity, status.type);
+                    if (bleed?.heal) this.healFromBleed(entity, scaleTickDamage(dot.damage, scale), addMessage);
+                    const dealt = bleed?.heal ? 0 : scaleTickDamage(bledDamage(dot.damage, bleed?.scalar ?? 1), scale);
                     damage += dealt;
                     // A beat scaled to nothing stays silent — "the poison
                     // hurt X! (−0 HP)" would read as a bug, not as a knob.
@@ -2021,6 +2035,18 @@ export class StatusEngine {
      * clamped at full. Ingrain's root, which is the price of its regen, is
      * not here — it is two read-only gates in the engine (`isRooted`).
      */
+    /** Poison Heal: a bleed's beat as HP back (none under Heal Block, none past full). */
+    private healFromBleed(entity: DungeonEntity, amount: number, addMessage: AddMessage | undefined): void {
+        const healed = Math.min(amount, entity.stats.maxHp - entity.stats.hp);
+        if (healed <= 0 || isHealBlocked(entity)) return;
+        entity.stats.hp += healed;
+        addMessage?.('dungeon.log.ability.healed-by', {
+            name: who(entity),
+            ability: abilityNamed(entity, 'statusBleed'),
+            amount: healed,
+        });
+    }
+
     private tickRegen(
         entity: DungeonEntity,
         status: EntityStatus,

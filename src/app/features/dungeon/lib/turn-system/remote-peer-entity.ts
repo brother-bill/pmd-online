@@ -286,7 +286,12 @@ export function applyCombatSheet(
         if (sheet.speed !== undefined && sheet.speed > 0) stats.speed = sheet.speed;
     }
 
-    if (sheet.ability !== undefined) stats.ability = sheet.ability;
+    if (sheet.ability !== undefined) {
+        // The sheet names the body's abilities whole: no second one is none.
+        stats.ability = sheet.ability;
+        if (sheet.secondAbility !== undefined) stats.secondAbility = sheet.secondAbility;
+        else delete stats.secondAbility;
+    }
     if (sheet.heldItem !== undefined) mirror.heldItem = sheet.heldItem;
     if (sheet.iqSkills !== undefined) stats.iqSkills = [...sheet.iqSkills];
     // Same two-clocks rule as presence: the owner ticks its own conditions.

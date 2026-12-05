@@ -77,7 +77,9 @@ function board(opts: {
         hpShare: opts.allyHp,
     });
     const foes = opts.foes.map((f, i) => {
-        const foe = body(`enemy-${i}`, f.at, { species: 'Geodude' });
+        // Not a Rock type: one resists Tackle, and the typeless regular
+        // attack would rightly outscore it.
+        const foe = body(`enemy-${i}`, f.at, { species: 'Sandshrew' });
         if (f.hp !== undefined) foe.stats.hp = f.hp;
         return foe;
     });
