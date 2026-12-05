@@ -26,6 +26,7 @@ import {
     PMD_TRUE_IMMUNE,
     toPMDEffectiveness,
 } from '../../../shared/lib/pokemon-data/pmd-type-effectiveness';
+import { dexHitCount, rollHitCount } from '../../../shared/lib/pokemon-data/move-rules/multi-hit';
 import { withGameplayRng } from '../../../shared/lib/util/rng';
 import { describeStatus, type StatusSubject } from '../../dungeon/lib/status/describe-status';
 import { CombatResolver } from '../../dungeon/lib/turn-system/combat-resolver';
@@ -144,9 +145,8 @@ const NO_LAYERS: LandedDamageLayers = {
     flat: false, burnWeakened: false, enemyTuning: null, screenScalar: 1, floorScalar: 1,
 };
 
-/** `multihitCount` is private; a claim about it reads it the way the resolver calls it. */
-const rollMultihitCount = (multihit: number | number[]): number =>
-    (CombatResolver as unknown as { rollMultihitCount(m: number | number[]): number }).rollMultihitCount(multihit);
+/** The strike count the resolver rolls: the dex's `multihit` read as a hit count, then `rollHitCount`. */
+const rollMultihitCount = (multihit: number | number[]): number => rollHitCount(dexHitCount(multihit));
 
 describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FACTOR_TABLE)', () => {
     it('super effective ×1.4, not very effective ×0.7, a main-series immunity ×0.5 and the four true immunities ×0', () => {

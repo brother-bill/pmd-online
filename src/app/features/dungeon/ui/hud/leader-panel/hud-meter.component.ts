@@ -7,6 +7,14 @@ export type HudMeterKind = 'hp' | 'belly' | 'exp';
 /** The fill's tone, one of `_dungeon-hud-chrome.scss`'s `$fill-tones`. */
 export type HudMeterTone = 'ok' | 'warn' | 'low' | 'belly' | 'exp';
 
+/**
+ * A meter's warning, over its own tone: the belly's below the EoS lines
+ * (`BALANCE.bellyWarningBelow`), `warn` below the first, `low` below the
+ * second and empty. It draws HP's patterns (hatched, segmented) and marks
+ * the number with one or two "!", so it never rests on color (WCAG 1.4.1).
+ */
+export type HudMeterAlert = 'warn' | 'low';
+
 /** HP at or under this percent is `warn`; at or under `HP_LOW_PERCENT`, `low`. */
 export const HP_WARN_PERCENT = 50;
 export const HP_LOW_PERCENT = 25;
@@ -43,13 +51,18 @@ export function hudMeterTone(kind: HudMeterKind, percent: number): HudMeterTone 
         '[attr.aria-label]': 'label()',
         '[attr.data-tone]': 'tone()',
         '[attr.data-layout]': 'layout()',
+        '[attr.data-alert]': 'alert()',
     },
     template: `
         <span class="key" aria-hidden="true">{{ key() }}</span>
         <span class="track" aria-hidden="true"
             ><span class="fill" [class]="'tone-' + tone()" [style.width.%]="percent()"></span
         ></span>
-        <span class="value" aria-hidden="true">{{ display() ?? value() + '/' + max() }}</span>
+        <span class="value" aria-hidden="true"
+            >@if (alert(); as level) {<span class="alert-mark">{{ level === 'low' ? '!!' : '!' }}</span>}{{
+                display() ?? value() + '/' + max()
+            }}</span
+        >
     `,
     styles: [
         `
@@ -112,6 +125,15 @@ export function hudMeterTone(kind: HudMeterKind, percent: number): HudMeterTone 
                 white-space: nowrap;
             }
 
+            /* A warned meter (the belly below a hunger line): the number
+               in the warning color, after one or two marks that say it
+               without color. No gap after the marks: a warned belly is
+               under 20, so "!19/100" and "!!9/100" are no wider than the
+               "100/100" the panel's value column is sized for. */
+            :host([data-alert]) .value {
+                color: var(--pmd-warn);
+            }
+
             .track {
                 grid-area: track;
                 @include chrome.bar-track(var(--dhud-meter-track, 8px));
@@ -161,11 +183,13 @@ export class DungeonHudMeterComponent {
     readonly layout = input<'stack' | 'inline' | 'bar'>('stack');
     /** What the number column shows instead of `value/max` ("10%" for EXP). */
     readonly display = input<string | null>(null);
+    /** A warning over the meter's own tone (`HudMeterAlert`), or null for none. */
+    readonly alert = input<HudMeterAlert | null>(null);
 
     protected readonly percent = computed(() => {
         const max = this.max();
         return max > 0 ? clamp(Math.round((this.value() / max) * 100), 0, 100) : 0;
     });
 
-    protected readonly tone = computed(() => hudMeterTone(this.kind(), this.percent()));
+    protected readonly tone = computed<HudMeterTone>(() => this.alert() ?? hudMeterTone(this.kind(), this.percent()));
 }

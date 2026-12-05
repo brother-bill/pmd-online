@@ -10,9 +10,9 @@
  * the resolver, in the order they always had.
  */
 import {
+    getMoveMechanics,
     getPMDMove,
     moveDamageRule,
-    pmdGenerations,
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
@@ -251,7 +251,7 @@ export function strikeDamageContext(
     const move = moveOrNull(moveName);
     const rule = move ? moveDamageRule(move.id) : undefined;
     const { dungeonId, naturalGiftItem, conditions, floorType } = strikeMoveType(attacker, move, context, typeless);
-    const dexMove = pmdGenerations.get(9).moves.get(moveName);
+    const { hits } = getMoveMechanics(moveName);
     return {
         // Variable-power context (pmd-move-power.ts). Each field is
         // read only by the moves whose rule names it.
@@ -271,7 +271,7 @@ export function strikeDamageContext(
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
-        hitsOverride: dexMove?.multihit ? 1 : undefined,
+        hitsOverride: hits ? 1 : undefined,
         attackerLevel: attacker.stats.level,
         defenderLevel: target.stats.level,
         // Cheerleader IQ: an adjacent ally raises the attacker's offenses.

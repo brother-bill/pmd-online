@@ -122,6 +122,34 @@ through every migration child. A child that deliberately changes a move's
 numbers (a cap, a hit count) changes that move only, and adds a scripted
 spec pinning its new draw count.
 
+**As built (MR-0, 2026-12-04).** The resolver above landed under other
+names, and changed no behavior:
+
+- `getMoveMechanics(moveIdOrName)` in `pokemon-data/pmd-move-mechanics.ts`
+  is `resolveMoveRule`. It returns a frozen, memoized `MoveMechanics`:
+  `categories`, the adapter's `accuracy` and `range`, `hits`, `effects`
+  (one per dex secondary, each with its dungeon `chance` and `source`),
+  `boosts`, `selfBoosts`, `status`, `volatileStatus`, `recoil`, `drain`,
+  `priority`, `damageRule`, `selfKo`, `charge`, `recharge`, and `sources`
+  (the layer each field came from, `rule` where this doc says `category`).
+- The rule files are `pokemon-data/move-rules/`, one per category: `multi-hit`,
+  `flinch`, `status-chance`, `stat-stages`, `recoil-drain`, `fixed-damage`
+  (§3.2 to §3.4), `range` (§3.5, §3.13), `deferred` (§3.8, §3.17),
+  `trapping`, `protection`, `counter` and `self-ko`. Each exports its
+  field resolvers and a `MoveCategoryRule` (`matches` only; the fields are
+  the resolvers').
+- The override layer is `PMD_MOVE_OVERRIDES[id].mechanics` (hits, recoil,
+  drain, priority, stages, self-KO, charge, recharge) plus the existing
+  `pmdEffectChance`, `pmdAccuracy`, `range` and `damageRule`. There is no
+  `EOS_MOVE_FACTS`: each rule file holds its own EoS table, so a category
+  ticket edits one file (`EOS_CRINGE_PERCENT` moved into `flinch.ts`).
+- Combat, the ally AI and the wiki calculator read the record for the hit
+  count, drain, recoil, effects and their chances, a status move's
+  stages, status and volatile, and the self-KO, charge and recharge flags.
+  `move-branch-budget.spec.ts` counts the by-name branches left in
+  `combat-resolver.ts` (47) and fails when the count changes, so a child
+  that removes one lowers the number.
+
 ## 3. The categories
 
 Each move has **one damage path** and **zero or more riders**. The damage

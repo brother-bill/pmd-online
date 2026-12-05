@@ -1,0 +1,197 @@
+import type { Move } from '@pkmn/data';
+import { BALANCE } from '../../config/balance.config';
+import { getPMDMove } from './pmd-move-adapter';
+import { getMoveMechanics, MOVE_CATEGORY_RULES, type MoveMechanics } from './pmd-move-mechanics';
+import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
+import { moveDamageRule } from './pmd-move-power';
+import { pmdGenerations } from './pmd-generations';
+import { mapDexStatus } from './move-rules/dex-status';
+import { EOS_CRINGE_PERCENT } from './move-rules/flinch';
+import { MOVE_MECHANIC_CATEGORIES, type MoveMechanicCategory } from './move-rules/move-rule';
+
+/**
+ * The move mechanics profile changes no behavior (doc 83 §2, parent #5461):
+ * every field is what combat read off the dex before it existed. This spec
+ * derives those values here the way combat used to, straight from the gen-9
+ * dex and the adapter, and holds the profile to them: for a sample from
+ * every category, and then for every move in the dex.
+ */
+
+/** What combat read for a move before the profile, field by field. */
+function todaysValues(name: string) {
+    const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
+    const adapted = getPMDMove(name);
+    const multihit = dex?.multihit;
+    return {
+        accuracy: adapted.accuracy,
+        range: adapted.range,
+        hits: !multihit
+            ? null
+            : typeof multihit === 'number'
+              ? { min: multihit, max: multihit }
+              : { min: multihit[0], max: multihit[1] },
+        boosts: dex?.boosts ?? null,
+        selfBoosts: dex?.self?.boosts ?? null,
+        status: dex?.status ?? null,
+        volatileStatus: dex?.volatileStatus ? String(dex.volatileStatus) : null,
+        recoil: dex?.recoil ?? null,
+        drain: dex?.drain ?? null,
+        priority: dex?.priority ?? 0,
+        damageRule: dex ? (moveDamageRule(dex.id) ?? null) : null,
+        // Combat fired a self-KO only on `'always'`; the ally AI refused any truthy one.
+        selfKo: dex?.selfdestruct === 'always' ? 'always' : dex?.selfdestruct ? 'ifHit' : null,
+        charge: !!dex?.flags.charge,
+        recharge: dex?.self?.volatileStatus === 'mustrecharge',
+        effects: (dex?.secondaries ?? []).map(secondary => {
+            const lays = secondary.volatileStatus ?? secondary.status;
+            const laid = lays ? mapDexStatus(String(lays)) : null;
+            const dexPercent = secondary.chance ?? 100;
+            // The cringe ticket's rule (#2230): an own chance for the status
+            // (every EoS flinch move has one), otherwise the dex's, a cringe
+            // held to the cap.
+            const own = laid === 'cringe' ? EOS_CRINGE_PERCENT[dex?.id ?? ''] : undefined;
+            const handOwn = laid ? PMD_MOVE_OVERRIDES[dex?.id ?? '']?.pmdEffectChance?.[laid] : undefined;
+            const chance =
+                handOwn !== undefined
+                    ? handOwn / 100
+                    : own !== undefined
+                      ? own / 100
+                      : laid === 'cringe'
+                        ? Math.min(dexPercent / 100, BALANCE.nonEosCringeChanceCap)
+                        : dexPercent / 100;
+            return {
+                lays: laid,
+                status: secondary.status ?? null,
+                volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
+                boosts: secondary.boosts ?? null,
+                selfBoosts: secondary.self?.boosts ?? null,
+                chance,
+                dexChance: dexPercent,
+            };
+        }),
+    };
+}
+
+/** The profile's fields that `todaysValues` derives (not its id, categories or sources). */
+function profileValues(mechanics: MoveMechanics) {
+    return {
+        accuracy: mechanics.accuracy,
+        range: mechanics.range,
+        hits: mechanics.hits,
+        boosts: mechanics.boosts,
+        selfBoosts: mechanics.selfBoosts,
+        status: mechanics.status,
+        volatileStatus: mechanics.volatileStatus,
+        recoil: mechanics.recoil,
+        drain: mechanics.drain,
+        priority: mechanics.priority,
+        damageRule: mechanics.damageRule,
+        selfKo: mechanics.selfKo,
+        charge: mechanics.charge,
+        recharge: mechanics.recharge,
+        effects: mechanics.effects.map(effect => ({
+            lays: effect.lays,
+            status: effect.status,
+            volatileStatus: effect.volatileStatus,
+            boosts: effect.boosts,
+            selfBoosts: effect.selfBoosts,
+            chance: effect.chance,
+            dexChance: effect.dexChance,
+        })),
+    };
+}
+
+/** Two moves or more from every category, as doc 83 §3 lists their members. */
+const SAMPLES: Readonly<Record<MoveMechanicCategory, readonly string[]>> = {
+    'multi-hit': ['Fury Attack', 'Double Kick', 'Population Bomb', 'Triple Axel'],
+    flinch: ['Fake Out', 'Upper Hand', 'Fire Fang', 'Air Slash', 'Quash'],
+    'status-chance': ['Thunderbolt', 'Thunder Wave', 'Confuse Ray', 'Scald', 'Leech Seed'],
+    'stat-stages': ['Swords Dance', 'Growl', 'Metal Claw', 'Close Combat', 'Ancient Power'],
+    'recoil-drain': ['Brave Bird', 'Double-Edge', 'Giga Drain', 'Drain Punch', 'Mind Blown'],
+    'fixed-damage': ['Seismic Toss', 'Sonic Boom', 'Fissure', 'Flail', 'Low Kick', 'Magnitude'],
+    range: ['Quick Attack', 'Earthquake', 'Surf', 'Haze'],
+    deferred: ['Solar Beam', 'Dig', 'Hyper Beam', 'Future Sight'],
+    trapping: ['Wrap', 'Fire Spin', 'Mean Look'],
+    protection: ['Protect', 'Reflect', 'Safeguard', 'Substitute'],
+    counter: ['Counter', 'Mirror Coat', 'Bide', 'Metronome', 'Payback'],
+    'self-ko': ['Explosion', 'Memento', 'Final Gambit', 'Belly Drum'],
+};
+
+describe('getMoveMechanics: today’s values', () => {
+    for (const category of MOVE_MECHANIC_CATEGORIES) {
+        it(`${category}: each sample is in the category and reads as combat read the dex`, () => {
+            for (const name of SAMPLES[category]) {
+                const mechanics = getMoveMechanics(name);
+                expect(mechanics.known, name).toBe(true);
+                expect(mechanics.categories, name).toContain(category);
+                expect(profileValues(mechanics), name).toEqual(todaysValues(name));
+            }
+        });
+    }
+
+    it('every move in the gen-9 dex reads as combat read it', () => {
+        const mismatched: string[] = [];
+        for (const move of pmdGenerations.get(9).moves) {
+            const ok = JSON.stringify(profileValues(getMoveMechanics(move.id))) === JSON.stringify(todaysValues(move.id));
+            if (!ok) mismatched.push(move.id);
+        }
+        expect(mismatched).toEqual([]);
+    });
+});
+
+describe('getMoveMechanics: the record', () => {
+    it('is one frozen record per move, by id or display name', () => {
+        const byName = getMoveMechanics('Fake Out');
+        expect(getMoveMechanics('fakeout')).toBe(byName);
+        expect(getMoveMechanics('FAKE OUT')).toBe(byName);
+        expect(Object.isFrozen(byName)).toBe(true);
+        expect(Object.isFrozen(byName.effects)).toBe(true);
+        expect(Object.isFrozen(byName.effects[0])).toBe(true);
+        expect(Object.isFrozen(byName.categories)).toBe(true);
+        expect(Object.isFrozen(getMoveMechanics('Swords Dance').boosts)).toBe(true);
+    });
+
+    it('never freezes the dex’s own objects', () => {
+        getMoveMechanics('Swords Dance');
+        expect(Object.isFrozen(pmdGenerations.get(9).moves.get('Swords Dance')?.boosts)).toBe(false);
+    });
+
+    it('gives a move the dex does not know no mechanics, and the adapter’s fallback accuracy', () => {
+        const unknown = getMoveMechanics('Not A Real Move');
+        expect(unknown.known).toBe(false);
+        expect(unknown.categories).toEqual([]);
+        expect(unknown.effects).toEqual([]);
+        expect(unknown.hits).toBeNull();
+        expect(unknown.accuracy).toBe(getPMDMove('Not A Real Move').accuracy);
+    });
+
+    it('lists its categories in the order of MOVE_MECHANIC_CATEGORIES, one rule file each', () => {
+        expect(MOVE_CATEGORY_RULES.map(rule => rule.category)).toEqual([...MOVE_MECHANIC_CATEGORIES]);
+        const fireFang = getMoveMechanics('Fire Fang').categories;
+        expect(fireFang).toEqual(['flinch', 'status-chance']);
+    });
+
+    it('says where each value came from', () => {
+        const fakeOut = getMoveMechanics('Fake Out');
+        expect(fakeOut.effects[0]?.source).toBe('eos');
+        expect(fakeOut.sources.hits).toBe('dex');
+        expect(fakeOut.sources.accuracy).toBe('dex');
+        // Upper Hand is not in EoS: its 100% flinch is held to the cap by the rule.
+        expect(getMoveMechanics('Upper Hand').effects[0]?.source).toBe('rule');
+        // A flinch under the cap needs no rule.
+        expect(getMoveMechanics('Zing Zap').effects.find(e => e.lays === 'cringe')?.source).toBe('dex');
+        // Seismic Toss's fixed damage is this game's override row; its range is canon.
+        expect(getMoveMechanics('Seismic Toss').sources.damageRule).toBe('override');
+        expect(getMoveMechanics('Seismic Toss').sources.range).toBe('eos');
+        // A sure hit in EoS is an EoS fact.
+        expect(getMoveMechanics('Swift').sources.accuracy).toBe('eos');
+    });
+
+    it('classifies every gen-9 move without a throw, and every category holds a move', () => {
+        const seen = new Set<MoveMechanicCategory>();
+        for (const move of pmdGenerations.get(9).moves) {
+            for (const category of getMoveMechanics(move.id).categories) seen.add(category);
+        }
+        expect([...seen].sort()).toEqual([...MOVE_MECHANIC_CATEGORIES].sort());
+    });
+});

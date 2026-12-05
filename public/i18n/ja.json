@@ -17528,7 +17528,9 @@
             "belly": {
                 "very-hungry": "おなかが とても へってきた…",
                 "getting-empty": "おなかが すいてきた…",
-                "starving": "おなかが ぺこぺこだ！ HPが 1 へった。"
+                "starving": "おなかが ぺこぺこだ！ HPが {{amount}} へった。",
+                "walk-stopped": "{{name}}は あるくのを やめた。はやく なにか たべよう！",
+                "walk-starving": "{{name}}は おなかが ぺこぺこだ！ ここからは 1歩ずつ おしなおそう。"
             },
             "weather": {
                 "buffets": "{{weather}}が おそいかかる！ HPが {{amount}} へった。",
@@ -17740,6 +17742,9 @@
             "belly": "おなか",
             "hp_aria": "HP {{hp}}／{{max}}",
             "belly_aria": "おなか {{belly}}／{{max}}",
+            "belly_aria_hungry": "おなか {{belly}}／{{max}}、すいてきた",
+            "belly_aria_very_hungry": "おなか {{belly}}／{{max}}、とても へっている",
+            "belly_aria_starving": "おなか {{belly}}／{{max}}、ぺこぺこ",
             "ally_hp_aria": "{{name}}：HP {{hp}}／{{max}}",
             "conditions": "てんきと じょうたい",
             "weather": {

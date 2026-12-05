@@ -28,6 +28,18 @@ import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
  * workers on a quota-capped box is the regression, and a missing line means
  * this file was not loaded at all (a wrong `runnerConfig` path is accepted in
  * silence). `VITEST_MAX_WORKERS=N` overrides it.
+ *
+ * Two more lines say where a run's time went (ticket #5501), and like that
+ * one they are printed, never asserted: a duration is the box's to decide.
+ * `scripts/ng-test.mjs` prints `[ng-test] spec compilation released after
+ * diagnostics, before bundling (N.Ns after start)` when the spec program's
+ * compile is done, which is the compile's share of the wall time (bundling
+ * and vitest come after it). And `UnitProfileReporter`
+ * (`vitest-profile-reporter.ts`), beside vitest's `default` reporter on every
+ * run, ends the run with a `[unit-profile]` block: the file count, the test
+ * count and the summed test seconds, then the 15 slowest spec files with
+ * their seconds. No block means a `--reporter` flag replaced the config's
+ * reporters; no timed `[ng-test]` line means the run bypassed the wrapper.
  */
 
 const MiB = 1024 ** 2;
@@ -123,7 +135,8 @@ const SUITE_MEMORY = { mainBytes: 6912 * MiB, workerBytes: 1024 * MiB };
 
 /**
  * `VITEST_PROFILE=<file>`: also record every file's heap and every test's
- * duration into `<file>` (`scripts/measure-unit-gate.mjs` sets it).
+ * duration into `<file>` (`scripts/measure-unit-gate.mjs` sets it). The
+ * reporter's duration block is printed with or without it.
  */
 const profile = process.env['VITEST_PROFILE'];
 
@@ -134,6 +147,7 @@ export default defineConfig({
             heapLimitBytes: workerHeapLimitBytes(),
             createInner: (options: PoolOptions) => new ForksPoolWorker(options),
         }),
-        ...(profile ? { logHeapUsage: true, reporters: ['default', new UnitProfileReporter(profile)] } : {}),
+        reporters: ['default', new UnitProfileReporter({ file: profile })],
+        ...(profile ? { logHeapUsage: true } : {}),
     },
 });
