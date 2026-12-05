@@ -2277,7 +2277,18 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `43879917` today. The poisons ticking at Explorers of Sky's rates
+- It is `32f22a77` today. The status moves and side effects taking
+  Explorers of Sky's numbers (2026-12-05, #5461's status ticket) moved it
+  from `43879917`: a status move rolls its EoS accuracy (Thunder Wave 65,
+  Spore 88), a damaging move its EoS status chance (Thunderbolt 15,
+  Body Slam 15), a gen-5-onward move is held to a 30% turn-costing status,
+  confusion lasts 7 to 12 turns and freeze 1 to 3, a body that wakes or
+  sheds a paralysis takes a turn before it can get it back, and a paralysis
+  never skips two turns running. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 2` ("simVersion 32f22a77: 111 rows,
+  84576 sims, 332 candidates"), and `bank.v43879917.json` is gone. §9.5's
+  curve was not re-measured on it.
+- It was `43879917` before that. The poisons ticking at Explorers of Sky's rates
   (2026-12-04, #5509) moved it from `4c24a7e6`: poison is 2 HP at the end
   of the next turn and every 20 after, bad poison 6 HP the same way every 5
   (it was 1 and 2 HP every 2 turns), so a poisoned fighter loses a
