@@ -3077,6 +3077,10 @@ export class DungeonScene extends BaseScene {
         this.player.talkInstead = facing => this.talkFacing(facing);
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
+        // …which stops on arriving beside a wall with a buried item, as
+        // Explorers of Sky's dash does (`run-stop.ts`). Read live: a wall
+        // dug open holds no buried item any more.
+        this.player.runStopAt = tile => this.dungeonState.hasBuriedItemAt(tile.x, tile.y);
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
