@@ -387,10 +387,9 @@ export const ONE_SHOT_SHARE = 0.5;
 
 /**
  * Doc 83 §4.1's cap for a turn-costing status on a damaging move EoS never
- * had (§6(c)'s recommended default). Not a `BALANCE` number yet: the status
- * ticket adds it, and this audit reads it from there once it exists.
+ * had (§6(c)'s recommended default), as combat applies it.
  */
-export const DOC83_STATUS_CHANCE_CAP = 0.3;
+export const DOC83_STATUS_CHANCE_CAP = BALANCE.nonEosStatusChanceCap;
 
 /** Doc 83 §4.4's hit cap, read from where the multi-hit rule reads it. */
 export const DOC83_HIT_CAP = BALANCE.moveRules.hitCap;
@@ -452,6 +451,8 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     range: 'range',
     damageRule: 'damage rule',
     selfKo: 'self-KO',
+    explosion: 'explosion',
+    hpCost: 'HP cost',
     charge: 'charge',
     recharge: 'recharge',
     swapsBehind: 'teammate swap',
@@ -464,7 +465,7 @@ export function fieldSources(mechanics: MoveMechanics): string[] {
         if (source !== 'dex') out.push(`${FIELD_LABEL[field]} ${source}`);
     }
     for (const effect of mechanics.effects) {
-        if (effect.source !== 'dex') out.push(`${effect.lays ?? 'stages'} chance ${effect.source}`);
+        if (effect.source !== 'dex') out.push(`${effect.lays ?? effect.laysOneOf?.join(' or ') ?? 'stages'} chance ${effect.source}`);
         if (effect.stagesSource !== null && effect.stagesSource !== 'dex') out.push(`side stages ${effect.stagesSource}`);
     }
     return out;
@@ -473,7 +474,11 @@ export function fieldSources(mechanics: MoveMechanics): string[] {
 /** The statuses a move can lay on somebody other than its user. */
 function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTarget | null): StatusType[] {
     const laid: StatusType[] = [];
-    for (const effect of mechanics.effects) if (effect.lays && effect.chance > 0) laid.push(effect.lays);
+    for (const effect of mechanics.effects) {
+        if (effect.chance <= 0) continue;
+        if (effect.lays) laid.push(effect.lays);
+        if (effect.laysOneOf) laid.push(...effect.laysOneOf);
+    }
     if (target !== 'self' && target !== 'party' && target !== 'ally' && target !== 'allies-only') {
         for (const id of [mechanics.status, mechanics.volatileStatus]) {
             const mapped = id ? mapDexStatus(id) : null;
@@ -584,9 +589,15 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
     const flags: string[] = [];
     const chained = [...new Set(laidOnOthers(name, mechanics, target).filter(status => TURN_COSTING.has(status)))].sort();
     for (const status of chained) flags.push(`chain ${status}`);
-    if (mechanics.damageRule === 'fixed' && !HALVING_MOVES.has(normalizedId(name))) flags.push('KO fixed');
+    // An explosion's flat bite is a foe's: a team member loses half its
+    // current HP (doc 83 §3.16), so it is never a one-shot on the team.
+    if (mechanics.damageRule === 'fixed' && !HALVING_MOVES.has(normalizedId(name)) && !mechanics.explosion) {
+        flags.push('KO fixed');
+    }
     if (mechanics.damageRule === 'ohko') flags.push('KO one-hit');
-    if (mechanics.selfKo) flags.push('KO self');
+    // Only an explosion can still knock out its own user (a foe's flat bite,
+    // a teammate on 1 HP). Every other price stops at 1 HP.
+    if (mechanics.explosion) flags.push('KO self');
     const share = referenceOneShotShare(name, mechanics);
     if (share !== null && share > ONE_SHOT_SHARE) flags.push(`KO ${Math.round(share * 100)}% HP`);
     if ((mechanics.range === 'room' || mechanics.range === 'floor') && touchesBodies(name, mechanics, target, category)) {
@@ -622,10 +633,12 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
         if (effect.lays === 'cringe' && !eos && effect.chance > BALANCE.nonEosCringeChanceCap) {
             gaps.push({ gap: `cringe ${Math.round(effect.chance * 100)}%, above the non-EoS cap`, owner: 'none', file: `${rules}/flinch.ts`, source: 'doc 83 §4.1' });
         }
-        const turnCosting = effect.lays === 'sleep' || effect.lays === 'paralysis' || effect.lays === 'freeze' || effect.lays === 'confusion';
-        if (!eos && category !== 'Status' && turnCosting && effect.chance > DOC83_STATUS_CHANCE_CAP) {
+        const capped = [effect.lays, ...(effect.laysOneOf ?? [])].filter(
+            status => status === 'sleep' || status === 'paralysis' || status === 'freeze' || status === 'confusion',
+        );
+        if (!eos && category !== 'Status' && capped.length > 0 && effect.chance > DOC83_STATUS_CHANCE_CAP) {
             gaps.push({
-                gap: `${effect.lays} ${Math.round(effect.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
+                gap: `${capped.join(' or ')} ${Math.round(effect.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
                 owner: 'status-chance',
                 file: `${rules}/status-chance.ts`,
                 source: 'doc 83 §4.1',
@@ -815,7 +828,7 @@ export function renderAudit(rows: readonly MoveRow[]): string {
     lines.push('- **Reached by:** `L` level-up learnsets and `E` egg learnsets (species counts), `TM` a disc.');
     lines.push('- **Enemies:** the species whose spawn kit carries it, then bosses and dojo opponents.');
     lines.push('- **Starters by Lv 20:** quiz starters and partners whose level-5 kit or level-up moves through 20 carry it.');
-    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO fixed\`, \`KO one-hit\`, \`KO self\`, or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
+    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO self\` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); \`KO fixed\`, \`KO one-hit\` or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
     lines.push('- **Check:** for the priority subset only. `same` found no difference; `differs` names who owns the fix; `unchecked` is a damaging move in no category whose dex effect is handled nowhere by name, which plays as plain damage and still wants a Bulbapedia check.');
     lines.push('');
     lines.push('## Differences');

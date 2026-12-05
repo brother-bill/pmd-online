@@ -2937,7 +2937,7 @@
                 "register": "Registro"
             },
             "hint": {
-                "team": "El líder y hasta 2 miembros entran juntos en las mazmorras.",
+                "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
                 "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
@@ -2961,7 +2961,7 @@
                 "lead_hint": "Guía al equipo por las mazmorras",
                 "lead_refused": "Ya lidera el equipo",
                 "join": "Unir al equipo",
-                "join_hint": "Líder + hasta 2 miembros",
+                "join_hint": "Líder + hasta {{count}} Pokémon más",
                 "rest": "Enviar a descansar",
                 "rest_hint": "Fuera del equipo, de vuelta al almacén",
                 "party_refused": "El líder siempre está en el equipo",
@@ -15766,7 +15766,26 @@
             "empty": "El agua está en calma: nadie del equipo está listo para evolucionar todavía.",
             "need-ribbon": "Necesitas un Lazo Luminoso para esa evolución.",
             "need-item": "Necesitas {{item}} para esa evolución.",
-            "need-special-item": "Necesitas un objeto especial para esa evolución."
+            "need-special-item": "Necesitas un objeto especial para esa evolución.",
+            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto.",
+            "need-item-line": "→ {{into}} necesita:",
+            "need-iq-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}). Dale Gominolas para subir su CI.",
+            "need-iq-ribbon-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}) y:",
+            "need-move-line": "→ {{into}} necesita conocer {{move}}, a partir del Nv. {{level}}.",
+            "have-none": "(no tienes ninguno en la bolsa)",
+            "have-bag": "({{count}} en la bolsa)",
+            "have-storage": "({{count}} en el almacén: saca uno a la bolsa)",
+            "where": "Dónde conseguirlo:",
+            "source": {
+                "stall": "Tiendas de evolución Kecleon, en algunos pisos de {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, en el suelo de las mazmorras o tras una escalera sellada (Xatu la abre en el pueblo)",
+                "box-chamber": "{{boxes}}, tras una escalera sellada en una mazmorra (Xatu la abre en el pueblo)",
+                "box-floor": "{{boxes}}, en el suelo de las mazmorras (Xatu la abre en el pueblo)",
+                "floor": "En el suelo de las mazmorras",
+                "counter": "La Tienda de Kecleon del pueblo, algunos días",
+                "import": "Importaciones Kecleon, en la Oficina de trueque, algunos días",
+                "none": "Todavía no lo da ninguna mazmorra, caja ni tienda."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -17131,6 +17150,7 @@
                 "attacked": "¡{{name}} Nv.{{level}} atacó a {{target}} Nv.{{targetLevel}}!",
                 "attacked-nothing": "¡{{name}} Nv.{{level}} atacó! Pero no pasó nada.",
                 "blew-up": "¡{{name}} explotó!",
+                "rain-stops-explosion": "¡La lluvia impidió que {{name}} explotara!",
                 "fainted": "¡{{name}} se debilitó!",
                 "missed": "¡{{move}} de {{name}} falló contra {{target}}!",
                 "missed-attack": "¡El ataque de {{name}} falló contra {{target}}!",
@@ -17181,6 +17201,7 @@
                 "defogged": "¡La protección de {{name}} se disipó!",
                 "grudge": "¡{{name}} guarda rencor!",
                 "healing-wish-cost": "¡{{name}} entregó sus propias fuerzas por su equipo!",
+                "left-at-one-hp": "¡A {{name}} solo le queda 1 PS!",
                 "hp-cost": "¡{{name}} pagó {{amount}} PS!",
                 "nothing-to-cure": "{{name}} no tiene problemas de estado que curar.",
                 "pain-split": "¡{{name}} y {{target}} compartieron su dolor!",
@@ -17648,6 +17669,7 @@
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",
+                "gained-next": "¡{{name}} ganó {{amount}} puntos de Exp.! (Faltan {{remaining}} para el Nv. {{level}})",
                 "level-up": "¡{{name}} subió al nivel {{level}}! (+{{hp}} PS)",
                 "level-up-banked": "¡El nivel real de {{name}} subió a {{level}}! (Limitado aquí hasta la primera superación)."
             },
@@ -17870,7 +17892,9 @@
             "leader": {
                 "aria": "{{name}}, tú",
                 "exp": "EXP",
-                "exp_aria": "Experiencia: {{percent}}% del camino al nivel {{next}}",
+                "exp_next": "Sig.",
+                "exp_max": "MÁX",
+                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
                 "exp_top": "Experiencia: nivel máximo alcanzado"
             },
             "level_up": {
