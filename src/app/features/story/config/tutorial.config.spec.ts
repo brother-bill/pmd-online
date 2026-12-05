@@ -1,6 +1,7 @@
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import { levelForXp, xpForLevel, xpYield } from '../../../shared/lib/xp-engine/xp-engine';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE, SAVE_SYNC } from '../../../shared/config/balance.config';
+import { TUTORIAL_BEATS, TUTORIAL_DUNGEON_IDS } from '../../../core/services/sync/save-progress';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
@@ -67,5 +68,14 @@ describe('tutorial config', () => {
             xp += xpYield(bst, BALANCE.tutorialExperienceLevel, levelForXp(xp));
         }
         expect(levelForXp(xp)).toBeGreaterThanOrEqual(BALANCE.starterLevel + 1);
+    });
+
+    it('is never counted as real progress by the cloud save (save-progress.ts)', () => {
+        // A fresh save that played or skipped the tutorial must still read as
+        // fresh, or a new guest game could again win over a mature cloud save.
+        expect(TUTORIAL_DUNGEON_IDS.has(TUTORIAL_DUNGEON_ID)).toBe(true);
+        expect(TUTORIAL_BEATS).toEqual(new Set(['spine.act1.awakening', 'spine.act1.tutorial']));
+        expect(TUTORIAL_REWARD.money).toBeLessThanOrEqual(SAVE_SYNC.freshSave.pokeMax);
+        expect(TUTORIAL_REWARD.rp).toBeLessThanOrEqual(SAVE_SYNC.freshSave.rankPointsMax);
     });
 });

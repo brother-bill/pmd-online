@@ -205,10 +205,17 @@ export const PARKED_SAVE_MAX_CHARS = SAVE_LIMITS.maxBodyBytes;
  * it may be the only one of that account's save left on this device.
  */
 export function writeParkedSave(parked: ParkedSave): boolean {
+    return writeVerified(parkedKey(parked.userId), JSON.stringify(parked));
+}
+
+/**
+ * Write `raw` under `key`, true only when it reads back identical and is no
+ * longer than `PARKED_SAVE_MAX_CHARS`. A refused write leaves what was there
+ * before as it was.
+ */
+function writeVerified(key: string, raw: string): boolean {
     const store = storage();
     if (!store) return false;
-    const key = parkedKey(parked.userId);
-    const raw = JSON.stringify(parked);
     if (raw.length > PARKED_SAVE_MAX_CHARS) return false;
     let before: string | null = null;
     try {
@@ -233,4 +240,57 @@ export function removeParkedSave(userId: number): void {
     } catch {
         /* it is replaced the next time this account is parked */
     }
+}
+
+/**
+ * This device's own save, put aside when another save replaced it here
+ * (`SyncService.setAsideLocalSave`): the cloud save restored over a new game
+ * (`fresh-over-mature`), the player's "Use the cloud save" in the "Which save
+ * do you want?" dialog, or a save the Guild replaced (`adopted`). One per
+ * save slot, slot-scoped like the owner. Settings → Save slots downloads it
+ * as a save file (`SaveFileService.downloadSetAside`), which Load save file
+ * takes back.
+ *
+ * Not another account's save: that is a `ParkedSave`, which comes back by
+ * itself when its account signs in here again.
+ */
+export const SET_ASIDE_SAVE_KEY = 'pmd.sync.setAside';
+
+/** Why a device save was put aside. */
+export type SetAsideReason = 'fresh-over-mature' | 'chose-cloud' | 'adopted';
+
+export interface SetAsideSave {
+    /** When it was put aside (ISO, the server's clock where known). */
+    readonly setAsideAt: string;
+    readonly reason: SetAsideReason;
+    /** The save as `SyncService.buildSaveBlob` assembled it. Validated again before any use. */
+    readonly blob: unknown;
+}
+
+const SET_ASIDE_REASONS: ReadonlySet<string> = new Set<SetAsideReason>(['fresh-over-mature', 'chose-cloud', 'adopted']);
+
+/** The save put aside in the slot in use, or null. */
+export function readSetAsideSave(): SetAsideSave | null {
+    try {
+        const raw = storage()?.getItem(slotScopedKey(SET_ASIDE_SAVE_KEY));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as Partial<SetAsideSave> | null;
+        if (typeof parsed !== 'object' || parsed === null || !parsed.blob) return null;
+        return {
+            setAsideAt: typeof parsed.setAsideAt === 'string' ? parsed.setAsideAt : '',
+            reason: typeof parsed.reason === 'string' && SET_ASIDE_REASONS.has(parsed.reason) ? parsed.reason : 'adopted',
+            blob: parsed.blob,
+        };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Put a save aside in the slot in use, replacing the one there. True only
+ * when it reads back identical (`writeParkedSave`'s rule): the caller is
+ * about to replace the original, and may tell the player it was kept.
+ */
+export function writeSetAsideSave(save: SetAsideSave): boolean {
+    return writeVerified(slotScopedKey(SET_ASIDE_SAVE_KEY), JSON.stringify(save));
 }
