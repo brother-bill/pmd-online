@@ -1,7 +1,7 @@
 import { ANIMATION_FALLBACKS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
-import { pickSpriteVariant, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { drawnVariantId, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 
 /**
  * One Pokémon's standing sprite for the DOM (the evolution scene): the
@@ -73,10 +73,7 @@ export async function loadSpriteStill(
         const id = getPMDSpriteInfo(species).spriteId;
         const base = `sprites/${id}/`;
         const manifest = (await fetchJson(options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
-        const coats = Object.entries(manifest.variants).map(([key, v]) => ({ ...v.metadata, id: key }));
-        const variantId =
-            pickSpriteVariant(coats, variant)?.id ??
-            (manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0]);
+        const variantId = drawnVariantId(manifest, variant);
         const chosen = variantId ? manifest.variants[variantId] : undefined;
         if (!chosen) return null;
         const sheet = stillSheet(chosen.animations);

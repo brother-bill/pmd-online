@@ -396,6 +396,28 @@ describe('PokemonLoaderService coats', () => {
         expect(missing?.getCurrentVariantId()).toBe('0000');
     });
 
+    it('a forme species asks for its own form when the caller names none (a wild Wormadam-Sandy)', async () => {
+        const manifest = makeManifest(['Idle']);
+        const base = manifest.variants['0000'];
+        const variant = (id: string, name: string) =>
+            ({ animations: base.animations, metadata: { id, name, path: id.replace(/\//g, '_') } }) as typeof base;
+        Object.assign(manifest, { id: '0413', name: 'Wormadam' });
+        manifest.variants['0001'] = variant('0001', 'Sand');
+        manifest.variants['0001/0001'] = variant('0001/0001', 'Sand_Shiny');
+        const { scene } = makeFakeScene(manifest);
+
+        // The spawner passes only the shiny flag: the name carries the forme.
+        const sandy = await service.loadPokemon(scene, '0413', 'Wormadam-Sandy', { animations: ['Idle'] });
+        expect(sandy?.getCurrentVariantId()).toBe('0001');
+        const shiny = await service.loadPokemon(scene, '0413', 'Wormadam-Sandy', { shiny: true, animations: ['Idle'] });
+        expect(shiny?.getCurrentVariantId()).toBe('0001/0001');
+        const plant = await service.loadPokemon(scene, '0413', 'Wormadam', { animations: ['Idle'] });
+        expect(plant?.getCurrentVariantId()).toBe('0000');
+        // A form the caller names wins over the name's.
+        const named = await service.loadPokemon(scene, '0413', 'Wormadam-Sandy', { form: '0000', animations: ['Idle'] });
+        expect(named?.getCurrentVariantId()).toBe('0000');
+    });
+
     it('a species with no shiny art loads the base coat, without an error', async () => {
         const { scene } = makeFakeScene(makeManifest(['Idle']));
         const manager = await service.loadPokemon(scene, '0352', 'Kecleon', { shiny: true });
