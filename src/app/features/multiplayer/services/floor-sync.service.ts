@@ -9,6 +9,7 @@ import { FloorHost } from '../lib/floor-host';
 import { electHost } from '../lib/host-election';
 import {
     applyEvent,
+    brokenWallLedger,
     clampAllowance,
     engagedPeers,
     floorItemAt,
@@ -23,6 +24,7 @@ import {
     isDowned,
     isItemClaimed,
     isSparring,
+    isWallBroken,
     participantsFor,
     peersInDanger,
     roundLaggards,
@@ -741,6 +743,10 @@ export class FloorSyncService {
         // reason: a cold joiner generated this floor's traps from the run
         // seed, so what it needs is what the party has walked onto since.
         this.syncFloorTraps();
+        // …and the walls the party has broken since (Absolute Mover), after
+        // the items: a claimed tile has already lost its buried item there,
+        // and an unclaimed one is dug out onto the ground here.
+        this.syncFloorWalls();
         // …and the enemy half, BEFORE `onFloorAdopted`: the scene's
         // cold-join settling reads the bodies this makes agree.
         this.syncFloorEnemies();
@@ -972,6 +978,19 @@ export class FloorSyncService {
      * watermark of 12 and be silently muted for the rest of it.
      */
     private trapReportSeq = 0;
+    /**
+     * Walls WE broke on this floor (Absolute Mover), by tile key, kept for
+     * the floor rather than until their `wallBroken` lands. The `breakWall`
+     * intent rides the single floor outbox, which re-sends it until the host
+     * acknowledges it, and the host orders `wallBroken` before that
+     * acknowledgement. What the outbox cannot cover is a snapshot that never
+     * heard of an event it already retired (a handover to a host that never
+     * saw the other stream): the wall stays open on our floor and closed on
+     * the host's. So every adoption re-sends each of ours the ledger lacks
+     * (`syncFloorWalls`), which is the same claim made again, and the host
+     * answers a wall already open with silence.
+     */
+    private readonly ownWallBreaks = new Map<string, GridPos>();
 
     private readonly _round = signal(0);
     /**
@@ -1193,6 +1212,22 @@ export class FloorSyncService {
      * walked onto since has to be reconciled.
      */
     onFloorTrapsSynced?: (ledger: { at: GridPos; trap: FloorTrapState }[]) => void;
+    /**
+     * A wall on this floor is open ground now (`wallBroken`). Fires once per
+     * ordered event that actually opened the tile in the shared state, so a
+     * repeat the reducer ignored never fires, and it fires for the breaker
+     * too: its scene broke the wall at the step, and applying it again is a
+     * no-op there.
+     */
+    onWallBroken?: (at: GridPos) => void;
+    /**
+     * The shared BROKEN-WALL ledger changed wholesale: a snapshot adopted on
+     * a cold join, a rejoin, a handover or a desync heal. The twin of
+     * `onFloorTrapsSynced`: the walls are seeded and identical everywhere,
+     * so the list is every wall the party has broken since, and the scene
+     * opens each one it still has standing.
+     */
+    onFloorWallsSynced?: (walls: GridPos[]) => void;
     /**
      * The shared ENEMY roster changed wholesale — a snapshot adopted on a
      * cold join, a handover or a desync heal (doc 51 §3). The third twin of
@@ -1748,6 +1783,7 @@ export class FloorSyncService {
                 // the one divergence the event stream itself cannot repair.
                 this.syncFloorItems();
                 this.syncFloorTraps();
+                this.syncFloorWalls();
                 // The desync heal proper (doc 51 §3): a hash that disagreed
                 // over the roster is fixed in the SCENE here, or the next
                 // hash agrees and the screens still differ.
@@ -1918,6 +1954,11 @@ export class FloorSyncService {
         this.trapReportSeq = 0;
         this.onTrapResolved = undefined;
         this.onFloorTrapsSynced = undefined;
+        // A broken wall belongs to its floor the way a trap report does: the
+        // next floor is new rock, and its ledger starts empty.
+        this.ownWallBreaks.clear();
+        this.onWallBroken = undefined;
+        this.onFloorWallsSynced = undefined;
         this.onEnemiesAdopted = undefined;
         this.onShopTurnedHostile = undefined;
         this.onShopDebtSettled = undefined;
@@ -2508,6 +2549,60 @@ export class FloorSyncService {
             if (reportId <= watermark) this.pendingTrapReports.delete(reportId);
         }
         this.onFloorTrapsSynced?.(floorTrapLedger(this.state));
+    }
+
+    /**
+     * Hand the whole BROKEN-WALL ledger to the scene, and re-send each wall
+     * of ours the ledger does not hold (see `ownWallBreaks`). One still in
+     * the outbox is already on its way and is not sent twice.
+     */
+    private syncFloorWalls(): void {
+        if (!this.state) return;
+        this.onFloorWallsSynced?.(brokenWallLedger(this.state));
+        for (const at of this.ownWallBreaks.values()) {
+            if (!isWallBroken(this.state, at) && !this.wallBreakQueued(at)) {
+                this.submitIntent({ kind: 'breakWall', at: { ...at } });
+            }
+        }
+    }
+
+    /** Is a `breakWall` of ours for `at` still in the outbox? */
+    private wallBreakQueued(at: GridPos): boolean {
+        return this.intentOutbox.entries.some(
+            entry =>
+                entry.payload.kind === 'breakWall' &&
+                entry.payload.at.x === at.x &&
+                entry.payload.at.y === at.y,
+        );
+    }
+
+    /**
+     * Our leader broke the wall at `at` (Absolute Mover): the host orders it
+     * for the whole floor as `wallBroken`. Costs no action, like a trap
+     * report: the step onto the wall spends one.
+     *
+     * Sent BEFORE that step's `move` intent, which is what the scene's
+     * `onWallBroken` hook gives it (the engine breaks the wall inside the
+     * step's commit, and the step is mirrored after). The host does not know
+     * terrain, so the order is what makes the step land on open ground: a
+     * teammate replaying our move has already opened the wall.
+     */
+    reportWallBreak(at: GridPos): void {
+        if (!this.state) return;
+        const key = tileKey(at);
+        if (isWallBroken(this.state, at)) return;
+        this.ownWallBreaks.set(key, { x: at.x, y: at.y });
+        this.submitIntent({ kind: 'breakWall', at: { x: at.x, y: at.y } });
+    }
+
+    /**
+     * Is our break of the wall at `at` still waiting for its ordered
+     * `wallBroken`? False once the shared ledger has the tile open, whoever
+     * broke it, and for a wall we never broke.
+     */
+    wallBreakPending(at: GridPos): boolean {
+        if (!this.state || !this.ownWallBreaks.has(tileKey(at))) return false;
+        return !isWallBroken(this.state, at);
     }
 
     /** Hand the adopted enemy roster to the scene (see `onEnemiesAdopted`). */
@@ -3433,6 +3528,17 @@ export class FloorSyncService {
                     ledger: floorTrapAt(this.state, body.at),
                 });
             }
+        }
+
+        // A wall broke somewhere on the floor (Absolute Mover). Only when the
+        // reducer actually opened it: a second report of the same wall is
+        // ordered (it consumes a seq) and changes nothing.
+        if (
+            event.body.kind === 'wallBroken' &&
+            !isWallBroken(before, event.body.at) &&
+            isWallBroken(this.state, event.body.at)
+        ) {
+            this.onWallBroken?.({ ...event.body.at });
         }
 
         if (event.body.kind === 'peerItemApplied') {
