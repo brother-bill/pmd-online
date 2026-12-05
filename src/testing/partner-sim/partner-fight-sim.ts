@@ -327,7 +327,9 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         policy: 'stand',
     },
     {
-        // Thunder Wave on a Ground type does nothing; on the Rattata it lands once.
+        // The engine lets Thunder Wave paralyze a Ground type, but a partner
+        // declines it there (enemy-ai `statusMoveTypeShielded`, #5608); on
+        // the Rattata it lands once.
         id: 'status-kit',
         title: 'status kit: Thunder Wave vs a Ground foe and a Normal foe',
         board: [

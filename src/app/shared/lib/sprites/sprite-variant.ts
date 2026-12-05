@@ -47,7 +47,11 @@ export interface SpriteVariant {
 export type MegaRule =
     /** Town, cutscenes, menus: the base forme, whatever it holds. */
     | 'never'
-    /** A party ally: it enters a dungeon mega while holding its own stone. */
+    /**
+     * The forme its own held stone gives. No dungeon body uses it: only the
+     * leader Mega Evolves (owner, 2026-12-04), and a party ally holding its
+     * stone stays in its base forme.
+     */
     | 'held-stone'
     /**
      * The leader after the in-battle "Mega Evolve" this run: the forme it

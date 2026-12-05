@@ -130,7 +130,7 @@ export function coopClient(
     const engine = new TurnEngine(
         store as never, grid, { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     const enemy = opts.enemy ? enemyCopy(floor.fight) : undefined;

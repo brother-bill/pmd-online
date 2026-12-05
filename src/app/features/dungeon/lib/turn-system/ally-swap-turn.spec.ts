@@ -120,6 +120,7 @@ function fixture(opts: {
             getStairLocations: () => [],
             getItemLocations: () => [],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
             getTileStateAt: () => undefined,
         } as never,
     );

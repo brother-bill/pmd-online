@@ -79,6 +79,7 @@ function makeEngine(store: DungeonTurnStore, leader: ReturnType<typeof makeLeade
             getStairLocations: () => [],
             getItemLocations: () => [],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     // Scheduling is promise-driven; the pauses are pacing, not behaviour.
