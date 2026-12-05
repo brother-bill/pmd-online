@@ -147,7 +147,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     eruption:
         'Hits the target. The more HP the user has left, the harder it hits. A frozen Pokémon it hits is thawed.',
     explosion:
-        'The user explodes, hitting every Pokémon within two tiles and destroying the walls and items in that area.',
+        'The user explodes. Every Pokémon within two tiles, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 80 HP, and a Fire type half that. Damp or rain stops it.',
     extrasensory: 'Hits a target from range. Sometimes makes it cringe, wasting its next action.',
     extremespeed: 'Hits a target as far as two tiles away.',
     facade: 'Hits the target, for double damage if the user is burned, poisoned or badly poisoned.',
@@ -215,7 +215,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     healbell: 'Cures every status problem on the user and its teammates in the room.',
     healblock: 'Stops every foe in the room from healing (Heal Block).',
     healingwish:
-        "Fully heals HP and status problems for the user's teammates in the room, but drops the user to 1 HP.",
+        "Fully heals HP and status problems for the user's teammates in the room. The user drops to 1 HP, even with nobody to heal.",
     healorder: 'Heals the user.',
     heartswap: 'Trades all its stat changes with the Pokémon in front of it.',
     heatwave: 'Hits every foe in the room and may burn them. A frozen Pokémon it hits is thawed.',
@@ -419,7 +419,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         'Hits every foe next to the user. It may also lower their Special Attack by two stages.',
     seismictoss: "Hits the target for damage equal to the user's level.",
     selfdestruct:
-        'The user explodes, hitting every Pokémon next to it and destroying the walls and items in that area.',
+        'The user explodes. Every Pokémon next to it, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 40 HP, and a Fire type half that. Damp or rain stops it.',
     shadowball:
         "Hits a target from range. It may also lower the target's Special Defense by one stage.",
     shadowclaw: 'Hits the target. Critical hits are more likely.',

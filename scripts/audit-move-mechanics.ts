@@ -452,6 +452,8 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     range: 'range',
     damageRule: 'damage rule',
     selfKo: 'self-KO',
+    explosion: 'explosion',
+    hpCost: 'HP cost',
     charge: 'charge',
     recharge: 'recharge',
 };
@@ -583,9 +585,15 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
     const flags: string[] = [];
     const chained = [...new Set(laidOnOthers(name, mechanics, target).filter(status => TURN_COSTING.has(status)))].sort();
     for (const status of chained) flags.push(`chain ${status}`);
-    if (mechanics.damageRule === 'fixed' && !HALVING_MOVES.has(normalizedId(name))) flags.push('KO fixed');
+    // An explosion's flat bite is a foe's: a team member loses half its
+    // current HP (doc 83 §3.16), so it is never a one-shot on the team.
+    if (mechanics.damageRule === 'fixed' && !HALVING_MOVES.has(normalizedId(name)) && !mechanics.explosion) {
+        flags.push('KO fixed');
+    }
     if (mechanics.damageRule === 'ohko') flags.push('KO one-hit');
-    if (mechanics.selfKo) flags.push('KO self');
+    // Only an explosion can still knock out its own user (a foe's flat bite,
+    // a teammate on 1 HP). Every other price stops at 1 HP.
+    if (mechanics.explosion) flags.push('KO self');
     const share = referenceOneShotShare(name, mechanics);
     if (share !== null && share > ONE_SHOT_SHARE) flags.push(`KO ${Math.round(share * 100)}% HP`);
     if ((mechanics.range === 'room' || mechanics.range === 'floor') && touchesBodies(name, mechanics, target, category)) {
@@ -814,7 +822,7 @@ export function renderAudit(rows: readonly MoveRow[]): string {
     lines.push('- **Reached by:** `L` level-up learnsets and `E` egg learnsets (species counts), `TM` a disc.');
     lines.push('- **Enemies:** the species whose spawn kit carries it, then bosses and dojo opponents.');
     lines.push('- **Starters by Lv 20:** quiz starters and partners whose level-5 kit or level-up moves through 20 carry it.');
-    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO fixed\`, \`KO one-hit\`, \`KO self\`, or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
+    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO self\` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); \`KO fixed\`, \`KO one-hit\` or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
     lines.push('- **Check:** for the priority subset only. `same` found no difference; `differs` names who owns the fix; `unchecked` is a damaging move in no category whose dex effect is handled nowhere by name, which plays as plain damage and still wants a Bulbapedia check.');
     lines.push('');
     lines.push('## Differences');

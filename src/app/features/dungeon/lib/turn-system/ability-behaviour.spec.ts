@@ -306,11 +306,20 @@ describe('ability behaviour: the damage path', () => {
             const bystander = foe('Psyduck', bystanderAbility);
             const ctx = makeContext([electrode, bystander]);
             strike(electrode, bystander, 'Self-Destruct', ctx);
-            return { userHp: electrode.stats.hp, messages: ctx.messages };
+            return {
+                userHp: electrode.stats.hp,
+                maxHp: electrode.stats.maxHp,
+                bystanderHp: bystander.stats.hp,
+                bystanderMaxHp: bystander.stats.maxHp,
+                messages: ctx.messages,
+            };
         };
-        expect(build('Sturdy').userHp).toBe(0);
+        // Without Damp the blast goes off and catches its user too (EoS: half its HP).
+        const undamped = build('Sturdy');
+        expect(undamped.userHp).toBeLessThan(undamped.maxHp);
         const damped = build('Damp');
-        expect(damped.userHp).toBeGreaterThan(0);
+        expect(damped.userHp).toBe(damped.maxHp);
+        expect(damped.bystanderHp).toBe(damped.bystanderMaxHp);
         expect(damped.messages.join(' ')).toMatch(/Damp/);
     });
 

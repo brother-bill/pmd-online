@@ -131,6 +131,12 @@ export interface PMDDamageContext {
      */
     attackerHp?: number;
     defenderHp?: number;
+    /**
+     * The defender is on the player's team: an explosion takes half a team
+     * member's current HP and a flat number from anyone else (EoS). Absent,
+     * the defender is taken to be the attacker's foe (`!isTeamMember`).
+     */
+    defenderOnTeam?: boolean;
     /** Psywave's share of the user's level in 256ths, rolled once per use (`rollPsywave`). */
     psywaveRatio?: number;
     /** Present's gift power for this use (`rollPresent`); the heal never reaches the calc. */
