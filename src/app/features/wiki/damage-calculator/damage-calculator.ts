@@ -6,6 +6,7 @@ import { ITEM_REGISTRY, getItemDef } from '../../../shared/config/item-registry'
 import {
     DEFAULT_PMD_STAT_STAGES,
     explainPMDDamage,
+    getMoveMechanics,
     getPMDMove,
     getPMDSpecies,
     moveDamageRule,
@@ -258,7 +259,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     defenderBody.stats.maxHp = defenderBody.stats.hp = defenderHp;
 
     const pmdMove = getPMDMove(inputs.move);
-    const dexMove = gen.moves.get(inputs.move);
+    const { hits } = getMoveMechanics(inputs.move);
     const rule = moveDamageRule(pmdMove.id);
     const attackStage = 10 + clamp(attacker.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
     const defenseStage = 10 + clamp(defender.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
@@ -272,7 +273,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         attackerHalfSpeed: false,
         attackerIq: 0,
         movePpFraction: rule === 'pp' ? 1 : undefined,
-        hitsOverride: dexMove?.multihit ? 1 : undefined,
+        hitsOverride: hits ? 1 : undefined,
         attackerLevel: attacker.level,
         defenderLevel: defender.level,
         attackerStatStages: { ...DEFAULT_PMD_STAT_STAGES, atk: attackStage, spAtk: attackStage },
@@ -317,7 +318,6 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
                 : null;
     const landed = rolls.map(roll => (noDamage ? 0 : roll.landed));
     const range = [Math.min(...landed), Math.max(...landed)] as const;
-    const multihit = dexMove?.multihit;
     return {
         inputs,
         attackerTypes: attackerBody.stats.types as TypeName[],
@@ -326,7 +326,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         hpMultiplier,
         moveType: trace.moveType,
         category: pmdMove.category,
-        strikes: multihit === undefined ? null : typeof multihit === 'number' ? [multihit, multihit] : [multihit[0], multihit[1]],
+        strikes: hits ? [hits.min, hits.max] : null,
         engine,
         trace,
         layers,

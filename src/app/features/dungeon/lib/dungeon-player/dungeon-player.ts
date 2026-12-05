@@ -33,6 +33,8 @@ import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 import type { DevToolSwitches } from '../dungeon-debugger';
 import { RestHold, type RestStopReason, type RestWatch } from './rest-hold';
+import { HungerStop } from './hunger-stop';
+import type { BellyWarningLevel } from '../turn-system/belly-warning';
 
 interface MovementInput {
     dx: number;
@@ -175,6 +177,19 @@ export class DungeonPlayer {
         return (this.restHold ??= new RestHold());
     }
     private restHold?: RestHold;
+    /**
+     * The hunger stop on a held walk or sprint (#5509, `hunger-stop.ts`):
+     * the belly's warning level now (`bellyWarningLevel`), wired by the
+     * scene. Unset, a held walk never stops for hunger.
+     */
+    public bellyWarning?: () => BellyWarningLevel;
+    /** A held walk just stopped because the belly crossed a warning line: the scene says why. */
+    public onHungerStop?: (level: BellyWarningLevel) => void;
+    /** Made on first use, like `rest`: the walker specs build this class over its prototype. */
+    private get hunger(): HungerStop {
+        return (this.hungerStop ??= new HungerStop());
+    }
+    private hungerStop?: HungerStop;
     /**
      * Confusion (doc 07 §1), wired by the turn engine. The leader's step and
      * swing animate straight off the keypress, so the roll has to happen HERE,
@@ -457,6 +472,7 @@ export class DungeonPlayer {
                     this.stepOvershot = this.settleOvershoot(
                         !!o && o.dx === stepDx && o.dy === stepDy && o.frame + 1 === this.frameNumber(),
                     );
+                    this.noteHungerStep();
                     this.startMovement(stepDx, stepDy);
                     this.startWalkAnimation();
                     this.walkFirstFrame();
@@ -509,6 +525,8 @@ export class DungeonPlayer {
                         this.prevGamepadA = aPressed;
                     }
                     this.readRunHeld(gamepad, uiCaptured);
+                    // A direction let go (keys and stick) ends a hunger stop.
+                    if (this.bellyWarning) this.hunger.release(this.isDirectionHeld());
 
                     const faceToggled = this.isFaceToggled?.() ?? false;
                     if (faceToggled && !this.rotationLocked) {
@@ -570,8 +588,13 @@ export class DungeonPlayer {
                             this.drawRotationHighlight();
                         }
                     } else {
+                        this.observeHunger();
                         const { dx, dy } = this.readInput();
-                        if (dx !== 0 || dy !== 0) {
+                        if ((dx !== 0 || dy !== 0) && this.hungerStop?.holding) {
+                            // Hunger stop (`hunger-stop.ts`): the leader stands
+                            // until the direction is let go and pressed again.
+                            if (!this.pendingWalkToIdle) this.scheduleIdleAfterWalkCycle();
+                        } else if (dx !== 0 || dy !== 0) {
                             this.cancelPendingWalkToIdle();
                             this.input$.next({ dx, dy, timestamp: time });
                         } else if (!this.isDirectionHeld()) {
@@ -757,6 +780,8 @@ export class DungeonPlayer {
         if (frame === null || carryPx <= 0 || !this.overshootTrust) return;
         if (this.isMoving || this.isAttacking || this.isWarping || this.isDisplacing || this.rotationLocked) return;
         if (this.isUiCaptured?.()) return;
+        // A starving step stops the held walk after it (`hunger-stop.ts`).
+        if (this.hungerStop?.holding) return;
         // Something the landing did has already moved the body.
         if (this.sprite.x !== worldX || this.sprite.y !== worldY) return;
         const held = this.readRawDirection();
@@ -1255,6 +1280,26 @@ export class DungeonPlayer {
         if (this.rotationLocked) this.drawRotationHighlight();
     }
 
+    /**
+     * Each idle frame: the belly's level, for the hunger stop. A rise while a
+     * direction is held stops the walk and the scene says why.
+     */
+    private observeHunger(): void {
+        if (!this.bellyWarning) return;
+        const stopped = this.hunger.observe(this.bellyWarning(), this.isDirectionHeld());
+        if (stopped !== null) this.onHungerStop?.(stopped);
+    }
+
+    /**
+     * A turn a held or pressed direction spent (a step, a confused stumble).
+     * Starving, the next one needs a fresh press. A click walk's step holds
+     * no direction and keeps its own stop rule.
+     */
+    private noteHungerStep(): void {
+        if (!this.bellyWarning || !this.isDirectionHeld()) return;
+        this.hunger.stepped(this.bellyWarning());
+    }
+
     /** Check raw cursor/gamepad state regardless of turnLocked — used to keep walk animation smooth */
     private isDirectionHeld(): boolean {
         const kb = this.readKeyboardDirection();
@@ -1646,6 +1691,8 @@ export class DungeonPlayer {
     private spendTurnHolding(): void {
         const decided = this.onTurnActionDecided;
         if (!decided) return; // no prompt open — nothing to spend
+        // A held direction spent a turn as surely as a step does.
+        this.noteHungerStep();
         const held: EntityAction = { type: 'wait', confused: true };
         this.isAttacking = false;
         decided(held);

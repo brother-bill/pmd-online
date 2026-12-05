@@ -17886,7 +17886,9 @@
             "belly": {
                 "very-hungry": "You're getting very hungry...",
                 "getting-empty": "Your belly is getting empty...",
-                "starving": "You're starving! You lost 1 HP."
+                "starving": "You're starving! You lost {{amount}} HP.",
+                "walk-stopped": "{{name}} stops walking. Eat something soon!",
+                "walk-starving": "{{name}} is starving! Each step needs a fresh press now."
             },
             "weather": {
                 "buffets": "The {{weather}} buffets you! Lost {{amount}} HP.",
@@ -18098,6 +18100,9 @@
             "belly": "Belly",
             "hp_aria": "HP {{hp}} of {{max}}",
             "belly_aria": "Belly {{belly}} of {{max}}",
+            "belly_aria_hungry": "Belly {{belly}} of {{max}}, getting hungry",
+            "belly_aria_very_hungry": "Belly {{belly}} of {{max}}, very hungry",
+            "belly_aria_starving": "Belly {{belly}} of {{max}}, starving",
             "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
             "conditions": "Weather and conditions",
             "weather": {

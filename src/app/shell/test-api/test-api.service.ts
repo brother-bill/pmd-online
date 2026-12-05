@@ -1197,6 +1197,17 @@ export class TestApiService implements TestApiHookSink {
             setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
             clearWeather: () => this.store.clearWeather(),
             /**
+             * Set the leader's belly (#5509): the hunger lines, the HUD's
+             * low-belly state and the held walk's hunger stop, without
+             * walking hundreds of turns to reach them. The engine's own
+             * warning line still comes from its next personal tick.
+             */
+            setBelly: (belly: number) => {
+                const now = this.store.belly();
+                if (belly < now) this.store.depleteBelly(now - belly);
+                else this.store.restoreBelly(belly - now);
+            },
+            /**
              * Force this floor's DARKNESS (doc 30 §1.3). The registry ships
              * every dungeon undarkened while the mechanic is parked with the
              * owner (doc 30 §5), so this is how you SEE it: the mask, the

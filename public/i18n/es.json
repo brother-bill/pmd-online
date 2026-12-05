@@ -17528,7 +17528,9 @@
             "belly": {
                 "very-hungry": "Tienes muchísima hambre...",
                 "getting-empty": "Tu barriga se está vaciando...",
-                "starving": "¡Te mueres de hambre! Perdiste 1 PS."
+                "starving": "¡Te mueres de hambre! Perdiste {{amount}} PS.",
+                "walk-stopped": "{{name}} deja de caminar. ¡Come algo pronto!",
+                "walk-starving": "¡{{name}} se muere de hambre! Ahora cada paso necesita su propia pulsación."
             },
             "weather": {
                 "buffets": "¡{{weather}} te azota! Perdiste {{amount}} PS.",
@@ -17740,6 +17742,9 @@
             "belly": "Barriga",
             "hp_aria": "PS {{hp}} de {{max}}",
             "belly_aria": "Barriga {{belly}} de {{max}}",
+            "belly_aria_hungry": "Barriga {{belly}} de {{max}}, con hambre",
+            "belly_aria_very_hungry": "Barriga {{belly}} de {{max}}, con muchísima hambre",
+            "belly_aria_starving": "Barriga {{belly}} de {{max}}, muriéndote de hambre",
             "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
             "conditions": "Tiempo y estados",
             "weather": {
