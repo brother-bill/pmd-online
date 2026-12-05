@@ -410,6 +410,9 @@ export class ItemUseHandler {
         const used = await this.execute(def.effect, def, target, target, context, chosenMove);
         if (used) {
             this.store.removeFromInventory(itemKey);
+            // A taught move is the roster's the moment its disc is gone, not
+            // at the next checkpoint (player report 2026-12-04, Calm Mind).
+            if (def.effect.kind === 'teach-move') context.moveTaught?.(target);
             this.fillBellyFromEating(def, context);
             sendUse?.(itemKey, entity, false);
             // Orb flash etc. — the scene resolves and plays the particle

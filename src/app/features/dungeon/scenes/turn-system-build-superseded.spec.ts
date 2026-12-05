@@ -63,7 +63,7 @@ function makeScene(leaderEntry: PmdRosterEntry | undefined) {
         player,
         leaderEntry,
         currentPokemonId: '0025',
-        leaderMegaActive: false,
+        leaderMega: undefined,
         appearance: { bind: async () => () => undefined },
         session: { updateLocalStatus: vi.fn(), isActive: () => false },
         run: {

@@ -103,6 +103,7 @@ import {
     toggleMoveLink,
     wildRecruitChance,
     xpForLevel,
+    xpToNextLevel,
     xpYield,
     PMD_RECRUIT_DATA,
     bankedLevel,
@@ -917,6 +918,12 @@ export class TurnEngine implements TurnEngineContext {
     async promptMoveReplace(entity: DungeonEntity, newMove: string): Promise<string | null> {
         return this.onMoveReplacePrompt ? this.onMoveReplacePrompt(entity, newMove) : null;
     }
+
+    /**
+     * A TM taught `entity` a move (`ItemUseHandler`, after the disc is
+     * spent): the scene writes the moveset to the roster there and then.
+     */
+    onMoveTaught?: (entity: DungeonEntity) => void;
 
     /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
@@ -6551,6 +6558,31 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Probe/debug: lay an ordinary staircase (the floor's way down, neither
+     * hidden nor sealed) on the tile `dx`/`dy` from the leader, and report
+     * the tile (`__pmdTestApi.placeStairs`, #5511 part 4).
+     *
+     * For the two-client stairs spec: a generated floor's exit is wherever
+     * the seed put it, and walking a leader there measures the route, not
+     * the prompt. One step onto this tile is the real step, through the real
+     * tile handler and stairs prompt. Local only, like `debugPlaceFloorItem`:
+     * stairs are not shared floor state, and a party's vote carries only the
+     * floor number, so each client lays its own beside its own leader.
+     *
+     * Refused (null) on the leader's own tile, on a tile the leader cannot
+     * enter, and on one somebody stands on: a step there would be a turn to
+     * face them, never the stairs.
+     */
+    debugPlaceStairs(dx: number, dy: number): GridPosition | null {
+        if (dx === 0 && dy === 0) return null;
+        const pos = this.playerAdapter.position;
+        const at = { x: pos.x + dx, y: pos.y + dy };
+        if (!this.isWalkableFor(this.playerAdapter, at) || this.entityGrid.getAt(at)) return null;
+        this.dungeonState.setStairsAt(at.x, at.y);
+        return at;
+    }
+
+    /**
      * Probe/debug: take what is on a tile through the REAL tile handler —
      * same pickup, same `ITEM_PICKED_UP`, same multiplayer claim as walking
      * onto it. `dx`/`dy` are relative to the leader and default to its own
@@ -6915,6 +6947,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.sealedMoves = undefined;
         stats.grudge = undefined;
         stats.protectGuard = undefined;
+        stats.statusRecovery = undefined;
         stats.lastMoveUsed = undefined;
         this.fatalDamage = null;
         this.mercyEndureUsed = false;
@@ -7793,6 +7826,7 @@ export class TurnEngine implements TurnEngineContext {
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
+            moveTaught: entity => this.onMoveTaught?.(entity),
         };
     }
 
@@ -8160,11 +8194,16 @@ export class TurnEngine implements TurnEngineContext {
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
-            // leader's — the 50% ally split was invisible before
-            this.addMessage('dungeon.log.exp.gained', {
-                name: who(member),
-                amount: gained,
-            });
+            // leader's — the 50% ally split was invisible before — with
+            // what is left to the next REAL level (Discord request
+            // 2026-12-05), the same reading as the HUD's EXP bar.
+            const toNext = xpToNextLevel(member.stats.level, member.stats.xp);
+            this.addMessage(
+                toNext ? 'dungeon.log.exp.gained-next' : 'dungeon.log.exp.gained',
+                toNext
+                    ? { name: who(member), amount: gained, remaining: toNext.remaining, level: toNext.next }
+                    : { name: who(member), amount: gained },
+            );
 
             // First-clear cap (doc 02 §3.1): the XP is the real Pokémon's and
             // stays banked; the body keeps fighting at the cap. The log still

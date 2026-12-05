@@ -60,6 +60,12 @@ export interface MoveEffect {
     readonly status: string | null;
     /** The dex's volatile id (`'flinch'`, `'confusion'`), when it has one. */
     readonly volatileStatus: string | null;
+    /**
+     * A secondary that lays ONE of these, picked with one more draw once the
+     * chance lands (Tri Attack, Dire Claw: `status-chance.ts`'s
+     * `RANDOM_STATUS_EFFECTS`), or `null`. `lays` is `null` for one.
+     */
+    readonly laysOneOf: readonly StatusType[] | null;
     /** Stages laid on the target, in steps (`stat-stages.ts`). */
     readonly boosts: StageSteps | null;
     /** Stages laid on the user, in steps (`stat-stages.ts`). */

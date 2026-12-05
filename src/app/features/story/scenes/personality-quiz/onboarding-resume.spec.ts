@@ -74,12 +74,16 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
      * the dialog's card showed, omitted for a result that carries none.
      */
     const scene = (opts: {
-        partnerPick?: 'answer' | 'reload';
+        /** How each partner pick ends, in order: answered, still open at a reload, or closed with no pick. */
+        partnerPick?: 'answer' | 'reload' | readonly ('answer' | 'reload' | 'close')[];
         choose?: 0 | 1 | 'reload' | { species: string };
         gender?: 'M' | 'F';
         questions?: 'pack';
     } = {}) => {
         const { partnerPick = 'answer', choose = 0 } = opts;
+        const picks = typeof partnerPick === 'string' ? [] : [...partnerPick];
+        const nextPick = () => (typeof partnerPick === 'string' ? partnerPick : picks.shift() ?? 'answer');
+        const active = { value: true };
         const opened: unknown[] = [];
         const data = new Map<unknown, unknown>();
         const stand = Object.assign(Object.create(PersonalityQuizScene.prototype), {
@@ -106,16 +110,19 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
                     if (component === PartnerSelectDialogComponent) {
                         // As the real pick: never the starter it is told to leave out.
                         const excluded = (config?.data as PartnerSelectData).excludeSpecies;
-                        return { closed: partnerPick === 'answer' ? of(excluded === PARTNER ? 'Meowth' : PARTNER) : NEVER };
+                        const pick = nextPick();
+                        if (pick === 'close') return { closed: of(undefined) };
+                        return { closed: pick === 'answer' ? of(excluded === PARTNER ? 'Meowth' : PARTNER) : NEVER };
                     }
                     return { closed: of(undefined) };
                 }),
             },
             transitionTo: vi.fn(async () => undefined),
             transitionToKey: vi.fn(),
+            scene: { isActive: () => active.value },
         });
         return {
-            stand, opened,
+            stand, opened, active,
             choiceData: () => data.get(StarterChoiceDialogComponent) as StarterChoiceData | undefined,
             partnerData: () => data.get(PartnerSelectDialogComponent) as PartnerSelectData | undefined,
             init: (initData?: object) => stand['onInit'](initData) as Promise<void>,
@@ -153,6 +160,62 @@ describe('the first run resumes where a reload left it', () => {
         expect((await f.save.getProfile()).partnerRosterId).toBe(roster.find(r => r.species === PARTNER)?.id);
         expect(second.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
         expect(await f.save.onboardingOwed()).toBeNull();
+    });
+
+    describe('the partner pick never ends in the square without a Partner (player report 2026-12-03)', () => {
+        const picks = (opened: unknown[]) => opened.filter(c => c === PartnerSelectDialogComponent).length;
+
+        it('the first run\'s pick closed with no choice is asked again, then the beach', async () => {
+            const f = fixture();
+            const s = f.scene({ partnerPick: ['close', 'answer'] });
+            await s.init();
+            s.stand['natureScores'] = { [NATURE]: 3 };
+            await s.stand['processQuizResults']();
+            expect(picks(s.opened)).toBe(2);
+            expect((await f.save.getRoster()).map(r => r.species).sort()).toEqual([PARTNER, STARTER].sort());
+            expect(s.stand.transitionTo).toHaveBeenCalledTimes(1);
+            expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
+            expect(await f.save.onboardingOwed()).toBeNull();
+        });
+
+        it('a resumed pick closed with no choice is asked again, then the beach', async () => {
+            const f = fixture();
+            await f.save.completeQuiz(NATURE, STARTER);
+            const s = f.scene({ partnerPick: ['close', 'close', 'answer'] });
+            await s.init();
+            expect(picks(s.opened)).toBe(3);
+            expect(s.stand.transitionTo).toHaveBeenCalledTimes(1);
+            expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
+            expect(await f.save.onboardingOwed()).toBeNull();
+        });
+
+        it('a Partner that failed to save is asked for again', async () => {
+            const f = fixture();
+            await f.save.completeQuiz(NATURE, STARTER);
+            const real = f.save.recruitPartner.bind(f.save);
+            const recruit = vi.spyOn(f.save, 'recruitPartner')
+                .mockRejectedValueOnce(new Error('QuotaExceededError'))
+                .mockImplementation(real);
+            const s = f.scene();
+            await s.init();
+            expect(recruit).toHaveBeenCalledTimes(2);
+            expect(picks(s.opened)).toBe(2);
+            expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
+            expect(await f.save.onboardingOwed()).toBeNull();
+        });
+
+        it('a pick closed because the scene left goes nowhere and writes nothing: the next Play resumes there', async () => {
+            const f = fixture();
+            await f.save.completeQuiz(NATURE, STARTER);
+            const s = f.scene({ partnerPick: ['close'] });
+            s.active.value = false;
+            await s.init();
+            expect(picks(s.opened)).toBe(1);
+            expect(s.stand.transitionTo).not.toHaveBeenCalled();
+            expect(s.stand.transitionToKey).not.toHaveBeenCalled();
+            expect(await f.save.getRoster()).toHaveLength(1);
+            expect(await f.save.onboardingOwed()).toBe('partner');
+        });
     });
 
     it('a reload inside completeQuiz asks the saved verdict\'s choice again, then the pick', async () => {
@@ -540,15 +603,16 @@ describe('a tent retake is the same fair sitting as the first quiz (owner 2026-1
 
 describe('onboardingOwed', () => {
     const done = '2026-12-02T10:00:00.000Z';
+    const none = { storyBegun: false, tutorialRecorded: false };
     it.each([
-        ['no quiz yet', { rosterIds: [], clearedCount: 0, storyBegun: false }, null],
-        ['stamped, no starter', { quizCompletedAt: done, rosterIds: [], clearedCount: 0, storyBegun: false }, 'starter'],
-        ['starter only', { quizCompletedAt: done, rosterIds: ['a'], clearedCount: 0, storyBegun: false }, 'partner'],
-        ['partner recorded', { quizCompletedAt: done, partnerRosterId: 'b', rosterIds: ['a', 'b'], clearedCount: 0, storyBegun: false }, null],
-        ['partner recorded but gone', { quizCompletedAt: done, partnerRosterId: 'b', rosterIds: ['a'], clearedCount: 0, storyBegun: false }, 'partner'],
-        ['a second member cast() adopts', { quizCompletedAt: done, rosterIds: ['a', 'b'], clearedCount: 0, storyBegun: false }, null],
-        ['a solo save whose story has begun', { quizCompletedAt: done, rosterIds: ['a'], clearedCount: 0, storyBegun: true }, null],
-        ['a legacy solo save that cleared a dungeon', { quizCompletedAt: done, rosterIds: ['a'], clearedCount: 1, storyBegun: false }, null],
+        ['no quiz yet', { rosterIds: [], ...none }, null],
+        ['stamped, no starter', { quizCompletedAt: done, rosterIds: [], ...none }, 'starter'],
+        ['starter only', { quizCompletedAt: done, rosterIds: ['a'], ...none }, 'partner'],
+        ['partner recorded', { quizCompletedAt: done, partnerRosterId: 'b', rosterIds: ['a', 'b'], ...none }, null],
+        ['partner recorded but gone', { quizCompletedAt: done, partnerRosterId: 'b', rosterIds: ['a'], ...none }, 'partner'],
+        ['a second member cast() adopts', { quizCompletedAt: done, rosterIds: ['a', 'b'], ...none }, null],
+        ['a solo save whose cold open is recorded', { quizCompletedAt: done, rosterIds: ['a'], ...none, storyBegun: true }, null],
+        ['a solo save whose tutorial is recorded (a skip)', { quizCompletedAt: done, rosterIds: ['a'], ...none, tutorialRecorded: true }, null],
     ] as const)('%s', (_name, save, expected) => {
         expect(onboardingOwed(save)).toBe(expected);
     });

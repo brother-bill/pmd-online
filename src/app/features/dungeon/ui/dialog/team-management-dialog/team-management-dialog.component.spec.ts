@@ -24,6 +24,7 @@ import { PORTRAIT_DETAIL_QUERY } from '../../../../../shared/components/hover-de
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { pullPageTrigger } from '../../../../../../testing/fake-gamepad';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
+import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { openStatusPanel } from '../status-panel-dialog/status-panel-dialog.component';
 import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
@@ -980,6 +981,17 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(storageCells()[0].getAttribute('aria-expanded')).toBe('true');
         expect(menu()!.closest('.cdk-overlay-container')).not.toBeNull();
         expect(pane().contains(menu())).toBe(false);
+    });
+
+    it('states the party size the slot rule allows, on the Team tab and on Join (players\' report 2026-12)', async () => {
+        const followers = MAX_PARTY_SLOT;
+        expect(pane().querySelector('.hint')!.textContent).toContain(
+            `The leader and up to ${followers} more Pokémon enter dungeons together.`,
+        );
+        await pressCell(storageCells()[0]);
+        expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(
+            `Leader + up to ${followers} more Pokémon`,
+        );
     });
 
     it('focuses the first item on open and walks the rest with the arrows', async () => {

@@ -161,10 +161,11 @@ describe('the leader block’s words are the pack’s, in every language', () =>
         const [hp, exp, belly] = hud.meters();
         expect(text(hp.querySelector('.key'))).toBe('«HP»');
         expect(hp.getAttribute('aria-label')).toBe('«HP 14 of 19»');
-        expect(text(exp.querySelector('.key'))).toBe('«EXP»');
-        // 5³ = 125 to 6³ = 216: 45 of 91 is 49%.
-        expect(exp.getAttribute('aria-label')).toBe('«Experience: 49% of the way to level 6»');
-        expect(text(exp.querySelector('.value'))).toBe('49%');
+        // Discord request 2026-12-05: the number is the EXP still to earn.
+        expect(text(exp.querySelector('.key'))).toBe('«Next»');
+        // 5³ = 125 to 6³ = 216: 45 of 91 is 49%, and 46 still to go.
+        expect(exp.getAttribute('aria-label')).toBe('«Experience: 46 more to level 6, 49% of the way»');
+        expect(text(exp.querySelector('.value'))).toBe('46');
         expect(text(belly.querySelector('.key'))).toBe('«Belly»');
         expect(belly.getAttribute('aria-label')).toBe('«Belly 80 of 100»');
     });
@@ -201,23 +202,26 @@ describe('the leader block’s meters (WCAG 1.4.3 / 1.4.1)', () => {
 
 describe('the EXP bar reads the REAL level (doc 69 §3 [G])', () => {
     it('measures from this level’s threshold to the next', () => {
-        expect(expProgress({ level: 5, xp: 125 })).toEqual({ percent: 0, next: 6 });
-        expect(expProgress({ level: 5, xp: 215 })).toEqual({ percent: 98, next: 6 });
+        expect(expProgress({ level: 5, xp: 125 })).toEqual({ percent: 0, next: 6, remaining: 91 });
+        expect(expProgress({ level: 5, xp: 215 })).toEqual({ percent: 98, next: 6, remaining: 1 });
     });
 
     it('a capped body fills toward its real next level, off its banked XP', () => {
         // Capped at 5, really level 10 (1000 XP), halfway-ish to 11 (1331).
-        expect(expProgress({ level: 5, xp: 1165 })).toEqual({ percent: 49, next: 11 });
+        expect(expProgress({ level: 5, xp: 1165 })).toEqual({ percent: 49, next: 11, remaining: 166 });
     });
 
     it('a body with no XP yet sits at the start of its level; the top level is full', () => {
-        expect(expProgress({ level: 7 })).toEqual({ percent: 0, next: 8 });
-        expect(expProgress({ level: 100, xp: 1_000_000 })).toEqual({ percent: 100, next: null });
+        expect(expProgress({ level: 7 })).toEqual({ percent: 0, next: 8, remaining: 169 });
+        expect(expProgress({ level: 100, xp: 1_000_000 })).toEqual({ percent: 100, next: null, remaining: null });
     });
 
     it('says the top level in words rather than a percentage of nothing', () => {
         const hud = render([], { stats: { hp: 1, maxHp: 1, level: 100, xp: 1_000_000 } });
-        expect(hud.meters()[1].getAttribute('aria-label')).toBe('Experience: top level reached');
+        const exp = hud.meters()[1];
+        expect(exp.getAttribute('aria-label')).toBe('Experience: top level reached');
+        expect(text(exp.querySelector('.key'))).toBe('EXP');
+        expect(text(exp.querySelector('.value'))).toBe('MAX');
     });
 });
 

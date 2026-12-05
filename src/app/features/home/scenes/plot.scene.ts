@@ -860,6 +860,15 @@ export class PlotScene extends DistrictScene {
     private pendingRoomSpawn?: { cell: { x: number; y: number }; face?: 'up' | 'down' };
     /** Bumped per inner-door walk: only the latest one's reveal gives the walker back (`walkThroughInnerDoor`). */
     private innerDoorWalk = 0;
+    /**
+     * Where the last inner door gave the walker back: the room and the cell
+     * they stood on at the moment they were unlocked (`walkThroughInnerDoor`),
+     * cleared as the next walk starts and on every visit (`onInit`). A probe asserts the arrival on this
+     * (`homeInteract().doorArrival`): a key still held at the unlock walks
+     * them on into the room by design, so the cell they stand on a round trip
+     * later says how slow the round trip was, not where the door put them.
+     */
+    private innerDoorArrival: { roomId: string; cell: { x: number; y: number } } | null = null;
     /** Says which room an inner door led to (`walkThroughInnerDoor`): the canvas changing says nothing to a screen reader. */
     private readonly roomAnnouncer = inject(LiveAnnouncer);
 
@@ -1858,6 +1867,8 @@ export class PlotScene extends DistrictScene {
         const arrival = data as { from?: unknown; back?: unknown } | undefined;
         this.returnSpot = !this.roomScene && arrival?.from === 'room' ? parseYardSpot(arrival.back) : null;
         this.returnSpotUnchecked = this.returnSpot !== null;
+        // The scene is reused across visits: an arrival is this visit's.
+        this.innerDoorArrival = null;
     }
 
     // ─── the Decorate entry (decorate-entry.ts) ───
@@ -3659,6 +3670,11 @@ export class PlotScene extends DistrictScene {
         innerDoor: { at: { x: number; y: number }; intent: 'up' | 'down'; wall: { x: number; y: number } | null; to: string } | null;
         /** The cell the walker stands on in a room, or null outside. */
         walkerCell: { x: number; y: number } | null;
+        /**
+         * Where the last inner door gave the walker back (the room and the
+         * cell at the unlock), or null before one has (`innerDoorArrival`).
+         */
+        doorArrival: { roomId: string; cell: { x: number; y: number } } | null;
     } {
         const interaction = this.interiorOpen
             ? this.interiorInteraction()
@@ -3683,6 +3699,9 @@ export class PlotScene extends DistrictScene {
             innerDoor: inner ? { at: { ...inner.at }, intent: inner.intent, wall: inner.wall ? { ...inner.wall } : null, to: inner.to } : null,
             walkerCell: this.interiorOpen && this.player?.sprite
                 ? worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y)
+                : null,
+            doorArrival: this.innerDoorArrival
+                ? { roomId: this.innerDoorArrival.roomId, cell: { ...this.innerDoorArrival.cell } }
                 : null,
         };
     }
@@ -5421,6 +5440,7 @@ export class PlotScene extends DistrictScene {
         if (!this.visits.readOnly() && index < 0) return;
         this.departing = true;
         this.player.inputLocked = true;
+        this.innerDoorArrival = null;
         this.clickWalk.cancel();
         const curtain = this.sceneLoading;
         try {
@@ -5465,7 +5485,14 @@ export class PlotScene extends DistrictScene {
                 // a key still held walks on into the room, in sight.
                 const walk = ++this.innerDoorWalk;
                 const unlock = () => {
-                    if (this.scene.isActive() && walk === this.innerDoorWalk && !this.departing) this.player.inputLocked = false;
+                    if (!this.scene.isActive() || walk !== this.innerDoorWalk || this.departing) return;
+                    this.player.inputLocked = false;
+                    // Same tick as the unlock, so no frame has moved them yet.
+                    const roomId = this.viewRoom()?.id;
+                    const sprite = this.player.sprite;
+                    this.innerDoorArrival = roomId && sprite
+                        ? { roomId, cell: worldToCell(this.houseOrigin, sprite.x, sprite.y) }
+                        : null;
                 };
                 if (curtain) void curtain.arrive(this.scene.key).finally(unlock);
                 else {
