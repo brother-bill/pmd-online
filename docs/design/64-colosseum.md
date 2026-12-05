@@ -2284,7 +2284,7 @@ that a bank ships for it.
   front instead of down a line, Rock Slide no longer hits the whole room,
   Thunder Wave, Toxic, Will-O-Wisp and Confuse Ray lost their ten-tile reach,
   and the 58 EoS moves the classifier let cut corners no longer do. The bank
-  was regenerated with `pnpm sim:colosseum bank --shards 3` ("BANK_NUMBERS"),
+  was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion fd8bd16f: 113 rows, 88064 sims, 307 candidates"),
   and `bank.ve88997e1.json` is gone. §9.5's curve was not re-measured on it.
   (This branch had first regenerated it as `72282a6f` over `43879917`, then
   as `dbedbb25` over `63262338`, before the stat-move counts, the
