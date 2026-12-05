@@ -226,6 +226,25 @@ describe('every anim() emote on the local walker (owner 2026-12-03)', () => {
         expect(timers, 'the hold timer is still pending, and harmless').toHaveLength(1);
     });
 
+    it('draws every frame of the gesture, however slow the device; an attack keeps Phaser\'s catch-up', async () => {
+        // The game clock runs in wall time, so on a device drawing a frame
+        // every 400ms Phaser's catch-up ran a 0.35s Pose to its end inside
+        // one step, and the walker stood the body up before it was drawn
+        // (e2e nightly run 47459928541). An emote's play turns the catch-up
+        // off for that play alone.
+        const { player, frame } = await walker(SPECIES[1]);
+        const { stage } = stageFor(() => player.driver);
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.pose')!, 'Show Off');
+        await settle();
+        frame();
+        const body = player.sprite as unknown as FakeSprite;
+        expect(player.driver!.shownAnimation).toBe('Pose');
+        expect(body.playConfig).toMatchObject({ skipMissedFrames: false });
+
+        player.driver!.playNamed('Attack', 'down');
+        expect(body.playConfig?.skipMissedFrames, 'a play that is not an emote is left as it was').toBeUndefined();
+    });
+
     it("an older emote's timer does not cut a newer one short", async () => {
         const { player, frame } = await walker(SPECIES[1]);
         const { stage, timers } = stageFor(() => player.driver);
