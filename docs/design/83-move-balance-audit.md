@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **219** carry a risk flag: 77 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **54** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
+- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **53** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -59,7 +59,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Psycho Cut | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Psycho_Cut_(move)) |
 | Razor Leaf | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Razor_Leaf_(move)) |
 | Razor Wind | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Razor_Wind_(move)) |
-| Retaliate | plain damage: no Attack rise when a teammate faints | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Retaliate_(move)) |
 | Shadow Claw | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Shadow_Claw_(move)) |
 | Sky Attack | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Sky_Attack_(move)) |
 | Slash | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Slash_(move)) |
@@ -667,7 +666,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Refresh | ✓ | range | accuracy eos, range eos | L15 E33 | Altaria, Corsola, Happiny +4 |   |   | same |
 | Relic Song |  | status-chance | range eos | L1 | boss: Meloetta |   | chain sleep | same |
 | Rest | ✓ |   | accuracy eos, range eos | L56 | Barboach, Beartic, Cetoddle +23 |   |   | same |
-| Retaliate |  |   |   | L25 E7 | Bisharp, Dewott, Doublade +5; boss: Cobalion, Keldeo +2 |   |   | differs (no category ticket) |
+| Retaliate |  |   |   | L25 E7 | Bisharp, Dewott, Doublade +5; boss: Cobalion, Keldeo +2 |   |   | same |
 | Return | ✓ | fixed-damage | damage rule override | L1 |   |   |   |   |
 | Revelation Dance |  |   |   | L1 | Oricorio |   |   | unchecked |
 | Revenge | ✓ | counter | range eos | L23 E32 | Croagunk, Dewott, Machoke +4; dojo: Croagunk |   |   | same |

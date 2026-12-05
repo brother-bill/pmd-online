@@ -161,6 +161,7 @@ import {
 import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
+import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
@@ -1795,6 +1796,7 @@ export class TurnEngine implements TurnEngineContext {
                     enemy.destroy();
                     this.ppTracker.removeEntity(enemy.id);
                     this.enemies = this.enemies.filter(e => e.id !== enemy.id);
+                    this.rallyRetaliators(enemy);
                     enemies.splice(i, 1);
                     sweptEnemy = true;
                 }
@@ -4823,6 +4825,9 @@ export class TurnEngine implements TurnEngineContext {
      * has not reached its hit on this screen yet (doc 51 §2).
      */
     removeEntity(entity: DungeonEntity, opts: { keepBody?: boolean } = {}): void {
+        // Asked before the removal: a body taken off twice (a second report
+        // of one faint) rallies its Retaliate teammates once.
+        const onBoard = this.entityGrid.getById(entity.id) === entity || this.enemies.includes(entity);
         this.entityGrid.remove(entity);
         // The leader only leaves the BOARD. Its body outlives the faint: in
         // a party it goes down as a spectator and a teammate's seed stands
@@ -4835,8 +4840,32 @@ export class TurnEngine implements TurnEngineContext {
         if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
+        if (onBoard) this.rallyRetaliators(entity);
         if (!opts.keepBody) entity.destroy();
         this.checkAnnihilationVictory();
+    }
+
+    /**
+     * Retaliate (`retaliate.ts`): a teammate that FAINTED (a walk-off, a
+     * recruit or a cleared board leaves at HP above 0) sharply raises the
+     * Attack of everyone on its side who knows the move. Every faint that
+     * leaves the board passes here or the enemy phase's dead-sweep.
+     *
+     * The leader is not among the fallen: its faint ends a solo run, and in
+     * a party it goes down as a spectator beside teammates whose bodies are
+     * their own clients'. A puppet raises no enemy: the floor host owns
+     * enemy stages, as it owns their HP.
+     */
+    private rallyRetaliators(fallen: DungeonEntity): void {
+        if (fallen.stats.hp > 0 || fallen.isDecoy || fallen.isRemotePeer) return;
+        const enemySide = isEnemy(fallen);
+        if (enemySide && this.isPuppet()) return;
+        const team = enemySide ? this.enemies : [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        const lines: LogLine[] = [];
+        for (const mate of retaliators(fallen, team)) {
+            CombatResolver.applyStatStageDeltas(mate, { ...RETALIATE_ATTACK_DELTA }, lines, this);
+        }
+        for (const line of lines) this.addMessage(line);
     }
 
     /** Read live replicas for the two-browser probe, independent of UI snapshots. */
