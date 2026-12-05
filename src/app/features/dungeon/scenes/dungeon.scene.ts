@@ -8374,6 +8374,10 @@ export class DungeonScene extends BaseScene {
         this.carryOver = {
             ...(opts.board ? { board: captureBoard(this.playerAdapter) } : {}),
             stats: { ...this.playerAdapter.stats },
+            // The forme those stats are in. A leader switch hands this carry
+            // to the old leader as an ALLY, which never stays Mega
+            // (`carriedAllyStats`), so the Mega numbers have to be undone.
+            ...(this.playerAdapter.megaForme ? { megaForme: this.playerAdapter.megaForme } : {}),
             moves: [...this.playerAdapter.moves],
             // PP carries across floors — each floor builds a FRESH engine +
             // PPTracker, and without this snapshot every floor advance
@@ -8391,7 +8395,6 @@ export class DungeonScene extends BaseScene {
                 this.allyCarry.set(ally.id, {
                     ...(opts.board ? { board: captureBoard(ally) } : {}),
                     stats: { ...ally.stats },
-                    ...(ally.megaForme ? { megaForme: ally.megaForme } : {}),
                     moves: [...ally.moves],
                     pp: this.turnEngine?.getPpSnapshot(ally.id),
                 });
@@ -8702,11 +8705,9 @@ export class DungeonScene extends BaseScene {
         if (!this.entityGrid) return false;
         const spriteId = String(entry.dexNo).padStart(4, '0');
         const carry = this.allyCarry.get(entry.id);
-        // Mega (2026-07-16): an ally holding its stone enters in mega form.
-        // What it holds is the board's after a leader switch: the roster
-        // entry can lag the live slot (see `BoardCarry.held`).
-        const held = carry?.board?.held ? carry.board.held.item : entry.heldItem;
-        const mega = megaFormeFor({ ...entry, heldItem: held }, 'held-stone');
+        // Only the LEADER can Mega Evolve (owner, 2026-12-04): a party ally
+        // holding its own stone spawns in its base form, with base stats, and
+        // has no Mega form. Co-op teammates are peers, each their own leader.
         // An ally's own moves decide its animation set the same way an
         // enemy's do, so they are resolved BEFORE the sprite: the carried
         // set first (it survives a floor change), then the roster entry's,
@@ -8717,14 +8718,12 @@ export class DungeonScene extends BaseScene {
               ? [...entry.moves]
               : await getDefaultMoveset(entry.species, entry.level);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
-            ...spriteVariantFor({ ...entry, heldItem: held }, 'held-stone'),
+            ...spriteVariantFor(entry),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
 
-        const stats = carry
-            ? this.carriedAllyStats(entry, carry, mega)
-            : createRosterStats(entry, mega?.megaSpecies);
+        const stats = carry ? this.carriedAllyStats(entry, carry) : createRosterStats(entry);
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
         stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
@@ -8755,7 +8754,6 @@ export class DungeonScene extends BaseScene {
         );
         ally.isAlly = true;
         ally.isShiny = entry.shiny === true;
-        ally.megaForme = mega?.forme;
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
         // A carry's stats are the live ones, which already hold the held
@@ -8841,6 +8839,10 @@ export class DungeonScene extends BaseScene {
                 // an ally and the new one stops being spawned as one.
                 await this.saveService.setLeader(allyId);
                 const promoted = await this.saveService.getLeader();
+                // Mega Evolution is the leader's own act, never handed on: the
+                // old leader goes back to its base forme as an ally
+                // (`carriedAllyStats`), and the new one has not Mega Evolved.
+                this.leaderMegaActive = false;
                 // The save hands back the REAL entry; the run goes on under
                 // the cap it entered with (the carried stats already are).
                 this.leaderEntry = promoted
@@ -8888,20 +8890,16 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * An ally's carried stats on the next floor, in the forme it enters
-     * that floor in. The forme follows what it holds there (`held-stone`),
-     * so a stone handed to it mid-run makes it Mega from the next floor and
-     * the carry's base numbers become Mega ones (2026-12-04: it used to wear
-     * the Mega sprite and forme on its base stats). The same forme as the
-     * carry is the carry as it was.
+     * An ally's carried stats on the next floor (or the same floor, after a
+     * leader switch), always in its base forme: only the leader Mega Evolves
+     * (owner, 2026-12-04). A carry built in a Mega forme is the old leader's,
+     * handed over by a switch, and its numbers are re-formed back to the
+     * base species. A base carry is the carry as it was.
      */
-    private carriedAllyStats(entry: PmdRosterEntry, carry: PartyCarry, mega: MegaForme | undefined): EntityStats {
+    private carriedAllyStats(entry: PmdRosterEntry, carry: PartyCarry): EntityStats {
         const stats = statsAfterRebuild(carry);
-        if (carry.megaForme === mega?.forme) return stats;
-        const from = carry.megaForme
-            ? (megaFormeByName(entry.species, carry.megaForme)?.megaSpecies ?? entry.species)
-            : entry.species;
-        return reformStats(stats, from, mega?.megaSpecies ?? entry.species);
+        const forme = carry.megaForme ? megaFormeByName(entry.species, carry.megaForme) : undefined;
+        return forme ? reformStats(stats, forme.megaSpecies, entry.species) : stats;
     }
 
     /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5). */
@@ -11349,10 +11347,11 @@ export class DungeonScene extends BaseScene {
      * stone coming off is the switch turning off; refusing the swap instead
      * would make the item menu lie about a slot that is free.
      *
-     * The leader's forme is the one it may Mega Evolve into (`'evolved'`:
-     * Rayquaza knowing Dragon Ascent keeps it, whatever it holds), an ally's
-     * the one its stone gives (`'held-stone'`). A Charizard swapping
-     * Charizardite X for Y ends Mega X too, and may Mega Evolve again.
+     * The forme kept is the one the leader may Mega Evolve into
+     * (`'evolved'`: Rayquaza knowing Dragon Ascent keeps it, whatever it
+     * holds). A Charizard swapping Charizardite X for Y ends Mega X too, and
+     * may Mega Evolve again. Only the leader is ever Mega (owner,
+     * 2026-12-04), so an ally's held item is none of this method's business.
      *
      * Stats, types and ability change here, before the engine reads the
      * body again; the sprite follows when its load comes back. Presence and
@@ -11361,23 +11360,14 @@ export class DungeonScene extends BaseScene {
      */
     private endMegaIfStoneGone(targetId: string): void {
         const leader = this.playerAdapter;
-        if (leader && targetId === leader.id) {
-            const entry = this.leaderEntry;
-            if (!leader.megaForme || !entry) return;
-            const holder = { ...entry, heldItem: leader.heldItem ?? null, moves: leader.moves };
-            if (megaFormeFor(holder, 'evolved')?.forme === leader.megaForme) return;
-            this.leaderMegaActive = false;
-            this.revertMegaBody(leader, leader.speciesName);
-            this.redrawLeaderBaseForme(leader).catch(this.crashReports.reportRejection('dungeon/mega-end'));
-            return;
-        }
-        const ally = this.entityGrid?.getAllAllies().find(a => a.id === targetId);
-        const entry = this.allyRoster.get(targetId);
-        if (!(ally instanceof EnemyEntity) || !ally.megaForme || !entry) return;
-        const holder = { ...entry, heldItem: ally.heldItem ?? null };
-        if (megaFormeFor(holder, 'held-stone')?.forme === ally.megaForme) return;
-        this.revertMegaBody(ally, entry.species);
-        this.redrawAllyBaseForme(ally, holder).catch(this.crashReports.reportRejection('dungeon/mega-end'));
+        if (!leader || targetId !== leader.id) return;
+        const entry = this.leaderEntry;
+        if (!leader.megaForme || !entry) return;
+        const holder = { ...entry, heldItem: leader.heldItem ?? null, moves: leader.moves };
+        if (megaFormeFor(holder, 'evolved')?.forme === leader.megaForme) return;
+        this.leaderMegaActive = false;
+        this.revertMegaBody(leader, leader.speciesName);
+        this.redrawLeaderBaseForme(leader).catch(this.crashReports.reportRejection('dungeon/mega-end'));
     }
 
     /** The numbers half of a Mega's end: base stats, types and ability, and the log line. */
@@ -11407,21 +11397,6 @@ export class DungeonScene extends BaseScene {
         this.leaderManager = manager;
         this.player.swapVisual(this.leaderDriver());
         adapter.updateStatusIndicator(adapter.statuses ?? []);
-    }
-
-    /** An ally's sprite back in its base coat, unless it left the floor meanwhile. */
-    private async redrawAllyBaseForme(ally: EnemyEntity, holder: PmdRosterEntry): Promise<void> {
-        let manager: PokemonSpriteManager | undefined;
-        try {
-            manager = await this.pokemonLoader.loadPokemon(this, ally.pokemonId, ally.speciesName, {
-                ...spriteVariantFor(holder, 'held-stone'),
-                animations: animationsForMoves(ally.moves),
-            });
-        } catch {
-            return;
-        }
-        if (!manager || ally.megaForme || !this.entityGrid?.getAllAllies().includes(ally)) return;
-        ally.swapVisual(new PMDAnimationDriver(this, manager));
     }
 
     /** Load this run's missions — the shared (starter's) list in a party,

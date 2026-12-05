@@ -527,7 +527,6 @@ function itemLine(item: ItemDef): string {
     if (different) parts.push(different);
     const specs = specsLine(item);
     if (specs) parts.push(specs);
-    if (item.megaStone) parts.push('Held by its species, it enters dungeons already Mega Evolved.');
     if (item.evolutionItem) parts.push('Used at the Luminous Spring.');
     if (item.stackable === false) parts.push('Does not stack.');
     // The Post's own rule, not `ItemDef.vaultEligible`.
@@ -1610,9 +1609,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     : 'The dungeon camera zooms for everyone right now.',
             ], difference: 'No item shows the stairs or unfound traps on the map. These glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: [
-                `There are ${ITEM_COUNTS.stones} Mega stones. Give one to its species and that Pokémon enters every dungeon Mega Evolved, until you take the stone off.`,
+                `There are ${ITEM_COUNTS.stones} Mega stones, each for its own species. Only your leader can Mega Evolve: give the leader its stone, then choose Mega Evolve in the dungeon menu. It costs the turn, and the leader stays Mega for the rest of the expedition. Take the stone off and the Mega form ends at once.`,
+                'A partner that is not your leader stays in its base form, even holding its own stone. If you switch leaders, the old leader goes back to its base form. In a co-op party every player leads their own Pokémon, so each can Mega Evolve.',
             ], table: STONE_TABLE,
-            difference: 'Mega Evolution is how you enter a dungeon, not a once-per-battle change. There is no Key Stone.' },
+            difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.' },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and never sold.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
