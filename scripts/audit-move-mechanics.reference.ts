@@ -38,7 +38,6 @@ export interface MdReference {
 
 const BP = 'https://bulbapedia.bulbagarden.net/wiki/';
 const RESOLVER = 'src/app/features/dungeon/lib/turn-system/combat-resolver.ts';
-const STRIKE_INPUTS = 'src/app/features/dungeon/lib/turn-system/strike-inputs.ts';
 const MOVE_SUPPORT = 'src/app/features/dungeon/lib/turn-system/move-support.ts';
 
 /**
@@ -50,18 +49,18 @@ const MOVE_SUPPORT = 'src/app/features/dungeon/lib/turn-system/move-support.ts';
 export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     acrobatics: {
         explorers: 'Super Mystery Dungeon: double damage when the user holds no item (Gates to Infinity: +50%).',
-        differs: true,
-        gap: 'always doubled: the held item never reaches the calc, so a holder hits as hard as an empty hand',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: STRIKE_INPUTS,
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Acrobatics_(move)`,
     },
     hex: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: 50% more damage on a target with a bad status condition.',
-        differs: true,
-        gap: 'flat power: no dungeon status reaches the calc, so a statused target takes no extra damage',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Hex_(move)`,
     },
     venoshock: {
@@ -106,10 +105,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     retaliate: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: a Pokémon that knows it gets its Attack sharply raised when a teammate faints.',
-        differs: true,
-        gap: 'plain damage: no Attack rise when a teammate faints',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: RESOLVER,
+        file: 'src/app/features/dungeon/lib/turn-system/retaliate.ts',
         source: `${BP}Retaliate_(move)`,
     },
     clearsmog: {

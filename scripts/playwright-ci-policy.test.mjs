@@ -125,6 +125,10 @@ test('main: retain attempt-zero diagnostics even if a diagnostic retry passes', 
     const trace = property(use, 'trace');
     assert.equal(value(property(trace, 'mode')), 'retain-on-first-failure');
     assert.equal(value(property(trace, 'sources')), false);
+    // The trace's network recorder fetches every response body through the
+    // page's main thread, and on a starved CPU that held a dungeon floor
+    // past its 90s wait (the config's comment has the numbers).
+    assert.equal(value(property(trace, 'snapshots')), false);
     assert.equal(value(property(main.config, 'preserveOutput')), 'always');
     assert.equal(value(property(use, 'screenshot')), 'only-on-failure');
     assert.equal(value(property(use, 'video')), 'off');

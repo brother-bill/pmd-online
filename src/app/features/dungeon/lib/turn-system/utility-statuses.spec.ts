@@ -290,14 +290,20 @@ describe('Curse', () => {
         return { user, foe, ...makeContext([user, foe]) };
     }
 
-    it('a GHOST user pays its own HP and curses the foe in front', () => {
+    it('a GHOST user pays half its current HP (EoS) and curses the foe in front', () => {
         const { user, foe, context } = cursingPair('Gengar');
+        user.stats.hp = 41;
+        cast(user, 'Curse', context);
+        expect(user.stats.hp).toBe(41 - 20);
+        expect(hasStatus(foe, 'curse')).toBe(true);
+    });
+
+    it('a GHOST user with nobody in front pays nothing', () => {
+        const { user, foe, context } = cursingPair('Gengar');
+        foe.position = { x: 5, y: 5 };
         const before = user.stats.hp;
         cast(user, 'Curse', context);
-        expect(user.stats.hp).toBe(
-            before - Math.max(1, Math.floor(user.stats.maxHp * BALANCE.curseUserHpFraction)),
-        );
-        expect(hasStatus(foe, 'curse')).toBe(true);
+        expect(user.stats.hp).toBe(before);
     });
 
     it('the price can never kill the user', () => {

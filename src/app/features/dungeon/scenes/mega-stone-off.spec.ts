@@ -10,6 +10,7 @@ import type { EntityStats } from '../lib/turn-system/entity-types';
 import type { PartyCarry } from '../lib/turn-system/leader-switch';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { megaFormeByName } from '../../../shared/lib/pokemon-data';
+import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 
 /**
@@ -73,7 +74,7 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         playerAdapter: adapter,
         leaderEntry,
-        leaderMegaActive: false,
+        leaderMega: undefined,
         currentPokemonId: String(leaderEntry.dexNo).padStart(4, '0'),
         player: { swapVisual },
         pokemonLoader: { loadPokemon },
@@ -83,7 +84,7 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
         // The new driver is not under test here; the walker's swap is.
         leaderDriver: () => ({ name: 'driver' }),
     }) as DungeonScene;
-    const state = scene as unknown as { leaderMegaActive: boolean; leaderEntry: PmdRosterEntry };
+    const state = scene as unknown as { leaderMega?: MegaForme; leaderEntry: PmdRosterEntry };
     return { scene, adapter, state, loadPokemon, swapVisual, addMessage, manager };
 }
 
@@ -107,7 +108,7 @@ describe('the leader: the stone coming off ends the Mega form at once', () => {
         give(h, 'oran_berry');
 
         expect(h.adapter.megaForme).toBeUndefined();
-        expect(h.state.leaderMegaActive).toBe(false);
+        expect(h.state.leaderMega).toBeUndefined();
         expect(h.adapter.stats).toEqual(before);
         expect(h.adapter.stats.types).toEqual(['Fire', 'Flying']);
         expect(h.adapter.stats.ability).toBe(createEntityStats('Charizard', 30).ability);
@@ -160,7 +161,7 @@ describe('the leader: the stone coming off ends the Mega form at once', () => {
         give(h, 'oran_berry');
 
         expect(h.adapter.megaForme).toBe('Mega');
-        expect(h.state.leaderMegaActive).toBe(true);
+        expect(h.state.leaderMega?.megaSpecies).toBe('Rayquaza-Mega');
         expect(h.adapter.stats).toEqual(mega);
     });
 
@@ -299,7 +300,7 @@ describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-
     it('a leader switch hands on no Mega: the new leader has not Mega Evolved', async () => {
         const h = leaderScene(entry());
         await method('megaEvolveLeader').call(h.scene);
-        expect(h.state.leaderMegaActive).toBe(true);
+        expect(h.state.leaderMega?.forme).toBe('Mega-X');
         const promoted = entry({ id: 'ally-1', species: 'Venusaur', dexNo: 3, heldItem: 'venusaurite' });
         Object.assign(h.scene, {
             saveService: { setLeader: vi.fn(async () => undefined), getLeader: vi.fn(async () => promoted) },
@@ -309,7 +310,7 @@ describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-
 
         await host.promoteInRoster('ally-1');
 
-        expect(h.state.leaderMegaActive).toBe(false);
+        expect(h.state.leaderMega).toBeUndefined();
         expect(method('resolveLeaderMega').call(h.scene)).toBeUndefined();
     });
 

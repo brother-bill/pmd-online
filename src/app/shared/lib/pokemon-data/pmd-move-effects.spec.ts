@@ -59,6 +59,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Heavy Slam', 'melee', 'Heavy_Slam'],
     ['Heat Crash', 'melee', 'Heat_Crash'],
     ['Hard Press', 'melee', 'Hard_Press'],
+    ['Acrobatics', 'melee', 'Acrobatics'],
     ['Sonic Boom', 'projectile', 'Sonic_Boom'],
     ['Final Gambit', 'projectile', 'Final_Gambit'],
     ['Super Fang', 'melee', 'Fangs_RSE'],
@@ -123,6 +124,14 @@ const EFFECTS: readonly EffectRow[] = [
     ['Air Slash', 'projectile', 'Air_Slash_Particle'],
     ['Explosion', 'special', 'Explosion'],
     ['Self-Destruct', 'special', 'Explosion'],
+    // Rows for their dungeon price's description (doc 83 §3.16): each plays
+    // the sheet named after it, as the adapter infers it.
+    ['Misty Explosion', 'special', 'Misty_Explosion'],
+    ['Mind Blown', 'special', 'Mind_Blown'],
+    ['Steel Beam', 'projectile', 'Steel_Beam'],
+    ['Chloroblast', 'projectile', 'Chloroblast'],
+    ['Clangorous Soul', 'status', 'Clangorous_Soul'],
+    ['Fillet Away', 'status', 'Fillet_Away'],
     ['Surf', 'special', 'Water_Column_Ranger'],
     ['Heat Wave', 'special', 'Blast_Burn'],
     ['Discharge', 'special', 'Discharge', { beamFallback: 'Lightning' }],

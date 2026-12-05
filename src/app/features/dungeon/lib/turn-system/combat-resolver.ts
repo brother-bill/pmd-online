@@ -5,7 +5,9 @@ import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '
 import { isDevMode } from '@angular/core';
 import {
     calculatePMDDamage,
+    explosionDamage,
     getMoveMechanics,
+    hpCostAmount,
     getPMDMove,
     moveDamageRule,
     MovePowerError,
@@ -18,9 +20,17 @@ import {
     stageToMultiplier,
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
-import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
+import type {
+    MoveExplosion,
+    MoveHpCost,
+    PMDBeamShape,
+    PMDDamageResult,
+    PMDMove,
+    PMDVfxAnchor,
+} from '../../../../shared/lib/pokemon-data';
 import { landedDamage } from './landed-damage';
 import {
+    onPlayerTeam,
     strikeDamageContext,
     strikeHitChance,
     strikeIsSureHit,
@@ -664,7 +674,32 @@ export class CombatResolver {
         // resolution — findTargetsInRange excludes the attacker itself.
         if (moveData && (moveData.range === 'self' || moveData.target === 'self')) {
             context.addMessage(usedMove(attacker, moveName));
-            return [this.resolveStatusEffect(attacker, attacker, moveName, moveData, context)];
+            // Clangorous Soul and Fillet Away pay before they act, and fail
+            // at no cost when the user cannot afford it (doc 83 §4.5).
+            const paid = this.payUpFront(attacker, mechanics.hpCost, context);
+            if (paid === null) return [this.failedOnUser(attacker, moveData, context)];
+            const result = this.resolveStatusEffect(attacker, attacker, moveName, moveData, context);
+            return [paid ? { ...result, messages: [paid, ...result.messages] } : result];
+        }
+
+        // An explosion (doc 83 §3.16): Damp anywhere on the floor, or rain,
+        // stops the whole of it before it reaches anybody (EoS's
+        // `TryExplosion`), so the user is spared as well as the room.
+        const explosion = mechanics.explosion;
+        const stopped = explosion ? this.explosionStopped(attacker, context) : null;
+        if (stopped) {
+            context.addMessage(usedMove(attacker, moveName));
+            context.addMessage(stopped);
+            return [
+                {
+                    hit: false,
+                    damage: 0,
+                    messages: [stopped],
+                    targetDefeated: false,
+                    ...moveVfx(moveData),
+                    attackerPosition: { ...attacker.position },
+                },
+            ];
         }
 
         // Find all valid targets using RangeResolver. Bodyguard IQ then swaps a
@@ -683,7 +718,9 @@ export class CombatResolver {
             }/${rangeStr}) → ${targets.length} target(s)`,
         );
 
-        if (targets.length === 0) {
+        // An explosion with nobody around still catches its user (below).
+        if (targets.length === 0 && explosion) context.addMessage(usedMove(attacker, moveName));
+        if (targets.length === 0 && !explosion) {
             context.addMessage(
                 isRegularAttack
                     ? logLine('dungeon.log.combat.attacked-nothing', {
@@ -696,6 +733,8 @@ export class CombatResolver {
                           move: moveName,
                       }),
             );
+            // A hit-or-miss price (Steel Beam) is paid into thin air too.
+            this.payAfterUse(attacker, mechanics.hpCost, false, context);
             return [
                 {
                     hit: false,
@@ -780,38 +819,18 @@ export class CombatResolver {
             context.applyStatusToEntity?.(attacker, 'recharging');
         }
 
-        // Explosion / Self-Destruct: the user faints, hit or miss (mainline
-        // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
-        // handlePlayerDown pick it up from 0 HP). Damp is the exception: the
-        // user does not faint, which is what Damp's line in
-        // pmd-ability-effects.ts promises. The hits it made still land.
-        const damp =
-            mechanics.selfKo === 'always'
-                ? abilitySuppressesExplosions(this.everyoneOnFloor(context))
-                : undefined;
-        if (damp) {
-            context.addMessage('dungeon.log.ability.prevents-explosions', {
-                name: who(damp),
-                ability: damp.stats.ability ?? '',
-            });
-        }
-        if (!damp && mechanics.selfKo === 'always' && attacker.stats.hp > 0) {
-            emitCombat(context, AppEvents.SCREEN_FLASH, { preset: 'explosion' });
-            context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage: attacker.stats.hp });
-            attacker.stats.hp = 0;
-            context.addMessage('dungeon.log.combat.blew-up', { name: who(attacker) });
-            context.addMessage(fainted(attacker));
-            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
-                entityId: attacker.id,
-                damage: attacker.stats.maxHp,
-                remainingHp: 0,
-                visualDelayMs: 0,
-            });
-            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
-                entityId: attacker.id,
-                defeatedBy: attacker.id,
-            });
-        }
+        // An explosion catches its own user last, like every other body in
+        // the blast (EoS): a team member loses half its current HP, anyone
+        // else the blast's flat number. Damp and rain were checked above.
+        if (explosion && attacker.stats.hp > 0) this.catchUserInBlast(attacker, moveName, explosion, context);
+
+        // What the move costs its user once it is done (doc 83 §3.16):
+        // Memento and Final Gambit leave it at 1 HP when they worked, Steel
+        // Beam pays half its max HP hit or miss.
+        const landed = results.some(
+            result => result.hit && (result.damage > 0 || moveData?.category === 'Status'),
+        );
+        this.payAfterUse(attacker, mechanics.hpCost, landed, context);
 
         return results;
     }
@@ -991,17 +1010,18 @@ export class CombatResolver {
     /**
      * Curse — the move that is two moves (doc 30 §1.1, G4b).
      *
-     * A GHOST user pays `BALANCE.curseUserHpFraction` of its own max HP to
-     * lay a timed bleed on whatever stands in front of it. Everyone else
+     * A GHOST user pays half its current HP (EoS's `TryInflictCurseStatus`,
+     * the move's `hpCost`) to lay a timed bleed on whatever stands in front
+     * of it. Everyone else
      * casts the stat trade (`NON_GHOST_CURSE_BOOSTS`) on itself, which is
      * what the mainline `onModifyMove` would have produced and what the
      * ticket means by "already handled" — it goes through the ordinary stage
      * path, Mist and Clear Body included.
      *
-     * The HP price is paid whether or not the curse lands, exactly as in the
-     * mainline: it is the cost of the attempt. It can't kill the user (a
-     * floor of 1 HP), because a self-KO here would fire the faint pipeline
-     * mid-resolution with no killer to credit.
+     * The HP price is paid only for a curse that lands, as in EoS, where
+     * Safeguard or a status guard turns the curse away before the user pays
+     * anything, and nobody in front is no curse at all. It never takes the
+     * user below 1 HP (EoS's floor).
      */
     private static resolveCurse(
         attacker: DungeonEntity,
@@ -1038,33 +1058,30 @@ export class CombatResolver {
             y: attacker.position.y + delta.y,
         });
 
-        const cost = Math.min(
-            attacker.stats.hp - 1,
-            Math.max(1, Math.floor(attacker.stats.maxHp * BALANCE.curseUserHpFraction)),
-        );
         const messages: LogLine[] = [];
-        if (cost > 0) {
-            attacker.stats.hp -= cost;
-            const paid = logLine('dungeon.log.combat.curse-cost', {
-                name: who(attacker),
-                amount: cost,
-            });
-            context.addMessage(paid);
-            messages.push(paid);
-            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
-                entityId: attacker.id,
-                damage: cost,
-                remainingHp: attacker.stats.hp,
-                visualDelayMs: 0,
-            });
-        }
-
         const statusApplied: string[] = [];
-        if (target && context.applyStatusToEntity?.(target, 'curse', attacker)) {
-            statusApplied.push('curse');
-        } else if (!target) {
+        if (!target) {
             context.addMessage('dungeon.log.combat.failed');
             messages.push(logLine('dungeon.log.combat.failed'));
+        } else if (context.applyStatusToEntity?.(target, 'curse', attacker)) {
+            statusApplied.push('curse');
+            const price = getMoveMechanics(CURSE_MOVE).hpCost;
+            const cost = price ? (hpCostAmount(price, attacker.stats.hp, attacker.stats.maxHp) ?? 0) : 0;
+            if (cost > 0) {
+                attacker.stats.hp -= cost;
+                const paid = logLine('dungeon.log.combat.curse-cost', {
+                    name: who(attacker),
+                    amount: cost,
+                });
+                context.addMessage(paid);
+                messages.push(paid);
+                emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                    entityId: attacker.id,
+                    damage: cost,
+                    remainingHp: attacker.stats.hp,
+                    visualDelayMs: 0,
+                });
+            }
         }
 
         return {
@@ -1095,13 +1112,12 @@ export class CombatResolver {
         context.addMessage(usedMove(attacker, moveName));
         const messages: LogLine[] = [];
         // Shed Tail pays half its user's max HP for the same body, and fails
-        // before it stands one when that would leave the user at 0.
-        const cost =
-            moveName === SHED_TAIL_MOVE
-                ? Math.max(1, Math.floor(attacker.stats.maxHp * BALANCE.shedTailHpFraction))
-                : 0;
-        const decoy = cost < attacker.stats.hp ? (context.spawnDecoy?.(attacker) ?? null) : null;
-        if (decoy) {
+        // before it stands one when that would leave the user at 0. Substitute
+        // is EoS's Decoy Maker and costs nothing (`move-rules/self-ko.ts`).
+        const price = getMoveMechanics(moveName).hpCost;
+        const cost = price ? hpCostAmount(price, attacker.stats.hp, attacker.stats.maxHp) : 0;
+        const decoy = cost !== null ? (context.spawnDecoy?.(attacker) ?? null) : null;
+        if (decoy && cost !== null) {
             if (cost > 0) {
                 attacker.stats.hp -= cost;
                 const paid = logLine('dungeon.log.combat.hp-cost', {
@@ -1142,8 +1158,9 @@ export class CombatResolver {
      * restored to full HP and cured, then the user drops to 1 HP. The canon
      * range is the team INCLUDING the user, and the user is exactly the one
      * body it does not heal, so it is branched before range resolution and
-     * the user is taken out of the list. Nobody to heal is a failure that
-     * costs nothing — the price is paid only for a wish that lands.
+     * the user is taken out of the list. Nobody to heal is a failure, and
+     * the user still drops to 1 HP: EoS's `ExecuteMoveEffect` takes the
+     * price after the move whatever it reached (`move-rules/self-ko.ts`).
      *
      * One result per teammate (its heal and cure replicate like any hit),
      * and a last one on the user, whose HP drop its owner applies.
@@ -1164,12 +1181,9 @@ export class CombatResolver {
         };
         const team = RangeResolver.findTargetsInRange(attacker, HEALING_WISH_MOVE, context, action.confused)
             .filter(target => target.id !== attacker.id && target.stats.hp > 0);
-        if (team.length === 0) {
-            const failed = logLine('dungeon.log.combat.failed');
-            context.addMessage(failed);
-            return [{ ...base, messages: [failed], targetId: attacker.id }];
-        }
         const results: CombatResult[] = [];
+        const failed = team.length === 0 ? [logLine('dungeon.log.combat.failed')] : [];
+        for (const line of failed) context.addMessage(line);
         for (const [hitIndex, target] of team.entries()) {
             context.beginTargetHit?.(hitIndex, target);
             const messages: LogLine[] = [];
@@ -1209,11 +1223,159 @@ export class CombatResolver {
         context.addMessage(paid);
         results.push({
             ...base,
-            messages: [paid],
+            messages: [...failed, paid],
             targetId: attacker.id,
             targetPosition: { ...attacker.position },
         });
         return results;
+    }
+
+    /**
+     * An up-front HP price (Clangorous Soul, Fillet Away; doc 83 §4.5): paid
+     * before the move acts. Returns the line it paid with, `undefined` when
+     * the move has no such price, and `null` when the user cannot afford it,
+     * which fails the move at no cost.
+     */
+    private static payUpFront(
+        attacker: DungeonEntity,
+        price: MoveHpCost | null,
+        context: TurnEngineContext,
+    ): LogLine | null | undefined {
+        if (price?.kind !== 'max-hp' || price.when !== 'up-front') return undefined;
+        const cost = hpCostAmount(price, attacker.stats.hp, attacker.stats.maxHp);
+        if (cost === null) return null;
+        return this.spendHp(attacker, cost, context);
+    }
+
+    /**
+     * The price a move takes once it is done (doc 83 §3.16): Memento and
+     * Final Gambit drop the user to 1 HP when they landed (and Memento then
+     * warps it), Steel Beam and Mind Blown take half its max HP hit or miss,
+     * Chloroblast only when it landed. Never below 1 HP. The up-front prices,
+     * a Ghost's Curse and Healing Wish are paid where those moves resolve.
+     */
+    private static payAfterUse(
+        attacker: DungeonEntity,
+        price: MoveHpCost | null,
+        landed: boolean,
+        context: TurnEngineContext,
+    ): void {
+        if (!price || price.kind === 'current-hp' || price.when === 'up-front') return;
+        if (price.when === 'if-hit' && !landed) return;
+        if (attacker.stats.hp <= 0) return;
+        const cost = hpCostAmount(price, attacker.stats.hp, attacker.stats.maxHp) ?? 0;
+        if (price.kind === 'to-one-hp') {
+            if (cost > 0) {
+                attacker.stats.hp -= cost;
+                context.addMessage('dungeon.log.combat.left-at-one-hp', { name: who(attacker) });
+                emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                    entityId: attacker.id,
+                    damage: cost,
+                    remainingHp: attacker.stats.hp,
+                    visualDelayMs: 0,
+                });
+            }
+            if (price.warp && context.warpEntity?.(attacker)) {
+                context.addMessage('dungeon.log.combat.teleported', { name: who(attacker) });
+            }
+            return;
+        }
+        this.spendHp(attacker, cost, context);
+    }
+
+    /** Take `cost` HP off the user as a price, with its line and its HP event. */
+    private static spendHp(attacker: DungeonEntity, cost: number, context: TurnEngineContext): LogLine | undefined {
+        if (cost <= 0) return undefined;
+        attacker.stats.hp -= cost;
+        const paid = logLine('dungeon.log.combat.hp-cost', { name: who(attacker), amount: cost });
+        context.addMessage(paid);
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+            entityId: attacker.id,
+            damage: cost,
+            remainingHp: attacker.stats.hp,
+            visualDelayMs: 0,
+        });
+        return paid;
+    }
+
+    /** A move on the user that failed before it did anything (an unaffordable price). */
+    private static failedOnUser(
+        attacker: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        const failed = logLine('dungeon.log.combat.failed');
+        context.addMessage(failed);
+        return {
+            hit: false,
+            damage: 0,
+            messages: [failed],
+            targetDefeated: false,
+            targetId: attacker.id,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
+        };
+    }
+
+    /**
+     * What stops an explosion outright, as EoS's `TryExplosion` checks it:
+     * Damp on any Pokémon on the floor, then rain. The line to print, or
+     * `null` when the blast goes off.
+     */
+    private static explosionStopped(attacker: DungeonEntity, context: TurnEngineContext): LogLine | null {
+        const damp = abilitySuppressesExplosions(this.everyoneOnFloor(context));
+        if (damp) {
+            return logLine('dungeon.log.ability.prevents-explosions', {
+                name: who(damp),
+                ability: damp.stats.ability ?? '',
+            });
+        }
+        if (context.getWeather?.() === 'rain') {
+            return logLine('dungeon.log.combat.rain-stops-explosion', { name: who(attacker) });
+        }
+        return null;
+    }
+
+    /**
+     * The user's own share of its explosion (EoS: the blast's center takes
+     * it last, as every body in the square does). It can faint the user: a
+     * foe takes the flat number, and a team member on 1 HP still loses 1.
+     * The body is then the dead-sweep's, as a recoil KO is.
+     */
+    private static catchUserInBlast(
+        attacker: DungeonEntity,
+        moveName: string,
+        explosion: MoveExplosion,
+        context: TurnEngineContext,
+    ): void {
+        const damage = Math.min(
+            attacker.stats.hp,
+            explosionDamage(explosion, {
+                hp: attacker.stats.hp,
+                onTeam: onPlayerTeam(attacker),
+                types: attacker.stats.types,
+            }),
+        );
+        emitCombat(context, AppEvents.SCREEN_FLASH, { preset: 'explosion' });
+        context.addMessage('dungeon.log.combat.blew-up', { name: who(attacker) });
+        if (damage >= attacker.stats.hp) {
+            context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage });
+        }
+        attacker.stats.hp -= damage;
+        context.addMessage('dungeon.log.combat.took-damage-plain', { name: who(attacker), damage });
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+            entityId: attacker.id,
+            damage,
+            remainingHp: attacker.stats.hp,
+            visualDelayMs: 0,
+        });
+        if (attacker.stats.hp > 0) return;
+        context.addMessage(fainted(attacker));
+        emitCombat(context, AppEvents.ENTITY_DEFEATED, {
+            entityId: attacker.id,
+            defeatedBy: attacker.id,
+        });
     }
 
     /**
@@ -2358,28 +2520,6 @@ export class CombatResolver {
             this.reflectDamage(target, attacker, move?.category, typeless, finalDamage, context);
         }
 
-        // Final Gambit: the user's whole HP was the damage, and it faints for
-        // it — only when the move connected, as in the mainline.
-        if (move?.id === 'finalgambit' && finalDamage > 0 && attacker.stats.hp > 0) {
-            context.recordFatalDamage?.(attacker, {
-                source: attacker.speciesName,
-                move: moveName,
-                damage: attacker.stats.hp,
-            });
-            attacker.stats.hp = 0;
-            context.addMessage(fainted(attacker));
-            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
-                entityId: attacker.id,
-                damage: attacker.stats.maxHp,
-                remainingHp: 0,
-                visualDelayMs: 0,
-            });
-            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
-                entityId: attacker.id,
-                defeatedBy: attacker.id,
-            });
-        }
-
         // Drain / recoil from the move's mechanics (no-mislabel rule: Absorb
         // must heal, Take Down must recoil — both apply even on a KO, like
         // the games). Recoil can faint the attacker; the turn engine's
@@ -3285,6 +3425,14 @@ export class CombatResolver {
             if (effect.status) {
                 const status = mapDexStatus(effect.status);
                 if (status && context.applyStatusToEntity?.(target, status, attacker)) {
+                    applied.statusApplied.push(status);
+                }
+            }
+            // One status of a list (Tri Attack, Dire Claw): one more draw,
+            // made only once the chance has landed.
+            if (effect.laysOneOf) {
+                const status = pick(effect.laysOneOf);
+                if (context.applyStatusToEntity?.(target, status, attacker)) {
                     applied.statusApplied.push(status);
                 }
             }
