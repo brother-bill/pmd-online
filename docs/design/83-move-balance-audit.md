@@ -16,10 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **219** carry a risk flag: 77 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **53** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
 - **221** carry a risk flag: 78 can chain-disable, 119 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **50** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **30** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **49** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **29** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -243,10 +241,8 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Charm | ✓ | stat-stages |   | L78 E61 | Azurill, Buneary, Cottonee +27 |   |   | same |
 | Chatter | ✓ | status-chance | range eos, confusion chance eos | L1 | Chatot |   |   | same |
 | Chip Away |  |   |   | L7 E22 | Gurdurr |   |   | same |
-| Chloroblast |  |   |   | L1 |   |   | KO 67% HP | unchecked |
-| Circle Throw |  |   |   | L5 E10 | Pancham, Spidops, Tarountula |   |   | same |
 | Chloroblast |  | self-ko | HP cost rule | L1 |   |   | KO 67% HP | same |
-| Circle Throw |  |   |   | L5 E10 | Pancham, Spidops, Tarountula |   |   | differs (no category ticket) |
+| Circle Throw |  |   |   | L5 E10 | Pancham, Spidops, Tarountula |   |   | same |
 | Clamp | ✓ | trapping |   | L4 | Binacle, Clamperl, Shellder |   | chain immobilized | same |
 | Clanging Scales |  |   |   | L2 |   |   |   |   |
 | Clangorous Soul |  | stat-stages, self-ko | stages rule, HP cost rule | L1 | Kommo-o |   |   | same |
