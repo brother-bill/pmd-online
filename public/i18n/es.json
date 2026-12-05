@@ -7606,7 +7606,7 @@
                 "defender": "Defensa y Def. Esp. ×{{up}}; Ataque y At. Esp. ×{{down}}.",
                 "time-tripper": "+{{levels}} nivel de velocidad de acción.",
                 "all-terrain-hiker": "Cruza el agua y la lava.",
-                "absolute-mover": "Atraviesa las paredes."
+                "absolute-mover": "Rompe las paredes a su paso."
             },
             "state": {
                 "sleep": "No puede actuar hasta que despierte.",
@@ -17184,7 +17184,8 @@
                 "stages-inverted": "¡Los cambios de características de {{name}} se invirtieron!",
                 "stages-swapped": "¡{{name}} intercambió sus cambios de características con {{target}}!",
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
-                "teleported": "¡{{name}} se teletransportó!"
+                "teleported": "¡{{name}} se teletransportó!",
+                "mega-failed": "{{name}} no puede megaevolucionar ahora: no lleva su propia megapiedra."
             },
             "stat": {
                 "rose": "¡{{name}} aumentó su {{stat}}!",
@@ -17576,7 +17577,9 @@
                 "shiny-nearby": "✨ Algo brilla en este piso…",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
-                "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}."
+                "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
+                "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
+                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",

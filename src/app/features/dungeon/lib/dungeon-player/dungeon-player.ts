@@ -34,6 +34,7 @@ import type { LoggerService } from '../../../../core/services/logger/logger.serv
 import type { DevToolSwitches } from '../dungeon-debugger';
 import { RestHold, type RestStopReason, type RestWatch } from './rest-hold';
 import { HungerStop } from './hunger-stop';
+import { RunStop } from './run-stop';
 import type { BellyWarningLevel } from '../turn-system/belly-warning';
 
 interface MovementInput {
@@ -190,6 +191,20 @@ export class DungeonPlayer {
         return (this.hungerStop ??= new HungerStop());
     }
     private hungerStop?: HungerStop;
+    /**
+     * The run stop beside a buried item (`run-stop.ts`, after Explorers of
+     * Sky's dash), wired by the scene beside `sprintHeld`: does this tile
+     * hold something a run stops beside (a wall with a buried item)? A step
+     * taken with Sprint and a direction held that brings such a tile into
+     * the leader's 8 neighbors stops the run until the direction or Sprint
+     * is pressed again. Unset, a run never stops for one.
+     */
+    public runStopAt?: (tile: GridPosition) => boolean;
+    /** Made on first use, like `rest`: the walker specs build this class over its prototype. */
+    private get run(): RunStop {
+        return (this.runStop ??= new RunStop());
+    }
+    private runStop?: RunStop;
     /**
      * Confusion (doc 07 §1), wired by the turn engine. The leader's step and
      * swing animate straight off the keypress, so the roll has to happen HERE,
@@ -473,6 +488,7 @@ export class DungeonPlayer {
                         !!o && o.dx === stepDx && o.dy === stepDy && o.frame + 1 === this.frameNumber(),
                     );
                     this.noteHungerStep();
+                    this.noteRunStep(pos);
                     this.startMovement(stepDx, stepDy);
                     this.startWalkAnimation();
                     this.walkFirstFrame();
@@ -527,6 +543,8 @@ export class DungeonPlayer {
                     this.readRunHeld(gamepad, uiCaptured);
                     // A direction let go (keys and stick) ends a hunger stop.
                     if (this.bellyWarning) this.hunger.release(this.isDirectionHeld());
+                    // …and the direction or Sprint let go ends a run stop.
+                    if (this.runStopAt) this.run.release(this.isDirectionHeld(), this.runHeld);
 
                     const faceToggled = this.isFaceToggled?.() ?? false;
                     if (faceToggled && !this.rotationLocked) {
@@ -590,9 +608,11 @@ export class DungeonPlayer {
                     } else {
                         this.observeHunger();
                         const { dx, dy } = this.readInput();
-                        if ((dx !== 0 || dy !== 0) && this.hungerStop?.holding) {
-                            // Hunger stop (`hunger-stop.ts`): the leader stands
-                            // until the direction is let go and pressed again.
+                        if ((dx !== 0 || dy !== 0) && (this.hungerStop?.holding || this.runStop?.holding)) {
+                            // Hunger stop (`hunger-stop.ts`) or run stop
+                            // (`run-stop.ts`): the leader stands until the
+                            // direction (for a run, or Sprint) is let go and
+                            // pressed again.
                             if (!this.pendingWalkToIdle) this.scheduleIdleAfterWalkCycle();
                         } else if (dx !== 0 || dy !== 0) {
                             this.cancelPendingWalkToIdle();
@@ -782,6 +802,8 @@ export class DungeonPlayer {
         if (this.isUiCaptured?.()) return;
         // A starving step stops the held walk after it (`hunger-stop.ts`).
         if (this.hungerStop?.holding) return;
+        // A run that arrived beside a buried item stops on this tile (`run-stop.ts`).
+        if (this.runStop?.holding) return;
         // Something the landing did has already moved the body.
         if (this.sprite.x !== worldX || this.sprite.y !== worldY) return;
         const held = this.readRawDirection();
@@ -1248,10 +1270,12 @@ export class DungeonPlayer {
      * through? Walls, corner cutting, terrain, rooting and bodies — the
      * check a key press makes (`canMoveToWithDiagonalChecks`), so the click
      * walk's planner cannot disagree with it. `ignoreBodies` asks whether the
-     * step is legal with nobody standing on the tile.
+     * step is legal with nobody standing on the tile. A planned walk never
+     * digs: an Absolute Mover's wall costs belly, so breaking one is a step
+     * the player takes on purpose, and a tapped walk goes round the rock.
      */
     public canWalkStep(sx: number, sy: number, dx: number, dy: number, ignoreBodies = false): boolean {
-        return this.canMoveToWithDiagonalChecks(sx, sy, dx, dy, ignoreBodies);
+        return this.canMoveToWithDiagonalChecks(sx, sy, dx, dy, ignoreBodies, false);
     }
 
     /** Facing in place: Z / C / R or pad Y held, or the HUD's face toggle on. */
@@ -1296,6 +1320,16 @@ export class DungeonPlayer {
     private noteHungerStep(): void {
         if (!this.bellyWarning || !this.isDirectionHeld()) return;
         this.hunger.stepped(this.bellyWarning());
+    }
+
+    /**
+     * A step committed toward `to`: with Sprint and a direction held, an
+     * arrival beside a buried item stops the run once it lands. A click
+     * walk's step holds no direction and is never stopped.
+     */
+    private noteRunStep(to: GridPosition): void {
+        if (!this.runStopAt) return;
+        this.run.stepped(this.currentGridPosition, to, this.runHeld && this.isDirectionHeld(), this.runStopAt);
     }
 
     /** Check raw cursor/gamepad state regardless of turnLocked — used to keep walk animation smooth */
@@ -1581,13 +1615,18 @@ export class DungeonPlayer {
      * Main logic for checking whether we can move from (sx, sy) with (dx, dy),
      * taking diagonal corner-block logic into account and special type 0 / type 1 rules.
      */
-    /** `ignoreBodies`: would the step be legal with nobody standing on the tile? */
+    /**
+     * `ignoreBodies`: would the step be legal with nobody standing on the
+     * tile? `dig`: may a wall breaker's step land on a breakable wall (the
+     * engine breaks it as the step commits)? False for a planned walk.
+     */
     private canMoveToWithDiagonalChecks(
         sx: number,
         sy: number,
         dx: number,
         dy: number,
         ignoreBodies = false,
+        dig = true,
     ): boolean {
         // Held or rooted: no direction is walkable (see the hook).
         if (this.movementRooted?.()) return false;
@@ -1609,8 +1648,13 @@ export class DungeonPlayer {
             movementCornersClear(
                 { x: sx, y: sy },
                 { x: nx, y: ny },
-                pos => this.isWall(pos.x, pos.y) && !(this.terrainPolicy?.(0) ?? false),
-            ) && this.canStandOn(nx, ny, ignoreBodies)
+                // A breaker's corner is cleared by a wall it COULD break,
+                // exactly as a phaser's is by one it could enter. Only the
+                // destination breaks; the corners stay rock.
+                pos =>
+                    this.isWall(pos.x, pos.y) &&
+                    !(this.terrainPolicy?.(0, dig && this.isBreakable(pos.x, pos.y)) ?? false),
+            ) && this.canStandOn(nx, ny, ignoreBodies, dig)
         );
     }
 
@@ -1618,11 +1662,13 @@ export class DungeonPlayer {
      * Type-based terrain rules for the leader (terrain-traversal.ts): the
      * scene wires this to canEnterTile with the leader's stats + the
      * dungeon's water/lava kind. Called with the DmaType tile type
-     * (0 wall, 1 secondary, 2 floor). Absent → walls and secondary block.
+     * (0 wall, 1 secondary, 2 floor) and, for a wall, whether that wall is
+     * breakable (`DungeonTileData.breakable`), which an Absolute Mover may
+     * step onto. Absent → walls and secondary block.
      */
-    private terrainPolicy?: (tileType: number) => boolean;
+    private terrainPolicy?: (tileType: number, breakable?: boolean) => boolean;
 
-    setTerrainPolicy(policy: (tileType: number) => boolean): void {
+    setTerrainPolicy(policy: (tileType: number, breakable?: boolean) => boolean): void {
         this.terrainPolicy = policy;
     }
 
@@ -1630,12 +1676,13 @@ export class DungeonPlayer {
      * canStandOn(x, y): can we stand on tile (x,y) orthogonally?
      * DmaType: 0 = wall, 1 = secondary (water/lava), 2 = floor.
      */
-    private canStandOn(x: number, y: number, ignoreBodies = false): boolean {
+    private canStandOn(x: number, y: number, ignoreBodies = false, dig = true): boolean {
         const tile = this.dataManager.getTileAt(x, y);
         if (!tile) return false;
 
         if (tile.type === 0 || tile.type === 1) {
-            if (!(this.terrainPolicy?.(tile.type) ?? false)) return false;
+            const breakable = dig && tile.type === 0 && tile.breakable;
+            if (!(this.terrainPolicy?.(tile.type, breakable) ?? false)) return false;
         }
 
         // Body blocking: check if another entity occupies this tile
@@ -1651,6 +1698,11 @@ export class DungeonPlayer {
         const tile = this.dataManager.getTileAt(x, y);
         if (!tile) return true; // out of bounds => treat as wall
         return tile.type === 0;
+    }
+
+    /** Whether the wall at (x, y) can be broken (`DungeonTileData.breakable`). */
+    private isBreakable(x: number, y: number): boolean {
+        return this.dataManager.getTileAt(x, y)?.breakable === true;
     }
 
     private updateDirection(dx: number, dy: number) {

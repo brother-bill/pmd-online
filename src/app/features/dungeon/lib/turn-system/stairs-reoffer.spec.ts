@@ -32,6 +32,11 @@ import type { GridPosition } from '../../../../shared/types/grid';
  * `waitForAction` the Proceed lands on never strands the loop: solo the
  * loop ends (the advance tears the engine down), and on a party floor the
  * stairs-wait idle takes over with no round and no second prompt.
+ *
+ * And from BESIDE the floor's exit while a teammate stands on it (ticket
+ * stairs-prompt-party): the teammate who answered Cancel is a body nobody
+ * can step onto, so the same question is asked from the next tile, and its
+ * Proceed leaves by that staircase.
  */
 
 const STAIRS: GridPosition = { x: 3, y: 1 };
@@ -226,6 +231,7 @@ function fixture(opts: { at?: GridPosition; party?: boolean; keys?: number } = {
         state,
         store,
         leader,
+        grid,
         events,
         committed,
         atPrompt,
@@ -399,5 +405,140 @@ describe('offerStairs — Proceed', () => {
         expect(ask).not.toHaveBeenCalled();
         expect(f.events.filter(e => e === 'hidden-taken')).toHaveLength(1);
         expect(f.events).not.toContain('advance');
+    });
+});
+
+/** A teammate's mirror standing on `at`: a remote peer's body on the grid. */
+function teammateOn(grid: EntityGrid, at: GridPosition): void {
+    grid.add({
+        id: 'peer-bbb',
+        speciesName: 'Pikachu',
+        position: { ...at },
+        stats: createEntityStats('Pikachu', 10),
+        moves: ['Thunder Shock'],
+        statuses: [],
+        isPlayer: false,
+        isAlly: true,
+        isRemotePeer: true,
+    } as never);
+}
+
+describe('offerStairs — from beside the exit, a teammate on it (ticket stairs-prompt-party)', () => {
+    const BESIDE: GridPosition = { x: STAIRS.x - 1, y: STAIRS.y };
+
+    it('asks the same question from the next tile, and Proceed leaves by that staircase', async () => {
+        const f = fixture({ at: BESIDE, party: true });
+        teammateOn(f.grid, STAIRS);
+        const ask = f.answerStairs(true);
+        await f.atPrompt();
+
+        expect(f.engine.stairsOfferHere()).toBe('plain');
+        expect(f.engine.stairsOffer()).toEqual({ kind: 'plain', at: STAIRS, beside: true });
+        expect(await f.engine.offerStairs()).toBe(true);
+        await f.running();
+
+        expect(ask).toHaveBeenCalledOnce();
+        expect(f.events.filter(e => e === 'advance')).toHaveLength(1);
+        // The leader never moved: the stairs wait starts where they stand.
+        expect(f.leader.position).toEqual(BESIDE);
+        expect(f.turns()).toBe(0);
+        expect(f.committed).toEqual([{ type: 'wait' }]);
+    });
+
+    it('Cancel from beside costs nothing, as on the stairs', async () => {
+        const f = fixture({ at: BESIDE, party: true });
+        teammateOn(f.grid, STAIRS);
+        const ask = f.answerStairs(false);
+        await f.atPrompt();
+
+        expect(await f.engine.offerStairs()).toBe(false);
+        expect(ask).toHaveBeenCalledOnce();
+        expect(f.events).not.toContain('advance');
+        expect(f.events).toContain('log:dungeon.log.stairs.stayed');
+        expect(f.promptOpen()).toBe(true);
+        expect(f.turns()).toBe(0);
+    });
+
+    it('a job still open asks "leave anyway?" from beside too', async () => {
+        const f = fixture({ at: BESIDE, party: true });
+        teammateOn(f.grid, STAIRS);
+        f.engine.floorMissionPending = () => true;
+        const leaveMission = vi.fn(async () => true);
+        f.engine.onLeaveUnfinishedMission = leaveMission;
+        await f.atPrompt();
+
+        expect(await f.engine.offerStairs()).toBe(true);
+        await f.running();
+        expect(leaveMission).toHaveBeenCalledOnce();
+        expect(f.events.filter(e => e === 'advance')).toHaveLength(1);
+    });
+
+    it('nobody on the exit, or anybody but a teammate on it: nothing to ask from beside', async () => {
+        const empty = fixture({ at: BESIDE });
+        empty.answerStairs(true);
+        await empty.atPrompt();
+        expect(empty.engine.stairsOffer()).toBeNull();
+        expect(await empty.engine.offerStairs()).toBe(false);
+
+        const foe = fixture({ at: BESIDE });
+        foe.grid.add({
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            position: { ...STAIRS },
+            stats: createEntityStats('Rattata', 5),
+            moves: ['Tackle'],
+            statuses: [],
+            isPlayer: false,
+            isAlly: false,
+        } as never);
+        foe.answerStairs(true);
+        await foe.atPrompt();
+        expect(foe.engine.stairsOffer()).toBeNull();
+        expect(await foe.engine.offerStairs()).toBe(false);
+    });
+
+    it('two tiles away: nothing to ask', async () => {
+        const f = fixture({ at: { x: STAIRS.x - 2, y: STAIRS.y }, party: true });
+        teammateOn(f.grid, STAIRS);
+        await f.atPrompt();
+        expect(f.engine.stairsOffer()).toBeNull();
+    });
+
+    it('never a detour from beside: a teammate on a hidden staircase asks nothing', async () => {
+        const f = fixture({ at: { x: HIDDEN_STAIRS.x - 1, y: HIDDEN_STAIRS.y }, party: true });
+        f.state.revealHiddenStairs(HIDDEN_STAIRS.x, HIDDEN_STAIRS.y);
+        teammateOn(f.grid, HIDDEN_STAIRS);
+        await f.atPrompt();
+        expect(f.engine.stairsOffer()).toBeNull();
+    });
+});
+
+describe('offerStairs — a question the floor took away', () => {
+    it('answered null (withdrawn): nothing leaves, nothing is said, and the prompt is still open', async () => {
+        const f = fixture();
+        f.engine.onConfirmStairs = vi.fn(async () => null);
+        await f.atPrompt();
+
+        expect(await f.engine.offerStairs()).toBe(false);
+        expect(f.events).not.toContain('advance');
+        expect(f.events).not.toContain('log:dungeon.log.stairs.stayed');
+        expect(f.promptOpen()).toBe(true);
+    });
+
+    it('a Proceed that lands after the engine was halted (the floor torn down) leaves nothing', async () => {
+        const f = fixture({ party: true });
+        const answer = deferred<boolean>();
+        f.answerStairs(answer);
+        await f.atPrompt();
+
+        const asking = f.engine.offerStairs();
+        await f.flush();
+        f.engine.halt();
+        answer.resolve(true);
+
+        expect(await asking).toBe(false);
+        expect(f.events).not.toContain('advance');
+        expect(f.events).not.toContain('log:dungeon.log.tile.stairs-found');
+        expect(f.events).not.toContain('log:dungeon.log.stairs.stayed');
     });
 });

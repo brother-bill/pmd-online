@@ -31,8 +31,20 @@ export class SimpleDungeonRenderer {
     width: number;
     height: number;
 
+    /** The generator's tiles the floor was last drawn from (`renderTiles`). */
+    private drawnFrom: Tile[][] | null = null;
+
     public getDataManager(): DungeonDataManager {
         return this.dataManager;
+    }
+
+    /**
+     * The `Tile[][]` the last `renderTiles` drew, by reference: the array a
+     * wall break mutates (`applyWallBreak`) and retiles from. Null before
+     * the first draw.
+     */
+    renderedTiles(): Tile[][] | null {
+        return this.drawnFrom;
     }
 
     constructor(scene: Scene, width: number, height: number, mapName: string, atlasKey?: string) {
@@ -58,6 +70,7 @@ export class SimpleDungeonRenderer {
 
     renderTiles(tileMap: Tile[][]) {
         this.clear();
+        this.drawnFrom = tileMap;
 
         // First pass: Calculate tile indices based on neighbors
         const tileIndices = new Map<string, number>();
@@ -164,6 +177,7 @@ export class SimpleDungeonRenderer {
         });
         this.tiles.clear();
         this.dataManager.clear();
+        this.drawnFrom = null;
     }
 
     destroy() {

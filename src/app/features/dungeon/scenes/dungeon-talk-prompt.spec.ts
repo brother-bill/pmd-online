@@ -4,8 +4,10 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonScene } from './dungeon.scene';
 import {
+    STAIRS_BESIDE_SPOT_KEY,
     STAIRS_SPOT_KEY,
     dungeonTalkReach,
+    isStairsSpot,
     facedTarget,
     stairsSpot,
     talkMove,
@@ -109,7 +111,13 @@ describe('the staircase under the leader (#5511 part 2)', () => {
             bossFloor: { bossScene: null },
             cutsceneActive: false,
             waitingAtStairs: false,
-            turnEngine: { offerStairs, stairsOfferHere: () => 'plain', mpFloorDone: () => false, talkTo: vi.fn() },
+            turnEngine: {
+                offerStairs,
+                stairsOfferHere: () => 'plain',
+                stairsOffer: () => ({ kind: 'plain', at: { ...STAIRS }, beside: false }),
+                mpFloorDone: () => false,
+                talkTo: vi.fn(),
+            },
             dialogService: { hasOpenDialogs: () => false },
             crashReports: { reportRejection: () => () => undefined },
             talkTargets: () => [],
@@ -163,5 +171,65 @@ describe('the staircase under the leader (#5511 part 2)', () => {
         const foe = scene({ entityGrid: { getAt: () => ({ id: 'foe' }) } });
         expect(proto['talkFacing'].call(foe.s, 'up')).toBe(false);
         expect(foe.offerStairs).not.toHaveBeenCalled();
+    });
+});
+
+describe('the floor\'s exit beside the leader, a teammate on it (ticket stairs-prompt-party)', () => {
+    const STAIRS = { x: 4, y: 6 };
+    const LEADER = { x: 3, y: 6 };
+    const spot = stairsSpot(STAIRS, 'Use the stairs', true);
+
+    it('is a stairs spot of its own, prompted from one tile and never wearing a marker', () => {
+        const reach = dungeonTalkReach(() => true);
+        expect(spot.key).toBe(STAIRS_BESIDE_SPOT_KEY);
+        expect(isStairsSpot(spot.key)).toBe(true);
+        expect(isStairsSpot(STAIRS_SPOT_KEY)).toBe(true);
+        expect(isStairsSpot('client:m1')).toBe(false);
+        expect(reach.prompt(spot, at(3, 6))).toBe(true);
+        expect(reach.prompt(spot, at(3, 5))).toBe(true);
+        expect(reach.prompt(spot, at(2, 6))).toBe(false);
+        expect(reach.marker(spot, at(3, 6))).toBe(false);
+    });
+
+    type Fn = (...args: unknown[]) => unknown;
+    const proto = DungeonScene.prototype as unknown as Record<string, Fn>;
+    function scene(body: { id: string } | null) {
+        const offerStairs = vi.fn(async () => false);
+        const s: Record<string, unknown> = {
+            player: { currentGridPosition: { ...LEADER } },
+            playerAdapter: { id: 'leader' },
+            run: { isActive: () => true },
+            bossFloor: { bossScene: null },
+            cutsceneActive: false,
+            waitingAtStairs: false,
+            turnEngine: {
+                offerStairs,
+                stairsOfferHere: () => 'plain',
+                stairsOffer: () => ({ kind: 'plain', at: { ...STAIRS }, beside: true }),
+                mpFloorDone: () => false,
+                talkTo: vi.fn(),
+            },
+            dialogService: { hasOpenDialogs: () => false },
+            crashReports: { reportRejection: () => () => undefined },
+            talkTargets: () => [],
+            talkPrompt: { prompted: { key: STAIRS_BESIDE_SPOT_KEY } },
+            entityGrid: { getAt: () => body },
+            talkToTarget: vi.fn(),
+        };
+        s['stairsAskable'] = proto['stairsAskable'];
+        s['offerStairsHere'] = proto['offerStairsHere'];
+        return { s, offerStairs };
+    }
+
+    it('Ⓐ at the teammate on the stairs asks the stairs, never a swing at them', () => {
+        const { s, offerStairs } = scene({ id: 'peer-bbb' });
+        expect(proto['talkFacing'].call(s, 'right')).toBe(true);
+        expect(offerStairs).toHaveBeenCalledOnce();
+    });
+
+    it('Ⓐ at a body anywhere else still takes the swing', () => {
+        const { s, offerStairs } = scene({ id: 'foe' });
+        expect(proto['talkFacing'].call(s, 'up')).toBe(false);
+        expect(offerStairs).not.toHaveBeenCalled();
     });
 });

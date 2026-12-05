@@ -121,7 +121,7 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
 }
 
 /** The terrain flags a forme can be given on top of its species (All-Terrain Hiker, Absolute Mover). */
-const EARNED_TRAVERSAL = ['walls', 'water', 'lava', 'chasm'] as const;
+const EARNED_TRAVERSAL = ['walls', 'breaksWalls', 'water', 'lava', 'chasm'] as const;
 
 /**
  * The same body in another forme: Mega Evolution and its end (2026-12-04,

@@ -9346,7 +9346,7 @@
                 "defender": "Defense and Sp. Def x{{up}}; Attack and Sp. Atk x{{down}}.",
                 "time-tripper": "+{{levels}} action-speed level.",
                 "all-terrain-hiker": "Crosses water and lava.",
-                "absolute-mover": "Walks through walls."
+                "absolute-mover": "Breaks through walls."
             },
             "state": {
                 "sleep": "Cannot act until it wakes.",
@@ -17542,7 +17542,8 @@
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
-                "spite": "{{name}}'s {{move}} lost all its PP!"
+                "spite": "{{name}}'s {{move}} lost all its PP!",
+                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone."
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -17934,7 +17935,9 @@
                 "shiny-nearby": "✨ Something on this floor is sparkling…",
                 "shop-here": "There is a Kecleon shop on this floor!",
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
-                "pit-shift": "The pit shifts... it feels like {{dungeon}} here."
+                "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
+                "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
+                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
