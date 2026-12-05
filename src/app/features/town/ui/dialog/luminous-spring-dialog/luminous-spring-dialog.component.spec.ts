@@ -135,3 +135,109 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
         expect(document.activeElement).toBe(el.querySelector('[data-pmd-frame-close]'));
     });
 });
+
+/**
+ * Player reports 2026-12-04: a Skitty never showed at the Spring and the
+ * Luminous Ribbon would not take it, with nothing saying it needs a Moon
+ * Stone. The Spring now lists what each member still needs, and for an item
+ * where one comes from.
+ */
+describe('LuminousSpringDialogComponent — what an evolution still needs', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<LuminousSpringDialogComponent>>;
+
+    function member(id: string, species: string, dexNo: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
+        return { ...shinyCharmander, id, species, dexNo, level: 30, shiny: false, partySlot: -1, ...extra };
+    }
+
+    async function open(
+        members: PmdRosterEntry[],
+        bag: { itemId: string; qty: number }[] = [],
+        storage: { itemId: string; qty: number; lockedQty: number }[] = [],
+    ): Promise<HTMLElement> {
+        const collections = {
+            pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
+                'id',
+                members as (PmdRosterEntry & Record<string, unknown>)[],
+            ),
+            pmdProfile: new FakeCollection<PmdProfile & Record<string, unknown>>('id', [
+                profile as PmdProfile & Record<string, unknown>,
+            ]),
+            pmdBag: new FakeCollection('itemId', bag),
+            pmdStorage: new FakeCollection('itemId', storage),
+            pmdMissions: new FakeCollection('id', []),
+            pmdTownRecords: new FakeCollection('id', []),
+        };
+        const translate = enTranslation();
+        await TestBed.configureTestingModule({
+            imports: [LuminousSpringDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn(), closed: new Subject<void>() } },
+                {
+                    provide: DatabaseService,
+                    useValue: { collections: async () => collections, listRunStates: async () => [] },
+                },
+                { provide: TranslateService, useValue: translate },
+                { provide: TranslationService, useValue: translate },
+                { provide: DialogService, useValue: { open: vi.fn() } },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: EvolutionSceneService, useValue: { playRoster: vi.fn() } },
+            ],
+        }).compileComponents();
+        fixture = TestBed.createComponent(LuminousSpringDialogComponent);
+        fixture.detectChanges();
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    afterEach(() => fixture?.destroy());
+
+    const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('names the Moon Stone a Skitty needs, says the bag has none, and where to find one', async () => {
+        const el = await open([member('skitty', 'Skitty', 300, { gender: 'F' })]);
+        const need = el.querySelector('.need');
+        expect(text(need?.querySelector('.need-line'))).toBe('→ Delcatty needs: Moon Stone (none in your bag)');
+        expect(need?.querySelector('.item app-item-icon')).not.toBeNull();
+        const sources = [...(need?.querySelectorAll('.sources li') ?? [])].map(text);
+        expect(sources[0]).toBe(
+            'Kecleon evolution shops, on some floors of Crystal Crossing, Mystifying Forest, and Moonlit Courtyard',
+        );
+        expect(sources).toContain('Pretty Box, past a sealed staircase in a dungeon (Xatu opens it in town)');
+        // Nothing to press: the Skitty cannot evolve yet.
+        expect(el.querySelector('button.action')).toBeNull();
+        // The Ribbon's rule is on the page.
+        expect(text(el)).toContain('It never replaces a stone or another evolution item');
+    });
+
+    it('points at storage when the stone is there, not in the bag', async () => {
+        const el = await open([member('gligar', 'Gligar', 207)], [], [{ itemId: 'razor_fang', qty: 1, lockedQty: 0 }]);
+        expect(text(el.querySelector('.need-line'))).toBe(
+            '→ Gliscor needs: Razor Fang (1 in storage: take one out to your bag)',
+        );
+        expect(el.querySelector('.sources')).toBeNull();
+    });
+
+    it('offers the evolution, item and all, once the stone is in the bag', async () => {
+        const el = await open([member('skitty', 'Skitty', 300)], [{ itemId: 'moon_stone', qty: 1 }]);
+        const button = el.querySelector<HTMLButtonElement>('button[aria-label="Evolve Skitty into Delcatty"]');
+        expect(text(button)).toContain('(Moon Stone)');
+        expect(el.querySelector('.need')).toBeNull();
+    });
+
+    it('names the IQ a Buneary needs, and the Ribbon (with its sources) a Woobat needs', async () => {
+        const el = await open([
+            member('buneary', 'Buneary', 427, { iq: 120 }),
+            member('woobat', 'Woobat', 527),
+        ]);
+        const lines = [...el.querySelectorAll('.need-line')].map(text);
+        expect(lines).toEqual([
+            '→ Lopunny needs IQ 200 (now 120). Feed it Gummis to raise its IQ.',
+            '→ Swoobat needs: Luminous Ribbon (none in your bag)',
+        ]);
+        const ribbonSources = [...el.querySelectorAll('.need')[1].querySelectorAll('.sources li')].map(text);
+        expect(ribbonSources).toContain('The Kecleon Shop in town, on some days');
+    });
+});

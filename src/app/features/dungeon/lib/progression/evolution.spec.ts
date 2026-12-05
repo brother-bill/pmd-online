@@ -1,6 +1,6 @@
 import { EVOLUTION_EDGES, REGISTER_SPECIES_DEX, registerEvolution } from '@singularity/pmd-contracts';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
-import { evolutionOptionsFor, evolutionTargets } from './evolution';
+import { evolutionNeedsFor, evolutionOptionsFor, evolutionTargets } from './evolution';
 
 describe('evolution engine (doc 12)', () => {
     it('level evolutions gate on the dex evoLevel', () => {
@@ -171,5 +171,63 @@ describe('evolution edges shared with the Guild Register', () => {
                 queue.push(...evolutionTargets(toSpecies));
             }
         }
+    });
+
+    describe('evolutionNeedsFor: what the Spring says a member still needs', () => {
+        // Player reports 2026-12-04: Skitty, Gligar and Buneary never showed
+        // at the Spring, and the Luminous Ribbon would not take them.
+        it('names the item an item evolution takes (Skitty: Moon Stone, Gligar: Razor Fang)', () => {
+            expect(evolutionNeedsFor('Skitty', 30, 3)).toEqual([
+                { toSpecies: 'Delcatty', toDexNo: 301, need: 'item', item: 'moon_stone' },
+            ]);
+            expect(evolutionNeedsFor('Gligar', 30, 3)).toEqual([
+                { toSpecies: 'Gliscor', toDexNo: 472, need: 'item', item: 'razor_fang' },
+            ]);
+            // With the stone in the bag it is an option, and no longer a need.
+            expect(evolutionNeedsFor('Skitty', 30, 0, 0, ['moon_stone'])).toEqual([]);
+            expect(evolutionOptionsFor('Skitty', 30, 0, 0, ['moon_stone'])[0].evoItem).toBe('moon_stone');
+        });
+
+        it('names the IQ an IQ evolution takes (Buneary), and the Ribbon when it also takes one', () => {
+            expect(evolutionNeedsFor('Buneary', 30, 3, 120)).toEqual([
+                { toSpecies: 'Lopunny', toDexNo: 428, need: 'iq', iqReq: 200 },
+            ]);
+            expect(evolutionNeedsFor('Budew', 30, 0, 150)).toEqual([
+                { toSpecies: 'Roselia', toDexNo: 315, need: 'iq', iqReq: 100, needsRibbon: true },
+            ]);
+        });
+
+        it('says a Ribbon evolution needs the Ribbon only while the bag has none (Woobat)', () => {
+            expect(evolutionNeedsFor('Woobat', 30, 0)).toEqual([
+                { toSpecies: 'Swoobat', toDexNo: 528, need: 'ribbon' },
+            ]);
+            expect(evolutionNeedsFor('Woobat', 30, 1)).toEqual([]);
+        });
+
+        it('names the move a move evolution takes', () => {
+            expect(evolutionNeedsFor('Aipom', 40, 0)).toEqual([
+                { toSpecies: 'Ambipom', toDexNo: 424, need: 'move', move: 'Double Hit', level: 32 },
+            ]);
+        });
+
+        it('leaves out plain level evolutions and an edge the gender rules out', () => {
+            expect(evolutionNeedsFor('Charmander', 5, 0)).toEqual([]);
+            // A female Kirlia never becomes Gallade; a male one needs a Dawn Stone.
+            expect(evolutionNeedsFor('Kirlia', 10, 0, 0, [], [], 'F')).toEqual([]);
+            expect(evolutionNeedsFor('Kirlia', 10, 0, 0, [], [], 'M')).toEqual([
+                { toSpecies: 'Gallade', toDexNo: 475, need: 'item', item: 'dawn_stone' },
+            ]);
+        });
+
+        it('never lists an edge that is also on offer', () => {
+            const bag = ['water_stone', 'fire_stone'];
+            for (const species of ['Eevee', 'Kirlia', 'Skitty', 'Buneary', 'Woobat', 'Aipom']) {
+                for (const ribbons of [0, 1]) {
+                    const offered = evolutionOptionsFor(species, 40, ribbons, 100, bag, [], 'M').map(o => o.toSpecies);
+                    const needed = evolutionNeedsFor(species, 40, ribbons, 100, bag, [], 'M').map(n => n.toSpecies);
+                    for (const name of needed) expect(offered, `${species} → ${name}`).not.toContain(name);
+                }
+            }
+        });
     });
 });

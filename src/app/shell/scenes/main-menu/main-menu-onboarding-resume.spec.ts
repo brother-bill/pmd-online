@@ -11,6 +11,7 @@ import type { PmdProfile, PmdProgress, PmdRosterEntry } from '../../../core/serv
 import { FakeCollection } from '../../../core/services/database/database.testing';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { QUIZ_STARTERS } from '../../../features/story/scenes/personality-quiz/quiz-sitting';
+import { TUTORIAL_RUN_OPEN_FLAG } from '../../../features/story/config/tutorial.config';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 /**
@@ -78,43 +79,76 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
 
 afterEach(() => TestBed.resetTestingModule());
 
-describe('a reload between the quiz result and the first tutorial floor resumes there', () => {
-    it('before the result is saved: the quiz is asked', async () => {
-        const f = fixture();
-        expect(await f.play()).toBe(Scenes.PersonalityQuiz);
-    });
-
-    it('inside completeQuiz, quizCompletedAt written but no starter yet: back to the quiz scene', async () => {
-        const f = fixture({ profile: { quizCompletedAt: '2026-12-02T10:00:00.000Z', quizNature: NATURE } });
-        expect(await f.save.onboardingOwed()).toBe('starter');
-        expect(await f.play()).toBe(Scenes.PersonalityQuiz);
-    });
-
-    it('on the reveal or the partner pick (starter saved, no partner): back to the partner pick', async () => {
-        const f = fixture();
+/**
+ * One row per place a tab can reload, from the first question to the
+ * family's thanks, each with the save the steps before it wrote (the same
+ * calls the quiz, the beach and the tutorial make) and where Play must go:
+ * the quiz scene resumes the starter choice or the partner pick, the beach
+ * resumes the cold open or the plea, and nothing ends in the square without
+ * a Partner or without the tutorial.
+ */
+type Fixture = ReturnType<typeof fixture>;
+const RELOAD_POINTS: readonly [string, (f: Fixture) => Promise<void>, string][] = [
+    ['on a question (nothing saved yet)', async () => undefined, Scenes.PersonalityQuiz],
+    ['on the nature reveal or the starter choice (the verdict is saved, no starter)',
+        async f => f.save.recordQuizVerdict(NATURE), Scenes.PersonalityQuiz],
+    ['inside completeQuiz (the starter saved, the hero anchor not yet)', async f => {
+        await f.save.recordQuizVerdict(NATURE);
+        await f.save.addToRoster(STARTER, 5, { origin: 'quiz' });
+    }, Scenes.PersonalityQuiz],
+    ['on the starter reveal', async f => { await f.save.completeQuiz(NATURE, STARTER); }, Scenes.PersonalityQuiz],
+    ['on the partner pick', async f => { await f.save.completeQuiz(NATURE, STARTER); }, Scenes.PersonalityQuiz],
+    ['inside recruitPartner (the Partner saved, its anchor not yet: cast() adopts it)', async f => {
         await f.save.completeQuiz(NATURE, STARTER);
-        expect(await f.save.onboardingOwed()).toBe('partner');
-        // Before the fix Play went to the square: no partner, no beach, no tutorial.
-        expect(await f.play()).toBe(Scenes.PersonalityQuiz);
-        // Play wrote nothing: still owed, still one Pokémon.
-        expect(await f.save.onboardingOwed()).toBe('partner');
-        expect(await f.save.getRoster()).toHaveLength(1);
-    });
-
-    it('once the partner is picked: the beach, which opens the tutorial', async () => {
-        const f = fixture();
+        await f.save.addToRoster('Pikachu', 5, { origin: 'partner' });
+    }, Scenes.BeachIntro],
+    ['right after the partner pick, before the beach', async f => {
         await f.save.completeQuiz(NATURE, STARTER);
         await f.save.recruitPartner('Pikachu');
-        expect(await f.save.onboardingOwed()).toBeNull();
-        expect(await f.play()).toBe(Scenes.BeachIntro);
-    });
-
-    it('after the cold open (the plea still owed): the beach again', async () => {
-        const f = fixture();
+    }, Scenes.BeachIntro],
+    ['on the plea (the cold open recorded)', async f => {
         await f.save.completeQuiz(NATURE, STARTER);
         await f.save.recruitPartner('Pikachu');
         await f.storyState.markBeat('act1.awakening');
-        expect(await f.play()).toBe(Scenes.BeachIntro);
+    }, Scenes.BeachIntro],
+    ['on a tutorial floor (the plea answered, the run still open)', async f => {
+        await f.save.completeQuiz(NATURE, STARTER);
+        await f.save.recruitPartner('Pikachu');
+        await f.storyState.markBeat('act1.awakening');
+        await f.save.setStoryFlag(TUTORIAL_RUN_OPEN_FLAG);
+    }, Scenes.BeachIntro],
+    ['after the child is found, before the thanks (settled at home or in the square)', async f => {
+        await f.save.completeQuiz(NATURE, STARTER);
+        await f.save.recruitPartner('Pikachu');
+        await f.storyState.markBeat('act1.awakening');
+        await f.save.setStoryFlag('tutorial-child-found');
+    }, Scenes.HubWorld],
+    ['after the thanks (the tutorial recorded)', async f => {
+        await f.save.completeQuiz(NATURE, STARTER);
+        await f.save.recruitPartner('Pikachu');
+        await f.storyState.markBeat('act1.awakening');
+        await f.storyState.markBeat('act1.tutorial');
+    }, Scenes.HubWorld],
+];
+
+describe('a reload anywhere between the first question and the tutorial resumes onboarding', () => {
+    it.each(RELOAD_POINTS)('%s', async (_where, arrange, expected) => {
+        const f = fixture();
+        await arrange(f);
+        const roster = (await f.save.getRoster()).length;
+        expect(await f.play()).toBe(expected);
+        // Play only routes: what the next scene resumes is still owed.
+        expect(await f.save.getRoster()).toHaveLength(roster);
+    });
+
+    it('the quiz scene is sent the step it resumes: the starter choice, then the partner pick', async () => {
+        const f = fixture();
+        await f.save.recordQuizVerdict(NATURE);
+        expect(await f.save.onboardingOwed()).toBe('starter');
+        await f.save.completeQuiz(NATURE, STARTER);
+        expect(await f.save.onboardingOwed()).toBe('partner');
+        await f.save.recruitPartner('Pikachu');
+        expect(await f.save.onboardingOwed()).toBeNull();
     });
 });
 
@@ -131,7 +165,7 @@ describe('a save already broken that way is repaired at boot', () => {
         teamName: 'Team Refresh', storyFlags: { 'team-named': true },
     } as Partial<PmdProfile>;
 
-    it('onboarding stamped done, no partner, no dungeon cleared: Play goes to the partner pick, nothing else touched', async () => {
+    it('onboarding stamped done, no partner, no story beat: Play goes to the partner pick, nothing else touched', async () => {
         const f = fixture({ profile: broken, roster: [starter()] });
         const before = await f.save.getProfile();
         expect(await f.play()).toBe(Scenes.PersonalityQuiz);
@@ -153,9 +187,37 @@ describe('a save already broken that way is repaired at boot', () => {
         expect(await f.play()).toBe(Scenes.HubWorld);
     });
 
-    it('a partner-less save that has cleared a dungeon is left alone (a legacy save that played on)', async () => {
-        const f = fixture({ profile: broken, roster: [starter()], cleared: ['tiny-woods'] });
+    it('a tutorial skipped without a Partner is left alone (the tutorial is recorded)', async () => {
+        const f = fixture({
+            profile: { ...broken, story: { v: 3, beats: { 'spine.act1.tutorial': true }, choices: {}, witnessed: {} } } as Partial<PmdProfile>,
+            roster: [starter()],
+        });
         expect(await f.save.onboardingOwed()).toBeNull();
         expect(await f.play()).toBe(Scenes.HubWorld);
+    });
+
+    it('a legacy record from before the tutorial (v2, the cold open only) is left alone', async () => {
+        const f = fixture({
+            profile: { ...broken, story: { v: 2, beats: { 'spine.act1.awakening': true } } } as unknown as Partial<PmdProfile>,
+            roster: [starter()],
+        });
+        expect(await f.save.onboardingOwed()).toBeNull();
+        expect(await f.play()).toBe(Scenes.HubWorld);
+    });
+
+    it('a broken save that cleared Tiny Woods alone since still goes to the partner pick (report 2026-12-03)', async () => {
+        const f = fixture({ profile: broken, roster: [starter()], cleared: ['tiny-woods'] });
+        expect(await f.save.onboardingOwed()).toBe('partner');
+        expect(await f.play()).toBe(Scenes.PersonalityQuiz);
+        // Its clears and everything else it earned stay.
+        expect(await f.save.getRoster()).toHaveLength(1);
+    });
+
+    it('a broken save that has recruited since: cast() makes the recruit its Partner, and Play opens the beach', async () => {
+        const recruit: PmdRosterEntry = { ...starter(), id: 'recruit-1', species: 'Caterpie', partySlot: -1,
+            recruitedAt: '2026-12-02T11:00:00.000Z' };
+        const f = fixture({ profile: broken, roster: [starter(), recruit], cleared: ['tiny-woods'] });
+        expect(await f.save.onboardingOwed()).toBeNull();
+        expect(await f.play()).toBe(Scenes.BeachIntro);
     });
 });

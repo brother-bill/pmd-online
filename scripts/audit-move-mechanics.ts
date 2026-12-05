@@ -387,10 +387,9 @@ export const ONE_SHOT_SHARE = 0.5;
 
 /**
  * Doc 83 §4.1's cap for a turn-costing status on a damaging move EoS never
- * had (§6(c)'s recommended default). Not a `BALANCE` number yet: the status
- * ticket adds it, and this audit reads it from there once it exists.
+ * had (§6(c)'s recommended default), as combat applies it.
  */
-export const DOC83_STATUS_CHANCE_CAP = 0.3;
+export const DOC83_STATUS_CHANCE_CAP = BALANCE.nonEosStatusChanceCap;
 
 /** Doc 83 §4.4's hit cap, read from where the multi-hit rule reads it. */
 export const DOC83_HIT_CAP = BALANCE.moveRules.hitCap;
@@ -463,7 +462,7 @@ export function fieldSources(mechanics: MoveMechanics): string[] {
         if (source !== 'dex') out.push(`${FIELD_LABEL[field]} ${source}`);
     }
     for (const effect of mechanics.effects) {
-        if (effect.source !== 'dex') out.push(`${effect.lays ?? 'stages'} chance ${effect.source}`);
+        if (effect.source !== 'dex') out.push(`${effect.lays ?? effect.laysOneOf?.join(' or ') ?? 'stages'} chance ${effect.source}`);
         if (effect.stagesSource !== null && effect.stagesSource !== 'dex') out.push(`side stages ${effect.stagesSource}`);
     }
     return out;
@@ -472,7 +471,11 @@ export function fieldSources(mechanics: MoveMechanics): string[] {
 /** The statuses a move can lay on somebody other than its user. */
 function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTarget | null): StatusType[] {
     const laid: StatusType[] = [];
-    for (const effect of mechanics.effects) if (effect.lays && effect.chance > 0) laid.push(effect.lays);
+    for (const effect of mechanics.effects) {
+        if (effect.chance <= 0) continue;
+        if (effect.lays) laid.push(effect.lays);
+        if (effect.laysOneOf) laid.push(...effect.laysOneOf);
+    }
     if (target !== 'self' && target !== 'party' && target !== 'ally' && target !== 'allies-only') {
         for (const id of [mechanics.status, mechanics.volatileStatus]) {
             const mapped = id ? mapDexStatus(id) : null;
@@ -621,10 +624,12 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
         if (effect.lays === 'cringe' && !eos && effect.chance > BALANCE.nonEosCringeChanceCap) {
             gaps.push({ gap: `cringe ${Math.round(effect.chance * 100)}%, above the non-EoS cap`, owner: 'none', file: `${rules}/flinch.ts`, source: 'doc 83 §4.1' });
         }
-        const turnCosting = effect.lays === 'sleep' || effect.lays === 'paralysis' || effect.lays === 'freeze' || effect.lays === 'confusion';
-        if (!eos && category !== 'Status' && turnCosting && effect.chance > DOC83_STATUS_CHANCE_CAP) {
+        const capped = [effect.lays, ...(effect.laysOneOf ?? [])].filter(
+            status => status === 'sleep' || status === 'paralysis' || status === 'freeze' || status === 'confusion',
+        );
+        if (!eos && category !== 'Status' && capped.length > 0 && effect.chance > DOC83_STATUS_CHANCE_CAP) {
             gaps.push({
-                gap: `${effect.lays} ${Math.round(effect.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
+                gap: `${capped.join(' or ')} ${Math.round(effect.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
                 owner: 'status-chance',
                 file: `${rules}/status-chance.ts`,
                 source: 'doc 83 §4.1',
