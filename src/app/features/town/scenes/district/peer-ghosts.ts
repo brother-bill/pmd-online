@@ -547,8 +547,9 @@ export class PeerGhostLayer {
             this.ghosts.set(peerId, ghost);
             // Destroyed by someone else (the scene's display list), it still
             // leaves the map: the hit test and the walk-up never read it.
+            // The body is mid-destroy here, so it is not destroyed again.
             onGhostDestroyed(sprites.sprite, () => {
-                if (this.ghosts.get(peerId) === ghost) this.destroyGhost(peerId, ghost);
+                if (this.ghosts.get(peerId) === ghost) this.destroyGhost(peerId, ghost, true);
             });
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
@@ -564,12 +565,20 @@ export class PeerGhostLayer {
         }
     }
 
-    private destroyGhost(peerId: string, ghost: PeerGhost): void {
+    /**
+     * `bodyDying` is the body's own destroy event. Phaser emits it from inside
+     * `destroy()`, after `Sprite.preDestroy` has dropped `anims` and before it
+     * clears `scene`, so a second `destroy()` from the event is not a no-op:
+     * it runs `preDestroy` again and throws on `anims`. Thrown from the scene's
+     * shutdown, that broke the Stadium's exit to the north road, whose prompts
+     * never came up (e2e nightly 47459928541).
+     */
+    private destroyGhost(peerId: string, ghost: PeerGhost, bodyDying = false): void {
         // Off the map first, so the body's own destroy event finds it gone.
         if (this.ghosts.get(peerId) === ghost) this.ghosts.delete(peerId);
         // Before the sprite dies, so a room reading it in `onDespawn` still can.
         this.opts.onDespawn?.(peerId);
-        ghost.sprite.destroy();
+        if (!bodyDying) ghost.sprite.destroy();
         ghost.shadow.destroy();
         ghost.label.destroy();
     }
