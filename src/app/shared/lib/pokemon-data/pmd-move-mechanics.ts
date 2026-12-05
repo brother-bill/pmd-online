@@ -21,7 +21,7 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
-import { protectionRule } from './move-rules/protection';
+import { protectionRule, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveSelfKo, selfKoRule } from './move-rules/self-ko';
@@ -178,6 +178,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolveSelfKo(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        guard: resolveGuard(input),
     };
     const fields: MoveMechanicFields = {
         accuracy: input.accuracy,
@@ -195,6 +196,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        guard: resolved.guard.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
@@ -211,6 +213,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        guard: resolved.guard.source,
     });
 
     return Object.freeze({

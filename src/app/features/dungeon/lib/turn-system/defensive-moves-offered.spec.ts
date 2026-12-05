@@ -37,6 +37,12 @@ describe('the defensive moves are offered by learnsets again (doc 30 §1.1)', ()
         { species: 'Chansey', level: 34, move: 'Light Screen' },
         { species: 'Celebi', level: 10, move: 'Safeguard' },
         { species: 'Articuno', level: 8, move: 'Mist' },
+        // The team guards (doc 83 §3.14) are moves EoS never had, so no EoS
+        // learnset teaches them: these come from the gen 5+ fallback.
+        { species: 'Throh', level: 15, move: 'Wide Guard' },
+        { species: 'Throh', level: 1, move: 'Mat Block' },
+        { species: 'Zapdos-Galar', level: 40, move: 'Quick Guard' },
+        { species: 'Yamask', level: 20, move: 'Crafty Shield' },
     ];
 
     for (const { species, level, move } of ANCHORS) {
@@ -48,6 +54,9 @@ describe('the defensive moves are offered by learnsets again (doc 30 §1.1)', ()
     it('every state has at least one species that can actually bring it', async () => {
         const states = new Set(Object.values(DEFENSIVE_STATUS_MOVES));
         const covered = new Set<string>();
+        for (const { species, level, move } of ANCHORS) {
+            if ((await getDefaultMoveset(species, level)).includes(move)) covered.add(DEFENSIVE_STATUS_MOVES[move]);
+        }
 
         for (const [moveName, state] of Object.entries(DEFENSIVE_STATUS_MOVES)) {
             if (covered.has(state)) continue;
