@@ -49,7 +49,7 @@ function enterFloor(belly: number, configure: (engine: TurnEngine) => void) {
     const engine = new TurnEngine(
         store as never, new EntityGrid(), { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     configure(engine);
     return {
