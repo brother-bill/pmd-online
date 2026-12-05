@@ -20,7 +20,14 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
 import { landedDamage } from './landed-damage';
-import { strikeDamageContext, strikeHitChance, strikeIsSureHit, strikeMoveType, type StrikeUse } from './strike-inputs';
+import {
+    strikeDamageContext,
+    strikeHitChance,
+    strikeIsSureHit,
+    strikeMoveAccuracy,
+    strikeMoveType,
+    type StrikeUse,
+} from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatEvent, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
@@ -712,7 +719,7 @@ export class CombatResolver {
         // Present's gift and Psywave's share are the same kind of thing as
         // Magnitude's level: settled once here, read by every target.
         if (rule === 'present') use.presentPower = rollPresent();
-        if (moveData?.id === 'psywave') use.psywavePercent = rollPsywave();
+        if (moveData?.id === 'psywave') use.psywaveRatio = rollPsywave();
         if (action.damageScale !== undefined) use.damageScale = action.damageScale;
 
         // One target at a time, in RangeResolver's order (doc 07 §3.5): its
@@ -1804,10 +1811,30 @@ export class CombatResolver {
             };
         }
 
+        // A one-hit KO has no effect on a boss or on a higher level (doc 83
+        // §4.5): said before the accuracy roll, so the refusal draws nothing
+        // and reads as what it is, not as a miss.
+        const ownAccuracy = typeless ? (move?.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target);
+        if (ownAccuracy === null) {
+            const refused = noEffect(target);
+            context.addMessage(refused);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [refused],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+                typeEffectiveness: 0,
+            };
+        }
+
         // A linked chain taxes every cast in it. Scaling the move's OWN
         // accuracy keeps a PMD sure-hit (accuracy 0) sure — see
         // `EntityAction.accuracyScale`.
-        const moveAccuracy = (move?.accuracy ?? 100) * accuracyScale;
+        const moveAccuracy = ownAccuracy * accuracyScale;
         if (!this.checkAccuracy(moveAccuracy, attacker, target, context.getWeather?.())) {
             const missMsg = typeless
                 ? logLine('dungeon.log.combat.missed-attack', {

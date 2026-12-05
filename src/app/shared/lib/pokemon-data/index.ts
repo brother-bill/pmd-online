@@ -124,3 +124,4 @@ export {
     EOS_RECOIL_MAX_HP_SHARE,
     resolveRecoilMaxHp,
 } from './move-rules/recoil-drain';
+export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';

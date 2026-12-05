@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` since the EoS stat-move counts, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` since the EoS fixed, OHKO and HP-based damage on top of them, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,18 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `0918954e` today. Stat moves taking Explorers of Sky's own stage
+- It is `63262338` today. The fixed, one-hit KO and HP-based damage rules
+  held to Explorers of Sky (2026-12-05, #5461, doc 83 §3.2 to §3.4) moved it
+  from `0918954e`: Flail, Reversal, Crush Grip, Wring Out, Low Kick, Grass
+  Knot, Gyro Ball, Trump Card and Punishment multiply calc-scale power
+  instead of an EoS power bar (they dealt 1 to 3), Eruption and Water Spout
+  take EoS's falloff, Psywave takes type matchup and STAB, Super Fang fails
+  on 1 HP, and a one-hit KO has no effect on a higher level. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion 63262338: 108 rows, 79648 sims, 346 candidates"), and
+  `bank.v0918954e.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `94e40244` over `43879917`,
+  before the stat-move counts landed beside it.)
+- It was `0918954e` before that. Stat moves taking Explorers of Sky's own stage
   counts (2026-12-05, doc 83 §3.10 and §4.9) moved it from `43879917`: a
   Swords Dance is +2 steps where it was +4, a Growl or Leer −1 where it was
   −2, and a move EoS never had is one step a mainline stage under a cap, so

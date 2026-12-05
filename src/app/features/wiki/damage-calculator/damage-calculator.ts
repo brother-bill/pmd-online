@@ -10,6 +10,7 @@ import {
     getPMDMove,
     getPMDSpecies,
     moveDamageRule,
+    ohkoRefusal,
     pmdGenerations,
     type MoveDamageRule,
     type PMDDamageResult,
@@ -145,8 +146,8 @@ export function speciesNames(): string[] {
  * the floor (Hidden Power, Natural Gift) or by stored stocks (Spit Up).
  */
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
-    undefined, 'mainline', 'punishment', 'user-hp', 'target-hp', 'target-weight', 'half-speed', 'pp',
-    'fixed', 'ohko', 'iq',
+    undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-weight', 'weight-ratio',
+    'half-speed', 'faster-user', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -271,6 +272,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderHp,
         defenderDigging: false,
         attackerHalfSpeed: false,
+        attackerFaster: false,
         attackerIq: 0,
         movePpFraction: rule === 'pp' ? 1 : undefined,
         hitsOverride: hits ? 1 : undefined,
@@ -307,9 +309,16 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));
 
-    // The resolver's order: an absorbing ability, then a 0× match-up, then Wonder Guard.
+    // The resolver's order: a one-hit KO's boss and level rule (doc 83 §4.5),
+    // an absorbing ability, then a 0× match-up, then Wonder Guard.
     const moveType = trace.moveType as TypeName;
-    const noDamage: NoDamageReason | null = abilityAbsorbs(defenderBody, moveType)
+    const ohkoRefused = rule === 'ohko' && ohkoRefusal(
+        { level: attacker.level, boss: foeAttacks && inputs.foe !== 'wild' },
+        { level: defender.level, boss: bossDefender },
+    ) !== null;
+    const noDamage: NoDamageReason | null = ohkoRefused
+        ? 'no-effect'
+        : abilityAbsorbs(defenderBody, moveType)
         ? 'absorbed'
         : engine.typeEffectiveness === 0
             ? 'no-effect'
