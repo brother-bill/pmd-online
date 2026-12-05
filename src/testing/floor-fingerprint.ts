@@ -141,7 +141,7 @@ export function fingerprintFloor(
 
     // Then the stream, then the pass that spends it on items and money piles.
     seedGameplayRng(gameplaySeedForFloor(floorSeed));
-    state.setMoneyLevel(dl);
+    state.setMoneyLevel(dl, floor);
     state.processGenerationResult(
         tiles,
         hiddenStairs && info.hidden_stairs_spawn_x >= 0
