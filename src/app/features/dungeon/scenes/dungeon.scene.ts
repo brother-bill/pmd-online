@@ -427,6 +427,7 @@ import {
 } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
+import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { StoryTextData, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -744,6 +745,8 @@ export class DungeonScene extends BaseScene {
     private mpSeededSpawn: { x: number; y: number } | null = null;
     /** Leader mega-evolved this run (persists across floor rebuilds; reset on a fresh run). */
     private leaderMegaActive = false;
+    /** The Mega Evolution hints this run already gave (`megaFloorHint`; reset on a fresh run). */
+    private readonly megaHintsShown = new Set<MegaHintKind>();
     /** Consecutive ticks our sprite disagreed with the shared state. */
     private selfDriftStrikes = 0;
     /** Last locally committed step — self-drift checks wait out the echo. */
@@ -1822,6 +1825,12 @@ export class DungeonScene extends BaseScene {
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'useItem' || action.type === 'giveItem') {
             // Items consume the turn — represent them as a wait on the wire
+            this.floorSync.submitIntent({ kind: 'wait', spd });
+        } else if (action.type === 'megaEvolve') {
+            // Mega Evolving costs the turn (`turn-engine.ts`), so it spends
+            // the round as a plain wait, as a take does. The transform itself
+            // goes out beside it as the `megaEvolve` cue (`megaEvolveLeader`),
+            // which spends nothing: without this a peer got a free turn.
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'takeItem') {
             // A take spends the turn the same way, and goes out as the same
@@ -3089,6 +3098,7 @@ export class DungeonScene extends BaseScene {
             // un-evolved (the leader re-megas in battle). Floor advances
             // (freshEntry=false) keep it, so the mega rides across floors.
             this.leaderMegaActive = false;
+            this.megaHintsShown.clear();
             // The name heads the hub's "Last Expedition" page once this run
             // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
             // def and no name.
@@ -11217,7 +11227,15 @@ export class DungeonScene extends BaseScene {
      * `leaderMegaActive` keeps it applied across floor rebuilds.
      */
     private leaderMegaEligibility(): MegaForme | undefined {
-        return megaFormeFor(this.leaderEntry, 'evolved');
+        const entry = this.leaderEntry;
+        const live = this.playerAdapter;
+        if (!entry || !live) return megaFormeFor(entry, 'evolved');
+        // What the leader holds and knows NOW, which is what the ground
+        // menu's row reads (`canMega`, off the store's snapshot of this
+        // body). The roster entry can lag both: a carried board's held slot,
+        // a move learned this run. Reading the entry here offered the row
+        // and then spent the turn doing nothing (player report 2026-12-03).
+        return megaFormeFor({ ...entry, heldItem: live.heldItem ?? null, moves: live.moves }, 'evolved');
     }
 
     /** The forme to BUILD the leader with — only when mega is active this run. */
@@ -11284,6 +11302,21 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The floor start's Mega Evolution hint (player report 2026-12-03),
+     * read off the leader as the floor was just built
+     * (`announceFloorEntry`): "can Mega Evolve, open the menu" while it
+     * could and has not, or whose stone it holds when the stone is another
+     * species'. Once of each per run (`megaHintsShown`), through the log
+     * like every floor line, so the announcer reads it.
+     */
+    private giveMegaHint(leader: MegaHintLeader): void {
+        const hint = megaFloorHint(leader, this.megaHintsShown);
+        if (!hint) return;
+        this.megaHintsShown.add(hint.kind);
+        this.dungeonTurnStore.addMessage(hint.line);
+    }
+
+    /**
      * In-battle mega evolution (2026-07-16): the "Mega Evolve" action. Live
      * in-place transform — recompute stats from the mega species (keeping
      * the current HP fraction, XP, and stat stages), swap types/ability and
@@ -11293,18 +11326,27 @@ export class DungeonScene extends BaseScene {
         const adapter = this.playerAdapter;
         if (!adapter || adapter.megaForme || !this.player) return;
         const forme = this.leaderMegaEligibility();
-        if (!forme) return;
+        if (!forme) {
+            // The turn is already spent (a buffered press whose stone came
+            // off meanwhile): say why nothing happened.
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-failed', { name: adapter.speciesName });
+            return;
+        }
 
         this.leaderMegaActive = true;
 
         // Swap the visual to the mega variant (falls back to base art if the
-        // CDN lacks the mega sprite)
+        // CDN lacks the mega sprite). The forme is the one just resolved off
+        // the live body; a debug species swap keeps its base coat.
+        const coat = this.leaderSpriteVariant();
+        const ownBody = !!this.leaderEntry
+            && String(this.leaderEntry.dexNo).padStart(4, '0') === this.currentPokemonId;
         try {
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 this.currentPokemonId,
                 adapter.speciesName,
-                { ...this.leaderSpriteVariant(), animations: this.leaderAnimations() },
+                { ...coat, ...(ownBody ? { mega: forme.forme } : {}), animations: this.leaderAnimations() },
             );
             if (manager) {
                 // Held for the next floor's rebuild too, or the mega rode
@@ -12662,11 +12704,16 @@ export class DungeonScene extends BaseScene {
         // would make walking into a dungeon the odd one out.
         this.playArrivalColumns();
         // A dojo bout is one mat, not a depth — nothing to announce.
-        if (this.dojoArena || this.run.dojoBout() || this.run.isTutorial?.()) return;
-        EventBus.emit(AppEvents.FLOOR_CARD, {
-            dungeonName: this.runDungeonName() ?? this.currentMapName,
-            floor: this.builtFloorNumber,
-        });
+        if (!(this.dojoArena || this.run.dojoBout() || this.run.isTutorial?.())) {
+            EventBus.emit(AppEvents.FLOOR_CARD, {
+                dungeonName: this.runDungeonName() ?? this.currentMapName,
+                floor: this.builtFloorNumber,
+            });
+        }
+        // After the floor's own line, so the log reads "Tiny Woods, B1F",
+        // then what the leader can do on it. Not on a scripted tutorial
+        // floor, whose every line is the lesson's.
+        if (this.playerAdapter && !this.run.isTutorial?.()) this.giveMegaHint(this.playerAdapter);
     }
 
     /**

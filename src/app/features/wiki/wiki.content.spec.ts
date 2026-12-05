@@ -9,7 +9,7 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
-    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence,
+    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
@@ -740,5 +740,34 @@ describe('Shiny Pokémon (owner 2026-12-02)', () => {
         expect(links.filter(link => link.href === '/wiki#where-pokemon-live').length).toBeGreaterThanOrEqual(2);
         const finder = WIKI_SECTIONS.find(section => section.id === 'where-pokemon-live')!;
         expect(finder.topics.filter(topic => topic.finder === 'spawn-finder')).toHaveLength(1);
+    });
+});
+
+describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
+    const stoneRows = STONE_TABLE.rows.filter(([name]) =>
+        Object.values(ITEM_REGISTRY).some(item => item.megaStone && item.name === name));
+
+    it('names the dungeon menu row by the label the game gives it', () => {
+        expect(MEGA_EVOLUTION_ROW).toBe(enText('dungeon.hud.buffer.kind.mega'));
+        expect(MEGA_EVOLUTION_TEXT.join(' ')).toContain(`choose ${MEGA_EVOLUTION_ROW}`);
+    });
+
+    it('says what the code does: the leader, its own species, the turn, the rest of the run, Dragon Ascent', () => {
+        const text = MEGA_EVOLUTION_TEXT.join(' ');
+        expect(text).toContain('Only your leader can Mega Evolve');
+        expect(text).toContain('own species only');
+        expect(text).toContain('costs the turn');
+        expect(text).toContain('rest of the expedition');
+        expect(text).toContain('Dragon Ascent');
+    });
+
+    it('no longer claims a held stone makes its holder enter dungeons Mega Evolved', () => {
+        expect(stoneRows.length).toBeGreaterThanOrEqual(40);
+        for (const [name, line] of stoneRows) {
+            expect(line, name).not.toMatch(/enters dungeons already Mega Evolved/);
+            expect(line, name).toContain('leader holding it can Mega Evolve');
+        }
+        const sceptilite = stoneRows.find(([name]) => name === 'Sceptilite');
+        expect(sceptilite?.[1]).toContain('Sceptile’s Mega Stone');
     });
 });
