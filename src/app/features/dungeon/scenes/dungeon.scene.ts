@@ -3411,7 +3411,7 @@ export class DungeonScene extends BaseScene {
         );
         this.entityGrid.add(adapter);
 
-        // Party of leader + 1 partner (doc 03 §4)
+        // The leader's party, up to three more (doc 03 §4)
         await this.spawnPartyAllies(freshEntry);
 
         // Tiles: boss floors use the fixed arena, dojo bouts the symmetric
