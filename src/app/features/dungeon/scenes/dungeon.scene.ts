@@ -2040,6 +2040,7 @@ export class DungeonScene extends BaseScene {
             hitDelayMs: strike.hitDelayMs,
             animMs: strike.animMs,
             followUp: strike.followUp,
+            ...(strike.swapWith !== undefined ? { swapWith: strike.swapWith } : {}),
         });
     }
 
@@ -4005,7 +4006,8 @@ export class DungeonScene extends BaseScene {
             // so the prompt our bump left open closes; the loop opens it
             // again at once if the round still owes us an action.
             this.floorSync.onSwapped = (at, mutual) => {
-                this.displacePlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
+                // A free trade is Volt Switch's: its strike's log said who swapped.
+                this.displacePlayerTo({ ...at }, mutual ? logLine('dungeon.log.party.swapped') : undefined);
                 if (mutual) this.playerAdapter?.tickIdleWait();
             };
             adapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
@@ -4026,6 +4028,7 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.strikesViaHost = () =>
                 this.session.isActive() && this.floorSync.strikesViaHost();
             this.turnEngine.onHostStrike = strike => this.sendOwnStrike(strike);
+            this.turnEngine.partySwapsOrdered = () => this.floorSync.hostResolvesCombat();
             this.turnEngine.configurePartyItems((itemKey, user, resolve) => {
                 const sent = this.floorSync.submitItem({
                     kind: 'useItem', itemKey, spd: user.stats.travelSpeed ?? 1,

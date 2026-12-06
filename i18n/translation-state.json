@@ -728,6 +728,7 @@
         "dungeon.log.combat.stats-reset": ["bb644c1002d553dd","bb644c1002d553dd"],
         "dungeon.log.combat.stockpiled": ["b2dbac4a9a8b2e6f","b2dbac4a9a8b2e6f"],
         "dungeon.log.combat.super-effective": ["5eba5939ed458a35","5eba5939ed458a35"],
+        "dungeon.log.combat.switched-places": ["cf59741fd7429ee0","cf59741fd7429ee0"],
         "dungeon.log.combat.teleported": ["e135f8f52a6eb2df","e135f8f52a6eb2df"],
         "dungeon.log.combat.too-slow": ["0012cbb0fbdedb76","0012cbb0fbdedb76"],
         "dungeon.log.combat.took-damage": ["222025689fc92f5e","222025689fc92f5e"],

@@ -720,6 +720,14 @@ export interface TurnEngineContext {
      */
     placeEntity?(entity: DungeonEntity, pos: GridPosition, opts?: { quiet?: boolean }): boolean;
     /**
+     * Volt Switch: `user` and `mate`, two bodies on one side, trade tiles.
+     * The resolver has already judged that they may (neighbours, alive,
+     * neither anchored); the engine says whether the trade can be made here.
+     * A player's tile on a shared floor is the floor host's to order, so
+     * there the trade is recorded for the strike's outcome rather than made.
+     */
+    swapTeammates?(user: DungeonEntity, mate: DungeonEntity): boolean;
+    /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine
      * before the flight is worked out, so a co-op floor host is sent the
@@ -738,6 +746,13 @@ export interface TurnEngineContext {
      * Resolves with the forgotten move's name, or null to skip learning.
      */
     promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
+    /**
+     * Learn the level-up moves of every level from `oldLevel + 1` to
+     * `newLevel`, keep-4 prompt included (`move-learn.ts`). The XP path
+     * and a level-raising item (Joy Seed, Golden Seed) share it, so a level
+     * learns the same moves however it was gained.
+     */
+    learnLevelUpMoves?(entity: DungeonEntity, oldLevel: number, newLevel: number): Promise<void>;
     /**
      * A TM taught `entity` a move and the disc is spent (doc 03 §5). The
      * scene writes the new moveset to the roster at once, as the relearner
