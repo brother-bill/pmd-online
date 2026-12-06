@@ -76,6 +76,7 @@ import { PMD_MOVE_DATA } from '../src/app/shared/lib/pokemon-data/pmd-move-data.
 import { getMoveMechanics, type MechanicField, type MoveMechanics } from '../src/app/shared/lib/pokemon-data/pmd-move-mechanics';
 import { DEFAULT_PMD_STAT_STAGES, type PMDMoveTarget } from '../src/app/shared/lib/pokemon-data/pmd-types';
 import { PMD_NEUTRAL } from '../src/app/shared/lib/pokemon-data/pmd-type-effectiveness';
+import { reflectedShare } from '../src/app/shared/lib/pokemon-data/move-rules/counter';
 import { mapDexStatus } from '../src/app/shared/lib/pokemon-data/move-rules/dex-status';
 import type { MoveMechanicCategory } from '../src/app/shared/lib/pokemon-data/move-rules/move-rule';
 import { MD_REFERENCE, type ReferenceOwner } from './audit-move-mechanics.reference.ts';
@@ -598,6 +599,11 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
     // Only an explosion can still knock out its own user (a foe's flat bite,
     // a teammate on 1 HP). Every other price stops at 1 HP.
     if (mechanics.explosion) flags.push('KO self');
+    // A reflection or a Bide release is the damage the holder survived, at
+    // least once over: a holder above its attacker's level can send back
+    // more than the attacker's whole HP (`move-rules/counter.ts`).
+    const reflected = reflectedShare(mechanics.id);
+    if (reflected !== null && reflected >= 1) flags.push('KO reflected');
     const share = referenceOneShotShare(name, mechanics);
     if (share !== null && share > ONE_SHOT_SHARE) flags.push(`KO ${Math.round(share * 100)}% HP`);
     if ((mechanics.range === 'room' || mechanics.range === 'floor') && touchesBodies(name, mechanics, target, category)) {
@@ -832,7 +838,7 @@ export function renderAudit(rows: readonly MoveRow[]): string {
     lines.push('- **Reached by:** `L` level-up learnsets and `E` egg learnsets (species counts), `TM` a disc.');
     lines.push('- **Enemies:** the species whose spawn kit carries it, then bosses and dojo opponents.');
     lines.push('- **Starters by Lv 20:** quiz starters and partners whose level-5 kit or level-up moves through 20 carry it.');
-    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO self\` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); \`KO fixed\`, \`KO one-hit\` or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
+    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO self\` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); \`KO reflected\` (one use sends back at least the whole hit its user survived: Counter, Payback, Mirror Coat, the Bide wait, Comeuppance); \`KO fixed\`, \`KO one-hit\` or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
     lines.push('- **Check:** for the priority subset only. `same` found no difference; `differs` names who owns the fix; `unchecked` is a damaging move in no category whose dex effect is handled nowhere by name, which plays as plain damage and still wants a Bulbapedia check.');
     lines.push('');
     lines.push('## Differences');

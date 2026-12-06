@@ -10,8 +10,8 @@ import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 import type { PMDDamageContext, PMDMove } from './pmd-types';
 
 export type MoveDamageRule =
-    | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-weight' | 'weight-ratio'
-    | 'half-speed' | 'faster-user' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'pp'
+    | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
+    | 'half-speed' | 'faster-user' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift'
     | 'resolver';
@@ -202,6 +202,9 @@ function tier(value: number, rows: readonly (readonly [number, number])[]): numb
     return rows.find(([ceiling]) => value <= ceiling)![1];
 }
 
+/** The stages Lash Out reads: every one but travel speed, which is a level of its own. */
+const LOWERED_USER_STAGES = ['atk', 'def', 'spAtk', 'spDef', 'accuracy', 'evasion'] as const;
+
 /** Pure target calculation. State-changing effects belong to the turn resolver. */
 export function resolveMovePower(
     move: PMDMove,
@@ -291,6 +294,9 @@ export function resolveMovePower(
         case 'target-hp':
             scalar = tier(context.defenderHpFraction ?? 1, config.targetHpScalars);
             break;
+        case 'target-half-hp':
+            scalar = (context.defenderHpFraction ?? 1) <= 0.5 ? config.targetHalfHpScalar : 1;
+            break;
         case 'target-weight':
             scalar = config.weightScalars.find(([ceiling]) => targetWeightKg < ceiling)![1];
             break;
@@ -315,6 +321,12 @@ export function resolveMovePower(
         case 'poisoned-target':
             scalar = context.defenderPoisoned ? config.poisonedTargetScalar : 1;
             break;
+        case 'lowered-user': {
+            const stages = context.attackerStatStages;
+            const lowered = !!stages && LOWERED_USER_STAGES.some(stat => stages[stat] < config.neutralStatStage);
+            scalar = lowered ? config.loweredUserScalar : 1;
+            break;
+        }
         case 'pp':
             scalar = tier(required(context.movePpFraction, move.name, 'movePpFraction'), config.ppScalars);
             break;

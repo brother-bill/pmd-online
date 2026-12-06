@@ -24,6 +24,9 @@ export const commas = (n: number): string => n.toLocaleString('en');
 
 export const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** A `[min, max]` turn count as the wiki says it: "7 to 12", or "6" when fixed. */
+export const turnSpan = ([min, max]: readonly [number, number]): string => (min === max ? String(min) : `${min} to ${max}`);
+
 /** `1 in 256`. */
 export const oneIn = (chance: number): string => `1 in ${commas(Math.round(1 / chance))}`;
 
