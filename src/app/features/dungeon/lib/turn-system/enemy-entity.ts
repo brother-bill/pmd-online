@@ -143,6 +143,8 @@ export class EnemyEntity implements DungeonEntity {
                 await this.executeMove(action, engine);
                 break;
             case 'attack':
+            case 'breakWall':
+                // Breaking a wall plays the regular attack's swing at it.
                 await this.executeAttack(action, engine);
                 break;
             case 'wait':

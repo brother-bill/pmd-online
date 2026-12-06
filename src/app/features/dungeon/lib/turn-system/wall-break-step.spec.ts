@@ -367,8 +367,8 @@ describe('Absolute Mover diagonals follow the corner rule, and only the destinat
     });
 });
 
-describe('Only the leader breaks; a Ghost still phases', () => {
-    it('the engine plans with a breaker’s walls solid, so allies follow on foot', () => {
+describe('A breaker sees and strikes rock as rock; a Ghost still phases', () => {
+    it('sight and reach keep a breaker’s walls solid; only its steps may break them', () => {
         const f = fixture();
         const ally = {
             ...f.leader,
@@ -379,6 +379,11 @@ describe('Only the leader breaks; a Ghost still phases', () => {
         } as unknown as DungeonEntity;
         expect(f.engine.isWalkableFor(ally, { x: 2, y: 3 })).toBe(false);
         expect(f.engine.isWalkableFor(ally, { x: 3, y: 2 })).toBe(true);
+        // Its step may break that wall (owner 2026-12-06), never the
+        // unbreakable one beside it.
+        expect(f.engine.breaksInto(ally, { x: 2, y: 3 })).toBe(true);
+        expect(f.engine.breaksInto(ally, { x: 3, y: 3 })).toBe(false);
+        expect(f.engine.canMoveTo({ ...ally, position: { x: 2, y: 2 } } as DungeonEntity, { x: 2, y: 3 })).toBe(true);
     });
 
     it('a Ghost leader phases into the wall and nothing changes', async () => {

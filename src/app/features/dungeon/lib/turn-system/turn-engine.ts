@@ -2291,22 +2291,43 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Absolute Mover: the leader's step onto a breakable wall breaks it
-     * before the step resolves. Only the leader's own step gets here
-     * (`commitPlayerMove`, its main and speed sub-round steps): allies and
-     * the AI plan with `isWalkableFor`, which leaves a breaker's walls solid,
-     * so they follow on foot. A diagonal step's corners were already judged
-     * by `movementCornersClear` as a phaser's are, and only `at` breaks.
-     * Costs `BALANCE.wallBreakBellyCost` (none where the belly clock is off,
-     * the dojo), and a buried item in the wall becomes a floor item there.
+     * Absolute Mover: a party breaker's step onto a breakable wall breaks it
+     * before the step resolves (`breaksInto`). The leader's own step gets
+     * here through `commitPlayerMove` (its main and speed sub-round steps),
+     * an ally's through `commitStep` (owner 2026-12-06: allies break walls
+     * on their follow path rather than phasing), and an ally's `breakWall`
+     * action opens the wall a foe stands in. A diagonal step's corners were
+     * already judged by `movementCornersClear` as a phaser's are, and only
+     * `at` breaks. The leader's break costs `BALANCE.wallBreakBellyCost`
+     * (none where the belly clock is off, the dojo); an ally's costs nothing,
+     * since the store's belly is the leader's and an ally has none of its
+     * own. A buried item in the wall becomes a floor item there either way.
      */
     private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
-        if (!this.onWallBroken) return;
-        const tile = this.dataManager.getTileAt(at.x, at.y);
-        if (!tile || !breaksIntoTile(tile.type, traversalOf(breaker.stats), tile.breakable)) return;
-        if (!this.bellyDisabled) this.store.depleteBelly(BALANCE.wallBreakBellyCost);
+        if (!this.onWallBroken || !this.breaksInto(breaker, at)) return;
+        if (breaker === this.playerAdapter && !this.bellyDisabled) {
+            this.store.depleteBelly(BALANCE.wallBreakBellyCost);
+        }
         this.dungeonState.digOutBuriedItem(at.x, at.y);
         this.onWallBroken({ x: at.x, y: at.y }, breaker);
+    }
+
+    /**
+     * Would `entity` break the wall at `pos` by stepping onto it? A
+     * breakable wall, under a local party member (the leader or an ally,
+     * never an enemy, a teammate's mirror or a decoy) whose traversal breaks
+     * walls without phasing them (`breaksIntoTile`). Only roster members
+     * carry IQ skills, so no wild Pokémon ever does.
+     *
+     * Movement only: `canMoveTo` and the corner rule (`movementWallBlocker`)
+     * read it, and an ally's pursuit plans over it. Sight, room checks and
+     * attack reach (`isWalkableFor`, `reachFor`) keep the rock solid.
+     */
+    breaksInto(entity: DungeonEntity, pos: GridPosition): boolean {
+        if (entity.isRemotePeer || entity.isDecoy || isEnemy(entity)) return false;
+        if (!entity.isPlayer && !entity.isAlly) return false;
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        return !!tile && breaksIntoTile(tile.type, traversalOf(entity.stats), tile.breakable);
     }
 
     /**
@@ -2322,6 +2343,7 @@ export class TurnEngine implements TurnEngineContext {
         from: GridPosition,
         to: GridPosition,
     ): { from: GridPosition; to: GridPosition } | undefined {
+        this.breakWallUnder(entity, to);
         const keeper = this.entityGrid.getAt(to);
         if (!keeper || keeper === entity || !swapsPastShopkeeper(entity, keeper)) {
             this.entityGrid.moveEntity(entity, from, to);
@@ -3937,6 +3959,12 @@ export class TurnEngine implements TurnEngineContext {
             });
         } else if (action.type === 'attack') {
             await this.performEntityAttack(entity, action);
+        } else if (action.type === 'breakWall' && action.targetPosition) {
+            // An ally opening the wall a foe stands in, so its next swing
+            // reaches (owner 2026-12-06). Its turn; the foe stays put.
+            if (action.direction) entity.direction = action.direction;
+            this.breakWallUnder(entity, action.targetPosition);
+            await entity.executeAction(action, this);
         } else if (action.type === 'move' && action.targetPosition && deferMoveAnim) {
             // Grid commits NOW (enemy-batch pattern) — the walk tween is
             // cosmetic, so the caller may let it play out instead of
@@ -3947,6 +3975,8 @@ export class TurnEngine implements TurnEngineContext {
             this.queueTrapStep(entity, action.targetPosition);
             deferMoveAnim(entity.executeAction(action, this));
         } else {
+            // A step into rock opens it before the walk, not after.
+            if (action.type === 'move' && action.targetPosition) this.breakWallUnder(entity, action.targetPosition);
             await entity.executeAction(action, this);
 
             if (action.type === 'move' && action.targetPosition) {
@@ -4328,7 +4358,7 @@ export class TurnEngine implements TurnEngineContext {
         // input. Attacking is untouched, so a held enemy still hits what is
         // in reach (`STATUS_ACTIONS`).
         if (walkBlocker(entity)) return false;
-        if (!this.isWalkableFor(entity, pos)) return false;
+        if (!this.isWalkableFor(entity, pos) && !this.breaksInto(entity, pos)) return false;
         if (!movementCornersClear(entity.position, pos, movementWallBlocker(entity, this))) return false;
 
         // Mission clients are solid (2026-07-15): characters never share a
@@ -4436,9 +4466,9 @@ export class TurnEngine implements TurnEngineContext {
      * Only `walls` moves; a Ghost keeps its water and its lava.
      *
      * An Absolute Mover's walls are solid here (no `breakable` is passed to
-     * `canEnterTile`): it breaks a wall only on the leader's own step
-     * (`breakWallUnder`), so every planner that reads this (the AI, an
-     * ally's follow, attack reach) treats rock as rock for it.
+     * `canEnterTile`): it breaks a wall rather than standing in one, so
+     * sight lines, room checks and attack reach treat rock as rock for it.
+     * Its STEPS are `breaksInto`'s (`canMoveTo`, an ally's pursuit).
      */
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
@@ -8031,6 +8061,7 @@ export class TurnEngine implements TurnEngineContext {
             },
             isWalkable: pos => this.isWalkable(pos),
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
+            breaksInto: (entity, pos) => this.breaksInto(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
             hasRevealedTrapAt: pos => this.hasRevealedTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
