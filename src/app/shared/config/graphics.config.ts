@@ -63,8 +63,14 @@ export const GRAPHICS = {
         defaultMemoryGb: 8,
         /** A phone GPU gets Medium from this much memory, Low below it. */
         mobileMediumMinGb: 6,
-        /** A discrete GPU gets Ultra from this much memory, High below it. */
+        /** A discrete GPU gets Ultra from this much memory, High below it (before `maxPreset`). */
         ultraMinGb: 8,
+        /**
+         * The highest preset Auto ever picks, from its guess, its probe or a
+         * verdict an earlier build stored (owner, 2026-12-06: High was laggy
+         * even on a strong machine). High and Ultra are the player's to choose.
+         */
+        maxPreset: 'medium',
     },
     /**
      * Auto's fps probe: frames `fromFrame`..`toFrame` are timed once, and
