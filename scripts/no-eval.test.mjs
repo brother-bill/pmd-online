@@ -143,6 +143,6 @@ test('no build is a failure, not a pass', () => {
 test('the deploy build runs the guard after ng build, and pnpm run test runs this file', () => {
     const pkg = JSON.parse(readFileSync(join(APP_ROOT, 'package.json'), 'utf8'));
     assert.match(pkg.scripts.build, /\bng build && .*node scripts\/no-eval\.mjs(?: && |$)/);
-    assert.ok(chainedScripts(pkg.scripts['test:full']).includes('test:no-eval'));
+    assert.ok(chainedScripts(pkg.scripts.test).includes('test:no-eval'));
     assert.equal(pkg.scripts['test:no-eval'], 'node --test scripts/no-eval.test.mjs');
 });

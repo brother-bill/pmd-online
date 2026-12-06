@@ -13,13 +13,6 @@ can import app source directly. The `package.json` scripts already pass both.
 [`tsconfig.json`](tsconfig.json) is the project `pnpm run typecheck` checks
 this folder with.
 
-`pnpm run lint`, `typecheck`, `test` and `validate:content` run through turbo
-([`turbo-run.mjs`](turbo-run.mjs) over the tasks in `../turbo.json`), so an
-unchanged tree replays its last result from `.turbo/`. The commands themselves
-are `lint:code` (with `lint:spelling`), `typecheck:tsc`, `test:full` and
-`validate:content:offline` (with `validate:content:cdn`): run one of those to
-skip the cache.
-
 ## Pointing scripts at a local asset folder
 
 Every script that reads the asset tree (sprites, manifests, atlases,
@@ -138,15 +131,13 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 They change nothing and exit non-zero on a problem. `pnpm run
 validate:content` runs the content set together (the dungeon registry, item
 textures, story keys, the translation-state manifest, the market-item and
-evolution-edge `--check`s, and the boot's CDN files), in two halves:
-`validate:content:offline`, which reads no network and turbo caches, and
-`validate:content:cdn`, the audits that request the CDN, which always run.
+evolution-edge `--check`s, and the boot's CDN files).
 Several of them HEAD-check the live CDN (or the tree `ASSET_BASE_URL` names,
 above), so they need the network or a served folder.
 
 | File | `pnpm run` | Checks |
 |---|---|---|
-| [`validate-dungeon-registry.ts`](validate-dungeon-registry.ts) | `validate:content` (`--offline` in `validate:content:offline`, `--cdn-only` in `validate:content:cdn`) | The 104-dungeon registry, its bosses and spawn tables, and every tileset on the CDN (doc 02 §7) |
+| [`validate-dungeon-registry.ts`](validate-dungeon-registry.ts) | `validate:content` | The 104-dungeon registry, its bosses and spawn tables, and every tileset on the CDN (doc 02 §7) |
 | [`validate-boot-assets.ts`](validate-boot-assets.ts) | `validate:boot-assets`, `validate:content` | Every CDN file the first load asks for before the main menu (the boot wordmark at 1x and 2x, the menus' frame, UI blips, menu paintings, the title films and songs), HEAD-checked: each has an in-app fallback, so a missing one is otherwise silent (doc 40 §1.1) |
 | [`validate-story-keys.ts`](validate-story-keys.ts) | `validate:story-keys`, `validate:content` | Every `story.*`, `dungeon.log.*` and `transfer.*` key used in code exists in `en.json` |
 | [`i18n-state.ts`](i18n-state.ts) `--check` | `i18n:state -- --check`, `validate:content` | `i18n/translation-state.json` is reconciled with the three packs and each pack round-trips through `serializePack`; `src/app/i18n-keys.spec.ts` asserts the same in the unit suite. Stale translations are reported (`--report`), never failed |
@@ -271,8 +262,7 @@ the slices.
 
 | File | Run by |
 |---|---|
-| [`library-resolution.test.mjs`](library-resolution.test.mjs) | `test:library-resolution` (also a step of `pnpm run test`) |
-| [`turbo-tasks.test.mjs`](turbo-tasks.test.mjs) | `test:turbo-tasks` (also a step of `pnpm run test`): `turbo.json`'s tasks, their inputs and [`turbo-run.mjs`](turbo-run.mjs) |
+| [`library-resolution.test.mjs`](library-resolution.test.mjs) | `test:library-resolution` (also the first step of `pnpm run test`) |
 | [`author-zone-collision.spec.ts`](author-zone-collision.spec.ts) | `test:dir scripts` |
 | [`generate-site-portraits.spec.ts`](generate-site-portraits.spec.ts) | `test:dir scripts` |
 | [`site-pages/**/*.spec.ts`](site-pages/) | `test:site-pages` (also a step of `pnpm run test`) |
