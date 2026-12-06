@@ -50,6 +50,11 @@ import { describeItem } from '../../../../shared/config/item-registry';
 import { describeMove } from '../../../../shared/lib/pokemon-data';
 import { rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
+import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
+import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { BAG_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -87,6 +92,8 @@ const PAD_ACTIONS = {
     DOWN: 'hubMenuDown',
     CONFIRM: 'hubMenuConfirm',
     BACK: 'hubMenuBack',
+    /** The Bag page's Sort (`bag.sort`, doc 85 §9 Q1): the bound buttons, Y by default. */
+    SORT: 'hubMenuSort',
 } as const;
 
 /**
@@ -278,6 +285,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         PmdBandSheetDirective,
         CountBadgeComponent,
         HudDockItemDirective,
+        BagSortButtonComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -491,11 +499,16 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             } @case ('items') {
             <div class="menu-title">
                 {{ t('story.hub_menu.bag') }}
-                <!-- Slots, not rows: 120 Oran Berries are two (doc 57 §3) -->
-                <span class="capacity">
-                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
-                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                <span class="title-tools">
+                    <!-- Slots, not rows: 120 Oran Berries are two (doc 57 §3) -->
+                    <span class="capacity">
+                        <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
+                        <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                    </span>
+                    <!-- Sort (doc 85 §9 Q1): the bound key or Y, this for a pointer -->
+                    <app-bag-sort-button (sort)="sortBag()" />
                 </span>
+                <span class="sr-only" role="status">{{ sortStatus() }}</span>
             </div>
             } @case ('moves') {
             <div class="menu-title">{{ t('story.hub_menu.moves') }}</div>
@@ -554,6 +567,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 justify-content: space-between;
                 align-items: baseline;
                 gap: 12px;
+            }
+
+            /* The Bag's title strip: the slot count and Sort together at the
+               right end. In the band sheet Sort takes the sheet's 44px. */
+            .title-tools {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .sheet app-bag-sort-button {
+                --bag-sort-min-h: 44px;
             }
 
             .rank-line {
@@ -822,6 +847,22 @@ export class HubMenuComponent {
     protected readonly banked = signal(0);
     /** Saved rows, sticky counts kept: a stuck pile never shares a slot. */
     protected readonly bag = signal<SlotRow[]>([]);
+    /**
+     * Sort was pressed (doc 85 §9 Q1). The saved bag keeps no order of its
+     * own (`pmdBag` is keyed by item id, so a read comes back in id order),
+     * so Sort here is how the Bag page shows the bag from then on: every
+     * later snapshot (the next open, a dialog's change) is drawn in Sort
+     * order too. This component is mounted for the whole session, so it
+     * holds until a reload.
+     */
+    private readonly bagSorted = signal(false);
+    /** The bag as the Bag page lists it: the save's order, or Sort's. */
+    protected readonly shownBag = computed(() =>
+        this.bagSorted() ? sortBagRows(this.bag(), row => row.itemId) : this.bag(),
+    );
+    /** What the last Sort said, for the page's polite live region. */
+    protected readonly sortStatus = signal('');
+    private readonly bindings = inject(InputBindingsService);
     /** The rank's slot cap, read with the bag on open. */
     protected readonly bagCap = signal(0);
     /** The Bag title's counter params — slots used, not rows. */
@@ -867,7 +908,7 @@ export class HubMenuComponent {
     /** Bag or moves, in the one row shape the windowed list renders. */
     protected readonly entries = computed<MenuEntry[]>(() => {
         if (this.menuState() === 'items') {
-            return this.bag().map(item => ({
+            return this.shownBag().map(item => ({
                 key: item.itemId,
                 label: this.getItemName(item.itemId),
                 aside: `x${item.qty}`,
@@ -970,6 +1011,9 @@ export class HubMenuComponent {
                     case PAD_ACTIONS.BACK:
                         this.goBack();
                         break;
+                    case PAD_ACTIONS.SORT:
+                        if (this.menuState() === 'items') this.sortBag();
+                        break;
                 }
             });
 
@@ -1000,6 +1044,31 @@ export class HubMenuComponent {
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },
         });
+        // Sort's buttons are the player's binding, so a remap re-registers it
+        effect(() => {
+            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
+        });
+    }
+
+    /**
+     * The Bag page's Sort (doc 85 §9 Q1, owner 2026-12-06): category, then
+     * registry order (`sortBagRows`). Order only: the rows, their counts and
+     * their stuck counts are the save's. The cursor stays on the item it was
+     * on, wherever that lands; a bag already in order says so instead.
+     */
+    protected sortBag(): void {
+        if (this.menuState() !== 'items') return;
+        const already = isBagSorted(this.shownBag(), row => row.itemId);
+        const list = this.list();
+        const under = this.entries()[list?.cursor() ?? 0]?.key;
+        this.bagSorted.set(true);
+        if (!already && list && under !== undefined) {
+            const at = this.shownBag().findIndex(row => row.itemId === under);
+            if (at >= 0) list.moveTo(at);
+        }
+        this.playSound(already ? 'menuSelect' : 'menuConfirm');
+        this.sortStatus.set(this.t(already ? 'story.bag.sort.already' : 'story.bag.sort.done'));
     }
 
     onGlobalKeydown(event: KeyboardEvent): void {
@@ -1020,6 +1089,14 @@ export class HubMenuComponent {
             if (event.key !== 'Escape' || !this.escapeOpens(event)) return;
             event.preventDefault();
             this.toggleMenu();
+            return;
+        }
+        // Sort, on the Bag page (doc 85 §9 Q1), from the binding its button's
+        // glyph is drawn from
+        if (this.menuState() === 'items' && !event.repeat && !acceptsTypedText(event.target)
+            && this.bindings.actionFor(event, BAG_ACTIONS)) {
+            event.preventDefault();
+            this.sortBag();
             return;
         }
         switch (event.key) {
@@ -1156,6 +1233,7 @@ export class HubMenuComponent {
 
     protected openItems(): void {
         if (this.bag().length === 0) return;
+        this.sortStatus.set('');
         this.menuState.set('items');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
