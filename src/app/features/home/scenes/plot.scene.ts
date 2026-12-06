@@ -7153,7 +7153,7 @@ export class PlotScene extends DistrictScene {
         const anim = walkFrameAnimation(this.bodyAnimation('self'));
         return {
             species: this.leader?.species ?? '',
-            variant: spriteVariantFor(this.leader),
+            variant: spriteVariantFor(this.leader, 'held-stone'),
             x: sprite.x,
             y: sprite.y,
             dir: this.player.direction,

@@ -77,7 +77,13 @@ function partyBus() {
  */
 describe('party presence — a leader change re-announces the identity', () => {
     const sessions: PartySessionService[] = [];
-    let leader: { species: string; level: number; registered?: boolean; shiny?: boolean } | null;
+    let leader: {
+        species: string;
+        level: number;
+        registered?: boolean;
+        shiny?: boolean;
+        heldItem?: string | null;
+    } | null;
     let rankPoints: number;
     let teamName: string;
     /** `SaveService.profileChanges`: the doc now, then after every write. */
@@ -183,6 +189,27 @@ describe('party presence — a leader change re-announces the identity', () => {
         expect(rooms[0].actions.get('presence')!.send).toHaveBeenCalledWith(
             expect.objectContaining({ species: 'Pikachu', shiny: 1 }),
         );
+    });
+
+    it("carries the forme the leader's own held stone shows in town", async () => {
+        const rooms = partyBus();
+        const sender = await connect();
+        const receiver = await connect();
+        await settle();
+
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        expect(seen()?.tm ?? '').toBe('');
+
+        leader = { species: 'Lucario', level: 30, heldItem: 'lucarionite' };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()?.tm).toBe('Mega');
+
+        // Another species' stone shows nothing, and taking it off clears it.
+        leader = { species: 'Lucario', level: 30, heldItem: 'charizardite_x' };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()?.tm).toBe('');
     });
 
     it('re-announces immediately rather than waiting out the heartbeat', async () => {

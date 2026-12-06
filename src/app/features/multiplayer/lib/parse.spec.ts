@@ -1270,6 +1270,7 @@ describe('parse gate — presence', () => {
         spd: 22,
         mega: '',
         shiny: 1,
+        tm: 'Mega-X',
         mvs: 'Ember,Tackle,Quick Attack',
         rc: 0,
         vf: 1,
@@ -1370,7 +1371,7 @@ describe('parse gate — presence', () => {
             name: 7, species: 25, badge: null, floor: '4', hp: '31', maxHp: null, x: NaN, y: Infinity,
             accessories: ['straw-hat'], rankTier: '2', location: 42, homeOwner: {}, homeRoom: 1,
             dir: 1, hd: '45', z: '2', mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
-            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, shiny: true, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
+            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, shiny: true, tm: 1, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
         };
         for (const [key, value] of Object.entries(wrong)) {
             expect(parsePresence({ ...presence, [key]: value }), key).toBeNull();
@@ -1398,6 +1399,10 @@ describe('parse gate — presence', () => {
             ['rankTier', 0],
             ['rankTier', 11],
             ['location', 'atlantis'],
+            // `tm` is a closed set of formes, never free text.
+            ['tm', 'Mega-Z'],
+            ['tm', 'Primal'],
+            ['tm', 'join my discord'],
             ['location', 'MainMenu'],
             ['homeOwner', 'x'.repeat(129)],
             ['dir', 'sideways'],
