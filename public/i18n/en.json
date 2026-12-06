@@ -4700,7 +4700,10 @@
                 "take_hint": "Back into the bag",
                 "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
                 "feed": "Feed a Gummi",
-                "feed_hint": "Raises IQ"
+                "feed_hint": "Raises IQ",
+                "free": "Set free",
+                "free_hint": "Leaves your team for good",
+                "free_refused_leader": "Make another Pokémon leader first"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4759,11 +4762,6 @@
             },
             "free": {
                 "anchor_aria": "{{species}} anchors your story and cannot be set free",
-                "confirm_title": "Set them free?",
-                "confirm_body": "Set {{count}} Pokémon free? They leave your team for good.",
-                "confirm_body_sealed": "Set {{count}} Pokémon free? {{sealed}} of them carry the guild seal, and a released Pokémon loses its seal for good: it cannot be registered again.",
-                "confirm_yes": "Set them free",
-                "confirm_no": "Keep them",
                 "done": "{{count}} Pokémon set free.",
                 "cancelled": "Nobody was set free.",
                 "refused_hero": "Your partner in this story cannot be set free: you woke up in that body.",
@@ -4772,7 +4770,9 @@
                 "select_hint": "Select mode: press Pokémon to mark them, then Set free.",
                 "select_on": "Select mode on. Pressing a Pokémon marks it to set free.",
                 "select_off": "Select mode off. Marks cleared.",
-                "button_count": "Set free ({{count}})"
+                "button_count": "Set free ({{count}})",
+                "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
+                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}."
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
@@ -4823,7 +4823,6 @@
                 "art": "Art",
                 "summary": "Lv {{level}} · {{types}} · {{seal}}",
                 "iq": "IQ",
-                "iq-skills": "IQ Skills",
                 "exp": "Exp",
                 "weak": "Weak to",
                 "resist": "Resists",
@@ -4831,7 +4830,6 @@
                 "xp-max": "{{xp}} · max level",
                 "xp-next": "{{xp}} · {{remaining}} to Lv {{level}}",
                 "iq-group": "{{iq}} · Group {{group}}",
-                "iq-none": "none yet, feed Gummis",
                 "footer-dex": "Dex #{{number}}",
                 "footer-recruited": "recruited {{date}}",
                 "footer-boss": "boss recruit"
@@ -4853,6 +4851,20 @@
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
                 "took": "Took the {{item}} back."
+            },
+            "release": {
+                "title_one": "Set {{species}} free?",
+                "title_many": "Set {{count}} Pokémon free?",
+                "intro_one": "This Pokémon leaves your team for good:",
+                "intro_many": "These Pokémon leave your team for good:",
+                "list_label": "Pokémon to set free",
+                "row": "{{species}} · Lv {{level}}",
+                "holds": "Holds {{item}}, which goes to storage",
+                "holds_nothing": "Holds nothing",
+                "sealed": "Carries the guild seal",
+                "sealed_warning": "A released Pokémon loses its guild seal for good: it cannot be registered again.",
+                "yes": "Set free",
+                "no": "Keep"
             }
         },
         "yard": {
@@ -9280,7 +9292,8 @@
                 "stats": "Stats",
                 "stages": "Stat stages",
                 "speed": "Action speed",
-                "modifiers": "Active modifiers"
+                "modifiers": "Active modifiers",
+                "iq-skills": "IQ skills"
             },
             "stages": {
                 "none": "Every stat is at its normal level."
@@ -9407,6 +9420,9 @@
                 "quickGuard": "Moves used from more than a tile away are turned away.",
                 "craftyShield": "Status moves from other Pokémon are turned away.",
                 "matBlock": "Damaging moves from other Pokémon are turned away."
+            },
+            "iq-skills": {
+                "none": "No IQ skills yet. Feed it Gummis at Chansey's desk to raise its IQ."
             }
         },
         "wiki": {

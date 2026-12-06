@@ -2971,7 +2971,10 @@
                 "take_hint": "バッグにもどす",
                 "take_refused": "くっついている。キレイだまでしか はがせない",
                 "feed": "グミをあげる",
-                "feed_hint": "IQがあがる"
+                "feed_hint": "IQがあがる",
+                "free": "にがす",
+                "free_hint": "チームには もう もどってきません",
+                "free_refused_leader": "さきに ほかの ポケモンを リーダーにしよう"
             },
             "origin": {
                 "quiz": "しんだんで えらんだ ポケモン",
@@ -3030,11 +3033,6 @@
             },
             "free": {
                 "anchor_aria": "{{species}}は ものがたりの ちゅうしんなので にがせない",
-                "confirm_title": "にがしますか？",
-                "confirm_body": "{{count}}ひきの ポケモンを にがしますか？ チームには もう もどってきません。",
-                "confirm_body_sealed": "{{count}}ひきの ポケモンを にがしますか？ そのうち {{sealed}}ひきには ギルドの しるしが あります。にがした ポケモンの しるしは えいきゅうに きえ、もう いちど 登録する ことは できません。",
-                "confirm_yes": "にがす",
-                "confirm_no": "にがさない",
                 "done": "{{count}}ひきの ポケモンを にがした。",
                 "cancelled": "だれも にがさなかった。",
                 "refused_hero": "この ものがたりの きみの パートナーは にがせない。きみは その からだで めを さましたのだから。",
@@ -3043,7 +3041,9 @@
                 "select_hint": "えらぶモード：ポケモンを おして えらび、「にがす」を おす。",
                 "select_on": "えらぶモード オン。ポケモンを おすと にがす ポケモンに えらぶ。",
                 "select_off": "えらぶモード オフ。えらんだ しるしを けした。",
-                "button_count": "にがす（{{count}}）"
+                "button_count": "にがす（{{count}}）",
+                "refused_leader": "リーダーは にがせない。さきに ほかの ポケモンを リーダーにしよう。",
+                "done_stored": "{{count}}ひきの ポケモンを にがした。もちものは 倉庫に おくった：{{items}}。"
             },
             "prize": {
                 "held": "いろちがいの {{species}}が リストの あきを 登録簿で まっている。",
@@ -3094,7 +3094,6 @@
                 "art": "グラフィック",
                 "summary": "Lv {{level}} · {{types}} · {{seal}}",
                 "iq": "IQ",
-                "iq-skills": "IQスキル",
                 "exp": "経験値",
                 "weak": "弱点",
                 "resist": "いまひとつ",
@@ -3102,7 +3101,6 @@
                 "xp-max": "{{xp}} · 最大レベル",
                 "xp-next": "{{xp}} · Lv{{level}}まであと{{remaining}}",
                 "iq-group": "{{iq}} · グループ{{group}}",
-                "iq-none": "まだありません。グミをあげよう",
                 "footer-dex": "図鑑No.{{number}}",
                 "footer-recruited": "{{date}}に仲間入り",
                 "footer-boss": "ボスから仲間入り"
@@ -3124,6 +3122,20 @@
                 "feed-failed": "{{item}}を あげられなかった。",
                 "take-no-room": "{{item}}を しまう あきが バッグに ない。 さきに あきを つくろう。",
                 "took": "{{item}}を とりもどした。"
+            },
+            "release": {
+                "title_one": "{{species}}を にがしますか？",
+                "title_many": "{{count}}ひきの ポケモンを にがしますか？",
+                "intro_one": "この ポケモンは チームに もう もどってきません：",
+                "intro_many": "これらの ポケモンは チームに もう もどってきません：",
+                "list_label": "にがす ポケモン",
+                "row": "{{species}} · Lv {{level}}",
+                "holds": "{{item}}を もっている（倉庫に おくります）",
+                "holds_nothing": "もちもの なし",
+                "sealed": "ギルドの しるしが ある",
+                "sealed_warning": "にがした ポケモンの ギルドの しるしは えいきゅうに きえ、もう いちど 登録する ことは できません。",
+                "yes": "にがす",
+                "no": "にがさない"
             }
         },
         "yard": {
@@ -7541,7 +7553,8 @@
                 "stats": "のうりょく",
                 "stages": "のうりょくの ランク",
                 "speed": "こうどうの はやさ",
-                "modifiers": "はたらいている こうか"
+                "modifiers": "はたらいている こうか",
+                "iq-skills": "IQスキル"
             },
             "stages": {
                 "none": "どの のうりょくも ふつうの ランク。"
@@ -7668,7 +7681,10 @@
                 "craftyShield": "ほかの ポケモンの へんかわざを ふせぐ。",
                 "matBlock": "ほかの ポケモンの こうげきわざを ふせぐ。"
             },
-            "vitamin": "ドーピングで +{{amount}}"
+            "vitamin": "ドーピングで +{{amount}}",
+            "iq-skills": {
+                "none": "IQスキルは まだありません。ラッキーの カウンターで グミを あげると IQが あがります。"
+            }
         },
         "wiki": {
             "comments": {
