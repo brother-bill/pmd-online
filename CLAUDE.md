@@ -346,13 +346,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
       box) against 32 minutes for the whole suite the same way. A new
       smoke test replaces one, it is not added: the tier is the player's
       front door, not a second copy of the suite.
-    - **`@quarantine` takes a test out of the nightly's verdict** (2026-12-06,
-      epic #82): tag it `{ tag: '@quarantine', annotation: { type:
-      'quarantine', description: '<date> #<ticket>: <why>' } }`. The nightly
-      runs it in a separate pass and lists it, with its age, in the run's
-      summary; deploys still run it (a smoke deploy if it is also `@smoke`, a
-      full-suite deploy always). Never delete the test; the fix removes the
-      tag and annotation. Locally: `npx playwright test --grep @quarantine`.
     - Tagging a test in a `serial` file is safe on its own: `--grep` runs
       only the tagged test, with the file's `beforeAll` (Zosma's relay and
       two players) when it has one, so a smoke test must not lean on an

@@ -820,13 +820,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
       box) against 32 minutes for the whole suite the same way. A new
       smoke test replaces one, it is not added: the tier is the player's
       front door, not a second copy of the suite.
-    - **`@quarantine` takes a test out of the nightly's verdict** (2026-12-06,
-      epic #82): tag it `{ tag: '@quarantine', annotation: { type:
-      'quarantine', description: '<date> #<ticket>: <why>' } }`. The nightly
-      runs it in a separate pass and lists it, with its age, in the run's
-      summary; deploys still run it (a smoke deploy if it is also `@smoke`, a
-      full-suite deploy always). Never delete the test; the fix removes the
-      tag and annotation. Locally: `npx playwright test --grep @quarantine`.
     - Tagging a test in a `serial` file is safe on its own: `--grep` runs
       only the tagged test, with the file's `beforeAll` (Zosma's relay and
       two players) when it has one, so a smoke test must not lean on an
@@ -1563,15 +1556,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
 
 - All story/dialog text is i18n-keyed (`story.*` in `public/i18n/*.json`,
   en/es/ja) — never inline English in story flows.
-- **Every English string a player can read is translated or KNOWN** (owner,
-  2026-12-03). Two checks in `pnpm run lint` hold it: the ESLint rule
-  `pmd/no-hardcoded-text` for templates, and `scripts/english-literals.mjs`
-  for TypeScript literals, against `i18n/english-literals.json` (each file
-  allowed to hold English, with a count and the reason: internal, dev-only,
-  data-known, stays-english). New player text gets a key in all three packs;
-  text that never reaches a player gets its file's count raised with
-  `node scripts/english-literals.mjs --write` and a reason. Move names stay
-  English (owner); item, species, ability and IQ skill names are #5348.
 - The dungeon combat log is keyed too, under its own `dungeon.log.*`
   namespace (doc 30 §1.7). The store carries `{ key, params }` and the HUD
   resolves it at RENDER time, which is what makes a language switch
