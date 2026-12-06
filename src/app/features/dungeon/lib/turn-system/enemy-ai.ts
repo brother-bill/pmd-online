@@ -2863,10 +2863,11 @@ export class EnemyAI {
         context: TurnEngineContext,
         open: (pos: GridPosition) => boolean,
     ): (pos: GridPosition) => boolean {
-        const breaks = context.breaksInto;
-        if (!breaks || !entity.isAlly || isEnemy(entity) || traversalOf(entity.stats).breaksWalls !== true) return open;
+        if (!context.breaksInto || !entity.isAlly || isEnemy(entity) || traversalOf(entity.stats).breaksWalls !== true) {
+            return open;
+        }
         if (chebyshev(entity.position, target) <= 1) return open;
-        const digging = (pos: GridPosition) => open(pos) || breaks(entity, pos);
+        const digging = (pos: GridPosition) => open(pos) || (context.breaksInto?.(entity, pos) ?? false);
         const blocker = movementWallBlocker(entity, context);
         const walked = DungeonPathfinder.findPath(entity.position, target, open, blocker);
         if (walked.length === 0) return digging;
