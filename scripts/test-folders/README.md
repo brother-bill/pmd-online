@@ -103,7 +103,21 @@ development box (4-CPU quota, 8 GiB cgroup, default `VITEST_MAX_WORKERS`,
 which came to 1), sampling the PSS + SwapPss of every process under
 `pnpm run test:folders` every 2 seconds: the tree peaked at 6.57 GiB, in
 `shared-components`. That is the same `ng test` the whole suite runs, minus
-most specs. The gate's own step is GATE_PLACEHOLDER
+most specs.
+
+The gate's own step, `pnpm run test`, does not change: it is main's chain
+plus this folder's node spec (`test:test-folders`, about 10 seconds, no
+Angular). Measured with `node scripts/measure-suite-memory.mjs --json 1`
+(`VITEST_MAX_WORKERS=1`, the scripts' own 6 GiB heap) on main's `1173d3fa7`
+and on this change over it: tree peak 7.19 GiB before and 7.22 GiB after
+(build phase 6.33 and 6.62 GiB), 1,287 s before and 1,117 s after. Both passed.
+The spread is the box's run-to-run noise.
+
+With `NODE_OPTIONS=--max-old-space-size=4096` both trees failed the same way
+before a test ran: the spec program's compile no longer fits in a 4 GiB heap,
+and the build stopped with "The expression evaluated to a falsy value:
+(compilation)", the worker-out-of-heap message the app's CLAUDE.md describes.
+That is the gate's unit step under a 4 GiB heap, turbo or not.
 
 ## Measured (2026-12-06)
 
