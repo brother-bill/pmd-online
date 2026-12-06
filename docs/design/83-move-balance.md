@@ -376,6 +376,17 @@ Reversal, Crush Grip and Wring Out tiers. Changed:
   Super Fang's rule, so they fail on 1 HP too. Guardian of Alola: three
   quarters by the same rule, which never knocks out. Final Gambit: the
   user's real HP; its faint is §3.16's.
+- **Stomping Tantrum** keeps the dex's 75 and doubles it when the user's
+  last move failed (rule `last-move-failed`,
+  `BALANCE.stompingTantrumFailedScalar`). Rescue Team DX boosts it then but
+  gives no number, so the factor is the main series' ×2. Every use of a
+  move records on its user whether it failed (`EntityStats.lastMoveFailed`,
+  `turn-system/move-outcome.ts`): it missed or was blocked on every target,
+  hit nothing in range, failed outright, or landed only to do nothing and
+  say so (no effect, HP already full, a stage at its cap). The regular
+  attack and a charge turn leave the record alone. On a shared floor the
+  owner's combat sheet carries it to the host, and the strike's `self`
+  carries the new value back.
 
 The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
 moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the

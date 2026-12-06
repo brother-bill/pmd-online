@@ -345,6 +345,16 @@ export interface EntityStats {
      */
     lastMoveUsed?: string;
     /**
+     * The last move this entity cast FAILED: it missed every target, or did
+     * nothing (`move-outcome.ts` says exactly what counts). Stomping Tantrum
+     * hits harder while it is set (`BALANCE.stompingTantrumFailedScalar`).
+     * The regular attack and a charge turn leave it as it was. Absent when
+     * the last move worked. Plain data like the rest of stats; on a shared
+     * floor the owner's sheet carries it to the host and the strike's `self`
+     * carries the new value back.
+     */
+    lastMoveFailed?: boolean;
+    /**
      * Stockpile's stocks (0–3), spent whole by Spit Up. Plain data like the
      * rest of stats; on a shared floor the owner's sheet carries it to the
      * host and the strike's `self` carries the spent count back.
