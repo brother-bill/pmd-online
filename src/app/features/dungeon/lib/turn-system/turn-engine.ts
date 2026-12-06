@@ -1,3 +1,4 @@
+import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
     cafeMealXpMultiplier,
@@ -169,7 +170,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
-import { RangeResolver } from './range-resolver';
+import { RangeResolver, hiddenFromMove } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -2304,12 +2305,37 @@ export class TurnEngine implements TurnEngineContext {
      * own. A buried item in the wall becomes a floor item there either way.
      */
     private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
-        if (!this.onWallBroken || !this.breaksInto(breaker, at)) return;
-        if (breaker === this.playerAdapter && !this.bellyDisabled) {
-            this.store.depleteBelly(BALANCE.wallBreakBellyCost);
-        }
-        this.dungeonState.digOutBuriedItem(at.x, at.y);
+        if (!this.breaksInto(breaker, at)) return;
+        const bellyCost = breaker === this.playerAdapter ? BALANCE.wallBreakBellyCost : 0;
+        this.breakWallAt(at, breaker, { bellyCost });
+    }
+
+    /**
+     * The one way this engine breaks a wall: Absolute Mover's step
+     * (`breakWallUnder`), Rock Smash and the Tunnel Wand (`wall-dig.ts`,
+     * through `TurnEngineContext.breakWallAt`). `at` must be a BREAKABLE wall
+     * (`DungeonTileData.breakable`, `canBreakWall`); anything else (open
+     * ground, an unbreakable, impassable or border wall, a wall already
+     * broken) is refused and nothing is spent. So is every wall when no
+     * `onWallBroken` hook is wired.
+     *
+     * In order: the belly (`options.bellyCost`, none by default and none
+     * where the belly clock is off), the buried item (dug out onto the tile,
+     * or with `buried: 'destroy'` taken out of the game, `WallBreakOptions`),
+     * then the hook, which opens the wall in the tiles, the renderer, the data
+     * manager this engine reads walkability from, and the store, and in a
+     * party sends it to the host.
+     */
+    breakWallAt(at: GridPosition, breaker: DungeonEntity, options: WallBreakOptions = {}): boolean {
+        if (!this.onWallBroken) return false;
+        const tile = this.dataManager.getTileAt(at.x, at.y);
+        if (!tile || tile.type !== 0 || !tile.breakable) return false;
+        const bellyCost = options.bellyCost ?? 0;
+        if (bellyCost > 0 && !this.bellyDisabled) this.store.depleteBelly(bellyCost);
+        if (options.buried === 'destroy') this.dungeonState.takeBuriedItem(at.x, at.y);
+        else this.dungeonState.digOutBuriedItem(at.x, at.y);
         this.onWallBroken({ x: at.x, y: at.y }, breaker);
+        return true;
     }
 
     /**
@@ -3677,6 +3703,8 @@ export class TurnEngine implements TurnEngineContext {
         const targetPos = { x: attacker.position.x + offset.x, y: attacker.position.y + offset.y };
         const target = this.getEntityAt(targetPos);
         if (!target || target.id === attacker.id) return [];
+        // A body on Fly's or Dig's charge turn is out of reach (doc 83 §3.8).
+        if (hiddenFromMove(target, 'Struggle')) return [];
 
         // Struggle does fixed low damage
         this.recordFatalDamage(target, { source: attacker.speciesName, move: 'Struggle', damage: STRUGGLE_POWER });

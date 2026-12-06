@@ -6,8 +6,9 @@ import { pmdGenerations as gens } from './pmd-generations';
  * each carrying its own base stats / types / ability and a `requiredItem`
  * — the mega stone. We surface them as a held-item "mode switch": the
  * LEADER holding its own stone may Mega Evolve from the dungeon menu (the
- * turn's action, for the rest of the run), and a party ally holding its own
- * stone enters dungeons in mega form. Either ends if the stone comes off.
+ * turn's action, for the rest of the run), and it ends if the stone comes
+ * off. Only the leader Mega Evolves (owner, 2026-12-04): a party ally
+ * holding its own stone stays in its base form.
  *
  * Nothing here has a runtime cost beyond one dex sweep, on the first read
  * (not at module load: the dex is a chunk the front door awaits, PMD-04).

@@ -195,8 +195,8 @@
             "reason": "internal 2: move-name comparison; data-known 1: move name in the defeat headline"
         },
         "src/app/features/dungeon/lib/turn-system/enemy-ai.ts": {
-            "count": 6,
-            "reason": "internal 6: move-name key of a lookup table"
+            "count": 8,
+            "reason": "internal 8: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/enemy-spawner.ts": {
             "count": 1,
@@ -207,12 +207,12 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 148,
-            "reason": "internal 148: move-name key of a lookup table"
+            "count": 150,
+            "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 18,
-            "reason": "data-known 18: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
+            "count": 19,
+            "reason": "data-known 19: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
             "count": 1,
@@ -221,6 +221,10 @@
         "src/app/features/dungeon/lib/turn-system/turn-engine.ts": {
             "count": 6,
             "reason": "data-known 5: item name; internal 1: move-name lookup key"
+        },
+        "src/app/features/dungeon/lib/turn-system/wall-dig.ts": {
+            "count": 1,
+            "reason": "internal 1: the move name Rock Smash, a lookup key (move names stay English, owner)"
         },
         "src/app/features/dungeon/scenes/ally-revive-prompt.ts": {
             "count": 1,
@@ -575,8 +579,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 199,
-            "reason": "data-known 123: item name/description text (registry rows, describeItem): #5348"
+            "count": 201,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line included: #5348"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
@@ -645,6 +649,14 @@
         "src/app/shared/lib/http/online-features.ts": {
             "count": 1,
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
+        },
+        "src/app/shared/lib/pokemon-data/move-rules/deferred.ts": {
+            "count": 3,
+            "reason": "internal 3: move-name keys of the charge-skipping weather table, never rendered"
+        },
+        "src/app/shared/lib/pokemon-data/move-rules/hidden-place.ts": {
+            "count": 6,
+            "reason": "internal 6: move-name keys of the out-of-view lookup tables, never rendered"
         },
         "src/app/shared/lib/pokemon-data/move-rules/protection.ts": {
             "count": 10,

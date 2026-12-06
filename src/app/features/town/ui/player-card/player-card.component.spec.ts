@@ -390,11 +390,14 @@ describe('PlayerCardComponent', () => {
     });
 
     describe('focus and closing', () => {
-        it('a pointer opening leaves focus with the game', async () => {
+        it('a click or tap opening moves focus to its first control too, and holds the map (owner 2026-12-06)', async () => {
             const h = await setup();
             await h.open(target(), 'pointer');
-            expect(h.popover()!.contains(document.activeElement)).toBe(false);
-            expect(h.card.capturesInput()).toBe(false);
+            const first = h.popover()!.querySelector('button');
+            expect(first).not.toBeNull();
+            expect(document.activeElement).toBe(first);
+            expect(h.card.capturesInput()).toBe(true);
+            expect(h.claims).toHaveLength(1);
         });
 
         it('a key or pad opening moves focus in, and the card captures input', async () => {
@@ -426,10 +429,8 @@ describe('PlayerCardComponent', () => {
             expect(h.claims).toHaveLength(0);
         });
 
-        it('claims the pad only while it holds focus, so a pointer opening leaves the pad with the game', async () => {
+        it('claims the pad while it holds focus, and gives it back when focus leaves', async () => {
             const h = await setup();
-            await h.open(target(), 'pointer');
-            expect(h.claimInput).not.toHaveBeenCalled();
             await h.open(target(), 'key');
             expect(h.claims).toHaveLength(1);
             h.closeButton()!.blur();
@@ -445,14 +446,17 @@ describe('PlayerCardComponent', () => {
             expect(h.card.isOpen()).toBe(false);
         });
 
-        it('focus leaving the card stops it capturing input', async () => {
+        it('focus leaving the card does not let the map walk again: only closing the card does', async () => {
             const h = await setup();
             await h.open(target(), 'key');
             expect(h.card.capturesInput()).toBe(true);
             h.closeButton()!.blur();
             await h.settle();
-            expect(h.card.capturesInput()).toBe(false);
             expect(h.card.isOpen()).toBe(true);
+            expect(h.card.capturesInput()).toBe(true);
+            h.closeButton()!.click();
+            await h.settle();
+            expect(h.card.capturesInput()).toBe(false);
         });
 
         it('names the pad button on Close while a pad is in hand', async () => {
@@ -571,6 +575,12 @@ describe('PlayerCardComponent', () => {
             await h.settle();
             expect(h.editLook()!.getAttribute('aria-expanded')).toBe('false');
             expect(h.popover()!.querySelector('[role="status"]')!.textContent).toContain('story.player-card.look.load-error');
+        });
+
+        it("the own card's first control is Edit look, focused on a click on the walker", async () => {
+            const h = await setup();
+            await h.open(own(), 'pointer');
+            expect(document.activeElement).toBe(h.editLook());
         });
 
         it('moves focus to the piece worn in the first slot, when focus is in the card', async () => {

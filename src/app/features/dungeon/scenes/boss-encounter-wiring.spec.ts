@@ -213,6 +213,7 @@ describe('boss encounter scene wiring', () => {
             },
             progression: { recordClear: vi.fn() },
             townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
+            storyDirector: { recordFullClear: vi.fn(async () => undefined) }, auth: { accountVersion: 0 },
             grants: { grant: vi.fn(async (_grant: { id: string; itemId: string; qty: number; source: string }) => undefined) },
             crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
             activeMissions: [{ doc: { id: 'mission', status: 'accepted' }, mission: { id: 'mission', type: 'find-item' } }],
@@ -242,6 +243,8 @@ describe('boss encounter scene wiring', () => {
             expect(scene.progression.recordClear).toHaveBeenCalledWith(def, { dungeonId: def.id, floor: 3, seed: '42' });
             // Every clear brings the green Kecleon counter its food delivery, seeded by the run.
             expect(scene.townRecords.recordFoodRestock).toHaveBeenCalledExactlyOnceWith(42);
+            // …and moves Jirachi's Week (#5705), once.
+            expect(scene.storyDirector.recordFullClear).toHaveBeenCalledTimes(1);
             expect(scene.saveService.earnMoney).toHaveBeenCalledWith(expect.any(Number));
             expect(scene.saveService.awardRp).toHaveBeenCalledTimes(revisit ? 0 : 1);
             expect(scene.saveService.completeMission).toHaveBeenCalledWith('mission', { found: true });

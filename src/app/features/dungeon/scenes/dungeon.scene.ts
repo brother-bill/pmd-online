@@ -3419,7 +3419,7 @@ export class DungeonScene extends BaseScene {
         );
         this.entityGrid.add(adapter);
 
-        // The leader's party, up to three more (doc 03 §4)
+        // Party of leader + 1 partner (doc 03 §4)
         await this.spawnPartyAllies(freshEntry);
 
         // Tiles: boss floors use the fixed arena, dojo bouts the symmetric
@@ -6248,6 +6248,19 @@ export class DungeonScene extends BaseScene {
             void this.townRecords
                 .recordFoodRestock(this.run.runSeed())
                 .catch(this.crashReports.reportRejection('dungeon/food-restock'));
+            // A full clear moves Jirachi's Week (owner 2026-12-06, #5705):
+            // the next day plays on the next game day or after a clear,
+            // whichever comes first. Every clear counts, a raid's, a story
+            // run's, a repeat's and one made in someone else's party (doc 68
+            // §3.8), but not the Pit, which has no end. This branch is the
+            // only place a full clear is known. Awaited (it never throws) so
+            // the square entered next already sees the stamp.
+            if (!this.run.isPit()) {
+                const generation = this.db.saveGeneration, account = this.auth.accountVersion;
+                await this.storyDirector.recordFullClear(
+                    () => this.db.saveGeneration === generation && this.auth.accountVersion === account,
+                );
+            }
             // Victory rewards (doc 03 §1): money scales with dungeon level
             results.moneyEarned = clearMoney(this.run.dl());
             void this.saveService.earnMoney(results.moneyEarned);

@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     DEFAULT_BOARD_DUNGEONS,
+    MIN_ESCORT_FLOOR,
     PmdSaveBlobSchema,
     SAVE_SCHEMA_VERSION,
     generateDailyBoard,
@@ -40,6 +41,17 @@ describe('@singularity/pmd-contracts (shared with api-time)', () => {
         // so a diff here is a cross-client/server board change. Review it.
         const golden = JSON.parse(readFileSync(BOARD_GOLDEN_PATH, 'utf8')) as Mission[];
         expect(board).toEqual(golden);
+    });
+
+    it('never posts an escort to floor 1 (owner ruling 2026-12-04: it cannot be completed)', () => {
+        const start = Date.UTC(2026, 0, 1);
+        const escorts = Array.from({ length: 365 }, (_, i) =>
+            generateDailyBoard(new Date(start + i * 86_400_000).toISOString().slice(0, 10)),
+        )
+            .flat()
+            .filter(m => m.type === 'escort');
+        expect(escorts.length).toBeGreaterThan(200);
+        expect(Math.min(...escorts.map(m => m.targetFloor))).toBe(MIN_ESCORT_FLOOR);
     });
 
     it('only targets dungeons in the shared snapshot, spread across the range', () => {

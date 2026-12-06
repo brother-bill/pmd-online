@@ -2,7 +2,6 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import { RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
-import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
@@ -1294,7 +1293,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Story and team', links: [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
-                section('party', `A leader and up to ${MAX_PARTY_SLOT} more, with levels, evolution and linked moves.`),
+                section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
                 section(EVOLUTION_SECTION_ID, 'Evolution at the Luminous Spring, Eevee’s eight paths, and where evolution items come from.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
                 section('where-pokemon-live', 'Where each Pokémon lives: search by name, pick a dungeon, or browse the Pokédex.'),
@@ -1395,8 +1394,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Jirachi’s Week', paragraphs: [
                 'Early in Act 2, a song from the sea wakes Jirachi, a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. It picks the crossroads stone in Pokémon Square for its nap, and it only stays awake for a week.',
             ], bullets: [
-                `The week is ${JIRACHI_WEEK_LENGTH} short scenes, one per game day. Most play the first time you enter the square that day. Day 4 is the Lantern Festival at the Landing.`,
-                'Days never skip and never run out. If you are away for a while, the next day is waiting when you come back, and Jirachi tells you how long you took.',
+                `The week is ${JIRACHI_WEEK_LENGTH} short scenes. A new day comes on the next game day, or sooner after a full dungeon clear (reaching the end, or beating its boss) that finishes after the last day played, whichever is first. Any dungeon counts, a repeat or a party clear too, but the Pit does not. Most days play the next time you enter the square. Day 4 is the Lantern Festival at the Landing, an evening on the calendar, so a clear never brings it forward: it always waits for the next game day.`,
+                'Days never skip and never run out. One clear brings one day, never two. If you are away for a while, the next day is waiting when you come back, and Jirachi tells you how long you took.',
                 `On day ${JIRACHI_WEEK_LENGTH} you walk Jirachi home through Wish Cave, with Jirachi along as a guest who heals the team. That day also waits until you have climbed Sky Tower.`,
                 'When the last day is done, Jirachi goes back to sleep and the story moves on. The week cannot be missed, so take your time.',
             ] },
@@ -1732,7 +1731,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
-            `A dungeon team is your leader and up to ${MAX_PARTY_SLOT} more Pokémon. With other players, each brings only their leader.`,
+            'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
             'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
         ],
         sources: [
@@ -1742,9 +1741,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Who goes in', paragraphs: [
-                `A dungeon team is the leader and up to ${MAX_PARTY_SLOT} more, a team of ${MAX_PARTY_SLOT + 1} as in Explorers of Sky. Arrange it at Chansey’s desk in the square.`,
+                'A dungeon team is the leader and one partner. Arrange it at Chansey’s desk in the square.',
                 'Playing with other people, each player brings only their leader.',
-                'You can hand the lead to a teammate mid-floor. If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
+                'You can hand the lead to your partner mid-floor. If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',

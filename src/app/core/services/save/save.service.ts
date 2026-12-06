@@ -100,6 +100,7 @@ import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.conf
 import {
     canTransitionMission,
     normaliseMissionDocs,
+    unfinishableEscortJobs,
 } from '../../../shared/lib/mission-ledger/mission-status';
 import { expiredBoardJobs } from '../../../shared/lib/mission-ledger/board-claim-window';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
@@ -1135,8 +1136,9 @@ export class SaveService {
     }
 
     /**
-     * The leader and up to `MAX_PARTY_SLOT` more, ordered by slot. A member
-     * in a slot past the cap is demoted to storage here (idempotent).
+     * Leader + partner, ordered by slot. Saves from before the cap dropped
+     * to leader + 1 can hold members in out-of-range slots — those are
+     * demoted to storage here (idempotent, fires once per legacy save).
      */
     async getParty(): Promise<PmdRosterEntry[]> {
         const roster = await this.getRoster();
@@ -1919,7 +1921,7 @@ export class SaveService {
         }
     }
 
-    /** Move a storage member into the first open party slot; false when the party is full. */
+    /** Move a storage member into the partner slot; false when the party is full. */
     async moveToParty(id: string): Promise<boolean> {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === id);
@@ -2982,13 +2984,31 @@ export class SaveService {
     }
 
     /**
-     * The load-time repair (`normaliseMissionDocs`), once per session and
-     * again after a snapshot restore. Logs what it healed, once.
+     * The load-time repair (`normaliseMissionDocs`, and the unfinishable
+     * escorts `unfinishableEscortJobs` names), once per session and again
+     * after a snapshot restore. Logs what it healed and dropped, once.
      */
     private async normaliseMissions(): Promise<void> {
-        const heals = normaliseMissionDocs(await this.readMissions());
-        if (heals.length === 0) return;
+        const stored = await this.readMissions();
+        const dropped = unfinishableEscortJobs(stored);
+        const droppedIds = new Set(dropped.map(doc => doc.id));
+        const heals = normaliseMissionDocs(stored.filter(doc => !droppedIds.has(doc.id)));
+        if (heals.length === 0 && dropped.length === 0) return;
         const collections = await this.db.collections();
+        if (dropped.length > 0) {
+            // Owner ruling 2026-12-04: an escort to floor 1 cannot be
+            // finished and should never have been posted. It paid nothing,
+            // so it goes with no refund.
+            for (const id of droppedIds) {
+                const doc = await collections.pmdMissions.findOne(id).exec();
+                if (doc) await doc.remove();
+            }
+            console.warn(
+                '[missions] dropped unfinishable escort jobs on load',
+                dropped.map(doc => doc.id),
+            );
+        }
+        if (heals.length === 0) return;
         for (const heal of heals) {
             const doc = await collections.pmdMissions.findOne(heal.id).exec();
             if (doc) await doc.incrementalPatch({ status: heal.to });

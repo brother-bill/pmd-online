@@ -208,14 +208,123 @@ describe('a click on a peer opens their card, and never walks', () => {
         expect(setDefaultCursor.mock.calls).toEqual([['pointer'], ['']]);
     });
 
-    it('while the card holds focus, the map takes no click and no walk-up press', () => {
+    it('while the card is up, the map takes no click walk and no walk-up press', () => {
         const h = standIn();
         h.call('clickWalkTo', { x: 450, y: 440 });
-        h.card.setCapturesInput(true);
         expect(h.call('isUiCaptured')).toBe(true);
         expect(h.call('clickWalkTo', { x: 100, y: 600 })).toBe(false);
-        h.card.setCapturesInput(false);
+        h.card.close();
         expect(h.call('isUiCaptured')).toBe(false);
+    });
+});
+
+/**
+ * The card is modal for the map (owner 2026-12-06): in the square, a click
+ * on your own walker put the card up, and then a click on the ground or
+ * WASD still walked, with the card jumping after the walker every step.
+ * The walker reads the same gate for keys and the stick
+ * (`HubWorldPlayer.isUiCaptured`, its own spec), and a click walk the same
+ * through `clickWalkAllowed`.
+ */
+describe('a card up holds the map: no walking until it closes (owner 2026-12-06)', () => {
+    const LEADER = { id: 'leader-1', species: 'Eevee', dexNo: 133, shiny: true };
+
+    function withWalker(options: Parameters<typeof standIn>[0] = {}) {
+        const h = standIn({ peers: [], ...options });
+        let height = 40;
+        Object.assign(h.sprite, {
+            visible: true,
+            active: true,
+            // The walker's frame: `height` px tall, standing on its feet.
+            getBounds: () => ({ x: h.sprite.x - 16, y: h.sprite.y + 8 - height, width: 32, height }),
+        });
+        Object.assign(h.scene, {
+            leader: { ...LEADER },
+            session: {
+                ...h.scene.session,
+                localPresence: () => ({ ...FRIEND, peerId: 'self', name: 'Team Me', x: START.x, y: START.y }),
+            },
+        });
+        return { ...h, setFrameHeight: (px: number) => { height = px; } };
+    }
+
+    for (const openedBy of ['pointer', 'key'] as const) {
+        it(`holds every movement input for a ${openedBy} opening, focus in the card or not`, () => {
+            const h = withWalker({ peers: [FRIEND] });
+            if (openedBy === 'pointer') h.call('pressCanvas', { x: START.x, y: START.y - 10 });
+            else h.call('interactWithNearestStation');
+            expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+            expect(h.card.openedBy()).toBe(openedBy);
+            // The walker's keys and stick, and a click walk, read this one gate.
+            expect(h.call('isUiCaptured')).toBe(true);
+            expect(h.call('clickWalkAllowed')).toBe(false);
+            expect(h.call('clickWalkTo', { x: 100, y: 600 })).toBe(false);
+            expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+            // [E] with the card up opens nothing else either.
+            h.call('interactWithNearestStation');
+            expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+            expect(h.sprite).toMatchObject(START);
+        });
+    }
+
+    it('a press on the ground closes the card instead of walking; the next press walks', () => {
+        const h = withWalker();
+        h.call('pressCanvas', { x: START.x, y: START.y - 10 });
+        expect(h.card.isOpen()).toBe(true);
+        expect(h.call('pressCanvas', { x: 100, y: 600 })).toBe(true);
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+        expect(h.call('isUiCaptured')).toBe(false);
+        expect(h.call('pressCanvas', { x: 100, y: 600 })).toBe(true);
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(true);
+    });
+
+    it("a press on a peer's ghost while your card is up closes it, and opens no other", () => {
+        const h = withWalker({ peers: [FRIEND] });
+        h.call('pressCanvas', { x: START.x, y: START.y - 10 });
+        h.call('pressCanvas', { x: 450, y: 440 });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+    });
+
+    it('a press while a dialog is over the card leaves the card to the dialog', () => {
+        const h = withWalker();
+        h.call('pressCanvas', { x: START.x, y: START.y - 10 });
+        Object.assign(h.scene, { dialogService: { hasOpenDialogs: () => true } });
+        expect(h.call('pressCanvas', { x: 100, y: 600 })).toBe(false);
+        expect(h.card.isOpen()).toBe(true);
+    });
+
+    it('the anchor never moves with a frame of another size, only with the body (the jump)', () => {
+        const h = withWalker();
+        h.call('pressCanvas', { x: START.x, y: START.y - 10 });
+        const opened = h.card.anchor();
+        expect(opened).toEqual({ left: 968, top: 386, right: 1032, bottom: 466 });
+        // A taller idle frame, then a shorter walk frame: the drawn box's top
+        // moves 16 px each way, and the card stays put.
+        h.setFrameHeight(56);
+        h.call('syncPeerCard');
+        expect(h.card.anchor()).toEqual(opened);
+        h.setFrameHeight(24);
+        h.call('syncPeerCard');
+        expect(h.card.anchor()).toEqual(opened);
+        // The body itself moving (a camera settling, a peer walking) still carries it.
+        h.sprite.y += 5;
+        h.call('syncPeerCard');
+        expect(h.card.anchor()).toEqual({ left: 968, top: 396, right: 1032, bottom: 476 });
+    });
+
+    it("a peer's card keeps the box their ghost had when it opened, carried with them", () => {
+        const h = standIn();
+        h.call('pressCanvas', { x: 450, y: 440 });
+        const opened = h.card.anchor();
+        const ghost = h.ghosts.get('friend')!;
+        ghost.getBounds = () => ({ x: ghost.x - 20, y: ghost.y - 44, width: 40, height: 52 });
+        h.call('syncPeerCard');
+        expect(h.card.anchor()).toEqual(opened);
+        ghost.setPosition(460, 450);
+        h.call('syncPeerCard');
+        expect(h.card.anchor()?.left).toBe(opened!.left + 20);
     });
 });
 

@@ -75,7 +75,6 @@ import type * as Camp3dCloudsChunk from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
-import { camp3dGroundAt } from './camp-3d-walk-pick';
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -98,6 +97,12 @@ export interface Camp3dSceneOptions {
      * floats its chips (`plotToCanvas`) and names the leader from here.
      */
     readonly framed?: () => void;
+    /**
+     * Walking, whether a click at what the pointer is over (`walkPick`)
+     * would walk up to something and use it: the pointing hand
+     * (`Camp3dWalkHover`, owner report 2026-12-06). Absent: no hand.
+     */
+    readonly pointsAt?: (at: PlotTap | null) => boolean;
     readonly reducedMotion?: boolean;
     /**
      * The video settings to start at (#3531, `GraphicsSettingsService.settings`);
@@ -427,6 +432,8 @@ export class Camp3dScene {
      */
     protected editorChunk: typeof Camp3dEditorChunk | null = null;
     private editorLoading = false;
+    /** The pointing hand over the canvas (`Camp3dSceneOptions.pointsAt`), built from the editor's chunk. */
+    private hover: Camp3dEditorChunk.Camp3dWalkHover | null = null;
     /**
      * What the editor was asked for before its chunk landed: the last
      * cursor and highlight, applied when it does. Null when nothing was.
@@ -1078,14 +1085,24 @@ export class Camp3dScene {
     /**
      * What a walk's click at a client point on the canvas at `rect` lands on
      * (owner 2026-11-21): what the props stand there first (`Camp3dProps.walkHit`:
-     * the house's door, a sign, a pickup, a yard piece), else the ground
-     * under it (`groundAt`). Null off the ground (the sky), or disposed.
+     * the house's door, a sign, a pickup, a yard piece), then a way off the
+     * camp on its whole road mouth or its gold shaft (`camp3dExitAt`, owner
+     * report 2026-12-06), else the ground under it (`groundAt`). Null off
+     * the ground (the sky), or disposed. The pointing hand asks the plot
+     * about this same answer (`walkHover`, `Camp3dSceneOptions.pointsAt`).
      */
     walkPick(rect: Home3dViewRect, clientX: number, clientY: number): PlotTap | null {
         if (this.disposed || !this.aimWalkRay(rect, clientX, clientY)) return null;
         const hit = this.props.walkHit(this.walkRay);
         if (hit) return hit;
         const point = this.groundUnderRay();
+        const world = this.world;
+        const exit = this.editorChunk?.camp3dExitAt(this.walkRay.ray, point, {
+            exits: this.facts.exits ?? [],
+            worldPerPx: this.field.worldPerPx,
+            heightAt: (x, z) => world.walkHeightAt(x, z),
+        });
+        if (exit) return exit;
         return point ? { point, piece: null } : null;
     }
 
@@ -1108,9 +1125,20 @@ export class Camp3dScene {
         return true;
     }
 
+    /**
+     * Where the walk's ray meets the ground. The march (`camp3dGroundAt`)
+     * rides the editor's chunk (`camp-3d-chunk.spec.ts`), asked for on the
+     * first drawn frame, long before the curtain lifts on the camp: a click
+     * before it lands finds no ground, and asks for it again.
+     */
     private groundUnderRay(): PlotPoint | null {
+        const chunk = this.editorChunk;
+        if (!chunk) {
+            this.ensureEditor();
+            return null;
+        }
         const world = this.world;
-        return camp3dGroundAt(this.walkRay.ray, { worldPerPx: this.field.worldPerPx, heightAt: (x, z) => world.walkHeightAt(x, z) });
+        return chunk.camp3dGroundAt(this.walkRay.ray, { worldPerPx: this.field.worldPerPx, heightAt: (x, z) => world.walkHeightAt(x, z) });
     }
 
     /** Where Free placement aims a piece from a client point (`home3dFreePoint`'s offset). */
@@ -1223,6 +1251,7 @@ export class Camp3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        this.hover?.dispose();
         cancelAnimationFrame(this.raf);
         this.raf = 0;
         this.staging.dispose();
@@ -1914,7 +1943,17 @@ export class Camp3dScene {
                 if (heap !== null) sample.peakHeapBytes = Math.max(sample.peakHeapBytes ?? 0, heap);
             }
         }
+        this.walkHover()?.frame(nowMs);
         this.options.framed?.();
+    }
+
+    /** The pointing hand (`Camp3dSceneOptions.pointsAt`), built from the editor's chunk once it is here; null without either. */
+    private walkHover(): Camp3dEditorChunk.Camp3dWalkHover | null {
+        const pointsAt = this.options.pointsAt;
+        const chunk = this.editorChunk;
+        const canvas = this.canvas;
+        if (!this.hover && pointsAt && chunk) this.hover = new chunk.Camp3dWalkHover(canvas, (x, y) => pointsAt(this.walkPick(canvas.getBoundingClientRect(), x, y)));
+        return this.hover;
     }
 
     /**

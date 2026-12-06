@@ -1972,18 +1972,34 @@ export class PlotScene extends DistrictScene {
      */
     private campWalkTap(at: PlotTap | null): void {
         if (this.standUpOnInput() || !at) return;
+        this.walk3dTo(this.campTapUse(at) ?? { key: null, point: at.point, arrive: () => undefined });
+    }
+
+    /**
+     * What a 3D tap at `at` walks up to and uses: a yard piece, else the
+     * walk-up or the way off the camp under it, by the 2D map's own click
+     * test (`clickTargetAt`: a station's box or point, an exit's trigger or
+     * road patch, which the camp's 3D pick already put a click on the road
+     * mouth or the gold shaft onto, `camp3dExitAt`). Null for bare ground.
+     * The tap and the pointing hand (`campWalkPointsAt`) read this one
+     * answer.
+     */
+    private campTapUse(at: PlotTap): Walk3dUse | null {
         const yard = this.yardRoom();
         const piece = at.piece && yard && this.yardSet ? pieceWalkTarget(yard, this.yardOrigin, at.piece) : null;
-        if (piece && yard) {
-            this.walk3dTo(this.pieceUse(piece, yard, this.yardOrigin, this.visits.readOnly()));
-            return;
-        }
+        if (piece && yard) return this.pieceUse(piece, yard, this.yardOrigin, this.visits.readOnly());
         const target = this.clickTargetAt(at.point);
-        if (target) {
-            this.walk3dTo({ key: target.key, point: target.point, arrive: end => this.onClickWalkEnd(target, end) });
-            return;
-        }
-        this.walk3dTo({ key: null, point: at.point, arrive: () => undefined });
+        return target ? { key: target.key, point: target.point, arrive: end => this.onClickWalkEnd(target, end) } : null;
+    }
+
+    /**
+     * The pointing hand over the camp's 3D canvas (`PlotSceneSource.pointsAt`,
+     * owner report 2026-12-06): over what a tap would walk up to and use, as
+     * `DistrictScene.updateClickCursor` shows it over a walk-up on a 2D map,
+     * and only while a tap may walk the leader at all.
+     */
+    private campWalkPointsAt(at: PlotTap | null): boolean {
+        return !!at && this.walk3dAllowed() && this.campTapUse(at) !== null;
     }
 
     /**
@@ -6813,6 +6829,7 @@ export class PlotScene extends DistrictScene {
             facts: () => this.campFacts(),
             frame: () => this.campFrame(),
             tap: at => this.campWalkTap(at),
+            pointsAt: at => this.campWalkPointsAt(at),
             face: at => this.walk3dFace(at),
             // The cover the view keeps once it is left (the road's black, its last step included).
             shade: () => cameraShade(this.cameras.main),
@@ -6840,6 +6857,8 @@ export class PlotScene extends DistrictScene {
             facts: () => lotCampFacts(camp, this.lotRoom(lot), this.lotCampHouse(lot, camp)),
             frame: () => this.lotCampFrame(lot, camp),
             tap: at => this.lotCampWalkTap(lot, camp, at),
+            // A slot's view has no road of its own: the hand points at its pieces.
+            pointsAt: at => !!at?.piece && this.walk3dAllowed() && pieceWalkTarget(this.lotRoom(lot), this.houseOrigin, at.piece) !== null,
             face: at => this.walk3dFace(lotCampToRoom(at, camp, this.lotRoom(lot))),
             shade: () => cameraShade(this.cameras.main),
         };

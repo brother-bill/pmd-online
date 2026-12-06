@@ -64,6 +64,8 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
         it('never attaches to the walk, holds a first frame, reports a yaw or hands it a tap — not even on the way out', async () => {
             const r = await editing();
             expect(r.createScene).toHaveBeenCalledOnce();
+            // No walk's pointing hand over the editor's yard (`Camp3dSceneOptions.pointsAt`).
+            expect(r.scene().options.pointsAt).toBeUndefined();
             expect(r.attach).not.toHaveBeenCalled();
             expect(r.holdFirstFrame).not.toHaveBeenCalled();
             r.draw();
