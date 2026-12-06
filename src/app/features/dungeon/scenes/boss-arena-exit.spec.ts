@@ -68,6 +68,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         progress: { isCleared: () => true },
         progression: { recordClear: vi.fn() },
         townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
+        storyDirector: { recordFullClear: vi.fn(async () => undefined) }, auth: { accountVersion: 0 },
         persistLeader: vi.fn(async () => undefined),
         // A collapse's SOS is its own dialog, before this one: answered "no".
         maybePostRescue: vi.fn(async () => false),
