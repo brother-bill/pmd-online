@@ -3113,7 +3113,7 @@
             "notice": {
                 "leader": "{{name}} es ahora el líder.",
                 "joined": "{{name}} se unió al equipo.",
-                "party-full": "El equipo está lleno (líder + {{count}}).",
+                "party-full": "El equipo está lleno (líder + 1).",
                 "stored": "{{name}} descansa en el almacén.",
                 "item-gone": "Ese objeto ya no está en la mochila.",
                 "swap-no-room": "No hay hueco en la mochila para {{item}}, que ya lleva. Haz sitio primero.",

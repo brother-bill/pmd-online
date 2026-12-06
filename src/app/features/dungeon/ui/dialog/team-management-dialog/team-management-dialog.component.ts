@@ -129,7 +129,7 @@ const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 
 /**
  * How many Pokémon may follow the leader, the `{{count}}` of the party-size
- * hints (the Team tab's and Join the party's) and of the party-full notice. Read from the slot rule, so
+ * hints (the Team tab's and Join the party's). Read from the slot rule, so
  * the words cannot drift from it again: they said "up to 2 members" long
  * after the party was capped at leader + 1 (players' report, 2026-12).
  */
@@ -2640,7 +2640,7 @@ export class TeamManagementDialogComponent {
         this.notice.set(
             ok
                 ? this.t('story.register.notice.joined', { name: this.nameOf(member) })
-                : this.t('story.register.notice.party-full', PARTY_SIZE_PARAMS),
+                : this.t('story.register.notice.party-full'),
         );
         await this.refresh();
     }
