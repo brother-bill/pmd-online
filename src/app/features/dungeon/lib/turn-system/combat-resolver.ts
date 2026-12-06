@@ -601,9 +601,9 @@ export class CombatResolver {
         // in range (move-support.ts): a move that calls another, Haze (the
         // room AND its user), Trick Room (the whole floor but its user), and
         // Roar / Whirlwind (the one in front, blown down the line). A
-        // damaging member of the blow-away set (Circle Throw) is a hit on
-        // the tiles in range like any other, and blows its target after it
-        // lands (the per-target loop below).
+        // damaging member of the blow-away set (Circle Throw, Dragon Tail)
+        // is a hit on the tiles in range like any other, and blows its
+        // target after it lands (the per-target loop below).
         if (MOVE_CALLERS[moveName]) {
             return this.resolveCalledMove(attacker, action, moveName, moveData, context);
         }
@@ -827,7 +827,8 @@ export class CombatResolver {
             result.hitIndex = hitIndex;
             results.push(result);
             context.endTargetHit?.(hitIndex, target, result);
-            // Circle Throw (Gates to Infinity, Super Mystery Dungeon): a hit
+            // Circle Throw and Dragon Tail (Gates to Infinity, Super Mystery
+            // Dungeon): a hit
             // that lands and leaves its target standing blows it back the
             // way Roar does, after the hit's own lines.
             if (blowsAway && result.hit && result.damage > 0 && target.stats.hp > 0) {
@@ -1720,9 +1721,9 @@ export class CombatResolver {
     }
 
     /**
-     * Circle Throw (Gates to Infinity, Super Mystery Dungeon): after its hit
-     * lands, the target is blown back as Roar blows it, away from the
-     * thrower. A body nothing can move (a boss, a decoy, a calm shopkeeper,
+     * Circle Throw and Dragon Tail (Gates to Infinity, Super Mystery
+     * Dungeon): after the hit lands, the target is blown back as Roar blows
+     * it, away from the thrower. A body nothing can move (a boss, a decoy, a calm shopkeeper,
      * a teammate's mirror) just stays put, since the hit itself was not a
      * failure; Suction Cups and Ingrain still say why it stayed.
      */
