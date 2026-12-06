@@ -33,8 +33,12 @@ const SIM_VERSION = 'f69027f0';
  * exhibition cards: 95.9%, still never more than one repeat), because a
  * move's own critical-hit ratio counting (Slash 30%, Wicked Blow always)
  * moved which matchups land in each bout's band. The army run is unchanged.
+ * 0.97 again from bank f69027f0, which measures 99.0% over these 2000 seeds
+ * (the harness's 5000 exhibition cards: 99.3%, never more than one repeat):
+ * Normal and Fighting moves halved on a Ghost, not blocked, and fixed damage
+ * reading no type (#5647) moved the bands back toward a clean card.
  */
-const CARD_CLEAN_SHARE = 0.95;
+const CARD_CLEAN_SHARE = 0.97;
 const CARD_WORST_REPEATS = 2;
 
 const row = (bout: number, id: string, red = 'Rattata', blue = 'Onix') => ({
