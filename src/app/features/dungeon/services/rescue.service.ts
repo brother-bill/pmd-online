@@ -254,7 +254,7 @@ export class RescueService {
         return answer?.ok ? answer.data.jobs : [];
     }
 
-    /** Post an SOS for a collapsed run. Anything but `posted` → the caller falls back to a code. */
+    /** Post an SOS for a collapsed run. `posted` → the caller offers the code beside it; anything else → the code alone. */
     async post(input: PostRescueInput): Promise<RescuePostResult> {
         const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, rewardItemId } = input;
         const offer = rewardItemId && isRescueGiftItemId(rewardItemId) ? { rewardItemId } : {};

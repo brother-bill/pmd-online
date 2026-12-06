@@ -23,6 +23,7 @@ import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics
 import { StoryDirectorService } from '../../../services/story-director.service';
 import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
 import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
 import { storyRun } from '../../../config/story-runs.config';
 import { storyRunDisplayName } from '../../../config/run-display-name';
@@ -50,6 +51,10 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
  * who would know while it's forgotten, and their standing line once it's
  * back. This is how players learn what there is to unlock; the ledger
  * itself is recovered in the `square.charter` hub scene.
+ *
+ * Under every page, the footer's Last Expedition button opens the previous
+ * run's combat log over this dialog (`LAST_RUN_LOG_DIALOG`; until 2026-12-06
+ * a row of the Tab menu's Team page).
  *
  * The TOWN page is what the town SAID: the session log of ambient chatter
  * (doc 20 §5), which is also the accessible copy of a layer that otherwise
@@ -313,6 +318,20 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 </ul>
                 } }
             </div>
+            <!-- The last expedition's combat log, over this dialog (owner
+                 2026-12-06: it left the Tab menu's Team page for here). In
+                 the footer, so every page offers it; always offered, since
+                 with no run behind it the page says so. -->
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="last-run-open"
+                pmdDialogFooter
+                data-testid="team-log-last-run"
+                (click)="openLastRunLog()">
+                {{ t('story.dungeon.lastLog.open') }}
+            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -450,6 +469,12 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 color: #d7a8ff;
             }
 
+            .last-run-open {
+                display: block;
+                width: 100%;
+                min-height: 44px;
+                margin: 8px 0 0;
+            }
             .ledger-open {
                 display: block;
                 width: 100%;
@@ -636,6 +661,13 @@ export class TeamLogDialogComponent {
             .catch(this.crashReports.reportRejection('team-log/garden'));
     }
 
+    /**
+     * The Last Expedition page (`features/dungeon`, opened by its key), over
+     * this dialog: closing it comes back to the Team Log.
+     */
+    protected openLastRunLog(): void {
+        this.dialogs.openDialog(LAST_RUN_LOG_DIALOG);
+    }
     /** The scene ledger (R86), over this dialog: closing it comes back to the Story page. */
     protected openSceneLedger(): void {
         this.dialogs.open<SceneLedgerDialogComponent, never, void>(SceneLedgerDialogComponent);

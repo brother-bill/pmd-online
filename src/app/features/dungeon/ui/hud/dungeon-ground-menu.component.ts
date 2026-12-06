@@ -83,7 +83,10 @@ import {
 import { describeMove } from '../../../../shared/lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
-import { DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { BAG_ACTIONS, DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
+import { HudAnnouncerService } from './hud-announcer.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
@@ -169,6 +172,8 @@ const PAD_ACTIONS = {
     RIGHT: 'dungeonGroundMenuRight',
     CONFIRM: 'dungeonGroundMenuConfirm',
     BACK: 'dungeonGroundMenuBack',
+    /** The Items page's Sort (`bag.sort`, doc 85 §9 Q1): the bound buttons, Y by default. */
+    SORT: 'dungeonGroundMenuSort',
 } as const;
 
 /** A Party row for an online teammate: `peer:` + their presence peer id. */
@@ -236,6 +241,7 @@ function groundRow(
         PmdCursorRowDirective,
         MoveReorderListComponent,
         PokePurseComponent,
+        BagSortButtonComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -245,10 +251,17 @@ function groundRow(
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
                 {{ t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw') }}
-                <!-- Slots, not rows: one per stack, which is what bagCap limits -->
-                <span class="capacity">
-                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
-                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                <span class="title-tools">
+                    <!-- Slots, not rows: one per stack, which is what bagCap limits -->
+                    <span class="capacity">
+                        <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
+                        <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                    </span>
+                    <!-- Sort (doc 85 §9 Q1): the bound key or Y from the list,
+                         this for a pointer. Items only: Throw is a picker. -->
+                    @if (menuState() === 'items') {
+                    <app-bag-sort-button (sort)="sortBag()" />
+                    }
                 </span>
             </div>
             <div class="pane">
@@ -425,6 +438,14 @@ function groundRow(
                 display: block;
             }
 
+            /* The bag's title strip: the slot count and Sort together at the
+               right end, the title at the left (the shared .counted flex). */
+            .title-tools {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+            }
+
             /* The reorder list in design space: the rows' type size, and its
                arrows' 24 and 44 CSS px floors said over the scale. */
             .reorder-rows {
@@ -568,6 +589,7 @@ export class DungeonGroundMenuComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly pageInput = inject(DialogPageInputService);
     private readonly bindings = inject(InputBindingsService);
+    private readonly announcer = inject(HudAnnouncerService);
     /** The left stick's last direction, for one step per deflection. */
     private stickDirection: MenuDirection | null = null;
 
@@ -1178,6 +1200,9 @@ export class DungeonGroundMenuComponent {
                     case PAD_ACTIONS.BACK:
                         this.goBack();
                         break;
+                    case PAD_ACTIONS.SORT:
+                        if (this.menuState() === 'items') this.sortBag();
+                        break;
                 }
             });
 
@@ -1242,6 +1267,11 @@ export class DungeonGroundMenuComponent {
         });
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },
+        });
+        // Sort's buttons are the player's binding, so a remap re-registers it
+        effect(() => {
+            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
         });
     }
 
@@ -1476,6 +1506,19 @@ export class DungeonGroundMenuComponent {
             if (this.turnPage(page === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1)) {
                 event.preventDefault();
             }
+            return;
+        }
+
+        // Sort, on the Items page only (doc 85 §9 Q1), from the binding the
+        // button's glyph is drawn from. Never off a field taking typed text.
+        if (
+            this.menuState() === 'items' &&
+            !event.repeat &&
+            !acceptsTypedText(event.target) &&
+            this.bindings.actionFor(event, BAG_ACTIONS)
+        ) {
+            event.preventDefault();
+            this.sortBag();
             return;
         }
 
@@ -2407,6 +2450,27 @@ export class DungeonGroundMenuComponent {
     protected openThrow(): void {
         if (this.store.inventory().length === 0) return;
         this.pushMenu('throw');
+    }
+
+    /**
+     * The Items page's Sort (doc 85 §9 Q1, owner 2026-12-06): the run bag by
+     * category, then registry order, in one store write
+     * (`DungeonTurnStore.sortInventory`). Free: no turn, and nothing on the
+     * wire, since every item action names an `itemKey`, never a slot. The
+     * cursor stays on the stack it was on, wherever that lands, and keeps
+     * DOM focus in the list; a bag already in order says so instead.
+     */
+    sortBag(): void {
+        if (this.menuState() !== 'items') return;
+        const list = this.itemList();
+        const under = this.inventoryItems()[list?.cursor() ?? 0];
+        const sorted = this.store.sortInventory();
+        if (sorted && list && under) {
+            const at = this.store.inventory().indexOf(under);
+            if (at >= 0) list.moveTo(at);
+        }
+        this.playSound(sorted ? 'menuConfirm' : 'menuSelect');
+        this.announcer.announce(this.t(sorted ? 'story.bag.sort.done' : 'story.bag.sort.already'));
     }
 
     /** Throw the stack at a bag slot (the Throw list). */

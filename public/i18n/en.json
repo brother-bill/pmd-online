@@ -1623,7 +1623,8 @@
             "code": {
                 "title": "Your team’s SOS code",
                 "body": "Give this to anyone with the game. They can reach you without signing in, and send back an all-clear code when they do. It is on the bulletin board any time you need it again.",
-                "board-down": "The board couldn't be reached, so your SOS went out as a code. Give it to anyone with the game: they can reach you offline, and send back an all-clear code when they do."
+                "board-down": "The board couldn't be reached, so your SOS went out as a code. Give it to anyone with the game: they can reach you offline, and send back an all-clear code when they do.",
+                "board-posted": "Your SOS is on the bulletin board. You can also give this code to a friend with the game: they can come straight to you, and send back an all-clear code when they do. Whoever reaches you first brings you home. An all-clear takes your SOS off the board, and any thank-you you offered goes back to storage."
             },
             "offer": {
                 "title": "Offer a thank-you?",
@@ -7051,7 +7052,13 @@
                 "switchTo": "Switch to {{channel}}.",
                 "speech": "{{channel}} chat, {{line}}"
             },
-            "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say."
+            "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say.",
+            "ui": {
+                "label": "Chat and dungeon log",
+                "show": "Show",
+                "hide": "Hide",
+                "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
+            }
         },
         "party": {
             "full": "Party {{code}} is full. It already has {{max}} players. Try again when someone leaves.",
@@ -8162,7 +8169,7 @@
             },
             "withdraw": "Withdraw",
             "withdraw-one": "Withdraw one {{item}}",
-            "withdraw-all": "Withdraw all ×{{count}}",
+            "withdraw-all": "Withdraw all",
             "withdraw-all-aria": "Withdraw all {{count}} {{item}}",
             "lists": "Storage lists",
             "bag": "Your bag",
@@ -8248,6 +8255,11 @@
             },
             "restore": {
                 "title": "Restore which move?"
+            },
+            "sort": {
+                "label": "Sort",
+                "done": "Bag sorted.",
+                "already": "The bag is already in order."
             }
         },
         "shop": {
@@ -10736,7 +10748,9 @@
             },
             "redeem": {
                 "wrong_kind": "That is not an all-clear code.",
-                "no_match": "No frozen run here matches that code. Check it's the reply to YOUR rescue call."
+                "no_match": "No frozen run here matches that code. Check it's the reply to YOUR rescue call.",
+                "board_unreachable": "This SOS is also on the bulletin board, and the board couldn't be reached to take it down. Nothing changed. Try the code again once you're online and signed in.",
+                "board_rescued": "Another team already answered your SOS on the bulletin board. Choose Accept & return on the expedition board to go on."
             },
             "home": "They made it home. Nice work.",
             "outbox": {
@@ -10844,7 +10858,8 @@
                 "home3d": "Home in 3D",
                 "colosseum": "Colosseum",
                 "camp3d": "Camp in 3D",
-                "dungeon": "In a dungeon"
+                "dungeon": "In a dungeon",
+                "bag": "The bag"
             },
             "action": {
                 "dungeonMove1": "Use move 1",
@@ -10904,7 +10919,8 @@
                 "campCameraTurnRight": "3D camera: turn right",
                 "campHudFocus": "3D camp: go to the on-screen buttons",
                 "dungeonTalk": "Talk to who the prompt names",
-                "dungeonMapWalk": "Walk to a spot on the map"
+                "dungeonMapWalk": "Walk to a spot on the map",
+                "bagSort": "Sort the bag"
             },
             "key": {
                 "arrowUp": "Up Arrow",

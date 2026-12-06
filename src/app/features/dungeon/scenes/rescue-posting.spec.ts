@@ -5,6 +5,12 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import type { RescuePostResult } from '../services/rescue.service';
 
+/** The code a `dialogService.open` call showed, if that call was the code dialog. */
+function shownCode(open: { mock: { calls: unknown[][] } }, call: number) {
+    const config = open.mock.calls[call]?.[1] as { data?: { show?: { code: string; title: string; body: string } } } | undefined;
+    return config?.data?.show;
+}
+
 describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
     function scene(opts: { offer: unknown; options?: unknown[]; posted?: RescuePostResult; signedIn?: boolean }) {
         TestBed.configureTestingModule({});
@@ -63,8 +69,31 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
     it('does not ask when nothing can be offered', async () => {
         const h = scene({ offer: undefined, options: [] });
         expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
-        expect(h.open).not.toHaveBeenCalled();
+        // The one dialog is the code beside the post, never the offer picker
+        expect(h.open).toHaveBeenCalledTimes(1);
+        expect(shownCode(h.open, 0)?.code).toBe('SOSCODE');
         expect(h.post.mock.calls[0][0]).not.toHaveProperty('rewardItemId');
+    });
+
+    // #5694 item 5: a board post no longer means the code is withheld, so
+    // the player can hand it to a friend directly.
+    it('hands out the code beside a successful board post, after the offer', async () => {
+        const h = scene({ offer: { itemId: 'oran_berry', from: 'bag' } });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.saveRunState).toHaveBeenCalledWith(expect.objectContaining({ rescueJobId: 42, rescueCode: 'SOSCODE' }));
+        // First the offer picker, then the code
+        expect(h.open).toHaveBeenCalledTimes(2);
+        expect(shownCode(h.open, 0)).toBeUndefined();
+        expect(shownCode(h.open, 1)).toEqual({
+            code: 'SOSCODE', title: 'story.rescue.code.title', body: 'story.rescue.code.board-posted' });
+    });
+
+    it('lets a board post stand alone when no code can name the dungeon', async () => {
+        const h = scene({ offer: undefined, options: [] });
+        Object.assign(h.subject, { rescueCodes: { sosCodeFor: () => null } });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.saveRunState).toHaveBeenCalledWith(expect.objectContaining({ rescueJobId: 42, rescueCode: null }));
+        expect(h.open).not.toHaveBeenCalled();
     });
 
     it('takes nothing when the board refuses the post and the SOS becomes a code', async () => {

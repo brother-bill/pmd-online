@@ -11341,6 +11341,11 @@ export class DungeonScene extends BaseScene {
      * the identical seed. The code path is why this no longer refuses a
      * signed-out player outright: an account is a way to be rescued, not the
      * only one.
+     *
+     * A board post hands out the code TOO (#5694 item 5), so the player can
+     * give it to a friend directly rather than wait for a stranger. Whichever
+     * answers first wins: a friend's all-clear takes the board job down
+     * before the run thaws (`RescueCodeService.redeemAokCode`).
      */
     private async maybePostRescue(def: DungeonDef): Promise<boolean> {
         const online = this.auth.isSignedIn();
@@ -11380,6 +11385,12 @@ export class DungeonScene extends BaseScene {
             return this.freezeWithRescueCode(def, floor, online, posted?.kind === 'post-limit');
         }
         const job = posted.job;
+        // The same code a board-free SOS gets. Null for a dungeon a code
+        // cannot name, and then the board post stands on its own.
+        const code = this.rescueCodes.sosCodeFor(
+            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
+            this.leaderEntry?.species,
+        );
 
         const inventory = this.dungeonTurnStore.inventory()
             .map(i => ({ itemKey: i.itemKey, count: i.count }));
@@ -11409,6 +11420,7 @@ export class DungeonScene extends BaseScene {
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: fromBag && offer ? offer.itemId : null,
+            rescueCode: code,
         });
         if (offer && !fromBag) {
             const account = this.auth.accountVersion;
@@ -11421,6 +11433,7 @@ export class DungeonScene extends BaseScene {
         if (offer) {
             this.dungeonTurnStore.addMessage('dungeon.log.rescue.offered', { item: getItemDef(offer.itemId)?.name ?? offer.itemId });
         }
+        if (code) await this.showRescueCode(code, 'story.rescue.code.board-posted');
         return true;
     }
 
@@ -11517,6 +11530,18 @@ export class DungeonScene extends BaseScene {
             rescueCode: code,
         });
 
+        // The Rescue Post's cap (api-time's 409 `rescue-post-limit`: 3 calls
+        // open at once, 10 a day). The server does not tell a poster how
+        // many they have left, so this is said when it refuses.
+        await this.showRescueCode(
+            code,
+            postLimit ? 'story.rescue.post-limit' : triedBoard ? 'story.rescue.code.board-down' : 'story.rescue.code.body',
+        );
+        return true;
+    }
+
+    /** Hand the player their SOS code, with `bodyKey` saying why and what to do with it. */
+    private async showRescueCode(code: string, bodyKey: string): Promise<void> {
         const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
             RescueCodeDialogComponent,
             {
@@ -11524,19 +11549,12 @@ export class DungeonScene extends BaseScene {
                     show: {
                         code,
                         title: String(this.trans.instant('story.rescue.code.title')),
-                        // The Rescue Post's cap (api-time's 409
-                        // `rescue-post-limit`: 3 calls open at once, 10 a
-                        // day). The server does not tell a poster how many
-                        // they have left, so this is said when it refuses.
-                        body: postLimit
-                            ? String(this.trans.instant('story.rescue.post-limit'))
-                            : String(this.trans.instant(triedBoard ? 'story.rescue.code.board-down' : 'story.rescue.code.body')),
+                        body: String(this.trans.instant(bodyKey)),
                     },
                 },
             },
         );
         await firstValueFrom(ref.closed);
-        return true;
     }
 
     /** Team collapse penalty (doc 03 §4): the money half. The item half is

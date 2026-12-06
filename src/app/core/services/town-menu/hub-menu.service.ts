@@ -73,11 +73,11 @@ export class HubMenuService {
     onUseMove?: (moveName: string) => void;
 
     /**
-     * The town map's way to put up the player's own card (#4561: Team →
+     * The town map's way to put up the player's own card (#4561: Friends →
      * Your card). Registered by a map whose walker can be clicked for it
      * (`DistrictScene.ownCardEnabled`), and identity-checked on release for
-     * the handoff reason `setSceneGate` gives. The menu's row is disabled
-     * where none is registered, as Moves is without `onUseMove`.
+     * the handoff reason `setSceneGate` gives. Where none is registered the
+     * menu offers no card row, and its Friends row opens the list itself.
      */
     private readonly ownCardOpener = signal<(() => boolean) | null>(null);
     readonly canOpenOwnCard = computed(() => this.ownCardOpener() !== null);
