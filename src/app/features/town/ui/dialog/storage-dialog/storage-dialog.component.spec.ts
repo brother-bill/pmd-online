@@ -1409,14 +1409,14 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('.elsewhere')).toBeNull();
         });
 
-        it("leaves Kangaskhan's counter reaching everything: every limit, three tabs", async () => {
+        it("leaves Kangaskhan's counter reaching everything: every limit, both item tabs", async () => {
             useScope(undefined);
             const save = TestBed.inject(SaveService);
             const bulk = vi.spyOn(save, 'depositBagToStorage');
             const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
             const el = await render();
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.kangaskhan.title');
-            expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
+            expect(el.querySelectorAll('[role="tab"]')).toHaveLength(2);
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
                 'all', 'dungeon', 'held', 'materials', 'crafting', 'furniture',
             ]);

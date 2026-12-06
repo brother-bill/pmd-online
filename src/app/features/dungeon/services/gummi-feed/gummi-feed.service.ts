@@ -111,6 +111,12 @@ function refused(reason: GummiFeedRefusal): GummiFeedOutcome {
     return { kind: 'refused', reason };
 }
 
+const REFUSAL_KEYS: Readonly<Record<GummiFeedRefusal, string>> = {
+    unusable: 'story.gummi_feed.refused.unusable',
+    'no-member': 'story.gummi_feed.refused.no-member',
+    missing: 'story.gummi_feed.refused.missing',
+};
+
 /**
  * A feed's one line (owner, 2026-12-06: one summary at the end, never a
  * line per Gummi): what was eaten and the IQ it came to, then any IQ skill
@@ -121,7 +127,7 @@ export function describeGummiFeed(
     item: string,
     t: (key: string, params?: Record<string, string | number>) => string,
 ): string {
-    if (outcome.kind === 'refused') return t(`story.gummi_feed.refused.${outcome.reason}`, { item });
+    if (outcome.kind === 'refused') return t(REFUSAL_KEYS[outcome.reason], { item });
     const { name, eaten, gain, iq, skills } = outcome;
     const lines = [
         eaten === 1

@@ -27,12 +27,21 @@ pmd-online does with them.
 | Moves by `@pkmn` id; one PMD does not implement becomes PMD's fallback for that species; brobot's moveset kept verbatim server-side | `arrivalMoves` (§3.1). |
 | Only the owner moves it (api-time user → linked Twitch id) | The link flow (§4). |
 
-## 2. The pane — Kangaskhan Storage's third tab
+## 2. The pane — the Team Register's Traveling Pokémon tab
 
-The charter puts the counter at Kangaskhan's: "the storage dialog gets a third
-pane, Traveling Pokémon". It is the third tab of the existing tab strip,
+**Moved to Chansey's (owner, 2026-12-06).** The counter is the fourth tab of
+Chansey's Team & Guild Register, after its three registration filters. It is
+a page of its own rather than a filter: it replaces the box, and the box's
+filter disclosure, Select and pager hide on it. Minecraft travel is asked
+about the first time the tab opens, not when the register opens, and leaving
+the tab reads the roster again, since a Pokémon may have arrived or left.
+Kangaskhan's counter keeps items only. The link banner points players to
+Chansey's desk.
+
+Until then the charter put the counter at Kangaskhan's: "the storage dialog gets a third
+pane, Traveling Pokémon". It was the third tab of the storage dialog's tab strip,
 after Bag and Storage, inside the same `PmdDialogFrame` (size `full`,
-`scroll="none"`); the kind filter and the item preview hide on it, because
+`scroll="none"`); the kind filter and the item preview hid on it, because
 they are about items.
 
 **UI decision (agent): a list, not an icon grid.** The other two tabs are
@@ -196,7 +205,8 @@ because the team dialog builds origin labels from that table.
 - `save.away-in-brobot.spec.ts` — the drop rule.
 - `sync.away-in-brobot.spec.ts` — the PUT answer drives it, one notice per
   batch, and the stamp.
-- `arrival-moves.spec.ts`, and a storage dialog case for the third tab.
+- `arrival-moves.spec.ts`, and the Team Register's cases for its Traveling
+  Pokémon tab (`team-management-dialog.component.spec.ts`).
 
 No Playwright: automated jobs do not run it, and nothing here is a seam a unit
 spec cannot reach except the real Twitch redirect, which needs a real Twitch.
