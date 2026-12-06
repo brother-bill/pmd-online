@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePMDDamage, explainPMDDamage, pmdWeatherScalar } from './pmd-damage';
+import type { PMDDamageContext } from './pmd-types';
 
 /**
  * PMD pinch abilities (doc 16 / PMD rule): below 25% HP, Torrent doubles
@@ -441,5 +442,45 @@ describe('Hex against a statused target', () => {
         // Shadow Ball, same type and user: the status flag changes nothing.
         expect(calculatePMDDamage('Misdreavus', 'Abra', 'Shadow Ball', { ...base, defenderHasStatus: true }).damage)
             .toEqual(calculatePMDDamage('Misdreavus', 'Abra', 'Shadow Ball', { ...base, defenderHasStatus: false }).damage);
+    });
+});
+
+/**
+ * Venoshock (Gates to Infinity, Super Mystery Dungeon; Bulbapedia): double
+ * damage on a poisoned or badly poisoned target. The dungeon's statuses never
+ * reach @smogon/calc, so before `defenderPoisoned` the move hit a poisoned
+ * target exactly as hard as a healthy one.
+ */
+describe('Venoshock on a poisoned target', () => {
+    const base = {
+        attackerLevel: 20,
+        defenderLevel: 20,
+        attackerHp: 50,
+        defenderHp: 50,
+        isCritical: false,
+        isTeamMember: true,
+    } as const;
+    const hit = (context: Partial<PMDDamageContext>) =>
+        calculatePMDDamage('Ekans', 'Machop', 'Venoshock', { ...base, ...context });
+
+    it('doubles its damage when the target is poisoned', () => {
+        const healthy = hit({});
+        const poisoned = hit({ defenderPoisoned: true, defenderHasStatus: true });
+        expect(poisoned.damageRolls.length).toBe(healthy.damageRolls.length);
+        poisoned.damageRolls.forEach((roll, i) => {
+            expect(roll).toBeGreaterThanOrEqual(healthy.damageRolls[i] * 2 - 1);
+            expect(roll).toBeLessThanOrEqual(healthy.damageRolls[i] * 2 + 1);
+        });
+    });
+
+    it('is unchanged by any other affliction', () => {
+        expect(hit({ defenderHasStatus: true }).damageRolls).toEqual(hit({}).damageRolls);
+    });
+
+    it('is the only move the flag doubles', () => {
+        const sludge = (defenderPoisoned: boolean) => calculatePMDDamage('Ekans', 'Machop', 'Sludge', {
+            ...base, defenderPoisoned, defenderHasStatus: defenderPoisoned,
+        });
+        expect(sludge(true).damageRolls).toEqual(sludge(false).damageRolls);
     });
 });

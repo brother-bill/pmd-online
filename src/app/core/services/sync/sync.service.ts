@@ -20,7 +20,9 @@ import { ServerClock } from '../clock/server-clock.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
-import { TransferNoticeService } from '../transfer/transfer-notice.service';
+import { TransferNoticeService, type TransferNotice } from '../transfer/transfer-notice.service';
+import { SceneService } from '../scene/scene.service';
+import { Scenes } from '../../../shared/enums/scenes';
 import { decideSyncAction } from './sync-decision';
 import { boardCompletionOutcome } from './board-completion';
 import type { BoardCompletionOutcome } from './board-completion';
@@ -188,6 +190,38 @@ export const FRESH_REPLACED_NOTICE = 'transfer.sync.freshReplaced';
  * over and could not be renewed. It carries the Sign in button.
  */
 export const CLOUD_SAVE_PAUSED_NOTICE = 'transfer.sync.paused';
+/**
+ * The banner line after a reload into a save restored while the game was
+ * past the title (`reloadIfRestoredInPlay`), when the restore said nothing
+ * of its own.
+ */
+export const RESTORED_RELOAD_NOTICE = 'transfer.sync.restoredReload';
+
+/**
+ * The scenes before the game proper: nothing in them reads the save as it
+ * plays, so a save restored while one runs needs no reload. Every other scene
+ * (the quiz, the beach, the square, a floor) is playing a save.
+ */
+const FRONT_DOOR_SCENES: ReadonlySet<string> = new Set<string>([
+    Scenes.Boot,
+    Scenes.Preloader,
+    Scenes.Intro,
+    Scenes.Title,
+    Scenes.MainMenu,
+]);
+
+/**
+ * What the title's Play may route from (`SyncService.readyForPlay`):
+ *
+ * - `guest`: no account session, so the local save is the only one.
+ * - `ready`: the account session's reconcile has had the server's answer,
+ *   and the local save is the one that stands (restored, pushed or in sync).
+ * - `asking`: it has, and a question about the save is on screen
+ *   (`conflict` or `foreignSave`). Its answer decides the save.
+ * - `unanswered`: the server gave no answer (offline, a 5xx, a refused
+ *   session). The local save may not be the account's.
+ */
+export type PlaySaveState = 'guest' | 'ready' | 'asking' | 'unanswered';
 
 /**
  * How one PUT ended: stored, not stored, refused as superseded and the server
@@ -288,6 +322,17 @@ export class SyncService {
     private readonly storyDev = inject(StoryDevStateService);
     /** The server's clock: what a save is stamped with, and what corrects this device's (`onServerClock`). */
     private readonly clock = inject(ServerClock);
+    /** Which scene is running, so a restore past the title reloads into it (`reloadIfRestoredInPlay`). */
+    private readonly scenes = inject(SceneService);
+
+    /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
+    private imports = 0;
+    /**
+     * Has this page imported a save under a running scene and asked for a
+     * reload (`reloadIfRestoredInPlay`)? From then on nothing is pushed: the
+     * scene may still write onto the restored save before the page goes.
+     */
+    private reloadingIntoRestore = false;
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -702,6 +747,8 @@ export class SyncService {
         // The slot was reset under this page: what it holds is the save the
         // reset threw away (`slotResetHere`).
         if (this.slotResetHere) return 'failed';
+        // A save restored under a running scene, the page reloading into it.
+        if (this.reloadingIntoRestore) return 'failed';
         // The story browser's dev slot (`StoryDevStateService`) is never a
         // save anybody played, so no path pushes it, reconciliation included.
         if (this.storyDev.active()) return 'failed';
@@ -1165,7 +1212,10 @@ export class SyncService {
             (async () => {
                 const server = await this.pullServerSave();
                 if (!server) return false;
+                const importsBefore = this.imports;
+                const noticeBefore = this.notices.notice();
                 await this.adoptServerSave(server);
+                this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
                 return true;
             })(),
         );
@@ -1309,6 +1359,78 @@ export class SyncService {
     }
 
     /**
+     * The title's Play waits on this before it reads the save (Discord
+     * #feedback, 2026-12-04: signing in on a second device started the
+     * personality quiz, because Play read the empty local save while the
+     * cloud save was still on its way). Resolves once the save on this device
+     * is the one to route from: at once for a guest, and for an account
+     * session (signed in, or a restore still asking whose the cookies are)
+     * once its reconcile has had the server's answer, or has failed to get
+     * one (`PlaySaveState`).
+     *
+     * It never pulls on its own: it joins the pass in flight, or starts the
+     * one this session still owes (a boot pass that got no answer is retried
+     * by the press, as a checkpoint would retry it). Unbounded: the caller
+     * bounds its wait (`SAVE_SYNC.playWaitMs`), and the pass goes on after.
+     */
+    async readyForPlay(): Promise<PlaySaveState> {
+        await this.auth.sessionReady;
+        await this.auth.whenSettled();
+        if (!this.auth.isSignedIn()) return 'guest';
+        if (this.sessionPass) await this.sessionPass.catch(() => undefined);
+        else if (this.reconcileOwed()) await this.reconcileSession().catch(() => undefined);
+        await this.settled();
+        if (!this.auth.isSignedIn()) return 'guest';
+        if (this.offerOpen()) return 'asking';
+        return this.reconcileOwed() ? 'unanswered' : 'ready';
+    }
+
+    /**
+     * Would `readyForPlay` wait right now? A restore is asking whose session
+     * the cookies hold, or an account session's reconcile is owed or running.
+     * What the title reads to show "Loading your save…" at all, so a guest's
+     * Play does not flash it.
+     */
+    playMayWait(): boolean {
+        if (this.auth.resolving()) return true;
+        if (!this.auth.isSignedIn()) return false;
+        return this.reconcileOwed() || this.sessionPass !== null || this.reconciling !== null;
+    }
+
+    /**
+     * A save was imported (`imports` moved since `importsBefore`) while the
+     * game was past the title: the quiz, the beach, the square. That scene
+     * read the save before the import and goes on playing what it read, and
+     * its own writes (the quiz's starter and partner, say) would land on the
+     * restored save. So the page reloads into the restored save, the same
+     * reload a reset adopted from the server does (`adoptServerSave`), with
+     * the line the restore said (or `RESTORED_RELOAD_NOTICE`) parked to be
+     * said after it. Nothing is pushed in between (`reloadingIntoRestore`).
+     *
+     * At the title nothing has read the save yet: Play waits for the restore
+     * (`readyForPlay`) and routes from it, so there is nothing to reload.
+     */
+    private reloadIfRestoredInPlay(importsBefore: number, noticeBefore: TransferNotice | null): void {
+        if (this.imports === importsBefore || this.reloadingIntoRestore || !this.playingPastFrontDoor()) return;
+        this.reloadingIntoRestore = true;
+        if (this.pushTimer) {
+            clearTimeout(this.pushTimer);
+            this.pushTimer = null;
+        }
+        // The restore's own line, when it said one (the new game put aside,
+        // another account's save parked): the reload would cut it short.
+        const said = this.notices.notice();
+        parkRevisionNotice(said && said !== noticeBefore && !said.params ? said.key : RESTORED_RELOAD_NOTICE);
+        this.reloadPage();
+    }
+
+    /** Is a scene running that plays the save (`FRONT_DOOR_SCENES` are the ones that do not)? */
+    private playingPastFrontDoor(): boolean {
+        const key = this.scenes.getCurrentScene()?.scene.key;
+        return key !== undefined && !FRONT_DOOR_SCENES.has(key);
+    }
+
+    /**
      * Post-login resolution (doc 09 §2), for the interactive sign-in. Returns
      * what happened so the dialog can narrate it; 'offer-restore' is returned
      * WITHOUT acting — the choice goes on `conflict()` and the player answers
@@ -1337,6 +1459,8 @@ export class SyncService {
     private runResolve(): Promise<SyncOutcome> {
         if (this.resolvePass) return this.resolvePass;
         const session = this.session;
+        const importsBefore = this.imports;
+        const noticeBefore = this.notices.notice();
         const work = this.resolveNow(session).then(({ outcome, answered }) => {
             // Recorded before the gate opens, so a checkpoint waiting on it
             // finds the session reconciled. A session that started during
@@ -1351,6 +1475,7 @@ export class SyncService {
                 if (!this.offerOpen()) this.claimOwnership();
             }
             this.lastOutcome = outcome;
+            this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
             return outcome;
         });
         const pass: Promise<SyncOutcome> = (this.resolvePass = this.hold(work).finally(() => {
@@ -1702,6 +1827,7 @@ export class SyncService {
             return false;
         }
         if (!this.beginRestore(parked.userId)) return false;
+        this.imports++;
         await this.save.importBlob(parsed.data);
         if (parked.stamp) writeLastSynced(parked.stamp);
         if (parked.revision !== null) this.adoptRevision(parked.revision, parked.userId);
@@ -1858,6 +1984,7 @@ export class SyncService {
     async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
         const sameAccount = userId !== null && !readPendingRestore() && this.localOwner() === userId;
         if (userId !== null) this.beginRestore(userId);
+        this.imports++;
         const kept = await this.save.importBlob(blob, { keepKnownRecipes: sameAccount, keepPlaytime: sameAccount });
         if (userId !== null) writeSaveOwner(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally

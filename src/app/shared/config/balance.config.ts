@@ -2948,6 +2948,13 @@ export const BALANCE = {
     /** Me First (EoS): the called move deals half again its damage. */
     meFirstDamageScale: 1.5,
     /**
+     * Stomping Tantrum when the user's last move failed (`lastMoveFailed`).
+     * Rescue Team DX boosts it then, and Bulbapedia's page gives no number
+     * for that game ("Its damage is increased if the move the user last used
+     * was unsuccessful"), so this is the main series' doubled power.
+     */
+    stompingTantrumFailedScalar: 2,
+    /**
      * The floor conditions dungeon moves 2/2 lay (`FLOOR_CONDITION_MOVES`),
      * in turns. Explorers of Sky's where the move is in it, the later games'
      * where it is not (Bulbapedia, "Dungeon status"):
@@ -7978,6 +7985,14 @@ export const SAVE_SYNC = {
      * erased on the device, and the player is told the server did not answer.
      */
     resetTimeoutMs: 20_000,
+    /**
+     * How long the title's Play waits for a signed-in session's cloud save
+     * (`SyncService.readyForPlay`) before it says the server has not answered.
+     * A device with a game of its own then plays it; a device with a new
+     * save is offered Play offline or Try again. The pull goes on behind it,
+     * and a restore that lands later reloads into the restored save.
+     */
+    playWaitMs: 8_000,
     /**
      * What a save that has made no real progress can hold (`hasRealProgress`,
      * `core/services/sync/save-progress.ts`): a new game played through the

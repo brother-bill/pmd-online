@@ -20,7 +20,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     aeroblast: 'Hits a target from range. Critical hits are more likely.',
     agility: 'Raises the speed of the user and every teammate in the room by one stage.',
     aircutter: 'Hits the target. Critical hits are more likely.',
-    airslash: 'Hits a target from range. Sometimes makes it cringe, wasting its next action.',
+    airslash: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
     amnesia: "Raises the user's Special Defense by two stages.",
     ancientpower:
         "Hits the target. It may also raise every one of the user's stats (Attack, Defense, Special Attack, Special Defense and speed) by one stage.",
@@ -75,7 +75,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     calmmind: "Raises the user's Special Attack and Special Defense by one stage.",
     camouflage: "The user's type becomes the one that suits the dungeon's terrain.",
     captivate:
-        'Lowers the Special Attack of every foe in the room by two stages. It only works on foes of the opposite gender.',
+        "Lowers the target's Special Attack by two stages. It only works on a foe of the opposite gender.",
     charge: "Powers up the user's next Electric-type move if it is used on the following turn, and raises the user's Special Defense by one stage.",
     chargebeam: "Hits the target. It may also raise the user's Special Attack by one stage.",
     charm: "Cuts the target's Attack in half.",
@@ -91,7 +91,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         'From now on, whenever a move hits the user, its type shifts to one that resists that move.',
     copycat: 'Uses the last move the foe in front of the user used. A few moves cannot be copied.',
     cosmicpower: "Raises the user's Defense and Special Defense by one stage.",
-    cottonspore: 'Lowers the speed of every foe in the room by one stage.',
+    cottonspore: "Lowers the target's speed by one stage.",
     counter: 'Readies a Counter: physical attacks that hit the user are sent back at the attacker.',
     covet: 'Hits the target and takes its held item, if the user is not already holding one.',
     crabhammer: 'Hits the target. Critical hits are more likely.',
@@ -148,7 +148,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         'Hits the target. The more HP the user has left, the harder it hits. A frozen Pokémon it hits is thawed.',
     explosion:
         'The user explodes. Every Pokémon within two tiles, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 80 HP, and a Fire type half that. Damp or rain stops it.',
-    extrasensory: 'Hits a target from range. Sometimes makes it cringe, wasting its next action.',
+    extrasensory: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
     extremespeed: 'Hits a target as far as two tiles away.',
     facade: 'Hits the target, for double damage if the user is burned, poisoned or badly poisoned.',
     fakeout:
@@ -191,7 +191,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     furyswipes: 'Strikes the target two to five times in one turn.',
     futuresight: "Fixes the damage of the user's attacks at a set amount.",
     gastroacid: 'Coats the target in Gastro Acid, which shuts off its ability.',
-    gigadrain: 'Hits a target from range and heals the user by part of the damage dealt.',
+    gigadrain: 'Hits the target and heals the user by part of the damage dealt.',
     gigaimpact: 'Hits the target, then leaves the user Paused for a turn.',
     glare: 'Paralyzes the target, so it moves slowly and cannot act.',
     grassknot: 'Hits the target. The heavier the target, the harder it hits.',
@@ -258,7 +258,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     leechlife: 'Hits the target and heals the user by part of the damage dealt.',
     leechseed:
         "Plants a Leech Seed on the target. Every few turns it drains some of the target's HP and gives it to the user.",
-    leer: 'Lowers the Defense of every foe in the room by one stage.',
+    leer: "Lowers the target's Defense by one stage.",
     lick: 'Hits the target. Sometimes paralyzes it.',
     lightscreen: 'Puts up a Light Screen that halves the damage the user takes from special moves.',
     lockon: 'The user takes aim (Sure Shot), so its moves and attacks cannot miss.',
@@ -274,7 +274,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     magiccoat:
         'Coats the user (Magic Coat) so many kinds of moves bounce back at the foe that used them.',
     magmastorm:
-        'Hits a target from range. Sometimes traps it in a squeeze so it cannot walk away. A frozen Pokémon it hits is thawed.',
+        'Hits the target. Sometimes traps it in a squeeze so it cannot walk away. A frozen Pokémon it hits is thawed.',
     magnetbomb: 'Hits the target. It cannot miss.',
     magnetrise:
         'The user floats on a magnetic field (Magnet Rise), so Ground-type moves cannot touch it.',
@@ -339,11 +339,11 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     perishsong:
         'Sings to every foe on the floor, but rarely takes hold. A foe that hears it faints three turns later. Foes inside walls cannot hear it.',
     petaldance:
-        'Hits a target from range two to five times in one turn, then leaves the user confused.',
+        'Hits the target two to five times in one turn, then leaves the user confused.',
     pinmissile: 'Fires at a target from range two to five times in one turn.',
     pluck: 'Hits the target. If the target carries a helpful food such as a Berry, the user takes it, eats it and gets its effect.',
     poisonfang: 'Hits the target. It may badly poison the target.',
-    poisongas: 'Poisons every foe in the room.',
+    poisongas: 'Poisons the target.',
     poisonjab: 'Hits the target. Sometimes poisons it.',
     poisonpowder: 'Poisons the target.',
     poisonsting: 'Hits the target. Sometimes poisons it.',
@@ -358,7 +358,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     protect: 'Shields the user (Protect) from attacks and from the effects of moves.',
     psybeam: 'Hits a target from range. Sometimes confuses it.',
     psychic:
-        "Hits a target from range. It may also lower the target's Special Defense by one stage.",
+        "Hits the target. It may also lower the target's Special Defense by one stage.",
     psychoboost: "Hits a target from range, but lowers the user's Special Attack by two stages.",
     psychocut: 'Hits the target. Critical hits are more likely.',
     psychoshift:
@@ -393,7 +393,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     rockclimb: 'Hits the target. Sometimes confuses it.',
     rockpolish: "Raises the user's speed by two stages.",
     rockslide:
-        'Hits every foe in the room. Sometimes makes them cringe, wasting their next action.',
+        'Hits the target. Sometimes makes it cringe, wasting its next action.',
     rocksmash: 'Breaks open the wall in front of the user.',
     rockthrow: 'Hits the target.',
     rocktomb: "Hits the target. It may also lower the target's speed by one stage.",
@@ -495,7 +495,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     synthesis: 'Heals the user. How much it heals depends on the weather.',
     tackle: 'Hits the target.',
     tailglow: "Raises the user's Special Attack by two stages.",
-    tailwhip: 'Lowers the Defense of every foe in the room by one stage.',
+    tailwhip: "Lowers the target's Defense by one stage.",
     tailwind: 'Raises the speed of the user and every teammate in the room by one stage.',
     takedown: 'Hits the target, and the user takes some recoil damage.',
     taunt: 'Taunts the target so it can only use moves that deal damage.',
@@ -504,7 +504,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     thief: 'Hits the target and takes its held item, if the user is not already holding one.',
     thrash: 'The user lashes out three times, each in a random direction.',
     thunder:
-        'Hits a target from range and may paralyze it, even one that is flying or bouncing. The weather changes how often it lands.',
+        'Hits the target and may paralyze it, even one that is flying or bouncing. The weather changes how often it lands.',
     thunderbolt: 'Hits every foe next to the user and may paralyze them.',
     thunderfang: 'Hits the target. It may paralyze the target or make it cringe.',
     thunderpunch: 'Hits the target. Sometimes paralyzes it.',
