@@ -435,6 +435,118 @@ describe('hub menu — Bag pages', () => {
 });
 
 /**
+ * The Bag's Sort (doc 85 §9 Q1, owner 2026-12-06): S, the pad's Y and the
+ * title strip's button order the page by category then registry order, the
+ * cursor stays on the item it was on, and a later snapshot (the next open)
+ * is listed in Sort order too, since the saved bag keeps no order of its
+ * own. The order itself is `shared/lib/items/bag-sort.spec.ts`.
+ */
+describe('hub menu — Sort on the Bag page', () => {
+    /** As `getBag` reads it: id order, which is no order a player chose. */
+    const SAVED = [
+        { itemId: 'escape_orb', qty: 1 },
+        { itemId: 'nectar', qty: 2 },
+        { itemId: 'oran_berry', qty: 120, stickyQty: 3 },
+        { itemId: 'power_band', qty: 1 },
+    ];
+    const SORTED = ['nectar', 'oran_berry', 'escape_orb', 'power_band'];
+
+    async function open(pad = new Subject<{ type: string; action: string }>()) {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, bag: SAVED });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value, cancelable: true }));
+            fixture.detectChanges();
+        };
+        const openBag = async () => {
+            key('Escape');
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+        };
+        const list = () => fixture.debugElement.query(By.directive(PmdCursorListDirective)).injector.get(PmdCursorListDirective);
+        const ids = () => (list().items() as readonly { key: string }[]).map(entry => entry.key);
+        const sortButton = () => root.querySelector<HTMLButtonElement>('[data-testid="bag-sort"]');
+        const status = () => root.querySelector('.menu-title [role="status"]')?.textContent?.trim();
+        return { fixture, root, pad, key, openBag, list, ids, sortButton, status };
+    }
+
+    it('S sorts the page, keeps the cursor on its item, and says so', async () => {
+        const view = await open();
+        try {
+            await view.openBag();
+            expect(view.ids()).toEqual(SAVED.map(row => row.itemId));
+            const sort = view.sortButton();
+            expect(sort).not.toBeNull();
+            expect(sort!.getAttribute('aria-keyshortcuts')).toBe('S');
+            expect(sort!.getAttribute('tabindex')).toBe('-1');
+            // Cursor onto the Nectar (row 2), which sorts to the top
+            view.key('ArrowDown');
+            expect(view.list().cursor()).toBe(1);
+
+            view.key('s');
+            expect(view.ids()).toEqual(SORTED);
+            expect(view.list().cursor()).toBe(0);
+            expect(view.status()).toBe('story.bag.sort.done');
+            // The stuck count and the quantities are the save's, untouched
+            const shown = view.root.querySelectorAll('.item-entry .item-count');
+            expect([...shown].map(n => n.textContent?.trim())).toEqual(['x2', 'x120', 'x1', 'x1']);
+
+            view.key('s');
+            expect(view.ids()).toEqual(SORTED);
+            expect(view.status()).toBe('story.bag.sort.already');
+
+            // The next open is a fresh snapshot of the save, listed in Sort order
+            view.key('Escape');
+            await view.openBag();
+            expect(view.ids()).toEqual(SORTED);
+        } finally {
+            view.fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('Y on the pad and the button sort too; neither does anything off the Bag page', async () => {
+        const view = await open();
+        try {
+            view.key('Escape');
+            await view.fixture.whenStable();
+            view.fixture.detectChanges();
+            // The main page: no Sort, and S and Y leave everything alone
+            expect(view.sortButton()).toBeNull();
+            view.key('s');
+            view.pad.next({ type: 'down', action: 'hubMenuSort' });
+            view.key('Escape');
+
+            await view.openBag();
+            expect(view.ids()).toEqual(SAVED.map(row => row.itemId));
+            view.pad.next({ type: 'down', action: 'hubMenuSort' });
+            view.fixture.detectChanges();
+            expect(view.ids()).toEqual(SORTED);
+        } finally {
+            view.fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+        const clicked = await open();
+        try {
+            await clicked.openBag();
+            clicked.sortButton()!.click();
+            clicked.fixture.detectChanges();
+            expect(clicked.ids()).toEqual(SORTED);
+        } finally {
+            clicked.fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
  * A Gummi or a TM in the Bag is used from here, on any Pokémon on the
  * roster (owner-approved request, 2026-12-04): Enter, the pad's A and a tap
  * open the town's item use for it. Every other row stays view-only.
