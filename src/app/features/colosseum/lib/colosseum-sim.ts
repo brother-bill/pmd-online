@@ -871,12 +871,13 @@ export class ColosseumSim {
         status: StatusType,
         source?: DungeonEntity,
         data?: Parameters<StatusEngine['apply']>[4],
+        options?: Parameters<StatusEngine['apply']>[5],
     ): boolean {
         if (status === 'terrified') return false;
         // Lum Berry: the majors never take hold on that side.
         const side = this.byId.get(target.id)?.side;
         if (side && this.sideKit[side].immune && LUM_STATUSES.has(status)) return false;
-        return engine.apply(target, status, NO_MESSAGE, source, data);
+        return engine.apply(target, status, NO_MESSAGE, source, data, options);
     }
 
     // ─── Seeds and orbs (doc 64 §4.3) ──────────────────────────────────────
@@ -1114,7 +1115,8 @@ export class ColosseumSim {
             // fighter backing off across the pit for the rest of the bout:
             // a flight, not a reposition, and the pit has no stairs to run
             // to (owner, 2026-10-26). The ability stays a dungeon rule.
-            applyStatusToEntity: (target, status: StatusType, source, data) => this.applyStatus(this.status, target, status, source, data),
+            applyStatusToEntity: (target, status: StatusType, source, data, options) =>
+                this.applyStatus(this.status, target, status, source, data, options),
             notifyEntityDamaged: (target, moveType) => this.status.onDamaged(target, NO_MESSAGE, moveType),
             spendExtraPp: (entity, moveName, amount) => {
                 for (let i = 0; i < amount; i++) if (!this.pp.deductPP(entity.id, moveName)) break;

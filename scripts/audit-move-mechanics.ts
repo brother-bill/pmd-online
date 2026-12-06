@@ -456,6 +456,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     hpCost: 'HP cost',
     charge: 'charge',
     recharge: 'recharge',
+    trap: 'trap',
     guard: 'guard',
     swapsBehind: 'teammate swap',
 };
@@ -488,6 +489,9 @@ function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTar
         }
         const inflicted = MOVE_INFLICTED_STATUSES[name];
         if (inflicted) laid.push(inflicted);
+        // The hold a trapping move lays (`move-rules/trapping.ts`), Spirit
+        // Shackle's and Anchor Shot's included, which no dex field names.
+        if (mechanics.trap && mechanics.trap.chance > 0) laid.push('immobilized');
     }
     return laid;
 }
@@ -659,6 +663,14 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
                 source: 'doc 83 §4.1',
             });
         }
+    }
+    if (!eos && category !== 'Status' && mechanics.trap && mechanics.trap.chance > DOC83_STATUS_CHANCE_CAP) {
+        gaps.push({
+            gap: `immobilize ${Math.round(mechanics.trap.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
+            owner: 'trapping',
+            file: `${rules}/trapping.ts`,
+            source: 'doc 83 §4.1',
+        });
     }
     if (category !== 'Status' && mechanics.priority > 0 && mechanics.sources.range === 'dex' && mechanics.range !== 'front-2') {
         gaps.push({ gap: `priority +${mechanics.priority} plays as ${mechanics.range}; §4.2 makes it the front-2 dash`, owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §4.2' });

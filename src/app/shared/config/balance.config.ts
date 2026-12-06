@@ -3020,7 +3020,9 @@ export const BALANCE = {
      * The most a damaging move Explorers of Sky never had may sleep,
      * paralyze, freeze or confuse for on a hit, 0 to 1 (doc 83 §4.1's
      * `statusChanceCap`, its default): Nuzzle's 100% paralysis and Dire
-     * Claw's 50% become 30%. Burn and poison cost no turn and are not
+     * Claw's 50% become 30%. The trapping moves EoS never had (Infestation,
+     * Snap Trap, Thunder Cage, Spirit Shackle, Anchor Shot) lay their hold
+     * at it too (`move-rules/trapping.ts`). Burn and poison cost no turn and are not
      * capped. EoS moves keep EoS's own chance (`EOS_STATUS_PERCENT` in
      * `move-rules/status-chance.ts`), and a status move's effect is its
      * accuracy, not a chance.
