@@ -16,8 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **216** carry a risk flag: 78 can chain-disable, 119 can one-shot, 34 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **32** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **223** carry a risk flag: 78 can chain-disable, 126 can one-shot, 34 reach past walls.
+- **628** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **32** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -27,7 +27,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **Reached by:** `L` level-up learnsets and `E` egg learnsets (species counts), `TM` a disc.
 - **Enemies:** the species whose spawn kit carries it, then bosses and dojo opponents.
 - **Starters by Lv 20:** quiz starters and partners whose level-5 kit or level-up moves through 20 carry it.
-- **Risk:** `chain <status>` lays a turn-costing state of §5.1; `KO self` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); `KO fixed`, `KO one-hit` or `KO n% HP` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels 10, 30, 50, 80); `wall room` or `wall floor` reaches bodies by room or floor range.
+- **Risk:** `chain <status>` lays a turn-costing state of §5.1; `KO self` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); `KO reflected` (one use sends back at least the whole hit its user survived: Counter, Payback, Mirror Coat, the Bide wait, Comeuppance); `KO fixed`, `KO one-hit` or `KO n% HP` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels 10, 30, 50, 80); `wall room` or `wall floor` reaches bodies by room or floor range.
 - **Check:** for the priority subset only. `same` found no difference; `differs` names who owns the fix; `unchecked` is a damaging move in no category whose dex effect is handled nowhere by name, which plays as plain damage and still wants a Bulbapedia check.
 
 ## Differences
@@ -154,7 +154,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Aromatherapy | ✓ | range | accuracy eos, range eos | L49 E17 | Bayleef, Bounsweet, Chikorita +18 |   |   | same |
 | Aromatic Mist |  | stat-stages, range | stages rule, range eos | L15 E8 | Bounsweet, Hatenna, Hattrem +4 |   |   | same |
 | Assist | ✓ | counter | range eos | L5 E17 | Glameow, Purrloin, Purugly +1 |   |   | same |
-| Assurance | ✓ | counter | range eos | L65 E26 | Axew, Beedrill, Bisharp +30 | Axew |   | same |
+| Assurance | ✓ | fixed-damage, counter | range eos, damage rule override | L65 E26 | Axew, Beedrill, Bisharp +30 | Axew |   | same |
 | Astonish | ✓ | flinch | range eos, cringe chance eos | L116 E41 | Applin, Charcadet, Chingling +29; boss: Chimecho, Pecharunt +1; dojo: Croagunk |   | chain cringe | same |
 | Astral Barrage |  |   |   | L1 |   |   | KO 53% HP | unchecked |
 | Attack Order | ✓ | range | range eos | L1 | Vespiquen |   | wall room | differs (no category ticket) |
@@ -164,7 +164,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Aurora Beam | ✓ | stat-stages | range eos | L21 E16 | Cloyster, Octillery, Remoraid +3; boss: Cresselia, Xerneas |   |   | same |
 | Aurora Veil |  | range | range rule | L6 E10 | Eiscue, Frosmoth |   |   | same |
 | Autotomize |  | stat-stages | stages rule, range eos | L13 E14 | Honedge, Klang, Klink |   |   | same |
-| Avalanche | ✓ | counter | range eos | L18 E18 | Cetoddle, Smoochum, Vanillish +1 |   |   | same |
+| Avalanche | ✓ | counter | range eos, damage rule override | L18 E18 | Cetoddle, Smoochum, Vanillish +1 |   | KO reflected | same |
 | Axe Kick |  | status-chance |   | L2 | Lokix |   | KO 53% HP | same |
 | Baby-Doll Eyes |  | stat-stages | stages rule | L28 E12 | Fidough, Flittle, Lillipup +4 |   |   | same |
 | Baneful Bunker |  | protection |   | L1 |   |   |   |   |
@@ -175,7 +175,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Beat Up | ✓ | range, counter | accuracy eos, range eos, damage rule override | L13 E34 | Houndoom, Maushold, Nickit +3; boss: Fezandipiti |   |   | same |
 | Belch |  |   | range eos | L14 E37 | Garbodor, Greedent, Oinkologne +2; boss: Guzzlord |   | KO 53% HP | same |
 | Belly Drum | ✓ | self-ko | accuracy eos, range eos | L15 E40 | Linoone, Poliwag, Poliwhirl +1 |   |   | same |
-| Bide | ✓ | range, counter | range eos, damage rule override | L49 E28 | Cubchoo, Foongus, Goomy +12 | Mudkip |   | same |
+| Bide | ✓ | range, counter | range eos, damage rule override | L49 E28 | Cubchoo, Foongus, Goomy +12 | Mudkip | KO reflected | same |
 | Bind | ✓ | trapping | range eos | L26 E3 | Clobbopus, Klink, Sobble; dojo: Kecleon |   | chain immobilized | same |
 | Bite | ✓ | flinch | range eos, cringe chance eos | L197 E34 | Absol, Arcanine, Arctibax +48; boss: Entei, Okidogi +2; dojo: Tyranitar | Axew, Meowth, Shinx +2 | chain cringe | same |
 | Bitter Blade |  | recoil-drain |   | L1 | Ceruledge |   |   | same |
@@ -229,7 +229,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Coil |  | stat-stages | stages rule, range eos | L11 E1 | Dudunsparce, Eelektrik, Sandaconda +4 |   |   | same |
 | Collision Course |  |   |   | L1 |   |   |   |   |
 | Comet Punch | ✓ | multi-hit | hits eos, range eos | L7 E3 |   |   | KO 56% HP | same |
-| Comeuppance |  | counter | damage rule override | L1 E2 |   |   |   |   |
+| Comeuppance |  | counter | damage rule override | L1 E2 |   |   | KO reflected | same |
 | Confide |  | stat-stages, range | stages rule, range rule | L3 | Impidimp |   | wall room | same |
 | Confuse Ray | ✓ | status-chance | accuracy eos, range eos | L65 E45 | Bronzong, Bronzor, Cradily +25; dojo: Sableye | Vulpix |   | same |
 | Confusion | ✓ | status-chance | range eos, confusion chance eos | L95 E11 | Azelf, Baltoy, Chingling +22; boss: Calyrex, Celebi +8; dojo: Alakazam | Psyduck |   | same |
@@ -239,7 +239,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Cosmic Power | ✓ | stat-stages | accuracy eos, stages eos, range eos | L16 E11 | Baltoy, Claydol, Clefairy +3; boss: Cosmoem |   |   | same |
 | Cotton Guard |  | stat-stages | stages rule, range eos | L9 E4 | Cottonee, Dubwool, Eldegoss +5 |   |   | same |
 | Cotton Spore | ✓ | stat-stages | stages eos, range eos | L14 E3 | Cacnea, Cacturne, Maractus +2 |   |   | same |
-| Counter | ✓ | counter | accuracy eos, range eos, damage rule override | L43 E140 | Breloom, Chewtle, Cinderace +14; boss: Okidogi | Riolu |   | same |
+| Counter | ✓ | counter | accuracy eos, range eos, damage rule override | L43 E140 | Breloom, Chewtle, Cinderace +14; boss: Okidogi | Riolu | KO reflected | same |
 | Covet | ✓ |   | range eos | L25 E56 | Cutiefly, Espurr, Fidough +8 |   |   | same |
 | Crabhammer | ✓ |   | range eos | L7 E3 | Clauncher, Clawitzer, Corphish +4 |   |   | differs (no category ticket) |
 | Cross Chop | ✓ |   | range eos | L10 E18 | Barbaracle, Binacle, Machamp +4 |   |   | differs (no category ticket) |
@@ -531,7 +531,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Mind Blown |  | recoil-drain, self-ko | HP cost rule | L1 | boss: Blacephalon |   | KO 67% HP | same |
 | Mind Reader | ✓ |   | accuracy eos, range eos | L12 E23 | Breloom, Meditite, Nincada +1 |   |   | same |
 | Minimize | ✓ | stat-stages | accuracy eos, stages eos, range eos | L19 | Clefable, Drifloon, Grimer +3 |   |   | same |
-| Mirror Coat | ✓ | counter | accuracy eos, range eos, damage rule override | L27 E41 | Araquanid, Corsola, Cursola +12 |   |   | same |
+| Mirror Coat | ✓ | counter | accuracy eos, range eos, damage rule override | L27 E41 | Araquanid, Corsola, Cursola +12 |   | KO reflected | same |
 | Mirror Shot | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L16 | Klang, Klink, Klinklang +3 |   |   | same |
 | Mist | ✓ | protection | accuracy eos, range eos | L42 E37 | Abomasnow, Empoleon, Finizen +16 |   |   | same |
 | Mist Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L1 | boss: Latias |   |   | same |
@@ -574,7 +574,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Pain Split | ✓ |   | range eos | L26 E16 | Bewear, Chandelure, Chesnaught +13 |   |   | same |
 | Parabolic Charge |  | recoil-drain | range eos | L4 E2 | Helioptile |   |   | same |
 | Pay Day | ✓ |   | range eos | L5 E2 | Meowth |   |   | same |
-| Payback | ✓ | counter | accuracy eos, range eos | L49 E2 | Bronzong, Bronzor, Cacnea +22 |   |   | same |
+| Payback | ✓ | counter | accuracy eos, range eos, damage rule override | L49 E2 | Bronzong, Bronzor, Cacnea +22 |   | KO reflected | same |
 | Peck | ✓ |   | range eos | L71 E6 | Arrokuda, Combusken, Fletchinder +17; boss: Zapdos | Piplup, Torchic |   | same |
 | Perish Song | ✓ | range | accuracy override, range eos | L15 E20 | Absol, Altaria, Celebi +7 |   | chain perishSong, wall floor | same |
 | Petal Blizzard |  | range | range eos | L11 E3 | Arboliva, Flabébé, Floette +1 |   | wall room | same |
@@ -642,7 +642,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Retaliate |  |   |   | L25 E7 | Bisharp, Dewott, Doublade +5; boss: Cobalion, Keldeo +2 |   |   | same |
 | Return | ✓ | fixed-damage | range eos, damage rule override | L1 |   |   |   |   |
 | Revelation Dance |  |   |   | L1 | Oricorio |   |   | unchecked |
-| Revenge | ✓ | counter | range eos | L23 E32 | Croagunk, Dewott, Machoke +4; dojo: Croagunk |   |   | same |
+| Revenge | ✓ | counter | range eos, damage rule override | L23 E32 | Croagunk, Dewott, Machoke +4; dojo: Croagunk |   | KO reflected | same |
 | Reversal | ✓ | fixed-damage | range eos, damage rule override | L38 E48 | Clobbopus, Crabrawler, Dubwool +18 | Riolu |   | same |
 | Rising Voltage |  |   |   | L1 |   |   |   |   |
 | Roar | ✓ |   | range eos | L58 E7 | Aggron, Arcanine, Aron +28 | Vulpix |   | same |

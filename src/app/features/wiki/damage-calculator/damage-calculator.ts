@@ -146,8 +146,8 @@ export function speciesNames(): string[] {
  * the floor (Hidden Power, Natural Gift) or by stored stocks (Spit Up).
  */
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
-    undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-weight', 'weight-ratio',
-    'half-speed', 'faster-user', 'last-move-failed', 'empty-hand', 'poisoned-target', 'pp', 'fixed', 'ohko', 'iq',
+    undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-half-hp', 'target-weight', 'weight-ratio',
+    'half-speed', 'faster-user', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 

@@ -142,3 +142,15 @@ export {
     hpCostAmount,
     type ExplosionBody,
 } from './move-rules/self-ko';
+export {
+    BIDE_RELEASE_MULTIPLIER,
+    COUNTER_EFFECTS,
+    REACTIVE_STATE_RULES,
+    REACTIVE_STATES,
+    counterEffect,
+    isStoringMove,
+    reflectedShare,
+    type CounterEffect,
+    type ReactiveState,
+    type ReactiveStateRule,
+} from './move-rules/counter';
