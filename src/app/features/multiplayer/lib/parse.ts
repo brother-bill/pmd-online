@@ -14,6 +14,7 @@ import {
     RegisterMirrorSchema,
     toBase64,
     WORLD_PARTY_TAG_RE,
+    WORLD_TOWN_MEGA_RE,
     WorldPeerIdSchema,
 } from '@singularity/pmd-contracts';
 import type { AttestationResponse, Mission, RegisterMirror } from '@singularity/pmd-contracts';
@@ -2676,6 +2677,8 @@ const PRESENCE_OPTIONAL: {
     spd: stat,
     mega: v => text(v),
     shiny: bit,
+    // The town mega forme (`PeerPresence.tm`): the contract's closed set.
+    tm: v => (typeof v === 'string' && WORLD_TOWN_MEGA_RE.test(v) ? v : null),
     mvs: v => text(v, MAX_PRESENCE_LIST_CHARS),
     rc: bit,
     vf: bit,

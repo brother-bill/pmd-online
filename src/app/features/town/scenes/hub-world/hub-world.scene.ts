@@ -2764,7 +2764,8 @@ export class HubWorldScene extends DistrictScene {
             // owner's moveset is not ours to read — so it takes the WIDE
             // hub-player set, not a guessed narrow one, and playGhostEmote's
             // driver loads anything else the emote names on demand.
-            // Town coat: the peer's shiny, never a mega (`peerSpriteVariant`).
+            // Town coat: the peer's shiny and held-stone forme, never the
+            // forme last fought in (`peerSpriteVariant`).
             const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species, {
                 ...peerSpriteVariant(peer, 'town'),
                 animations: HUB_PLAYER_ANIMATIONS,
