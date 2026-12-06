@@ -2,6 +2,7 @@ import type { DamageSource } from './defeat-report';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
+import { REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
@@ -13,7 +14,7 @@ import {
 } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
-import type { DungeonEntity, EntityStatus } from './entity-types';
+import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -23,6 +24,11 @@ import {
     travelSpeedRestoredKey,
 } from './travel-speed';
 import { logLine, type AddMessage, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import {
+    GUARD_HOLDING_STATES,
+    guardHolds,
+    type GuardedAttack,
+} from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
 
 /**
@@ -210,6 +216,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '💤',
         icon: 'Sleep.None',
         major: true,
+        // Explorers of Sky's 3 to 6 (Bulbapedia, "Sleep (status condition)").
         duration: [3, 6],
         immuneTypes: [],
         bossMaxTurns: 1,
@@ -252,6 +259,11 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Cycle_Yellow.None',
         beam: 'Lightning_RSE',
         major: true,
+        // Not EoS's 2 to 3 turns, on purpose. EoS's paralysis is a flat
+        // lock (no attacking for 2-3 turns, Bulbapedia's Paralysis page);
+        // this game's is mainline's coin flip per turn
+        // (`paralysisSkipChance`, never two skips running), and 4 to 7 turns
+        // of it costs about as many turns as EoS's lock does.
         duration: [4, 7],
         immuneTypes: ['Electric'],
         applyMsg: msg('dungeon.log.status.paralysis.applied'),
@@ -262,7 +274,10 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '❄️',
         icon: 'Freeze.None',
         major: true,
-        duration: [3, 5],
+        // Explorers of Sky thaws a frozen Pokémon after 1 to 3 turns
+        // (Bulbapedia, "Freeze (status condition)", the Mystery Dungeon
+        // section, read 2026-12-05). This was 3 to 5, Rescue Team's 4-5.
+        duration: [1, 3],
         immuneTypes: ['Ice'],
         bossMaxTurns: 1,
         applyMsg: msg('dungeon.log.status.freeze.applied'),
@@ -273,7 +288,11 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '💫',
         icon: 'Confuse.None',
         major: false,
-        duration: [4, 7],
+        // Explorers of Sky: 7 to 12 turns (Bulbapedia, "Confusion (status
+        // condition)", the Mystery Dungeon section; pmdsky-debug's
+        // CONFUSED_TURN_RANGE is the same span counted from 6). This was
+        // mainline's 4 to 7.
+        duration: [7, 12],
         immuneTypes: [],
         applyMsg: msg('dungeon.log.status.confusion.applied'),
         expireMsg: msg('dungeon.log.status.confusion.expired'),
@@ -283,6 +302,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '🥱',
         icon: 'Yawn.None',
         major: false,
+        // Explorers of Sky: asleep 3 turns after the yawn (Bulbapedia's Sleep page).
         duration: [3, 3],
         immuneTypes: [],
         bossMaxTurns: 2,
@@ -453,7 +473,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '💕',
         icon: 'Question_Pink.None',
         major: false,
-        duration: [BALANCE.infatuationTurns, BALANCE.infatuationTurns],
+        duration: [BALANCE.infatuationTurns.min, BALANCE.infatuationTurns.max],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.infatuation.applied'),
@@ -696,9 +716,10 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
 
     // ─── The reactive three (EoS, movelist.txt's status glossary) ───
     // Counter, Mirror Coat and Metal Burst are not payback MOVES in EoS but
-    // states the user wears: "this status lasts a certain number of turns",
-    // and while it does, a hit the holder survives goes back at whoever
-    // dealt it (`CombatResolver.reflectDamage`). Self-cast, so beneficial —
+    // states the user wears for EoS's 7 to 12 turns (Metal Burst 8 to 11,
+    // `REACTIVE_STATE_RULES` in `move-rules/counter.ts`), and while it
+    // lasts, a hit the holder survives goes back at whoever dealt it
+    // (`CombatResolver.reflectDamage`). Self-cast, so beneficial —
     // a Wonder Tile must not strip a guard the holder paid a turn for.
     counter: {
         label: 'Counter',
@@ -706,7 +727,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_Red.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.counterTurns, BALANCE.counterTurns],
+        duration: [...REACTIVE_STATE_RULES.counter.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.counter.applied'),
@@ -718,7 +739,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_Pink.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.mirrorCoatTurns, BALANCE.mirrorCoatTurns],
+        duration: [...REACTIVE_STATE_RULES.mirrorCoat.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.mirrorCoat.applied'),
@@ -730,7 +751,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_LightBlue.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.metalBurstTurns, BALANCE.metalBurstTurns],
+        duration: [...REACTIVE_STATE_RULES.metalBurst.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.metalBurst.applied'),
@@ -874,6 +895,59 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.destinyBond.applied'),
         expireMsg: msg('dungeon.log.status.destinyBond.expired'),
     },
+
+    // ─── The team guards (doc 83 §3.14) ───
+    // Laid on the user and its team in the room, each turning away one kind
+    // of move (`guardHolds`). Protect's length and boss cap: they are its
+    // siblings, narrower and wider.
+    wideGuard: {
+        label: 'Wide Guard',
+        glyph: '🧱',
+        icon: 'Shield_DarkBlue.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.wideGuard.applied'),
+        expireMsg: msg('dungeon.log.status.wideGuard.expired'),
+    },
+    quickGuard: {
+        label: 'Quick Guard',
+        glyph: '⚡',
+        icon: 'Sword_Shield_Orange.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.quickGuard.applied'),
+        expireMsg: msg('dungeon.log.status.quickGuard.expired'),
+    },
+    craftyShield: {
+        label: 'Crafty Shield',
+        glyph: '✨',
+        icon: 'Sword_Shield_Purple.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.craftyShield.applied'),
+        expireMsg: msg('dungeon.log.status.craftyShield.expired'),
+    },
+    matBlock: {
+        label: 'Mat Block',
+        glyph: '🟫',
+        icon: 'Sword_Shield_Brown.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.matBlock.applied'),
+        expireMsg: msg('dungeon.log.status.matBlock.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -887,7 +961,17 @@ export type StatusAction = 'move' | 'attack' | 'useItem' | 'throwItem';
  *  - `{ skipChance }` rolled each turn on the seeded stream (paralysis,
  *    infatuation). A turn the roll spares is a normal turn.
  */
-export type StatusTurnRule = 'lost' | 'lostOnce' | { skipChance: () => number };
+export type StatusTurnRule =
+    | 'lost'
+    | 'lostOnce'
+    | {
+          skipChance: () => number;
+          /**
+           * A turn after a skipped one always goes ahead (doc 83 §5.1). Its
+           * roll is still drawn, so the seeded stream is where it was.
+           */
+          neverTwiceRunning?: boolean;
+      };
 
 export interface StatusActionRule {
     /** Walk a step. */
@@ -947,7 +1031,7 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     paused: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.paused.blocked' },
     paralysis: {
         ...FREE,
-        turn: { skipChance: () => BALANCE.paralysisSkipChance },
+        turn: { skipChance: () => BALANCE.paralysisSkipChance, neverTwiceRunning: true },
         refusedKey: 'dungeon.log.status.paralysis.blocked',
     },
     // Rolled LAST, so it only draws on a turn the holder would otherwise
@@ -1015,6 +1099,10 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     healBlock: FREE,
     gastroAcid: FREE,
     destinyBond: FREE,
+    wideGuard: FREE,
+    quickGuard: FREE,
+    craftyShield: FREE,
+    matBlock: FREE,
 };
 
 /** The rows `canAct` asks, in table order. */
@@ -1086,6 +1174,41 @@ export function showsSleepPose(statuses: readonly Pick<EntityStatus, 'type'>[]):
  * pays nothing, the same as a nap ended by a hit.
  */
 export const SLEEPLESS_BLOCKS: readonly StatusType[] = [...SLEEP_STATUSES, 'yawn'];
+
+/** What a body that just woke refuses: every way back to sleep. */
+const SLEEP_RECOVERY: readonly StatusType[] = ['sleep', 'nightmare', 'yawn'];
+
+/**
+ * Chain-disable (doc 83 §5.1): when one of these states comes off a body,
+ * by its counter, a hit, a cure or a nap's end, the body refuses the listed
+ * states until it starts a turn of its own (`EntityStats.statusRecovery`,
+ * cleared by `StatusEngine.canAct`). One Spore user, or a room of them, can
+ * put a body back to sleep, but never before it has had a turn awake.
+ *
+ * Explorers of Sky has no such rule to follow. Bulbapedia's Sleep and
+ * Paralysis pages describe none for the Explorers games, and pmdsky-debug
+ * names no re-sleep check among the move handlers
+ * (`symbols/overlay29/move_effects.yml`, `DoMoveSleep`), so this is doc 83's
+ * rule, which the owner's brief for #5461 asks for: a target cannot be kept
+ * asleep or paralyzed for good by one attacker.
+ */
+export const RECOVERY_GUARDS: Partial<Record<StatusType, readonly StatusType[]>> = {
+    sleep: SLEEP_RECOVERY,
+    napping: SLEEP_RECOVERY,
+    nightmare: SLEEP_RECOVERY,
+    paralysis: ['paralysis'],
+    // A hold (doc 83 §3.9, `move-rules/trapping.ts`). Explorers of Sky never
+    // lays one over one that still holds (each `TryInflict…Status` logs
+    // "already …"), but nothing in it refuses a body just freed, so a sure
+    // trap from a user that acts first (Wrap, Mean Look) held its target for
+    // good. Every source obeys this: a move, Arena Trap, an EoS move.
+    immobilized: ['immobilized'],
+};
+
+/** Whether `type` is one this body may not be given again yet (`RECOVERY_GUARDS`). */
+export function isRecovering(entity: DungeonEntity, type: StatusType): boolean {
+    return entity.stats.statusRecovery?.includes(type) ?? false;
+}
 
 /**
  * One damage-over-time rule: `damage` HP on tick `firstTurn` of the state's
@@ -1220,6 +1343,11 @@ export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
     return getStatuses(entity).some(s => s.type === type);
 }
 
+/** Poisoned or badly poisoned: what Venom Drench and Venoshock read. */
+export function isPoisoned(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'poison') || hasStatus(entity, 'badPoison');
+}
+
 /**
  * Is anything actually WRONG with this entity? The defensive half (Protect,
  * the screens, Safeguard, Mist) lives in the same array, so a plain
@@ -1232,13 +1360,26 @@ export function hasAfflictingStatus(entity: DungeonEntity): boolean {
 }
 
 /**
- * Protect family (Protect / Detect / King's Shield / Spiky Shield / Baneful
- * Bunker): the holder takes no damage and no status FROM MOVES. Traps, items,
- * weather and the belly clock all still reach it — PMD only ever guarded
- * against moves.
+ * Protect family (Protect / Detect and the shields): the holder takes no
+ * damage and no status FROM MOVES. Traps, items, weather and the belly clock
+ * all still reach it — PMD only ever guarded against moves.
  */
 export function isMoveProof(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'protect');
+}
+
+/**
+ * The guard on `holder` that turns this move away, or `undefined`: Protect
+ * for every move, a team guard for its one kind (`guardHolds`, doc 83
+ * §3.14). The whole status comes back, so a shield's `data.moveName` says
+ * which shield it was.
+ */
+export function guardAgainst(holder: DungeonEntity, attack: GuardedAttack): EntityStatus | undefined {
+    for (const state of GUARD_HOLDING_STATES) {
+        const status = getStatuses(holder).find(s => s.type === state);
+        if (status && guardHolds(state, attack)) return status;
+    }
+    return undefined;
 }
 
 /**
@@ -1565,6 +1706,8 @@ export function statusRefused(
     if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return true;
     // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
     if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
+    // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
+    if (isRecovering(entity, type)) return true;
     if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return true;
     if (entity.isBoss && meta.bossBlocked) return true;
     if (isItemImmune(entity, type)) return true;
@@ -1613,6 +1756,9 @@ export class StatusEngine {
      * (the Encore'd move name). Both end up in `EntityStatus.data` for the
      * G4b states that remember their author — a Leech Seed with no seeder
      * has nowhere to send the HP, so it is refused rather than laid inert.
+     *
+     * `options.turns` is a move's own length for the state (a trapping
+     * move's hold, `MoveTrap.turns`), drawn in place of the table's.
      */
     apply(
         entity: DungeonEntity,
@@ -1620,6 +1766,7 @@ export class StatusEngine {
         addMessage?: AddMessage,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean {
         const meta = STATUS_META[type];
         // All entry routes share this refusal, before any duration RNG draw.
@@ -1647,7 +1794,7 @@ export class StatusEngine {
         // Beneficial states are the holder's own doing and are left alone —
         // a Natural Cure that expired its owner's Reflect early would be a
         // penalty wearing a cure's name.
-        let turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        let turnsLeft = meta.duration ? this.rollDuration(options?.turns ?? meta.duration) : -1;
         if (!meta.beneficial) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
         if (entity.isBoss && turnsLeft > 0) {
             // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
@@ -2032,12 +2179,22 @@ export class StatusEngine {
      * that is `walkBlocker`'s question, asked where a step is decided.
      */
     canAct(entity: DungeonEntity, addMessage?: AddMessage): boolean {
+        // This is the body's own turn starting, which is what a recovery
+        // guard waits for (RECOVERY_GUARDS). No draw.
+        if (entity.stats.statusRecovery) entity.stats.statusRecovery = undefined;
         if (getStatuses(entity).length === 0) return true;
         for (const [type, rule] of TURN_RULES) {
             if (!hasStatus(entity, type)) continue;
             const turn = rule.turn!;
             if (typeof turn === 'object') {
-                if (this.rng() >= turn.skipChance()) continue;
+                const skips = this.rng() < turn.skipChance();
+                if (turn.neverTwiceRunning) {
+                    const held = getStatuses(entity).find(s => s.type === type);
+                    const rested = held?.data?.skippedLastTurn === true;
+                    if (held) held.data = { ...held.data, skippedLastTurn: skips && !rested };
+                    if (rested) continue;
+                }
+                if (!skips) continue;
             } else if (turn === 'lostOnce') {
                 this.remove(entity, type);
                 this.redrawIndicator(entity, entity.statuses ?? []);
@@ -2159,6 +2316,8 @@ export class StatusEngine {
 
     /** Floor transition: clear every status (PMD rule). Stat stages reset separately. */
     clearAll(entity: DungeonEntity): void {
+        // A new floor starts clean: no state, and nothing to recover from.
+        entity.stats.statusRecovery = undefined;
         const cleared = entity.statuses ?? [];
         if (cleared.length) {
             entity.statuses = [];
@@ -2170,10 +2329,16 @@ export class StatusEngine {
     private remove(entity: DungeonEntity, type: StatusType): void {
         const held = entity.statuses ?? [];
         entity.statuses = held.filter(s => s.type !== type);
-        if (entity.statuses.length !== held.length) this.onRemoved?.(entity, type);
+        if (entity.statuses.length === held.length) return;
+        const guarded = RECOVERY_GUARDS[type];
+        if (guarded) {
+            const recovering = entity.stats.statusRecovery ?? [];
+            entity.stats.statusRecovery = [...recovering, ...guarded.filter(g => !recovering.includes(g))];
+        }
+        this.onRemoved?.(entity, type);
     }
 
-    private rollDuration([min, max]: [number, number]): number {
+    private rollDuration([min, max]: readonly [number, number]): number {
         return min + Math.floor(this.rng() * (max - min + 1));
     }
 }

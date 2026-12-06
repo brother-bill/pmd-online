@@ -38,7 +38,6 @@ export interface MdReference {
 
 const BP = 'https://bulbapedia.bulbagarden.net/wiki/';
 const RESOLVER = 'src/app/features/dungeon/lib/turn-system/combat-resolver.ts';
-const STRIKE_INPUTS = 'src/app/features/dungeon/lib/turn-system/strike-inputs.ts';
 const MOVE_SUPPORT = 'src/app/features/dungeon/lib/turn-system/move-support.ts';
 
 /**
@@ -50,66 +49,66 @@ const MOVE_SUPPORT = 'src/app/features/dungeon/lib/turn-system/move-support.ts';
 export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     acrobatics: {
         explorers: 'Super Mystery Dungeon: double damage when the user holds no item (Gates to Infinity: +50%).',
-        differs: true,
-        gap: 'always doubled: the held item never reaches the calc, so a holder hits as hard as an empty hand',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: STRIKE_INPUTS,
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Acrobatics_(move)`,
     },
     hex: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: 50% more damage on a target with a bad status condition.',
-        differs: true,
-        gap: 'flat power: no dungeon status reaches the calc, so a statused target takes no extra damage',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Hex_(move)`,
     },
     venoshock: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: double damage on a poisoned target.',
-        differs: true,
-        gap: 'flat power: poison never reaches the calc, so a poisoned target takes no extra damage',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Venoshock_(move)`,
     },
     stompingtantrum: {
         explorers: 'Rescue Team DX: more damage when the user\'s last move failed.',
-        differs: true,
-        gap: 'flat power: nothing records whether the user\'s last move failed',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: RESOLVER,
+        file: 'src/app/features/dungeon/lib/turn-system/move-outcome.ts',
         source: `${BP}Stomping_Tantrum_(move)`,
     },
     dragontail: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the enemy is blown back ten tiles (5 HP to it and anyone it hits), as Roar and Whirlwind do.',
-        differs: true,
-        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only)',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: MOVE_SUPPORT,
         source: `${BP}Dragon_Tail_(move)`,
     },
     circlethrow: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the enemy is blown back ten tiles (5 HP to it and anyone it hits), as Roar and Whirlwind do.',
-        differs: true,
-        gap: 'plain damage: no blow-away (`BLOW_AWAY_MOVES` holds Roar and Whirlwind only)',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: MOVE_SUPPORT,
         source: `${BP}Circle_Throw_(move)`,
     },
     voltswitch: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, then the user swaps places with a teammate right behind it.',
-        differs: true,
-        gap: 'plain damage: no swap with the teammate behind',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: RESOLVER,
         source: `${BP}Volt_Switch_(move)`,
     },
     retaliate: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: a Pokémon that knows it gets its Attack sharply raised when a teammate faints.',
-        differs: true,
-        gap: 'plain damage: no Attack rise when a teammate faints',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: RESOLVER,
+        file: 'src/app/features/dungeon/lib/turn-system/retaliate.ts',
         source: `${BP}Retaliate_(move)`,
     },
     clearsmog: {

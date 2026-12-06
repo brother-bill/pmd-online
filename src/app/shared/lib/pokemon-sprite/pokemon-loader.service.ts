@@ -1,7 +1,7 @@
 // pokemon-loader.service.ts
 import { Injectable, inject } from '@angular/core';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import { spriteVariantKey } from '../sprites/sprite-variant';
+import { speciesFormVariant, spriteVariantKey } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import { AssetService } from '../../../core/services/asset.service';
 
@@ -113,7 +113,11 @@ export class PokemonLoaderService {
         const paddedId = pokemonId.padStart(4, '0');
         // `form` too: it is part of the coat (`spriteVariantKey`), and a manager
         // built without it drew the base form for every caller that asked for one.
-        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega, variantId: opts?.variantId, form: opts?.form };
+        // A caller that names none gets the species' own forme's
+        // (`speciesFormVariant`): a wild Deoxys-Attack or Wormadam-Sandy
+        // passes only its shiny flag, and drew the base form.
+        const form = opts?.form ?? speciesFormVariant(pokemonName) ?? undefined;
+        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega, variantId: opts?.variantId, form };
         const variantKey = `${paddedId}${spriteVariantKey(variant)}`;
         const cacheKey = opts?.animations
             ? `${variantKey}:anims:${[...opts.animations].sort().join(',')}`

@@ -1433,22 +1433,30 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
         join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
         'utf8',
     );
+    /** The dungeon line's own sheet: its row (`.message`) is that component's host. */
+    const dungeonLine = readFileSync(
+        join(appRoot, 'src/app/features/multiplayer/ui/chat/dungeon-log-line.component.ts'),
+        'utf8',
+    );
 
     /**
      * Every top-level declaration block written against exactly this
      * selector, concatenated. The media-query copies are indented deeper
      * and are deliberately out of reach here.
      */
-    function rule(selector: string): string {
+    function rule(selector: string, sheet = source): string {
         const anchor = `\n            ${selector} {`;
         const blocks: string[] = [];
-        for (let at = source.indexOf(anchor); at > -1; at = source.indexOf(anchor, at + 1)) {
-            const open = source.indexOf('{', at);
-            blocks.push(source.slice(open + 1, source.indexOf('}', open)));
+        for (let at = sheet.indexOf(anchor); at > -1; at = sheet.indexOf(anchor, at + 1)) {
+            const open = sheet.indexOf('{', at);
+            blocks.push(sheet.slice(open + 1, sheet.indexOf('}', open)));
         }
         expect(blocks.length, `no rule for ${selector}`).toBeGreaterThan(0);
         return blocks.join('\n');
     }
+
+    /** A combat line's row: DungeonLogLineComponent's host, a `.message`. */
+    const messageRule = (): string => rule(':host', dungeonLine);
 
     /**
      * A single `em` length out of one declaration, as a number. The leading
@@ -1492,7 +1500,7 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
     it('keeps the per-row stride inside a compact budget', () => {
         const log = rule('.chat-log');
         const line = rule('.line');
-        const message = rule('.message');
+        const message = messageRule();
 
         const lineBox = Number(/line-height:\s*([\d.]+);/.exec(log)?.[1]);
         const gap = em(log, 'gap');
@@ -1532,10 +1540,11 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
         // replaces that, and the floor silently becomes a squash target:
         // measured at 1920x1080, rows fell 44px at six messages -> 36 at
         // eight -> 28 at ten -> 24 at fourteen.
-        for (const selector of ['.line', '.message']) {
-            expect(rule(selector), `${selector} must not shrink`).toMatch(
-                /flex-shrink:\s*0;/,
-            );
+        for (const [selector, block] of [
+            ['.line', rule('.line')],
+            ['.message', messageRule()],
+        ]) {
+            expect(block, `${selector} must not shrink`).toMatch(/flex-shrink:\s*0;/);
         }
         // Belt and braces on the pairing itself: whichever row type states a
         // min-height must also state the flex-shrink that keeps it honest.

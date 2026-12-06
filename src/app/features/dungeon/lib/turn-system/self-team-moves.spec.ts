@@ -20,6 +20,7 @@ import {
 import { createEntityStats } from './entity-stats-factory';
 import { DecoyEntity } from './decoy-entity';
 import { replicatedHitsFromResults } from './replicated-hits';
+import { ACUPRESSURE_STAGES, MOVE_BOOSTS } from './move-support';
 import { resolvePartyStrike } from './party-strike-resolver';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -161,6 +162,8 @@ describe('the self states (dungeon moves 1/2)', () => {
 
     it('Endure: a lethal hit leaves the holder at 1 HP while it lasts', () => {
         const { leader, foe, context, messages } = team();
+        // A guard on EoS's chain lands at 75% (doc 83 §3.14): pinned under it.
+        setGameplayRng(() => 0);
         cast(leader, 'Endure', context);
         expect(hasStatus(leader, 'enduring')).toBe(true);
 
@@ -257,6 +260,8 @@ describe('the self states (dungeon moves 1/2)', () => {
     });
 
     it('the late Protect family is Protect', () => {
+        // A guard on EoS's chain lands at 75% (doc 83 §3.14): pinned under it.
+        setGameplayRng(() => 0);
         for (const move of ['Obstruct', 'Silk Trap', 'Burning Bulwark', 'Max Guard']) {
             const { leader, context } = team();
             cast(leader, move, context);
@@ -265,13 +270,16 @@ describe('the self states (dungeon moves 1/2)', () => {
     });
 });
 
+// The tables count in steps on the 0-20 scale, as EoS's own handlers do
+// (DoMoveStockpile's BoostDefensiveStat(…, 1) is one step).
 describe('stat changes the dex hides in a hook (MOVE_BOOSTS and friends)', () => {
-    it('Stockpile stores a stock and raises Defense and Sp. Def with it', () => {
+    it('Stockpile stores a stock and raises Defense and Sp. Def one step with it', () => {
         const { leader, context } = team();
         cast(leader, 'Stockpile', context);
         expect(leader.stats.stockpile).toBe(1);
-        expect(leader.stats.statStages.def).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
-        expect(leader.stats.statStages.spDef).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
+        expect(MOVE_BOOSTS['Stockpile']).toEqual({ def: 1, spd: 1 });
+        expect(leader.stats.statStages.def).toBe(11);
+        expect(leader.stats.statStages.spDef).toBe(11);
     });
 
     it('Tailwind raises the travel speed of the team in the room, not the foe', () => {
@@ -286,8 +294,8 @@ describe('stat changes the dex hides in a hook (MOVE_BOOSTS and friends)', () =>
         const { leader, ally, context } = team();
         cast(leader, 'Helping Hand', context);
         expect(leader.stats.statStages.atk).toBe(10);
-        expect(ally.stats.statStages.atk).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
-        expect(ally.stats.statStages.spAtk).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
+        expect(ally.stats.statStages.atk).toBe(10 + (MOVE_BOOSTS['Helping Hand']?.['atk'] ?? NaN));
+        expect(ally.stats.statStages.spAtk).toBe(10 + (MOVE_BOOSTS['Helping Hand']?.['spa'] ?? NaN));
     });
 
     it('Gear Up and Magnetic Flux reach only a Plus or Minus holder', () => {
@@ -295,11 +303,12 @@ describe('stat changes the dex hides in a hook (MOVE_BOOSTS and friends)', () =>
         ally.stats.ability = 'Plus';
         leader.stats.ability = 'Static';
         cast(leader, 'Magnetic Flux', context);
-        expect(ally.stats.statStages.def).toBe(10 + 2 * BALANCE.pmdStagesPerMainlineStage);
+        // Super Mystery Dungeon's "sharply": two steps.
+        expect(ally.stats.statStages.def).toBe(10 + (MOVE_BOOSTS['Magnetic Flux']?.['def'] ?? NaN));
         expect(leader.stats.statStages.def).toBe(10);
     });
 
-    it('Acupressure raises one open stat by two levels, and fails with all four at the top', () => {
+    it('Acupressure raises one open stat by two steps, and fails with all four at the top', () => {
         const { leader, context, messages } = team();
         leader.stats.statStages.atk = 20;
         leader.stats.statStages.def = 20;
@@ -307,7 +316,7 @@ describe('stat changes the dex hides in a hook (MOVE_BOOSTS and friends)', () =>
         setGameplayRng(() => 0);
         cast(leader, 'Acupressure', context);
         // The only open stat is Sp. Def.
-        expect(leader.stats.statStages.spDef).toBe(10 + 2 * BALANCE.pmdStagesPerMainlineStage);
+        expect(leader.stats.statStages.spDef).toBe(10 + ACUPRESSURE_STAGES);
 
         leader.stats.statStages.spDef = 20;
         messages.length = 0;
@@ -434,12 +443,11 @@ describe('the team cures and heals', () => {
         expect(results.find(r => r.targetId === 'ally')).toMatchObject({ healed: ally.stats.maxHp - 1, cured: ['paralysis'] });
     });
 
-    it('Healing Wish with nobody to heal fails and costs nothing', () => {
+    it('Healing Wish with nobody to heal fails, and still leaves its user at 1 HP (EoS)', () => {
         const leader = makeEntity({ id: 'leader', speciesName: 'Pikachu', isPlayer: true });
         const { context } = makeBoard([leader]);
-        const hp = leader.stats.hp;
         cast(leader, 'Healing Wish', context);
-        expect(leader.stats.hp).toBe(hp);
+        expect(leader.stats.hp).toBe(1);
     });
 
     it('Aurora Veil screens the team in Hail only', () => {
@@ -458,7 +466,7 @@ describe('the team cures and heals', () => {
         const { leader, context } = team();
         const hp = leader.stats.hp;
         cast(leader, 'Shed Tail', context);
-        expect(leader.stats.hp).toBe(hp - Math.floor(leader.stats.maxHp * BALANCE.shedTailHpFraction));
+        expect(leader.stats.hp).toBe(hp - Math.floor(leader.stats.maxHp / 2));
 
         const low = makeEntity({ id: 'low', speciesName: 'Pikachu', isPlayer: true });
         low.stats.hp = 1;

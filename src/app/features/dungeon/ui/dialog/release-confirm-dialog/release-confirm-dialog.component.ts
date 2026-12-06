@@ -1,0 +1,191 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { firstValueFrom } from 'rxjs';
+import { TranslationService } from '@singularity/ngx-utils';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+
+/** One Pokémon the player is about to set free, as the confirm names it. */
+export interface ReleaseConfirmMember {
+    species: string;
+    level: number;
+    /** The held item's display name, or null when it holds nothing. */
+    heldItemName: string | null;
+    /** Carries the guild seal, which a release loses for good (doc 28 §4). */
+    registered: boolean;
+}
+
+export interface ReleaseConfirmData {
+    members: readonly ReleaseConfirmMember[];
+}
+
+/**
+ * Set free's one confirmation (doc 28 §6), reworked at the owner's call on
+ * 2026-12-06 after players could not tell what a release would cost them.
+ *
+ * The old prompt was a yes/no with a count in it ("Set 3 Pokémon free?").
+ * This one NAMES every Pokémon, one list item each, with what it holds and
+ * where that goes (storage, `SaveService.releaseFromRoster`), and the seal
+ * it would lose. So the player reads the release they are about to make,
+ * not a number.
+ *
+ * Keyboard and pad: two `libGameBtn` buttons in the footer, the game focus
+ * ring on whichever has focus. Focus opens on Keep (`cdkFocusInitial`), the
+ * answer that costs nothing, as every prompt that cannot be undone does
+ * (`ConfirmData.defaultTo`). It opens as a prompt (`ConfirmGrace`), so a
+ * press held from the menu that opened it cannot answer it. B, Escape and the
+ * X close it, which is Keep. The list is a plain `<ul>` with an accessible
+ * name: nothing in it is a control, and the frame's body scrolls it.
+ */
+@Component({
+    selector: 'app-release-confirm-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame [label]="title">
+            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+            <p class="intro">{{ intro }}</p>
+            <ul class="members" [attr.aria-label]="t('story.register.release.list_label')">
+                @for (member of data.members; track $index) {
+                <li class="member">
+                    <span class="name">{{
+                        t('story.register.release.row', { species: member.species, level: member.level })
+                    }}</span>
+                    <span class="held" [class.nothing]="!member.heldItemName">{{ holds(member) }}</span>
+                    @if (member.registered) {
+                    <span class="sealed">{{ t('story.register.release.sealed') }}</span>
+                    }
+                </li>
+                }
+            </ul>
+            @if (anySealed) {
+            <p class="warning" role="note">{{ t('story.register.release.sealed_warning') }}</p>
+            }
+            <div class="actions" pmdDialogFooter>
+                <button type="button" libGameBtn variant="secondary" class="yes" (click)="dialogRef.close(true)">
+                    {{ t('story.register.release.yes') }}
+                </button>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="no"
+                    cdkFocusInitial
+                    (click)="dialogRef.close(false)">
+                    {{ t('story.register.release.no') }}
+                </button>
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            /* Screen space (a CDK pane): real px, and the pane zoom does the
+               magnifying. Explicit line-heights: the pane rule (CLAUDE.md,
+               "Line boxes in screen space"). */
+            app-pmd-dialog-frame {
+                width: 400px;
+            }
+
+            .title {
+                margin: 0;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .intro,
+            .warning {
+                margin: 0 0 var(--ui-space-4);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+            }
+
+            .members {
+                list-style: none;
+                margin: 0 0 var(--ui-space-4);
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+
+            .member {
+                display: flex;
+                flex-direction: column;
+                background: rgba(255, 255, 255, 0.06);
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                padding: var(--ui-space-2) var(--ui-space-3);
+            }
+
+            .name {
+                color: var(--pmd-gold-bright);
+            }
+
+            .held,
+            .sealed {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+            }
+
+            .held.nothing {
+                opacity: 0.75;
+            }
+
+            .sealed,
+            .warning {
+                color: var(--pmd-warn);
+            }
+
+            .actions {
+                display: flex;
+                gap: var(--ui-space-4);
+                justify-content: flex-end;
+            }
+        `,
+    ],
+})
+export class ReleaseConfirmDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
+    protected readonly data = inject<ReleaseConfirmData>(DIALOG_DATA);
+    private readonly trans = inject(TranslationService);
+
+    private readonly one = this.data.members.length === 1;
+
+    protected readonly title = this.one
+        ? this.t('story.register.release.title_one', { species: this.data.members[0].species })
+        : this.t('story.register.release.title_many', { count: this.data.members.length });
+
+    protected readonly intro = this.t(
+        this.one ? 'story.register.release.intro_one' : 'story.register.release.intro_many',
+    );
+
+    protected readonly anySealed = this.data.members.some(member => member.registered);
+
+    protected holds(member: ReleaseConfirmMember): string {
+        return member.heldItemName
+            ? this.t('story.register.release.holds', { item: member.heldItemName })
+            : this.t('story.register.release.holds_nothing');
+    }
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
+}
+
+/**
+ * Ask before a release. True only on the player's own "Set free": Keep, B,
+ * Escape and the X are all false. Opened as a prompt (`ConfirmGrace`) and an
+ * alertdialog, like `DialogService.confirm`.
+ */
+export async function confirmRelease(
+    dialogs: DialogService,
+    members: readonly ReleaseConfirmMember[],
+): Promise<boolean> {
+    const ref = dialogs.open<ReleaseConfirmDialogComponent, ReleaseConfirmData, boolean>(
+        ReleaseConfirmDialogComponent,
+        { role: 'alertdialog', data: { members } },
+        { prompt: true },
+    );
+    return (await firstValueFrom(ref.closed)) === true;
+}

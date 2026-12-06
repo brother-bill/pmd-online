@@ -68,7 +68,6 @@ export const FISH_TIER_WORDS: Readonly<Record<FishTier, string>> = {
     uncommon: 'uncommon',
     rare: 'rare',
     veryRare: 'very rare',
-    legendary: 'legendary',
 };
 
 function listOr(items: readonly string[]): string {
@@ -230,7 +229,9 @@ function otherSources(sources: SpawnIndexSources): Map<string, OtherSource[]> {
     for (const species of new Set(RAID_SCHEDULE.map(week => week.boss))) add(species, { kind: 'raid' });
     for (const [species, floor] of pitTrialFloors()) add(species, { kind: 'pit', floor });
     for (const tier of Object.keys(sources.fishing) as FishTier[]) {
-        for (const entry of sources.fishing[tier]) add(entry.species, { kind: 'fishing', tier });
+        for (const entry of sources.fishing[tier]) {
+            add(entry.species, { kind: 'fishing', tier, opensAtLevel: entry.opensAtLevel });
+        }
     }
     for (const species of PARTNER_CANDIDATES) add(species, { kind: 'partner' });
     return out;
@@ -273,6 +274,7 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
             other: other.get(name) ?? [],
             recruitLine: recruitText(recruit),
             otherLines: (other.get(name) ?? []).map(otherSourceText),
+            otherShort: (other.get(name) ?? []).map(otherSourceShort),
         };
     });
     species.sort((a, b) => a.dexNo - b.dexNo || a.name.localeCompare(b.name));
@@ -302,9 +304,22 @@ export function otherSourceText(source: OtherSource): string {
             : `Boss of ${dungeonNameOf(source.dungeonId)}. Clear it, then beat the boss there again: ${percentText(bossRecruitChance())} chance it asks to join (up to ${percentText(bossRecruitChance({ rankBonus: BEST_RANK_RECRUIT_BONUS, itemBonus: BEST_HELD_RECRUIT_BONUS }))}).`;
         case 'raid': return 'A weekly raid legendary, always shiny. One member of the winning team takes it home, once per week each.';
         case 'pit': return `A shiny prize of the ${PIT_NAME}: the trial on floor ${source.floor} and every lap after.`;
-        case 'fishing': return source.tier === 'legendary'
-            ? 'Caught at Whiscash Pond (legendary: the Super Rod, after clearing the dungeon it guards).'
+        case 'fishing': return source.opensAtLevel > 0
+            ? `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}), once your team has cleared a dungeon of level ${source.opensAtLevel} or higher.`
             : `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}).`;
         case 'partner': return 'Offered as a partner after the personality quiz.';
+    }
+}
+
+/** `Boss of Mt. Steel`, `Whiscash Pond (rare)`: a way in, in the few words a Pokédex row has room for. */
+export function otherSourceShort(source: OtherSource): string {
+    switch (source.kind) {
+        case 'boss': return source.group
+            ? `Boss of ${dungeonNameOf(source.dungeonId)}, in a group`
+            : `Boss of ${dungeonNameOf(source.dungeonId)}`;
+        case 'raid': return 'Weekly raid';
+        case 'pit': return `${PIT_NAME}, floor ${source.floor}`;
+        case 'fishing': return `Whiscash Pond (${FISH_TIER_WORDS[source.tier]})`;
+        case 'partner': return 'Partner choice';
     }
 }

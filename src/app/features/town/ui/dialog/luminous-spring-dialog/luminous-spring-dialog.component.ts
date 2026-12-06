@@ -7,30 +7,65 @@ import { EvolutionSceneService } from '../../../services/evolution-scene.service
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import {
     LUMINOUS_RIBBON_ID,
+    evolutionNeedsFor,
     evolutionOptionsFor,
 } from '../../../../dungeon/lib/progression';
-import type { EvolutionOption } from '../../../../dungeon/lib/progression';
+import type { EvolutionNeed, EvolutionOption } from '../../../../dungeon/lib/progression';
+import { getItemDef } from '../../../../../shared/config/item-registry';
+import { depositBox } from '../../../../../shared/config/deposit-box.config';
+import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
+import { itemSources } from '../../../../../shared/lib/items/treasure-rates';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslateService } from '@ngx-translate/core';
 
+/** An item a need or an option names: its art, its name, and how many the player holds. */
+interface ItemView {
+    id: string;
+    name: string;
+    inBag: number;
+    inStorage: number;
+}
+
+/** One evolution the Spring cannot offer yet, in words (`EvolutionNeed`). */
+interface NeedView {
+    toSpecies: string;
+    /** The sentence before the item, or the whole requirement when there is no item. */
+    text: string;
+    /** The evolution item (or, for a ribbon need, the Luminous Ribbon) it takes. */
+    item?: ItemView;
+    /** Where that item comes from, one place a line: empty when the player has one. */
+    sources: string[];
+}
+
 interface EvolutionRow {
     member: PmdRosterEntry;
     options: EvolutionOption[];
+    needs: NeedView[];
 }
 
 /**
  * Luminous Spring (design doc 12): evolve eligible roster members. Level
- * conditions come straight from dex data; everything else consumes a
- * Luminous Ribbon. Species/dexNo change on the roster doc — id, slot,
- * level, xp, and moves are preserved.
+ * conditions come straight from dex data; an item evolution consumes its
+ * own item (a Moon Stone, a Razor Fang), and only an evolution that needs no
+ * item consumes a Luminous Ribbon. Species/dexNo change on the roster doc —
+ * id, slot, level, xp, and moves are preserved.
+ *
+ * A member whose evolution needs more than a level is listed even before it
+ * can evolve, with what it needs (player reports 2026-12-04: Skitty, Gligar
+ * and Buneary were missing from the Spring, and the Ribbon would not take
+ * them, with nothing saying why). An item need names the item with its
+ * icon, how many the player holds and where one comes from (`itemSources`,
+ * the published treasure odds' own reading).
  */
 @Component({
     selector: 'app-luminous-spring-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.spring.title')">
             <h2 class="title fallback-face" pmdDialogHeader>✨ {{ t('story.spring.title') }}</h2>
@@ -38,12 +73,14 @@ interface EvolutionRow {
                 {{ t('story.spring.hint') }}
                 @if (ribbons() > 0) { {{ t('story.spring.ribbons', { count: ribbons() }) }} }
             </p>
+            <p class="hint">{{ t('story.spring.ribbon-covers') }}</p>
             <ul class="rows">
                 @for (row of rows(); track row.member.id) {
                 <li class="row">
                     <span class="name">
                         {{ row.member.species }} <small>{{ t('common_units.level', { level: row.member.level }) }}</small>
                     </span>
+                    @if (row.options.length > 0) {
                     <span class="options">
                         @for (option of row.options; track option.toSpecies) {
                         <button
@@ -58,13 +95,51 @@ interface EvolutionRow {
                             @if (option.condition === 'ribbon') {
                             <small class="cost">{{ t('story.spring.cost-ribbon') }}</small>
                             } @else if (option.condition === 'item') {
-                            <small class="cost">({{ option.evoItemName }})</small>
+                            <small class="cost">
+                                @if (option.evoItem && hasIcon(option.evoItem)) {
+                                <span class="item-art" aria-hidden="true">
+                                    <app-item-icon class="art" [itemId]="option.evoItem" (failed)="iconFailed(option.evoItem)" />
+                                </span>
+                                }
+                                ({{ option.evoItemName }})
+                            </small>
                             } @else if (option.condition === 'iq') {
                             <small class="cost">{{ t('story.spring.cost-iq', { iq: option.iqReq }) }}</small>
                             }
                         </button>
                         }
                     </span>
+                    }
+                    @if (row.needs.length > 0) {
+                    <ul class="needs">
+                        @for (need of row.needs; track need.toSpecies) {
+                        <li class="need">
+                            <span class="need-line">
+                                {{ need.text }}
+                                @if (need.item; as item) {
+                                <span class="item">
+                                    @if (hasIcon(item.id)) {
+                                    <span class="item-art" aria-hidden="true">
+                                        <app-item-icon class="art" [itemId]="item.id" (failed)="iconFailed(item.id)" />
+                                    </span>
+                                    }
+                                    {{ item.name }}
+                                </span>
+                                <span class="have">{{ haveText(item) }}</span>
+                                }
+                            </span>
+                            @if (need.sources.length > 0) {
+                            <span class="where">{{ t('story.spring.where') }}</span>
+                            <ul class="sources">
+                                @for (source of need.sources; track source) {
+                                <li>{{ source }}</li>
+                                }
+                            </ul>
+                            }
+                        </li>
+                        }
+                    </ul>
+                    }
                 </li>
                 } @empty {
                 <li class="row quiet">
@@ -80,7 +155,7 @@ interface EvolutionRow {
     styles: [
         `
             app-pmd-dialog-frame {
-                width: 460px;
+                width: 520px;
                 max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
@@ -103,8 +178,9 @@ interface EvolutionRow {
 
             .row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
-                gap: 10px;
+                gap: 4px 10px;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
@@ -142,6 +218,53 @@ interface EvolutionRow {
                 margin-left: 4px;
             }
 
+            .needs {
+                flex: 1 0 100%;
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .need {
+                margin-top: 2px;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+            }
+
+            .item {
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                color: var(--pmd-gold-bright);
+            }
+
+            .item-art {
+                display: inline-flex;
+                vertical-align: middle;
+            }
+
+            .item-art .art {
+                width: 18px;
+                height: 18px;
+            }
+
+            .have {
+                color: var(--pmd-warn);
+                margin-left: 4px;
+            }
+
+            .where {
+                display: block;
+                margin-top: 2px;
+                opacity: 0.8;
+            }
+
+            .sources {
+                margin: 0;
+                padding-left: 1.2em;
+                opacity: 0.8;
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -166,6 +289,7 @@ export class LuminousSpringDialogComponent {
     }
 
     protected readonly rows = signal<EvolutionRow[]>([]);
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly ribbons = signal(0);
     protected readonly notice = signal('');
 
@@ -225,16 +349,38 @@ export class LuminousSpringDialogComponent {
         (host.querySelector<HTMLElement>('button.action') ?? host.querySelector<HTMLElement>('button'))?.focus();
     }
 
+    protected hasIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set([...set, itemId]));
+    }
+
+    /** "None in your bag", or where the copies the player does hold are. */
+    protected haveText(item: ItemView): string {
+        if (item.inBag > 0) return this.t('story.spring.have-bag', { count: item.inBag });
+        if (item.inStorage > 0) return this.t('story.spring.have-storage', { count: item.inStorage });
+        return this.t('story.spring.have-none');
+    }
+
     private async refresh(): Promise<void> {
-        const [roster, bag] = await Promise.all([this.save.getRoster(), this.save.getBag()]);
+        const [roster, bag, storage] = await Promise.all([
+            this.save.getRoster(),
+            this.save.getBag(),
+            this.save.getStorage(),
+        ]);
         const ribbons = bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0;
         const bagItemIds = bag.map(e => e.itemId);
+        const held = (itemId: string): Pick<ItemView, 'inBag' | 'inStorage'> => ({
+            inBag: bag.find(e => e.itemId === itemId)?.qty ?? 0,
+            inStorage: storage.find(e => e.itemId === itemId)?.qty ?? 0,
+        });
         this.ribbons.set(ribbons);
         this.rows.set(
             roster
-                .map(member => ({
-                    member,
-                    options: evolutionOptionsFor(
+                .map(member => {
+                    const args = [
                         member.species,
                         member.level,
                         ribbons,
@@ -242,9 +388,105 @@ export class LuminousSpringDialogComponent {
                         bagItemIds,
                         member.moves,
                         member.gender,
-                    ),
-                }))
-                .filter(row => row.options.length > 0),
+                    ] as const;
+                    return {
+                        member,
+                        options: evolutionOptionsFor(...args),
+                        needs: evolutionNeedsFor(...args).map(need => this.needView(need, member, held)),
+                    };
+                })
+                .filter(row => row.options.length > 0 || row.needs.length > 0),
         );
+    }
+
+    /** One `EvolutionNeed` in the player's words, with its item and where that item comes from. */
+    private needView(
+        need: EvolutionNeed,
+        member: PmdRosterEntry,
+        held: (itemId: string) => Pick<ItemView, 'inBag' | 'inStorage'>,
+    ): NeedView {
+        const into = need.toSpecies;
+        const itemView = (id: string): ItemView => ({ id, name: getItemDef(id)?.name ?? id, ...held(id) });
+        switch (need.need) {
+            case 'item': {
+                const item = itemView(need.item ?? '');
+                return {
+                    toSpecies: into,
+                    text: this.t('story.spring.need-item-line', { into }),
+                    item,
+                    sources: item.inBag + item.inStorage > 0 ? [] : this.sourceLines(item.id),
+                };
+            }
+            case 'ribbon': {
+                const item = itemView(LUMINOUS_RIBBON_ID);
+                return {
+                    toSpecies: into,
+                    text: this.t('story.spring.need-item-line', { into }),
+                    item,
+                    sources: item.inStorage > 0 ? [] : this.sourceLines(LUMINOUS_RIBBON_ID),
+                };
+            }
+            case 'iq': {
+                const params = { into, need: need.iqReq ?? 0, iq: member.iq ?? 0 };
+                if (!need.needsRibbon) {
+                    return { toSpecies: into, text: this.t('story.spring.need-iq-line', params), sources: [] };
+                }
+                const item = itemView(LUMINOUS_RIBBON_ID);
+                return {
+                    toSpecies: into,
+                    text: this.t('story.spring.need-iq-ribbon-line', params),
+                    item,
+                    sources: item.inBag + item.inStorage > 0 ? [] : this.sourceLines(LUMINOUS_RIBBON_ID),
+                };
+            }
+            case 'move':
+                return {
+                    toSpecies: into,
+                    text: this.t('story.spring.need-move-line', { into, move: need.move ?? '', level: need.level ?? 1 }),
+                    sources: [],
+                };
+        }
+    }
+
+    /**
+     * Where `itemId` comes from, one place a line, read off `itemSources`
+     * (the published treasure odds: a place is named exactly when its odds
+     * for the item are above zero).
+     */
+    private sourceLines(itemId: string): string[] {
+        const sources = itemSources(itemId);
+        const lines: string[] = [];
+        if (sources.stallDungeons.length > 0) {
+            const names = sources.stallDungeons.map(id => dungeonNameById(key => this.t(key), id) ?? id);
+            lines.push(this.t('story.spring.source.stall', { dungeons: this.list(names, 'conjunction') }));
+        }
+        const boxNames = (filter: (box: (typeof sources.boxes)[number]) => boolean): string =>
+            this.list(
+                sources.boxes.filter(filter).map(box => depositBox(box.boxId)?.name ?? box.boxId),
+                'disjunction',
+            );
+        if (sources.boxes.some(box => box.onFloors && box.inChambers)) {
+            lines.push(this.t('story.spring.source.box-floor-chamber', { boxes: boxNames(box => box.onFloors && box.inChambers) }));
+        }
+        if (sources.boxes.some(box => box.onFloors && !box.inChambers)) {
+            lines.push(this.t('story.spring.source.box-floor', { boxes: boxNames(box => box.onFloors && !box.inChambers) }));
+        }
+        if (sources.boxes.some(box => !box.onFloors && box.inChambers)) {
+            lines.push(this.t('story.spring.source.box-chamber', { boxes: boxNames(box => !box.onFloors && box.inChambers) }));
+        }
+        if (sources.floor) lines.push(this.t('story.spring.source.floor'));
+        if (sources.greenCounter) lines.push(this.t('story.spring.source.counter'));
+        if (sources.importStall) lines.push(this.t('story.spring.source.import'));
+        if (lines.length === 0) lines.push(this.t('story.spring.source.none'));
+        return lines;
+    }
+
+    private list(names: readonly string[], type: 'conjunction' | 'disjunction'): string {
+        const lang = this.host.nativeElement.ownerDocument.documentElement.lang || 'en';
+        try {
+            return new Intl.ListFormat(lang, { style: 'long', type }).format(names);
+        } catch {
+            return names.join(', ');
+        }
     }
 }

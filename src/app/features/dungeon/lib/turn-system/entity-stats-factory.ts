@@ -270,7 +270,9 @@ export async function getDefaultMoveset(
  * dungeon-tier cap so late-game guardians keep their big moves). A
  * guardian fights with its real kit — the level-appropriate learnset left
  * a Lv-9 Articuno flailing with 40-BP filler. Pads from the level moveset
- * when fewer than 4 qualify.
+ * when fewer than 4 qualify. A guardian the registry holds to its EoS kit
+ * (`BossDef.kit`, Frosty Forest's Articuno since 2026-12-06) never comes
+ * here: the boss floor asks `bossUsesLevelKit` first.
  */
 export async function getBossMoveset(
     speciesName: string,

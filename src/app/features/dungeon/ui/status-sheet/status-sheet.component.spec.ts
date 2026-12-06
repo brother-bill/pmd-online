@@ -89,4 +89,35 @@ describe('the status sheet', () => {
             fixture.destroy();
         }
     });
+
+    it("lists a roster member's IQ skills, each with its effect, under their own heading", () => {
+        // Charmander (group C) at 100 IQ: Brick Tough among others.
+        const report = describeStatus(rosterStatusSubject({ species: 'Charmander', dexNo: 4, level: 10, iq: 100 }));
+        const { fixture, el } = render(report);
+        try {
+            const section = el.querySelector('[data-testid="status-iq-skills"]')!;
+            expect(words(section.querySelector('[role="heading"]'))).toBe('IQ skills');
+            const rows = [...section.querySelectorAll('li.skill')];
+            expect(rows.map(row => words(row.querySelector('.row-name')))).toEqual(
+                report.iqSkills!.map(skill => skill.name),
+            );
+            expect(rows.map(row => words(row))).toContain(
+                `Brick Tough ${report.iqSkills!.find(s => s.name === 'Brick Tough')!.effect}`,
+            );
+            // Read-only: nothing in it takes focus.
+            expect(section.querySelector('button, [tabindex]')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('says where IQ skills come from when there are none yet', () => {
+        const report = describeStatus(rosterStatusSubject({ species: 'Charmander', dexNo: 4, level: 10, iq: 0 }));
+        const { fixture, el } = render({ ...report, iqSkills: [] });
+        try {
+            expect(words(el.querySelector('[data-testid="status-iq-skills"] .quiet'))).toContain("Chansey's desk");
+        } finally {
+            fixture.destroy();
+        }
+    });
 });

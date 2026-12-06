@@ -7,6 +7,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { moneyPileCenter } from './money-curve';
+import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 
 export interface TileState {
     hasItem?: {
@@ -84,12 +85,13 @@ export interface TileState {
         /** Item key the client wants (deliver missions). */
         wants?: string;
         /**
-         * The wanted item was in Kangaskhan storage when the client was
-         * placed (deliver missions). Storage never travels — only the bag is
-         * carried into a run — so the client's ask says to withdraw it
-         * rather than leaving the player to wonder why it doesn't count.
+         * Where the player's copy of the wanted item was left when the run
+         * set out without one (deliver missions, `deliveryItemsLeftHome`):
+         * in the home bag, which had no room for it, or in Kangaskhan
+         * storage. Neither travels, so the client's ask says which, rather
+         * than leaving the player to wonder why it doesn't count.
          */
-        stored?: boolean;
+        leftAt?: DeliveryLeftAt;
     };
     // Add other tile features as needed
 }
@@ -332,6 +334,17 @@ export class DungeonStateManager {
         delete state.hasBuriedItem;
         this.changes.add(key);
         return { ...buried };
+    }
+
+    /**
+     * A party claim settled this tile (doc 10 §2: a teammate's pickup, a
+     * race we lost, a joiner's ledger): its floor item is gone, or, with no
+     * floor item there, the item buried in its wall, which a phasing
+     * teammate took out of the rock. Returns whether anything went.
+     */
+    retireClaimedItem(x: number, y: number): boolean {
+        if (this.pickUpItem(x, y)) return true;
+        return this.takeBuriedItem(x, y) !== null;
     }
 
     /**

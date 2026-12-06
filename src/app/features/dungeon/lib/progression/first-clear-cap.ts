@@ -39,8 +39,9 @@ import { levelForXp, xpForLevel } from '../../../../shared/lib/xp-engine/xp-engi
  *   itself does not level while capped (`bankedLevel` is the real level; the
  *   log says when that rises), and nothing is learned mid-run for those
  *   banked levels — the move relearner in town has them.
- * - The yield is scaled by the level it FIGHTS at (`xpYield`'s receiver
- *   level), because that is the body in the fight.
+ * - The yield is converted at the REAL total it lands in (`xpYield`'s
+ *   receiver XP), as the uncapped Pokémon would earn it: EoS's award has no
+ *   receiver term (doc 01 "EXP"), and the XP is the real Pokémon's.
  * - Persistence writes the real level back (`bankedLevel`), never the
  *   cap, so the save's level, stats and XP only ever move by what was earned.
  *

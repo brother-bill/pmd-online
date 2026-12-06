@@ -47,5 +47,7 @@ export function saveFileStub(): Partial<SaveFileService> {
         downloadBlock: () => null,
         download: () => Promise.resolve('pmd-online-2026-12-03.json'),
         read: () => Promise.resolve({ ok: false, reason: 'unreadable' }),
+        setAside: () => null,
+        downloadSetAside: () => Promise.reject(new Error('No set-aside save in this slot')),
     };
 }

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { PokemonVariant } from '../../types/sprite-manifest';
 import {
+    baseVariantId,
+    drawnVariantId,
     peerSpriteIdentity,
     peerSpriteVariant,
     pickSpriteVariant,
+    speciesFormVariant,
     spriteVariantFor,
     spriteVariantKey,
     variantTraits,
@@ -195,6 +198,16 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
         expect(spriteVariantFor({ species: 'Pikachu', arrivedAs: { name: 'Pikachu-Alola-Bias' } })).toEqual({});
     });
 
+    it("carries a forme species' own form, under the one it arrived as", () => {
+        expect(spriteVariantFor({ species: 'Wormadam-Sandy' })).toEqual({ form: '0001' });
+        expect(spriteVariantFor({ species: 'Deoxys-Defense', shiny: true })).toEqual({ shiny: true, form: '0002' });
+        expect(spriteVariantFor({ species: 'Gimmighoul-Roaming' })).toEqual({ form: '0001' });
+        expect(spriteVariantFor({ species: 'Gimmighoul' })).toEqual({});
+        expect(speciesFormVariant('Wormadam', { name: 'Wormadam-Trash' })).toBe('0002');
+        // A female forme is a gender variant, never a form.
+        expect(speciesFormVariant('Meowstic-F')).toBeNull();
+    });
+
     it("the leader's rule covers Rayquaza's move-gated mega; an ally's does not", () => {
         const rayquaza = { species: 'Rayquaza', heldItem: null, moves: ['Dragon Ascent'] };
         expect(spriteVariantFor(rayquaza, 'evolved')).toEqual({ mega: 'Mega' });
@@ -241,5 +254,37 @@ describe('spriteVariantKey', () => {
         ];
         expect(keys[0]).toBe('');
         expect(new Set(keys).size).toBe(keys.length);
+    });
+});
+
+describe('the variant a manifest draws (player report 2026-12-03: Gimmighoul)', () => {
+    const coat = (id: string, name: string) => ({ animations: {}, metadata: { id, name, path: id.replace(/\//g, '_') } });
+    /** Gimmighoul 0999 on the live CDN: a default (Chest) it does not carry. */
+    const GIMMIGHOUL = {
+        default_variant: '0000',
+        variants: { '0001': coat('0001', 'Roaming'), '0001/0001': coat('0001/0001', 'Roaming_Shiny') },
+    };
+    const PIKACHU = {
+        default_variant: '0000',
+        variants: { '0000': coat('0000', '0000'), '0000/0001': coat('0000/0001', 'Shiny') },
+    };
+
+    it('draws the default when the manifest carries it, else its first variant', () => {
+        expect(baseVariantId(PIKACHU)).toBe('0000');
+        expect(baseVariantId(GIMMIGHOUL)).toBe('0001');
+        expect(baseVariantId({ default_variant: '0000', variants: {} })).toBeUndefined();
+    });
+
+    it('a shiny of a stand-in form wears that form\'s shiny coat', () => {
+        expect(drawnVariantId(GIMMIGHOUL)).toBe('0001');
+        expect(drawnVariantId(GIMMIGHOUL, { shiny: true })).toBe('0001/0001');
+        // pickSpriteVariant alone reads Roaming_Shiny as another form and skips it.
+        expect(pickSpriteVariant(Object.values(GIMMIGHOUL.variants).map(v => v.metadata), { shiny: true })).toBeUndefined();
+    });
+
+    it('a coat or form asked for wins, and a missing one draws the base', () => {
+        expect(drawnVariantId(PIKACHU, { shiny: true })).toBe('0000/0001');
+        expect(drawnVariantId(PIKACHU, { form: '0013' })).toBe('0000');
+        expect(drawnVariantId(GIMMIGHOUL, { form: '0001', shiny: true })).toBe('0001/0001');
     });
 });

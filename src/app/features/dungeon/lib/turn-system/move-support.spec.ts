@@ -52,6 +52,11 @@ describe('move support classifier', () => {
             "King's Shield",
             'Spiky Shield',
             'Baneful Bunker',
+            // The side guards, as doc 83 §3.14's team guards in the room.
+            'Wide Guard',
+            'Quick Guard',
+            'Crafty Shield',
+            'Mat Block',
             'Reflect',
             'Light Screen',
             'Safeguard',
@@ -134,10 +139,11 @@ describe('move support classifier', () => {
             if (!WITHHELD_MOVE_REASONS[move.name]) unexplained.push(move.name);
         }
         expect(unexplained).toEqual([]);
-        // The counts the handoff reports: 211 of 268 performed, 57 withheld.
+        // 215 of 268 performed, 53 withheld (the four side guards became
+        // doc 83 §3.14's team guards).
         expect(status).toBe(268);
-        expect(withheld).toBe(57);
-        expect(Object.keys(WITHHELD_MOVE_REASONS)).toHaveLength(57);
+        expect(withheld).toBe(53);
+        expect(Object.keys(WITHHELD_MOVE_REASONS)).toHaveLength(53);
     });
 
     it('withholds every other self or team move with a one-line reason', () => {
@@ -174,11 +180,6 @@ describe('move support classifier', () => {
             'Stealth Rock',
             'Splash',
             'Transform',
-            // The guard-the-SIDE family is deliberately not folded into
-            // Protect: PMD has no side to guard (DEFENSIVE_STATUS_MOVES).
-            'Wide Guard',
-            'Quick Guard',
-            'Crafty Shield',
         ]) {
             expect(isMoveImplemented(m), m).toBe(false);
         }

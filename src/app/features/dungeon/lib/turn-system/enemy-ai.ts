@@ -12,6 +12,7 @@ import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/ut
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import { strikeMoveAccuracy } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -66,6 +67,7 @@ import {
     hasAfflictingStatus,
     hasStatus,
     isInvisibleToEnemies,
+    isPoisoned,
     mapDexStatus,
     statusRefused,
 } from './status-engine';
@@ -347,6 +349,16 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         destinyBond: s => scoreIfAnyTargetLacks(s, 'destinyBond', BALANCE.aiStatusMoveScore),
         healBlock: undefined,
 
+        // ─── Doc 83 §3.14: the team guards ───
+        // Each turns one kind of move from the team in the room, so each is
+        // worth a turn only against a foe that could throw that kind: Wide
+        // and Mat Block with one at hand, Quick Guard with one standing off,
+        // Crafty Shield with one in sight at all.
+        wideGuard: s => (s.nearest <= 1 ? BALANCE.aiDefensiveUtilityScore : 0),
+        matBlock: s => (s.nearest <= 1 ? BALANCE.aiDefensiveUtilityScore : 0),
+        quickGuard: s => (s.targets.length > 0 && s.nearest > 1 ? BALANCE.aiDefensiveUtilityScore : 0),
+        craftyShield: s => (s.targets.length > 0 ? BALANCE.aiDefensiveUtilityScore : 0),
+
         // The plain afflictions are scored by the generic heuristic, not here.
         sleep: undefined,
         poison: undefined,
@@ -473,7 +485,7 @@ function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonE
     if (moveName === PURIFY_MOVE) return 0;
     if (moveName === SPITE_MOVE) return yes(targets.some(t => !!t.stats.lastMoveUsed && !t.isRemotePeer));
     if (POISONED_ONLY_BOOSTS[moveName]) {
-        return yes(targets.some(t => hasStatus(t, 'poison') || hasStatus(t, 'badPoison')));
+        return yes(targets.some(isPoisoned));
     }
     const caller = MOVE_CALLERS[moveName];
     if (caller === 'copycat') {
@@ -719,12 +731,14 @@ function sureDamage(
             defenderHpFraction: foe.stats.maxHp > 0 ? foe.stats.hp / foe.stats.maxHp : 1,
             attackerHasStatus: hasAfflictingStatus(attacker),
             defenderHasStatus: hasAfflictingStatus(foe),
+            defenderPoisoned: isPoisoned(foe),
             isCritical: false,
             isTeamMember: true,
             weather: context.getWeather?.() ?? undefined,
             attackerCombatBonuses: attacker.stats.combatBonuses,
             defenderCombatBonuses: foe.stats.combatBonuses,
             attackerIq: attacker.stats.iq ?? 0,
+            attackerHoldsItem: !!attacker.heldItem,
         });
         return Math.min(...result.damageRolls, result.damage[0]);
     } catch {
@@ -2320,6 +2334,15 @@ export class EnemyAI {
             if (
                 !entity.isAlly &&
                 !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+            ) {
+                continue;
+            }
+            // A one-hit KO that has no effect on any of them (a boss, or a
+            // higher level: doc 83 §4.5) is a wasted turn, not a gamble.
+            if (
+                moveDamageRule(move.id) === 'ohko' &&
+                targets.length > 0 &&
+                targets.every(target => strikeMoveAccuracy(move, entity, target) === null)
             ) {
                 continue;
             }

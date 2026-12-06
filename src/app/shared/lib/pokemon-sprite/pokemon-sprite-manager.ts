@@ -7,7 +7,7 @@ import { spriteLoadMeter } from '../sprites/sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
 import type { OffsetData } from '../sprites/accessory-pose';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
-import { pickSpriteVariant } from '../sprites/sprite-variant';
+import { baseVariantId, drawnVariantId, manifestVariants } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import type { SpriteFaultReason } from './sprite-fallback';
 import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
@@ -156,19 +156,13 @@ export class PokemonSpriteManager {
 
     /**
      * The manifest's default (base) variant, once the manifest is known —
-     * or its first variant when the default has no art. Five CDN manifests
-     * name a `default_variant` they do not carry (2026-12-02: Pyroar 0668,
-     * Oricorio 0741, Falinks 0870, Gimmighoul 0999, Miraidon 1008, whose
-     * base forms have no sprite), and drawing that id was a
-     * `missing-variant` fallback to the Substitute doll for a species whose
-     * other form was right there. The same rule as `sprite-still.ts`.
+     * or its first variant when the default has no art (`baseVariantId`:
+     * Gimmighoul 0999 and four more name a default they do not carry).
      */
     getDefaultVariantId(): string | undefined {
         const manifest = this.manifest;
         if (!manifest) return undefined;
-        return manifest.variants[manifest.default_variant]
-            ? manifest.default_variant
-            : (Object.keys(manifest.variants)[0] ?? manifest.default_variant);
+        return baseVariantId(manifest) ?? manifest.default_variant;
     }
 
     /**
@@ -357,7 +351,7 @@ export class PokemonSpriteManager {
 
     /**
      * Read the manifest and load the first variant: `variant`'s coat when
-     * the CDN has it (`pickSpriteVariant`), the default one otherwise. Picked
+     * the CDN has it, the base one otherwise (`drawnVariantId`). Picked
      * here rather than switched to afterwards, so a shiny sprite never
      * downloads the normal coat's atlases first.
      */
@@ -371,10 +365,7 @@ export class PokemonSpriteManager {
             throw new Error(`Manifest not found for Pokemon ${this.pokemonId}`);
         }
 
-        const initialVariant =
-            pickSpriteVariant(this.getAvailableVariants(), variant)?.id ??
-            this.getDefaultVariantId() ??
-            this.manifest.default_variant;
+        const initialVariant = drawnVariantId(this.manifest, variant) ?? this.manifest.default_variant;
         if (this.loadedVariants.size === 0) this.currentVariant = initialVariant;
         await this.loadVariant(initialVariant);
     }
@@ -778,8 +769,7 @@ export class PokemonSpriteManager {
 
     /** Every variant, `id` being the manifest KEY `switchVariant` takes. */
     getAvailableVariants(): PokemonVariant[] {
-        if (!this.manifest) return [];
-        return Object.entries(this.manifest.variants).map(([id, v]) => ({ ...v.metadata, id }));
+        return this.manifest ? manifestVariants(this.manifest) : [];
     }
 
     getCurrentVariant(): PokemonVariant | null {

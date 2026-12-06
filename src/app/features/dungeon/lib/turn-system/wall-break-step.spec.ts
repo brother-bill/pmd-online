@@ -174,8 +174,8 @@ function fixture(opts: FixtureOptions = {}) {
     const player = Object.assign(Object.create(DungeonPlayer.prototype) as object, {
         dataManager,
     }) as unknown as DungeonPlayer;
-    player.setTerrainPolicy((tileType, breakable) =>
-        canEnterTile(tileType, traversalOf(stats), 'water', breakable),
+    player.setTerrainPolicy((tileType, breakable, impassable) =>
+        canEnterTile(tileType, traversalOf(stats), 'water', breakable, impassable),
     );
     const canStep = (from: GridPosition, to: GridPosition) =>
         (
@@ -318,7 +318,9 @@ describe('Absolute Mover: what it cannot break', () => {
 
         expect(f.broken).toEqual([]);
         expect(f.tiles[3][3].terrain_flags.terrain_type).toBe(TerrainType.TERRAIN_WALL);
-        expect(f.belly()).toBe(100);
+        // No break cost. The leader was put inside rock, though, and a turn
+        // there pays the in-wall drain (`buried-pickup.spec.ts`).
+        expect(f.belly()).toBe(100 - BALANCE.inWallBellyPerTurn);
     });
 
     it('a leader without the skill cannot step into a wall at all', () => {
@@ -393,7 +395,9 @@ describe('Only the leader breaks; a Ghost still phases', () => {
         expect(f.dataManager.getTileAt(2, 3)?.type).toBe(0);
         expect(around(f.renderer, { x: 2, y: 3 })).toEqual(before);
         expect(f.store.setTerrainAt).not.toHaveBeenCalled();
-        expect(f.belly()).toBe(100);
+        // No break cost; the turn in the rock costs the in-wall drain
+        // (`buried-pickup.spec.ts`).
+        expect(f.belly()).toBe(100 - BALANCE.inWallBellyPerTurn);
     });
 
     it('a Ghost with Absolute Mover still phases rather than breaking', async () => {

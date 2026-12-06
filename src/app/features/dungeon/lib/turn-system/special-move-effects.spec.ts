@@ -13,6 +13,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
+    BIDE_RELEASE_MULTIPLIER,
     PMD_VARIABLE_DAMAGE,
     hiddenPowerFor,
     naturalGiftFor,
@@ -149,20 +150,21 @@ describe('fixed damage reads the real bodies (EoS parity)', () => {
         expect(messages.join(' ')).toMatch(/but it failed/i);
     });
 
-    it("Final Gambit spends the user's real HP, and the user faints for it", () => {
+    it("Final Gambit spends the user's real HP, and leaves the user at 1 HP (doc 83 §4.5)", () => {
         const { user, foe, context } = duel('Wobbuffet', 'Machop', 50);
         user.stats.hp = 12;
         expect(use(user, 'Final Gambit', context)[0].damage).toBe(12);
         expect(foe.stats.hp).toBe(foe.stats.maxHp - 12);
-        expect(user.stats.hp).toBe(0);
+        expect(user.stats.hp).toBe(1);
     });
 
-    it('Psywave is one rolled share of the user level, between half and one and a half', () => {
-        const { user, context } = duel('Drowzee', 'Machop', 30);
+    it("Psywave is one rolled share of the user level, EoS's 128/256 to 383/256, then STAB", () => {
+        const { user, context } = duel('Drowzee', 'Rattata', 30);
         const [hit] = use(user, 'Psywave', context);
-        expect(hit.damage).toBeGreaterThanOrEqual(15);
-        expect(hit.damage).toBeLessThanOrEqual(45);
-        expect(PMD_VARIABLE_DAMAGE.psywavePercents.map(p => Math.floor((30 * p) / 100))).toContain(hit.damage);
+        // The pinned 0.5 draws the middle share, 256/256: the level, then Psychic STAB on a neutral target.
+        const [min, max] = PMD_VARIABLE_DAMAGE.psywaveRatio256;
+        expect(min + Math.floor(PINNED * (max - min + 1))).toBe(256);
+        expect(hit.damage).toBe(Math.floor(30 * 1.5));
     });
 });
 
@@ -285,15 +287,17 @@ describe('Counter / Mirror Coat / Metal Burst are reactive states', () => {
         use(user, 'Counter', context);
         const [hit] = use(foe, 'Tackle', context);
         expect(hit.damage).toBeGreaterThan(0);
-        expect(foe.stats.hp).toBe(foe.stats.maxHp - Math.floor(hit.damage * BALANCE.counterReflectScalar));
+        expect(foe.stats.hp).toBe(foe.stats.maxHp - hit.damage);
     });
 
-    it('Counter answers no regular attack and no special move', () => {
+    it('Counter answers the regular attack, and no special move', () => {
         const { user, foe, context } = duel('Machop', 'Charmander');
         use(user, 'Counter', context);
-        use(foe, undefined, context);
         use(foe, 'Ember', context);
         expect(foe.stats.hp).toBe(foe.stats.maxHp);
+        const [swing] = use(foe, undefined, context);
+        expect(swing.damage).toBeGreaterThan(0);
+        expect(foe.stats.hp).toBe(foe.stats.maxHp - swing.damage);
     });
 
     it("Mirror Coat returns an adjacent foe's special move, and not a physical one", () => {
@@ -335,7 +339,7 @@ describe('Bide and Comeuppance pay back at the foe in front', () => {
 
         user.stats.charging = undefined; // the engine's chargedRelease clears it
         const [release] = use(user, 'Bide', context, { chargedRelease: true });
-        expect(release.damage).toBe(stored * BALANCE.bideReleaseMultiplier);
+        expect(release.damage).toBe(stored * BIDE_RELEASE_MULTIPLIER);
         expect(foe.stats.hp).toBe(Math.max(0, foe.stats.maxHp - release.damage));
         expect(user.stats.lastDamageTaken?.bide).toBeUndefined();
     });

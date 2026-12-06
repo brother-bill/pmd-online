@@ -18,7 +18,8 @@
  *     at the levels a run spawns it (the main quest, story runs and
  *     descents, the weekly raids and the Pit), the boss kits
  *     (`getBossMoveset` at the boss-floor cap, or the default kit for a
- *     swarm, as `boss-floor.ts` picks), and the dojo's bouts.
+ *     swarm or a guardian held to its EoS kit, as `boss-floor.ts` picks
+ *     through `bossUsesLevelKit`), and the dojo's bouts.
  *   - the starters and partners, by level 20: their level-5 default kit and
  *     every level-up move through level 20.
  *
@@ -40,6 +41,7 @@ import {
     DUNGEON_REGISTRY,
     bandFloorFor,
     bossLevel,
+    bossUsesLevelKit,
     clampSpawnLevel,
     dungeonEnemyLevel,
     dungeonLevel,
@@ -76,6 +78,7 @@ import { PMD_MOVE_DATA } from '../src/app/shared/lib/pokemon-data/pmd-move-data.
 import { getMoveMechanics, type MechanicField, type MoveMechanics } from '../src/app/shared/lib/pokemon-data/pmd-move-mechanics';
 import { DEFAULT_PMD_STAT_STAGES, type PMDMoveTarget } from '../src/app/shared/lib/pokemon-data/pmd-types';
 import { PMD_NEUTRAL } from '../src/app/shared/lib/pokemon-data/pmd-type-effectiveness';
+import { reflectedShare } from '../src/app/shared/lib/pokemon-data/move-rules/counter';
 import { mapDexStatus } from '../src/app/shared/lib/pokemon-data/move-rules/dex-status';
 import type { MoveMechanicCategory } from '../src/app/shared/lib/pokemon-data/move-rules/move-rule';
 import { MD_REFERENCE, type ReferenceOwner } from './audit-move-mechanics.reference.ts';
@@ -124,13 +127,14 @@ export function runKits(shape: RunShape): KitRequest[] {
 
 /**
  * A boss floor's bodies (`BossFloor`'s `movesFor`): a swarm (`count` above
- * one) keeps the level kit, a lone guardian fights with `getBossMoveset` at
- * the cap. `species` is one body per slot (a crew), or each forme of a
- * `phases` boss.
+ * one) or a guardian held to its EoS kit keeps the level kit
+ * (`bossUsesLevelKit` says which), a lone guardian fights with
+ * `getBossMoveset` at the cap. `species` is one body per slot (a crew), or
+ * each forme of a `phases` boss.
  */
-export function bossKits(species: readonly string[], level: number, swarm: boolean, bpCap: number): KitRequest[] {
+export function bossKits(species: readonly string[], level: number, levelKit: boolean, bpCap: number): KitRequest[] {
     return species.map(name =>
-        swarm ? { species: name, level, kit: 'default' as const, boss: true } : { species: name, level, kit: 'boss' as const, bpCap, boss: true },
+        levelKit ? { species: name, level, kit: 'default' as const, boss: true } : { species: name, level, kit: 'boss' as const, bpCap, boss: true },
     );
 }
 
@@ -160,7 +164,7 @@ export function mainQuestShape(def: DungeonDef, table: readonly SpawnEntry[]): R
                 entry => !entry.floors || (floor >= entry.floors[0] && floor <= entry.floors[1]),
                 entry => (entry.level === undefined ? dungeonEnemyLevel(def, floor) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             ),
-        bosses: bossKits(phases, bossLevel(dl), (def.boss.count ?? 1) > 1, bossBpCap(dl)),
+        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl)),
     };
 }
 
@@ -179,7 +183,7 @@ function descentShape(source: DungeonDef, table: readonly SpawnEntry[], descent:
                 entry => (entry.level === undefined ? enemyLevelForFloor(dl, floor, def.floors) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             );
         },
-        bosses: bossKits(crew ?? [def.boss.species], bossLevel(dl), (def.boss.count ?? 1) > 1, bossBpCap(dl)),
+        bosses: bossKits(crew ?? [def.boss.species], bossLevel(dl), bossUsesLevelKit(def.boss, { crew: !!crew, raid: false, pit: false }), bossBpCap(dl)),
     };
 }
 
@@ -198,7 +202,7 @@ function storyRunShape(run: (typeof STORY_RUNS)[string]): RunShape {
         bosses: bossKits(
             run.crew.map(member => member.species),
             bossLevel(dl),
-            (def.boss.count ?? 1) > 1,
+            bossUsesLevelKit(def.boss, { crew: true, raid: false, pit: false }),
             bossBpCap(dl),
         ),
     };
@@ -220,7 +224,7 @@ function raidShape(week: (typeof RAID_SCHEDULE)[number]): RunShape | null {
                 entry => (entry.level === undefined ? raidEnemyLevel(floor) : clampSpawnLevel(entry.level, RAID_DUNGEON_LEVEL, floor, RAID_FLOORS)),
             );
         },
-        bosses: bossKits([def.boss.species], raidBossLevel(), (def.boss.count ?? 1) > 1, BALANCE.raidBossMoveBpCap),
+        bosses: bossKits([def.boss.species], raidBossLevel(), bossUsesLevelKit(def.boss, { crew: false, raid: true, pit: false }), BALANCE.raidBossMoveBpCap),
     };
 }
 
@@ -236,7 +240,7 @@ function pitShape(): RunShape {
     for (let floor = 1; floor <= floors; floor++) {
         if (!isPitBossFloor(floor)) continue;
         const def = pitSegmentDef(floor);
-        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, (def.boss.count ?? 1) > 1, bossBpCap(pitDungeonLevel(floor))));
+        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true }), bossBpCap(pitDungeonLevel(floor))));
     }
     return {
         floors,
@@ -387,13 +391,12 @@ export const ONE_SHOT_SHARE = 0.5;
 
 /**
  * Doc 83 §4.1's cap for a turn-costing status on a damaging move EoS never
- * had (§6(c)'s recommended default). Not a `BALANCE` number yet: the status
- * ticket adds it, and this audit reads it from there once it exists.
+ * had (§6(c)'s recommended default), as combat applies it.
  */
-export const DOC83_STATUS_CHANCE_CAP = 0.3;
+export const DOC83_STATUS_CHANCE_CAP = BALANCE.nonEosStatusChanceCap;
 
-/** Doc 83 §4.4's hit cap (§6(f)'s recommended default), the same way. */
-export const DOC83_HIT_CAP = 5;
+/** Doc 83 §4.4's hit cap, read from where the multi-hit rule reads it. */
+export const DOC83_HIT_CAP = BALANCE.moveRules.hitCap;
 
 /** The category tickets under #5461 that own a gap, by the doc-83 rule file they change. */
 export type GapOwner = ReferenceOwner;
@@ -452,8 +455,13 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     range: 'range',
     damageRule: 'damage rule',
     selfKo: 'self-KO',
+    explosion: 'explosion',
+    hpCost: 'HP cost',
     charge: 'charge',
     recharge: 'recharge',
+    trap: 'trap',
+    guard: 'guard',
+    swapsBehind: 'teammate swap',
 };
 
 /** `range eos`, `cringe eos`: every field (and effect) whose value is not the dex fallback. */
@@ -463,7 +471,8 @@ export function fieldSources(mechanics: MoveMechanics): string[] {
         if (source !== 'dex') out.push(`${FIELD_LABEL[field]} ${source}`);
     }
     for (const effect of mechanics.effects) {
-        if (effect.source !== 'dex') out.push(`${effect.lays ?? 'stages'} chance ${effect.source}`);
+        if (effect.source !== 'dex') out.push(`${effect.lays ?? effect.laysOneOf?.join(' or ') ?? 'stages'} chance ${effect.source}`);
+        if (effect.stagesSource !== null && effect.stagesSource !== 'dex') out.push(`side stages ${effect.stagesSource}`);
     }
     return out;
 }
@@ -471,7 +480,11 @@ export function fieldSources(mechanics: MoveMechanics): string[] {
 /** The statuses a move can lay on somebody other than its user. */
 function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTarget | null): StatusType[] {
     const laid: StatusType[] = [];
-    for (const effect of mechanics.effects) if (effect.lays && effect.chance > 0) laid.push(effect.lays);
+    for (const effect of mechanics.effects) {
+        if (effect.chance <= 0) continue;
+        if (effect.lays) laid.push(effect.lays);
+        if (effect.laysOneOf) laid.push(...effect.laysOneOf);
+    }
     if (target !== 'self' && target !== 'party' && target !== 'ally' && target !== 'allies-only') {
         for (const id of [mechanics.status, mechanics.volatileStatus]) {
             const mapped = id ? mapDexStatus(id) : null;
@@ -479,6 +492,9 @@ function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTar
         }
         const inflicted = MOVE_INFLICTED_STATUSES[name];
         if (inflicted) laid.push(inflicted);
+        // The hold a trapping move lays (`move-rules/trapping.ts`), Spirit
+        // Shackle's and Anchor Shot's included, which no dex field names.
+        if (mechanics.trap && mechanics.trap.chance > 0) laid.push('immobilized');
     }
     return laid;
 }
@@ -511,7 +527,10 @@ export function referenceOneShotShare(name: string, mechanics: MoveMechanics): n
     const type = move.type as TypeName;
     const attacker = type === 'Normal' ? 'Arceus' : `Arceus-${type}`;
     const defenders: readonly [string, TypeName][] = [['Arceus', 'Normal'], ['Arceus-Water', 'Water'], ['Arceus-Steel', 'Steel'], ['Arceus-Fire', 'Fire']];
-    const strikes = mechanics.hits?.max ?? 1;
+    // Every strike of the longest use; a rising move's nth strike counts n
+    // times (Triple Kick's three are worth 1 + 2 + 3).
+    const max = mechanics.hits?.max ?? 1;
+    const strikes = mechanics.hits?.rising ? (max * (max + 1)) / 2 : max;
     let best: number | null = null;
     for (const level of REFERENCE_LEVELS) {
         for (const [defender, defenderType] of defenders) {
@@ -536,7 +555,7 @@ export function referenceOneShotShare(name: string, mechanics: MoveMechanics): n
                         presentPower: 120,
                         stockpileCount: 3,
                         movePpFraction: 1,
-                        psywavePercent: 150,
+                        psywaveRatio: 383,
                         attackerIq: 100,
                     });
                     if (result.typeEffectiveness !== PMD_NEUTRAL) break;
@@ -553,6 +572,18 @@ export function referenceOneShotShare(name: string, mechanics: MoveMechanics): n
     return best;
 }
 
+/**
+ * The fixed moves that take half the target's current HP, rounded down
+ * (`PMD_VARIABLE_DAMAGE.halveHpFraction`): never more than half, and 1 HP is
+ * a failure, so never a knockout (EoS's Super Fang; doc 83 gives the other
+ * two its rule). Not a one-shot risk, so no `KO fixed`.
+ */
+const HALVING_MOVES: ReadonlySet<string> = new Set(['superfang', 'naturesmadness', 'ruination']);
+
+function normalizedId(name: string): string {
+    return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 /** The risk flags of doc 83's brief: chain-disable, one-shot, through walls or floors. */
 export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
     let target: PMDMoveTarget | null = null;
@@ -567,9 +598,20 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
     const flags: string[] = [];
     const chained = [...new Set(laidOnOthers(name, mechanics, target).filter(status => TURN_COSTING.has(status)))].sort();
     for (const status of chained) flags.push(`chain ${status}`);
-    if (mechanics.damageRule === 'fixed') flags.push('KO fixed');
+    // An explosion's flat bite is a foe's: a team member loses half its
+    // current HP (doc 83 §3.16), so it is never a one-shot on the team.
+    if (mechanics.damageRule === 'fixed' && !HALVING_MOVES.has(normalizedId(name)) && !mechanics.explosion) {
+        flags.push('KO fixed');
+    }
     if (mechanics.damageRule === 'ohko') flags.push('KO one-hit');
-    if (mechanics.selfKo) flags.push('KO self');
+    // Only an explosion can still knock out its own user (a foe's flat bite,
+    // a teammate on 1 HP). Every other price stops at 1 HP.
+    if (mechanics.explosion) flags.push('KO self');
+    // A reflection or a Bide release is the damage the holder survived, at
+    // least once over: a holder above its attacker's level can send back
+    // more than the attacker's whole HP (`move-rules/counter.ts`).
+    const reflected = reflectedShare(mechanics.id);
+    if (reflected !== null && reflected >= 1) flags.push('KO reflected');
     const share = referenceOneShotShare(name, mechanics);
     if (share !== null && share > ONE_SHOT_SHARE) flags.push(`KO ${Math.round(share * 100)}% HP`);
     if ((mechanics.range === 'room' || mechanics.range === 'floor') && touchesBodies(name, mechanics, target, category)) {
@@ -580,8 +622,9 @@ export function riskFlags(name: string, mechanics: MoveMechanics): string[] {
 
 /**
  * Where current behavior differs from the doc-83 rule, read off the profile:
- * §4.1's caps, §4.2's dash, §4.3 and §5.2's room for a body, §4.4's hit cap,
- * §4.5's one-hit KO limits and §3.17's delay. Each names the category
+ * §4.1's caps, §4.2's dash, §4.3 and §5.2's room for a body, §4.4's hit cap
+ * and §3.17's delay (§4.5's one-hit KO limits are built: `move-rules/ohko.ts`).
+ * Each names the category
  * ticket that owns the fix.
  */
 export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): MoveGap[] {
@@ -604,10 +647,12 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
         if (effect.lays === 'cringe' && !eos && effect.chance > BALANCE.nonEosCringeChanceCap) {
             gaps.push({ gap: `cringe ${Math.round(effect.chance * 100)}%, above the non-EoS cap`, owner: 'none', file: `${rules}/flinch.ts`, source: 'doc 83 §4.1' });
         }
-        const turnCosting = effect.lays === 'sleep' || effect.lays === 'paralysis' || effect.lays === 'freeze' || effect.lays === 'confusion';
-        if (!eos && category !== 'Status' && turnCosting && effect.chance > DOC83_STATUS_CHANCE_CAP) {
+        const capped = [effect.lays, ...(effect.laysOneOf ?? [])].filter(
+            status => status === 'sleep' || status === 'paralysis' || status === 'freeze' || status === 'confusion',
+        );
+        if (!eos && category !== 'Status' && capped.length > 0 && effect.chance > DOC83_STATUS_CHANCE_CAP) {
             gaps.push({
-                gap: `${effect.lays} ${Math.round(effect.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
+                gap: `${capped.join(' or ')} ${Math.round(effect.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
                 owner: 'status-chance',
                 file: `${rules}/status-chance.ts`,
                 source: 'doc 83 §4.1',
@@ -622,14 +667,23 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
             });
         }
     }
+    if (!eos && category !== 'Status' && mechanics.trap && mechanics.trap.chance > DOC83_STATUS_CHANCE_CAP) {
+        gaps.push({
+            gap: `immobilize ${Math.round(mechanics.trap.chance * 100)}% on a hit; §4.1 caps it at ${Math.round(DOC83_STATUS_CHANCE_CAP * 100)}%`,
+            owner: 'trapping',
+            file: `${rules}/trapping.ts`,
+            source: 'doc 83 §4.1',
+        });
+    }
     if (category !== 'Status' && mechanics.priority > 0 && mechanics.sources.range === 'dex' && mechanics.range !== 'front-2') {
         gaps.push({ gap: `priority +${mechanics.priority} plays as ${mechanics.range}; §4.2 makes it the front-2 dash`, owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §4.2' });
     }
-    if (mechanics.range === 'floor' && touchesBodies(name, mechanics, target, category)) {
+    // §4.3 and §5.2 hold a body-touching move to the room, except an EoS
+    // floor row: Perish Song keeps Explorers' floor (the Perish Song ticket,
+    // #2229, with EoS's 15 accuracy per foe as its balance), and the floor
+    // party moves are canon (§4.3).
+    if (mechanics.range === 'floor' && mechanics.sources.range !== 'eos' && touchesBodies(name, mechanics, target, category)) {
         gaps.push({ gap: 'reaches bodies across the floor; §4.3 and §5.2 hold it to the room', owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §5.2' });
-    }
-    if (mechanics.damageRule === 'ohko') {
-        gaps.push({ gap: 'no level or boss rule; §4.5 fails it on a higher level and on bosses', owner: 'fixed-damage', file: `${rules}/fixed-damage.ts`, source: 'doc 83 §4.5' });
     }
     if (dex?.flags.futuremove) {
         gaps.push({ gap: 'lands at once; §3.17 delays it', owner: 'deferred', file: `${rules}/deferred.ts`, source: 'doc 83 §3.17' });
@@ -800,7 +854,7 @@ export function renderAudit(rows: readonly MoveRow[]): string {
     lines.push('- **Reached by:** `L` level-up learnsets and `E` egg learnsets (species counts), `TM` a disc.');
     lines.push('- **Enemies:** the species whose spawn kit carries it, then bosses and dojo opponents.');
     lines.push('- **Starters by Lv 20:** quiz starters and partners whose level-5 kit or level-up moves through 20 carry it.');
-    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO fixed\`, \`KO one-hit\`, \`KO self\`, or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
+    lines.push(`- **Risk:** \`chain <status>\` lays a turn-costing state of §5.1; \`KO self\` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); \`KO reflected\` (one use sends back at least the whole hit its user survived: Counter, Payback, Mirror Coat, the Bide wait, Comeuppance); \`KO fixed\`, \`KO one-hit\` or \`KO n% HP\` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels ${REFERENCE_LEVELS.join(', ')}); \`wall room\` or \`wall floor\` reaches bodies by room or floor range.`);
     lines.push('- **Check:** for the priority subset only. `same` found no difference; `differs` names who owns the fix; `unchecked` is a damaging move in no category whose dex effect is handled nowhere by name, which plays as plain damage and still wants a Bulbapedia check.');
     lines.push('');
     lines.push('## Differences');

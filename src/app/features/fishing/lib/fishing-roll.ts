@@ -16,15 +16,20 @@ import {
     type FishingRodId,
     type FishPoolEntry,
     type FishTier,
+    fishOpen,
     tierWeightFor,
 } from '../../../shared/config/fishing/fishing.config';
+import { dungeonLevel, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { chance, gameplayRng, randInt, weightedIndex } from '../../../shared/lib/util/rng';
 
 export interface CatchRollContext {
     rod: FishingRodId;
     pools: Record<FishTier, readonly FishPoolEntry[]>;
-    /** Freed-Keeper rule: legendary X is fishable only after its dungeon. */
-    isKeeperFreed(dungeonId: string): boolean;
+    /**
+     * The player's `fishingProgressLevel`: the deepest dungeon level they
+     * have cleared. A species bites only once its `opensAtLevel` is reached.
+     */
+    progressLevel: number;
     /** Today's contest species (shiny floor applies to it), if any. */
     contestSpecies?: string | null;
 }
@@ -48,15 +53,42 @@ export type FishingCatch =
 /** Fixed draws per roll: junk gate, table pick, entry pick, shiny, size. */
 export const DRAWS_PER_ROLL = 5;
 
-/** Species eligible in a tier under this rod/progress context. */
+/**
+ * How far into the story the player has fished their way, for the progress
+ * gate (owner, 2026-12-06): the highest dungeon level among the dungeons
+ * they have cleared, 0 before the first clear. A clear rather than an
+ * unlock, because the gate is the point where the team has met that depth's
+ * species in the wild, not where a door to them opened. An id the registry
+ * does not know adds nothing.
+ */
+export function fishingProgressLevel(clearedIds: Iterable<string>): number {
+    let level = 0;
+    for (const id of clearedIds) {
+        const def = getDungeonById(id);
+        if (def) level = Math.max(level, dungeonLevel(def.index));
+    }
+    return level;
+}
+
+/**
+ * The level a catch lands at: `BALANCE.fishCatchLevel`, capped at the
+ * leader's level (owner, 2026-12-06) and never below 1. With no leader to
+ * read (an empty party) the cap does not apply.
+ */
+export function catchLevel(leaderLevel: number | undefined): number {
+    const cap =
+        leaderLevel !== undefined && Number.isFinite(leaderLevel)
+            ? Math.floor(leaderLevel)
+            : BALANCE.fishCatchLevel;
+    return Math.max(1, Math.min(BALANCE.fishCatchLevel, cap));
+}
+
+/** Species eligible in a tier at the player's progress. */
 export function eligibleInTier(
     tier: FishTier,
     ctx: CatchRollContext,
 ): readonly FishPoolEntry[] {
-    if (tier !== 'legendary') return ctx.pools[tier];
-    return ctx.pools.legendary.filter(
-        e => e.keeperDungeonId !== undefined && ctx.isKeeperFreed(e.keeperDungeonId),
-    );
+    return ctx.pools[tier].filter(entry => fishOpen(entry, ctx.progressLevel));
 }
 
 export function rollBite(ctx: CatchRollContext): FishingCatch {
@@ -80,8 +112,9 @@ export function rollBite(ctx: CatchRollContext): FishingCatch {
         return { kind: 'junk', junk, berryItemId };
     }
 
-    // Draw 2: tier roll. Empty/gated tiers weigh 0 (the Super Rod alone does
-    // not open the legendary tier — a Keeper must be freed too).
+    // Draw 2: tier roll. A tier with nothing open at this progress weighs 0,
+    // and so does one the rod cannot reach. Commons always have base-stage
+    // species open, so some tier always has weight.
     const tierWeights = FISH_TIERS.map(tier =>
         eligibleInTier(tier, ctx).length > 0 ? tierWeightFor(ctx.rod, tier) : 0,
     );

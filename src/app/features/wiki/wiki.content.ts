@@ -28,6 +28,7 @@ import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
+import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
@@ -40,8 +41,14 @@ import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
+import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
+import { commas, listAnd, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
+import {
+    EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
+} from './wiki-treasure.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -54,21 +61,8 @@ const TYPES: readonly TypeName[] = [
 ];
 const gen = pmdGenerations.get(9);
 
-/** `a, b and c`: a list as a sentence says it. */
-function listAnd(items: readonly string[]): string {
-    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-}
-
-function percent(fraction: number): string {
-    return `${Math.round(fraction * 1000) / 10}%`;
-}
-
-const commas = (n: number): string => n.toLocaleString('en');
-
-const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
 /** A link to another section of this page. */
-const section = (id: string, label: string): WikiLink => ({ label, href: `/wiki#${id}` });
+const section = wikiSection;
 
 // ─── Battle ───
 
@@ -361,8 +355,48 @@ export const ABILITY_TABLE: WikiTable = {
         .map(effect => [effect.name, abilityState(effect.name, effect.mechanic.kind), abilityDetail(effect)]),
 };
 
+/**
+ * Who has each ability as the game reads it: a Pokémon's first ability
+ * (`species.abilities['0']`, as `createEntityStats` takes it), over every
+ * species in the dex and every Mega forme (`megaFormes`, whose ability a
+ * Mega Evolved leader takes). Names in dex order.
+ */
+function abilityHolders(): Map<string, string[]> {
+    const holders: { ability: string; name: string; num: number }[] = [];
+    for (const species of gen.species) {
+        if (species.forme || species.num <= 0) continue;
+        holders.push({ ability: species.abilities['0'], name: species.name, num: species.num });
+    }
+    for (const mega of megaFormes()) {
+        holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
+    }
+    holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
+    const out = new Map<string, string[]>();
+    for (const { ability, name } of holders) out.set(ability, [...(out.get(ability) ?? []), name]);
+    return out;
+}
+
+const ABILITY_HOLDERS = abilityHolders();
+
+/**
+ * Abilities a Pokémon has that the table above does not describe (#5647):
+ * they have no dungeon effect of their own yet. The game shows the
+ * main-series summary for one (the team screen's fallback), so the page
+ * prints that one too.
+ */
+export const ABILITY_UNBUILT: WikiTable = {
+    caption: 'Abilities not built yet',
+    headings: ['Ability', 'Pokémon with it', 'Main-series effect'],
+    rows: [...ABILITY_HOLDERS.keys()]
+        .filter(name => !PMD_ABILITY_EFFECTS[name])
+        .sort((a, b) => a.localeCompare(b))
+        .map(name => [name, ABILITY_HOLDERS.get(name)!.join(', '), gen.abilities.get(name)?.shortDesc ?? '']),
+};
+
 export const ABILITY_COUNTS = {
     total: Object.keys(PMD_ABILITY_EFFECTS).length,
+    /** A Pokémon has it, and the table does not describe it. */
+    unbuilt: ABILITY_UNBUILT.rows.length,
     /** Described and not built yet. */
     inert: Object.values(PMD_ABILITY_EFFECTS).filter(
         e => e.mechanic.kind === 'none' && !ABILITY_HANDLED_ELSEWHERE[e.name],
@@ -1105,8 +1139,8 @@ export const BOSS_TABLE: WikiTable = {
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: 'Whoever lands it gets full experience.' },
-        { label: 'The partner', detail: 'Gets half.' },
+        { label: 'A knockout', detail: 'The foe is worth its Explorers of Sky experience at its level.' },
+        { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
     ],
@@ -1199,7 +1233,7 @@ export const SECRET_BAZAAR_TABLE: WikiTable = {
 // ─── Shiny Pokémon ───
 
 /** `1 in 256`: a chance said the way players count shiny odds. */
-export const oneIn = (chance: number): string => `1 in ${commas(Math.round(1 / chance))}`;
+export { oneIn };
 
 /** The Colosseum's per-bout shiny shares, first bout to the Final. */
 const COLOSSEUM_SHINY = { first: COLOSSEUM.shinyChance[0] ?? 0, final: COLOSSEUM.shinyChance[FINAL_BOUT] ?? 0 };
@@ -1239,19 +1273,21 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('battle', 'Grid battles with the Mystery Dungeon type chart and damage math.'),
                 section('moves', `${commas(MOVE_SUPPORT.implemented)} moves, each with its own reach on the grid.`),
                 section('items', 'Food, seeds, orbs, held items and Mega stones.'),
+                section(TREASURE_SECTION_ID, 'Keys, sealed chambers and deposit boxes, with the odds of each find.'),
                 section('traps', 'Traps, and the Wonder Tile.'),
             ] },
             { title: 'Story and team', links: [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
                 section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
+                section(EVOLUTION_SECTION_ID, 'Evolution at the Luminous Spring, Eevee’s eight paths, and where evolution items come from.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
-                section('where-pokemon-live', 'Where each Pokémon lives: search by name, or pick a dungeon.'),
+                section('where-pokemon-live', 'Where each Pokémon lives: search by name, pick a dungeon, or browse the Pokédex.'),
                 section('shiny', 'Shiny Pokémon: the odds, and every way to get one.'),
                 section('rank', 'Team rank, daily jobs on the bulletin board and rescue codes.'),
             ] },
             { title: 'With other players', links: [
                 section('multiplayer', 'Co-op parties, rescues and Zosma, the public town.'),
-                section('trading-rescues', 'Trading with your party, and Pelipper’s Trade Post.'),
+                section('trading-rescues', 'Trading with your party, and Pelipper’s Trade Post: what each can carry.'),
             ] },
             { title: 'Town and home', links: [
                 section('home', 'A home to build, decorate, sleep in and show friends.'),
@@ -1491,7 +1527,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], more: { paragraphs: [
                 'Damage is multiplied by the attacker’s stage and divided by the defender’s, on this same table. A critical hit ignores the attacker’s drops and the defender’s raises.',
             ] }, table: STAT_STAGES,
-            difference: `A main-series stage is ${BALANCE.pmdStagesPerMainlineStage} stages here, and each one is worth less: one Swords Dance is ×${stageToMultiplier(10 + 2 * BALANCE.pmdStagesPerMainlineStage)}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4.` },
+            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ×${stageToMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0))}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1504,10 +1540,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'Every move has the same critical chance. Slash and Stone Edge get no extra.' },
             { title: 'Multi-hit and special moves', bullets: [
                 'A 2–5 hit move strikes 2 or 3 times 35% of the time each, and 4 or 5 times 15% each. Each strike rolls its own accuracy, critical hit and damage.',
-                `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level. Super Fang halves the target’s HP, and Endeavor brings it down to yours.`,
-                'Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit. Sturdy at full HP survives with 1 HP.',
-                `Counter, Mirror Coat and Metal Burst put a guard on you for ${BALANCE.counterTurns} turns that returns hits as they land.`,
-            ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike.' },
+                `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave half to one and a half times your level (this one does take type matchup and STAB). Super Fang halves the target’s HP, so it fails on a target with 1 HP left, and Endeavor brings it down to yours.`,
+                `Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit: ${PMD_MOVE_OVERRIDES['fissure'].pmdAccuracy}% at your own level, 1% more for each level you stand above the target, ${BALANCE.ohkoAccuracyMax}% at most. They have no effect on a boss or on a higher-level target. Sturdy at full HP survives with 1 HP.`,
+                `Counter and Payback put a guard on you for ${turnSpan(REACTIVE_STATE_RULES.counter.turns)} turns that sends a physical hit or a regular attack straight back, Mirror Coat the same for a special hit, and Metal Burst half of any hit for ${turnSpan(REACTIVE_STATE_RULES.metalBurst.turns)} turns. Only a foe next to you is hit back, and only by a hit you survive.`,
+                `Bide, Revenge and Avalanche make you stand still and store the damage you take until your next turn, then hit the foe in front for ${BIDE_RELEASE_MULTIPLIER} times that. Assurance does ×${PMD_VARIABLE_DAMAGE.targetHalfHpScalar} to a target at half HP or less.`,
+            ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike. Payback, Revenge and Avalanche work as in Explorers of Sky too, not as a plain hit. Bide holds for one turn here, not four.' },
             { title: 'Bosses', paragraphs: [
                 'Bosses have more HP than their level gives, and more again for each extra teammate.',
             ], table: BOSS_TABLE },
@@ -1588,10 +1625,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/lib/pokemon-data/pmd-ability-effects.ts', 'src/app/features/dungeon/lib/turn-system/ability-engine.ts'],
         topics: [
             { title: 'Every ability', paragraphs: [
+                'A Pokémon has one ability: the first one the main-series games list for it. A Mega Evolved leader takes its Mega’s ability.',
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
-                'An ability outside the table shows its main-series summary, and still affects damage through the calculator.',
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
+            { title: 'Abilities not built yet', paragraphs: [
+                `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon but have no dungeon effect of their own yet. The game shows their main-series summary, given here.`,
+                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Technician powers up weak moves and Fluffy halves contact damage. Nothing else they do happens yet, such as a stat change or a status on contact.',
+            ], table: ABILITY_UNBUILT,
+            note: 'Not built yet, except for what some of them do to damage.' },
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
         ],
     },
@@ -1652,13 +1694,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     : 'The dungeon camera zooms for everyone right now.',
             ], difference: 'No item shows the stairs or unfound traps on the map. These glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
-            difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.' },
+            difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
+            links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
-                'A Key opens one sealed staircase. Keys are found on floors, rarely, and never sold.',
+                'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
                 'Carry a deposit box out of the dungeon and Xatu in the square opens it for free. Inside is one item from the box’s tier, from a Max Reviver Seed up to a Mega stone. He will not open it if your bag is full.',
             ], table: KEY_BOX_TABLE,
-            difference: 'Boxes here hold items you cannot find on a floor, not species-only items.' },
+            difference: 'Boxes here hold items you cannot find on a floor, not species-only items.',
+            links: [section(TREASURE_SECTION_ID, 'Keys, sealed chambers & deposit boxes: the odds')] },
             { title: 'Crafting materials and tools', paragraphs: [
                 'A material is crafting stock: wood, string, ore and the like. A tool is kept and never used up. The Watering Can is the tool for watering flowers.',
                 'Neither is found on a dungeon floor or listed at the Trade Post. Both go to home storage. A material can be traded to a friend in your party; a tool cannot.',
@@ -1666,12 +1710,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'Materials and tools exist only in PMD Online. See Crafting for what they make.' },
         ],
     },
+    TREASURE_SECTION,
     {
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
             'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
-            'The Pokémon that lands a knockout gets full experience and its partner half, and a level-up can teach a move.',
+            'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
         ],
         sources: [
             'src/app/shared/lib/xp-engine/xp-engine.ts',
@@ -1687,6 +1732,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
             ], diagram: EXPERIENCE_STEPS,
+            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
@@ -1698,9 +1744,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'Evolving keeps your moves, experience and party slot.',
-            ], difference: 'Trade and friendship evolutions use a Luminous Ribbon instead.' },
+            ], difference: 'Trade and friendship evolutions use a Luminous Ribbon instead.',
+            links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
         ],
     },
+    EVOLUTION_SECTION,
     {
         id: 'recruitment', title: 'Recruitment & IQ',
         summary: 'Recruit the Pokémon you beat, and feed Gummis for IQ skills.',
@@ -1728,7 +1776,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'where-pokemon-live', title: 'Where Pokémon live',
-        summary: 'Search for a Pokémon to see every dungeon it lives in, or pick a dungeon to see who lives there.',
+        summary: 'Search for a Pokémon to see every dungeon it lives in, pick a dungeon to see who lives there, or browse the Pokédex with every Pokémon’s home.',
         sources: [
             'src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts',
             'src/app/features/dungeon/lib/wildlife/wildlife-tiers.ts',
@@ -1742,6 +1790,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'How common is the share of the Pokémon on a floor that are this one, averaged over the dungeon’s floors. Common, Uncommon, Rare and Very rare are the words the dungeon gate uses, and they compare it with the most common Pokémon there.',
                 'Some Pokémon live only on a band of floors. Recruiting is the base rate before your bonuses; see Recruitment & IQ for the bonuses.',
                 'A searched Pokémon also lists its evolution family and where each of them lives, so if one is hard to find you can recruit another and evolve it.',
+                'The Pokédex lists every Pokémon one generation at a time, in National Dex order, with every place it lives on its row: each dungeon, and any other way to meet it. A Pokémon with no home of its own says which one it evolves from.',
             ], note: 'The dungeon gate hides Rare and Very rare Pokémon until your first clear there. This page shows them all.',
             finder: 'spawn-finder',
             links: [section('recruitment', 'Recruitment & IQ: the bonuses'), section('shiny', 'Shiny Pokémon')] },
@@ -2039,7 +2088,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'The pond needs 3D. Without it, the pond says so.' },
             { title: 'Rods', paragraphs: [
                 'Your best rod is used. The Good Rod comes with more catches or team rank. The Super Rod comes with more catches and a story event.',
-                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod. Legendaries need the Super Rod and a dungeon clear.`,
+                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod.`,
+            ] },
+            { title: 'What bites', paragraphs: [
+                'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
+                `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower.`,
+                'Legendary and mythical Pokémon never bite.',
             ] },
         ],
     },
@@ -2137,7 +2191,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'trading-rescues', title: 'Trading & the Trade Post',
         summary: 'Hand items to a friend in your party, or buy and sell at Pelipper’s Post.',
-        sources: ['src/app/shared/lib/items/item-trade.ts', 'src/app/features/town/services/market.service.ts'],
+        sources: [
+            'src/app/shared/lib/items/item-trade.ts',
+            'src/app/features/town/services/market.service.ts',
+            'src/app/shared/lib/items/treasure-rates.ts',
+        ],
         topics: [
             { title: 'Trading in your party', paragraphs: [
                 `Open Play Together and press Trade beside a party member. Each of you puts up to ${BALANCE.trade.maxRows} different items from your bag on the table and presses Ready. Any change clears both Readys.`,
@@ -2150,6 +2208,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only goods in your Vault trade here: starters, partners, raid prizes and what you bought at the Post. Bag items cannot be listed. Withdrawing moves a good into your save for good.',
                 `Your open listings are limited by rank, from ${stallSlotsForTier(RANK_TIERS[0].tier)} to ${stallSlotsForTier(RANK_TIERS[RANK_TIERS.length - 1].tier)}.`,
             ], difference: 'The Post handles only goods the server itself holds, because it deals with every player in the world. Party trades are between friends, so bag items may change hands.' },
+            ...TRADE_VS_POST_TOPICS,
         ],
     },
     {
@@ -2161,6 +2220,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld. See Moves.`,
                 `${listAnd(UNMODELLED_STATUSES)} are not in the game.`,
                 ...(ABILITY_COUNTS.inert > 0 ? [`${ABILITY_COUNTS.inert} abilities have no effect yet.`] : []),
+                ...(ABILITY_COUNTS.unbuilt > 0 ? [`${ABILITY_COUNTS.unbuilt} abilities that Pokémon have are not built yet, beyond what some of them do to damage. See Abilities.`] : []),
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',

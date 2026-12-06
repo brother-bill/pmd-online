@@ -656,6 +656,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     }
     const iq = optional(raw['iq'], sheetStat);
     const stockpile = optional(raw['stockpile'], stockpileCount);
+    const lastMoveFailed = optional(raw['lastMoveFailed'], flag);
     const pp = optional(raw['pp'], v =>
         list(v, MAX_MOVES, entry => {
             if (!isRecord(entry)) return null;
@@ -665,7 +666,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         }),
     );
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
-    if (bad(iq) || bad(stockpile) || bad(pp)) return null;
+    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(pp)) return null;
     const sheet: CombatSheet = {};
     for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
         if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
@@ -683,6 +684,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (lastDamageTaken !== undefined) sheet.lastDamageTaken = lastDamageTaken;
     if (iq !== undefined) sheet.iq = iq;
     if (stockpile !== undefined) sheet.stockpile = stockpile;
+    if (lastMoveFailed === true) sheet.lastMoveFailed = true;
     if (pp !== undefined) sheet.pp = pp;
     return sheet;
 }
@@ -695,18 +697,20 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const status = optional(value['status'], statuses);
     const stages = optional(value['boosts'], boosts);
     const stocks = optional(value['stockpile'], stockpileCount);
+    const lastMoveFailed = optional(value['lastMoveFailed'], flag);
     const cured = optional(value['cured'], statuses);
     const belly = optional(value['belly'], sheetStat);
     const grudge = optional(value['grudge'], flag);
     const warp = optional(value['warp'], flag);
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
-    if (bad(cured) || bad(belly) || bad(grudge) || bad(warp)) return null;
+    if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
     if (status !== undefined) out.status = status;
     if (stages !== undefined) out.boosts = stages;
     if (stocks !== undefined) out.stockpile = stocks;
+    if (lastMoveFailed !== undefined) out.lastMoveFailed = lastMoveFailed;
     if (cured !== undefined) out.cured = cured;
     if (belly !== undefined) out.belly = belly;
     if (grudge === true) out.grudge = true;

@@ -15,7 +15,9 @@
  *   from `public/i18n/en.json`, with the reader's params;
  * - a figure shows its caption, and a still from the CDN when
  *   `FIGURE_STILLS` has one. Its `journalAction` is the Journal's button and
- *   is never rendered here, as on the public reader.
+ *   is never rendered here, as on the public reader. A gallery is a list of
+ *   its tiles, each picture from the CDN (`renderArt`) beside its words;
+ * - a table's `rowArt` is drawn in each row's heading cell, before the name.
  * - a `finder` (the reader's interactive "Where Pokémon live") is drawn as
  *   tables from the same index the reader loads (`liveSpawnIndex`): every
  *   dungeon with its Pokémon, most common first; every Pokémon with the
@@ -36,12 +38,14 @@ import { fileURLToPath, URL } from 'node:url';
 import { DANGER_RANGE_TILES } from '../../../../src/app/features/multiplayer/lib/floor-state.ts';
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
-import type { WikiDiagram, WikiFigure, WikiLink, WikiMore, WikiSection, WikiTable, WikiTimelapseFigure, WikiTopic } from '../../../../src/app/features/wiki/wiki.models.ts';
+import type {
+    WikiArt, WikiDiagram, WikiFigure, WikiGalleryFigure, WikiLink, WikiMore, WikiSection, WikiTable, WikiTimelapseFigure, WikiTopic,
+} from '../../../../src/app/features/wiki/wiki.models.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
-import type { DungeonSpawnRow, SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
-import { TIER_WORDS, floorsText, percentText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
+import type { SpawnIndex } from '../../../../src/app/features/wiki/lib/spawn-index.ts';
+import { placeText } from '../../../../src/app/features/wiki/lib/spawn-words.ts';
 import {
     DUNGEON_MYSTERY_URL,
     FLOOR_GENERATION_ROWS,
@@ -50,7 +54,8 @@ import {
     resolveWikiText,
     type WikiText,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
-import { dungeonPath, speciesPath } from '../dungeons/wiki-data.ts';
+import { dungeonPath, portraitRow, portraitUrl, speciesPath } from '../dungeons/wiki-data.ts';
+import { ICON_SIZE, iconUrl, rowIcon } from '../items/page.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -190,14 +195,49 @@ function renderLink(link: WikiLink, site: SiteContext): Html {
     throw new Error(`wiki link "${href}" is neither a section, an https page nor a shipped file`);
 }
 
+/** A portrait's square on a static page, in CSS px: the CDN's 40px face at twice its size. */
+export const PORTRAIT_SIZE = 80;
+
+/**
+ * A `WikiArt` as an `<img>` on the CDN: an item's icon (the first link of
+ * its chain, as the item pages draw it) or a species' portrait from the
+ * snapshot. It always stands beside its name in words, so its alt is empty,
+ * as the reader's `aria-hidden` art. Nothing for a species the snapshot has
+ * no portrait for.
+ */
+export function renderArt(art: WikiArt, size: number = ICON_SIZE): Html | null {
+    if (art.kind === 'item') {
+        const icon = rowIcon(art.itemId);
+        if (!icon) return null;
+        const fit = icon.strip ? 'object-fit: cover; object-position: left center' : 'object-fit: contain';
+        return html`<img src="${iconUrl(icon)}" alt="" width="${size}" height="${size}" loading="lazy" style="width: ${size}px; height: ${size}px; ${fit}; vertical-align: middle">`;
+    }
+    const row = portraitRow(art.species);
+    if (!row) return null;
+    return html`<img src="${portraitUrl(row)}" alt="" width="${size}" height="${size}" loading="lazy" style="width: ${size}px; height: ${size}px; object-fit: contain; vertical-align: bottom">`;
+}
+
 function renderTable(table: WikiTable): Html {
     return html`<table>
 <caption>${table.caption}</caption>
 <thead><tr>${table.headings.map(heading => html`<th scope="col">${heading}</th>`)}</tr></thead>
 <tbody>
-${table.rows.map(row => html`<tr>${row.map((cell, i) => (i === 0 ? html`<th scope="row">${cell}</th>` : html`<td>${cell}</td>`))}</tr>
+${table.rows.map((row, r) => html`<tr>${row.map((cell, i) => (i === 0
+        ? html`<th scope="row">${(table.rowArt?.[r] ?? []).map(art => html`${renderArt(art)} `)}${cell}</th>`
+        : html`<td>${cell}</td>`))}</tr>
 `)}</tbody>
 </table>
+`;
+}
+
+/** A gallery: one list item a tile, its pictures, then its name and line in words. */
+export function renderGallery(figure: WikiGalleryFigure): Html {
+    return html`<figure class="site-gallery">
+<ul style="list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem">
+${figure.tiles.map(tile => html`<li style="flex: 0 1 11rem; text-align: center">${tile.art.map(art => renderArt(art, art.kind === 'species' ? PORTRAIT_SIZE : ICON_SIZE))}<br><strong>${tile.label}</strong>${tile.detail && html`<br>${tile.detail}`}</li>
+`)}</ul>
+<figcaption>${figure.caption}</figcaption>
+</figure>
 `;
 }
 
@@ -218,6 +258,7 @@ ${loop && html`<source type="image/webp" media="${WIKI_MEDIA_MOTION_QUERY}" srcs
 
 /** A figure: the still when there is one, then the caption. Never the Journal's action. */
 export function renderFigure(figure: WikiFigure, stills: Readonly<Partial<Record<WikiTimelapseFigure['kind'], FigureStill>>> = FIGURE_STILLS): Html {
+    if (figure.kind === 'gallery') return renderGallery(figure);
     if (figure.kind === 'capture') {
         return html`<figure class="site-capture">
 ${renderCapture(figure)}<figcaption>${figure.caption}</figcaption>
@@ -255,10 +296,6 @@ ${more.bullets.map(bullet => html`<li>${bullet}</li>
 `;
 }
 
-/** `Tiny Woods (common, 7.7%, every floor)`: one place in words. */
-function placeWords(name: string, row: DungeonSpawnRow): string {
-    return `${name} (${TIER_WORDS[row.tier].toLowerCase()}, ${percentText(row.share)}, ${floorsText(row, true)})`;
-}
 
 /**
  * The reader's "Where Pokémon live" finder as plain tables: the two views it
@@ -276,7 +313,7 @@ export function renderSpawnFinder(site: SiteContext, index: SpawnIndex = liveSpa
 <thead><tr><th scope="col">Dungeon</th><th scope="col">How to get there</th><th scope="col">Pokémon</th></tr></thead>
 <tbody>
 ${index.dungeons.map(dungeon => html`<tr><th scope="row">${site.link(dungeonPath(dungeon.id), dungeon.name)}</th><td>${dungeon.reach}</td><td>${
-        dungeon.rows.map(row => placeWords(row.species, row)).join('; ')
+        dungeon.rows.map(row => placeText(row.species, row)).join('; ')
     }</td></tr>
 `)}</tbody>
 </table>
@@ -286,7 +323,7 @@ ${index.dungeons.map(dungeon => html`<tr><th scope="row">${site.link(dungeonPath
 <tbody>
 ${living.map(species => html`<tr><th scope="row">${site.link(speciesPath(species.name), species.name)}</th><td>${
         [species.ja && html`<span lang="ja">${species.ja}</span>`, species.es && html`<span lang="es">${species.es}</span>`].filter(Boolean).map((name, i) => (i ? html`, ${name}` : name))
-    }</td><td>${species.foundIn.map(({ dungeonId, row }) => placeWords(dungeonName(dungeonId), row)).join('; ')}</td><td>${species.recruitLine}</td></tr>
+    }</td><td>${species.foundIn.map(({ dungeonId, row }) => placeText(dungeonName(dungeonId), row)).join('; ')}</td><td>${species.recruitLine}</td></tr>
 `)}</tbody>
 </table>
 <table>

@@ -189,3 +189,25 @@ describe('ExpeditionResultsDialogComponent — a story clear names itself (owner
         expect(lineText(host, 'h2.title')).toBe('Your team was defeated…');
     });
 });
+
+describe('ExpeditionResultsDialogComponent — the boss reward is the first clear\'s (owner 2026-12-06)', () => {
+    const lines = (host: HTMLElement) =>
+        [...host.querySelectorAll('li')].map(li => li.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+
+    it('names the story reward on its own line, marked "first clear", apart from the rest of the money', () => {
+        const { host } = render({ firstClear: true, moneyEarned: 1400, storyReward: 1000 });
+        expect(lines(host)).toContain('💰 Boss reward: 1000 Poké (first clear)');
+        expect(lines(host)).toContain('💰 Earned 400 Poké');
+    });
+
+    it('says only the money on a later clear, with no boss reward line', () => {
+        const { host } = render({ moneyEarned: 400 });
+        expect(lines(host)).toEqual(['💰 Earned 400 Poké']);
+        expect(host.textContent).not.toMatch(/Boss reward|first clear\)/);
+    });
+
+    it('drops the plain money line when the story reward was all of it', () => {
+        const { host } = render({ firstClear: true, moneyEarned: 1000, storyReward: 1000 });
+        expect(lines(host)).toEqual(['💰 Boss reward: 1000 Poké (first clear)']);
+    });
+});

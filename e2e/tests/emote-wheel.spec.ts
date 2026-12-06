@@ -191,6 +191,11 @@ test.describe('emote wheel — solo in the square', () => {
         // window on a busy runner (nightly run 47304589993, 2026-12-04).
         // Two frames in a row is what the old bug could never show: it played
         // the Pose and the walker's next `setIdle` stood it straight back up.
+        // It holds on a runner drawing a few frames a second because the
+        // driver draws every frame of an emote, one a step at worst
+        // (`PMDAnimationDriver.playEmote`): with Phaser's catch-up on, a 0.4s
+        // Pose ran to its end inside one long step and was never drawn
+        // (nightly run 47459928541; reproduced under CPU throttling x10).
         const played = await page.evaluate(() => {
             const w = window as any;
             const record = { run: 0, longest: 0, stop: false };

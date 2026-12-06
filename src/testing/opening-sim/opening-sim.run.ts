@@ -12,12 +12,15 @@
  * a comma list of dungeon ids (default the first two), and
  * OPENING_SIM_CURVE=shipped|flat runs the opening floors as shipped (default)
  * or with the ease taken off, which is the "before" column.
+ * OPENING_SIM_LEVEL starts every team at that level instead of a new save's
+ * (the "tutorial played" rows keep only the haul's bag): the level a player
+ * walks into the second or third dungeon with, read off the first one's table.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'vitest';
 import { BALANCE } from '../../app/shared/config/balance.config';
-import { dungeonEnemyLevel, enemyLevelForFloor, dungeonLevel, getDungeonById, type DungeonDef } from '../../app/shared/config/dungeon-registry';
+import { dungeonBossLevel, dungeonEnemyLevel, enemyLevelForFloor, dungeonLevel, getDungeonById, type DungeonDef } from '../../app/shared/config/dungeon-registry';
 import { QUIZ_CONFIG } from '../../app/features/story/scenes/personality-quiz/game-config';
 import { PARTNER_CANDIDATES } from '../../app/features/story/config/partner-registry';
 import { getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
@@ -35,6 +38,7 @@ const PAIR = env['OPENING_SIM_PAIR'] ? Number(env['OPENING_SIM_PAIR']) : undefin
 /** Every n-th partner only (a quick look; the PR table is every partner). */
 const PARTNER_STEP = Number(env['OPENING_SIM_PARTNER_STEP'] ?? 1);
 const OUT = resolve(env['OPENING_SIM_OUT'] ?? 'node_modules/.cache/opening-sim');
+const START_LEVEL = env['OPENING_SIM_LEVEL'] ? Number(env['OPENING_SIM_LEVEL']) : undefined;
 
 const STARTERS = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
 
@@ -78,6 +82,7 @@ describe('opening-dungeon sim', () => {
             let seed = 1;
             const haulFor = (starter: string, partner?: string): SimPlayer => {
                 const haul = tutorialHaul();
+                if (START_LEVEL) return { starter, partner, level: START_LEVEL, bag: haul.items };
                 return { starter, partner, level: haul.starterLevel, starterXp: haul.starterXp, partnerLevel: haul.partnerLevel, partnerXp: haul.partnerXp, bag: haul.items };
             };
             const play = async (condition: string, starter: string, players: SimPlayer[], useItems: boolean, k: string) => {
@@ -100,19 +105,19 @@ describe('opening-dungeon sim', () => {
                 for (const partner of PARTNER_CANDIDATES.filter((p, i) => p !== starter && i % PARTNER_STEP === 0)) {
                     const k = `${kind(starter)} + ${kind(partner)}`;
                     await play('solo, tutorial played', starter, [haulFor(starter, partner)], true, k);
-                    const skipped: SimPlayer = { starter, partner, level: BALANCE.starterLevel };
+                    const skipped: SimPlayer = { starter, partner, level: START_LEVEL ?? BALANCE.starterLevel };
                     await play('solo, tutorial skipped', starter, [skipped], true, k);
                     await play('solo, skipped, no items used', starter, [skipped], false, k);
                 }
                 for (const mate of STARTERS) {
                     const k = `${kind(starter)} + ${kind(mate)}`;
                     await play('party of 2, tutorial played', starter, [haulFor(starter), haulFor(mate)], true, k);
-                    await play('party of 2, tutorial skipped', starter, [{ starter, level: BALANCE.starterLevel }, { starter: mate, level: BALANCE.starterLevel }], true, k);
+                    await play('party of 2, tutorial skipped', starter, [{ starter, level: START_LEVEL ?? BALANCE.starterLevel }, { starter: mate, level: START_LEVEL ?? BALANCE.starterLevel }], true, k);
                 }
             }
             const floorLevels = Array.from({ length: floors }, (_, i) => (FLAT || EASE ? flat : dungeonEnemyLevel)(def, i + 1));
             const lines: string[] = [];
-            lines.push(`## ${def.displayName} (${EASE ? `what-if ease ${EASE.join(',')}` : FLAT ? 'ramp without the ease' : 'as shipped'}): floors Lv ${floorLevels.join(' / ')}, boss Lv ${dungeonLevel(def.index) + BALANCE.dungeonBossLevelOffset}`);
+            lines.push(`## ${def.displayName} (${EASE ? `what-if ease ${EASE.join(',')}` : FLAT ? 'ramp without the ease' : 'as shipped'}): floors Lv ${floorLevels.join(' / ')}, boss Lv ${dungeonBossLevel(def)}${START_LEVEL ? `, teams start at Lv ${START_LEVEL}` : ''}`);
             lines.push('');
             lines.push(`${RUNS} seeded runs per starter and partner pair (solo) or per starter pair (party). Deaths are the share of all runs that ended on that floor (B = the boss floor).`);
             lines.push('');

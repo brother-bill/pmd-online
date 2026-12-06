@@ -8,7 +8,8 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
 import { DUNGEON_MYSTERY_URL, floorGenerationView } from './lib/floor-generation';
-import type { WikiFigure } from './wiki.models';
+import type { WikiArt, WikiFigure, WikiGalleryFigure } from './wiki.models';
+import { WikiArtComponent } from './wiki-art/wiki-art.component';
 import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from './wiki-media';
 import { applyWikiReaderHead } from './wiki-head';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';
@@ -27,6 +28,7 @@ import { fragmentSectionId } from './damage-calculator/calculator-link';
         NgTemplateOutlet,
         OnlineUnavailableComponent,
         PlantingTimelapseComponent,
+        WikiArtComponent,
         WikiDiscussionComponent,
         WikiPlantingGuideButtonComponent,
         WikiSpawnFinderComponent,
@@ -57,6 +59,14 @@ export class WikiComponent implements OnInit {
         if (figure.kind !== 'capture') return null;
         const media = WIKI_MEDIA[figure.media];
         return { still: wikiMediaStill(media), loop: wikiMediaLoop(media), width: media.width, height: media.height, altKey: media.altKey };
+    }
+    /** A gallery figure, or null for any other kind. */
+    protected galleryOf(figure: WikiFigure): WikiGalleryFigure | null {
+        return figure.kind === 'gallery' ? figure : null;
+    }
+    /** A gallery tile's pictures: a portrait large, its item beside it smaller, a lone item in between. */
+    protected artSize(art: WikiArt, first: boolean): number {
+        return art.kind === 'species' ? 4 : first ? 3 : 2;
     }
     private readonly document = inject(DOCUMENT);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
