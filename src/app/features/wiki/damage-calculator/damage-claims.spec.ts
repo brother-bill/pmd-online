@@ -154,14 +154,17 @@ const NO_LAYERS: LandedDamageLayers = {
 const rollMultihitCount = (multihit: number | number[]): number => rollHitCount(dexHitCount(multihit));
 
 describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FACTOR_TABLE)', () => {
-    it('super effective ×1.4, not very effective ×0.7, a main-series immunity ×0.5 and the four true immunities ×0', () => {
+    it('super effective ×1.4, not very effective ×0.7, a main-series immunity ×0.5 and the two true immunities ×0', () => {
         expect(toPMDEffectiveness(2)).toBe(PMD_SUPER_EFFECTIVE);
         expect(PMD_SUPER_EFFECTIVE).toBe(1.4);
         expect(toPMDEffectiveness(0.5)).toBe(PMD_NOT_EFFECTIVE);
         expect(PMD_NOT_EFFECTIVE).toBe(0.7);
         expect(toPMDEffectiveness(0, 'Ground', 'Flying')).toBe(PMD_IMMUNE);
         expect(PMD_IMMUNE).toBe(0.5);
-        for (const [attack, defend] of [['Normal', 'Ghost'], ['Ghost', 'Normal'], ['Electric', 'Ground'], ['Fighting', 'Ghost']] as const) {
+        // Normal and Fighting into a Ghost are halved, as in Explorers of Sky (#5647).
+        expect(toPMDEffectiveness(0, 'Normal', 'Ghost')).toBe(PMD_IMMUNE);
+        expect(toPMDEffectiveness(0, 'Fighting', 'Ghost')).toBe(PMD_IMMUNE);
+        for (const [attack, defend] of [['Ghost', 'Normal'], ['Electric', 'Ground']] as const) {
             expect(toPMDEffectiveness(0, attack, defend)).toBe(PMD_TRUE_IMMUNE);
         }
     });
@@ -173,7 +176,8 @@ describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FA
         expect(PMD_ERRATIC_NOT_EFFECTIVE).toBe(0.5);
         expect(toPMDEffectiveness(0, 'Ground', 'Flying', true)).toBe(PMD_ERRATIC_IMMUNE);
         expect(PMD_ERRATIC_IMMUNE).toBe(0.25);
-        expect(toPMDEffectiveness(0, 'Normal', 'Ghost', true)).toBe(0);
+        expect(toPMDEffectiveness(0, 'Normal', 'Ghost', true)).toBe(PMD_ERRATIC_IMMUNE);
+        expect(toPMDEffectiveness(0, 'Ghost', 'Normal', true)).toBe(0);
     });
 
     it('two weaknesses multiply to ×1.96 (Electric on Water/Flying)', () => {
@@ -189,38 +193,46 @@ describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FA
         expect(trace.afterType).toBeCloseTo(trace.middle! * 1.96 / 4, 10);
     });
 
-    it('a main-series immunity "listed as ×0.5" does exactly 1, every roll (wiki type-chart note says "usually")', () => {
-        // Mud-Slap (Ground) into Pidgey (Flying): the calc returns 0, and no
-        // ratio recovers a 0, so the ×0.5 factor never reaches the damage.
-        const { result, trace } = explain('Sandshrew', 'Pidgey', 'Mud-Slap');
-        expect(trace.pmdTypeFactor).toBe(0.5);
-        expect(trace.middle).toBe(0);
-        expect(new Set(result.damageRolls)).toEqual(new Set([1]));
-        // Psychic on Dark, the same.
-        expect(new Set(explain('Abra', 'Poochyena', 'Confusion').result.damageRolls)).toEqual(new Set([1]));
+    it('a main-series immunity listed as ×0.5 is real half damage, rolled as if neutral (wiki type-chart note, step "type-halved")', () => {
+        // Earthquake (Ground) into Pidgey (Flying): the calc rolls the Flying
+        // slot neutral, and the PMD factor halves it.
+        const halved = explain('Sandshrew', 'Pidgey', 'Earthquake');
+        const grounded = explain('Sandshrew', 'Pidgey', 'Earthquake', { gravity: true });
+        expect(halved.trace.immunityHalved).toBe(true);
+        expect(halved.trace.pmdTypeFactor).toBe(0.5);
+        expect(halved.trace.mainlineTypeFactor).toBe(1);
+        expect(halved.trace.middle).toBe(grounded.trace.middle);
+        expect(halved.trace.afterType).toBeCloseTo(grounded.trace.afterType! / 2, 10);
+        expect(halved.result.damage[0]).toBeGreaterThan(1);
+        // Tackle into a Ghost, the same.
+        const ghost = explain('Rattata', 'Gastly', 'Tackle');
+        expect(ghost.result.typeEffectiveness).toBe(0.5);
+        expect(ghost.trace.immunityHalved).toBe(true);
     });
 
     it('calculatePMDDamage clamps a true immunity\'s rolls to 1 but reports effectiveness 0 (pmd-damage.ts header)', () => {
-        const result = calculatePMDDamage('Rattata', 'Gastly', 'Tackle', { attackerLevel: LEVEL });
+        const result = calculatePMDDamage('Gastly', 'Rattata', 'Lick', { attackerLevel: LEVEL });
         expect(result.typeEffectiveness).toBe(0);
         expect(new Set(result.damageRolls)).toEqual(new Set([1]));
     });
 
-    it('CLAIM WRONG (wiki inShort + type-chart note): a true immunity does 0 in the dungeon, not "at least 1"', () => {
-        const hit = strike(player('Rattata'), foe('Gastly'), 'Tackle', 0.5);
-        expect(hit.hit).toBe(true);
-        expect(hit.damage).toBe(0);
-        expect(hit.messages.some(line => line.key === 'dungeon.log.combat.no-effect')).toBe(true);
+    it('a true immunity does 0 in the dungeon, "It doesn\'t affect", and a halved one "It had little effect" (wiki type-chart note)', () => {
+        const lick = strike(player('Gastly'), foe('Rattata'), 'Lick', 0.5);
+        expect(lick.damage).toBe(0);
+        expect(lick.messages.some(line => line.key === 'dungeon.log.combat.no-effect')).toBe(true);
         // Electric on Ground, the same.
         expect(strike(player('Pikachu'), foe('Geodude'), 'Thunder Shock', 0.5).damage).toBe(0);
+        const tackle = strike(player('Rattata'), foe('Gastly'), 'Tackle', 0.5);
+        expect(tackle.damage).toBeGreaterThan(1);
+        expect(tackle.messages.some(line => line.key === 'dungeon.log.combat.little-effect')).toBe(true);
     });
 
     it('the damage calculator agrees with the dungeon: a true immunity is 0–0, "does not affect"', () => {
         const inputs: CalcInputs = {
             ...defaultInputs(),
-            attacker: { species: 'Rattata', level: LEVEL, ability: 'Run Away', item: '', stage: 0 },
-            defender: { species: 'Gastly', level: LEVEL, ability: 'Levitate', item: '', stage: 0 },
-            move: 'Tackle',
+            attacker: { species: 'Gastly', level: LEVEL, ability: 'Levitate', item: '', stage: 0 },
+            defender: { species: 'Rattata', level: LEVEL, ability: 'Run Away', item: '', stage: 0 },
+            move: 'Lick',
         };
         const matchup = calculateMatchup(inputs);
         expect(matchup.noDamage).toBe('no-effect');

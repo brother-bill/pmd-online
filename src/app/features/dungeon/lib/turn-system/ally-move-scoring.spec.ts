@@ -106,7 +106,7 @@ describe('partner move scoring', () => {
         expect(isScoredPartner(partner, { ...context, neutralSides: true })).toBe(false);
     });
 
-    it('never casts a Normal move at Gastly while it has another option', () => {
+    it('swings at an adjacent Gastly rather than halve a Normal move on it, and reaches with Quick Attack at range', () => {
         const gastly = () => body('foe-1', { x: 4, y: 2 }, 'Gastly', ['Lick'], 'foe');
 
         // Normal moves only: the typeless regular attack is the other option.
@@ -121,12 +121,13 @@ describe('partner move scoring', () => {
         const biter = body('ally-1', { x: 3, y: 2 }, 'Eevee', ['Tackle', 'Quick Attack', 'Bite'], 'partner');
         expect(decisions(biter, partnerRoom(biter, [gastly()])).map(a => a.moveName)).toEqual(Array(40).fill('Bite'));
 
-        // At range, where only Quick Attack reaches, there is nothing worth a
-        // turn: it closes in rather than spending PP on an immunity.
+        // At range, where only Quick Attack reaches, the halved hit (×0.5,
+        // Explorers of Sky, #5647) is still damage: it is worth the turn.
         const far = body('ally-1', { x: 2, y: 2 }, 'Eevee', ['Tackle', 'Quick Attack'], 'partner');
         const context = partnerRoom(far, [gastly()]);
-        expect(bestAllyDamageOption(far, context, noFriendlyFire)).toBeNull();
-        for (const action of decisions(far, context, 10)) expect(action.type).not.toBe('attack');
+        const reach = bestAllyDamageOption(far, context, noFriendlyFire);
+        expect(reach?.moveName).toBe('Quick Attack');
+        expect(estimateStrike(far, gastly(), 'Quick Attack', context)?.effectiveness).toBe(0.5);
     });
 
     it('takes the super-effective move over a stronger resisted one', () => {

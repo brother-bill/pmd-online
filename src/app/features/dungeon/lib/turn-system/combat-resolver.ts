@@ -9,6 +9,7 @@ import {
     explosionDamage,
     getMoveMechanics,
     hpCostAmount,
+    isLittleEffect,
     isStoringMove,
     getPMDMove,
     moveDamageRule,
@@ -334,6 +335,18 @@ const superEffective = (target: DungeonEntity): LogLine =>
 const notVeryEffective = (target: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.not-very-effective', { target: who(target) });
 
+/** Half damage or less (`isLittleEffect`): a Normal move into a Ghost says this, as in Explorers of Sky. */
+const littleEffect = (target: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.little-effect', { target: who(target) });
+
+/** The line a landed hit's type factor earns, or null for a neutral or a true immunity's 0. */
+function effectivenessLine(effectiveness: number, target: DungeonEntity): LogLine | null {
+    if (effectiveness > 1) return superEffective(target);
+    if (isLittleEffect(effectiveness)) return littleEffect(target);
+    if (effectiveness > 0 && effectiveness < 1) return notVeryEffective(target);
+    return null;
+}
+
 const noEffect = (target: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.no-effect', { target: who(target) });
 
@@ -519,7 +532,7 @@ export class CombatResolver {
         // moves and reading as "Tackle the move is weaker than spacebar".
         // It borrows Tackle's power/accuracy/range but is TYPELESS (PMD's
         // regular attack has no type at all): no STAB, no weakness, no
-        // resistance, and — unlike Tackle the move — Ghosts are not immune.
+        // resistance, and — unlike Tackle the move — no halving on a Ghost.
         const isRegularAttack = !action.moveName;
         const moveName = action.moveName ?? REGULAR_ATTACK_MOVE;
 
@@ -991,11 +1004,8 @@ export class CombatResolver {
 
         context.addMessage(usedMoveOn(attacker, moveName, target));
 
-        if ((hit.eff ?? 1) > 1) {
-            messages.push(superEffective(target));
-        } else if ((hit.eff ?? 1) < 1 && (hit.eff ?? 1) > 0) {
-            messages.push(notVeryEffective(target));
-        }
+        const effLine = effectivenessLine(hit.eff ?? 1, target);
+        if (effLine) messages.push(effLine);
         if (hit.crit) messages.push(logLine('dungeon.log.combat.critical'));
 
         let targetDefeated = false;
@@ -2681,10 +2691,9 @@ export class CombatResolver {
         );
 
         // Generate effectiveness messages
-        if (damageResult.typeEffectiveness > 1) {
-            messages.push(superEffective(target));
-        } else if (damageResult.typeEffectiveness > 0 && damageResult.typeEffectiveness < 1) {
-            messages.push(notVeryEffective(target));
+        const effLine = effectivenessLine(damageResult.typeEffectiveness, target);
+        if (effLine) {
+            messages.push(effLine);
         } else if (damageResult.typeEffectiveness === 0) {
             messages.push(noEffect(target));
             for (const msg of messages) context.addMessage(msg);

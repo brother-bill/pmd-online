@@ -69,12 +69,12 @@ describe('partner fight sim', () => {
     });
 
     it('measures what each scenario is about', async () => {
-        // A partner no longer casts at a target its move cannot touch
-        // (ally-move-scoring.ts): against the Ghost it swings the typeless
-        // regular attack, which the sim plays as the engine does (no PP).
+        // Normal moves into a Ghost are halved, not blocked (#5647): nothing
+        // the partner does to the Gastly is wasted, whether it swings the
+        // typeless regular attack beside it or reaches with Quick Attack.
         const immune = (await runPartnerSeeds(scenario('immune-target'), 3)).summary;
         expect(immune.duds.immune).toBe(0);
-        expect(immune.actions.regular).toBeGreaterThan(0);
+        expect(immune.actions.regular + immune.actions.damage).toBeGreaterThan(0);
         expect(immune.partnerDamageDealt).toBeGreaterThan(0);
         // The partner declines Thunder Wave on the Ground foe (#5608), and
         // since Thunder Wave took its Explorers range (the foe in front, not

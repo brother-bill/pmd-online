@@ -231,9 +231,14 @@ describe('battle calculations', () => {
         expect(electric[1]).toContain('Water');
         expect(electric[4]).toContain('Ground');
         expect(TYPE_CHART.rows.find(row => row[0] === 'Ground')![3]).toContain('Flying');
-        // If these change in combat, the type-chart note needs review.
-        expect(calculatePMDDamage('Pikachu', 'Sandshrew', 'Thunder Shock').damage).toEqual([1, 1]);
-        expect(calculatePMDDamage('Sandshrew', 'Pidgey', 'Earthquake').damage).toEqual([1, 1]);
+        // Normal into a Ghost is ×0.5 now (#5647), Ghost into Normal still ×0.
+        expect(TYPE_CHART.rows.find(row => row[0] === 'Normal')![3]).toContain('Ghost');
+        expect(TYPE_CHART.rows.find(row => row[0] === 'Fighting')![3]).toContain('Ghost');
+        expect(TYPE_CHART.rows.find(row => row[0] === 'Ghost')![4]).toBe('Normal');
+        // If these change in combat, the type-chart note needs review: a true
+        // immunity reports ×0, a halved one is real half damage.
+        expect(calculatePMDDamage('Pikachu', 'Sandshrew', 'Thunder Shock').typeEffectiveness).toBe(0);
+        expect(calculatePMDDamage('Sandshrew', 'Pidgey', 'Earthquake').damage[0]).toBeGreaterThan(1);
     });
 
     it('quotes the tuning numbers the engine uses', () => {
@@ -616,17 +621,20 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(text).not.toMatch(/every hit does at least 1|usually does only that 1/);
         const chart = section('battle').topics.find(t => t.title === 'The type chart')!;
         expect(chart.note).toContain('does no damage at all');
-        expect(chart.note).toContain('listed as ×0.5 does exactly 1');
+        expect(chart.note).toContain('Ghost on Normal and Electric on Ground');
+        expect(chart.note).toContain('real half damage');
         const matchup = calculateMatchup({
             ...defaultInputs(),
-            attacker: { species: 'Rattata', level: 50, ability: 'Run Away', item: '', stage: 0 },
-            defender: { species: 'Gastly', level: 50, ability: 'Levitate', item: '', stage: 0 },
-            move: 'Tackle',
+            attacker: { species: 'Gastly', level: 50, ability: 'Levitate', item: '', stage: 0 },
+            defender: { species: 'Rattata', level: 50, ability: 'Run Away', item: '', stage: 0 },
+            move: 'Lick',
         });
         expect(matchup.noDamage).toBe('no-effect');
         expect(matchup.range).toEqual([0, 0]);
-        // A main-series immunity (×0.5) is exactly 1 on every roll.
-        expect(new Set(calculatePMDDamage('Sandshrew', 'Pidgey', 'Mud-Slap', { attackerLevel: 50 }).damageRolls)).toEqual(new Set([1]));
+        // A main-series immunity (×0.5) is real half damage (#5647).
+        const halved = calculatePMDDamage('Rattata', 'Gastly', 'Tackle', { attackerLevel: 50 });
+        expect(halved.typeEffectiveness).toBe(0.5);
+        expect(halved.damage[0]).toBeGreaterThan(1);
     });
 
     it('gives Grimy Food all three outcomes at BALANCE.grimyStatusChance (item-effects-claims: poison, sleep or muzzled)', () => {
