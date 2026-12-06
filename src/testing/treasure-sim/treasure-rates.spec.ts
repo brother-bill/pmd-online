@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
     MARKET_CONFIG,
     VAULT_ELIGIBLE_ITEM_IDS,
@@ -154,10 +154,13 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
     // one run each, ~6 ms a floor.
     const DUNGEONS = ['tiny-woods', 'mt-blaze', 'sky-tower', 'water-maze', 'silent-chasm'];
     const FLOORS_EACH = 10;
-    // Built on first use rather than at collection, so their cost shows in
-    // the test that pays it.
+    // The sample is a fixture two tests read, built once in this hook. It
+    // was built on first use, which charged all ~250 ms of it to whichever
+    // test came first (the seal's), inside that test's 5 s: on a loaded CI
+    // worker that test timed out (2026-12-06) on work that was not its own.
     let built: ReturnType<typeof buildFloors> | undefined;
-    const floors = () => (built ??= buildFloors());
+    beforeAll(() => { built = buildFloors(); });
+    const floors = () => built!;
     function buildFloors() {
         return DUNGEONS.flatMap(id => {
             const def = DUNGEON_REGISTRY.find(d => d.id === id)!;
