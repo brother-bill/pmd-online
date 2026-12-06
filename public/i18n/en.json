@@ -9413,6 +9413,7 @@
                 "aquaRing": "Heals {{heal}} HP every {{turns}} turns.",
                 "wish": "Natural recovery is {{percent}}% of max HP every turn.",
                 "sureShot": "Its moves never miss.",
+                "setDamage": "Every attack it lands deals {{damage}} HP.",
                 "luckyChant": "Critical hits cannot land on it.",
                 "followMe": "Enemies in sight attack it first.",
                 "paused": "Can't act at all.",
@@ -17916,6 +17917,10 @@
                     "applied": "{{name}} took aim!",
                     "expired": "{{name}}'s aim is no longer sure."
                 },
+                "setDamage": {
+                    "applied": "{{name}}'s attacks will deal set damage!",
+                    "expired": "{{name}}'s attacks no longer deal set damage."
+                },
                 "luckyChant": {
                     "applied": "{{name}} is shielded from critical hits!",
                     "expired": "{{name}}'s Lucky Chant wore off."
@@ -18515,6 +18520,7 @@
                 "aquaRing": "Aqua Ring",
                 "wish": "Wish",
                 "sureShot": "Sure Shot",
+                "setDamage": "Set Damage",
                 "luckyChant": "Lucky Chant",
                 "followMe": "Decoy",
                 "paused": "Paused",

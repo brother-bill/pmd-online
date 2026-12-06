@@ -95,7 +95,9 @@ function todaysValues(name: string) {
         damageRule: dex ? (moveDamageRule(dex.id) ?? null) : null,
         // Combat fired a self-KO only on `'always'`; the ally AI refused any truthy one.
         selfKo: dex?.selfdestruct === 'always' ? 'always' : dex?.selfdestruct ? 'ifHit' : null,
-        charge: !!dex?.flags.charge,
+        // The charge ticket's EoS fact (doc 83 §3.8): Focus Punch is a
+        // two-turn move in Explorers of Sky, which the dex does not flag.
+        charge: !!dex?.flags.charge || dex?.id === 'focuspunch',
         recharge: dex?.self?.volatileStatus === 'mustrecharge',
         effects: (dex?.secondaries ?? []).map(secondary => {
             const lays = secondary.volatileStatus ?? secondary.status;

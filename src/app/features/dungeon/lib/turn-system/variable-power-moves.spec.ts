@@ -169,7 +169,7 @@ describe('Magnitude: one host roll per use, the same number on every screen', ()
         const outcome = strike(world, MAGNITUDE, 9);
         const row = PMD_VARIABLE_DAMAGE.magnitude.find(r => r.level === magnitudeLevels(outcome.log)[0])!;
         const hit = (id: string) => outcome.strikes.flatMap(s => s.hits).find(h => h.targetEnemyId === id)!;
-        expect(hit('enemy-0').damage).toBe(Math.floor(row.damage * PMD_VARIABLE_DAMAGE.diggingScalar * 1.5));
+        expect(hit('enemy-0').damage).toBe(Math.floor(row.damage * PMD_VARIABLE_DAMAGE.hiddenBodyScalar * 1.5));
         expect(hit('enemy-1').damage).toBe(Math.floor(row.damage * 1.5));
     });
 });
