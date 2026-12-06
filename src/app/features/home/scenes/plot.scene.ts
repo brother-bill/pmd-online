@@ -259,6 +259,7 @@ import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend
 import { FRIEND_PLOT_SLOTS, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../config/friend-plots';
 import { WARES_KEEPER, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
+import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 
 /** How a dialog opens over the plot: the yard stays visible behind it. */
 /** The bell a `ring` sounds: the guild's assembly bell (`act4-square-cutscenes`, the café's order bell). */
@@ -359,8 +360,14 @@ const WATER_REFUSAL_KEYS: Record<WaterRefusal, string> = {
 /** A resident standing in the house (doc 22 §7). */
 interface ResidentSprite {
     id: string;
-    /** Species name — also the label and the `.species_<slug>` variant key. */
+    /** Species name — the sprite and the `.species_<slug>` variant key. */
     name: string;
+    /**
+     * The cursor's label: the owner's nickname for one of their own
+     * residents, else the species. A visited house's residents arrive as
+     * species only (doc 22 §6.2), so theirs is always the species.
+     */
+    label: string;
     /** The coat it was loaded in — the 3D view draws the same one. */
     shiny: boolean;
     cell: { x: number; y: number };
@@ -3488,7 +3495,7 @@ export class PlotScene extends DistrictScene {
             const inner = this.atInnerDoor();
             const label = inner ? this.storyText(`story.home.room.go.${inner.to}`)
                 : this.atDoor() ? this.storyText('story.home.plot.leave')
-                : this.nearbyResident()?.name ?? (verb ? this.interactionLabel(verb) : '');
+                : this.nearbyResident()?.label ?? (verb ? this.interactionLabel(verb) : '');
             // The piece the key reaches is what a 3D room outlines; the doorway and a resident are not pieces.
             if (verb && !inner && !this.atDoor() && !this.nearbyResident()) this.promptTarget = { kind: 'piece', instanceId: verb.target.item.instanceId };
             this.interactPrompt.setText(this.interactionPrompt(label))
@@ -6346,7 +6353,7 @@ export class PlotScene extends DistrictScene {
                 return;
             }
             this.cursorLabel
-                .setText(resident ? resident.name : '')
+                .setText(resident ? resident.label : '')
                 .setPosition(world.x + CELL_PX / 2, world.y - 2)
                 .setVisible(!!resident);
         }
@@ -6476,7 +6483,7 @@ export class PlotScene extends DistrictScene {
     private async spawnResidents(room: RoomLayout): Promise<void> {
         if (this.lotView()) return;
         const visit = this.stagingGeneration;
-        let residents: { id: string; species: string; shiny: boolean }[];
+        let residents: { id: string; species: string; shiny: boolean; label?: string }[];
         const visited = this.visits.snapshot();
         if (visited) {
             // A visited house's people arrive as SPECIES, never as roster
@@ -6490,6 +6497,7 @@ export class PlotScene extends DistrictScene {
                     id: entry.id,
                     species: entry.species,
                     shiny: !!entry.shiny,
+                    label: pokemonName(entry),
                 }));
             } catch {
                 return; // a house with nobody in it is still a house
@@ -6537,6 +6545,7 @@ export class PlotScene extends DistrictScene {
                 this.residentSprites.set(entry.id, {
                     id: entry.id,
                     name: entry.species,
+                    label: entry.label ?? entry.species,
                     shiny: entry.shiny,
                     cell,
                     dir: 'down',

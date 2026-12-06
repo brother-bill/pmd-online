@@ -397,6 +397,14 @@ export interface EntityStats {
 export interface DungeonEntity {
     readonly id: string;
     readonly speciesName: string;
+    /**
+     * What the player named this Pokémon (`PmdRosterEntry.nickname`), on
+     * this client's own leader and party only; never on a foe or a peer's
+     * marker, and never sent over the wire. Words only: the log (`who`) and
+     * the HUD (`entityName`) read it, and nothing in combat does, so it can
+     * never change an outcome. `speciesName` stays the identity.
+     */
+    nickname?: string;
     readonly pokemonId: string;
     position: GridPosition;
     direction: Direction8;
@@ -871,6 +879,8 @@ export interface MoveSlotSnapshot {
 export interface DungeonEntitySnapshot {
     id: string;
     speciesName: string;
+    /** The player's own name for it (`DungeonEntity.nickname`); the HUD reads `entityName`. */
+    nickname?: string;
     pokemonId: string;
     position: GridPosition;
     direction: Direction8;

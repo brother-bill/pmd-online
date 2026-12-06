@@ -159,7 +159,7 @@ export class TownItemUseDialogComponent {
                 row.isLeader ? this.t('story.bag.target.you') : '',
                 row.inParty && !row.isLeader ? this.t('story.town_use.in-party') : '',
             ].filter(Boolean);
-            const label = [`${row.species}  ${this.t('story.bag.target.level', { level: row.level })}`, ...marks].join(' ');
+            const label = [`${row.name}  ${this.t('story.bag.target.level', { level: row.level })}`, ...marks].join(' ');
             const fact = translateLine(row.fact, translate);
             return {
                 label,
@@ -192,7 +192,7 @@ export class TownItemUseDialogComponent {
         if (event.option.refused) {
             // The row's own fact is the reason ("already knows Thunder").
             this.notice.set(this.t('story.bag.target.refused', {
-                name: row.species,
+                name: row.name,
                 reason: translateLine(row.fact, (key, params) => this.t(key, params)),
             }));
             return;

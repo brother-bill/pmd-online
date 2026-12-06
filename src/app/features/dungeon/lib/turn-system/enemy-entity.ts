@@ -45,6 +45,8 @@ export class EnemyEntity implements DungeonEntity {
     /** Weekly raid boss: steeper damage scalar, a low-HP enrage phase, and a Haze reset of a stacked foe. */
     isRaidBoss = false;
     isShiny = false;
+    /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
+    nickname?: string;
     /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */
     isPassive = false;
     /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */

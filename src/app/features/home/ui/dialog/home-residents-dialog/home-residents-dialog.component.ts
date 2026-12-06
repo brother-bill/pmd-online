@@ -31,6 +31,7 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
 import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Which list a cell came from — the action it offers is the difference. */
@@ -222,7 +223,7 @@ type ResidentSide = 'here' | 'waiting';
                                 } @else { ? }
                             </span>
                             <div class="panel-lines">
-                                <h3 class="panel-title">{{ entry.species }}</h3>
+                                <h3 class="panel-title">{{ nameOf(entry) }}</h3>
                                 <p class="panel-sub">{{ summary(entry) }}</p>
                             </div>
                         </div>
@@ -232,7 +233,7 @@ type ResidentSide = 'here' | 'waiting';
                                 type="button"
                                 libGameBtn variant="secondary" class="action"
                                 [attr.aria-label]="
-                                    t('story.home.residents.move-out-label', { item: entry.species })
+                                    t('story.home.residents.move-out-label', { item: nameOf(entry) })
                                 "
                                 (click)="moveOut(entry)">
                                 {{ t('story.home.residents.move-out') }}
@@ -248,7 +249,7 @@ type ResidentSide = 'here' | 'waiting';
                                 [class.blocked]="full()"
                                 [attr.aria-disabled]="full() ? 'true' : null"
                                 [attr.aria-label]="
-                                    t('story.home.residents.move-in-label', { item: entry.species })
+                                    t('story.home.residents.move-in-label', { item: nameOf(entry) })
                                 "
                                 (click)="moveIn(entry)">
                                 {{ t('story.home.residents.move-in') }}
@@ -727,9 +728,14 @@ export class HomeResidentsDialogComponent {
         this.cursor.set(index);
     }
 
+    /** What the team calls this Pokémon: its nickname, else its species. */
+    protected nameOf(entry: PmdRosterEntry): string {
+        return pokemonName(entry);
+    }
+
     protected cellLabel(entry: PmdRosterEntry): string {
         return this.t('story.home.residents.cell-label', {
-            item: entry.species,
+            item: pokemonName(entry),
             level: String(entry.level),
         });
     }
@@ -737,7 +743,7 @@ export class HomeResidentsDialogComponent {
     /** Name, level and typing — the line the info pane and the panel share. */
     protected summary(entry: PmdRosterEntry): string {
         return this.t('story.home.residents.summary', {
-            item: entry.species,
+            item: pokemonName(entry),
             level: String(entry.level),
             types: (getPMDSpecies(entry.species)?.types ?? []).join(' / ') || '—',
         });
@@ -764,18 +770,18 @@ export class HomeResidentsDialogComponent {
             this.side() === 'here'
                 ? {
                       label: this.t('story.home.residents.move-out'),
-                      ariaLabel: this.t('story.home.residents.move-out-label', { item: entry.species }),
+                      ariaLabel: this.t('story.home.residents.move-out-label', { item: pokemonName(entry) }),
                       primary: true,
                       run: () => this.moveOut(entry),
                   }
                 : {
                       label: this.t('story.home.residents.move-in'),
-                      ariaLabel: this.t('story.home.residents.move-in-label', { item: entry.species }),
+                      ariaLabel: this.t('story.home.residents.move-in-label', { item: pokemonName(entry) }),
                       primary: true,
                       run: () => this.moveIn(entry),
                   };
         return {
-            title: entry.species,
+            title: pokemonName(entry),
             subtitle: this.summary(entry),
             iconUrl: this.portraitUrls().get(entry.species),
             actions: [action],
@@ -783,7 +789,7 @@ export class HomeResidentsDialogComponent {
     });
 
     protected panelLabel(entry: PmdRosterEntry): string {
-        return this.t('story.home.residents.actions-label', { item: entry.species });
+        return this.t('story.home.residents.actions-label', { item: pokemonName(entry) });
     }
 
     protected openPanel(entry: PmdRosterEntry, index: number): void {
@@ -838,8 +844,8 @@ export class HomeResidentsDialogComponent {
         const result = await this.service.assign(entry.id);
         this.notice.set(
             result.ok
-                ? this.t('story.home.residents.moved-in', { item: entry.species })
-                : this.t(residentRefusalKey(result.reason), { item: entry.species }),
+                ? this.t('story.home.residents.moved-in', { item: pokemonName(entry) })
+                : this.t(residentRefusalKey(result.reason), { item: pokemonName(entry) }),
         );
         // A refusal leaves the panel open — the Pokémon is still a candidate
         // and the reason is above the button that was just pressed. Only an
@@ -850,7 +856,7 @@ export class HomeResidentsDialogComponent {
 
     protected async moveOut(entry: PmdRosterEntry): Promise<void> {
         await this.service.remove(entry.id);
-        this.notice.set(this.t('story.home.residents.moved-out', { item: entry.species }));
+        this.notice.set(this.t('story.home.residents.moved-out', { item: pokemonName(entry) }));
         if (this.panelEntry()) this.closePanel();
         await this.refresh();
     }

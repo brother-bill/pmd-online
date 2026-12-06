@@ -106,6 +106,7 @@ import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
+import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 
 const PROFILE_ID = 'main';
@@ -1720,6 +1721,30 @@ export class SaveService {
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
         await doc.incrementalPatch(patch);
+    }
+
+    /**
+     * Name one of the team's Pokémon, or clear its name (`null`, or an empty
+     * field). Refuses, and writes nothing, exactly when `checkNickname` does;
+     * a member that is not on the roster is `{ ok: false, reason: 'missing' }`.
+     * The caller marks the save dirty for sync, as every roster write does.
+     */
+    async setNickname(
+        id: string,
+        raw: string | null,
+    ): Promise<NicknameCheck | { ok: false; reason: 'missing' }> {
+        const check = checkNickname(raw ?? '');
+        if (!check.ok) return check;
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return { ok: false, reason: 'missing' };
+        // A modify, not a patch: clearing has to DELETE the key, and a patch
+        // of `undefined` is not a deletion the schema validator accepts.
+        await doc.incrementalModify(current => {
+            const { nickname: _former, ...rest } = current;
+            return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
+        });
+        return check;
     }
 
     /**

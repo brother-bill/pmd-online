@@ -3,6 +3,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { EvolutionSceneService } from '../../../services/evolution-scene.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import {
@@ -78,7 +79,7 @@ interface EvolutionRow {
                 @for (row of rows(); track row.member.id) {
                 <li class="row">
                     <span class="name">
-                        {{ row.member.species }} <small>{{ t('common_units.level', { level: row.member.level }) }}</small>
+                        {{ nameOf(row.member) }} <small>{{ t('common_units.level', { level: row.member.level }) }}</small>
                     </span>
                     @if (row.options.length > 0) {
                     <span class="options">
@@ -87,7 +88,7 @@ interface EvolutionRow {
                             type="button"
                             libGameBtn variant="secondary" class="action"
                             [attr.aria-label]="
-                                t('story.spring.evolve-aria', { species: row.member.species, into: option.toSpecies })
+                                t('story.spring.evolve-aria', { species: nameOf(row.member), into: option.toSpecies })
                             "
                             (click)="evolve(row.member, option)">
                             → {{ option.toSpecies }}
@@ -347,6 +348,11 @@ export class LuminousSpringDialogComponent {
         const active = host.ownerDocument.activeElement;
         if (active && active !== host.ownerDocument.body && host.contains(active)) return;
         (host.querySelector<HTMLElement>('button.action') ?? host.querySelector<HTMLElement>('button'))?.focus();
+    }
+
+    /** What the team calls this Pokémon: its nickname, else its species. */
+    protected nameOf(member: PmdRosterEntry): string {
+        return pokemonName(member);
     }
 
     protected hasIcon(itemId: string): boolean {

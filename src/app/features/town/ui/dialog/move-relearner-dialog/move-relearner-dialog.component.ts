@@ -7,6 +7,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import {
     eggMoveBaseSpecies,
     eggMovesFor,
@@ -189,7 +190,7 @@ export class MoveRelearnerDialogComponent {
             case 'member':
                 return this.party().length
                     ? this.party().map(entry => ({
-                          label: `${entry.species}  Lv ${entry.level}`,
+                          label: `${pokemonName(entry)}  Lv ${entry.level}`,
                           value: entry.id,
                       }))
                     : [{ label: this.t('story.relearner.no-party'), value: '', disabled: true }];
@@ -264,10 +265,12 @@ export class MoveRelearnerDialogComponent {
         switch (this.step()) {
             case 'member':
                 return this.t('story.relearner.hint.member');
-            case 'page':
+            case 'page': {
+                const member = this.member();
                 return this.t('story.relearner.hint.page', {
-                    name: this.member()?.species ?? '',
+                    name: member ? pokemonName(member) : '',
                 });
+            }
             case 'move':
                 return this.page() === 'egg'
                     ? this.t('story.relearner.hint.egg', {
@@ -403,7 +406,7 @@ export class MoveRelearnerDialogComponent {
         await this.reload();
         this.notice.set(
             this.t(forget ? 'story.relearner.done.swap' : 'story.relearner.done.learn', {
-                name: entry.species,
+                name: pokemonName(entry),
                 move: learn,
                 forgot: forget ?? '',
             }),

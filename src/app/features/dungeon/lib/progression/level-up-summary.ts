@@ -1,4 +1,5 @@
 import type { EntityStats } from '../turn-system/entity-types';
+import { entityName } from '../turn-system/log-ref';
 import { applyLevelUps, type LevelUpResult } from './level-up';
 import { LEVEL_UP_STAT_KEYS, type LevelUpStatKey, type LevelUpStatLine, type LevelUpSummary } from '../../../../shared/types/level-up';
 
@@ -9,6 +10,8 @@ export type LevelStats = { readonly level: number } & Readonly<Record<LevelUpSta
 export interface LevelUpSubject {
     readonly id: string;
     readonly speciesName: string;
+    /** The player's own name for it (`DungeonEntity.nickname`). */
+    readonly nickname?: string;
     readonly isShiny?: boolean;
 }
 
@@ -31,7 +34,7 @@ export function levelUpSummary(subject: LevelUpSubject, before: LevelStats, afte
     for (const key of LEVEL_UP_STAT_KEYS) stats[key] = { from: before[key], to: after[key] };
     return {
         id: subject.id,
-        name: subject.speciesName,
+        name: entityName(subject),
         species: subject.speciesName,
         shiny: subject.isShiny === true,
         fromLevel: before.level,

@@ -129,6 +129,8 @@ export type LeaderSwitchRefusal =
 export interface SwitchCandidate {
     id: string;
     speciesName: string;
+    /** The player's own name for it (`DungeonEntity.nickname`); the announcement reads `entityName`. */
+    nickname?: string;
     /** Sprite id (4-digit dex) for the rebuilt leader. */
     pokemonId: string;
     tile: GridPosition;
