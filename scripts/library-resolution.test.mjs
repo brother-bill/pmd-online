@@ -188,8 +188,8 @@ test('package.json pins the toolchain it installs itself', () => {
 test('pnpm-workspace.yaml is this root, over the nested libraries it compiles', () => {
     const workspace = text('pnpm-workspace.yaml');
     const packages = [...workspace.split(/^packages:\n/m)[1].matchAll(/^\s+- '([^']+)'/gm)].map(m => m[1]);
+    // The root is pnpm's without being listed; listed, turbo sees it twice.
     assert.deepEqual(packages, [
-        '.',
         'libs/kit/ngx-ui',
         'libs/kit/ngx-utils',
         'libs/kit/ngx-auth',

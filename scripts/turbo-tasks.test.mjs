@@ -136,8 +136,9 @@ test('the nested libraries build through turbo, dependencies first, into their d
         const ngPackage = JSON.parse(read(`libs/kit/${name}/ng-package.json`));
         assert.deepEqual(turbo.tasks[`@singularity/${name}#build`].outputs, [`${ngPackage.dest}/**`], name);
     }
-    // The app's own build is the deploy's, never a cached library build.
-    assert.equal(turbo.tasks['@singularity/pmd-online#build'].cache, false);
+    // The app's own build is the deploy's (`pnpm run build`), never a library build here.
+    const dry = dryRun(['build']);
+    assert.ok(dry.tasks.every(task => task.package !== '//'), dry.tasks.map(task => task.taskId).join(', '));
 });
 
 test('a Corepack-only environment gets a pnpm shim that starts the running package manager', () => {
@@ -171,6 +172,14 @@ function dryRun(tasks) {
 
 /** The docs Markdown files a spec reads, which turbo.json names one by one. */
 const DOC_LITERALS = turbo.tasks['//#test:full'].inputs.filter(glob => /^docs\/[^*!]*\.md$/.test(glob));
+
+test('turbo sees the app once, as the root, so its hash is the same run after run', () => {
+    const runs = [1, 2, 3, 4].map(() => dryRun(['typecheck:tsc']));
+    assert.ok(runs[0].packages.includes('//'));
+    // Listed again as a package, the root's lockfile hash came from either entry at random.
+    assert.ok(!runs[0].packages.includes('@singularity/pmd-online'), runs[0].packages.join(', '));
+    assert.deepEqual(new Set(runs.map(run => run.tasks[0].hash)).size, 1);
+});
 
 test('the cached tasks hash the sources, the nested libraries, angular.json and the lockfile, and no docs prose', t => {
     const dry = dryRun(CACHED);

@@ -293,13 +293,6 @@
             ],
             "outputs": ["dist/**"]
         },
-        // pnpm-workspace.yaml lists `.`, so turbo also sees the app as the
-        // package @singularity/pmd-online, and the generic `build` above would
-        // reach it in an unfiltered `turbo run build`. Its build is the deploy's
-        // (`pnpm run build`, straight to ng build), so it is never cached here.
-        "@singularity/pmd-online#build": {
-            "cache": false
-        },
         // The Angular libraries write where their ng-package.json `dest` says,
         // ../../../dist/libs/kit/<name> (dist/libs/kit/<name> under this root,
         // the same string singularity's turbo.json carries).
