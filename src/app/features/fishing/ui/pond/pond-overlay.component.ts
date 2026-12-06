@@ -215,6 +215,7 @@ export type PondPanel = 'log' | 'rods';
                         <div id="pond-panel-rods-body" class="panel-body" appPmdDialogScroll aria-labelledby="pond-panel-rods-title">
                             <h4 class="section first">{{ t('story.fishing.ui.rods') }}</h4>
                             <p class="setting-hint">{{ t('story.fishing.ui.rodsHelp') }}</p>
+                            <p class="setting-hint">{{ t('story.fishing.ui.poolsHelp') }}</p>
                             <ul class="rows">
                                 @for (rod of rods; track rod.id) {
                                     <li class="row rod-row" [class.locked]="!isRodUnlocked(rod.id)">
@@ -501,7 +502,6 @@ export class PondOverlayComponent {
             ...FISHING_POOLS.uncommon,
             ...FISHING_POOLS.rare,
             ...FISHING_POOLS.veryRare,
-            ...FISHING_POOLS.legendary,
         ].sort((a, b) => a.dexNo - b.dexNo);
         return all.map(entry => {
             const line = rec.bySpecies[entry.species];

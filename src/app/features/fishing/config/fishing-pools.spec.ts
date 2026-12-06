@@ -1,13 +1,15 @@
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { FISH_TIERS, type FishTier } from '../../../shared/config/fishing/fishing.config';
 import { FISHING_POOLS } from './fishing-pools.generated';
 import { hasSprite } from '../../../shared/config/sprite-coverage';
 
 /**
  * Structural proof over the generated pools (doc 27 §4): every entry can
- * actually render, tiers follow the recruitBase BST bands, and every
- * legendary is pinned to the registry dungeon whose Keeper it is — the
- * Freed-Keeper rule has nothing to gate on otherwise.
+ * actually render, tiers follow the recruitBase BST bands, no legendary is
+ * in them, and every species carries the progress gate the owner set on
+ * 2026-12-06 (base-stage open from the start, everything else where a
+ * dungeon first spawns it).
  */
 describe('fishing pools (generated)', () => {
     const allEntries = FISH_TIERS.flatMap(tier => FISHING_POOLS[tier]);
@@ -33,8 +35,8 @@ describe('fishing pools (generated)', () => {
         }
     });
 
-    it('mortal tiers follow the recruitBase BST bands', () => {
-        const bands: Record<Exclude<FishTier, 'legendary'>, (bst: number) => boolean> = {
+    it('tiers follow the recruitBase BST bands', () => {
+        const bands: Record<FishTier, (bst: number) => boolean> = {
             common: bst => bst <= 320,
             uncommon: bst => bst > 320 && bst <= 420,
             rare: bst => bst > 420 && bst <= 500,
@@ -47,37 +49,46 @@ describe('fishing pools (generated)', () => {
         }
     });
 
-    it('every legendary carries the dungeonId whose Keeper it is', () => {
-        expect(FISHING_POOLS.legendary.length).toBeGreaterThan(0);
-        for (const entry of FISHING_POOLS.legendary) {
-            const dungeon = DUNGEON_REGISTRY.find(d => d.id === entry.keeperDungeonId);
-            expect(dungeon, entry.species).toBeDefined();
-            expect(dungeon?.boss.species).toBe(entry.species);
+    it('holds no legendary or mythical: they are never fishable (owner, 2026-12-06)', () => {
+        const names = new Set(allEntries.map(e => e.species));
+        for (const keeper of ['Suicune', 'Kyogre', 'Palkia', 'Phione', 'Manaphy', 'Keldeo', 'Volcanion', 'Tapu Fini']) {
+            expect(names.has(keeper), keeper).toBe(false);
         }
     });
 
-    it('pins the eight Water-typed Keepers of the registry', () => {
-        const byName = Object.fromEntries(
-            FISHING_POOLS.legendary.map(e => [e.species, e.keeperDungeonId]),
-        );
-        expect(byName).toEqual({
-            Suicune: 'northwind-field',
-            Kyogre: 'stormy-sea',
-            Palkia: 'spacial-rift',
-            Phione: 'miracle-sea',
-            Manaphy: 'waterfall-pond',
-            Keldeo: 'craggy-coast',
-            Volcanion: 'steam-cave',
-            'Tapu Fini': 'water-maze',
-        });
+    it('every base-stage species is open from the first day, and nothing else is', () => {
+        for (const entry of allEntries) {
+            const baseStage =
+                entry.stage === 'basic' || (entry.stage === 'single' && entry.bst <= 350);
+            if (baseStage) expect(entry.opensAtLevel, entry.species).toBe(0);
+            else expect(entry.opensAtLevel, entry.species).toBeGreaterThan(0);
+        }
     });
 
-    it('mortal entries never carry a keeper dungeon', () => {
-        for (const tier of ['common', 'uncommon', 'rare', 'veryRare'] as const) {
-            for (const entry of FISHING_POOLS[tier]) {
-                expect(entry.keeperDungeonId, entry.species).toBeUndefined();
+    it('an evolved species opens where it is first recruitable: the shallowest dungeon spawning it', () => {
+        const firstSpawn = new Map<string, number>();
+        for (const def of DUNGEON_REGISTRY) {
+            const level = dungeonLevel(def.index);
+            for (const spawn of DUNGEON_SPAWN_TABLES[def.id] ?? []) {
+                firstSpawn.set(spawn.species, Math.min(level, firstSpawn.get(spawn.species) ?? Infinity));
             }
         }
+        for (const entry of allEntries.filter(e => e.opensAtLevel > 0)) {
+            expect(entry.opensAtLevel, entry.species).toBe(firstSpawn.get(entry.species));
+        }
+    });
+
+    it('clearing the first dungeon opens no fully evolved species', () => {
+        // The Discord report (2026-12): a level-5 Walrein early in a save.
+        for (const entry of allEntries.filter(e => e.stage === 'final')) {
+            expect(entry.opensAtLevel, entry.species).toBeGreaterThan(dungeonLevel(1));
+        }
+        const walrein = allEntries.find(e => e.species === 'Walrein');
+        expect(walrein?.opensAtLevel).toBeGreaterThan(dungeonLevel(1));
+    });
+
+    it('the common tier is never empty on the first day, so a roll always has a tier', () => {
+        expect(FISHING_POOLS.common.filter(e => e.opensAtLevel === 0).length).toBeGreaterThan(0);
     });
 
     it('no species appears in two tiers', () => {

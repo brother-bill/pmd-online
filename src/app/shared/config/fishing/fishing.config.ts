@@ -19,16 +19,23 @@ import { emotePrizeId, fishingEmotes } from '../emotes/emote-registry';
 
 // ─── Tiers ───
 
-export type FishTier = 'common' | 'uncommon' | 'rare' | 'veryRare' | 'legendary';
+/**
+ * Rarity tiers, banded by BST. There is no legendary tier: legendaries and
+ * mythicals are never fishable (owner, 2026-12-06), so the generator leaves
+ * them out of the pools altogether.
+ */
+export type FishTier = 'common' | 'uncommon' | 'rare' | 'veryRare';
 
 /** Roll order — kept stable so a weighted roll walks tiers deterministically. */
-export const FISH_TIERS: readonly FishTier[] = [
-    'common',
-    'uncommon',
-    'rare',
-    'veryRare',
-    'legendary',
-];
+export const FISH_TIERS: readonly FishTier[] = ['common', 'uncommon', 'rare', 'veryRare'];
+
+/**
+ * Where a species sits on its evolution line, by the spawn generator's own
+ * words (`scripts/generate-spawn-tables.ts`): `basic` evolves and has no
+ * pre-evolution, `mid` has both, `final` only a pre-evolution, `single` has
+ * neither.
+ */
+export type FishStage = 'basic' | 'mid' | 'final' | 'single';
 
 /** One species in a fishing pool (see fishing-pools.generated.ts). */
 export interface FishPoolEntry {
@@ -43,11 +50,25 @@ export interface FishPoolEntry {
      * best-catch cm = baseSizeCm × seeded variance.
      */
     baseSizeCm: number;
+    stage: FishStage;
     /**
-     * Legendary tier only: the dungeon whose Keeper this is. The Freed-Keeper
-     * rule gates the roll on `progress.isCleared(keeperDungeonId)`.
+     * The progress gate (owner, 2026-12-06): this species bites only once the
+     * player has cleared a dungeon of at least this dungeon level
+     * (`fishingProgressLevel`). 0 is open from the pond's first day, which is
+     * every base-stage species: a `basic`, or a `single` weak enough that the
+     * spawn rules let it appear at any depth (BST ≤ 350). Everything else
+     * opens at the lowest dungeon level whose spawn table holds it, i.e.
+     * where it can first be recruited in a dungeon.
      */
-    keeperDungeonId?: string;
+    opensAtLevel: number;
+}
+
+/**
+ * A species is on the line only once its progress gate is open. `reached`
+ * is the player's `fishingProgressLevel`.
+ */
+export function fishOpen(entry: FishPoolEntry, reached: number): boolean {
+    return entry.opensAtLevel <= reached;
 }
 
 // ─── Rods ───
@@ -353,8 +374,10 @@ export function fishingOwnables(): readonly FishingOwnable[] {
 // ─── Daily contest ───
 
 /**
- * The day's contest species — one seeded pick over common + uncommon, keyed
- * on `hash(dayKey + 'fish')` so every client (and an offline one) agrees.
+ * The day's contest species — one seeded pick over the common and uncommon
+ * species open from the pond's first day (`opensAtLevel` 0), so every player
+ * can catch it whatever their progress. Keyed on `hash(dayKey + 'fish')` so
+ * every client (and an offline one) agrees.
  * Keyed on the same game day as the daily board (`ServerClock.gameDay()`).
  *
  * Draws from its own stream, never the gameplay RNG (established pattern:
@@ -366,7 +389,7 @@ export function contestSpeciesForDayKey(
     dayKey: string,
     pools: { common: readonly FishPoolEntry[]; uncommon: readonly FishPoolEntry[] },
 ): FishPoolEntry | null {
-    const eligible = [...pools.common, ...pools.uncommon];
+    const eligible = [...pools.common, ...pools.uncommon].filter(entry => fishOpen(entry, 0));
     if (eligible.length === 0) return null;
     const rng = mulberry32(hashString(`${dayKey}fish`));
     return eligible[Math.floor(rng() * eligible.length)];
