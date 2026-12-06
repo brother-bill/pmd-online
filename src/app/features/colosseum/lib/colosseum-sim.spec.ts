@@ -326,9 +326,11 @@ describe('friendly fire in the pit (BALANCE.colosseum.aiFriendlyFireWeight)', ()
             }
             return action;
         });
-        // Eight seeds: since stat moves play EoS's counts (Leer one step,
-        // not two) the Geodude side thins more slowly, and seeds 1 to 6 end
-        // before it does; 7 and 8 reach it.
+        // Eight seeds. How fast the Geodude side thins moves with every combat
+        // change: stat moves at EoS's counts (Leer one step, not two), the
+        // fixed and HP-based damage rules, and Leer reaching only the foe in
+        // front (its Explorers range). Measured on all three together
+        // (2026-12-05): a quake comes out in seeds 1, 3, 4, 7 and 8.
         for (let seed = 1; seed <= 8; seed++) new ColosseumSim(m, { seed }).run();
         spy.mockRestore();
         // It still comes out once the Geodude side has thinned.
