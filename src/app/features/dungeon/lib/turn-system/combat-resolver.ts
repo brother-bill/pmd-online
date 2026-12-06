@@ -16,6 +16,7 @@ import {
     rollPsywave,
     strikeDamageFactor,
     stageToMultiplier,
+    moveBaseCritRate,
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
 import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
@@ -1916,9 +1917,13 @@ export class CombatResolver {
         // Focus Energy (EoS): a 999% ratio, so the one draw always lands —
         // still drawn, so the seeded stream keeps its shape. Lucky Chant on
         // the target turns any critical away, as the two armors do.
+        // The move's own ratio sets the base (`moveBaseCritRate`): a high one
+        // (Slash, Night Slash, Stone Edge …) starts at `BALANCE.highCritRate`,
+        // a sure one (Wicked Blow, Surging Strikes) at 1, which the same one
+        // draw always lands. The regular attack has the flat rate.
         const critRate = critAssured(attacker)
             ? 1
-            : BALANCE.critRate +
+            : (typeless ? BALANCE.critRate : moveBaseCritRate(moveName)) +
               iqCritBonus(attacker, effectType, target.stats.types) +
               abilityCritBonus(attacker);
         const isCritical =
