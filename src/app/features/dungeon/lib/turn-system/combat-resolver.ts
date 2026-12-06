@@ -28,6 +28,7 @@ import type {
     MoveExplosion,
     MoveGuard,
     MoveHpCost,
+    MoveTrap,
     PMDBeamShape,
     PMDDamageResult,
     PMDMove,
@@ -2882,25 +2883,29 @@ export class CombatResolver {
             const roll = this.applySecondaryEffects(attacker, target, moveName, context);
             secondaries.statusApplied.push(...roll.statusApplied);
             Object.assign(secondaries.boostDeltas, roll.boostDeltas);
-            // TOP-LEVEL volatileStatus (Wrap/Bind's 'partiallytrapped' trap)
-            // — 100% on hit, never inside `secondaries` so the loop above
-            // can't see it. Skip when a secondary already landed the same
-            // status this resolve (no double-apply).
-            //
-            // The attacker goes in as the SOURCE, which is what finishes the
-            // half-built Bind (doc 30 §1.1): the `immobilized` it lays now
-            // remembers its binder, so the status tick can squeeze for it
-            // and free the victim the moment the binder walks off. An
-            // `immobilized` with no source is still the ability version.
+            // TOP-LEVEL volatileStatus — on every landed hit, never inside
+            // `secondaries` so the loop above can't see it. Skip when a
+            // secondary already landed the same status this resolve (no
+            // double-apply). A trap's hold is not laid here: the dex's
+            // `partiallytrapped` on every hit is mainline's, and the
+            // dungeon's is the move's `trap`, just below.
             const topVolatile = mechanics.volatileStatus
                 ? mapDexStatus(mechanics.volatileStatus)
                 : null;
             if (
                 topVolatile &&
+                topVolatile !== 'immobilized' &&
                 !secondaries.statusApplied.includes(topVolatile) &&
                 this.applyVolatile(attacker, target, topVolatile, m => context.addMessage(m), context)
             ) {
                 secondaries.statusApplied.push(topVolatile);
+            }
+            if (
+                mechanics.trap &&
+                !secondaries.statusApplied.includes('immobilized') &&
+                this.layTrap(attacker, target, mechanics.trap, context)
+            ) {
+                secondaries.statusApplied.push('immobilized');
             }
             // On-hit reactions landing on the ATTACKER — PMD abilities (Static /
             // Poison Point / Flame Body / Effect Spore contact status, Rough Skin
@@ -3005,6 +3010,10 @@ export class CombatResolver {
                     target,
                     inflicted,
                     SOURCELESS_INFLICTED.has(inflicted) ? undefined : attacker,
+                    undefined,
+                    // Mean Look's, Block's and Spider Web's Shadow Hold
+                    // lasts EoS's own turns (`move-rules/trapping.ts`).
+                    inflicted === 'immobilized' && mechanics.trap ? { turns: mechanics.trap.turns } : undefined,
                 )
             ) {
                 statusApplied.push(inflicted);
@@ -3601,6 +3610,44 @@ export class CombatResolver {
             );
         }
         return context.applyStatusToEntity?.(target, status, attacker) === true;
+    }
+
+    /**
+     * A damaging hit's hold (doc 83 §3.9, `move-rules/trapping.ts`): Bind's
+     * and Fire Spin's EoS Constriction at 10%, Wrap's every time, a move EoS
+     * never had at the capped chance, each for its own `turns`. Serene Grace
+     * multiplies the chance, as it does a secondary's. A chance under 1 is
+     * one draw; a sure one (Wrap) draws nothing, as the 100% trap always
+     * has. Shield Dust does not refuse it: it is the move's own effect, not
+     * a secondary.
+     *
+     * A `'bind'` goes in with the attacker as its SOURCE, which is what
+     * finishes the half-built Bind (doc 30 §1.1): the `immobilized` it lays
+     * remembers its binder, so the status tick can squeeze for it and free
+     * the victim the moment the binder walks off. A `'hold'` (Spirit
+     * Shackle's) has no source, as Arena Trap's does not.
+     *
+     * The status engine refuses it while a hold is up, and after one comes
+     * off until the freed body starts a turn of its own (doc 83 §5.1,
+     * `RECOVERY_GUARDS`), so repeating the move cannot keep its target held.
+     */
+    private static layTrap(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        trap: MoveTrap,
+        context: TurnEngineContext,
+    ): boolean {
+        const chance = Math.min(1, trap.chance * abilitySecondaryChanceScalar(attacker));
+        if (chance < 1 && gameplayRng() >= chance) return false;
+        return (
+            context.applyStatusToEntity?.(
+                target,
+                'immobilized',
+                trap.kind === 'bind' ? attacker : undefined,
+                undefined,
+                { turns: trap.turns },
+            ) === true
+        );
     }
 
     /**

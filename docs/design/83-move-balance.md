@@ -495,6 +495,52 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Replaces:** the trapping arm of `mapDexStatus` (`status-engine.ts`
   ~2158) as the classifier. The status engine keeps the state itself.
 - **File:** `move-rules/trapping.ts`.
+- **As built (2026-12-05).** Each move's hold is the profile's `trap`
+  (`MoveTrap`: kind, chance, turns), and combat lays it from there
+  (`CombatResolver.layTrap`), no longer from the dex's `partiallytrapped`
+  on every hit. EoS's facts come from the ROM's move handlers in pret's
+  decompilation, under pmdsky-debug's names:
+  - Bind, Clamp, Fire Spin, Sand Tomb and Magma Storm
+    (`DoMoveDamageConstrict10`) and Whirlpool (`DoMoveWhirlpool`) deal
+    their damage, then constrict at `WHIRLPOOL_CONSTRICTION_CHANCE`, **10%**,
+    for `CONSTRICTION_TURN_RANGE`, **3 to 5** turns. Each is a `'bind'`: the
+    binder squeezes it and walking off frees the victim, as before.
+  - Wrap (`DoMoveWrap`) always wraps, for `WRAP_TURN_RANGE`, **2 to 4**.
+    EoS's Wrap deals no damage of its own and holds the user too; this game
+    keeps the dex's power and holds only the target.
+  - Mean Look and Spider Web (`DoMoveShadowHold`) and Block (`DoMoveBlock`)
+    always lay a Shadow Hold, `'hold'` (no author), for the range
+    `TryInflictShadowHoldStatus` reads, **2 to 4**.
+  - Accuracy is the dex's for all of them. None is a sure hit in EoS (no
+    `pmdAccuracy: 0` row), and EoS's bars are not imported (§1).
+  - The moves EoS never had take EoS's shapes. Infestation, Snap Trap and
+    Thunder Cage bind like Constriction, and Spirit Shackle and Anchor Shot
+    (whose dex trap is an `onHit`) lay a Shadow Hold. Each lands at
+    `BALANCE.nonEosStatusChanceCap`, §4.1's **30%** (the status ticket's
+    cap), not the dex's 100.
+    Fairy Lock is a status move, so its hold lands whenever the move does.
+  - Serene Grace multiplies the chance. A sure trap (Wrap, the status
+    moves) draws nothing for it, as the 100% trap always did. A chance
+    under 1 is one draw after the secondaries, so Bind and the other five
+    draw once more per landed hit than before.
+- **Chain-disable (§5.1), as built.** EoS never lays a hold over one that
+  still holds: each `TryInflict…Status` logs "already …" instead, and
+  `TryInflictWrappedStatus` fails when either body is already wrapping or
+  wrapped. Here, too, `statusRefused` refuses the same state already up, so
+  a re-use never refreshes the length. Nothing in EoS refuses a body that
+  was just freed, though. A sure trap from a user that acts before its
+  target (the leader binding an enemy) therefore lands again before the
+  target moves, and holds it for good. So the hold is a row of the status
+  ticket's guard, `RECOVERY_GUARDS` (`immobilized: ['immobilized']`): once
+  an `immobilized` comes off a body (it ran out, the binder walked off, a
+  cure), nothing immobilizes it again until that body starts a turn of its
+  own (`EntityStats.statusRecovery`, cleared by `StatusEngine.canAct`), so
+  the freed body always gets one turn to walk away. Every source obeys it
+  (a move, Arena Trap, an EoS move), and the partner AI reads the same
+  refusal. A floor change clears it. (Until the merge with the status
+  ticket this branch kept its own one-turn grace beside it; one rule now
+  has one guard.)
+  `trapping-moves.spec.ts` pins all of it through the real resolver.
 
 ### 3.10 Stat moves (path for status moves, rider for damaging ones)
 

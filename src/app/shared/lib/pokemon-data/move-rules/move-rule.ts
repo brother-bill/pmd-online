@@ -12,6 +12,7 @@ import type {
     MoveHpCost,
     MoveMechanicsOverride,
     MoveSelfKo,
+    MoveTrap,
     StageSteps,
 } from './mechanics-types';
 
@@ -25,6 +26,7 @@ export type {
     MoveHpCost,
     MoveMechanicsOverride,
     MoveSelfKo,
+    MoveTrap,
     StageSteps,
 } from './mechanics-types';
 
@@ -218,6 +220,8 @@ export interface MoveMechanicFields {
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */
     readonly recharge: boolean;
+    /** `trapping.ts`: the hold the move lays, its chance and its length. `null` for none. */
+    readonly trap: MoveTrap | null;
     /** `protection.ts`: the guard the move puts up, `null` for none. */
     readonly guard: MoveGuard | null;
     /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
