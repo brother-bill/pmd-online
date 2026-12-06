@@ -6,11 +6,15 @@ import { RescueCodeDialogComponent } from './rescue-code-dialog.component';
 import type { RescueCodeDialogData } from './rescue-code-dialog.component';
 import { RescueCodeService } from '../../../services/rescue-code.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
+import type { PmdRunState } from '../../../../../core/services/database/database.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../services/dungeon-run.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
+import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { RescueOfferEscrowService } from '../../../../../core/services/save/rescue-offer-escrow.service';
+import { RescueService } from '../../../services/rescue.service';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import {
     RESCUE_CODE_ALPHABET,
@@ -53,6 +57,8 @@ afterEach(() => TestBed.resetTestingModule());
 interface MountOptions {
     /** Highest registry index this save has open (default: all of them). */
     unlocked?: number;
+    /** Runs parked on this save (default: none). */
+    states?: PmdRunState[];
 }
 
 async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}) {
@@ -77,7 +83,7 @@ async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}
             {
                 provide: DatabaseService,
                 useValue: {
-                    listRunStates: async () => [],
+                    listRunStates: async () => (options.states ?? []).map(state => ({ ...state })),
                     getProgress: async () => ({ highestUnlockedIndex: 104 }),
                     saveRunState: async () => undefined,
                 },
@@ -109,6 +115,10 @@ async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}
             },
             { provide: SceneService, useValue: { getCurrentScene: () => square } },
             { provide: DialogService, useValue: { closeAll } },
+            // An all-clear for a board SOS asks the board first; none here.
+            { provide: RescueService, useValue: { cancel: async () => null } },
+            { provide: RescueOfferEscrowService, useValue: { setOffer: async () => 'no-sos' } },
+            { provide: PmdAuthService, useValue: { accountVersion: 1 } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(RescueCodeDialogComponent);
@@ -249,6 +259,27 @@ describe('acting on a code', () => {
         fixture.detectChanges();
         expect(close).not.toHaveBeenCalled();
         expect(status(host)).toContain('No frozen run');
+    });
+
+    it('says so when an all-clear for a board SOS cannot take the board job down', async () => {
+        const frozen: PmdRunState = {
+            id: MT_THUNDER.id,
+            dungeonId: MT_THUNDER.id,
+            runSeed: 7,
+            floorNumber: 4,
+            belly: 60,
+            inventory: [],
+            status: 'awaiting-rescue',
+            rescueJobId: 42,
+            updatedAt: '2026-12-06T00:00:00.000Z',
+        };
+        const { fixture, host, close } = await mount({}, { states: [frozen] });
+        type(fixture, host, encodeRescueCode({ kind: 'a-ok', dungeonIndex: MT_THUNDER.index, floor: 4, seed: 7 }));
+        host.querySelector<HTMLButtonElement>('.entry .field-row button')!.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(close).not.toHaveBeenCalled();
+        expect(status(host)).toContain(en('story.rescue_code.redeem.board_unreachable'));
     });
 });
 
