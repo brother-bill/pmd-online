@@ -58,6 +58,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Electro Ball', 'projectile', 'Electro_Ball', { beamFallback: 'Lightning' }],
     ['Heavy Slam', 'melee', 'Heavy_Slam'],
     ['Heat Crash', 'melee', 'Heat_Crash'],
+    ['Venoshock', 'projectile', 'Venoshock'],
     ['Hard Press', 'melee', 'Hard_Press'],
     ['Stomping Tantrum', 'melee', 'Stomping_Tantrum'],
     ['Acrobatics', 'melee', 'Acrobatics'],

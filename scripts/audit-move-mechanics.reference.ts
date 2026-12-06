@@ -65,10 +65,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     venoshock: {
         explorers: 'Gates to Infinity and Super Mystery Dungeon: double damage on a poisoned target.',
-        differs: true,
-        gap: 'flat power: poison never reaches the calc, so a poisoned target takes no extra damage',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+        file: 'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         source: `${BP}Venoshock_(move)`,
     },
     stompingtantrum: {

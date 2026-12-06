@@ -11,7 +11,7 @@ import type { PMDDamageContext, PMDMove } from './pmd-types';
 
 export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-weight' | 'weight-ratio'
-    | 'half-speed' | 'faster-user' | 'last-move-failed' | 'empty-hand' | 'pp'
+    | 'half-speed' | 'faster-user' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift'
     | 'resolver';
@@ -311,6 +311,9 @@ export function resolveMovePower(
         case 'empty-hand':
             // A caller that names an item (`attackerItem`) holds one too.
             scalar = (context.attackerHoldsItem ?? !!context.attackerItem) ? 1 : config.emptyHandScalar;
+            break;
+        case 'poisoned-target':
+            scalar = context.defenderPoisoned ? config.poisonedTargetScalar : 1;
             break;
         case 'pp':
             scalar = tier(required(context.movePpFraction, move.name, 'movePpFraction'), config.ppScalars);

@@ -24,7 +24,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
-import { hasAfflictingStatus, hasStatus, hasSureShot, statusAccuracyStages } from './status-engine';
+import { hasAfflictingStatus, hasStatus, hasSureShot, isPoisoned, statusAccuracyStages } from './status-engine';
 import {
     abilityAccuracyStageBonus,
     abilityEvasionStageBonus,
@@ -334,6 +334,8 @@ export function strikeDamageContext(
         // is not a burn to profit from.
         attackerHasStatus: hasAfflictingStatus(attacker),
         defenderHasStatus: hasAfflictingStatus(target),
+        // Venoshock's rule: poison alone, not any affliction.
+        defenderPoisoned: isPoisoned(target),
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,

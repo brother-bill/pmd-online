@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **221** carry a risk flag: 78 can chain-disable, 119 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **47** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **27** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **46** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -63,7 +63,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Stone Edge | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Stone_Edge_(move)) |
 | Surging Strikes | always a critical hit in the dex; crits at the flat rate here | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Surging_Strikes_(move)) |
 | Triple Arrows | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Triple_Arrows_(move)) |
-| Venoshock | flat power: poison never reaches the calc, so a poisoned target takes no extra damage | `src/app/shared/lib/pokemon-data/pmd-damage.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Venoshock_(move)) |
 | Wicked Blow | always a critical hit in the dex; crits at the flat rate here | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Wicked_Blow_(move)) |
 
 ### charge, recharge and delayed
@@ -846,7 +845,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Uproar | ✓ | range | accuracy eos, range eos | L50 E36 | Chatot, Chimecho, Chingling +20 |   |   | same |
 | Vacuum Wave | ✓ | range | range eos | L3 E8 |   |   |   |   |
 | Venom Drench |  |   | range eos | L13 E24 | Mareanie, Salandit, Salazzle +4 |   |   | same |
-| Venoshock |  |   |   | L15 E2 | Mareanie; boss: Nihilego, Poipole |   |   | differs (no category ticket) |
+| Venoshock |  | fixed-damage | damage rule override | L15 E2 | Mareanie; boss: Nihilego, Poipole |   |   | same |
 | Victory Dance |  | stat-stages | stages rule | L1 |   |   |   |   |
 | Vine Whip | ✓ |   | range eos | L25 E3 | Bellsprout, Chespin, Flabébé +1 | Bulbasaur, Snivy |   | same |
 | Vise Grip | ✓ |   |   | L19 | Corphish, Grubbin, Klang +1 |   |   | same |
