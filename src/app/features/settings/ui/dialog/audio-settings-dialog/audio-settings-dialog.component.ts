@@ -11,7 +11,7 @@ import { DeviceClockNoticeComponent } from '../../../../../shared/components/dev
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { UiSettingsService, type OnScreenControls, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
@@ -359,8 +359,37 @@ import type { Provider } from '@angular/core';
                  tool is in the Dev tools hub (F3, the main menu's corner, the
                  Tab menu's Dev tools row). -->
 
-            @if (chat.chatEnabled()) {
-                <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
+            <!-- Chat: Show or Hide (owner 2026-12-06), for every player, chat
+                 unlocked or not: Hide takes the dungeon's battle log too
+                 (the log is the chat widget), and that log shows from the
+                 first floor. Native radios like Read aloud above. -->
+            <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
+            <div class="choice-group chat-ui-row">
+                <span id="chat-ui-label" class="group-label">{{ t('story.chat.ui.label') }}</span>
+                <div
+                    class="choice-grid chat-ui-options"
+                    role="radiogroup"
+                    aria-labelledby="chat-ui-label"
+                    aria-describedby="chat-ui-hint">
+                    @for (choice of chatUiChoices; track choice.value) {
+                        <label libGameChoice>
+                            <input
+                                type="radio"
+                                libGameRadio
+                                name="pmd-chat-ui"
+                                [value]="choice.value"
+                                [checked]="choice.value === uiSettings.chatUi()"
+                                (change)="uiSettings.setChatUi(choice.value)" />
+                            {{ t(choice.key) }}
+                        </label>
+                    }
+                </div>
+            </div>
+            <p id="chat-ui-hint" class="chat-hint">{{ t('story.chat.ui.hint') }}</p>
+
+            <!-- Team Talk only while there is a chat to talk in: unlocked,
+                 and shown. -->
+            @if (chat.chatEnabled() && uiSettings.chatUi() === 'show') {
                 <label libGameChoice class="toggle-row">
                     <input
                         id="team-talk-toggle"
@@ -685,7 +714,8 @@ import type { Provider } from '@angular/core';
             }
 
             /* Longer words: as many equal columns as fit, at least two. */
-            .read-aloud-options {
+            .read-aloud-options,
+            .chat-ui-options {
                 grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
             }
 
@@ -961,6 +991,11 @@ export class AudioSettingsDialogComponent {
         { value: 'auto', key: 'story.settings.controls.onScreen.auto' },
         { value: 'always', key: 'story.settings.controls.onScreen.always' },
     ];
+    protected readonly chatUiChoices: readonly { value: ChatUi; key: string }[] = [
+        { value: 'show', key: 'story.chat.ui.show' },
+        { value: 'hide', key: 'story.chat.ui.hide' },
+    ];
+
     protected readonly readAloudChoices: readonly { value: ReadLogAloud; key: string }[] = [
         { value: 'off', key: 'story.settings.interface.readAloud.off' },
         { value: 'important', key: 'story.settings.interface.readAloud.important' },

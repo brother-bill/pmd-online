@@ -1773,9 +1773,17 @@ export class ChatWidgetComponent {
      * chat up through their own cutscenes on purpose, because there the party
      * is standing around watching together and talking over it is the point.
      * `store.cutsceneActive()` is only ever written by the dungeon scene.
+     *
+     * …and never while the player picked Hide in Settings → Chat (owner
+     * 2026-12-06: "Some users just don't want it at all"). That takes the
+     * WHOLE widget, the floor's combat and event log with it (the owner's
+     * correction the same day: the player opted into that). Every key, pad
+     * button and dock item here is gated on this one signal, so Hide also
+     * leaves T, Enter, SELECT and RB to the game.
      */
     protected readonly visible = computed(
         () =>
+            this.uiSettings.chatUi() === 'show' &&
             (this.chat.chatEnabled() || this.store.dungeonActive()) &&
             WORLD_SCENES.includes(this.sceneKey() ?? '') &&
             !(this.store.dungeonActive() && this.store.cutsceneActive()),

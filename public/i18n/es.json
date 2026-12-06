@@ -5322,7 +5322,13 @@
                 "switchTo": "Cambiar a {{channel}}.",
                 "speech": "Chat de {{channel}}, {{line}}"
             },
-            "emptyTeamChannel": "Aún no hay mensajes. En Equipo, solo tu grupo ve lo que dices."
+            "emptyTeamChannel": "Aún no hay mensajes. En Equipo, solo tu grupo ve lo que dices.",
+            "ui": {
+                "label": "Chat y registro de la mazmorra",
+                "show": "Mostrar",
+                "hide": "Ocultar",
+                "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
+            }
         },
         "party": {
             "full": "El equipo {{code}} está lleno. Ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",

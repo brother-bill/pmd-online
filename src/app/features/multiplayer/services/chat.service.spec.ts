@@ -15,6 +15,7 @@ import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { hashTeamName } from '../lib/chat/chat-protocol';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 
 /** Switch the world-talk flag (doc 50 §10.4 B) for one test; returns the restore. */
 function worldTalk(on: boolean): () => void {
@@ -290,6 +291,46 @@ describe('ChatService — emotes are performed, not logged', () => {
             expect(ui.chat.unread()).toBe(1);
             expect(ui.bubbles[0].emoteId).toBeUndefined();
             expect(ui.bubbles[0].announce).toBeUndefined();
+        } finally {
+            ui.release();
+        }
+    });
+});
+
+/**
+ * Settings → Chat on Hide (owner 2026-12-06): no chat UI anywhere, so a
+ * line floats over nobody's head. The log still holds it (Show brings the
+ * widget back with what was said), and an emote is not a chat line.
+ */
+describe('ChatService — Settings → Chat on Hide', () => {
+    it("a party-mate's line floats over no one while hidden, and does again on Show", async () => {
+        const ui = await setup();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Rascal', badge: '⚪' }]);
+            TestBed.tick();
+            const settings = TestBed.inject(UiSettingsService);
+
+            settings.setChatUi('hide');
+            ui.session.onChat?.({ k: 't', p: '', t: 'over here', ts: 1000, seq: 0 }, 'p-mate');
+            expect(ui.bubbles).toEqual([]);
+            expect(ui.chat.entries().map(e => e.text)).toEqual(['over here']);
+
+            settings.setChatUi('show');
+            ui.session.onChat?.({ k: 't', p: '', t: 'still here', ts: 2000, seq: 1 }, 'p-mate');
+            expect(ui.bubbles).toEqual([{ speakerId: 'p-mate', text: 'still here' }]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('an emote still plays while hidden', async () => {
+        const ui = await setup();
+        try {
+            TestBed.inject(UiSettingsService).setChatUi('hide');
+            expect(ui.chat.sendEmote('anim.pose')).toBe(true);
+            expect(ui.bubbles).toHaveLength(1);
+            expect(ui.bubbles[0]).toMatchObject({ speakerId: 'self', emoteId: 'anim.pose' });
         } finally {
             ui.release();
         }
