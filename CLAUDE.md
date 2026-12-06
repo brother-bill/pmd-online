@@ -28,10 +28,14 @@ parts.
 From `apps/pmd-online/`:
 
 ```bash
-pnpm run lint                             # eslint (cached) + eslint-rules tests — catches refactor orphans tsc misses
+pnpm exec eslint <changed files>          # the files you changed; whole-app `pnpm run lint` only for lint config,
+                                          # eslint-rules/ or a renamed/removed export (the bump gate lints everything)
 pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
-pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
-pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
+pnpm run test:dir <dir>                   # the specs under each folder you changed, seconds not minutes
+NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='<dir>/**/*.spec.ts'
+                                          # ONLY when you changed a template: AOT template check for that folder
+pnpm run test                             # full suite ONLY for src/testing, test configs, setup files, the lockfile
+                                          # or a cross-app shared API; the pointer-bump gate runs it before main
 pnpm run e2e:build                        # the e2e build; Playwright only SERVES it (below)
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
@@ -79,7 +83,12 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     `pnpm exec turbo run build --filter=@singularity/pmd-capture` has run
     from the superproject root.
 
-- **Scoped runs while iterating, ONE full suite at the end.** `pnpm run
+- **Scoped runs; the pointer-bump gate runs the full suite** (owner,
+  2026-12-06, epic #82; replaces "ONE full suite at the end", written
+  2026-10-12 when the suite had 866 spec files: 2,245 now, ~4.7 min and
+  ~7.8 GiB a run). Run `test:dir` on every folder you changed, the folder's
+  AOT run below when you changed a template, and the full suite only for the
+  cases in the checklist above. `pnpm run
   test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
   --include <dir>` is not a cheap scoped run, because the builder type-checks
   and AOT-compiles the WHOLE spec program before vitest sees a file. When a
@@ -125,7 +134,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     (the TestBed init and `vi.mock` guard the builder generates). A new setup
     file therefore goes in `angular.json` only. The config's header maps each
     part to the builder file it copies; re-check it on an Angular bump.
-  - **What it cannot tell you, and why the full suite stays the gate.**
+  - **What it cannot tell you, and why the full suite stays in the gate.**
     Components go through Angular's JIT compiler, not AOT. A template type
     error, or an unknown element/property, is a BUILD error in `ng test`
     and only surfaces at render here, if a spec renders it. (`pnpm run
