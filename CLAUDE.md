@@ -39,6 +39,26 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 pnpm run lint:spelling                    # AGAIN after the handoff note is written (below)
 ```
 
+- **`lint`, `typecheck`, `test` and `validate:content` run through turbo**
+  (2026-12-06, `turbo.json`, `scripts/turbo-run.mjs`). pmd-online is its own
+  turbo root, and an unchanged tree replays the last result from `.turbo/`, so
+  `pnpm run test` a second time takes seconds. The commands are root tasks
+  under their own names: `lint:code` + `lint:spelling` (never cached),
+  `typecheck:tsc`, `test:full` (still the full `ng test --watch=false`) and
+  `validate:content:offline` + `validate:content:cdn` (never cached: its input
+  is the live CDN). Run one of those directly to skip turbo's cache.
+  - The cached tasks share ONE explicit input list: `src/`, `e2e/`,
+    `scripts/`, `config/`, `public/`, `i18n/`, the nested libraries' sources,
+    the configs, `package.json` and the lockfile. docs/ prose is not in it,
+    but the docs data a spec reads is, and so are the six Markdown files a
+    spec reads, named one by one. A new spec that reads a file outside that
+    list must add it, or a cache hit replays a pass the file no longer earns;
+    `scripts/turbo-tasks.test.mjs` scans the specs for docs paths and fails
+    on one that is not an input.
+  - Strict env mode: a variable a task needs and turbo does not pass by
+    default goes in `globalPassThroughEnv` (`VITEST_*`, `NODE_OPTIONS`, `CI`,
+    `FLEET_*`, `PNPM_*` are there), or into a task's `env` when it changes the
+    result (`UPDATE_GOLDENS`).
 - **Lint and typecheck are cached** (2026-09-28), both under
   `node_modules/.cache/` (gitignored; a fresh install starts cold). On this
   box: lint 71s cold → 2.5s warm. Typecheck, all five projects incremental
