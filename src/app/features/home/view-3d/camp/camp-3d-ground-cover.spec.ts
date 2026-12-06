@@ -357,7 +357,7 @@ const builtCamps = new Map<TerrainId, {
  * preset to Ultra, each preset's triangles noted on the way, rather than
  * built at Ultra and then again from scratch for the presets: a denser
  * setting carries the same stream on (the Forest's own test above), so
- * the climb ends on the Ultra build plant for plant (every root, colour
+ * the climb ends on the Ultra build plant for plant (every root, color
  * and kind equal in all five camps, measured 2026-12-06), and one build
  * of ~200 ms serves both.
  */
