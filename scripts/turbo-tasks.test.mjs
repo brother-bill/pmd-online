@@ -40,7 +40,9 @@ const turbo = JSON.parse(read('turbo.json').replace(/^\s*\/\/.*$/gm, ''));
 const WRAPPERS = {
     lint: { tasks: ['lint:code', 'lint:spelling'] },
     typecheck: { tasks: ['typecheck:tsc'] },
-    test: { tasks: ['test:full'], passArgs: true },
+    // One task at a time: the Angular test build needs the memory to itself
+    // (the bump gate ran out of heap with 9 at once, #2420).
+    test: { tasks: ['test:full'], passArgs: true, flags: '--concurrency=1' },
     'validate:content': { tasks: ['validate:content:offline', 'validate:content:cdn'] },
 };
 const CACHED = ['lint:code', 'typecheck:tsc', 'test:full', 'validate:content:offline'];
@@ -66,9 +68,9 @@ const CDN_SCRIPTS = ['scripts/audit-item-assets.ts', 'scripts/validate-boot-asse
 const passes = (patterns, name) =>
     patterns.some(pattern => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(name));
 
-for (const [script, { tasks, passArgs }] of Object.entries(WRAPPERS)) {
+for (const [script, { tasks, passArgs, flags }] of Object.entries(WRAPPERS)) {
     test(`${script} is turbo over ${tasks.join(' and ')}`, () => {
-        assert.equal(scripts[script], `node scripts/turbo-run.mjs ${tasks.join(' ')}${passArgs ? ' --' : ''}`);
+        assert.equal(scripts[script], `node scripts/turbo-run.mjs ${tasks.join(' ')}${flags ? ` ${flags}` : ''}${passArgs ? ' --' : ''}`);
         for (const task of tasks) {
             assert.ok(turbo.tasks[`//#${task}`], `turbo.json has //#${task}`);
             assert.equal(typeof scripts[task], 'string', `package.json has ${task}`);

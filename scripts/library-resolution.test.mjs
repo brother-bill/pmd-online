@@ -147,8 +147,8 @@ test('no script runs a library freshness guard or reaches above this root', () =
     }
     // ng build itself runs under scripts/e2e-build.mjs's exit watchdog (#3563).
     assert.match(scripts['e2e:build'], /^(NODE_OPTIONS="[^"]*" )?node scripts\/e2e-build\.mjs$/);
-    // `test` is turbo over `test:full` (turbo.json); `test:full` is the chain.
-    assert.equal(scripts['test'], 'node scripts/turbo-run.mjs test:full --');
+    // `test` is turbo over `test:full` (turbo.json), one task at a time; `test:full` is the chain.
+    assert.equal(scripts['test'], 'node scripts/turbo-run.mjs test:full --concurrency=1 --');
     assert.ok(chainedScripts(scripts['test:full']).includes('test:library-resolution'));
 });
 
