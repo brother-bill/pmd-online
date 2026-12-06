@@ -2413,6 +2413,28 @@ export const BALANCE = {
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
+    /**
+     * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
+     * rate, make them easy to spot): the sparkle off its sprite
+     * (`shiny-sparkle.ts`). Each wave is a ring of `stars` gold ✦ of
+     * `fontPx` bursting out to `radiusPx` over `burstMs`, bright until late
+     * in the flight; `waves` rings, `waveGapMs` apart, so the cue lasts long
+     * enough to catch an eye on a busy floor (a 2-wave, 640ms, 12px ring
+     * read faint over a sand floor in the 2026-12-06 probe). Under
+     * reduced motion nothing moves: one ✦ fades up over the sprite, holds
+     * and fades out (`glint*Ms`), well under three changes a second.
+     */
+    shinySighting: {
+        stars: 8,
+        fontPx: 16,
+        radiusPx: 30,
+        burstMs: 900,
+        waves: 3,
+        waveGapMs: 320,
+        glintInMs: 180,
+        glintHoldMs: 900,
+        glintOutMs: 420,
+    },
 
     // ─── Walking the grid (one motion model for every entity, doc 30) ───
     /**
