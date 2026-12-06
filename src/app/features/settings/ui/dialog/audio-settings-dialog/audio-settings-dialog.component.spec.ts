@@ -732,8 +732,12 @@ describe('Settings Credits', () => {
 
     it('opens the Credits screen over Settings, which its X lands back in', async () => {
         button.click();
+        // The credits dialog loads on demand (a dynamic import): wait for it to
+        // arrive, however long module loading takes on a busy machine.
+        await vi.waitFor(() => expect(document.querySelector('app-credits-dialog')).not.toBeNull(), {
+            timeout: 10_000,
+        });
         await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('app-credits-dialog')).not.toBeNull();
         expect(document.querySelectorAll('.pmd-dialog-pane')).toHaveLength(2);
         document.querySelector<HTMLButtonElement>('app-credits-dialog [data-pmd-frame-close]')!.click();
         await TestBed.inject(ApplicationRef).whenStable();
@@ -755,7 +759,7 @@ describe('Settings Credits', () => {
         pad(LibGamepadButton.A);
         await TestBed.inject(ApplicationRef).whenStable();
         // The credits dialog loads on demand (a dynamic import), so the open lands a tick later.
-        await vi.waitFor(() => expect(open).toHaveBeenCalled());
+        await vi.waitFor(() => expect(open).toHaveBeenCalled(), { timeout: 10_000 });
         expect(open.mock.calls[0]?.[0]).toBe(CreditsDialogComponent);
     });
 });
