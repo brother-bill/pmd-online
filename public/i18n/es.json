@@ -18292,6 +18292,13 @@
             "wiki": "Wiki del jugador",
             "wiki_hint": "Lee la guía del juego, las reglas de combate y los créditos (en inglés).",
             "settings_hint": "Tu cuenta e inicio de sesión, volumen, tamaño de la interfaz, movimiento, luz del día, chat, tus vínculos con Twitch y Minecraft, y los controles para verlos o reasignarlos."
+        },
+        "save": {
+            "loading": "Cargando tu partida…",
+            "offlineTitle": "No se pudo cargar tu partida",
+            "offlineBody": "El servidor no respondió, así que no se pudo comprobar tu partida en la nube. Inténtalo de nuevo o juega sin conexión: una partida nueva empezada ahora se queda en este dispositivo y nunca sustituye a tu partida en la nube.",
+            "playOffline": "Jugar sin conexión",
+            "tryAgain": "Reintentar"
         }
     },
     "population": {
@@ -18418,7 +18425,8 @@
             "paused": "Guardado en la nube en pausa: tu sesión ha terminado. Tu progreso está a salvo en este dispositivo. Vuelve a iniciar sesión para guardarlo en la nube.",
             "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
             "freshSetAside": "Tu partida en la nube ha vuelto a este dispositivo. La partida nueva que empezaste aquí se ha apartado: Ajustes → Ranuras de guardado → Descargar partida apartada la guarda como archivo.",
-            "freshReplaced": "Tu partida en la nube ha vuelto a este dispositivo, en lugar de la partida nueva que empezaste aquí."
+            "freshReplaced": "Tu partida en la nube ha vuelto a este dispositivo, en lugar de la partida nueva que empezaste aquí.",
+            "restoredReload": "Se cargó tu partida en la nube, así que el juego se reinició para abrirla."
         }
     },
     "minecraftLink": {

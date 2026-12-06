@@ -761,6 +761,41 @@ list). The resolver's handlers (`resolveCurse`, `resolveBide`, …) keep their
 code, so a migration child is a dispatch change that is safe to make
 mechanically.
 
+**As built (range and field, 2026-12-05).** §3.5 and §3.13 are one file,
+`move-rules/range.ts`, not `dash.ts` and `area.ts`:
+
+- `priorityReach` is §4.2 (a damaging move with priority above zero is
+  `DASH_REACH`, physical and special alike) and `fieldReach` is §4.3 (a
+  weather, terrain or room is `floor` aimed at no body; anything else
+  field-wide or side-wide is the user's `room`). `classifyMove` asks
+  `ruleReach` first, and `resolveRange` reports `rule` as the source.
+  Thunderclap is now the dash, not a ten-tile line; Teatime and Court Change
+  reach the room, not the floor.
+- Every Explorers of Sky move has a `CANON_MOVE_RANGES` row, so the rules
+  and the classifier only ever answer for a move EoS never had. The wiki's
+  range list leaves out EoS's default, "enemy in front, no corners", and the
+  179 EoS moves it did not name fell to the classifier (Psychic and Thunder
+  as lines, Leer and Tail Whip room-wide). Each was read off its Bulbapedia
+  Explorers row on 2026-12-05: 177 are the default (`EOS_FRONT_DEFAULT`),
+  Dream Eater cuts corners, and Vital Throw (a stance the engine does not
+  model) stays the classifier's.
+- **Behavior (decided):** the range overrides were checked against the same
+  rows, and none is kept. Rock Slide was room-wide on the claim that it
+  "isn't in the wiki tables"; it is an EoS move, Front, and a room-wide 30%
+  cringe stops a whole room (§5.1). Thunder Wave, Will-O-Wisp, Toxic and
+  Confuse Ray were ten-tile lines on the claim that canon had no row; all
+  four are Front in Explorers, and a ten-tile paralysis or confusion is a
+  turn cost from out of reach. Solar Beam's line stood in for a charge turn
+  that `deferred.ts` now plays. Roar and Whirlwind's rows only repeated the
+  default and were dropped. Imprison's is kept (its canon row is Gates to
+  Infinity's floor; Explorers is Front).
+- Not changed here: 22 canon rows came from the Gates to Infinity and Super
+  Mystery Dungeon lists for moves EoS has (Surf, Muddy Water, Sacred Fire,
+  Water Spout, Psycho Boost, Vine Whip and others). Explorers has most of
+  them in front, against the table's own precedence. That is a gameplay
+  change of its own (Surf would stop being a room move) and is left for its
+  own ticket.
+
 ## 4. The balance system for moves EoS never had
 
 These rules apply only when §2 reaches step 3 for that field. An EoS row
@@ -956,12 +991,14 @@ plus the user's room for any body effect. No move reaches another floor
 spec per range in `range-resolver.spec.ts` puts a target behind a wall and
 asserts it is untouched.
 
-This overrides one EoS canon row on purpose. `pmd-canon-ranges.ts` files
-Perish Song under `FLOOR_ENEMIES` ("all enemies on the floor"), and
-`resolvePerishSong` reads `getAllCombatants()`, so today the song reaches
-every hostile body on the floor through any number of walls. It becomes a
-`PMD_MOVE_OVERRIDES` row (`range: 'room'`) with this section as its reason.
-The floor-wide team moves stay canon (§4.3).
+This was to override one EoS canon row on purpose: Perish Song's
+`FLOOR_ENEMIES` row ("all enemies on the floor") was to become a
+`PMD_MOVE_OVERRIDES` row with `range: 'room'`. **As built:** the Perish Song
+ticket (#2229) kept Explorers' floor instead, with EoS's accuracy of 15 rolled
+for each foe as the balance, and read the floor's foes through
+`RangeResolver`, which leaves out any body inside a wall the singer could not
+stand in. The range and field ticket keeps that, and the audit no longer
+flags an EoS floor row. The floor-wide team moves stay canon (§4.3).
 
 ## 6. Questions for the owner
 

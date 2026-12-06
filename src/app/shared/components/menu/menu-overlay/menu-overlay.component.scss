@@ -223,6 +223,19 @@
     justify-content: center;
 }
 
+// A wait the last choice started (`MenuControllerService.busy`): the spinner
+// beside its words, in the caption's own type. The ring is the gold of the
+// focus cursor, so it reads as the game's and not the browser's.
+.menu-overlay-busy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+}
+
+.menu-overlay-spinner {
+    color: var(--pmd-gold);
+}
+
 // dock="above-description": question box bottom-centre, answers riding its
 // top-right edge — the speaker-portrait-over-dialog shape.
 //

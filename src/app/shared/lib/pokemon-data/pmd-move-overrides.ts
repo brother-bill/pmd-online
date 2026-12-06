@@ -248,33 +248,40 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     junglehealing: { range: 'room', target: 'party', cutsCorners: true },
     lunarblessing: { range: 'room', target: 'party', cutsCorners: true },
     floralhealing: { range: 'front-1', target: 'ally', cutsCorners: true },
-    roar: { range: 'front-1', target: 'enemy', cutsCorners: false },
+    // Roar has no range row: its Explorers range (Front, Enemy, no corners)
+    // is the canon table's EoS default now (pmd-canon-ranges.ts).
 
-    // ─── Deliberate deviations from canon ───
-    // No charge-turn mechanic exists: Solar Beam plays as the line it fires,
-    // instead of canon's charge-then-front-hit.
+    // ─── Range rows checked against Explorers of Sky (doc 83 §4.7) ───
+    // Each was read off its Bulbapedia page's Mystery Dungeon table on
+    // 2026-12-05. None of these keeps a range override, so each plays its
+    // EoS row from pmd-canon-ranges.ts; the visual fields stay.
+    //
+    // Solar Beam: Explorers is Front, Enemy, cuts corners (charge, then the
+    // hit in front). The old front-10 line stood in for a charge turn the
+    // engine did not have; it has one now (`deferred.ts`, the dex `charge`
+    // flag), so the reason is gone and the canon row plays.
     solarbeam: {
-        range: 'front-10',
-        cutsCorners: true,
         animationType: 'beam',
         particleKey: 'Solar_Beam_Particle',
         beamKey: 'Beam',
     },
-    // Rock Slide isn't in the wiki tables; room-wide matches how our boss
-    // fights already use it.
+    // Rock Slide: Explorers is Front, Enemy, no corners. It is an EoS move,
+    // only missing from the wiki's range LIST (which leaves the default
+    // out), and room-wide with a 30% cringe on every foe it could stop a
+    // whole room's turns at once (doc 83 §5.1). The rocks still fall on the
+    // target (`special`).
     rockslide: {
-        range: 'room',
-        target: 'enemy',
         animationType: 'special',
         particleKey: 'Stone_Edge_Rock',
     },
-    // Ranged status: PMD canon has no entry for these mainline staples, and
-    // the classifier would make them front-tile. Our game treats them as
-    // aimed projectiles — more interesting on both sides of the HUD.
+    // Thunder Wave, Will-O-Wisp, Toxic and Confuse Ray: Explorers is the
+    // enemy in front for all four (Will-O-Wisp cuts corners, the others do
+    // not). The front-10 rows said canon had no entry; it does, the wiki's
+    // range list just leaves the default out. A ten-tile Thunder Wave or
+    // Confuse Ray is also a sure turn-cost from out of reach (doc 83 §5.1),
+    // and Toxic and Will-O-Wisp were ranged only to match those two. They
+    // still fly as projectiles.
     thunderwave: {
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
         particleKey: 'Wave_Circle_Yellow',
         // The paralysis bolt, on the target (doc 30 §3.3) — see the beam block
@@ -282,24 +289,14 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         beamShape: 'column',
     },
     willowisp: {
-        // Canon is front-tile; kept ranged for parity with thunderwave/toxic
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
         particleKey: 'Will_O_Wisp',
     },
     toxic: {
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
         particleKey: 'Poison_Ball_Ranger',
     },
     confuseray: {
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
     },
 
@@ -316,6 +313,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // each foe on the floor (its move data: accuracy 15, second accuracy 125,
     // which is sure). That roll is what keeps the song from ending the
     // whole floor: it reaches every foe, and about one in seven hears it.
+    // Its range stays EoS's (Entire floor, Enemy; Bulbapedia read
+    // 2026-12-05), not doc 83 §5.2's room: the Perish Song ticket (#2229)
+    // chose the EoS reach with this roll as its balance. `RangeResolver`
+    // reads the floor's foes and drops any inside a wall the singer could
+    // not stand in.
     perishsong: { pmdAccuracy: 15 },
 
     // ─── Beams (doc 30 §3.3, A5) ───
@@ -499,9 +501,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // that one enemy (MOVE_INFLICTED_STATUSES).
     imprison: { particleKey: 'X_RSE', range: 'front-1', target: 'enemy', cutsCorners: false }, // ditto, both ways round
     block: { particleKey: 'Mean_Look.None' }, // the no-escape stare (one of its two versions)
-    // Roar's and Whirlwind's EoS range (dungeon moves 2/2): the enemy in
-    // front, no corners; `CombatResolver.resolveBlowAway` blows it back.
-    whirlwind: { particleKey: 'Gust_Wind', range: 'front-1', target: 'enemy', cutsCorners: false }, // blown away
+    // Whirlwind's EoS range (the enemy in front, no corners) is the canon
+    // table's EoS default now; `CombatResolver.resolveBlowAway` blows it back.
+    whirlwind: { particleKey: 'Gust_Wind' }, // blown away
     smokescreen: { particleKey: 'Smoke_Black' },
     odorsleuth: { particleKey: 'Foresight_Glass' }, // the Foresight lens
     sweetscent: { particleKey: 'Puff_Pink' }, // a scent, not a hit

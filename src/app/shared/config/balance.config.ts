@@ -8001,6 +8001,14 @@ export const SAVE_SYNC = {
      */
     resetTimeoutMs: 20_000,
     /**
+     * How long the title's Play waits for a signed-in session's cloud save
+     * (`SyncService.readyForPlay`) before it says the server has not answered.
+     * A device with a game of its own then plays it; a device with a new
+     * save is offered Play offline or Try again. The pull goes on behind it,
+     * and a restore that lands later reloads into the restored save.
+     */
+    playWaitMs: 8_000,
+    /**
      * What a save that has made no real progress can hold (`hasRealProgress`,
      * `core/services/sync/save-progress.ts`): a new game played through the
      * tutorial, or with it skipped. Above any of these, a save has progress
