@@ -12,6 +12,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bandFloorFor,
     bossLevel,
+    dungeonBossLevel,
     dungeonLevel,
     enemyLevelForFloor,
     openingFloorLevelEase,
@@ -1084,6 +1085,10 @@ export class DungeonRunService {
     bossLevel(): number {
         if (this.isPit()) return pitEnemyLevel(this._pitFloor()) + 5;
         if (this.isRaid()) return raidBossLevel();
+        // The boss's opening ease (`dungeonBossLevel`) belongs to its
+        // dungeon, as the floors' does; a story descent keeps the plain level.
+        const def = this._dungeon();
+        if (def && !this._descent()) return dungeonBossLevel(def);
         return bossLevel(this.dl());
     }
 

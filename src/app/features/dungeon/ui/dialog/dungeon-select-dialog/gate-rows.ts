@@ -2,6 +2,7 @@ import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
 import {
     DUNGEON_REGISTRY,
     bossLevel,
+    dungeonBossLevel,
     dungeonLevel,
     dungeonEnemyLevel,
     enemyLevelForFloor,
@@ -165,7 +166,7 @@ export function dungeonRow(ctx: GateRowContext, def: DungeonDef, indent: 0 | 1):
         // The floors' levels as the run spawns them, the opening ease included.
         levelMin: descent ? enemyLevelForFloor(dl, 1, floors) : dungeonEnemyLevel(def, 1),
         levelMax: descent ? enemyLevelForFloor(dl, floors, floors) : dungeonEnemyLevel(def, floors),
-        bossLv: bossLevel(dl),
+        bossLv: descent ? bossLevel(dl) : dungeonBossLevel(def),
         lockLabel: unlocked ? '' : gateReasonLabel(ctx.t, ctx.whyDungeonLocked(def.id)),
         indent,
     };

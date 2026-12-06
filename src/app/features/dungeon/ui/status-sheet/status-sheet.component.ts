@@ -22,7 +22,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
  *
  * - `full`: everything the report carries, which is the Status panel's body
  *   (stats, then the stage table and the speed rule when the subject has
- *   them, then every modifier group).
+ *   them, then every modifier group, then every unlocked IQ skill).
  * - `stats`: the HP line and the five stats, one per line, with no heading.
  *   The team desk's cursor card, whose height must not change with the
  *   Pokémon under the cursor: six lines whoever it is.
@@ -158,6 +158,32 @@ export type StatusSheetPart = 'full' | 'stats';
                 </ul>
                 }
             </section>
+
+            <!-- Every unlocked IQ skill, read-only (owner 2026-12-06): the
+                 team menu's Status panel is where a player looks a Pokémon
+                 up, and Chansey's desk, where skills are changed, is not. -->
+            @if (report().iqSkills; as skills) {
+            <section class="block iq-skills" data-testid="status-iq-skills">
+                <p class="block-title" role="heading" [attr.aria-level]="headingLevel()">
+                    {{ t('story.status.section.iq-skills') }}
+                </p>
+                @if (skills.length === 0) {
+                <p class="quiet">{{ t('story.status.iq-skills.none') }}</p>
+                } @else {
+                <ul class="rows">
+                    @for (skill of skills; track skill.name) {
+                    <!-- &ngsp;: a real space between name and sentence, or
+                         the item's accessible name runs them together. -->
+                    <li class="row skill">
+                        <span class="row-name">{{ skill.name }}</span>&ngsp;<span class="row-effect">{{
+                            skill.effect
+                        }}</span>
+                    </li>
+                    }
+                </ul>
+                }
+            </section>
+            }
         </div>
         }
     `,
@@ -315,6 +341,22 @@ export type StatusSheetPart = 'full' | 'stats';
 
             .speed-level {
                 color: var(--pmd-gold-bright);
+            }
+
+            /* A skill's effect is a sentence, and a skill's name can be three
+               words long: the sentence takes its own line under the name. */
+            .row.skill {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0;
+            }
+
+            .row.skill .row-name {
+                color: var(--pmd-gold-bright);
+            }
+
+            .row.skill .row-effect {
+                font-size: max(var(--ui-text-floor, 0px), 0.92em);
             }
         `,
     ],
