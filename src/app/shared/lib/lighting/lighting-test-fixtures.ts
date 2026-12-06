@@ -3,22 +3,33 @@ import { vi } from 'vitest';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import type { CanvasFactory } from './lighting-textures';
 
+/**
+ * `count` pixels of the fixture's opaque green, filled by doubling copies.
+ * A camp's painting is up to 1152 x 624 (720k pixels), and a `set([...])`
+ * per pixel allocated an array for each: 55ms of garbage a canvas, twice
+ * the real dusk grade it fed, and the share of a "darkens at midnight"
+ * case that a loaded CI worker stretched past its 5s (2026-12-06).
+ */
+function greenPixels(count: number): Uint8ClampedArray {
+    const data = new Uint8ClampedArray(count * 4);
+    if (!data.length) return data;
+    data.set([30, 50, 30, 255]);
+    for (let filled = 4; filled < data.length; filled *= 2) data.copyWithin(filled, 0, Math.min(filled, data.length - filled));
+    return data;
+}
+
 /** Minimal canvas/texture seam: real production pixels/frames/cache execute against these stores. */
 export function canvasFixture(): { make: CanvasFactory; read: ReturnType<typeof vi.fn>; canvases: HTMLCanvasElement[] } {
     const read = vi.fn();
     const canvases: HTMLCanvasElement[] = [];
     const make: CanvasFactory = (width, height) => {
-        let data: Uint8ClampedArray = new Uint8ClampedArray(width * height * 4);
-        for (let i = 0; i < data.length; i += 4) data.set([30, 50, 30, 255], i);
+        let data = greenPixels(width * height);
         const ctx = {
             imageSmoothingEnabled: true,
             drawImage: vi.fn(),
             getImageData: () => {
                 read();
-                if (data.length !== canvas.width * canvas.height * 4) {
-                    data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
-                    for (let i = 0; i < data.length; i += 4) data.set([30, 50, 30, 255], i);
-                }
+                if (data.length !== canvas.width * canvas.height * 4) data = greenPixels(canvas.width * canvas.height);
                 return { data };
             },
             createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
