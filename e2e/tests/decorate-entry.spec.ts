@@ -273,6 +273,28 @@ async function stopLayersOn3d(page: Page, surface: 'walk' | 'camp' | 'editor'): 
     });
 }
 
+/**
+ * The 3D view the player arrived in stands on its own: on screen with
+ * Phaser's canvas hidden, no hold and no curtain. What a swap's samples must
+ * start from, because they blame any 2D frame on the swap.
+ *
+ * Being OPEN (`camp3dWalk.isOpen()`, `view3dLayers().walk`) is not that: a
+ * view is open from the moment it starts to mount. The arrival's curtain
+ * waits for its first frame only so long (the camp's
+ * `BALANCE.sceneLoading.timeLimitMs`, the room's `HOME_3D_WALK.doorHoldMs`)
+ * and then shows the 2D picture until that frame comes. Until 2026-12-06
+ * this test pressed F on "open" alone; a local run sampled the curtain still
+ * down at the press, and a slower box lifts it onto the 2D picture first,
+ * which is the 2D frame nightly 47631827293 blamed on the yard's Decorate.
+ * Read on the page's own frames, as `stopLayersOn3d` reads.
+ */
+async function wait3dStanding(page: Page, surface: 'walk' | 'camp'): Promise<void> {
+    await page.waitForFunction(name => {
+        const probe = (window as any).__pmdTestApi.view3dLayers();
+        return probe.layer === '3d' && !probe.hold && !probe.curtainUp && probe[name];
+    }, surface, { timeout: 60_000, polling: 'raf' });
+}
+
 /** The run's layer changes, for the message and the diagnostics line. */
 function layerChanges(run: LayerRun): string {
     return run.samples
@@ -292,8 +314,7 @@ function expectNever2d(run: LayerRun, what: string): void {
     expect(shown2d.length, `the 2D view is never on screen in 3D: ${what} (${layerChanges(run)})`).toBe(0);
 }
 
-// QUARANTINED (epic #82, #5763): failed nightly 47631827293 (2026-12-06), passes alone on HEAD under CI=1, failure not yet reproduced.
-test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a held picture, never the 2D view', { tag: '@quarantine', annotation: { type: 'quarantine', description: '2026-12-06 #5763: failed nightly 47631827293, passes alone on HEAD' } }, async ({ game }) => {
+test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a held picture, never the 2D view', async ({ game }) => {
     // Four 3D mounts and two scene handoffs each way, as the journey above.
     test.slow();
     const { page } = game;
@@ -310,7 +331,7 @@ test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a hel
         await api.openPlot();
     });
     await waitInYard(page);
-    await page.waitForFunction(() => (window as any).__pmdTestApi.campRendererPreference.state().open, undefined, { timeout: 60_000 });
+    await wait3dStanding(page, 'camp');
 
     // ── The yard's Decorate from the camp in 3D: through the door under the
     // curtain, onto the docked editor's camp, never the 2D yard pane.
@@ -331,7 +352,7 @@ test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a hel
 
     // ── Into the house in 3D, then F in the room: walk mode → the editor's room.
     await walkInByTheDoor(page, interactKey);
-    await page.waitForFunction(() => (window as any).__pmdTestApi.view3dLayers().walk, undefined, { timeout: 60_000 });
+    await wait3dStanding(page, 'walk');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await startLayers(page);
     await page.keyboard.press(editorKey);
