@@ -40,17 +40,22 @@ export interface SpriteVariant {
 }
 
 /**
- * When a roster Pokémon wears its mega forme. Mega is a BATTLE state
- * (2026-07-16): nothing outside a dungeon ever shows it, so the town walker,
- * the Zosma avatar, a town ghost and a cutscene all take `'never'`.
+ * When a roster Pokémon wears its mega forme. In a dungeon mega is a BATTLE
+ * state (2026-07-16): the stone's stats and typing, and the leader's own
+ * "Mega Evolve". In town it is purely VISUAL (owner, 2026-12-04, "Mega
+ * Sprites in Town"): the leader holding its own stone walks the town, its
+ * home, the café and the club as its mega forme, and teammates see that
+ * through presence (`PeerPresence.tm`, `peerSpriteVariant(peer, 'town')`).
+ * Cutscenes, menus, portraits and the evolution scene stay `'never'`.
  */
 export type MegaRule =
-    /** Town, cutscenes, menus: the base forme, whatever it holds. */
+    /** Cutscenes, menus, the evolution scene: the base forme, whatever it holds. */
     | 'never'
     /**
      * The forme its own held stone gives. No dungeon body uses it: only the
      * leader Mega Evolves (owner, 2026-12-04), and a party ally holding its
-     * stone stays in its base forme.
+     * stone stays in its base forme. Town uses it for the leader's look: it
+     * walks the town as that forme, visual only (owner, 2026-12-04).
      */
     | 'held-stone'
     /**
@@ -111,16 +116,23 @@ export function spriteVariantFor(
     };
 }
 
+/** The presence fields a peer's coat is read from (`PeerPresence` fits). */
+export interface PeerCoatSource {
+    shiny?: number;
+    /** The forme the peer fights in, dungeon only (`PeerPresence.mega`). */
+    mega?: string;
+    /** The forme the peer's held stone shows in town (`PeerPresence.tm`). */
+    tm?: string;
+}
+
 /**
- * A peer's coat, from their presence record (`PeerPresence.shiny` /
- * `.mega`). `'town'` drops the mega — presence keeps the last forme a peer
- * fought in, and town never shows one (see `MegaRule`).
+ * A peer's coat, from their presence record. `'dungeon'` reads `.mega`, the
+ * forme they fight in. `'town'` reads `.tm`, the forme their leader's held
+ * stone shows in town (`MegaRule` `'held-stone'`), and never `.mega`:
+ * presence keeps the last forme a peer fought in after the run.
  */
-export function peerSpriteVariant(
-    peer: { shiny?: number; mega?: string },
-    where: 'dungeon' | 'town',
-): SpriteVariant {
-    return spriteVariant(peer.shiny === 1, where === 'dungeon' ? peer.mega : undefined);
+export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town'): SpriteVariant {
+    return spriteVariant(peer.shiny === 1, where === 'dungeon' ? peer.mega : peer.tm);
 }
 
 /**
@@ -129,7 +141,7 @@ export function peerSpriteVariant(
  * their leader is rebuilt rather than left in the old coat.
  */
 export function peerSpriteIdentity(
-    peer: { species: string; shiny?: number; mega?: string },
+    peer: PeerCoatSource & { species: string },
     where: 'dungeon' | 'town',
 ): string {
     return `${peer.species}${spriteVariantKey(peerSpriteVariant(peer, where))}`;
