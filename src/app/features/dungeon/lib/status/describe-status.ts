@@ -427,6 +427,8 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
             return { heal: BALANCE.aquaRingHeal, turns: BALANCE.aquaRingEveryTurns };
         case 'wish':
             return { percent: Math.round(BALANCE.wishRegenFraction * 1000) / 10 };
+        case 'setDamage':
+            return { damage: BALANCE.setDamageAmount };
         case 'blinker':
             return { tiles: BALANCE.blinkerSightTiles };
         case 'whiffer':

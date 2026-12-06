@@ -159,7 +159,14 @@ import { makeWalkUpMarkerLabel, makeWalkUpPromptClickable, WALK_UP_MARKER, WalkU
 import { cropToView, mountLetterboxBackdrop, outdoorFitZoom, paintingViewRect } from '../../../../core/scenes/district-kit/district-letterbox';
 import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
-import { PeerGhostLayer, drawnGhostBox, inGhostBox, walkerHitBox } from './peer-ghosts';
+import {
+    PeerGhostLayer,
+    drawnGhostBox,
+    ghostFootprint,
+    inGhostBox,
+    placeGhostFootprint,
+    walkerHitBox,
+} from './peer-ghosts';
 import type { DrawnGhost } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
 import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions } from '../../services/player-card/player-card.service';
@@ -335,9 +342,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /**
      * The card THIS map opened, by its opening number, and whose it is: a
      * peer's, or the player's own (`own`, with the leader it was opened
-     * for); null with none.
+     * for); null with none. `footprint` is the body's box as first drawn
+     * for this opening, measured from its position (`ghostFootprint`): the
+     * card's anchor, carried with the body.
      */
-    private peerCard: { opening: number; peerId: string; own?: { rosterId: string } } | null = null;
+    private peerCard: { opening: number; peerId: string; own?: { rosterId: string }; footprint?: GhostBox } | null = null;
     /** Takes this visit's own-card opener back off the Tab menu (`HubMenuService.setOwnCardOpener`). */
     private releaseOwnCardOpener?: () => void;
     /**
@@ -860,8 +869,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // The Tab / START menu (doc 08) opens on every town map, not just the
             // square — this is the map's own veto over it, and it is registered
             // FIRST because a cutscene can start before the walker exists.
-            // A player card holding focus keeps Tab and Escape for itself:
-            // Tab walks its pieces, Escape backs out of it.
+            // A player card up keeps Tab and Escape for itself (it is modal
+            // for the map): Tab walks its pieces, Escape backs out of it.
             this.releaseHubMenuGate = this.hubMenu.setSceneGate(
                 () => this.hubMenuAllowed() && this.playerCard?.capturesInput() !== true,
             );
@@ -1572,7 +1581,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected isUiCaptured(): boolean {
         return this.dialogService.hasOpenDialogs() || this.hubMenu.open() ||
             this.worldMap.isOpen() || this.cutsceneActive || this.chatCapture.inputCaptured() ||
-            // A scene double built from the prototype has no injected card.
+            // A player card up is modal for the map, wherever focus is
+            // (owner 2026-12-06). A scene double built from the prototype
+            // has no injected card.
             this.playerCard?.capturesInput() === true;
     }
 
@@ -2408,9 +2419,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
-     * Every visit: a left or right click (or a tap) on the canvas walks.
-     * Phaser drops a scene's input listeners at its shutdown, so these are
-     * this visit's own, as `installStationInput`'s keys are.
+     * Every visit: a left or right click (or a tap) on the canvas walks,
+     * unless a player card is up, which the press closes instead
+     * (`pressCanvas`). Phaser drops a scene's input listeners at its
+     * shutdown, so these are this visit's own, as `installStationInput`'s
+     * keys are.
      */
     protected installClickWalk(): void {
         this.clickWalk.cancel();
@@ -2419,9 +2432,38 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         suppressCanvasContextMenu(this.game?.canvas);
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
             if (!isWalkPress(pointer, this.game?.canvas)) return;
-            this.clickWalkTo(this.pointerWorld(pointer));
+            this.pressCanvas(this.pointerWorld(pointer));
         });
         this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => this.updateClickCursor(pointer));
+    }
+
+    /**
+     * A press on the canvas at `at`. With a player card up it closes the
+     * card and goes no further: the card is modal for the map, so a press
+     * outside it (the card is HTML over the canvas, so a press on it never
+     * gets here) is the player dismissing it, never a walk or a second
+     * card (owner 2026-12-06). Focus inside the card goes back to the page,
+     * where the game reads its keys. Anything else is a click walk.
+     */
+    protected pressCanvas(at: MapPoint): boolean {
+        if (this.playerCard?.isOpen()) {
+            // Only a card nothing else is over: a dialog or the menu on top
+            // owns the press.
+            if (this.dialogBusy || this.cutsceneActive || this.dialogService.hasOpenDialogs() || this.hubMenu.open()) {
+                return false;
+            }
+            this.dismissPlayerCard();
+            return true;
+        }
+        return this.clickWalkTo(at);
+    }
+
+    /** Take down whatever card is up, focus inside it handed back to the page. */
+    private dismissPlayerCard(): void {
+        const active = typeof document === 'undefined' ? null : document.activeElement;
+        if (active instanceof HTMLElement && active.closest('.player-card')) active.blur();
+        this.peerCard = null;
+        this.playerCard.close();
     }
 
     /** Where on the map a pointer is, through the world camera (not whichever camera is on top). */
@@ -3213,10 +3255,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /**
      * Team → Your card in the Tab menu. Always a `key` opening, whatever
-     * device pressed the row (a mouse click included): the menu that held
-     * focus has just closed, so focus has to move into the card or it is
-     * left nowhere. Only a click or tap on a walker in the world is a
-     * `pointer` opening, which leaves focus with the game.
+     * device pressed the row (a mouse click included); only a click or tap
+     * on a walker in the world is a `pointer` one. Every opening moves
+     * focus into the card.
      *
      * The menu closing re-reads the leader a frame later anyway
      * (`onUiClosed`), and a swap or a save written underneath the map
@@ -3265,8 +3306,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * Put up `peerId`'s card: their presence row as it stands now, and the
      * figure (their Pokémon in what it wears) once it is drawn. Stops a
      * click walk under way. False when they are not standing here.
-     * `openedBy` is a click or tap (`pointer`) or the walk-up press (`key`):
-     * the card takes focus only for the second.
+     * `openedBy` is a click or tap (`pointer`) or the walk-up press (`key`);
+     * the card takes focus either way, and holds the map until it closes.
      */
     protected openPeerCard(peerId: string, openedBy: PlayerCardOpenedBy = 'key'): boolean {
         const peer = this.peersHere().find(candidate => candidate.peerId === peerId);
@@ -3326,12 +3367,21 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (card) this.playerCard?.close(card.opening);
     }
 
-    /** The card's peer's ghost in client px, through the world camera and the canvas's on-page box. */
+    /**
+     * The card's body in client px, through the world camera and the
+     * canvas's on-page box: the box drawn when the card opened, carried with
+     * the body's position (`ghostFootprint`), so a walk or idle frame of
+     * another size never moves the card; only the body moving (a peer
+     * walking, the camera settling) does. Null while the body is not drawn.
+     */
     private publishPeerCardAnchor(): void {
         const card = this.peerCard;
         if (!card || this.handingOff) return;
         const walker = this.player?.sprite;
-        const box = card.own ? (walker ? drawnGhostBox(walker) : null) : this.peerGhostBox(card.peerId);
+        const drawn = card.own ? (walker ? drawnGhostBox(walker) : null) : this.peerGhostBox(card.peerId);
+        const body = !drawn ? undefined : card.own ? walker : this.peerGhostsStanding().find(ghost => ghost.peerId === card.peerId);
+        if (drawn && body && !card.footprint) card.footprint = ghostFootprint(drawn, body);
+        const box = drawn && body && card.footprint ? placeGhostFootprint(card.footprint, body) : null;
         const camera = this.cameras?.main;
         const canvas = this.game?.canvas?.getBoundingClientRect();
         const anchor = box && camera && canvas

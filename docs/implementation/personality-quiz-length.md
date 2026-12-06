@@ -60,6 +60,30 @@ Sources: Mystery Dungeon Franchise Wiki, "Explorers TD: Personality Test";
 Bulbapedia, "Personality Quiz (Mystery Dungeon)" (search summary; the page
 itself refused automated reads).
 
+## Starters outside the table
+
+**A deviation from Explorers of Sky** (owner, 2026-12-06, on a players'
+request). "Neither, let me choose" opens the table's nineteen starters and
+Klefki, which no Explorers game offers as a starter. Klefki is an extra
+there and nowhere else:
+
+- **Not in any nature's pair.** `nature_to_pokemon` is untouched, so no quiz
+  result suggests Klefki, and the scoring, the balanced question draw and the
+  fairness simulation (`QUIZ_HERO_SPECIES`) still cover the nineteen alone.
+- **The lists.** `QUIZ_STARTER_SPECIES` is still the table's nineteen.
+  `EXTRA_STARTER_SPECIES` holds the extras (`['Klefki']`), and
+  `CHOOSABLE_STARTER_SPECIES` (both, A to Z) is what the grid shows and what
+  `isQuizStarter` accepts (`quiz-sitting.ts`).
+- **What an extra hero gets.** It carries no nature, like any pick outside
+  the verdict's pair, so the Guild Register files no quiz mint for it. Its
+  gender is rolled once from the species' ratio, because the table never
+  names it (`starter-gender.ts`). Its home is the plain tent: no themed tent
+  or house exists for its line (`starter-home.config.ts`).
+- **Adding another.** Add the species to `EXTRA_STARTER_SPECIES`. It must
+  already have a sprite and portrait on the CDN. The specs that walk the grid
+  and the first run (`starter-choice-dialog.component.spec.ts`,
+  `onboarding-resume.spec.ts`) then cover it with no further work.
+
 ## The two lengths
 
 | | Standard | Long |

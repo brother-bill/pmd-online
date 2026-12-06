@@ -125,9 +125,9 @@ Drenched Bluff and Mt. Bristle. A Lv 5 team meets them in both games.
 | 1st dungeon floors | Beach Cave B1F-B4F: Lv 1-2 | Tiny Woods: 2 / 4 / 6 | 1 / 2 / 2 |
 | 1st boss | Koffing Lv 6 (27 HP) + Zubat Lv 3 (15 HP) | Bidoof ×2, Lv 8 | Bidoof ×2, Lv 6 |
 | 2nd dungeon floors | Drenched Bluff B1F-B6F: Lv 3-5 | Frosty Forest: 4 / 5 / 6 / 8 | 3 / 4 / 4 / 5 |
-| 2nd boss | none | Articuno Lv 9, 4.5× HP with a partner | Lv 9, 1.67× |
+| 2nd boss | none | Articuno Lv 9, 4.5× HP with a partner | Lv 9, 2.25× (owner 2026-12-06; 1.67× was too soft) |
 | 3rd dungeon floors | Mt. Bristle B1F-B9F: Lv 5-9 | Mt. Thunder: 5 / 6 / 7 / 8 / 9 | unchanged |
-| 3rd boss | Drowzee Lv 12, 100 HP (1.67× a wild one) | Zapdos Lv 10, 4.5× | Lv 10, 1.67× |
+| 3rd boss | Drowzee Lv 12, 100 HP (1.67× a wild one) | Zapdos Lv 10, 4.5× | Lv 10, 2.25× (owner 2026-12-06) |
 
 A Lv 5 team member's fight against the floor's foes, every quiz starter and
 partner (30) with its default moves, the mean over each floor's spawn table.
@@ -183,7 +183,8 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   Drenched Bluff's levels, and Tiny Woods' boss on Koffing's
   (`openingFloorLevelEase`, `openingBossLevelEase`).
 - **Opening boss walls.** Frosty Forest's and Mt. Thunder's bosses face a
-  leader and partner at Drowzee's 1.67×, not 4.5× (`openingBossHpScale`).
+  leader and partner at 2.25×, not 4.5× (`openingBossHpScale` 0.5; EoS's
+  Drowzee is 1.67×, which the owner found too soft for a legendary).
 
 ### Departures kept, and why
 

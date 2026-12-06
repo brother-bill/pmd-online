@@ -209,6 +209,15 @@ export interface PlotSceneSource {
      */
     tap?(at: PlotTap | null): void;
     /**
+     * Whether a tap at `at` would walk up to something and use it (a piece,
+     * a walk-up, a way off the camp) rather than walk to bare ground: the
+     * pointing hand over the 3D canvas (owner report 2026-12-06), the 2D
+     * map's `DistrictScene.updateClickCursor` rule. Read from the same
+     * decision `tap` acts on, so the hand and the click cannot disagree.
+     * False when the leader is not the player's to walk. Absent: never.
+     */
+    pointsAt?(at: PlotTap | null): boolean;
+    /**
      * The right button held over the 3D canvas, at the ground point under
      * it: the leader turns to face it without a step (the dungeon's rule).
      */

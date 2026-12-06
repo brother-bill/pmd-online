@@ -1227,12 +1227,14 @@ export const BALANCE = {
      * second and third bosses are legendaries by doc 02's dex-order map, so
      * they stood at 4.5× against a leader and partner, and the opening sim
      * lost 95% of Frosty Forest runs to Articuno with the floors cleared.
-     * 0.37 puts a leader and partner against EoS's Drowzee: 0.37 × 4.5 =
-     * 1.67×. Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
+     * 0.37 put a leader and partner against EoS's Drowzee (0.37 × 4.5 =
+     * 1.67×); the owner (2026-12-06) found that too soft for a legendary and
+     * set 0.5: 1.5× solo, 2.25× with a partner, 3× with a third member.
+     * Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
      */
     openingBossHpScale: {
-        'frosty-forest': 0.37,
-        'mt-thunder': 0.37,
+        'frosty-forest': 0.5,
+        'mt-thunder': 0.5,
     } as Readonly<Record<string, number>>,
     /**
      * The level the quiz starter and the story partner join at
@@ -2443,6 +2445,28 @@ export const BALANCE = {
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
+    /**
+     * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
+     * rate, make them easy to spot): the sparkle off its sprite
+     * (`shiny-sparkle.ts`). Each wave is a ring of `stars` gold ✦ of
+     * `fontPx` bursting out to `radiusPx` over `burstMs`, bright until late
+     * in the flight; `waves` rings, `waveGapMs` apart, so the cue lasts long
+     * enough to catch an eye on a busy floor (a 2-wave, 640ms, 12px ring
+     * read faint over a sand floor in the 2026-12-06 probe). Under
+     * reduced motion nothing moves: one ✦ fades up over the sprite, holds
+     * and fades out (`glint*Ms`), well under three changes a second.
+     */
+    shinySighting: {
+        stars: 8,
+        fontPx: 16,
+        radiusPx: 30,
+        burstMs: 900,
+        waves: 3,
+        waveGapMs: 320,
+        glintInMs: 180,
+        glintHoldMs: 900,
+        glintOutMs: 420,
+    },
 
     // ─── Walking the grid (one motion model for every entity, doc 30) ───
     /**
@@ -2963,6 +2987,15 @@ export const BALANCE = {
     wishTurns: { min: 11, max: 12 },
     wishRegenFraction: 0.033,
     sureShotTurns: { min: 11, max: 12 },
+    /**
+     * Set Damage (Future Sight, Doom Desire, EoS): 3-4 turns, and every attack
+     * the holder lands deals 30 HP (Explorers of Time, Darkness and Sky; the
+     * Rescue Team games dealt 35). Bulbapedia's status table says 2-4 turns
+     * and both move pages 3-4; the move pages win, being the ones that
+     * describe the cast.
+     */
+    setDamageTurns: { min: 3, max: 4 },
+    setDamageAmount: 30,
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
     /**
@@ -6964,6 +6997,13 @@ export const BALANCE = {
          */
         maxRefreshesPerDay: 2,
     },
+    /**
+     * Copies of each staple the green counter lists every day and on every
+     * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
+     * The most a rolled row can list, so a day's Apples cover a run or two
+     * without filling a bag from one counter.
+     */
+    greenCounterStapleQty: 3,
     /**
      * The green counter's free food delivery after every dungeon clear
      * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add

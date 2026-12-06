@@ -1,6 +1,6 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PMDMoveRange, PMDMoveTarget } from '../../../../shared/lib/pokemon-data';
-import { getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, hiddenPlaceOf, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
@@ -68,6 +68,24 @@ export function sortAreaTargets(
  * the floor itself (weather, terrain, Trick Room).
  */
 const FLOOR_BODY_TARGETS: ReadonlySet<string> = new Set(['party', 'allies-only', 'ally', 'enemy']);
+
+/**
+ * Out of view for this move (doc 83 §3.8, Explorers of Sky): a body on the
+ * charge turn of Fly, Bounce, Dig, Dive or Shadow Force is in the sky,
+ * underground, underwater or nowhere, and no move reaches it there but the
+ * few that name the place (`move-rules/deferred.ts`: Gust and Thunder reach
+ * the sky, Earthquake underground, Surf underwater). Read where targets are
+ * found, so a line passes its tile as if it were empty, an area leaves it
+ * out, and the AI asking what a move would hit hears the same answer.
+ *
+ * The body's own `stats.charging` is the state, which is what the floor
+ * host holds for everyone it resolves against (doc 55): its enemies' own
+ * charges, and each teammate's off the combat sheet (`charging`).
+ */
+export function hiddenFromMove(target: DungeonEntity, moveName: string): boolean {
+    const place = hiddenPlaceOf(target.stats.charging?.moveName);
+    return place !== null && !reachesHiddenPlace(moveName, place);
+}
 
 export class RangeResolver {
     /**
@@ -188,7 +206,8 @@ export class RangeResolver {
                     entity.stats.hp > 0 &&
                     !isNeutralToAi(entity) &&
                     this.matchesTarget(attacker, entity, move.target) &&
-                    reach(entity.position)
+                    reach(entity.position) &&
+                    !hiddenFromMove(entity, moveName)
                 ) {
                     targets.push(entity);
                 }
@@ -200,7 +219,8 @@ export class RangeResolver {
                 entity &&
                 entity.id !== attacker.id &&
                 this.matchesTarget(attacker, entity, move.target, confused) &&
-                reach(entity.position)
+                reach(entity.position) &&
+                !hiddenFromMove(entity, moveName)
             ) {
                 targets.push(entity);
                 if (!piercing && SINGLE_TARGET_RANGES.has(move.range)) break;

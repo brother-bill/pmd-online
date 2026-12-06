@@ -1013,6 +1013,15 @@ export const CAMP_3D = {
         },
         trailHalfWidthPx: { min: 6, max: 16 },
         trailBeyondPx: 24,
+        /**
+         * What a click or the pointing hand counts as the exit
+         * (`camp-3d-exit-hit.ts`, owner report 2026-12-06: the road home
+         * was "a tiny click target"). On the ground, the whole road mouth:
+         * from the road patch's start to the trail's end in the bank, never
+         * narrower across than `minAcrossPx`. In the air, the gold shaft,
+         * `shaftPad` world units wider all round than it is drawn.
+         */
+        hit: { minAcrossPx: 32, shaftPad: 0.15 },
     },
     /**
      * The camera's input (`Camp3dControls`): the zoom keys' and triggers'
@@ -1020,10 +1029,13 @@ export const CAMP_3D = {
      * stick flick — past `stickFlick` along x is a turn, and it must come
      * back under `stickRest` before the next one. A one-finger press or a
      * click that moves less than `tapSlopPx` CSS px is a tap (doc 77 §6,
-     * W2), the room's slop (`HOME_3D.input`).
+     * W2), the room's slop (`HOME_3D.input`). A resting mouse is asked
+     * again what it points at every `hoverRecheckMs` (`Camp3dWalkHover`):
+     * the camera follows the walker, so the camp moves under it.
      */
     input: {
         tapSlopPx: 8,
+        hoverRecheckMs: 200,
         zoomPerSec: 6,
         triggerDeadzone: 0.15,
         stickFlick: 0.6,
@@ -1038,7 +1050,16 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 177,929 B (2026-11-29: the actors' eased size on a zoom,
+     * Measured 179,072 B (2026-12-06: the road home's whole mouth and gold
+     * shaft as its click target, and the pointing hand over what a click
+     * would use, owner report that day. `main` measured 179,117 B, 83 B
+     * under this ceiling, and the branch 180,220 B with both in the camp's
+     * chunk; paid for by the exit's hit (`camp-3d-exit-hit.ts`), the hand
+     * (`camp-3d-walk-hover.ts`) and the click's ground march
+     * (`camp-3d-walk-pick.ts`, which was here since 2026-11-21) riding the
+     * editor's chunk, which the camp asks for on its first drawn frame,
+     * well before its curtain lifts; 45 B under `main`);
+     * 177,929 B (2026-11-29: the actors' eased size on a zoom,
      * `TexelScaleEase` in `pmd-actor-scale.ts` and `PmdBillboard`, about
      * +340 B. `main` measured 179,192 B that day, 8 B under this ceiling,
      * and the branch 179,531 B; paid for, with 1,271 B to spare for the

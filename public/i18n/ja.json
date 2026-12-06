@@ -7678,6 +7678,7 @@
                 "luckyChant": "きゅうしょに あたらない。",
                 "paused": "まったく こうどう できない。",
                 "sureShot": "わざが かならず あたる。",
+                "setDamage": "あてた こうげきは すべて {{damage}}の ダメージに なる。",
                 "wish": "まいターン、さいだいHPの {{percent}}%が しぜんに かいふくする。",
                 "wideGuard": "ふくすうに とどく わざを ふせぐ。",
                 "quickGuard": "はなれた ところからの わざを ふせぐ。",
@@ -17585,6 +17586,10 @@
                     "applied": "{{name}}は ねらいを さだめた！",
                     "expired": "{{name}}の ねらいが さだまらなくなった。"
                 },
+                "setDamage": {
+                    "applied": "{{name}}の こうげきが きまった ダメージに なった！",
+                    "expired": "{{name}}の こうげきが もとに もどった。"
+                },
                 "wish": {
                     "applied": "{{name}}は ねがいごとを した！",
                     "expired": "{{name}}の ねがいごとが きえた。"
@@ -17677,6 +17682,7 @@
                 "bazaar-lede": "ランプと やたい、 そして むかしから いる 5ひきの みせばん…",
                 "quiet-room": "しずかな へや。 ほかには だれも いない…",
                 "shiny-nearby": "✨ この フロアで なにかが きらめいている…",
+                "shiny-sighted": "✨ いろちがいの {{name}}が あらわれた！",
                 "shop-here": "この フロアには カクレオンの みせが ある！",
                 "evolution-shop-here": "この フロアには カクレオンの しんかの みせが ある！",
                 "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。",
@@ -18090,6 +18096,7 @@
                 "thing": {
                     "leader": "現在地",
                     "foe": "敵",
+                    "shinyFoe": "色違いの敵",
                     "ally": "仲間",
                     "downed": "倒れた仲間",
                     "stairs": "階段",
@@ -18164,6 +18171,7 @@
                 "luckyChant": "おまじない",
                 "paused": "ていし",
                 "sureShot": "ひっちゅう",
+                "setDamage": "ていがくダメージ",
                 "wish": "ねがいごと",
                 "wideGuard": "ワイドガード",
                 "quickGuard": "ファストガード",

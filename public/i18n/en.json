@@ -9413,6 +9413,7 @@
                 "aquaRing": "Heals {{heal}} HP every {{turns}} turns.",
                 "wish": "Natural recovery is {{percent}}% of max HP every turn.",
                 "sureShot": "Its moves never miss.",
+                "setDamage": "Every attack it lands deals {{damage}} HP.",
                 "luckyChant": "Critical hits cannot land on it.",
                 "followMe": "Enemies in sight attack it first.",
                 "paused": "Can't act at all.",
@@ -17920,6 +17921,10 @@
                     "applied": "{{name}} took aim!",
                     "expired": "{{name}}'s aim is no longer sure."
                 },
+                "setDamage": {
+                    "applied": "{{name}}'s attacks will deal set damage!",
+                    "expired": "{{name}}'s attacks no longer deal set damage."
+                },
                 "luckyChant": {
                     "applied": "{{name}} is shielded from critical hits!",
                     "expired": "{{name}}'s Lucky Chant wore off."
@@ -18035,6 +18040,7 @@
                 "bazaar-lede": "Lamps, stalls, and five keepers who have been here a while…",
                 "quiet-room": "A quiet room, and nobody else in it…",
                 "shiny-nearby": "✨ Something on this floor is sparkling…",
+                "shiny-sighted": "✨ A shiny {{name}} appeared!",
                 "shop-here": "There is a Kecleon shop on this floor!",
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
@@ -18448,6 +18454,7 @@
                 "thing": {
                     "leader": "You are here",
                     "foe": "an enemy",
+                    "shinyFoe": "a shiny enemy",
                     "ally": "a teammate",
                     "downed": "a teammate who is down",
                     "stairs": "the stairs",
@@ -18517,6 +18524,7 @@
                 "aquaRing": "Aqua Ring",
                 "wish": "Wish",
                 "sureShot": "Sure Shot",
+                "setDamage": "Set Damage",
                 "luckyChant": "Lucky Chant",
                 "followMe": "Decoy",
                 "paused": "Paused",

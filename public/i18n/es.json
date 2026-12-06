@@ -7678,6 +7678,7 @@
                 "luckyChant": "No puede recibir golpes críticos.",
                 "paused": "No puede actuar en absoluto.",
                 "sureShot": "Sus movimientos nunca fallan.",
+                "setDamage": "Cada ataque que acierta causa {{damage}} PS.",
                 "wish": "Su recuperación natural es del {{percent}}% de sus PS máximos cada turno.",
                 "wideGuard": "Rechaza los movimientos que alcanzan a más de un Pokémon.",
                 "quickGuard": "Rechaza los movimientos usados a más de una casilla.",
@@ -17585,6 +17586,10 @@
                     "applied": "¡{{name}} apuntó con cuidado!",
                     "expired": "La puntería de {{name}} ya no es infalible."
                 },
+                "setDamage": {
+                    "applied": "¡Los ataques de {{name}} causarán daño fijo!",
+                    "expired": "Los ataques de {{name}} ya no causan daño fijo."
+                },
                 "wish": {
                     "applied": "¡{{name}} pidió un deseo!",
                     "expired": "El deseo de {{name}} se desvaneció."
@@ -17677,6 +17682,7 @@
                 "bazaar-lede": "Lámparas, puestos y cinco tenderos que llevan aquí un buen rato…",
                 "quiet-room": "Una sala tranquila, sin nadie más dentro…",
                 "shiny-nearby": "✨ Algo brilla en este piso…",
+                "shiny-sighted": "✨ ¡Apareció un {{name}} variocolor!",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
@@ -18090,6 +18096,7 @@
                 "thing": {
                     "leader": "Estás aquí",
                     "foe": "un enemigo",
+                    "shinyFoe": "un enemigo variocolor",
                     "ally": "un compañero",
                     "downed": "un compañero caído",
                     "stairs": "las escaleras",
@@ -18164,6 +18171,7 @@
                 "luckyChant": "Conjuro",
                 "paused": "En pausa",
                 "sureShot": "Tiro seguro",
+                "setDamage": "Daño fijo",
                 "wish": "Deseo",
                 "wideGuard": "Vasta Guardia",
                 "quickGuard": "Anticipo",

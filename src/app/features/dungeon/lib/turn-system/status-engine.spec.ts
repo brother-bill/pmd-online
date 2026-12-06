@@ -431,6 +431,7 @@ describe('StatusEngine', () => {
                 'focusEnergy',
                 'aquaRing',
                 'wish',
+                'setDamage',
                 'sureShot',
                 'luckyChant',
                 'followMe',
