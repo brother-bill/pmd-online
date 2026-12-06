@@ -23,8 +23,11 @@ import { DungeonRunService } from './dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
+import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { RescueOfferEscrowService } from '../../../core/services/save/rescue-offer-escrow.service';
 import {
     RESCUE_REWARD_RP,
+    RescueService,
     rescueCodeFrom,
     rescueCodeMissionId,
     rescueJobIdFrom,
@@ -96,8 +99,16 @@ export type AcceptSosOutcome =
     | 'full'
     | 'expedition';
 
-/** What redeeming an A-OK code did. */
-export type RedeemAokOutcome = 'revived' | 'wrong-kind' | 'no-match';
+/**
+ * What redeeming an A-OK code did.
+ *
+ * The two `board-*` outcomes are for an SOS that is ALSO on the Rescue Post
+ * (its code is offered beside a board post): `board-unreachable` means the
+ * board job could not be taken down, so nothing changed and the player can
+ * try again; `board-rescued` means a board rescuer got there first, and
+ * Accept & return on the expedition board is the way on.
+ */
+export type RedeemAokOutcome = 'revived' | 'wrong-kind' | 'no-match' | 'board-unreachable' | 'board-rescued';
 
 /**
  * Why a mission code's run cannot start from here. Every one of them is a
@@ -178,6 +189,9 @@ export class RescueCodeService {
     private readonly run = inject(DungeonRunService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
+    private readonly rescue = inject(RescueService);
+    private readonly rescueOffers = inject(RescueOfferEscrowService);
+    private readonly auth = inject(PmdAuthService);
 
     // ─── minting ────────────────────────────────────────────────────────
 
@@ -351,8 +365,45 @@ export class RescueCodeService {
                 s.status === 'awaiting-rescue',
         );
         if (!frozen) return 'no-match';
-        const { id: _id, updatedAt: _updatedAt, ...rest } = frozen;
-        await this.db.saveRunState({ ...rest, status: 'active' });
+        if (frozen.rescueJobId == null) {
+            const { id: _id, updatedAt: _updatedAt, ...rest } = frozen;
+            await this.db.saveRunState({ ...rest, status: 'active' });
+            return 'revived';
+        }
+        return this.redeemBoardSos(frozen, frozen.rescueJobId);
+    }
+
+    /**
+     * An A-OK for an SOS that is also on the Rescue Post: the code was
+     * offered beside the board post, and a friend answered it first.
+     *
+     * The board job comes down BEFORE the run thaws, so no second rescuer
+     * can claim a team that is already home (and be paid the thank-you
+     * offer for it). Only the board's own "cancelled" (or "expired") lets
+     * the thaw go ahead; no answer changes nothing, and the player can try
+     * the code again. The offer, if any, goes back to storage through the
+     * escrow, exactly as a withdrawal returns it, and the run thaws only
+     * once it no longer holds one: a run resumed with an offer still in it
+     * would lose the item.
+     */
+    private async redeemBoardSos(frozen: PmdRunState, jobId: number): Promise<RedeemAokOutcome> {
+        const account = this.auth.accountVersion;
+        const sameAccount = () => this.auth.accountVersion === account;
+        const job = await this.rescue.cancel(jobId);
+        if (job?.status === 'rescued') return 'board-rescued';
+        if (!job || (job.status !== 'cancelled' && job.status !== 'expired') || !sameAccount()) {
+            return 'board-unreachable';
+        }
+        if (frozen.rescueRewardItem) {
+            await this.rescueOffers.setOffer(frozen, null, sameAccount);
+        }
+        const now = (await this.db.listRunStates()).find(
+            s => s.id === frozen.id && s.status === 'awaiting-rescue' && s.rescueJobId === jobId,
+        );
+        if (!now) return 'no-match';
+        if (now.rescueRewardItem || !sameAccount()) return 'board-unreachable';
+        const { id: _id, updatedAt: _updatedAt, ...rest } = now;
+        await this.db.saveRunState({ ...rest, status: 'active', rescueJobId: null });
         return 'revived';
     }
 

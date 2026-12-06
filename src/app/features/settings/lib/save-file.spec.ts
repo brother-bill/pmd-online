@@ -1,8 +1,14 @@
-import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { readFileSync } from 'node:fs';
+import {
+    PMD_SAVE_FILE_FORMAT,
+    PMD_SAVE_FILE_FORMAT_VERSION,
+    PmdSaveFileSchema,
+    SAVE_LIMITS,
+    SAVE_SCHEMA_VERSION,
+    readSaveImport,
+} from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import {
-    SAVE_FILE_FORMAT,
-    SAVE_FILE_FORMAT_VERSION,
     downloadTextFile,
     parseSaveFile,
     saveFileName,
@@ -36,13 +42,19 @@ describe('save file', () => {
     it('writes the sync bundle inside an envelope naming the format, its version and the save schema', () => {
         const file = JSON.parse(serializeSaveFile(blob(), new Date('2026-12-03T08:30:00.000Z'))) as Record<string, unknown>;
         expect(file).toEqual({
-            format: SAVE_FILE_FORMAT,
-            formatVersion: SAVE_FILE_FORMAT_VERSION,
+            format: PMD_SAVE_FILE_FORMAT,
+            formatVersion: PMD_SAVE_FILE_FORMAT_VERSION,
             schemaVersion: SAVE_SCHEMA_VERSION,
             exportedAt: '2026-12-03T08:30:00.000Z',
             teamName: 'Team Ember',
             save: blob(),
         });
+    });
+
+    it('writes the envelope pmd-contracts defines, which the admin import reads as the same save', () => {
+        const text = serializeSaveFile(blob(), new Date(STAMP));
+        expect(PmdSaveFileSchema.safeParse(JSON.parse(text)).success).toBe(true);
+        expect(readSaveImport(JSON.parse(text))).toEqual({ ok: true, blob: blob(), source: 'file' });
     });
 
     it('reads back what it wrote, with the team and the day for the confirm', () => {
@@ -75,7 +87,7 @@ describe('save file', () => {
 
     it('refuses a newer save as newer, not as broken, whichever version says so', () => {
         const newer = { ok: false, reason: 'newer' };
-        expect(parseSaveFile(edited(file => (file['formatVersion'] = SAVE_FILE_FORMAT_VERSION + 1)))).toEqual(newer);
+        expect(parseSaveFile(edited(file => (file['formatVersion'] = PMD_SAVE_FILE_FORMAT_VERSION + 1)))).toEqual(newer);
         expect(parseSaveFile(edited(file => (file['schemaVersion'] = SAVE_SCHEMA_VERSION + 1)))).toEqual(newer);
         // The blob alone says so, and its new keys would not parse here either.
         expect(parseSaveFile(edited(file => {
@@ -91,6 +103,39 @@ describe('save file', () => {
         expect(parseSaveFile(edited(file => delete file['save']))).toEqual(invalid);
         expect(parseSaveFile(edited(file => ((file['save'] as Record<string, unknown>)['roster'] = 'nope')))).toEqual(invalid);
         expect(parseSaveFile(edited(file => delete (file['save'] as Record<string, unknown>)['profile']))).toEqual(invalid);
+    });
+
+    it('refuses what the admin import refuses: a save over the body ceiling api-time takes', () => {
+        const storyFlags: Record<string, boolean> = {};
+        for (let i = 0; i * 40 < SAVE_LIMITS.maxBodyBytes; i++) storyFlags[`flag-${String(i).padStart(30, '0')}`] = true;
+        const huge = blob('Team Ember', { profile: { ...blob().profile, storyFlags } });
+        const text = serializeSaveFile(huge, new Date(STAMP));
+        expect(readSaveImport(JSON.parse(text)).ok).toBe(false);
+        expect(parseSaveFile(text)).toEqual({ ok: false, reason: 'invalid' });
+    });
+
+    describe('a file the release of 2026-12-05 exported', () => {
+        /**
+         * Written by that release's own `SyncService.buildSaveBlob` and
+         * `serializeSaveFile` (a quiz starter, a partner, story, bag, storage
+         * and the bank), before the envelope moved to pmd-contracts. Never
+         * regenerate it: it stands for every file a player already holds.
+         */
+        const RELEASED = readFileSync('src/testing/fixtures/save-file-release-2026-12-05.json', 'utf8');
+
+        it('still imports, as the team and the day it was saved', () => {
+            const read = parseSaveFile(RELEASED);
+            expect(read).toMatchObject({ ok: true, teamName: 'Team Ember', exportedAt: '2026-12-05T18:42:07.315Z' });
+            if (!read.ok) return;
+            expect(read.blob.roster.map(member => member.species)).toEqual(['charmander', 'bulbasaur']);
+            expect(read.blob.profile.bankMoney).toBe(2200);
+            expect(readSaveImport(JSON.parse(RELEASED))).toMatchObject({ ok: true, source: 'file' });
+        });
+
+        it('is byte for byte what today\'s build writes for the same save on the same day', () => {
+            const file = JSON.parse(RELEASED) as { save: PmdSaveBlob; exportedAt: string };
+            expect(serializeSaveFile(file.save, new Date(file.exportedAt))).toBe(RELEASED);
+        });
     });
 
     it('names the file for the team and the player\'s own day, safe for any file system', () => {

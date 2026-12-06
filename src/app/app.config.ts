@@ -50,6 +50,7 @@ import { provideControlsDialog } from './features/settings/ui/dialog/controls-di
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
+import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -166,6 +167,7 @@ export const appConfig: ApplicationConfig = {
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
         provideMoveReplaceDialog(),
+        provideLastRunLogDialog(),
         // What an online-only dialog opens as in the community build (`online-only.ts`).
         provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).

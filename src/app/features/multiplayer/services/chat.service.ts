@@ -335,8 +335,13 @@ export class ChatService {
 
     // ─── input capture (doc 23 §4) ───
 
-    setInputFocused(focused: boolean): void {
-        if (!focused && this._inputFocused()) this.inputReleasedAt = Date.now();
+    /**
+     * `grace: false` drops the gate at once: for a release no key is in
+     * flight on (a pointer press away from the chat), where the grace below
+     * would only cost the player's first step.
+     */
+    setInputFocused(focused: boolean, { grace = true }: { grace?: boolean } = {}): void {
+        if (!focused && this._inputFocused() && grace) this.inputReleasedAt = Date.now();
         this._inputFocused.set(focused);
     }
 

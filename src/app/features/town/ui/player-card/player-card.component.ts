@@ -98,7 +98,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * ## The player's own card, and Edit look (#4561)
  *
  * A click or tap on your own walker, `[E]` with nothing in reach, or the
- * Tab menu's Team → Your card opens this same card about yourself
+ * Tab menu's Friends → Your card opens this same card about yourself
  * (`PlayerCardTarget.own`): no friend action and no server records, and an
  * Edit look button. Edit look is a toggle (`aria-expanded`) that swaps the
  * records for one radio group a slot (`libGameChoice` + `libGameRadio`):

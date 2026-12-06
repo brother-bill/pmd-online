@@ -6,7 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockReach } from './hud-dock.component';
 import { HudDockItemDirective } from './hud-dock-item.directive';
-import { HUD_DOCK_BLOCK_SIZE_VAR, HUD_DOCK_INLINE_SIZE_VAR, HudDockService, hudBarInlineStart } from './hud-dock.service';
+import { HUD_DOCK_BLOCK_SIZE_VAR, HUD_DOCK_INLINE_SIZE_VAR, HudDockService, hudBarInlineStart, hudPartyBlockEnd } from './hud-dock.service';
 
 /**
  * #3112: three things lived in the bottom-right corner, each placed on its
@@ -315,5 +315,27 @@ describe('hudBarInlineStart — where the dungeon bar starts, for the floor log 
 
     it('never goes negative for a bar that starts left of the box', () => {
         expect(hudBarInlineStart({ left: 60, right: 900, width: 840 }, box)).toBe(0);
+    });
+});
+
+describe('hudPartyBlockEnd — where the party column would end, for the floor log (owner 2026-12-06)', () => {
+    const box = { top: 0, bottom: 1440 };
+
+    it('is the column’s rendered top plus its natural height, in screen px', () => {
+        // 2560x1440: the overlay draws at 1.1547; a leader and a partner
+        // (278 design px), standing whole: offset = scroll + borders.
+        const rect = { top: 18.5, height: 278 * 1.1547 };
+        expect(hudPartyBlockEnd(rect, { offsetHeight: 278, clientHeight: 276, scrollHeight: 276 }, box)).toBe(340);
+    });
+
+    it('counts what a capped column holds past its clipped foot', () => {
+        // A full team, 863 design px of content in a column capped at 794.
+        const rect = { top: 16, height: 794 };
+        expect(hudPartyBlockEnd(rect, { offsetHeight: 794, clientHeight: 792, scrollHeight: 861 }, { top: 0, bottom: 1080 })).toBe(879);
+    });
+
+    it('is null for a column with no box or below the canvas box', () => {
+        expect(hudPartyBlockEnd({ top: 16, height: 0 }, { offsetHeight: 0, clientHeight: 0, scrollHeight: 0 }, box)).toBeNull();
+        expect(hudPartyBlockEnd({ top: 1500, height: 80 }, { offsetHeight: 80, clientHeight: 80, scrollHeight: 80 }, box)).toBeNull();
     });
 });

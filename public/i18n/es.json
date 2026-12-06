@@ -469,7 +469,8 @@
             "code": {
                 "title": "El código SOS de tu equipo",
                 "body": "Dáselo a cualquiera que tenga el juego. Puede llegar hasta ti sin iniciar sesión y enviarte un código de todo despejado cuando lo haga. Lo tienes en el tablón siempre que lo necesites.",
-                "board-down": "No se pudo conectar con el tablón, así que tu SOS salió como un código. Dáselo a cualquiera que tenga el juego: puede llegar hasta ti sin conexión y enviarte un código de todo despejado cuando lo haga."
+                "board-down": "No se pudo conectar con el tablón, así que tu SOS salió como un código. Dáselo a cualquiera que tenga el juego: puede llegar hasta ti sin conexión y enviarte un código de todo despejado cuando lo haga.",
+                "board-posted": "Tu SOS está en el tablón de anuncios. También puedes darle este código a un amigo que tenga el juego: puede ir directo a por ti y enviarte un código de todo despejado cuando llegue. Quien llegue primero te trae de vuelta. Un todo despejado retira tu SOS del tablón, y el agradecimiento que ofreciste vuelve al almacén."
             },
             "offer": {
                 "title": "¿Ofrecer un agradecimiento?",
@@ -6439,7 +6440,7 @@
             },
             "withdraw": "Retirar",
             "withdraw-one": "Retirar un {{item}}",
-            "withdraw-all": "Retirar todo ×{{count}}",
+            "withdraw-all": "Retirar todo",
             "withdraw-all-aria": "Retirar los {{count}} {{item}}",
             "lists": "Listas del almacén",
             "bag": "Tu bolsa",
@@ -6525,6 +6526,11 @@
             },
             "restore": {
                 "title": "¿Qué movimiento recargar?"
+            },
+            "sort": {
+                "label": "Ordenar",
+                "done": "Bolsa ordenada.",
+                "already": "La bolsa ya está en orden."
             }
         },
         "shop": {
@@ -9054,7 +9060,9 @@
             },
             "redeem": {
                 "no_match": "Ninguna partida congelada coincide con ese código. Comprueba que sea la respuesta a TU petición de rescate.",
-                "wrong_kind": "Ese no es un código de todo despejado."
+                "wrong_kind": "Ese no es un código de todo despejado.",
+                "board_unreachable": "Este SOS también está en el tablón de anuncios, y no se pudo conectar con el tablón para retirarlo. No ha cambiado nada. Vuelve a probar el código cuando tengas conexión y hayas iniciado sesión.",
+                "board_rescued": "Otro equipo ya respondió a tu SOS en el tablón de anuncios. Elige Aceptar y volver en el tablón de expediciones para continuar."
             },
             "title": "Códigos de rescate",
             "use_code": "Usar código",
@@ -9106,7 +9114,8 @@
                 "home3d": "Casa en 3D",
                 "colosseum": "Coliseo",
                 "camp3d": "Campamento en 3D",
-                "dungeon": "En una mazmorra"
+                "dungeon": "En una mazmorra",
+                "bag": "La bolsa"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -9166,7 +9175,8 @@
                 "dungeonMove2": "Usar movimiento 2",
                 "dungeonMove3": "Usar movimiento 3",
                 "dungeonMove4": "Usar movimiento 4",
-                "dungeonMapWalk": "Caminar a un punto del mapa"
+                "dungeonMapWalk": "Caminar a un punto del mapa",
+                "bagSort": "Ordenar la bolsa"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
