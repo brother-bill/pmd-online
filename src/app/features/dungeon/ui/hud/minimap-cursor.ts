@@ -68,6 +68,8 @@ export function mapTileAt(
 export type MapCursorThing =
     | 'leader'
     | 'foe'
+    /** A wild shiny: the gold star on the map (`MARKER_COLOURS.shinyFoe`). */
+    | 'shinyFoe'
     | 'ally'
     | 'downed'
     | 'stairs'

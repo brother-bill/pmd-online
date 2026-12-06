@@ -1801,6 +1801,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
+            'src/app/features/dungeon/lib/shiny-sighting.ts',
             'src/app/features/dungeon/scenes/boss-floor.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/core/services/save/save.service.ts',
@@ -1809,6 +1810,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
                 'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+                'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',

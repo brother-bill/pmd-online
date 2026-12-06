@@ -104,6 +104,7 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'floor.conquered': 'reward',
     'floor.reinforcement': 'danger',
     'floor.shiny-nearby': 'reward',
+    'floor.shiny-sighted': 'reward',
     // The Mega Evolution hints (player report 2026-12-03) are read aloud
     // under the default "Important" setting, as the shiny hint is: they are
     // how a player learns the ground menu's Mega Evolve row exists at all.

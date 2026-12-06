@@ -17623,6 +17623,7 @@
                 "bazaar-lede": "Lámparas, puestos y cinco tenderos que llevan aquí un buen rato…",
                 "quiet-room": "Una sala tranquila, sin nadie más dentro…",
                 "shiny-nearby": "✨ Algo brilla en este piso…",
+                "shiny-sighted": "✨ ¡Apareció un {{name}} variocolor!",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
@@ -18036,6 +18037,7 @@
                 "thing": {
                     "leader": "Estás aquí",
                     "foe": "un enemigo",
+                    "shinyFoe": "un enemigo variocolor",
                     "ally": "un compañero",
                     "downed": "un compañero caído",
                     "stairs": "las escaleras",

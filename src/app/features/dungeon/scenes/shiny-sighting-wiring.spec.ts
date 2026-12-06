@@ -9,7 +9,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 /**
  * The scene's half of a wild shiny's first sight (owner 2026-12-06), driven
  * through the prototype over a stand-in as `boss-recruit-roll-wiring.spec.ts`
- * does: the sound and the sparkle (and the log line), once per shiny per floor,
+ * does: the log line, the sound and the sparkle, once per shiny per floor,
  * off what `visibleEnemies()` (Z-targeting's rule) says the leader can see,
  * and only at the leader's prompt. The stand-in records what the sparkle
  * draws (`shiny-sparkle.spec.ts` owns its shape): its stars, its tweens, and
@@ -114,6 +114,10 @@ describe('DungeonScene — a wild shiny\'s first sight', () => {
 
         f.see([shiny]);
         f.frame();
+        // "✨ A shiny Eevee appeared!", the name in the foe's color
+        expect(f.messages).toEqual([
+            ['dungeon.log.floor.shiny-sighted', { name: { ref: 'foe', name: 'Eevee' } }],
+        ]);
         expect(f.play).toHaveBeenCalledExactlyOnceWith(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
         // The first ring bursts off the body at once
         expect(f.stars).toEqual(Array(BALANCE.shinySighting.stars).fill('✦'));
@@ -123,6 +127,7 @@ describe('DungeonScene — a wild shiny\'s first sight', () => {
         f.frame();
         f.see([shiny]);
         f.frame();
+        expect(f.messages).toHaveLength(1);
         expect(f.play).toHaveBeenCalledOnce();
         expect(f.stars).toHaveLength(BALANCE.shinySighting.stars);
     });

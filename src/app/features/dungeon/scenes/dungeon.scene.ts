@@ -6795,10 +6795,12 @@ export class DungeonScene extends BaseScene {
 
     /**
      * The cue itself: local presentation only (nothing on the wire; every
-     * client cues off its own leader). The sound is the same in any view;
-     * the sparkle is the 2D floor's, still under reduced motion.
+     * client cues off its own leader). The log line and the sound are the
+     * same in any view; the sparkle is the 2D floor's, still under reduced
+     * motion.
      */
     private announceShinySighting(shiny: EnemyEntity): void {
+        this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-sighted', { name: who(shiny) });
         void this.battleSfx.play(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
         void playShinySparkle(
             this,
