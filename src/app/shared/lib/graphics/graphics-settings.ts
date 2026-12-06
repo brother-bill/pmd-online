@@ -308,12 +308,32 @@ export function isSoftwareGraphicsDevice(device: Pick<GraphicsDevice, 'gpu'>): b
     return isSoftwareRenderer({ canvasFallback: false, rendererName: device.gpu });
 }
 
+/** The highest preset Auto picks (`GRAPHICS.auto.maxPreset`): High and Ultra are opt-in only. */
+export const AUTO_MAX_PRESET: GraphicsChoicePreset = GRAPHICS.auto.maxPreset;
+
+/**
+ * A preset held to Auto's ceiling (`AUTO_MAX_PRESET`): anything above it is
+ * the ceiling, anything at or below it (and `software`) stays. Never applied
+ * to a preset the player chose.
+ */
+export function capAutoGraphicsPreset(preset: GraphicsPreset): GraphicsPreset {
+    if (preset === SOFTWARE_PRESET) return preset;
+    return GRAPHICS_PRESET_ORDER.indexOf(preset) > GRAPHICS_PRESET_ORDER.indexOf(AUTO_MAX_PRESET) ? AUTO_MAX_PRESET : preset;
+}
+
 /**
  * Auto's first guess: a software renderer is `software`, the row below
  * Low; a phone GPU Medium with enough memory, else Low; Intel integrated
- * Medium; a discrete GPU with enough memory Ultra; anything else High.
+ * Medium; a discrete GPU with enough memory Ultra; anything else High;
+ * and then no higher than `AUTO_MAX_PRESET` (Medium), so a strong desktop
+ * is Medium too.
  */
 export function guessGraphicsPreset(device: GraphicsDevice): GraphicsPreset {
+    return capAutoGraphicsPreset(deviceGraphicsPreset(device));
+}
+
+/** The guess's ladder before Auto's ceiling. */
+function deviceGraphicsPreset(device: GraphicsDevice): GraphicsPreset {
     const gpu = device.gpu.toLowerCase();
     const memory = memoryOf(device);
     if (isSoftwareGraphicsDevice(device)) return SOFTWARE_PRESET;
@@ -327,18 +347,18 @@ export function guessGraphicsPreset(device: GraphicsDevice): GraphicsPreset {
 
 /**
  * Auto's one correction after its probe: a step down when slow, up when
- * fast on a big device. `software` stays: on a software rasteriser the
- * renderer string, not the rate, is the verdict.
+ * fast on a big device, never above `AUTO_MAX_PRESET`. `software` stays:
+ * on a software rasteriser the renderer string, not the rate, is the verdict.
  */
 export function probeGraphicsPreset(guess: GraphicsPreset, fps: number, device: Pick<GraphicsDevice, 'memoryGb'>): GraphicsPreset {
     if (guess === SOFTWARE_PRESET) return guess;
     const index = GRAPHICS_PRESET_ORDER.indexOf(guess);
     const { stepDownBelowFps, stepUpAboveFps, stepUpMinGb } = GRAPHICS.probe;
-    if (fps < stepDownBelowFps && index > 0) return GRAPHICS_PRESET_ORDER[index - 1];
+    if (fps < stepDownBelowFps && index > 0) return capAutoGraphicsPreset(GRAPHICS_PRESET_ORDER[index - 1]);
     if (fps > stepUpAboveFps && index < GRAPHICS_PRESET_ORDER.length - 1 && memoryOf(device) >= stepUpMinGb) {
-        return GRAPHICS_PRESET_ORDER[index + 1];
+        return capAutoGraphicsPreset(GRAPHICS_PRESET_ORDER[index + 1]);
     }
-    return guess;
+    return capAutoGraphicsPreset(guess);
 }
 
 /** `gl.RENDERER`, by value, so a spec's stand-in context needs no constants. */

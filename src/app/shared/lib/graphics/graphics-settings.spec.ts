@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { GRAPHICS } from '../../config/graphics.config';
 import {
-    ambienceQualityOfPreset, DEFAULT_GRAPHICS_LIMITS, GRAPHICS_MODES, GRAPHICS_PRESET_ORDER, GraphicsFpsWatchdog, GraphicsFrameCap, GraphicsFrameProbe,
+    AUTO_MAX_PRESET, ambienceQualityOfPreset, capAutoGraphicsPreset, DEFAULT_GRAPHICS_LIMITS, GRAPHICS_MODES, GRAPHICS_PRESET_ORDER, GraphicsFpsWatchdog, GraphicsFrameCap, GraphicsFrameProbe,
     detectGraphicsDevice, graphicsPixelRatio, graphicsPreset, guessGraphicsPreset, isGraphicsMode, isGraphicsPreset,
     isSoftwareGraphicsDevice, parseGraphicsLimits, parseGraphicsSettings, probeGraphicsPreset, readGpuRenderer, stepDownGraphicsPreset,
     tierForTextureSize, withGraphicsControl,
@@ -107,26 +107,50 @@ describe('Auto', () => {
         expect(guessGraphicsPreset({ gpu: '', memoryGb: 4, mobile: true })).toBe('low');
         expect(guessGraphicsPreset({ gpu: 'Apple GPU', memoryGb: 6, mobile: false })).toBe('medium');
         expect(guessGraphicsPreset({ gpu: 'Intel(R) UHD Graphics 620', mobile: false })).toBe('medium');
-        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce RTX 3070', memoryGb: 8, mobile: false })).toBe('ultra');
-        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce RTX 3070', memoryGb: 4, mobile: false })).toBe('high');
-        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce GTX 1060', memoryGb: 8, mobile: false })).toBe('high');
-        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce GTX 1660', memoryGb: 8, mobile: false })).toBe('ultra');
+        // Every GPU the ladder would put at High or Ultra is Medium: Auto's ceiling (owner, 2026-12-06).
+        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce RTX 3070', memoryGb: 8, mobile: false })).toBe('medium');
+        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce RTX 3070', memoryGb: 4, mobile: false })).toBe('medium');
+        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce GTX 1060', memoryGb: 8, mobile: false })).toBe('medium');
+        expect(guessGraphicsPreset({ gpu: 'NVIDIA GeForce GTX 1660', memoryGb: 8, mobile: false })).toBe('medium');
         // A browser that hides its memory counts as 8 GB.
-        expect(guessGraphicsPreset({ gpu: 'AMD Radeon RX 6600', mobile: false })).toBe('ultra');
-        expect(guessGraphicsPreset({ gpu: 'ANGLE (Unknown)', mobile: false })).toBe('high');
+        expect(guessGraphicsPreset({ gpu: 'AMD Radeon RX 6600', mobile: false })).toBe('medium');
+        expect(guessGraphicsPreset({ gpu: 'ANGLE (Unknown)', mobile: false })).toBe('medium');
     });
 
-    it('steps once after its probe: down under 38 fps, up over 58 on 8 GB, never past the ends', () => {
+    it('never guesses above Medium, on the strongest device it can be told about', () => {
+        expect(AUTO_MAX_PRESET).toBe('medium');
+        for (const gpu of ['NVIDIA GeForce RTX 4090', 'AMD Radeon RX 7900 XTX', 'Apple M3 Max', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 Direct3D11 vs_5_0 ps_5_0, D3D11)', '']) {
+            expect(guessGraphicsPreset({ gpu, memoryGb: 64, mobile: false }), gpu).toBe('medium');
+        }
+    });
+
+    it('steps once after its probe: down under 38 fps, up over 58 on 8 GB, never past the ends or above Medium', () => {
         expect(probeGraphicsPreset('high', 30, {})).toBe('medium');
         expect(probeGraphicsPreset('low', 10, {})).toBe('low');
-        expect(probeGraphicsPreset('high', 60, { memoryGb: 8 })).toBe('ultra');
-        expect(probeGraphicsPreset('high', 60, { memoryGb: 4 })).toBe('high');
-        expect(probeGraphicsPreset('ultra', 120, { memoryGb: 16 })).toBe('ultra');
+        expect(probeGraphicsPreset('low', 60, { memoryGb: 8 })).toBe('medium');
+        expect(probeGraphicsPreset('low', 60, { memoryGb: 4 })).toBe('low');
         expect(probeGraphicsPreset('medium', 45, { memoryGb: 8 })).toBe('medium');
         // Never to or from the software row: a slow Low stays Low, and software stays itself.
         expect(probeGraphicsPreset('low', 5, { memoryGb: 2 })).toBe('low');
         expect(probeGraphicsPreset('software', 5, {})).toBe('software');
         expect(probeGraphicsPreset('software', 120, { memoryGb: 16 })).toBe('software');
+    });
+
+    it('never steps up past Medium, however fast a strong device draws', () => {
+        expect(probeGraphicsPreset('medium', 240, { memoryGb: 64 })).toBe('medium');
+        // A guess from above the ceiling (an earlier build's) comes down to it, fast or not.
+        expect(probeGraphicsPreset('high', 60, { memoryGb: 8 })).toBe('medium');
+        expect(probeGraphicsPreset('high', 60, { memoryGb: 4 })).toBe('medium');
+        expect(probeGraphicsPreset('ultra', 120, { memoryGb: 16 })).toBe('medium');
+        expect(probeGraphicsPreset('ultra', 30, { memoryGb: 16 })).toBe('medium');
+    });
+
+    it('holds a preset to Auto\'s ceiling: High and Ultra come down to Medium, the rest stay', () => {
+        expect(capAutoGraphicsPreset('ultra')).toBe('medium');
+        expect(capAutoGraphicsPreset('high')).toBe('medium');
+        expect(capAutoGraphicsPreset('medium')).toBe('medium');
+        expect(capAutoGraphicsPreset('low')).toBe('low');
+        expect(capAutoGraphicsPreset('software')).toBe('software');
     });
 
     it('the watch steps down to Low and no further, and never moves the software row', () => {
