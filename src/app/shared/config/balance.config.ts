@@ -2457,6 +2457,13 @@ export const BALANCE = {
     /** Base crit chance before the IQ and Super Luck bonuses (combat-resolver). */
     critRate: 0.12,
     /**
+     * The base crit chance of a move whose dex `critRatio` is above 1 (Slash,
+     * Karate Chop, Night Slash, Razor Leaf, Stone Edge …), in place of
+     * `critRate`, before the same bonuses. Explorers' own: Bulbapedia's Slash
+     * page, "30% in the Explorers ... series" (`moveBaseCritRate`).
+     */
+    highCritRate: 0.3,
+    /**
      * The flat [min, max] a damaging move does when the damage calc fails in
      * production (a bug — it throws in dev). Never the answer for a missing
      * rule, and never an interim effect: every `damageRule: 'resolver'` move
