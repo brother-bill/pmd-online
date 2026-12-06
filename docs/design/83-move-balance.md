@@ -291,7 +291,9 @@ real `CombatResolver` on a pinned stream.
 - **Hit count:** 1.
 - **Range:** canon.
 - **Calc:** `resolveMovePower` returns `fixedDamage` / `scalar` /
-  `fixedImmunityOnly`. The resolver passes `attackerHp`, `defenderHp`,
+  `fixedIgnoresType`: the number reads no type at all, so Seismic Toss and
+  Sonic Boom hit a Ghost in full and Night Shade a Normal type, as in
+  Explorers of Sky (owner 2026-12-06, #5647). The resolver passes `attackerHp`, `defenderHp`,
   `attackerLevel`, `attackerIq`, `movePpFraction`, `magnitudeLevel`,
   `stockpileCount`, `presentPower` and `psywavePercent`. Every draw
   (Magnitude, Present, Psywave) happens once per use on the floor host,
@@ -310,7 +312,8 @@ real `CombatResolver` on a pinned stream.
 - **Accuracy:** the dex's 30. §4.5 adds a level rule and a boss rule.
 - **Hit count:** 1.
 - **Range:** canon (`front-1`).
-- **Calc:** as §3.2.
+- **Calc:** as §3.2, except that a main-series 0× match-up still stops it
+  (`fixedImmunityOnly`: Fissure on a Flying type, Horn Drill on a Ghost).
 - **Replaces:** the `'ohko'` case in `resolveMovePower` stays. The
   `enemy-ai.ts` ~444 `Infinity` score reads the rule's expected damage
   (accuracy times HP), so the AI stops valuing a 30% move above everything.

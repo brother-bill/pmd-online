@@ -69,10 +69,10 @@ describe('regular attack (no moveName) parity', () => {
 });
 
 describe('regular attack is typeless', () => {
-    it('connects with a Ghost that is flatly immune to cast Tackle', () => {
-        // PMD lists Normal>Ghost as a TRUE immunity (0x, not the usual 0.5x),
-        // so a Normal-typed regular attack would leave the player unable to
-        // touch a Gengar with the one action that never runs out of PP.
+    it('hits a Ghost in full where cast Tackle is halved', () => {
+        // Normal into a Ghost is a halved immunity (×0.5, Explorers of Sky,
+        // #5647). The typeless regular attack reads no type, so a Gengar
+        // takes it as anyone does.
         const basic = hit(
             { id: 'p', speciesName: 'Rattata' },
             { id: 'e', speciesName: 'Gengar' },
@@ -82,8 +82,8 @@ describe('regular attack is typeless', () => {
             { id: 'e', speciesName: 'Gengar' },
             TACKLE,
         );
-        expect(tackle).toBe(0);
-        expect(basic).toBeGreaterThan(0);
+        expect(tackle).toBeGreaterThan(0);
+        expect(basic).toBeGreaterThan(tackle);
     });
 
     it('grants no STAB to a Normal-type attacker', () => {

@@ -178,11 +178,18 @@ export interface ResolvedMovePower {
     /** Magnitude's and Psywave's fixed damage alone are modified by STAB and type matchup (EoS). */
     fixedTypeModifiers?: boolean;
     /**
-     * The fixed-damage and one-hit-KO families: the number is the effect, so
-     * no type multiplier touches it, but a mainline 0x match-up (Seismic Toss
-     * into a Ghost, Fissure into a Flying-type) is still no effect at all.
+     * The one-hit-KO family: the number is the effect, so no type multiplier
+     * touches it, but a mainline 0x match-up (Fissure into a Flying-type,
+     * Horn Drill into a Ghost) is still no effect at all.
      */
     fixedImmunityOnly?: boolean;
+    /**
+     * The fixed-damage family (Seismic Toss, Night Shade, Sonic Boom, Dragon
+     * Rage, Super Fang, Endeavor …): the number is dealt as it is, 0 included,
+     * and no type is read at all, an immunity neither. Explorers of Sky's
+     * Seismic Toss hits a Ghost in full (owner 2026-12-06, #5647).
+     */
+    fixedIgnoresType?: boolean;
     /** The move's type this use, when the rule replaces the dex's. */
     type?: TypeName;
 }
@@ -255,7 +262,7 @@ export function resolveMovePower(
                 }),
                 ...(FIXED_NO_MATCHUP.has(move.id)
                     ? {}
-                    : FIXED_TYPE_MODIFIED.has(move.id) ? { fixedTypeModifiers: true } : { fixedImmunityOnly: true }),
+                    : FIXED_TYPE_MODIFIED.has(move.id) ? { fixedTypeModifiers: true } : { fixedIgnoresType: true }),
                 scalar,
             };
         }

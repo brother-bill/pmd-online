@@ -357,11 +357,13 @@ describe('the floor conditions (dungeon moves 2/2)', () => {
             const { context } = makeBoard([digger, bird], conditions);
             return CombatResolver.resolve(digger, { type: 'attack', moveName: 'Mud-Slap', direction: 'right' }, context)[0];
         };
-        // Off Gravity the immunity holds (the calc's floor of 1 at most).
+        // Off Gravity the immunity halves the hit (×0.5, Explorers of Sky);
+        // grounded, it is the chart's plain ×1.
         const grounded = strike(['gravity']);
-        expect(strike([]).damage).toBeLessThanOrEqual(1);
-        expect(grounded.damage).toBeGreaterThan(1);
-        expect(grounded.typeEffectiveness).toBeGreaterThan(0);
+        const airborne = strike([]);
+        expect(airborne.typeEffectiveness).toBe(0.5);
+        expect(grounded.typeEffectiveness).toBe(1);
+        expect(grounded.damage).toBeGreaterThan(airborne.damage);
     });
 
     it('Electric and Misty Terrain keep the grounded clear of their statuses', () => {

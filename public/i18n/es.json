@@ -7870,6 +7870,7 @@
                     "mainline": "La fórmula de daño de la saga principal multiplica el daño base por un azar del 85 % al 100 %, la bonificación por mismo tipo y el factor de tipo de la saga principal (×{{factor}}), además del golpe crítico, el clima y las habilidades cuando cuentan: de {{min}} a {{max}}.",
                     "middle": "Este juego parte del punto medio de ese intervalo: {{middle}}.",
                     "type": "Eficacia de tipos: {{type}} contra {{types}} es ×{{pmd}} aquí y ×{{mainline}} en la saga principal. El juego cambia uno por otro: {{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}.",
+                    "type-halved": "Eficacia de tipos: {{type}} contra {{types}} es ×{{pmd}} aquí, y en la saga principal no tiene ningún efecto. Explorers of Sky reduce a la mitad una inmunidad, así que el rango de la saga principal de arriba se tomó como si el golpe fuera neutro (×{{mainline}}), y luego: {{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}.",
                     "mod": {
                         "not-team": "El atacante no es de tu equipo: ×{{factor}} (÷ 340/256) = {{value}}.",
                         "typeless-stab": "Un movimiento sin tipo no recibe la bonificación por mismo tipo: ×{{factor}} = {{value}}.",
@@ -17211,6 +17212,7 @@
                 "missed-attack": "¡El ataque de {{name}} falló contra {{target}}!",
                 "super-effective": "¡Es muy eficaz contra {{target}}!",
                 "not-very-effective": "No es muy eficaz contra {{target}}...",
+                "little-effect": "Apenas afectó a {{target}}...",
                 "no-effect": "No afecta a {{target}}...",
                 "critical": "¡Un golpe crítico!",
                 "took-damage": "¡{{name}} recibió {{damage}} de daño! ({{hp}}/{{maxHp}} PS)",

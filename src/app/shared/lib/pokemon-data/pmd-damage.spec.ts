@@ -359,16 +359,15 @@ describe('explicit ability modifiers the calculator cannot reach', () => {
     });
 
     it('Scrappy lets Normal reach a Ghost without flattening its other type', () => {
-        // Gengar is Ghost/Poison. Without Scrappy a Normal move is a declared
-        // immunity, which @smogon/calc returns as a flat 0 and the roll floor
-        // turns into 1 — so "1 damage" is the shape of the immunity here.
-        const blocked = calculatePMDDamage('Rattata', 'Gengar', 'Tackle', { ...base });
+        // Gengar is Ghost/Poison. Without Scrappy a Normal move is a halved
+        // immunity (×0.5, Explorers of Sky): half of what Scrappy deals.
+        const halved = calculatePMDDamage('Rattata', 'Gengar', 'Tackle', { ...base });
         const scrappy = calculatePMDDamage('Rattata', 'Gengar', 'Tackle', {
             ...base,
             attackerAbility: 'Scrappy',
         });
-        expect(blocked.damage[1]).toBe(1);
-        expect(scrappy.damage[1]).toBeGreaterThan(1);
+        expect(halved.typeEffectiveness).toBe(0.5);
+        expect(scrappy.damage[1]).toBeGreaterThan(halved.damage[1]);
         // The Ghost slot is neutralised, not the whole type line: Normal on
         // the remaining Poison is a plain 1×, so this reads as neutral.
         expect(scrappy.typeEffectiveness).toBe(1);
@@ -482,5 +481,49 @@ describe('Venoshock on a poisoned target', () => {
             ...base, defenderPoisoned, defenderHasStatus: defenderPoisoned,
         });
         expect(sludge(true).damageRolls).toEqual(sludge(false).damageRolls);
+    });
+});
+
+describe('a main-series immunity is real half damage (Explorers of Sky, #5647)', () => {
+    const base = { attackerLevel: 30, defenderLevel: 30, isTeamMember: true } as const;
+
+    it('Normal and Fighting into a Ghost deal half of what the same hit deals to an Exposed one', () => {
+        for (const [attacker, move] of [['Rattata', 'Tackle'], ['Machop', 'Low Kick'], ['Machop', 'Karate Chop']] as const) {
+            const halved = explainPMDDamage(attacker, 'Haunter', move, base);
+            const exposed = calculatePMDDamage(attacker, 'Haunter', move, { ...base, defenderExposed: true });
+            // Haunter is Ghost/Poison: Normal on Poison is ×1, Fighting ×0.7.
+            expect(halved.result.typeEffectiveness, move).toBeCloseTo(exposed.typeEffectiveness * 0.5, 10);
+            expect(halved.trace.immunityHalved, move).toBe(true);
+            // Same base roll, half the factor: the middle lands within a
+            // point of half the Exposed middle after both round down.
+            const mid = (r: readonly [number, number]) => (r[0] + r[1]) / 2;
+            expect(Math.abs(mid(halved.result.damage) - mid(exposed.damage) / 2), move).toBeLessThanOrEqual(1);
+            expect(halved.result.damage[0], move).toBeGreaterThan(1);
+        }
+    });
+
+    it('Ground into a Flying type is half of the grounded hit Gravity allows', () => {
+        const halved = calculatePMDDamage('Diglett', 'Pidgey', 'Earthquake', base);
+        const grounded = calculatePMDDamage('Diglett', 'Pidgey', 'Earthquake', { ...base, gravity: true });
+        expect(halved.typeEffectiveness).toBe(0.5);
+        expect(grounded.typeEffectiveness).toBe(1);
+        expect(Math.abs(halved.damage[1] - grounded.damage[1] / 2)).toBeLessThanOrEqual(1);
+    });
+
+    it('Erratic Player makes the halved immunity ×0.25', () => {
+        const erratic = calculatePMDDamage('Rattata', 'Gastly', 'Tackle', { ...base, iqSkills: ['Erratic Player'] });
+        expect(erratic.typeEffectiveness).toBe(0.25);
+        expect(erratic.damage[1]).toBeGreaterThan(1);
+    });
+
+    it('the two true immunities still report 0, and a neutral hit carries no flag', () => {
+        expect(calculatePMDDamage('Gastly', 'Rattata', 'Lick', base).typeEffectiveness).toBe(0);
+        expect(calculatePMDDamage('Pikachu', 'Diglett', 'Thunder Shock', base).typeEffectiveness).toBe(0);
+        expect(explainPMDDamage('Rattata', 'Pidgey', 'Tackle', base).trace.immunityHalved).toBeUndefined();
+    });
+
+    it('an ability immunity is not a type immunity: Levitate still floors a Ground move to 1', () => {
+        const floated = calculatePMDDamage('Diglett', 'Bronzor', 'Earthquake', { ...base, defenderAbility: 'Levitate' });
+        expect(floated.damage).toEqual([1, 1]);
     });
 });

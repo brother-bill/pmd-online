@@ -114,12 +114,12 @@ describe('fixed damage reads the real bodies (EoS parity)', () => {
         expect(use(shade.user, 'Night Shade', shade.context)[0].damage).toBe(17);
     });
 
-    it('a mainline 0x match-up is still no effect', () => {
+    it('a mainline 0x match-up is no obstacle: Seismic Toss hits a Ghost in full (EoS, #5647)', () => {
         const toss = duel('Machop', 'Gastly');
         const [hit] = use(toss.user, 'Seismic Toss', toss.context);
-        expect(hit.damage).toBe(0);
-        expect(toss.foe.stats.hp).toBe(toss.foe.stats.maxHp);
-        expect(toss.messages.join(' ')).toMatch(/doesn't affect/i);
+        expect(hit.damage).toBe(20);
+        expect(toss.foe.stats.hp).toBe(toss.foe.stats.maxHp - 20);
+        expect(toss.messages.join(' ')).not.toMatch(/doesn't affect|little effect/i);
     });
 
     it("no balance layer moves the number: an enemy's Sonic Boom on the leader, a burned user", () => {
@@ -262,9 +262,13 @@ describe("Natural Gift is the held Berry's", () => {
         expect(naturalGiftFor('Apple')).toEqual({ type: 'Normal', power: 60 });
     });
 
-    it('the Berry changes what the move can touch, and is not used up', () => {
+    it('the Berry changes how the move lands, and is not used up', () => {
+        // Without a Berry it is Normal: a Ghost halves it (×0.5). A Cheri
+        // Berry makes it Fire, which the Ghost takes at ×1.
         const plain = duel('Snorlax', 'Gastly');
-        expect(use(plain.user, 'Natural Gift', plain.context)[0].damage).toBe(0);
+        const halved = use(plain.user, 'Natural Gift', plain.context)[0];
+        expect(halved.typeEffectiveness ?? 0.5).toBe(0.5);
+        expect(halved.damage).toBeGreaterThan(0);
         const fiery = duel('Snorlax', 'Gastly');
         fiery.user.heldItem = 'cheri_berry';
         expect(use(fiery.user, 'Natural Gift', fiery.context)[0].damage).toBeGreaterThan(0);

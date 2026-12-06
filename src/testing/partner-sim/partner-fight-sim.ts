@@ -235,9 +235,10 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         turnCap: 50,
     },
     {
-        // A Normal-only kit against a Ghost: every swing is wasted.
+        // A Normal-only kit against a Ghost: every Normal move is halved
+        // (×0.5, Explorers of Sky, #5647). The id predates that.
         id: 'immune-target',
-        title: 'immune target: Normal-only partner kit vs Gastly',
+        title: 'halved target: Normal-only partner kit vs Gastly',
         board: [
             '##########',
             '#........#',
