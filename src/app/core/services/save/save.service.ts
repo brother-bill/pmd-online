@@ -100,6 +100,7 @@ import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.conf
 import {
     canTransitionMission,
     normaliseMissionDocs,
+    unfinishableEscortJobs,
 } from '../../../shared/lib/mission-ledger/mission-status';
 import { expiredBoardJobs } from '../../../shared/lib/mission-ledger/board-claim-window';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
@@ -2983,13 +2984,31 @@ export class SaveService {
     }
 
     /**
-     * The load-time repair (`normaliseMissionDocs`), once per session and
-     * again after a snapshot restore. Logs what it healed, once.
+     * The load-time repair (`normaliseMissionDocs`, and the unfinishable
+     * escorts `unfinishableEscortJobs` names), once per session and again
+     * after a snapshot restore. Logs what it healed and dropped, once.
      */
     private async normaliseMissions(): Promise<void> {
-        const heals = normaliseMissionDocs(await this.readMissions());
-        if (heals.length === 0) return;
+        const stored = await this.readMissions();
+        const dropped = unfinishableEscortJobs(stored);
+        const droppedIds = new Set(dropped.map(doc => doc.id));
+        const heals = normaliseMissionDocs(stored.filter(doc => !droppedIds.has(doc.id)));
+        if (heals.length === 0 && dropped.length === 0) return;
         const collections = await this.db.collections();
+        if (dropped.length > 0) {
+            // Owner ruling 2026-12-04: an escort to floor 1 cannot be
+            // finished and should never have been posted. It paid nothing,
+            // so it goes with no refund.
+            for (const id of droppedIds) {
+                const doc = await collections.pmdMissions.findOne(id).exec();
+                if (doc) await doc.remove();
+            }
+            console.warn(
+                '[missions] dropped unfinishable escort jobs on load',
+                dropped.map(doc => doc.id),
+            );
+        }
+        if (heals.length === 0) return;
         for (const heal of heals) {
             const doc = await collections.pmdMissions.findOne(heal.id).exec();
             if (doc) await doc.incrementalPatch({ status: heal.to });
