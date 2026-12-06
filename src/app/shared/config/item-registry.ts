@@ -276,9 +276,9 @@ export interface ItemDef {
     particle?: string;
     /**
      * Mega stone (2026-07-16): held by its own species, it lets the LEADER
-     * Mega Evolve from the dungeon menu, and a party ally enter dungeons in
-     * mega form. The forme is resolved from the item id via `resolveMega` —
-     * this is just the "is a stone" marker.
+     * Mega Evolve from the dungeon menu. A party ally holding it stays in
+     * its base form (owner, 2026-12-04). The forme is resolved from the item
+     * id via `resolveMega` — this is just the "is a stone" marker.
      */
     megaStone?: boolean;
     /**

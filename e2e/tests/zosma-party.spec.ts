@@ -441,12 +441,15 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
 
         const card = a.page.getByRole('dialog', { name: b.alias, exact: true });
         await expect(card).toBeVisible();
-        // A click leaves focus with the game, so the pointer player walks on…
+        // A click moves focus into the card as a key does: the card is modal
+        // for the map until it closes (owner 2026-12-06)…
+        await expect
+            .poll(async () => (await playerCard(a.page)).focused, { message: 'the clicked card never took focus' })
+            .toBe(true);
         expect(await playerCard(a.page)).toMatchObject({
             open: true,
             target: { peerId: bId, worldPeerId: bId, name: b.alias },
             openedBy: 'pointer',
-            focused: false,
             visible: true,
         });
         // …and the click opened the card INSTEAD of walking to B.

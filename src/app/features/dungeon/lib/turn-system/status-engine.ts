@@ -821,6 +821,19 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.wish.applied'),
         expireMsg: msg('dungeon.log.status.wish.expired'),
     },
+    setDamage: {
+        label: 'Set Damage',
+        glyph: '🔮',
+        // A violet sword: the holder's attacks, fixed by a psychic sight.
+        icon: 'Sword_Purple.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.setDamageTurns.min, BALANCE.setDamageTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.setDamage.applied'),
+        expireMsg: msg('dungeon.log.status.setDamage.expired'),
+    },
     sureShot: {
         label: 'Sure Shot',
         glyph: '🔭',
@@ -1100,6 +1113,7 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     aquaRing: FREE,
     wish: FREE,
     sureShot: FREE,
+    setDamage: FREE,
     luckyChant: FREE,
     followMe: FREE,
     // Heal Block shuts HP coming back (`isHealBlocked`, at every heal), and
@@ -1641,6 +1655,14 @@ export function drawsAttacks(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'followMe');
 }
 
+/**
+ * Set Damage (Future Sight, Doom Desire, EoS): what every attack the holder
+ * lands deals while it holds, or `null` without it (`CombatResolver`).
+ */
+export function setDamageOf(entity: DungeonEntity): number | null {
+    return hasStatus(entity, 'setDamage') ? BALANCE.setDamageAmount : null;
+}
+
 /** Wish (EoS): natural HP recovery runs at this many HP a turn while it holds. */
 export function wishRegenPerTurn(entity: DungeonEntity): number {
     if (!hasStatus(entity, 'wish')) return 0;
@@ -1955,7 +1977,13 @@ export class StatusEngine {
                 continue;
             }
 
-            if (status.turnsLeft > 0) {
+            // A state that costs exactly the holder's NEXT turn (cringe,
+            // recharging: `'lostOnce'`) is spent by `canAct` on that turn and
+            // never by this clock. The clock runs at the end of the turn that
+            // laid it, so a Hyper Beam's recharge (or Truant's pause) laid
+            // there was gone before the turn it was meant to cost (doc 83
+            // §3.8). A cringe from a foe's hit is spent the same way.
+            if (status.turnsLeft > 0 && STATUS_ACTIONS[status.type].turn !== 'lostOnce') {
                 // Self-Curer IQ skill removes an extra turn per tick (ends sooner).
                 status.turnsLeft = Math.max(0, status.turnsLeft - 1 - iqStatusDurationBonus(entity));
                 if (status.turnsLeft === 0) {

@@ -7,7 +7,7 @@ import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { plotFrame } from '../../../home/scenes/plot-frame';
-import { PeerGhostLayer, drawnGhostBox, ghostAtPoint } from './peer-ghosts';
+import { PeerGhostLayer, drawnGhostBox, ghostAtPoint, ghostFootprint, placeGhostFootprint } from './peer-ghosts';
 import type { GhostSprite, PeerGhostOptions } from './peer-ghosts';
 
 const peer: PeerPresence = {
@@ -291,5 +291,15 @@ describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp
         for (let frame = 0; frame < frames; frame++) f.layer.render([changed], frameMs);
         expect(labelFor).toHaveBeenCalledTimes(2);
         f.layer.reset();
+    });
+});
+
+describe('ghostFootprint: the card keeps the box it opened on, carried with the body', () => {
+    it('measures the box from the body and puts it back down wherever the body stands', () => {
+        const box = { left: 434, top: 158, right: 466, bottom: 198 };
+        const footprint = ghostFootprint(box, { x: 450, y: 190 });
+        expect(footprint).toEqual({ left: -16, top: -32, right: 16, bottom: 8 });
+        expect(placeGhostFootprint(footprint, { x: 450, y: 190 })).toEqual(box);
+        expect(placeGhostFootprint(footprint, { x: 460, y: 185 })).toEqual({ left: 444, top: 153, right: 476, bottom: 193 });
     });
 });

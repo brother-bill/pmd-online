@@ -326,6 +326,10 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Sure crits and sure hits pay off only with a foe to swing at.
         focusEnergy: s => (s.targets.length > 0 ? BALANCE.aiFocusEnergyScore : 0),
         sureShot: s => (s.targets.length > 0 ? BALANCE.aiSureShotScore : 0),
+        // A set 30 a hit is worth a turn with a foe to hit, and only while
+        // the user does not already hold it.
+        setDamage: s =>
+            s.targets.length > 0 && !hasStatus(s.user, 'setDamage') ? BALANCE.aiSureShotScore : 0,
         // The slow heals: worth a turn only with HP to win back. Wish rides
         // natural recovery, which only the team has — a wild Pokémon's Wish
         // would heal nothing, so it never casts one.
@@ -400,6 +404,8 @@ const SELF_SETUP_MOVES: Record<string, GrantedState> = {
     Wish: 'wish',
     'Lock-On': 'sureShot',
     'Mind Reader': 'sureShot',
+    'Future Sight': 'setDamage',
+    'Doom Desire': 'setDamage',
     'Follow Me': 'followMe',
     'Rage Powder': 'followMe',
 };

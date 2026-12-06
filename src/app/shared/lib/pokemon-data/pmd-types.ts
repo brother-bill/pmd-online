@@ -1,4 +1,5 @@
 import type { TypeName, MoveCategory } from '@pkmn/data';
+import type { HiddenPlace } from './move-rules/mechanics-types';
 
 /** PMD dungeon move range patterns */
 export type PMDMoveRange =
@@ -113,7 +114,12 @@ export interface PMDStatStages {
 export interface PMDDamageContext {
     /** Host rolls once per move use; every target reuses this level. */
     magnitudeLevel?: number;
-    defenderDigging?: boolean;
+    /**
+     * Where the defender is for a two-turn move's charge turn (Dig's
+     * underground, Fly's sky): the moves that reach it there and double
+     * on it (Earthquake, Gust, Surf) read it (`move-rules/deferred.ts`).
+     */
+    defenderHiddenIn?: HiddenPlace;
     /** Actual Half Speed status; statStages.speed is not travel speed. */
     attackerHalfSpeed?: boolean;
     /** The user's travel speed is above the target's (Electro Ball's rule). */
