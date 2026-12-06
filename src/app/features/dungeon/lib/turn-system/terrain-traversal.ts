@@ -80,12 +80,14 @@ export function traversalFor(
 export function traversalOf(stats?: {
     types?: readonly string[];
     ability?: string;
+    secondAbility?: string;
     traversal?: TerrainTraversal;
 }): TerrainTraversal {
     if (!stats || !Array.isArray(stats.types)) return GROUNDED;
     if (!stats.traversal) {
         (stats as { traversal?: TerrainTraversal }).traversal = traversalFor(stats.types, [
             stats.ability,
+            stats.secondAbility,
         ]);
     }
     return stats.traversal ?? GROUNDED;

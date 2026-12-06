@@ -162,6 +162,19 @@ export interface PMDDamageContext {
     attackerAbility?: string;
     defenderAbility?: string;
     /**
+     * Every working ability of each side, in slot order. Explorers of Sky
+     * gives a Pokémon both of its species' abilities at once, and these win
+     * over `attackerAbility` / `defenderAbility` when given. Absent: the
+     * single name above is the whole list.
+     */
+    attackerAbilities?: readonly string[];
+    defenderAbilities?: readonly string[];
+    /**
+     * The defender is Exposed (Foresight, Odor Sleuth): Normal- and
+     * Fighting-type moves reach it even if it is a Ghost (EoS).
+     */
+    defenderExposed?: boolean;
+    /**
      * Attacker's current HP as a fraction of max (0-1). Drives the PMD
      * pinch abilities (Torrent/Blaze/Overgrow/Swarm: <25% HP → matching-
      * type moves deal DOUBLE damage) and, for non-pinch abilities, flows

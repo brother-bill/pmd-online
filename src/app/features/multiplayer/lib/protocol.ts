@@ -367,6 +367,12 @@ export interface CombatSheet {
     spDef?: number;
     speed?: number;
     ability?: string;
+    /**
+     * The body's second ability (Explorers of Sky gives both). Read only
+     * alongside `ability`: a sheet that names `ability` and leaves this out
+     * says the body has one.
+     */
+    secondAbility?: string;
     heldItem?: string;
     /** The IQ skills the resolver consults, by name (`IQ_SKILLS`). */
     iqSkills?: string[];

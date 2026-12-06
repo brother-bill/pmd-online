@@ -202,6 +202,7 @@ export interface StatusSubjectStats {
     iq?: number;
     iqGroup?: string;
     ability?: string;
+    secondAbility?: string;
     types?: readonly string[];
     travelSpeed?: number;
     statStages?: Readonly<Partial<Record<StageStat, number>>> | null;
@@ -511,20 +512,22 @@ function weatherRows(
 
 // ─── ability and IQ ───
 
+/** One row per ability: a Pokémon has both of its species' (Explorers of Sky). */
 function abilityRows(subject: StatusSubject): StatusModifierRow[] {
-    const ability = subject.stats.ability;
-    if (!ability) return [];
-    const desc = getPMDAbilityDesc(ability);
-    return [
-        {
-            source: 'ability',
-            id: `ability.${ability}`,
-            name: ability,
-            effect: desc
-                ? logLine('story.status.ability.desc', { desc })
-                : logLine('story.status.ability.unknown'),
-        },
-    ];
+    const { ability, secondAbility } = subject.stats;
+    return [ability, secondAbility !== ability ? secondAbility : undefined]
+        .filter((name): name is string => !!name)
+        .map(name => {
+            const desc = getPMDAbilityDesc(name);
+            return {
+                source: 'ability' as const,
+                id: `ability.${name}`,
+                name,
+                effect: desc
+                    ? logLine('story.status.ability.desc', { desc })
+                    : logLine('story.status.ability.unknown'),
+            };
+        });
 }
 
 /**
