@@ -225,11 +225,17 @@ pnpm generate:spawn-tables
 # from tracker.json at the commit the CDN's meta/versions.lock.json names
 pnpm generate:portrait-forms
 
+# Rewrites src/testing/fixtures/sprite-sets.json: each manifest's variants and
+# the core animations each one lacks. src/app/sprite-sets.spec.ts then checks
+# that every gift, spawn, recruit and starter species draws a complete sprite,
+# and lists the gaps it knows of; art that closes one drops its row there
+pnpm emit:sprite-sets
+
 # Gate everything
 pnpm validate:content && pnpm audit:sprites && pnpm test
 
 # Commit sprite-coverage.ts + dungeon-spawn-tables.generated.ts
-# (+ portrait-forms.generated.ts) together
+# (+ portrait-forms.generated.ts, sprite-sets.json) together
 ```
 
 Notes:

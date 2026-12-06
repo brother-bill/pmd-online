@@ -443,12 +443,11 @@ describe('the team cures and heals', () => {
         expect(results.find(r => r.targetId === 'ally')).toMatchObject({ healed: ally.stats.maxHp - 1, cured: ['paralysis'] });
     });
 
-    it('Healing Wish with nobody to heal fails and costs nothing', () => {
+    it('Healing Wish with nobody to heal fails, and still leaves its user at 1 HP (EoS)', () => {
         const leader = makeEntity({ id: 'leader', speciesName: 'Pikachu', isPlayer: true });
         const { context } = makeBoard([leader]);
-        const hp = leader.stats.hp;
         cast(leader, 'Healing Wish', context);
-        expect(leader.stats.hp).toBe(hp);
+        expect(leader.stats.hp).toBe(1);
     });
 
     it('Aurora Veil screens the team in Hail only', () => {
@@ -467,7 +466,7 @@ describe('the team cures and heals', () => {
         const { leader, context } = team();
         const hp = leader.stats.hp;
         cast(leader, 'Shed Tail', context);
-        expect(leader.stats.hp).toBe(hp - Math.floor(leader.stats.maxHp * BALANCE.shedTailHpFraction));
+        expect(leader.stats.hp).toBe(hp - Math.floor(leader.stats.maxHp / 2));
 
         const low = makeEntity({ id: 'low', speciesName: 'Pikachu', isPlayer: true });
         low.stats.hp = 1;

@@ -1,6 +1,7 @@
 import type { StatusType } from '../../../types/status';
 import type { PMDMoveRange } from '../pmd-types';
-import type { GuardPunishment, MoveGuard } from './mechanics-types';
+import type { GuardPunishment, MoveBoosts, MoveGuard, StageSteps } from './mechanics-types';
+import { nonEosStageSteps } from './stat-stages';
 import { byId, resolveLayers, type MoveCategoryRule, type MoveRuleInput, type Resolved } from './move-rule';
 
 /**
@@ -58,6 +59,16 @@ function shield(punish?: GuardPunishment): MoveGuard {
     });
 }
 
+/**
+ * A shield's mainline stage drop as the steps the dungeon applies: doc 83
+ * §4.9's rule for a move EoS never had (`nonEosStageSteps`), one step per
+ * mainline stage, held to EoS's cap. King's Shield is −1 Attack, Obstruct
+ * −2 Defense, Silk Trap one speed level down.
+ */
+function punishSteps(mainline: MoveBoosts): StageSteps {
+    return nonEosStageSteps(mainline, false) ?? Object.freeze({});
+}
+
 /** A team guard: one kind of move turned away from the user and its team in the room. */
 function teamGuard(state: StatusType, odds: MoveGuard['odds'] = 'chain'): MoveGuard {
     return Object.freeze({ state, reach: 'team', odds });
@@ -87,11 +98,11 @@ function teamGuard(state: StatusType, odds: MoveGuard['odds'] = 'chain'): MoveGu
  * Keyed by display name, as the EoS table is.
  */
 const RULE_GUARD_NAMES: Readonly<Record<string, MoveGuard>> = Object.freeze({
-    "King's Shield": shield({ boosts: { atk: -1 } }),
+    "King's Shield": shield({ boosts: punishSteps({ atk: -1 }) }),
     'Spiky Shield': shield({ maxHpShare: [1, 8] }),
     'Baneful Bunker': shield({ status: 'poison' }),
-    Obstruct: shield({ boosts: { def: -2 } }),
-    'Silk Trap': shield({ boosts: { spe: -1 } }),
+    Obstruct: shield({ boosts: punishSteps({ def: -2 }) }),
+    'Silk Trap': shield({ boosts: punishSteps({ spe: -1 }) }),
     'Burning Bulwark': shield({ status: 'burn' }),
     'Max Guard': shield(),
     'Wide Guard': teamGuard('wideGuard'),

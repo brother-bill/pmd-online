@@ -38,8 +38,11 @@ export interface MoveHitCount {
 }
 
 /**
- * A dex self-KO: `'always'` faints the user hit or miss (Explosion), and
- * `'ifHit'` only when the move does its thing (Memento, Final Gambit).
+ * The dex's self-KO flag: `'always'` hit or miss (Explosion), `'ifHit'`
+ * only when the move does its thing (Memento, Final Gambit). It marks the
+ * self-sacrifice family, which the ally AI never picks (doc 83 §4.5); what
+ * the user actually pays in the dungeon is `MoveExplosion` and `MoveHpCost`,
+ * since no Explorers of Sky move faints its own user outright.
  */
 export type MoveSelfKo = 'always' | 'ifHit';
 
@@ -52,8 +55,12 @@ export type MoveSelfKo = 'always' | 'ifHit';
 export interface GuardPunishment {
     /** A status laid on the attacker (Baneful Bunker's poison, Burning Bulwark's burn). */
     readonly status?: StatusType;
-    /** Stages laid on the attacker, in mainline stages (King's Shield's Attack -1). */
-    readonly boosts?: MoveBoosts;
+    /**
+     * Stages laid on the attacker, in steps (`StageSteps`): the shields are
+     * moves EoS never had, so their mainline stages go through doc 83 §4.9's
+     * rule (King's Shield's Attack −1 is one step).
+     */
+    readonly boosts?: StageSteps;
     /** A share of the attacker's max HP it loses (Spiky Shield's eighth). */
     readonly maxHpShare?: DamageFraction;
 }
@@ -80,6 +87,36 @@ export interface MoveGuard {
 }
 
 /**
+ * An Explorers of Sky explosion (`TryExplosion`): every body within
+ * `radius` tiles of the user AND the user itself take the blast. A team
+ * member loses half its current HP (at least 1), anyone else `foeDamage`,
+ * and a Fire type half of either. Damp anywhere on the floor, or rain,
+ * stops the whole explosion (doc 83 §3.16).
+ */
+export interface MoveExplosion {
+    readonly radius: 1 | 2;
+    readonly foeDamage: number;
+}
+
+/**
+ * What a move costs its own user's HP (doc 83 §3.16), beside an explosion.
+ * `when` is `'always'` (hit or miss), `'if-hit'` (only when the move landed
+ * on something), or `'up-front'` (checked before the move does anything:
+ * at or below the cost, the move fails and costs nothing).
+ *
+ * - `to-one-hp`: the user drops to 1 HP (Memento, Healing Wish), and with
+ *   `warp` is then warped elsewhere on the floor (Memento).
+ * - `current-hp`: a share of the user's current HP, rounded down, never
+ *   leaving it below 1 HP (a Ghost's Curse).
+ * - `max-hp`: a share of the user's max HP, rounded down and at least 1,
+ *   never leaving it below 1 HP (Steel Beam, Clangorous Soul).
+ */
+export type MoveHpCost =
+    | { readonly kind: 'to-one-hp'; readonly when: 'always' | 'if-hit'; readonly warp?: true }
+    | { readonly kind: 'current-hp'; readonly share: DamageFraction }
+    | { readonly kind: 'max-hp'; readonly share: DamageFraction; readonly when: 'always' | 'if-hit' | 'up-front' };
+
+/**
  * The per-move mechanics this game pins over the dex: one optional field per
  * profile field, each beating the EoS row and the rule (doc 83 §4.7). A
  * `null` takes the mechanic away (an override `hits: null` makes a move hit
@@ -95,7 +132,10 @@ export interface MoveMechanicsOverride {
     /** In steps (`StageSteps`), not the dex's mainline stages. */
     readonly selfBoosts?: StageSteps | null;
     readonly selfKo?: MoveSelfKo | null;
+    readonly explosion?: MoveExplosion | null;
+    readonly hpCost?: MoveHpCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
     readonly guard?: MoveGuard | null;
+    readonly swapsBehind?: boolean;
 }

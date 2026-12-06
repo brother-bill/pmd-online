@@ -339,8 +339,8 @@ describe("the non-EoS shields (doc 83's rule): Protect with a contact punishment
         const { attacker, holder, result, holderHp, messages } = shieldThenHit("King's Shield", 'Karate Chop');
         expect(result.hit).toBe(false);
         expect(holder.stats.hp).toBe(holderHp);
-        // One mainline stage, through the same conversion as every stat move.
-        expect(attacker.stats.statStages.atk).toBe(DEFAULT_PMD_STAT_STAGES.atk - BALANCE.pmdStagesPerMainlineStage);
+        // One mainline stage is one step for a move EoS never had (doc 83 §4.9).
+        expect(attacker.stats.statStages.atk).toBe(DEFAULT_PMD_STAT_STAGES.atk - 1);
         expect(messages).toContain("Machop's Attack fell!");
     });
 

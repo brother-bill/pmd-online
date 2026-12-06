@@ -3,7 +3,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import type { PortraitVariant } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { getPMDSpriteInfo, portraitVariantsFor } from '../../../../shared/lib/pokemon-data';
-import { pickSpriteVariant, spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import { drawnVariantId, spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariantSource } from '../../../../shared/lib/sprites/sprite-variant';
 import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import { EMOTE_PARTICLE_FRAMES, EMOTE_PARTICLE_FPS } from '../../../../shared/config/emotes/emote-registry';
@@ -77,10 +77,7 @@ export class EmotePreviewArtService {
         const spriteId = this.spriteIdFor(speaker);
         const manifest = await this.manifest(spriteId);
         if (!manifest) return null;
-        const coats = Object.entries(manifest.variants).map(([id, entry]) => ({ ...entry.metadata, id }));
-        const variantId =
-            pickSpriteVariant(coats, spriteVariantFor(speaker))?.id ??
-            (manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0]);
+        const variantId = drawnVariantId(manifest, spriteVariantFor(speaker));
         const variant = variantId ? manifest.variants[variantId] : undefined;
         if (!variant) return null;
         const animation = chain.find(name => !!variant.animations[name]);

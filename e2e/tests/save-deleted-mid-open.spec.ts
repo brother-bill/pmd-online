@@ -18,8 +18,10 @@ import { test, expect } from '../helpers/fixtures';
  * - `during`: at the open's first transaction on the quiz answers database,
  *   which the script keeps in flight so the clear aborts it (the raw
  *   `AbortError`s of -14). The open's Web Lock (`openLockName`) hands its
- *   result back only once the clear has landed, so the open cannot finish
- *   first. The save-failed-to-open dialog says the browser deleted the
+ *   result back only once the clear has landed IN THE PAGE: CDP has answered
+ *   and every connection open when it was asked for has had its forced
+ *   `close` (or been closed by the page), so the open cannot finish first.
+ *   The save-failed-to-open dialog says the browser deleted the
  *   site's data, and ONE degradation is sent, `Save database deleted while
  *   opening` with `cause: storage-deleted`.
  * - `after`: the moment the open's lock is let go, while the game is still
@@ -37,6 +39,19 @@ import { test, expect } from '../helpers/fixtures';
  * open won in round 2, the game put up the Reload prompt instead (the
  * `after` outcome, which is right), and the test waited 60s for the other
  * dialog.
+ *
+ * Why the lock waits for the `close` events (nightly 47502985958,
+ * 2026-12-05): it used to wait for CDP's answer alone, and Chromium sends
+ * that answer and the forced `close` events to the page separately, in
+ * either order. When the answer came first and the open had just finished,
+ * the open handed back a save with no deletion heard, the game took it,
+ * and the closes then arrived on an open save: the Reload prompt again,
+ * which is right for a deletion the page hears after the open, and 60s of
+ * waiting for the other dialog. Reproduced by delaying the clear 250ms
+ * after the quiz answers transaction (the open settled 5ms after the clear
+ * was asked for, and its closes reached the game only after it had taken
+ * the save); not a regression from #2339, whose reopen only runs on a save
+ * that is already open.
  *
  * The third test is the same clear under a save that is open and playing.
  *
@@ -142,6 +157,36 @@ async function prepareClear(page: Page): Promise<() => Promise<void>> {
             };
 
             if (at !== 'during') return;
+            // Every connection the page holds, so the clear counts as landed
+            // only once the PAGE has heard it: CDP answers before the forced
+            // `close` events are dispatched as often as after (see the header).
+            const live = new Set<IDBDatabase>();
+            let waitingFor: Set<IDBDatabase> | null = null;
+            let heard!: () => void;
+            const allHeard = new Promise<void>(resolve => (heard = resolve));
+            const settle = (db: IDBDatabase) => {
+                live.delete(db);
+                if (!waitingFor?.delete(db) || waitingFor.size > 0) return;
+                // A macrotask on: Dexie's own `close` handler runs in the same
+                // dispatch as this one, maybe after it, and tells the game.
+                setTimeout(heard, 0);
+            };
+            const open = IDBFactory.prototype.open;
+            IDBFactory.prototype.open = function (this: IDBFactory, ...args: unknown[]) {
+                const request = (open as (...a: unknown[]) => IDBOpenDBRequest).apply(this, args);
+                request.addEventListener('success', () => {
+                    const db = request.result;
+                    live.add(db);
+                    db.addEventListener('close', () => settle(db));
+                });
+                return request;
+            };
+            const closeDb = IDBDatabase.prototype.close;
+            IDBDatabase.prototype.close = function (this: IDBDatabase) {
+                // The page's own close: the browser will not force it.
+                settle(this);
+                return closeDb.call(this);
+            };
             const transaction = IDBDatabase.prototype.transaction;
             let fired = false;
             IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: unknown[]) {
@@ -159,10 +204,16 @@ async function prepareClear(page: Page): Promise<() => Promise<void>> {
                         pending.onerror = () => undefined;
                     };
                     spin();
-                    void clearOnce(`the open's first transaction on ${this.name}`).then(() => {
-                        done = true;
-                        landed();
-                    });
+                    // The connections the clear will force closed: those open as it is asked for.
+                    waitingFor = new Set(live);
+                    if (waitingFor.size === 0) setTimeout(heard, 0);
+                    void clearOnce(`the open's first transaction on ${this.name}`)
+                        .then(() => allHeard)
+                        .then(() => {
+                            note('every connection the clear closed has told the page');
+                            done = true;
+                            landed();
+                        });
                 }
                 return tx;
             };

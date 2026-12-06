@@ -736,6 +736,7 @@ function sureDamage(
             attackerCombatBonuses: attacker.stats.combatBonuses,
             defenderCombatBonuses: foe.stats.combatBonuses,
             attackerIq: attacker.stats.iq ?? 0,
+            attackerHoldsItem: !!attacker.heldItem,
         });
         return Math.min(...result.damageRolls, result.damage[0]);
     } catch {

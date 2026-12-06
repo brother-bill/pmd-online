@@ -1101,14 +1101,17 @@ export class SaveService {
 
     /** The starter or the Partner a finished quiz still owes (`onboarding-owed.ts`). */
     async onboardingOwed(): Promise<OnboardingOwed | null> {
-        const [profile, roster, progress] = await Promise.all([this.getProfile(), this.getRoster(), this.db.getProgress()]);
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        // `StoryStateService.hasBeat`, read raw: core does not import the story
+        // feature. The story record's migration only ever ADDS `act1.tutorial`,
+        // to a pre-v3 record that has `act1.awakening`, which counts here anyway.
+        const beats = profile.story?.beats;
         return onboardingOwed({
             quizCompletedAt: profile.quizCompletedAt,
             partnerRosterId: profile.partnerRosterId,
             rosterIds: roster.map(entry => entry.id),
-            clearedCount: progress.clearedIds.length,
-            // `StoryStateService.hasBeat(INTRO_BEAT)`, read raw: core does not import the story feature.
-            storyBegun: profile.story?.beats?.['spine.act1.awakening'] === true,
+            storyBegun: beats?.['spine.act1.awakening'] === true,
+            tutorialRecorded: beats?.['spine.act1.tutorial'] === true,
         });
     }
 

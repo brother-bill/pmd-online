@@ -65,7 +65,9 @@ function blob(overrides: {
     } as PmdSaveBlob;
 }
 
-async function render(conflict: SaveConflict) {
+/** A conflict as `SyncService` raises it: the device save put aside, dated by its profile unless a spec says otherwise. */
+async function render(input: Pick<SaveConflict, 'server' | 'local'> & Partial<SaveConflict>) {
+    const conflict: SaveConflict = { deviceKept: true, localPlayedAt: input.local.profile.updatedAt, ...input };
     const close = vi.fn();
     await TestBed.configureTestingModule({
         imports: [SaveConflictDialogComponent, TranslateModule.forRoot()],
@@ -184,5 +186,55 @@ describe('SaveConflictDialogComponent', () => {
         // A "later"/"close" escape here is a session that silently cannot
         // push (SyncService.pushSnapshot), which is worse than the question.
         expect([...el.querySelectorAll('button')]).toHaveLength(2);
+    });
+
+    describe('says only what is true about the save not chosen (Discord report, 2026-12-04)', () => {
+        const pack = EN_PACK as unknown as { save_recovery: { conflict: Record<string, string> } };
+        const lines = pack.save_recovery.conflict;
+
+        it('never promises a backup "you can ask about" for the device save', async () => {
+            const { el } = await render({ server: blob({}), local: blob({}) });
+            const text = el.textContent ?? '';
+
+            expect(lines['body']).not.toMatch(/backup|kept/i);
+            expect(text).toContain(lines['body']);
+        });
+
+        it('says this device puts its own save aside, and where to get it back, when it did', async () => {
+            const { el } = await render({ server: blob({}), local: blob({}), deviceKept: true });
+            const text = el.textContent ?? '';
+
+            expect(text).toContain(lines['kept_device']);
+            expect(lines['kept_device']).toContain('Download set-aside save');
+            expect(text).not.toContain(lines['not_kept_device']);
+            // The fork's side: the cloud copy is in the server's history, which the Guild reads.
+            expect(text).toContain(lines['kept_cloud']);
+        });
+
+        it('says the device save is lost by "Use the cloud save" when it could not be put aside', async () => {
+            const { el } = await render({ server: blob({}), local: blob({}), deviceKept: false });
+            const text = el.textContent ?? '';
+
+            expect(text).toContain(lines['not_kept_device']);
+            expect(text).not.toContain(lines['kept_device']);
+        });
+    });
+
+    it('dates the device save on the server clock when SyncService corrected it (a 47-minute-slow device)', async () => {
+        // The profile was stamped by the device's own clock, 47 minutes slow;
+        // `localPlayedAt` is that stamp on the server's clock, as the cloud
+        // column is. Dated by the raw stamp, the device save would look 47
+        // minutes older than the one it is being weighed against.
+        const deviceStamp = '2026-12-03T20:13:00.000Z';
+        const onServerClock = '2026-12-03T21:00:00.000Z';
+        const { el } = await render({
+            server: blob({ savedAt: '2026-12-03T20:30:00.000Z' }),
+            local: blob({ updatedAt: deviceStamp }),
+            localPlayedAt: onServerClock,
+        });
+        const text = el.textContent ?? '';
+
+        expect(text).toContain(formatLastPlayed(onServerClock));
+        expect(text).not.toContain(formatLastPlayed(deviceStamp));
     });
 });

@@ -2277,7 +2277,19 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `63262338` today. The fixed, one-hit KO and HP-based damage rules
+- It is `e88997e1` today. The status moves and side effects taking
+  Explorers of Sky's numbers (2026-12-05, #5461's status ticket) moved it
+  from `63262338`: a status move rolls its EoS accuracy (Thunder Wave 65,
+  Spore 88), a damaging move its EoS status chance (Thunderbolt 15,
+  Body Slam 15), a gen-5-onward move is held to a 30% turn-costing status,
+  confusion lasts 7 to 12 turns and freeze 1 to 3, a body that wakes or
+  sheds a paralysis takes a turn before it can get it back, and a paralysis
+  never skips two turns running. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 2` ("simVersion e88997e1: 113 rows, 85936 sims, 340 candidates"), and
+  `bank.v63262338.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `32f22a77` over `43879917`,
+  before the stat-move counts and the fixed-damage rules landed beside it.)
+- It was `63262338` before that. The fixed, one-hit KO and HP-based damage rules
   held to Explorers of Sky (2026-12-05, #5461, doc 83 §3.2 to §3.4) moved it
   from `0918954e`: Flail, Reversal, Crush Grip, Wring Out, Low Kick, Grass
   Knot, Gyro Ball, Trump Card and Punishment multiply calc-scale power
