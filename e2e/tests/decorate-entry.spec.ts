@@ -292,7 +292,8 @@ function expectNever2d(run: LayerRun, what: string): void {
     expect(shown2d.length, `the 2D view is never on screen in 3D: ${what} (${layerChanges(run)})`).toBe(0);
 }
 
-test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a held picture, never the 2D view', async ({ game }) => {
+// QUARANTINED (epic #82): failed nightly 47631827293 (2026-12-06), passes alone on HEAD under CI=1, failure not yet reproduced.
+test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a held picture, never the 2D view', { tag: '@quarantine' }, async ({ game }) => {
     // Four 3D mounts and two scene handoffs each way, as the journey above.
     test.slow();
     const { page } = game;

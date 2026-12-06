@@ -159,7 +159,8 @@ test.describe('the developer map browser', () => {
         }
     });
 
-    test('the hub widens and folds to a tab; the banner steps, switches category, and the browser reopens on the map', async ({ game }) => {
+    // QUARANTINED (epic #82): failed nightly 47631827293 (2026-12-06), passes on HEAD under CI=1, failure not yet reproduced.
+    test('the hub widens and folds to a tab; the banner steps, switches category, and the browser reopens on the map', { tag: '@quarantine' }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await setDevQuery(page, true);

@@ -40,8 +40,21 @@ const CI_WORKERS = Number(process.env['PMD_E2E_WORKERS'] ?? '1') || 1;
  */
 const ENFORCE_CSP = process.env[E2E_CSP_ENV] === E2E_CSP_ENFORCE;
 
+/**
+ * `@quarantine`: a test that keeps the nightly red for a reason not yet
+ * fixed is tagged `{ tag: '@quarantine' }`, with a one-line comment above it
+ * naming the run that failed and the follow-up ticket (epic #82). Every run
+ * leaves it out, the nightly and the deploy tiers included, so the rest of the
+ * suite can go green again. It is never deleted: `PMD_E2E_QUARANTINE=1` runs
+ * it, which is how its ticket is worked
+ * (`PMD_E2E_QUARANTINE=1 npx playwright test --grep @quarantine`), and the
+ * fix takes the tag off.
+ */
+const RUN_QUARANTINED = !!process.env['PMD_E2E_QUARANTINE'];
+
 export default defineConfig({
     testDir: './tests',
+    grepInvert: RUN_QUARANTINED ? undefined : /@quarantine/,
     globalSetup: ENFORCE_CSP ? './helpers/csp-enforced-run.ts' : undefined,
     fullyParallel: true,
     forbidOnly: CI,

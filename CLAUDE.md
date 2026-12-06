@@ -346,6 +346,11 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
       box) against 32 minutes for the whole suite the same way. A new
       smoke test replaces one, it is not added: the tier is the player's
       front door, not a second copy of the suite.
+    - **`@quarantine` takes a test out of every run** (`grepInvert` in
+      `playwright.config.ts`, 2026-12-06) while the nightly would otherwise
+      stay red on it. The tag carries a one-line comment naming the failed
+      run and its follow-up ticket in epic #82; the test is never deleted,
+      `PMD_E2E_QUARANTINE=1` runs it, and the fix removes the tag.
     - Tagging a test in a `serial` file is safe on its own: `--grep` runs
       only the tagged test, with the file's `beforeAll` (Zosma's relay and
       two players) when it has one, so a smoke test must not lean on an
