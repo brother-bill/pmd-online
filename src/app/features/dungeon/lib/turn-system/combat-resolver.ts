@@ -55,6 +55,7 @@ import {
     isEnduring,
     isHealBlocked,
     isMoveProof,
+    isPoisoned,
     isRooted,
     mapDexStatus,
     mistBlocksStatDrop,
@@ -3193,7 +3194,7 @@ export class CombatResolver {
         // Venom Drench (Super): only a poisoned target is drenched.
         const drench = POISONED_ONLY_BOOSTS[moveName];
         if (drench) {
-            if (hasStatus(target, 'poison') || hasStatus(target, 'badPoison')) {
+            if (isPoisoned(target)) {
                 addDeltas(out.boostDeltas, this.applyStageSteps(context, target, drench, messages, attacker));
             } else {
                 messages.push(statusUnaffectedMessage(target));

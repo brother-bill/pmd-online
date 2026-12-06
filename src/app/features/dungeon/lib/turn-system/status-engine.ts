@@ -1273,6 +1273,11 @@ export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
     return getStatuses(entity).some(s => s.type === type);
 }
 
+/** Poisoned or badly poisoned: what Venom Drench and Venoshock read. */
+export function isPoisoned(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'poison') || hasStatus(entity, 'badPoison');
+}
+
 /**
  * Is anything actually WRONG with this entity? The defensive half (Protect,
  * the screens, Safeguard, Mist) lives in the same array, so a plain
