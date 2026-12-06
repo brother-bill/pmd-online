@@ -389,7 +389,10 @@ describe('determinism', () => {
         // Pokémon took both of its abilities (Explorers of Sky) and the
         // regular attack's type swap reached the calc, and at bf060ee5, when
         // the charge, out-of-view, recharge and Set Damage rules were held to
-        // EoS (doc 83 §3.8 and §3.17): all combat changes, not token ones.
+        // EoS (doc 83 §3.8 and §3.17), and at be15927d, when Normal and
+        // Fighting moves into a Ghost became EoS's half damage and fixed
+        // damage stopped reading type (#5647): all combat changes, not token
+        // ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -398,7 +401,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('daad4049');
+        expect(h.toString(16).padStart(8, '0')).toBe('df0dcc24');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {
