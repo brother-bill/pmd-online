@@ -7051,7 +7051,13 @@
                 "switchTo": "Switch to {{channel}}.",
                 "speech": "{{channel}} chat, {{line}}"
             },
-            "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say."
+            "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say.",
+            "ui": {
+                "label": "Chat and dungeon log",
+                "show": "Show",
+                "hide": "Hide",
+                "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
+            }
         },
         "party": {
             "full": "Party {{code}} is full. It already has {{max}} players. Try again when someone leaves.",

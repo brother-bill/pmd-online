@@ -228,6 +228,8 @@ describe('checkbox keyboard operability', () => {
                             setReadLogAloud: () => undefined,
                             quickSlotsInstant: quickSlotsInstant.asReadonly(),
                             setQuickSlotsInstant: (on: boolean) => quickSlotsInstant.set(on),
+                            chatUi: signal('show').asReadonly(),
+                            setChatUi: () => undefined,
                         },
                     },
                     {
