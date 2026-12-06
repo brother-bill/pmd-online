@@ -291,7 +291,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     memento:
         'Sharply lowers the Attack and Special Attack of every foe in the room. The user drops to 1 HP and is warped elsewhere on the floor.',
     metalburst:
-        'Readies a Metal Burst: when a move or regular attack hits the user, half that damage goes back to every foe around it.',
+        'Readies a Metal Burst: when an adjacent foe hits the user with a move or a regular attack, half that damage goes back at that foe.',
     metalclaw: "Hits the target. It may also raise the user's Attack by one stage.",
     metalsound: "Lowers the target's Special Defense by three stages.",
     meteormash: "Hits a target from range. It may also raise the user's Attack by one stage.",

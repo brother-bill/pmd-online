@@ -13,6 +13,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
+    BIDE_RELEASE_MULTIPLIER,
     PMD_VARIABLE_DAMAGE,
     hiddenPowerFor,
     naturalGiftFor,
@@ -286,15 +287,17 @@ describe('Counter / Mirror Coat / Metal Burst are reactive states', () => {
         use(user, 'Counter', context);
         const [hit] = use(foe, 'Tackle', context);
         expect(hit.damage).toBeGreaterThan(0);
-        expect(foe.stats.hp).toBe(foe.stats.maxHp - Math.floor(hit.damage * BALANCE.counterReflectScalar));
+        expect(foe.stats.hp).toBe(foe.stats.maxHp - hit.damage);
     });
 
-    it('Counter answers no regular attack and no special move', () => {
+    it('Counter answers the regular attack, and no special move', () => {
         const { user, foe, context } = duel('Machop', 'Charmander');
         use(user, 'Counter', context);
-        use(foe, undefined, context);
         use(foe, 'Ember', context);
         expect(foe.stats.hp).toBe(foe.stats.maxHp);
+        const [swing] = use(foe, undefined, context);
+        expect(swing.damage).toBeGreaterThan(0);
+        expect(foe.stats.hp).toBe(foe.stats.maxHp - swing.damage);
     });
 
     it("Mirror Coat returns an adjacent foe's special move, and not a physical one", () => {
@@ -336,7 +339,7 @@ describe('Bide and Comeuppance pay back at the foe in front', () => {
 
         user.stats.charging = undefined; // the engine's chargedRelease clears it
         const [release] = use(user, 'Bide', context, { chargedRelease: true });
-        expect(release.damage).toBe(stored * BALANCE.bideReleaseMultiplier);
+        expect(release.damage).toBe(stored * BIDE_RELEASE_MULTIPLIER);
         expect(foe.stats.hp).toBe(Math.max(0, foe.stats.maxHp - release.damage));
         expect(user.stats.lastDamageTaken?.bide).toBeUndefined();
     });

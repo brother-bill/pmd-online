@@ -2731,27 +2731,8 @@ export const BALANCE = {
     defensiveStatusBossMaxTurns: 2,
     /** Boss cap for Protect specifically — one turn, never a lock. */
     protectBossMaxTurns: 1,
-    /**
-     * The EoS reactive states (Counter, Mirror Coat, Metal Burst). EoS's own
-     * text is "this status lasts a certain number of turns" and names no
-     * number, so these are picks: long enough to outlast the walk-up of the
-     * foe it was cast against, short of a screen's 8.
-     */
-    counterTurns: 6,
-    mirrorCoatTurns: 6,
-    metalBurstTurns: 6,
-    /**
-     * Share of a survived hit each state sends back. EoS: Counter "inflicting
-     * the same damage back", Mirror Coat "bounces back the damage", Metal
-     * Burst "inflicts half the damage it took".
-     */
-    counterReflectScalar: 1,
-    mirrorCoatReflectScalar: 1,
-    metalBurstReflectScalar: 0.5,
-    /** Bide: "does double any damage it took under Bide status". */
-    bideReleaseMultiplier: 2,
-    /** Comeuppance (no EoS counterpart): mainline's 1.5x payback. */
-    comeuppanceScalar: 1.5,
+    // The reactive states' turns and shares, Bide's release and Comeuppance's
+    // payback are each move's own numbers: `move-rules/counter.ts`.
     /**
      * Fling: how far the user can see a second foe to hurl the first one at,
      * and what the collision costs each of them. EoS's table says "No
