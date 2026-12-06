@@ -142,8 +142,8 @@ function resolveOnStream(
         // Dropped on purpose: the hit's number, the faint and the flash are
         // all in the outcome, and the timeline plays them (doc 55 §4.5).
         captureCombatEvent: () => undefined,
-        applyStatusToEntity: (target, status, source, data) => {
-            const applied = host.applyStatusToEntity?.(target, status, source, data) ?? false;
+        applyStatusToEntity: (target, status, source, data, options) => {
+            const applied = host.applyStatusToEntity?.(target, status, source, data, options) ?? false;
             if (applied && target === mirror) selfStatus.push(status);
             return applied;
         },

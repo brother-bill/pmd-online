@@ -42,7 +42,7 @@ import {
     statusChanceRule,
     statusEffectChance,
 } from './move-rules/status-chance';
-import { trapEffectChance, trappingRule } from './move-rules/trapping';
+import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
 /**
  * One move's mechanics as the dungeon plays them (doc 83 §2): the record
@@ -207,6 +207,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        trap: resolveTrap(input),
         guard: resolveGuard(input),
         swapsBehind: resolveSwapsBehind(input),
     };
@@ -228,6 +229,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        trap: resolved.trap.value,
         guard: resolved.guard.value,
         swapsBehind: resolved.swapsBehind.value,
     };
@@ -248,6 +250,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        trap: resolved.trap.source,
         guard: resolved.guard.source,
         swapsBehind: resolved.swapsBehind.source,
     });
