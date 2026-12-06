@@ -2284,8 +2284,9 @@ that a bank ships for it.
   (30%, Explorers' number) instead of 12%, and Wicked Blow and Surging
   Strikes always crit; still one draw a strike. The probe's Karate Chop and
   Mega Charizard X's Slash read it. The bank was regenerated with
-  `pnpm sim:colosseum bank --shards 3` (stats in the bank commit after this merge), and
-  `bank.vbf060ee5.json` is gone. §9.5's curve was not re-measured on it.
+  `pnpm sim:colosseum bank --shards 3` ("simVersion ecd95fd8: 109 rows, 81824 sims, 341 candidates"; exhibition cards 95.9% repeat-free, army cards 100%), and
+  `bank.vbf060ee5.json` is gone. Its cards repeat a little more: 95.6% of
+  2000 runs repeat no species (`CARD_CLEAN_SHARE` 0.95). §9.5's curve was not re-measured on it.
   (This branch had first regenerated it as `5782f71e` over `e88997e1`,
   before the range, trapping, ability and charge tickets landed beside it.)
 - It was `bf060ee5` before that. The charge, recharge and Set Damage rules held to
