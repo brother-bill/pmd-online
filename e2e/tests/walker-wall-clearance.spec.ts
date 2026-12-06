@@ -52,13 +52,16 @@ async function arriveIn3d(page: Page, terrain: string): Promise<void> {
     );
     await waitForPlayerControl(page);
     // Drawing, the house's model in (not its placeholder), and the keys grid-aligned.
-    // `walkerClearance` is async (its probe is a chunk of its own, #4842): awaited,
-    // or the wait reads `.house` off the promise and never ends.
-    await page.waitForFunction(async () => {
+    // The predicate must stay SYNCHRONOUS: `waitForFunction` does not await a
+    // promise, it takes one as truthy, so an `async` predicate passed at once
+    // and the test leaned on a camp whose view had not mounted yet (nightly
+    // 47631827293: the house was still held, `walkerClearance().house` null).
+    // `walkerClearance` answers at once (`camp-3d-probe.ts`).
+    await page.waitForFunction(() => {
         const camp = (window as any).__pmdTestApi.camp3d;
         const state = camp?.state();
         if (!((state?.frames ?? 0) > 1 && state?.counts?.house && !state?.counts?.houseHeld && state?.inputYaw === 0)) return false;
-        return !!(await camp.walkerClearance())?.house;
+        return !!camp.walkerClearance()?.house;
     }, undefined, { timeout: 60_000 });
 }
 

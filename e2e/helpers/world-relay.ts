@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { BrowserContext } from '@playwright/test';
+import { relayEnv } from './world-relay-env';
 
 /**
  * A local Zosma relay (`apps/pmd-world`) for the spec that needs two players
@@ -28,6 +29,14 @@ const run = promisify(execFile);
 
 /** `apps/pmd-world`, from `apps/pmd-online/e2e/helpers`. */
 const WORLD_DIR = path.resolve(__dirname, '../../../pmd-world');
+
+/**
+ * The superproject's shared-library guard, the one pmd-world's own `build`
+ * and `test` scripts run first. The relay emits against pmd-contracts' BUILT
+ * `dist/` (its tsconfig.build.json drops the source `paths`), which nothing
+ * here rebuilds, so a stale one is a relay of yesterday's contract.
+ */
+const FRESHNESS_GUARD = path.resolve(WORLD_DIR, '../../scripts/check-library-freshness.mjs');
 
 /** A build plus a listen; the tsc build alone measured ~1s here. */
 const START_TIMEOUT_MS = 30_000;
@@ -53,13 +62,26 @@ export async function startWorldRelay(): Promise<WorldRelayStart> {
     }
 
     // Always rebuilt: ~1s, and a stale dist would test yesterday's relay.
-    await run(tsc, ['-p', 'tsconfig.build.json'], { cwd: WORLD_DIR, timeout: START_TIMEOUT_MS });
+    // The libraries it is built against are checked first (~0.6s), as
+    // pmd-world's `build` does, so a stale pmd-contracts fails naming itself
+    // and its recovery rather than as tsc errors or a relay that disagrees.
+    await runStep('pmd-world: the shared-library freshness check failed', process.execPath, [
+        FRESHNESS_GUARD,
+        '--consumer',
+        'apps/pmd-world',
+        '--runtime',
+        '--tsconfig',
+        'tsconfig.build.json',
+    ]);
+    await runStep('pmd-world did not build', tsc, ['-p', 'tsconfig.build.json']);
 
     const ticketSecret = randomBytes(24).toString('hex');
     const child = spawn(process.execPath, ['dist/main.js'], {
         cwd: WORLD_DIR,
-        env: {
-            ...process.env,
+        // No relay key from the runner's environment reaches it
+        // (world-relay-env.ts): an exported WORLD_LEASE made it a standby that
+        // seated nobody. Everything not set here is the relay's own default.
+        env: relayEnv(process.env, {
             PMD_WORLD_TICKET_SECRET: ticketSecret,
             WORLD_RESUME_SECRET: randomBytes(24).toString('hex'),
             // Any free port; the relay's `listening` line says which.
@@ -71,7 +93,11 @@ export async function startWorldRelay(): Promise<WorldRelayStart> {
             // (`BALANCE.worldTeamTalk`) is tested against a relay that has
             // it whichever pmd-contracts this checkout has built.
             WORLD_CHAT_KINDS: 'q,e,t',
-        },
+            // One relay that always serves: the lease (#1904, #1919) is for
+            // two pods behind one hostname, and its default, spelled out so
+            // the suite never tests a standby.
+            WORLD_LEASE: 'off',
+        }),
         stdio: ['ignore', 'pipe', 'pipe'],
     });
     const port = await listeningPort(child);
@@ -107,6 +133,19 @@ export async function routeTickets(
         const ticket = await relay.mint(player.sub, player.alias);
         await route.fulfill({ json: { ticket, expiresIn: 60 } });
     });
+}
+
+/**
+ * One build step in `apps/pmd-world`. tsc and the guard report on stdout,
+ * which `execFile`'s error leaves out, so a failure carries both streams.
+ */
+async function runStep(what: string, file: string, args: string[]): Promise<void> {
+    try {
+        await run(file, args, { cwd: WORLD_DIR, timeout: START_TIMEOUT_MS });
+    } catch (error) {
+        const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
+        throw new Error(`${what}:\n${`${stdout}${stderr}`.trim() || String(error)}`, { cause: error });
+    }
 }
 
 /** The port from the relay's first `{"event":"listening","port":…}` line. */

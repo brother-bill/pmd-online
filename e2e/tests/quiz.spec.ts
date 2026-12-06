@@ -185,9 +185,9 @@ function partnerPick(page: Page) {
     return page.locator('app-partner-select-dialog');
 }
 
-/** Every starter "Neither, let me choose" offers, A to Z (`QUIZ_STARTER_SPECIES`). */
+/** Every starter "Neither, let me choose" offers, A to Z (`CHOOSABLE_STARTER_SPECIES`: the quiz's nineteen and Klefki). */
 const STARTERS = [
-    'Bulbasaur', 'Charmander', 'Chikorita', 'Chimchar', 'Cyndaquil', 'Eevee', 'Mudkip', 'Phanpy', 'Pikachu',
+    'Bulbasaur', 'Charmander', 'Chikorita', 'Chimchar', 'Cyndaquil', 'Eevee', 'Klefki', 'Mudkip', 'Phanpy', 'Pikachu',
     'Piplup', 'Riolu', 'Shinx', 'Skitty', 'Squirtle', 'Torchic', 'Totodile', 'Treecko', 'Turtwig', 'Vulpix',
 ] as const;
 
