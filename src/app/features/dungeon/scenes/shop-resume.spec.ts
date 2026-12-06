@@ -41,6 +41,9 @@ describe('shop state across save/resume', () => {
             pickRescueOffer: async () => null,
             saveService: { getProfile: async () => ({ teamName: 'Rescuers' }) },
             rescue: { post: async () => ({ kind: 'posted', job: { id: 1 } }) },
+            // No code beside the post: the snapshot is the subject here, and
+            // the code dialog is `rescue-posting.spec.ts`'s.
+            rescueCodes: { sosCodeFor: () => null },
         } as unknown as DungeonScene;
         if (rescue) {
             expect(await DungeonScene.prototype['maybePostRescue'].call(scene, dungeon)).toBe(true);

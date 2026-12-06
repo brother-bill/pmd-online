@@ -9,6 +9,10 @@ import { DungeonRunService } from './dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
+import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { RescueOfferEscrowService } from '../../../core/services/save/rescue-offer-escrow.service';
+import { RescueService } from './rescue.service';
+import type { RescueJob } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { encodeRescueCode } from '../lib/rescue-code/rescue-code';
 import { fingerprintFloor } from '../../../../testing/floor-fingerprint';
@@ -47,6 +51,10 @@ function harness(
         inTown?: boolean;
         /** A run already under way (a floor, not the square). */
         runActive?: boolean;
+        /** What the board answers a withdrawal with (null: unreachable). */
+        cancelAnswer?: Partial<RescueJob> | null;
+        /** Whether taking an offer back actually brings it home. */
+        offerComesBack?: boolean;
     } = {},
 ) {
     const states = [...(seed.states ?? [])];
@@ -94,6 +102,20 @@ function harness(
     };
     const scenes = { getCurrentScene: () => ((seed.inTown ?? true) ? square : { scene: {} }) };
     const dialogs = { closeAll: vi.fn() };
+    // The board's side of an SOS that is also on the Rescue Post.
+    const rescue = {
+        cancel: vi.fn(async (id: number) =>
+            seed.cancelAnswer === null ? null : ({ id, status: 'cancelled', ...seed.cancelAnswer } as RescueJob),
+        ),
+    };
+    const rescueOffers = {
+        setOffer: vi.fn(async (state: Pick<PmdRunState, 'id'>, choice: unknown) => {
+            if (choice !== null || seed.offerComesBack === false) return 'not-owned';
+            const at = states.findIndex(s => s.id === state.id);
+            states[at] = { ...states[at], rescueRewardItem: null };
+            return 'offered';
+        }),
+    };
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -105,10 +127,15 @@ function harness(
             { provide: DungeonRunService, useValue: run },
             { provide: SceneService, useValue: scenes },
             { provide: DialogService, useValue: dialogs },
+            { provide: RescueService, useValue: rescue },
+            { provide: RescueOfferEscrowService, useValue: rescueOffers },
+            { provide: PmdAuthService, useValue: { accountVersion: 1 } },
         ],
     });
     return {
         codes: TestBed.inject(RescueCodeService),
+        rescue,
+        rescueOffers,
         states,
         missions,
         launches,
@@ -282,11 +309,79 @@ describe('the all-clear brings the team home', () => {
         expect(await kit.codes.redeemAokCode(aok)).toBe('no-match');
     });
 
+    it('takes nothing off the board for a code-only SOS', async () => {
+        const frozen = runState({ rescueCode: 'X'.repeat(20), rescueJobId: null });
+        const kit = harness({ states: [frozen] });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, frozen))).toBe('revived');
+        expect(kit.rescue.cancel).not.toHaveBeenCalled();
+    });
+
     it('refuses an SOS code offered as an all-clear', async () => {
         const kit = harness({ states: [runState()] });
         const sos = kit.codes.read(kit.codes.sosCodeFor(runState(), 'Lucario')!);
         if (!sos.ok) throw new Error('unreadable');
         expect(await kit.codes.redeemAokCode(sos)).toBe('wrong-kind');
+    });
+});
+
+/** The all-clear a rescuer's client mints for `frozen`'s SOS. */
+function aokFor(kit: ReturnType<typeof harness>, frozen: PmdRunState) {
+    const sos = kit.codes.read(kit.codes.sosCodeFor(frozen, 'Lucario')!);
+    if (!sos.ok) throw new Error('unreadable');
+    const aok = kit.codes.read(kit.codes.aokCodeFor(sos.code, 'Pikachu')!);
+    if (!aok.ok) throw new Error('unreadable');
+    return aok;
+}
+
+describe('an all-clear for an SOS that is also on the board', () => {
+    // A board post hands out its code too (#5694 item 5), so a friend can
+    // answer it while the job is still up for anyone to claim.
+    const board = (overrides: Partial<PmdRunState> = {}) =>
+        runState({ rescueJobId: 42, rescueCode: 'X'.repeat(20), collapseSettlementId: 'settle-1', ...overrides });
+
+    it('takes the board job down, then thaws the run', async () => {
+        const kit = harness({ states: [board()] });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, board()))).toBe('revived');
+        expect(kit.rescue.cancel).toHaveBeenCalledWith(42);
+        const thawed = kit.states[0];
+        expect(thawed.status).toBe('active');
+        // The job is gone from the board, so the run no longer points at it
+        expect(thawed.rescueJobId).toBeNull();
+        expect(thawed.inventory).toEqual(board().inventory);
+    });
+
+    it('brings an offered thank-you home before the thaw', async () => {
+        const frozen = board({ rescueRewardItem: 'reviver_seed' });
+        const kit = harness({ states: [frozen] });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, frozen))).toBe('revived');
+        expect(kit.rescueOffers.setOffer).toHaveBeenCalledWith(expect.objectContaining({ id: frozen.id }), null, expect.any(Function));
+        expect(kit.states[0]).toMatchObject({ status: 'active', rescueRewardItem: null });
+    });
+
+    it('keeps the run frozen when the offer did not come back', async () => {
+        const frozen = board({ rescueRewardItem: 'reviver_seed' });
+        const kit = harness({ states: [frozen], offerComesBack: false });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, frozen))).toBe('board-unreachable');
+        expect(kit.states[0]).toMatchObject({ status: 'awaiting-rescue', rescueRewardItem: 'reviver_seed' });
+    });
+
+    it('changes nothing when the board cannot be reached', async () => {
+        const kit = harness({ states: [board()], cancelAnswer: null });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, board()))).toBe('board-unreachable');
+        expect(kit.states[0]).toMatchObject({ status: 'awaiting-rescue', rescueJobId: 42 });
+    });
+
+    it('changes nothing when the board would not withdraw it', async () => {
+        const kit = harness({ states: [board()], cancelAnswer: { status: 'claimed' } });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, board()))).toBe('board-unreachable');
+        expect(kit.states[0].status).toBe('awaiting-rescue');
+    });
+
+    it('leaves a board rescue to Accept & return', async () => {
+        const kit = harness({ states: [board()], cancelAnswer: { status: 'rescued' } });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, board()))).toBe('board-rescued');
+        expect(kit.states[0]).toMatchObject({ status: 'awaiting-rescue', rescueJobId: 42 });
+        expect(kit.rescueOffers.setOffer).not.toHaveBeenCalled();
     });
 });
 
