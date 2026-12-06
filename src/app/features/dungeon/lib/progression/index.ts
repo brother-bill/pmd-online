@@ -1,4 +1,4 @@
-export { xpYield, shareXp, xpForLevel, levelForXp, xpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
+export { xpYield, xpForLevel, levelForXp, xpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 export { applyLevelUps } from './level-up';
 export { applyLevelUpsWithSummary, levelStatsOf, levelUpSummary, mergeLevelUps, queueLevelUp, statDelta } from './level-up-summary';
 export { LEVEL_UP_STAT_KEYS } from '../../../../shared/types/level-up';

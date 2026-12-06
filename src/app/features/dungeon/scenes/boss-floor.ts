@@ -774,7 +774,10 @@ export class BossFloor {
             grid.getAllAllies().length +
             (this.host.session.isActive() ? entrantPeers(this.host.session.peers()).length : 0);
         const isRaid = this.host.run.isRaid();
-        const hpMultiplier = bossHpMultiplier({ extraMembers, isSwarm, isRaid });
+        // An opening boss's EoS scale belongs to its dungeon's own run, not a
+        // story descent through it (which has a level of its own).
+        const dungeonId = this.host.run.descent?.() ? undefined : def.id;
+        const hpMultiplier = bossHpMultiplier({ extraMembers, isSwarm, isRaid, dungeonId });
         // A crew (a story run's gang, doc 68 §1.2): one species per spawn
         // slot, each with its own kit. Everyone else: the def's one species.
         const descentCrew = this.host.run.descent?.()?.crew;
