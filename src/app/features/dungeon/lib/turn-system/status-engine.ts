@@ -16,7 +16,7 @@ import {
 } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
-import type { DungeonEntity, EntityStatus } from './entity-types';
+import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -1206,6 +1206,12 @@ export const RECOVERY_GUARDS: Partial<Record<StatusType, readonly StatusType[]>>
     napping: SLEEP_RECOVERY,
     nightmare: SLEEP_RECOVERY,
     paralysis: ['paralysis'],
+    // A hold (doc 83 §3.9, `move-rules/trapping.ts`). Explorers of Sky never
+    // lays one over one that still holds (each `TryInflict…Status` logs
+    // "already …"), but nothing in it refuses a body just freed, so a sure
+    // trap from a user that acts first (Wrap, Mean Look) held its target for
+    // good. Every source obeys this: a move, Arena Trap, an EoS move.
+    immobilized: ['immobilized'],
 };
 
 /** Whether `type` is one this body may not be given again yet (`RECOVERY_GUARDS`). */
@@ -1760,6 +1766,9 @@ export class StatusEngine {
      * (the Encore'd move name). Both end up in `EntityStatus.data` for the
      * G4b states that remember their author — a Leech Seed with no seeder
      * has nowhere to send the HP, so it is refused rather than laid inert.
+     *
+     * `options.turns` is a move's own length for the state (a trapping
+     * move's hold, `MoveTrap.turns`), drawn in place of the table's.
      */
     apply(
         entity: DungeonEntity,
@@ -1767,6 +1776,7 @@ export class StatusEngine {
         addMessage?: AddMessage,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean {
         const meta = STATUS_META[type];
         // All entry routes share this refusal, before any duration RNG draw.
@@ -1794,7 +1804,7 @@ export class StatusEngine {
         // Beneficial states are the holder's own doing and are left alone —
         // a Natural Cure that expired its owner's Reflect early would be a
         // penalty wearing a cure's name.
-        let turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        let turnsLeft = meta.duration ? this.rollDuration(options?.turns ?? meta.duration) : -1;
         if (!meta.beneficial) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
         if (entity.isBoss && turnsLeft > 0) {
             // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
@@ -2354,7 +2364,7 @@ export class StatusEngine {
         this.onRemoved?.(entity, type);
     }
 
-    private rollDuration([min, max]: [number, number]): number {
+    private rollDuration([min, max]: readonly [number, number]): number {
         return min + Math.floor(this.rng() * (max - min + 1));
     }
 }

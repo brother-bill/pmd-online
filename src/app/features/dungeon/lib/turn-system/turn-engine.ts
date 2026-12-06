@@ -54,7 +54,7 @@ import {
     swapsPastShopkeeper,
 } from './entity-queries';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type { ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
@@ -5631,6 +5631,7 @@ export class TurnEngine implements TurnEngineContext {
         status: StatusType,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean {
         // Exposed (G4d) takes a Ghost's walls away, so it must never land on
         // one that is standing INSIDE a wall: the tile it occupies is not
@@ -5655,6 +5656,7 @@ export class TurnEngine implements TurnEngineContext {
             (key, params) => this.addMessage(key, params),
             source,
             data,
+            options,
         );
         if (applied) {
             // Paralysis lands with the GBA bolt on it (doc 30 §3.3, A5).
@@ -7984,8 +7986,8 @@ export class TurnEngine implements TurnEngineContext {
                 this.isMoveSwitchedOff(entityId, moveName),
             addDamageTrace: trace => this.addDamageTrace(trace),
             recordFatalDamage: (target, hit) => this.recordFatalDamage(target, hit),
-            applyStatusToEntity: (target, status, source, data) =>
-                this.applyStatusToEntity(target, status, source, data),
+            applyStatusToEntity: (target, status, source, data, options) =>
+                this.applyStatusToEntity(target, status, source, data, options),
             cureAfflictions: (target, addMessage) => this.cureAfflictions(target, addMessage),
             cureStatusOnEntity: (target, status) => this.cureStatusOnEntity(target, status),
             payBelly: (entity, keep) => this.payBelly(entity, keep),
