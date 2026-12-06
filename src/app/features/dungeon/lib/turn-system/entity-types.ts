@@ -11,6 +11,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
+import type { WallBreakOptions } from '../wall-break/wall-break';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -108,7 +109,13 @@ export type EntityActionType =
     | 'sellItem'
     | 'wait'
     | 'megaEvolve'
-    | 'useMove';
+    | 'useMove'
+    /**
+     * Break the wall at `targetPosition` without stepping onto it: an
+     * Absolute Mover ally opening the wall a foe stands in, so its next
+     * swing reaches (owner 2026-12-06). AI only.
+     */
+    | 'breakWall';
 
 export interface EntityAction {
     type: EntityActionType;
@@ -265,7 +272,15 @@ export interface EntityStats {
      */
     iqSkills?: string[];
     types: TypeName[];
+    /** The species' first ability (the one a single-ability line names). */
     ability?: string;
+    /**
+     * The species' second ability, when it has one. Explorers of Sky gives a
+     * Pokémon BOTH, active at once (`eosAbilities`), so every rule asks
+     * `activeAbilities` (ability-engine.ts) rather than reading `ability`
+     * alone. Absent for a one-ability species and for a Mega forme.
+     */
+    secondAbility?: string;
     statStages: PMDStatStages;
     /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
     travelSpeed: number;
@@ -383,6 +398,14 @@ export interface EntityStats {
 export interface DungeonEntity {
     readonly id: string;
     readonly speciesName: string;
+    /**
+     * What the player named this Pokémon (`PmdRosterEntry.nickname`), on
+     * this client's own leader and party only; never on a foe or a peer's
+     * marker, and never sent over the wire. Words only: the log (`who`) and
+     * the HUD (`entityName`) read it, and nothing in combat does, so it can
+     * never change an outcome. `speciesName` stays the identity.
+     */
+    nickname?: string;
     readonly pokemonId: string;
     position: GridPosition;
     direction: Direction8;
@@ -535,6 +558,12 @@ export interface TurnEngineContext {
     /** Per-entity walkability (type-based terrain: water/lava/ghost-walls).
      *  Fall back to isWalkable when absent. */
     isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
+    /**
+     * Would this entity's step onto `pos` break the wall there (Absolute
+     * Mover)? Movement only: sight and attack reach never read it. Absent →
+     * nobody breaks walls.
+     */
+    breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
     /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
     hasTrapAt?(pos: GridPosition): boolean;
     /**
@@ -732,6 +761,15 @@ export interface TurnEngineContext {
      * body's PP, which the damage rule reports as missing context.
      */
     movePpFraction?(entity: DungeonEntity, moveName: string): number | undefined;
+    /**
+     * Break the breakable wall at `at` through the engine's one break path
+     * (`TurnEngine.breakWallAt`, which ends in `onWallBroken`, so a party
+     * floor shares it as the `breakWall` intent). True when it broke; false,
+     * touching nothing, for open ground, an unbreakable, impassable or border
+     * wall, or where no break hook is wired (the Colosseum, a headless run).
+     * Rock Smash and the Tunnel Wand call it (`wall-dig.ts`).
+     */
+    breakWallAt?(at: GridPosition, breaker: DungeonEntity, options?: WallBreakOptions): boolean;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
     /**
@@ -851,6 +889,8 @@ export interface MoveSlotSnapshot {
 export interface DungeonEntitySnapshot {
     id: string;
     speciesName: string;
+    /** The player's own name for it (`DungeonEntity.nickname`); the HUD reads `entityName`. */
+    nickname?: string;
     pokemonId: string;
     position: GridPosition;
     direction: Direction8;

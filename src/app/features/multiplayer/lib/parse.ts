@@ -612,6 +612,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         species: optional(raw['species'], v => id(v)),
         megaForme: optional(raw['megaForme'], v => id(v)),
         ability: optional(raw['ability'], v => id(v)),
+        secondAbility: optional(raw['secondAbility'], v => id(v)),
         heldItem: optional(raw['heldItem'], v => id(v)),
     };
     const numbers = {

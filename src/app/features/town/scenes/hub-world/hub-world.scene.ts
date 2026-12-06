@@ -3166,7 +3166,7 @@ export class HubWorldScene extends DistrictScene {
             };
             const params = {
                 name: recruit.species,
-                leader: leader ? this.storyState.speciesName(leader.species) : '',
+                leader: leader ? this.storyState.memberName(leader) : '',
                 camp,
                 price: String(friendAreaPrice(habitat)),
             };

@@ -16,8 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **738** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **589** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **225** carry a risk flag: 80 can chain-disable, 126 can one-shot, 34 reach past walls.
-- **632** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **31** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **25** of them in a way no category ticket under #5461 owns, and **30** are candidates not yet checked against Bulbapedia.
+- **223** carry a risk flag: 80 can chain-disable, 124 can one-shot, 34 reach past walls.
+- **631** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **29** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **25** of them in a way no category ticket under #5461 owns, and **30** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -63,13 +63,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Surging Strikes | always a critical hit in the dex; crits at the flat rate here | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Surging_Strikes_(move)) |
 | Triple Arrows | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Triple_Arrows_(move)) |
 | Wicked Blow | always a critical hit in the dex; crits at the flat rate here | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Wicked_Blow_(move)) |
-
-### charge, recharge and delayed
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Doom Desire | lands at once; §3.17 delays it | `src/app/shared/lib/pokemon-data/move-rules/deferred.ts` | doc 83 §3.17 |
-| Future Sight | lands at once; §3.17 delays it | `src/app/shared/lib/pokemon-data/move-rules/deferred.ts` | doc 83 §3.17 |
 
 ### stat moves
 
@@ -265,7 +258,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Discharge | ✓ | status-chance, range | range eos, paralysis chance eos | L80 E11 | Ampharos, Arctozolt, Charjabug +36; boss: Melmetal, Tapu Koko +3 |   | chain paralysis, wall room | same |
 | Dive | ✓ | deferred | range eos | L16 E2 | Dewgong, Finizen, Gorebyss +6; boss: Manaphy, Phione |   |   | same |
 | Dizzy Punch | ✓ | status-chance | range eos, confusion chance eos | L8 E5 | Buneary, Lopunny, Spinda |   |   | same |
-| Doom Desire | ✓ | deferred | accuracy eos, range eos | L1 |   |   | KO 60% HP | differs (charge, recharge and delayed) |
+| Doom Desire | ✓ | deferred | accuracy eos, range eos | L1 |   |   |   |   |
 | Double Hit | ✓ | multi-hit | hits eos, range eos | L29 E13 | Aipom, Ambipom, Doduo +8 |   | KO 80% HP | same |
 | Double Iron Bash |  | multi-hit, flinch |   | L1 |   |   | chain cringe, KO 111% HP | same |
 | Double Kick | ✓ | multi-hit | hits eos, range eos | L45 E44 | Combusken, Deerling, Jolteon +10; boss: Keldeo |   | KO 62% HP | same |
@@ -362,7 +355,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Flying Press |  |   |   | L1 |   |   |   |   |
 | Focus Blast | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L1 | boss: Yveltal |   | KO 53% HP | same |
 | Focus Energy | ✓ | status-chance | accuracy eos, range eos | L96 E30 | Arctibax, Bagon, Carvanha +23; dojo: Marowak | Cubone, Machop, Oshawott +1 |   | same |
-| Focus Punch | ✓ |   | range eos | L14 E44 | Conkeldurr, Golett, Gurdurr +5; boss: Buzzwole, Kubfu +1 |   | KO 67% HP | same |
+| Focus Punch | ✓ | deferred | range eos, charge eos | L14 E44 | Conkeldurr, Golett, Gurdurr +5; boss: Buzzwole, Kubfu +1 |   | KO 67% HP | same |
 | Follow Me | ✓ | status-chance | accuracy eos, range eos | L8 E9 | Togepi, Togetic |   |   | same |
 | Force Palm | ✓ | status-chance | range eos, paralysis chance eos | L12 E5 |   | Riolu | chain paralysis | same |
 | Foresight | ✓ | status-chance | range eos | L29 E46 | Buneary, Dartrix, Duskull +7 | Machop, Mudkip, Riolu +1 |   | same |
@@ -378,7 +371,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Fury Swipes | ✓ | multi-hit | hits eos, range eos | L74 E13 | Binacle, Cubchoo, Drilbur +20; boss: Sableye; dojo: Sableye | Chimchar, Meowth | KO 56% HP | same |
 | Fusion Bolt |  |   | range eos | L2 | boss: Zekrom |   |   | same |
 | Fusion Flare |  |   | range eos | L2 |   |   |   |   |
-| Future Sight | ✓ | deferred | accuracy eos, range eos | L50 E22 | Absol, Alakazam, Barboach +27; boss: Arceus, Calyrex +4 |   | KO 53% HP | differs (charge, recharge and delayed) |
+| Future Sight | ✓ | deferred | accuracy eos, range eos | L50 E22 | Absol, Alakazam, Barboach +27; boss: Arceus, Calyrex +4 |   |   | same |
 | Gastro Acid | ✓ | status-chance | accuracy eos, range eos | L23 E4 | Arbok, Bellsprout, Cradily +15 |   |   | same |
 | Gear Grind |  | multi-hit |   | L3 | Klang |   | KO 102% HP | same |
 | Gear Up |  | range | range rule | L3 |   |   |   |   |

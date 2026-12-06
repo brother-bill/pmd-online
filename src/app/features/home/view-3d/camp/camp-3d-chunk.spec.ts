@@ -50,6 +50,11 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    target, the watering and the emote particles (`camp-3d-effects.ts`,
  *    `home-3d-emote-particles.ts`): the camp builds them from it once it
  *    lands, after the first drawn frame (2026-11-25, the headroom ticket).
+ *    So are a click's picks, which no frame draws: the ground march
+ *    (`camp-3d-walk-pick.ts`), a way off the camp's wider hit
+ *    (`camp-3d-exit-hit.ts`) and the pointing hand (`camp-3d-walk-hover.ts`),
+ *    2026-12-06; the chunk is asked for on the first drawn frame, while
+ *    the camp's curtain is still down.
  *    So is the cover's clump layout and the Garden's hedges
  *    (`camp-3d-clumps.ts`, `camp-3d-hedge.ts`, #4818): they ride the
  *    bushes' and shrubs' builds' chunk (`camp-3d-crowns.ts`, loaded beside
@@ -171,6 +176,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         // The yard editor's layer is its own chunk too (`Camp3dScene.loadEditor`), and the room's cursor with it.
         const editor = inputs.filter(input => /camp-3d-editor\.ts|home-3d-cursor\.ts|home-3d-see-through\.ts/.test(input));
         expect(editor).toEqual([]);
+        // …and a click's picks with it (`Camp3dScene.walkPick`): the ground march, the exit's wider hit and the pointing hand.
+        expect(inputs.filter(input => /camp-3d-walk-pick\.ts|camp-3d-exit-hit\.ts|camp-3d-walk-hover\.ts/.test(input))).toEqual([]);
         // So is the Forest's blade lawn (`Camp3dScene.loadBladeGrass`, its builder and shader), asked for at build.
         expect(inputs.filter(input => /camp-3d-blade-grass\.ts/.test(input))).toEqual([]);
         // …and its ground cover (`Camp3dScene.loadGroundCover`: clover, ferns, specks and litter), asked for with the lawn.

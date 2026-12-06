@@ -13,13 +13,21 @@ import {
 
 const days = (...n: number[]) => n.map(jirachiDayBeat);
 
-function at(today: string | null, beats: readonly string[], playedOn: Record<string, string> = {}): StorySnapshot {
+function at(
+    today: string | null,
+    beats: readonly string[],
+    playedOn: Record<string, string> = {},
+    clearedAfter: readonly string[] = [],
+    source: 'server' | 'local' = 'local',
+): StorySnapshot {
     return {
         ...emptyGateSnapshot(),
         beats: new Set(['act1.complete', ...beats]),
-        ...(today ? { clock: { today, source: 'local' as const, playedOn } } : {}),
+        ...(today ? { clock: { today, source, playedOn, clearedAfter: new Set(clearedAfter) } } : {}),
     };
 }
+
+const weekDays = (snap: StorySnapshot) => playableBeats(ACT2_CAMPAIGN, snap).map(b => b.id).filter(id => id.startsWith('act2.jirachi-day-'));
 
 describe("Jirachi's Week (doc 68 §2.6)", () => {
     it('names seven days', () => {
@@ -91,6 +99,91 @@ describe("Jirachi's Week (doc 68 §2.6)", () => {
     it('a day stamp missing (written by the story browser) counts as long ago', () => {
         const snap = at('2026-11-03', days(1));
         expect(jirachiWeekState(ACT2_CAMPAIGN, snap)).toMatchObject({ next: 2, waiting: null });
+    });
+
+    describe('a full clear brings the next day forward (owner 2026-12-06, #5705)', () => {
+        const TODAY = '2026-11-03';
+
+        it('day N+1 is due after a clear on the same game day day N played', () => {
+            const held = at(TODAY, days(1, 2), { [jirachiDayBeat(2)]: TODAY });
+            expect(jirachiWeekState(ACT2_CAMPAIGN, held)).toMatchObject({ next: 3, waiting: 'tomorrow', clearBringsForward: true });
+
+            const cleared = at(TODAY, days(1, 2), { [jirachiDayBeat(2)]: TODAY }, [jirachiDayBeat(2)]);
+            expect(jirachiWeekState(ACT2_CAMPAIGN, cleared)).toMatchObject({ next: 3, waiting: null, clearBringsForward: false });
+            expect(weekDays(cleared)).toEqual([jirachiDayBeat(3)]);
+        });
+
+        it('day 2 comes forward from day 1, the first day the rule covers', () => {
+            const cleared = at(TODAY, days(1), { [jirachiDayBeat(1)]: TODAY }, [jirachiDayBeat(1)]);
+            expect(weekDays(cleared)).toEqual([jirachiDayBeat(2)]);
+        });
+
+        it('with no clear recorded (an escape, a faint), the day still waits for tomorrow', () => {
+            const snap = at(TODAY, days(1, 2), { [jirachiDayBeat(2)]: TODAY });
+            expect(weekDays(snap)).toEqual([]);
+        });
+
+        it('a clear recorded before day N played does not bring day N+1 forward', () => {
+            // The clear was stamped against day 1 (the day played then); day
+            // 2 has since played today, so day 3 waits for tomorrow.
+            const snap = at(TODAY, days(1, 2), { [jirachiDayBeat(1)]: TODAY, [jirachiDayBeat(2)]: TODAY }, [jirachiDayBeat(1)]);
+            expect(jirachiWeekState(ACT2_CAMPAIGN, snap)).toMatchObject({ next: 3, waiting: 'tomorrow', clearBringsForward: true });
+            expect(weekDays(snap)).toEqual([]);
+        });
+
+        it('day 4, the Lantern Festival, keeps the game day: a clear never brings it forward', () => {
+            const snap = at(TODAY, days(1, 2, 3), { [jirachiDayBeat(3)]: TODAY }, [jirachiDayBeat(3)]);
+            expect(jirachiWeekState(ACT2_CAMPAIGN, snap)).toMatchObject({ next: 4, waiting: 'tomorrow', clearBringsForward: false });
+            expect(weekDays(snap)).toEqual([]);
+            // …and the next game day it is due as before.
+            const tomorrow = at('2026-11-04', days(1, 2, 3), { [jirachiDayBeat(3)]: TODAY }, [jirachiDayBeat(3)]);
+            expect(weekDays(tomorrow)).toEqual([jirachiDayBeat(4)]);
+        });
+
+        it('day 5 comes forward from the festival like any other day', () => {
+            const snap = at(TODAY, days(1, 2, 3, 4), { [jirachiDayBeat(4)]: TODAY }, [jirachiDayBeat(4)]);
+            expect(weekDays(snap)).toEqual([jirachiDayBeat(5)]);
+        });
+
+        it('one clear never advances two days', () => {
+            // A clear after day 4 released day 5, which played today. Day 6
+            // waits for its own day or its own clear: the stamp names day 4.
+            const snap = at(TODAY, days(1, 2, 3, 4, 5), { [jirachiDayBeat(4)]: TODAY, [jirachiDayBeat(5)]: TODAY }, [jirachiDayBeat(4)]);
+            expect(jirachiWeekState(ACT2_CAMPAIGN, snap)).toMatchObject({ played: 5, next: 6, waiting: 'tomorrow', clearBringsForward: true });
+            expect(weekDays(snap)).toEqual([]);
+            // Two stamps from earlier days say nothing about day 3 either.
+            const early = at(TODAY, days(1, 2), { [jirachiDayBeat(2)]: TODAY }, [jirachiDayBeat(1)]);
+            expect(weekDays(early)).toEqual([]);
+        });
+
+        it('the offline local source still drives the day, and the server one too', () => {
+            for (const source of ['local', 'server'] as const) {
+                const held = at(TODAY, days(1, 2), { [jirachiDayBeat(2)]: TODAY }, [], source);
+                expect(weekDays(held), source).toEqual([]);
+                const nextDay = at('2026-11-04', days(1, 2), { [jirachiDayBeat(2)]: TODAY }, [], source);
+                expect(weekDays(nextDay), source).toEqual([jirachiDayBeat(3)]);
+            }
+        });
+
+        it('day 7 after a clear still needs Sky Tower', () => {
+            const snap = at(TODAY, days(1, 2, 3, 4, 5, 6), { [jirachiDayBeat(6)]: TODAY }, [jirachiDayBeat(6)]);
+            expect(jirachiWeekState(ACT2_CAMPAIGN, snap)).toMatchObject({ next: 7, waiting: 'sky-tower', clearBringsForward: false });
+            expect(weekDays(snap)).toEqual([]);
+            // Held by its clock while Sky Tower waits: a clear alone is not enough, so no promise.
+            const notYet = at(TODAY, days(1, 2, 3, 4, 5, 6), { [jirachiDayBeat(6)]: TODAY });
+            expect(jirachiWeekState(ACT2_CAMPAIGN, notYet)).toMatchObject({ next: 7, waiting: 'tomorrow', clearBringsForward: false });
+
+            const climbed = at(TODAY, [...days(1, 2, 3, 4, 5, 6), 'act2.rayquaza'], { [jirachiDayBeat(6)]: TODAY }, [jirachiDayBeat(6)]);
+            expect(weekDays(climbed)).toEqual([jirachiDayBeat(7)]);
+            const climbedHeld = at(TODAY, [...days(1, 2, 3, 4, 5, 6), 'act2.rayquaza'], { [jirachiDayBeat(6)]: TODAY });
+            expect(jirachiWeekState(ACT2_CAMPAIGN, climbedHeld)).toMatchObject({ next: 7, waiting: 'tomorrow', clearBringsForward: true });
+        });
+
+        it('is never promised for a due day or a finished week', () => {
+            expect(jirachiWeekState(ACT2_CAMPAIGN, at('2026-11-04', days(1), { [jirachiDayBeat(1)]: TODAY })).clearBringsForward).toBe(false);
+            expect(jirachiWeekState(ACT2_CAMPAIGN, at(TODAY, days(1, 2, 3, 4, 5, 6, 7))).clearBringsForward).toBe(false);
+            expect(jirachiWeekState(ACT2_CAMPAIGN, { ...emptyGateSnapshot(), beats: new Set() }).clearBringsForward).toBe(false);
+        });
     });
 
     it('counts game days across month and year ends', () => {

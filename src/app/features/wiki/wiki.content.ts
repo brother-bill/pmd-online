@@ -31,6 +31,7 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
+import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
@@ -356,16 +357,19 @@ export const ABILITY_TABLE: WikiTable = {
 };
 
 /**
- * Who has each ability as the game reads it: a Pokémon's first ability
- * (`species.abilities['0']`, as `createEntityStats` takes it), over every
- * species in the dex and every Mega forme (`megaFormes`, whose ability a
- * Mega Evolved leader takes). Names in dex order.
+ * Who has each ability as the game reads it: BOTH of a Pokémon's abilities
+ * (`eosAbilities`, as `createEntityStats` takes them: Explorers of Sky gives
+ * a Pokémon both at once), over every species in the dex, and every Mega
+ * forme (`megaFormes`, whose one ability a Mega Evolved leader takes).
+ * Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
     for (const species of gen.species) {
         if (species.forme || species.num <= 0) continue;
-        holders.push({ ability: species.abilities['0'], name: species.name, num: species.num });
+        for (const ability of eosAbilities(species.name)) {
+            holders.push({ ability, name: species.name, num: species.num });
+        }
     }
     for (const mega of megaFormes()) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
@@ -378,20 +382,31 @@ function abilityHolders(): Map<string, string[]> {
 
 const ABILITY_HOLDERS = abilityHolders();
 
+/** Every ability Explorers of Sky has: generation 4's. */
+const gens4Abilities: ReadonlySet<string> = new Set([...pmdGenerations.get(4).abilities].map(a => a.name));
+
 /**
  * Abilities a Pokémon has that the table above does not describe (#5647):
- * they have no dungeon effect of their own yet. The game shows the
- * main-series summary for one (the team screen's fallback), so the page
- * prints that one too.
+ * they are not implemented yet, and the page says so by name rather than
+ * leaving them out. The game shows the main-series summary for one (the
+ * team screen's fallback), so the page prints that one too.
  */
 export const ABILITY_UNBUILT: WikiTable = {
-    caption: 'Abilities not built yet',
+    caption: 'Abilities not implemented yet',
     headings: ['Ability', 'Pokémon with it', 'Main-series effect'],
     rows: [...ABILITY_HOLDERS.keys()]
         .filter(name => !PMD_ABILITY_EFFECTS[name])
         .sort((a, b) => a.localeCompare(b))
         .map(name => [name, ABILITY_HOLDERS.get(name)!.join(', '), gen.abilities.get(name)?.shortDesc ?? '']),
 };
+
+/**
+ * The unbuilt abilities Explorers of Sky has (generation 4's), which the
+ * page names apart: those are the gap from the game this one follows.
+ */
+export const ABILITY_UNBUILT_EOS: readonly string[] = ABILITY_UNBUILT.rows
+    .map(row => row[0])
+    .filter(name => gens4Abilities.has(name));
 
 export const ABILITY_COUNTS = {
     total: Object.keys(PMD_ABILITY_EFFECTS).length,
@@ -1379,8 +1394,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Jirachi’s Week', paragraphs: [
                 'Early in Act 2, a song from the sea wakes Jirachi, a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. It picks the crossroads stone in Pokémon Square for its nap, and it only stays awake for a week.',
             ], bullets: [
-                `The week is ${JIRACHI_WEEK_LENGTH} short scenes, one per game day. Most play the first time you enter the square that day. Day 4 is the Lantern Festival at the Landing.`,
-                'Days never skip and never run out. If you are away for a while, the next day is waiting when you come back, and Jirachi tells you how long you took.',
+                `The week is ${JIRACHI_WEEK_LENGTH} short scenes. A new day comes on the next game day, or sooner after a full dungeon clear (reaching the end, or beating its boss) that finishes after the last day played, whichever is first. Any dungeon counts, a repeat or a party clear too, but the Pit does not. Most days play the next time you enter the square. Day 4 is the Lantern Festival at the Landing, an evening on the calendar, so a clear never brings it forward: it always waits for the next game day.`,
+                'Days never skip and never run out. One clear brings one day, never two. If you are away for a while, the next day is waiting when you come back, and Jirachi tells you how long you took.',
                 `On day ${JIRACHI_WEEK_LENGTH} you walk Jirachi home through Wish Cave, with Jirachi along as a guest who heals the team. That day also waits until you have climbed Sky Tower.`,
                 'When the last day is done, Jirachi goes back to sleep and the story moves on. The week cannot be missed, so take your time.',
             ] },
@@ -1625,15 +1640,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/lib/pokemon-data/pmd-ability-effects.ts', 'src/app/features/dungeon/lib/turn-system/ability-engine.ts'],
         topics: [
             { title: 'Every ability', paragraphs: [
-                'A Pokémon has one ability: the first one the main-series games list for it. A Mega Evolved leader takes its Mega’s ability.',
+                'A Pokémon has both of its abilities at once, as in Explorers of Sky: an Eevee is Run Away and Adaptability together, and a Miltank is Thick Fat and Scrappy. A Pokémon from Explorers of Sky has the pair it had there. A later one has the first two the main series lists for it. Hidden abilities never come into it. A Mega Evolved leader has its Mega’s one ability.',
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
-            { title: 'Abilities not built yet', paragraphs: [
-                `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon but have no dungeon effect of their own yet. The game shows their main-series summary, given here.`,
-                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Technician powers up weak moves and Fluffy halves contact damage. Nothing else they do happens yet, such as a stat change or a status on contact.',
+            { title: 'Abilities not implemented yet', paragraphs: [
+                `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon and are not implemented yet: they have no dungeon effect of their own. The game shows their main-series summary, given here.`,
+                `${ABILITY_UNBUILT_EOS.length} of them are in Explorers of Sky too: ${listAnd(ABILITY_UNBUILT_EOS)}. The rest came to the main series after it.`,
+                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Fluffy halves contact damage, for one. Nothing else they do happens yet, such as a stat change or a status on contact.',
             ], table: ABILITY_UNBUILT,
-            note: 'Not built yet, except for what some of them do to damage.' },
+            note: 'Not implemented yet, except for what some of them do to damage.' },
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
         ],
     },
@@ -1659,7 +1675,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'The bag on a floor, with Oran Berries and a Reviver Seed. The line under the list says what the chosen item does.' } },
             { title: 'Kecleon’s shop in the square', bullets: [
                 'The Kecleon brothers’ counters in Pokémon Square sell a new stock every game day, the same for every player. A higher team rank gets a bigger stock.',
-                'The green counter sells food, seeds, orbs and ordinary held items. The purple counter sells TMs. The Mega counter always has every Mega stone.',
+                `The green counter sells food, seeds, orbs and ordinary held items, and always has Apples, ${BALANCE.greenCounterStapleQty} a day. The purple counter sells TMs. The Mega counter always has every Mega stone.`,
                 'Kecleon also keeps shops on some dungeon floors (see Inside a floor).',
             ], figure: { kind: 'capture', media: 'town-shop',
                 caption: 'The green Kecleon’s counter in the square, with the day’s stock and prices.' },
@@ -1802,6 +1818,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
+            'src/app/features/dungeon/lib/shiny-sighting.ts',
             'src/app/features/dungeon/scenes/boss-floor.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/core/services/save/save.service.ts',
@@ -1810,6 +1827,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
                 'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+                'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
@@ -2220,7 +2238,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld. See Moves.`,
                 `${listAnd(UNMODELLED_STATUSES)} are not in the game.`,
                 ...(ABILITY_COUNTS.inert > 0 ? [`${ABILITY_COUNTS.inert} abilities have no effect yet.`] : []),
-                ...(ABILITY_COUNTS.unbuilt > 0 ? [`${ABILITY_COUNTS.unbuilt} abilities that Pokémon have are not built yet, beyond what some of them do to damage. See Abilities.`] : []),
+                ...(ABILITY_COUNTS.unbuilt > 0 ? [`${ABILITY_COUNTS.unbuilt} abilities that Pokémon have are not implemented yet, beyond what some of them do to damage. See Abilities.`] : []),
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',

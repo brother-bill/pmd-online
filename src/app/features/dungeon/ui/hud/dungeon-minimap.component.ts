@@ -58,6 +58,13 @@ export const MARKER_COLOURS = {
     hiddenStairs: '#ffcc33',
     trap: '#ff8a3d',
     foe: '#ff4444',
+    /**
+     * A wild shiny (owner 2026-12-06: shinies were hard to spot): the shiny
+     * sparkle's gold (`SPARKLE_GOLD`), as a filled four-point STAR a size
+     * up from a dot, a shape no other marker has, so "that one is shiny"
+     * survives greyscale (1.4.1) and does not read as the yellow ally dot.
+     */
+    shinyFoe: '#ffe680',
     ally: '#ffdd33',
     /** A teammate lying down: the ally colour, as a hollow diamond. */
     downed: '#ffdd33',
@@ -189,6 +196,35 @@ function paintCursor(ctx: MinimapContext, cursor: GridPosition): void {
     ctx.stroke();
 }
 
+/**
+ * The shiny star's outer and inner radius, in pixels: nearly twice the 0.45
+ * dot, and fat enough at the waist to read as a star, not a thin plus, at
+ * six pixels a tile (a 0.24 waist did, in the 2026-12-06 probe).
+ */
+export const SHINY_STAR_OUTER = PIXELS_PER_TILE * 0.85;
+export const SHINY_STAR_INNER = PIXELS_PER_TILE * 0.36;
+
+/**
+ * A wild shiny's marker: a filled four-point star (the ✦ the sparkle draws)
+ * in the shiny gold, centered on its tile, the first point straight up.
+ */
+function shinyStar(ctx: MinimapContext, tx: number, ty: number): void {
+    const cx = tx * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+    const cy = ty * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+    ctx.fillStyle = MARKER_COLOURS.shinyFoe;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? SHINY_STAR_OUTER : SHINY_STAR_INNER;
+        const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
+        const px = cx + Math.cos(angle) * r;
+        const py = cy + Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+}
+
 /** The walls, painted once and composited under every marker frame. */
 interface WallLayer {
     readonly canvas: OffscreenCanvas | HTMLCanvasElement;
@@ -206,7 +242,8 @@ interface WallLayer {
  * family's lighter plate fill, every mark ringed in a dark outline, so the
  * map reads on a snow floor as well as a cave.
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
- * orange cross = a trap you have found, red dot = enemy, yellow dot = ally,
+ * orange cross = a trap you have found, red dot = enemy, gold four-point
+ * star = a shiny enemy, yellow dot = ally,
  * hollow yellow diamond = a teammate lying down (doc 10 §5),
  * hollow blue downward triangle = an item buried in a wall (X-Ray Specs
  * only), blinking white dot = you.
@@ -559,7 +596,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         const shows = markerShows(explored, this.reveals(), leader);
         const body = this.store.entities().find(e => !e.isPlayer && e.position.x === x && e.position.y === y);
         if (body?.isAlly) return 'ally';
-        if (body && shows('foes', x, y)) return 'foe';
+        if (body && shows('foes', x, y)) return body.isShiny ? 'shinyFoe' : 'foe';
         if (this.store.downedTeammates().some(d => d.x === x && d.y === y)) return 'downed';
         if (explored.has(x, y)) {
             if (this.store.minimapTraps().some(trap => trap.x === x && trap.y === y)) return 'trap';
@@ -578,6 +615,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             position: { x: number; y: number };
             isPlayer: boolean;
             isAlly: boolean;
+            isShiny?: boolean;
         }[],
         explored: ExploredGrid,
         terrainData: number[][] | null,
@@ -694,6 +732,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             position: { x: number; y: number };
             isPlayer: boolean;
             isAlly: boolean;
+            isShiny?: boolean;
         }[],
         explored: ExploredGrid,
         stairs: MinimapStair[],
@@ -827,14 +866,16 @@ export class DungeonMinimapComponent implements OnDestroy {
             ctx.stroke();
         }
 
-        // Entities: red = enemy (explored only), yellow = ally
+        // Entities: red = enemy (explored only), gold star = a shiny enemy
+        // (the same rule: it is an enemy the map may show), yellow = ally
         for (const entity of entities) {
             const { x, y } = entity.position;
             if (x < 0 || x >= tilesWide || y < 0 || y >= tilesHigh) continue;
             if (entity.isPlayer) continue; // drawn last, blinking
             if (!entity.isAlly) {
                 if (!shows('foes', x, y)) continue;
-                dot(x, y, MARKER_COLOURS.foe);
+                if (entity.isShiny) shinyStar(ctx, x, y);
+                else dot(x, y, MARKER_COLOURS.foe);
             } else {
                 dot(x, y, MARKER_COLOURS.ally);
             }

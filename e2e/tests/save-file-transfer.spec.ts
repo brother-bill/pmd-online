@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { FileChooser, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
 
@@ -45,6 +45,37 @@ async function openSettings(page: Page) {
     const settings = page.locator('app-audio-settings-dialog');
     await expect(settings.locator('app-save-slots-section')).toBeVisible();
     return settings;
+}
+
+/**
+ * Every file chooser the page opens, in order, through ONE listener held
+ * until `stop`. Never a `page.waitForEvent('filechooser')` right before a
+ * `keyboard.press`. Adding the first `filechooser` listener is what turns on
+ * Chromium's chooser interception (`Page.setInterceptFileChooserDialog`), and
+ * Playwright's client sends that subscription without awaiting it. A
+ * keypress, which has no actionability checks to wait on, can reach the page
+ * first: the chooser then opens with nothing intercepting it, no event comes, and the
+ * test runs out its 90s (nightly 47613865218). It passed until #2351 only
+ * because the trace's before-action DOM snapshot delayed the press. Held
+ * from before the first pick, interception is on well before any key is
+ * pressed, and it never toggles between the two picks.
+ */
+function fileChoosers(page: Page): { next: () => Promise<FileChooser>; stop: () => void } {
+    const opened: FileChooser[] = [];
+    const waiting: ((chooser: FileChooser) => void)[] = [];
+    const listener = (chooser: FileChooser) => {
+        const resolve = waiting.shift();
+        if (resolve) resolve(chooser);
+        else opened.push(chooser);
+    };
+    page.on('filechooser', listener);
+    return {
+        next: () => {
+            const chooser = opened.shift();
+            return chooser ? Promise.resolve(chooser) : new Promise(resolve => waiting.push(resolve));
+        },
+        stop: () => page.off('filechooser', listener),
+    };
 }
 
 async function saveState(page: Page) {
@@ -94,9 +125,10 @@ test('a guest downloads their save, loses all storage, loads the file, and the t
         expect(await saveState(page)).toMatchObject({ quizCompleted: false, roster: [] });
 
         // A file that is not a save is refused in words, and nothing changes.
+        const choosers = fileChoosers(page);
         settings = await openSettings(page);
         const load = settings.getByRole('button', { name: 'Load save file' });
-        let choosing = page.waitForEvent('filechooser');
+        let choosing = choosers.next();
         await load.click();
         await (await choosing).setFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
         await expect(settings.locator('app-save-slots-section [role="status"]')).toContainText('That file is not a PMD Online save file. Nothing changed.');
@@ -104,9 +136,10 @@ test('a guest downloads their save, loses all storage, loads the file, and the t
 
         // Load save file by keyboard: Enter on the button opens the picker.
         await load.focus();
-        choosing = page.waitForEvent('filechooser');
+        choosing = choosers.next();
         await page.keyboard.press('Enter');
         await (await choosing).setFiles(path);
+        choosers.stop();
         const confirm = page.getByRole('alertdialog');
         await expect(confirm.getByRole('heading', { name: 'Load this save into Slot 1?' })).toBeVisible();
         await expect(confirm).toContainText(`${TEAM} from the file`);

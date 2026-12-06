@@ -104,6 +104,30 @@ export function drawnGhostBox(sprite: Pick<GhostSprite, 'visible' | 'active' | '
 }
 
 /**
+ * A drawn box measured from its body's position (world px, the sprite's
+ * `x`/`y`): what the player card keeps for the opening and carries with the
+ * body (`placeGhostFootprint`). The drawn box itself is the animation
+ * frame's, and a walker's frames are not one size (a sprite sheet's Walk is
+ * shorter or wider than its Idle, and a frame's empty margin differs), so a
+ * card re-anchored on `drawnGhostBox` every frame jumped with each step and
+ * each stop: the box's top moved, and the popover flipped above and below
+ * it (owner 2026-12-06).
+ */
+export function ghostFootprint(box: GhostBox, at: { x: number; y: number }): GhostBox {
+    return { left: box.left - at.x, top: box.top - at.y, right: box.right - at.x, bottom: box.bottom - at.y };
+}
+
+/** `footprint` (`ghostFootprint`) put down at the body's position `at`, in world px. */
+export function placeGhostFootprint(footprint: GhostBox, at: { x: number; y: number }): GhostBox {
+    return {
+        left: footprint.left + at.x,
+        top: footprint.top + at.y,
+        right: footprint.right + at.x,
+        bottom: footprint.bottom + at.y,
+    };
+}
+
+/**
  * What a click or a tap on a walker hits (a peer's ghost, your own walker):
  * its drawn box less the frame's margins (`BALANCE.clickWalk.walkerHitInset`),
  * so the body is hit and not the empty air round it. The card still anchors

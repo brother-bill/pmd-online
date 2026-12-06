@@ -100,12 +100,14 @@ import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.conf
 import {
     canTransitionMission,
     normaliseMissionDocs,
+    unfinishableEscortJobs,
 } from '../../../shared/lib/mission-ledger/mission-status';
 import { expiredBoardJobs } from '../../../shared/lib/mission-ledger/board-claim-window';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
+import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 
 const PROFILE_ID = 'main';
@@ -1723,6 +1725,30 @@ export class SaveService {
     }
 
     /**
+     * Name one of the team's Pokémon, or clear its name (`null`, or an empty
+     * field). Refuses, and writes nothing, exactly when `checkNickname` does;
+     * a member that is not on the roster is `{ ok: false, reason: 'missing' }`.
+     * The caller marks the save dirty for sync, as every roster write does.
+     */
+    async setNickname(
+        id: string,
+        raw: string | null,
+    ): Promise<NicknameCheck | { ok: false; reason: 'missing' }> {
+        const check = checkNickname(raw ?? '');
+        if (!check.ok) return check;
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return { ok: false, reason: 'missing' };
+        // A modify, not a patch: clearing has to DELETE the key, and a patch
+        // of `undefined` is not a deletion the schema validator accepts.
+        await doc.incrementalModify(current => {
+            const { nickname: _former, ...rest } = current;
+            return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
+        });
+        return check;
+    }
+
+    /**
      * Feed a Gummi from the bag to a roster member, raising its IQ (doc 16).
      * The gain is type-derived for type Gummis (works for all 1000+ mons) or a
      * flat amount (Wonder Gummi / Nectar). Consumes one Gummi; returns the IQ
@@ -2958,13 +2984,31 @@ export class SaveService {
     }
 
     /**
-     * The load-time repair (`normaliseMissionDocs`), once per session and
-     * again after a snapshot restore. Logs what it healed, once.
+     * The load-time repair (`normaliseMissionDocs`, and the unfinishable
+     * escorts `unfinishableEscortJobs` names), once per session and again
+     * after a snapshot restore. Logs what it healed and dropped, once.
      */
     private async normaliseMissions(): Promise<void> {
-        const heals = normaliseMissionDocs(await this.readMissions());
-        if (heals.length === 0) return;
+        const stored = await this.readMissions();
+        const dropped = unfinishableEscortJobs(stored);
+        const droppedIds = new Set(dropped.map(doc => doc.id));
+        const heals = normaliseMissionDocs(stored.filter(doc => !droppedIds.has(doc.id)));
+        if (heals.length === 0 && dropped.length === 0) return;
         const collections = await this.db.collections();
+        if (dropped.length > 0) {
+            // Owner ruling 2026-12-04: an escort to floor 1 cannot be
+            // finished and should never have been posted. It paid nothing,
+            // so it goes with no refund.
+            for (const id of droppedIds) {
+                const doc = await collections.pmdMissions.findOne(id).exec();
+                if (doc) await doc.remove();
+            }
+            console.warn(
+                '[missions] dropped unfinishable escort jobs on load',
+                dropped.map(doc => doc.id),
+            );
+        }
+        if (heals.length === 0) return;
         for (const heal of heals) {
             const doc = await collections.pmdMissions.findOne(heal.id).exec();
             if (doc) await doc.incrementalPatch({ status: heal.to });

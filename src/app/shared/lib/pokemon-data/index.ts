@@ -40,7 +40,7 @@ export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 
 // Species adapter
-export { getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
+export { eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';
@@ -63,6 +63,7 @@ export {
     PMD_ABILITY_EFFECTS,
     getPMDAbilityDesc,
     getPMDAbilityMechanic,
+    getPMDAbilityMechanics,
 } from './pmd-ability-effects';
 
 // Gummi → IQ (type-derived, all generations)
@@ -166,3 +167,10 @@ export {
     type ReactiveState,
     type ReactiveStateRule,
 } from './move-rules/counter';
+export {
+    doublesOnHiddenPlace,
+    hiddenPlaceOf,
+    reachesHiddenPlace,
+    weatherSkipsCharge,
+    type HiddenPlace,
+} from './move-rules/deferred';

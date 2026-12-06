@@ -70,12 +70,15 @@ describe('foodRestockStock — what a delivery brings', () => {
     const seeds = Array.from({ length: 600 }, (_, i) => foodRestockSeed({ restock: 1 + i, run: 4242, sold: {}, told: false }));
     const deliveries = seeds.map(seed => foodRestockStock(seed));
 
-    it('draws only food and berries the counter stocks: apples, Gummis, Berries, never Grimy Food', () => {
+    it('draws only food and berries the counter stocks: Big Apples, Gummis, Berries, never Grimy Food', () => {
         const keys = new Set(foodRestockCandidates().map(([key]) => key));
-        for (const key of ['apple_red', 'big_apple', 'oran_berry', 'sitrus_berry', 'normal_gummi', 'wonder_gummi']) {
+        for (const key of ['big_apple', 'oran_berry', 'sitrus_berry', 'normal_gummi', 'wonder_gummi']) {
             expect(keys.has(key), key).toBe(true);
         }
         expect(keys.has('grimy_food')).toBe(false);
+        // The plain Apple is on the day's shelf every day (owner 2026-12-06),
+        // so a delivery never spends a row on one.
+        expect(keys.has('apple_red')).toBe(false);
         for (const key of keys) expect(['food', 'berry']).toContain(ITEM_REGISTRY[key].category);
     });
 

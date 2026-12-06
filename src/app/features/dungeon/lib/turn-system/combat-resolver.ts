@@ -23,6 +23,7 @@ import {
     pmdGenerations,
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
+    weatherSkipsCharge,
 } from '../../../../shared/lib/pokemon-data';
 import type {
     MoveExplosion,
@@ -66,6 +67,7 @@ import {
     mapDexStatus,
     mistBlocksStatDrop,
     screenScalarFor,
+    setDamageOf,
     STATUS_META,
     statusNameLine,
     statusUnaffectedMessage,
@@ -90,6 +92,11 @@ import {
     abilityStatChangeScalar,
     abilitySuppressesExplosions,
     abilityWondersGuard,
+    abilityNamed,
+    abilityMaxesHits,
+    activeAbilities,
+    hasActiveAbility,
+    withAbilitiesSuppressed,
 } from './ability-engine';
 import {
     iqHealMultiplier,
@@ -162,6 +169,7 @@ import {
     type MoveHealRule,
 } from './move-support';
 import { who } from './log-ref';
+import { smashFacedWall } from './wall-dig';
 
 
 /**
@@ -303,6 +311,9 @@ const usedMoveOn = (attacker: DungeonEntity, move: string, target: DungeonEntity
         target: who(target),
     });
 
+const wallSmashed = (attacker: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.wall-smashed', { name: who(attacker) });
+
 const fainted = (entity: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.fainted', { name: who(entity) });
 
@@ -387,6 +398,22 @@ const REFLECTED_KEYS = {
  * The production fallback when the damage calc fails (a bug, which throws in
  * dev). `BALANCE.unresolvedMoveDamage` is the range.
  */
+/**
+ * Set Damage's hit (Future Sight, Doom Desire, EoS): the same number on all
+ * sixteen rolls, typeless, no STAB and no critical, as the fixed-damage
+ * family's results are.
+ */
+function setDamageResult(damage: number): PMDDamageResult {
+    return {
+        damage: [damage, damage],
+        damageRolls: Array.from({ length: 16 }, () => damage),
+        typeEffectiveness: 1,
+        isCritical: false,
+        isSTAB: false,
+        description: `set damage ${damage}`,
+    };
+}
+
 function placeholderDamage(attacker: DungeonEntity, moveName: string): PMDDamageResult {
     const [min, max] = BALANCE.unresolvedMoveDamage;
     return {
@@ -453,7 +480,8 @@ export class CombatResolver {
             yield single(targets);
             return;
         }
-        const count = rollHitCount(hits);
+        // Skill Link: the most strikes the move can make, with no draw.
+        const count = hits && abilityMaxesHits(attacker) ? hits.max : rollHitCount(hits);
         let landed = 0;
         // A multi-hit use failed only if no strike of it worked. Recorded
         // after each strike, because the engine stops asking at a knockout.
@@ -538,15 +566,19 @@ export class CombatResolver {
 
         const rangeStr = moveData?.range ?? 'front-1';
 
-        // Two-turn charge moves (Solar Beam, Fly, Dig…): the first use only
-        // charges — the turn engine auto-fires the stored move next turn
-        // with chargedRelease set. Attacker-local state: in MP the release
-        // turn replicates like any attack, the charge turn replicates as a
-        // no-damage action.
+        // Two-turn charge moves (Solar Beam, Fly, Dig, Focus Punch…, doc 83
+        // §3.8): the first use only charges — the turn engine auto-fires the
+        // stored move next turn with chargedRelease set. Attacker-local
+        // state: in MP the release turn replicates like any attack, the
+        // charge turn replicates as a no-damage action, and the charge
+        // itself rides the combat sheet (`charging`), which is how the floor
+        // host knows a teammate is out of view (`hiddenFromMove`) while it
+        // resolves every strike against that teammate (doc 55).
         const mechanics = getMoveMechanics(moveName);
         if (mechanics.charge && !action.chargedRelease) {
-            // PMD/mainline sun rule: Solar Beam skips its charge in sunshine
-            const sunnySkip = moveName === 'Solar Beam' && context.getWeather?.() === 'sunny';
+            // The weather that fires it at once: Solar Beam (and Solar
+            // Blade) in sunshine, Electro Shot in rain (`weatherSkipsCharge`).
+            const weatherSkip = weatherSkipsCharge(moveName, context.getWeather?.());
             // No-Charger IQ (doc 16): the charge turn is skipped outright and
             // the saved turn is paid for in PP. The move then falls through
             // and resolves NOW, exactly as the sunny Solar Beam does — which
@@ -555,7 +587,7 @@ export class CombatResolver {
             if (noCharger) {
                 context.spendExtraPp?.(attacker, moveName, NO_CHARGER_EXTRA_PP);
             }
-            if (!sunnySkip && !noCharger) {
+            if (!weatherSkip && !noCharger) {
                 attacker.stats.charging = {
                     moveName,
                     direction: action.direction ?? attacker.direction,
@@ -757,6 +789,22 @@ export class CombatResolver {
         // An explosion with nobody around still catches its user (below).
         if (targets.length === 0 && explosion) context.addMessage(usedMove(attacker, moveName));
         if (targets.length === 0 && !explosion) {
+            // Rock Smash at the rock face (`smashFacedWall`): nobody to hit,
+            // and the wall it faces breaks, so it did not hit "nothing".
+            if (smashFacedWall(attacker, moveName, context)) {
+                context.addMessage(usedMove(attacker, moveName));
+                context.addMessage(wallSmashed(attacker));
+                return [
+                    {
+                        hit: false,
+                        damage: 0,
+                        messages: [],
+                        targetDefeated: false,
+                        ...moveVfx(moveData),
+                        attackerPosition: { ...attacker.position },
+                    },
+                ];
+            }
             context.addMessage(
                 isRegularAttack
                     ? logLine('dungeon.log.combat.attacked-nothing', {
@@ -838,6 +886,13 @@ export class CombatResolver {
             // recoil, Counter, Aftermath) stops there; a status it caught
             // (Static, Flame Body) does not.
             if (attacker.stats.hp <= 0) break;
+        }
+
+        // Rock Smash, once its damage has resolved: the wall it faces breaks.
+        // Behind a body that is only a wall when the body was a Ghost inside
+        // the rock, and then the rock goes too.
+        if (smashFacedWall(attacker, moveName, context)) {
+            context.addMessage(wallSmashed(attacker));
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -1439,7 +1494,7 @@ export class CombatResolver {
         if (damp) {
             return logLine('dungeon.log.ability.prevents-explosions', {
                 name: who(damp),
-                ability: damp.stats.ability ?? '',
+                ability: abilityNamed(damp, 'suppressExplosions'),
             });
         }
         if (context.getWeather?.() === 'rain') {
@@ -1775,14 +1830,14 @@ export class CombatResolver {
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)) {
             return logLine('dungeon.log.ability.blocked-move', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'moveFlagImmunity'),
                 move: moveName,
             });
         }
         if (abilityResistsWarp(target)) {
             return logLine('dungeon.log.ability.suction-cups', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'warpImmunity'),
             });
         }
         if (isRooted(target)) return logLine('dungeon.log.status.ingrain.anchored', { name: who(target) });
@@ -2225,6 +2280,23 @@ export class CombatResolver {
         /** What this use settled once for all its targets (`resolveStrike`). */
         use: StrikeUse = {},
     ): CombatResult {
+        // Mold Breaker: the target's abilities are off for the whole of this
+        // strike (absorbs, Sturdy, Wonder Guard, Soundproof, the on-hit
+        // reactions, a status immunity), and back on the moment it returns.
+        return withAbilitiesSuppressed(attacker, target, () =>
+            this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use),
+        );
+    }
+
+    private static resolveSingleTargetUnbroken(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+        typeless: boolean,
+        accuracyScale: number,
+        use: StrikeUse,
+    ): CombatResult {
         const messages: LogLine[] = [];
 
         // Roll for accuracy
@@ -2275,7 +2347,7 @@ export class CombatResolver {
         ) {
             const blocked = logLine('dungeon.log.ability.blocked-move', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'moveFlagImmunity'),
                 move: moveName,
             });
             context.addMessage(blocked);
@@ -2386,7 +2458,11 @@ export class CombatResolver {
         // reads. The damage context works it out the same way
         // (`strikeMoveType`), so the type those reactions read is the type the
         // damage roll used. A typeless regular attack has none.
-        const { conditions, effectType } = strikeMoveType(attacker, move, context, typeless);
+        // Set Damage (Future Sight, Doom Desire, EoS): every attack the
+        // holder lands deals a set number, typeless, "regardless of other
+        // multipliers", so no type-keyed reaction below reads a type either.
+        const setDamage = setDamageOf(attacker);
+        const { conditions, effectType } = strikeMoveType(attacker, move, context, typeless || setDamage !== null);
 
         // Roll for crit — always consume the RNG (keeps the seeded stream
         // stable), but Battle/Shell Armor and the Critical Dodger IQ skill
@@ -2401,11 +2477,14 @@ export class CombatResolver {
             : BALANCE.critRate +
               iqCritBonus(attacker, effectType, target.stats.types) +
               abilityCritBonus(attacker);
+        // Under Set Damage the crit is still drawn, so the stream keeps its
+        // shape, and then counts for nothing.
         const isCritical =
             chance(critRate) &&
             !abilityBlocksCrit(target) &&
             !iqBlocksCrit(target) &&
-            !blocksIncomingCrits(target);
+            !blocksIncomingCrits(target) &&
+            setDamage === null;
 
         const mechanics = getMoveMechanics(moveName);
 
@@ -2414,12 +2493,14 @@ export class CombatResolver {
         // does is a bug the power layer throws on.
         let damageResult: PMDDamageResult;
         try {
-            damageResult = calculatePMDDamage(
-                attacker.speciesName,
-                target.speciesName,
-                moveName,
-                strikeDamageContext(attacker, target, moveName, use, context, isCritical, typeless),
-            );
+            damageResult = setDamage !== null
+                ? setDamageResult(setDamage)
+                : calculatePMDDamage(
+                      attacker.speciesName,
+                      target.speciesName,
+                      moveName,
+                      strikeDamageContext(attacker, target, moveName, use, context, isCritical, typeless),
+                  );
         } catch (error) {
             // A missing rule or missing context is a bug, never a quiet 3–5:
             // it fails in dev and in every spec, and is an error everywhere.
@@ -2434,7 +2515,7 @@ export class CombatResolver {
         // The fixed-damage and one-hit-KO families: the number IS the effect
         // (a Super Fang halves, a Fissure knocks out), so no balance layer
         // below — burn, the enemy tuning knob, a screen — may move it.
-        const flat = rule === 'fixed' || rule === 'ohko';
+        const flat = rule === 'fixed' || rule === 'ohko' || setDamage !== null;
 
         // Endeavor against a foe with no more HP than the user does nothing
         // (mainline and EoS: "the target's HP minus the user's HP").
@@ -2459,7 +2540,7 @@ export class CombatResolver {
         const burnWeakened =
             move?.category === 'Physical' &&
             hasStatus(attacker, 'burn') &&
-            (attacker.stats.ability ?? '').toLowerCase() !== 'guts';
+            !hasActiveAbility(attacker, 'Guts');
 
         // Enemy tuning layer (balance.config.ts): enemy → player/ally hits
         // only. Sparring (doc 25 §4) makes an opposing peer's mirror read as
@@ -2544,7 +2625,7 @@ export class CombatResolver {
         // by the would-be damage and/or gains Sp. Atk stages.
         const absorb = abilityAbsorbs(target, effectType);
         if (absorb) {
-            const ability = target.stats.ability;
+            const ability = absorb.ability;
             if (absorb.heal) {
                 // Heal Block (EoS) drinks the hit and restores nothing.
                 const healed = isHealBlocked(target)
@@ -2575,6 +2656,12 @@ export class CombatResolver {
                 absorb.boostSpaStages > 0
                     ? this.applyStatStages(context, target, { spa: absorb.boostSpaStages }, messages)
                     : {};
+            // Motor Drive: one level faster, on the same timed counter a
+            // speed move lays, and replicated the same way (`speed` delta).
+            if (absorb.boostSpeed) {
+                const landed = this.stepTravelSpeed(target, 1, messages);
+                if (landed !== 0) boostDeltas['speed'] = landed;
+            }
             for (const msg of messages) context.addMessage(msg);
             return {
                 hit: true,
@@ -2620,7 +2707,7 @@ export class CombatResolver {
         if (abilityWondersGuard(target, damageResult.typeEffectiveness, typeless)) {
             const shrugged = logLine('dungeon.log.ability.shrugged', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'superEffectiveOnly'),
             });
             messages.push(shrugged);
             for (const msg of messages) context.addMessage(msg);
@@ -2687,7 +2774,7 @@ export class CombatResolver {
             messages.push(
                 logLine('dungeon.log.ability.endured', {
                     name: who(target),
-                    ability: target.stats.ability ?? '',
+                    ability: abilityNamed(target, 'surviveOHKO'),
                 }),
             );
         }
@@ -2784,7 +2871,7 @@ export class CombatResolver {
                 context.addMessage('dungeon.log.ability.liquid-ooze', {
                     name: who(attacker),
                     source: who(target),
-                    ability: target.stats.ability ?? '',
+                    ability: abilityNamed(target, 'reverseDrain'),
                 });
                 emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                     entityId: attacker.id,
@@ -2866,7 +2953,7 @@ export class CombatResolver {
                     showStageArrows(context, target, deltas);
                     context.addMessage('dungeon.log.ability.anger-point', {
                         name: who(target),
-                        ability: target.stats.ability ?? '',
+                        ability: abilityNamed(target, 'critMaxOffense'),
                     });
                     Object.assign(secondaries.boostDeltas, deltas);
                 }
@@ -3004,7 +3091,7 @@ export class CombatResolver {
             attempted = true;
             // Worry Seed's own shipped exception: "It doesn't affect a
             // Pokémon with the Truant ability."
-            if (moveName === 'Worry Seed' && target.stats.ability === 'Truant') {
+            if (moveName === 'Worry Seed' && hasActiveAbility(target, 'Truant')) {
                 messages.push(statusUnaffectedMessage(target));
             } else if (
                 context.applyStatusToEntity?.(
@@ -3170,14 +3257,14 @@ export class CombatResolver {
         const boosts = moveName !== STOCKPILE_MOVE ? MOVE_BOOSTS[moveName] : undefined;
         if (boosts) {
             handled = true;
-            const ability = target.stats.ability ?? '';
+            const abilities = activeAbilities(target);
             // Flower Shield and Rototiller (dungeon moves 2/2) reach one type.
             const gate = TYPE_GATED_BOOSTS[moveName];
             const gatedOut =
                 !!gate &&
                 (!target.stats.types.includes(gate.type as never) ||
                     (gate.grounded && !isGrounded(target, context.getFloorConditions?.() ?? [])));
-            if (PLUS_MINUS_MOVES.has(moveName) && ability !== 'Plus' && ability !== 'Minus') {
+            if (PLUS_MINUS_MOVES.has(moveName) && !abilities.includes('Plus') && !abilities.includes('Minus')) {
                 messages.push(statusUnaffectedMessage(target));
             } else if (gatedOut) {
                 messages.push(statusUnaffectedMessage(target));
@@ -3701,7 +3788,7 @@ export class CombatResolver {
                     messages.push(
                         logLine('dungeon.log.ability.shield-dust', {
                             name: who(target),
-                            ability: target.stats.ability ?? '',
+                            ability: abilityNamed(target, 'secondaryImmunity'),
                         }),
                     );
                 }
@@ -3810,7 +3897,7 @@ export class CombatResolver {
                 messages.push(
                     logLine('dungeon.log.ability.prevents-stat-loss', {
                         name: who(target),
-                        ability: target.stats.ability ?? '',
+                        ability: abilityNamed(target, 'statDropImmunity'),
                     }),
                 );
                 continue;
@@ -4170,7 +4257,7 @@ export class CombatResolver {
         if (abilityResistsWarp(thrown)) {
             return fail('dungeon.log.ability.suction-cups', {
                 name: who(thrown),
-                ability: thrown.stats.ability ?? '',
+                ability: abilityNamed(thrown, 'warpImmunity'),
             });
         }
         if (isRooted(thrown)) return fail('dungeon.log.status.ingrain.anchored', { name: who(thrown) });

@@ -108,6 +108,13 @@ export type ItemEffect =
      * reason. Breaking a link gives nothing back.
      */
     | { kind: 'link-box' }
+    /**
+     * The Tunnel Wand: breaks the straight line of breakable walls its user
+     * faces, up to the first wall that will not break, open ground or the
+     * map's border (`digTunnel`, the turn engine's one wall-break path).
+     * Spent only when it broke something.
+     */
+    | { kind: 'tunnel' }
     | { kind: 'none' };
 
 export type ItemCategoryId =
@@ -276,9 +283,9 @@ export interface ItemDef {
     particle?: string;
     /**
      * Mega stone (2026-07-16): held by its own species, it lets the LEADER
-     * Mega Evolve from the dungeon menu, and a party ally enter dungeons in
-     * mega form. The forme is resolved from the item id via `resolveMega` —
-     * this is just the "is a stone" marker.
+     * Mega Evolve from the dungeon menu. A party ally holding it stays in
+     * its base form (owner, 2026-12-04). The forme is resolved from the item
+     * id via `resolveMega` — this is just the "is a stone" marker.
      */
     megaStone?: boolean;
     /**
@@ -986,6 +993,15 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // both buy the whole team a few turns of not being hit, one by
         // refusing the damage and one by never being aimed at.
         def({ id: 'invisify_orb', name: 'Invisify Orb', category: 'orb', texture: 'Orb_Tan.None', buyPrice: 380, sellPrice: 115, effect: { kind: 'room-effect', effect: 'team-invisible' }, shopWeight: 2, floorLoot: true, particle: 'Vacuum_Wave' }),
+        // Tunnel Wand: digs the straight line of breakable rock in front of
+        // its user. It is never sold and never lies on the floor: no
+        // `shopWeight` (a weighted row would join the counters' daily roll
+        // and the dungeon stall) and no `floorLoot` (a loot row would move
+        // FLOOR_LOOT_POOL under every existing floor seed). It comes only out
+        // of a wall, as a rare row of `BURIED_LOOT_TABLE`: you dig the wand
+        // out of the rock. Filed with the orbs because it is used from the
+        // bag and spent the same way.
+        def({ id: 'tunnel_wand', name: 'Tunnel Wand', category: 'orb', texture: 'Wand_Green.None', buyPrice: 600, sellPrice: 180, effect: { kind: 'tunnel' }, shopWeight: 0, particle: 'Rock_Smash' }),
         def({ id: 'all_protect_orb', name: 'All-Protect Orb', category: 'orb', texture: 'Orb_LightBlue.None', buyPrice: 400, sellPrice: 120, effect: { kind: 'room-effect', effect: 'team-protect' }, shopWeight: 2, floorLoot: true, particle: 'Protect_Blue' }),
 
         // ─── held items (passive; hooks in scene/status-engine/recruit rolls) ───
@@ -1481,6 +1497,8 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Locked. Xatu at the guild will open it and keep nothing.';
         case 'link-box':
             return 'Links one pair of moves together in the Moves menu, then it is gone. Breaking a link costs nothing.';
+        case 'tunnel':
+            return 'Digs a tunnel through the line of walls in front of the user, up to a wall that will not break. Anything buried in them comes out. It is not used up when there is no wall to dig.';
         case 'none':
             return 'No effect when eaten… maybe it does something else.';
     }

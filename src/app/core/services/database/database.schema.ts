@@ -102,7 +102,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 11,
+    version: 12,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -265,6 +265,17 @@ export const pmdRosterSchema = {
             type: 'string',
             maxLength: 32,
         },
+        /**
+         * v12: the name the player gave it (Explorers of Sky's naming, owner
+         * 2026-12-06), already checked by `checkNickname`
+         * (`shared/lib/team/pokemon-nickname.ts`). Absent = called by its
+         * species, which is every Pokémon saved before this and every one
+         * whose nickname was cleared. Read through `pokemonName`, never raw.
+         */
+        nickname: {
+            type: 'string',
+            maxLength: 10,
+        },
     },
     required: [
         'id',
@@ -290,7 +301,8 @@ export const pmdRosterSchema = {
  * `acquisitionKey` (doc 28 §3.1.4), v10 `arrivedAs` (the form a Minecraft
  * arrival came as), v11 `quizNature` (the nature of the quiz sitting that
  * brought a starter; a saved Pokémon arrives with none, and the hero's
- * stays on the profile). All
+ * stays on the profile), v12 `nickname` (a saved Pokémon arrives with
+ * none, so it is called by its species as before). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -307,6 +319,7 @@ export const pmdRosterMigrations = {
     9: (doc: unknown) => doc,
     10: (doc: unknown) => doc,
     11: (doc: unknown) => doc,
+    12: (doc: unknown) => doc,
 };
 
 /**

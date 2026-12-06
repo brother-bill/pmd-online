@@ -3,6 +3,7 @@ import { Injectable, InjectionToken, computed, inject, signal } from '@angular/c
 
 import { UI_PHONE_LAYOUT_QUERY } from '../../../shared/config/ui-scale.config';
 import {
+    capAutoGraphicsPreset,
     DEFAULT_GRAPHICS_LIMITS,
     detectGraphicsDevice,
     graphicsPreset,
@@ -83,7 +84,13 @@ export interface GraphicsStepDown {
  * forgets the verdict, so the next 3D camp measures afresh.
  *
  * Before any verdict, Auto stands at what can be guessed without a GPU
- * string (the memory and the screen), which is High on a desktop.
+ * string (the memory and the screen), which is Medium on a desktop.
+ *
+ * **Auto never picks above Medium** (`AUTO_MAX_PRESET`, owner 2026-12-06:
+ * High was laggy even on a strong machine). The guess, the probe's step up
+ * and a verdict an earlier build stored are all held to it, so High and
+ * Ultra are reached only by choosing them (or Custom), and a chosen preset
+ * is never capped. The watch still steps down from Medium to Low.
  *
  * **On a software rasteriser** Auto's verdict is the `software` row, below
  * Low (doc 67 §9.2): guessed from the GPU string before the camp is built,
@@ -116,7 +123,7 @@ export class GraphicsSettingsService {
      * The device the last 3D view's context told (`device(gpu)`), or null
      * before one has. Auto's stand-in reads it, so "Reset to Auto" with the
      * camp up re-guesses from the real GPU instead of standing at the blind
-     * guess (High on a desktop) until the view's next frame: on a software
+     * guess (Medium on a desktop) until the view's next frame: on a software
      * rasteriser that one frame at High built the desktop model library and
      * blocked the page for minutes.
      */
@@ -133,7 +140,7 @@ export class GraphicsSettingsService {
         const mode = this._mode();
         if (mode === 'custom') return null;
         if (mode !== 'auto') return mode;
-        const verdict = this._auto()?.preset ?? this.blindGuess();
+        const verdict = capAutoGraphicsPreset(this._auto()?.preset ?? this.blindGuess());
         if (this.reducedData && verdict !== SOFTWARE_PRESET) return REDUCED_DATA_PRESET;
         return verdict;
     });
@@ -281,7 +288,8 @@ export class GraphicsSettingsService {
         this._limits.set(parseGraphicsLimits(stored['limits']));
         const auto = stored['auto'];
         if (isRecord(auto) && isGraphicsPreset(auto['preset'])) {
-            this._auto.set({ preset: auto['preset'], probed: auto['probed'] === true });
+            // A verdict an earlier build stored above Auto's ceiling comes back at it.
+            this._auto.set({ preset: capAutoGraphicsPreset(auto['preset']), probed: auto['probed'] === true });
         }
         this.stepDownTold = stored['stepDownTold'] === true;
     }

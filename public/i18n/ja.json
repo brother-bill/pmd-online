@@ -3122,7 +3122,9 @@
                 "fed": "{{name}}は {{item}}を たべた！ IQが {{amount}} あがった。",
                 "feed-failed": "{{item}}を あげられなかった。",
                 "take-no-room": "{{item}}を しまう あきが バッグに ない。 さきに あきを つくろう。",
-                "took": "{{item}}を とりもどした。"
+                "took": "{{item}}を とりもどした。",
+                "named": "{{species}}は {{name}}に なった！",
+                "unnamed": "{{name}}は {{species}}に もどった。"
             },
             "release": {
                 "title_one": "{{species}}を にがしますか？",
@@ -7657,7 +7659,7 @@
                 "blinker": "まわり {{tiles}}マス しか みえず、マップも みられない。",
                 "terrified": "こわくて こうげき できない。へんかわざ だけ だせる。",
                 "muzzled": "たべられない。おなかは へりつづける。",
-                "exposed": "みやぶられた。もう かべの なかを すすめない。",
+                "exposed": "みやぶられた。ノーマルと かくとうの わざが あたり、もう かべの なかを すすめない。",
                 "invisible": "てきに ねらわれない。",
                 "magnetRise": "じめんタイプの わざが あたらない。",
                 "whiffer": "わざも こうげきも {{percent}}%しか あたらない。",
@@ -7676,6 +7678,7 @@
                 "luckyChant": "きゅうしょに あたらない。",
                 "paused": "まったく こうどう できない。",
                 "sureShot": "わざが かならず あたる。",
+                "setDamage": "あてた こうげきは すべて {{damage}}の ダメージに なる。",
                 "wish": "まいターン、さいだいHPの {{percent}}%が しぜんに かいふくする。",
                 "wideGuard": "ふくすうに とどく わざを ふせぐ。",
                 "quickGuard": "はなれた ところからの わざを ふせぐ。",
@@ -7873,6 +7876,10 @@
                         "pinch": "とくせいで HPが すくないとき おなじ タイプの わざが 2ばい：×{{factor}} = {{value}}。",
                         "guts": "じょうたいいじょうの こんじょう：×{{factor}} = {{value}}。",
                         "marvel-scale": "じょうたいいじょうの ふしぎなうろこ：×{{factor}} = {{value}}。",
+                        "iron-fist": "パンチわざの てつのこぶし：×{{factor}} = {{value}}。",
+                        "reckless": "はんどうわざの すてみ：×{{factor}} = {{value}}。",
+                        "sniper": "きゅうしょの スナイパー：×{{factor}} = {{value}}。",
+                        "dry-skin": "ほのおに たいする かんそうはだ：×{{factor}} = {{value}}。",
                         "weather": "{{weather}}：×{{factor}} = {{value}}。",
                         "intimidate": "いかくで ぶつりわざが よわまる：×{{factor}} = {{value}}。",
                         "plus-minus": "フロアに あいかたが いる プラスか マイナス：×{{factor}} = {{value}}。",
@@ -9258,6 +9265,26 @@
                 "control": "チームの なまえに つかえない もじが まざっています。",
                 "filtered": "ギルドは その なまえを とうろくしません。ほかの なまえに してね。"
             }
+        },
+        "nickname": {
+            "action": "ニックネーム",
+            "title": "{{species}}に ニックネームを つける",
+            "body": "{{species}}に じぶんだけの なまえを つけよう。チームの がめん、ダンジョン、ストーリーで その なまえで よばれます。",
+            "label": "ニックネーム",
+            "count": "{{n}} / {{max}}",
+            "hint": "{{max}}もじ まで。からっぽに すると {{species}}に もどります。",
+            "keyboard": "がめんキーボード",
+            "hideKeyboard": "キーボードを とじる",
+            "save": "ニックネームを セーブ",
+            "clear": "ニックネームを けす",
+            "cancel": "やめる",
+            "saveFailed": "ニックネームを セーブできなかった。もう いちど ためしてね。",
+            "refusal": {
+                "long": "ながすぎる。{{max}}もじ まで。",
+                "control": "ニックネームに つかえない もじが まざっています。",
+                "filtered": "ギルドは その なまえを とうろくしません。ほかの なまえに してね。"
+            },
+            "species_line": "しゅるい: {{species}}"
         },
         "hub_menu": {
             "bag": "どうぐばこ",
@@ -17087,6 +17114,7 @@
                 "shield-dust": "{{name}}の {{ability}}で ついかこうかを うけなかった！",
                 "movement-speed-up": "{{name}}の {{ability}}で いどうそくどが あがった！",
                 "hydration": "{{name}}の {{ability}}で じょうたいいじょうが あらいながされた！",
+                "healed-by": "{{name}}の {{ability}}で HPが {{amount}} かいふくした！",
                 "suction-cups": "{{name}}の {{ability}}で その ばから うごかなかった！",
                 "sticky-hold": "{{name}}は ころんだが {{ability}}で もちものを はなさなかった！",
                 "unburden": "{{name}}の {{ability}}で あしどりが かるくなった！",
@@ -17240,7 +17268,8 @@
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
                 "teleported": "{{name}}は ワープした！",
                 "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。",
-                "guard-hurt": "{{name}}は {{source}}の {{move}}で ダメージを うけた！"
+                "guard-hurt": "{{name}}は {{source}}の {{move}}で ダメージを うけた！",
+                "wall-smashed": "{{name}}は かべを こなごなに くだいた！"
             },
             "stat": {
                 "rose": "{{name}}の {{stat}}が あがった！",
@@ -17317,7 +17346,10 @@
                 "take-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は {{name}}が もったままだ。 バッグの どうぐを {{name}}に わたせば いれかえられる。",
                 "take-nothing": "{{name}}は なにも もっていない。",
                 "revived": "{{item}}が はつどうした！ {{name}}は ふっかつした！",
-                "target-gone": "その ポケモンは ここに いない！"
+                "target-gone": "その ポケモンは ここに いない！",
+                "tunnel-one": "かべを 1つ ほりぬいた！",
+                "tunnel-many": "かべを {{count}}つ ほりぬいた！",
+                "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。"
             },
             "status": {
                 "poison": {
@@ -17554,6 +17586,10 @@
                     "applied": "{{name}}は ねらいを さだめた！",
                     "expired": "{{name}}の ねらいが さだまらなくなった。"
                 },
+                "setDamage": {
+                    "applied": "{{name}}の こうげきが きまった ダメージに なった！",
+                    "expired": "{{name}}の こうげきが もとに もどった。"
+                },
                 "wish": {
                     "applied": "{{name}}は ねがいごとを した！",
                     "expired": "{{name}}の ねがいごとが きえた。"
@@ -17646,6 +17682,7 @@
                 "bazaar-lede": "ランプと やたい、 そして むかしから いる 5ひきの みせばん…",
                 "quiet-room": "しずかな へや。 ほかには だれも いない…",
                 "shiny-nearby": "✨ この フロアで なにかが きらめいている…",
+                "shiny-sighted": "✨ いろちがいの {{name}}が あらわれた！",
                 "shop-here": "この フロアには カクレオンの みせが ある！",
                 "evolution-shop-here": "この フロアには カクレオンの しんかの みせが ある！",
                 "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。",
@@ -18059,6 +18096,7 @@
                 "thing": {
                     "leader": "現在地",
                     "foe": "敵",
+                    "shinyFoe": "色違いの敵",
                     "ally": "仲間",
                     "downed": "倒れた仲間",
                     "stairs": "階段",
@@ -18133,6 +18171,7 @@
                 "luckyChant": "おまじない",
                 "paused": "ていし",
                 "sureShot": "ひっちゅう",
+                "setDamage": "ていがくダメージ",
                 "wish": "ねがいごと",
                 "wideGuard": "ワイドガード",
                 "quickGuard": "ファストガード",

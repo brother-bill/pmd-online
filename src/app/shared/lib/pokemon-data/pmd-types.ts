@@ -1,4 +1,5 @@
 import type { TypeName, MoveCategory } from '@pkmn/data';
+import type { HiddenPlace } from './move-rules/mechanics-types';
 
 /** PMD dungeon move range patterns */
 export type PMDMoveRange =
@@ -113,7 +114,12 @@ export interface PMDStatStages {
 export interface PMDDamageContext {
     /** Host rolls once per move use; every target reuses this level. */
     magnitudeLevel?: number;
-    defenderDigging?: boolean;
+    /**
+     * Where the defender is for a two-turn move's charge turn (Dig's
+     * underground, Fly's sky): the moves that reach it there and double
+     * on it (Earthquake, Gust, Surf) read it (`move-rules/deferred.ts`).
+     */
+    defenderHiddenIn?: HiddenPlace;
     /** Actual Half Speed status; statStages.speed is not travel speed. */
     attackerHalfSpeed?: boolean;
     /** The user's travel speed is above the target's (Electro Ball's rule). */
@@ -161,6 +167,19 @@ export interface PMDDamageContext {
     isCritical: boolean;
     attackerAbility?: string;
     defenderAbility?: string;
+    /**
+     * Every working ability of each side, in slot order. Explorers of Sky
+     * gives a Pokémon both of its species' abilities at once, and these win
+     * over `attackerAbility` / `defenderAbility` when given. Absent: the
+     * single name above is the whole list.
+     */
+    attackerAbilities?: readonly string[];
+    defenderAbilities?: readonly string[];
+    /**
+     * The defender is Exposed (Foresight, Odor Sleuth): Normal- and
+     * Fighting-type moves reach it even if it is a Ghost (EoS).
+     */
+    defenderExposed?: boolean;
     /**
      * Attacker's current HP as a fraction of max (0-1). Drives the PMD
      * pinch abilities (Torrent/Blaze/Overgrow/Swarm: <25% HP → matching-

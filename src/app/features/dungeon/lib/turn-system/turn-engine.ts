@@ -1,3 +1,4 @@
+import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
     cafeMealXpMultiplier,
@@ -77,7 +78,7 @@ import {
     wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
-import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import {
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
@@ -86,7 +87,9 @@ import {
     abilitySleepAura,
     abilitySpeedBoostInterval,
     abilitySuppressesExplosions,
-    activeAbility,
+    abilityBlocksIndirectDamage,
+    abilityNamed,
+    hasAbilityMechanic,
 } from './ability-engine';
 import {
     applyLevelUps,
@@ -160,9 +163,14 @@ import {
 } from './move-support';
 import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
+
+/** Weather chip passes this body by: its type, or Magic Guard (only a direct hit hurts it). */
+function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
+    return weatherChipImmune(entity.stats.types, weather) || abilityBlocksIndirectDamage(entity);
+}
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
-import { RangeResolver } from './range-resolver';
+import { RangeResolver, hiddenFromMove } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -178,7 +186,7 @@ import { ItemUseHandler } from './item-use-handler';
 import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
-import { who } from './log-ref';
+import { entityName, who } from './log-ref';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
@@ -1392,7 +1400,7 @@ export class TurnEngine implements TurnEngineContext {
                 heldBy: id => {
                     const holder = this.partyMember(id);
                     return holder
-                        ? { heldItem: holder.heldItem ?? null, sticky: !!holder.heldItemSticky, name: holder.speciesName }
+                        ? { heldItem: holder.heldItem ?? null, sticky: !!holder.heldItemSticky, name: entityName(holder) }
                         : null;
                 },
                 hasRoomFor: itemKey => this.store.hasRoomFor(itemKey),
@@ -1777,7 +1785,7 @@ export class TurnEngine implements TurnEngineContext {
                         // swings in one turn.
                         this.addMessage('dungeon.log.ability.strike-again', {
                             name: who(this.playerAdapter),
-                            ability: this.playerAdapter.stats.ability ?? '',
+                            ability: abilityNamed(this.playerAdapter, 'weatherDoubleStrike'),
                         });
                         await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
                     }
@@ -2284,22 +2292,68 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Absolute Mover: the leader's step onto a breakable wall breaks it
-     * before the step resolves. Only the leader's own step gets here
-     * (`commitPlayerMove`, its main and speed sub-round steps): allies and
-     * the AI plan with `isWalkableFor`, which leaves a breaker's walls solid,
-     * so they follow on foot. A diagonal step's corners were already judged
-     * by `movementCornersClear` as a phaser's are, and only `at` breaks.
-     * Costs `BALANCE.wallBreakBellyCost` (none where the belly clock is off,
-     * the dojo), and a buried item in the wall becomes a floor item there.
+     * Absolute Mover: a party breaker's step onto a breakable wall breaks it
+     * before the step resolves (`breaksInto`). The leader's own step gets
+     * here through `commitPlayerMove` (its main and speed sub-round steps),
+     * an ally's through `commitStep` (owner 2026-12-06: allies break walls
+     * on their follow path rather than phasing), and an ally's `breakWall`
+     * action opens the wall a foe stands in. A diagonal step's corners were
+     * already judged by `movementCornersClear` as a phaser's are, and only
+     * `at` breaks. The leader's break costs `BALANCE.wallBreakBellyCost`
+     * (none where the belly clock is off, the dojo); an ally's costs nothing,
+     * since the store's belly is the leader's and an ally has none of its
+     * own. A buried item in the wall becomes a floor item there either way.
      */
     private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
-        if (!this.onWallBroken) return;
+        if (!this.breaksInto(breaker, at)) return;
+        const bellyCost = breaker === this.playerAdapter ? BALANCE.wallBreakBellyCost : 0;
+        this.breakWallAt(at, breaker, { bellyCost });
+    }
+
+    /**
+     * The one way this engine breaks a wall: Absolute Mover's step
+     * (`breakWallUnder`), Rock Smash and the Tunnel Wand (`wall-dig.ts`,
+     * through `TurnEngineContext.breakWallAt`). `at` must be a BREAKABLE wall
+     * (`DungeonTileData.breakable`, `canBreakWall`); anything else (open
+     * ground, an unbreakable, impassable or border wall, a wall already
+     * broken) is refused and nothing is spent. So is every wall when no
+     * `onWallBroken` hook is wired.
+     *
+     * In order: the belly (`options.bellyCost`, none by default and none
+     * where the belly clock is off), the buried item (dug out onto the tile,
+     * or with `buried: 'destroy'` taken out of the game, `WallBreakOptions`),
+     * then the hook, which opens the wall in the tiles, the renderer, the data
+     * manager this engine reads walkability from, and the store, and in a
+     * party sends it to the host.
+     */
+    breakWallAt(at: GridPosition, breaker: DungeonEntity, options: WallBreakOptions = {}): boolean {
+        if (!this.onWallBroken) return false;
         const tile = this.dataManager.getTileAt(at.x, at.y);
-        if (!tile || !breaksIntoTile(tile.type, traversalOf(breaker.stats), tile.breakable)) return;
-        if (!this.bellyDisabled) this.store.depleteBelly(BALANCE.wallBreakBellyCost);
-        this.dungeonState.digOutBuriedItem(at.x, at.y);
+        if (!tile || tile.type !== 0 || !tile.breakable) return false;
+        const bellyCost = options.bellyCost ?? 0;
+        if (bellyCost > 0 && !this.bellyDisabled) this.store.depleteBelly(bellyCost);
+        if (options.buried === 'destroy') this.dungeonState.takeBuriedItem(at.x, at.y);
+        else this.dungeonState.digOutBuriedItem(at.x, at.y);
         this.onWallBroken({ x: at.x, y: at.y }, breaker);
+        return true;
+    }
+
+    /**
+     * Would `entity` break the wall at `pos` by stepping onto it? A
+     * breakable wall, under a local party member (the leader or an ally,
+     * never an enemy, a teammate's mirror or a decoy) whose traversal breaks
+     * walls without phasing them (`breaksIntoTile`). Only roster members
+     * carry IQ skills, so no wild Pokémon ever does.
+     *
+     * Movement only: `canMoveTo` and the corner rule (`movementWallBlocker`)
+     * read it, and an ally's pursuit plans over it. Sight, room checks and
+     * attack reach (`isWalkableFor`, `reachFor`) keep the rock solid.
+     */
+    breaksInto(entity: DungeonEntity, pos: GridPosition): boolean {
+        if (entity.isRemotePeer || entity.isDecoy || isEnemy(entity)) return false;
+        if (!entity.isPlayer && !entity.isAlly) return false;
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        return !!tile && breaksIntoTile(tile.type, traversalOf(entity.stats), tile.breakable);
     }
 
     /**
@@ -2315,6 +2369,7 @@ export class TurnEngine implements TurnEngineContext {
         from: GridPosition,
         to: GridPosition,
     ): { from: GridPosition; to: GridPosition } | undefined {
+        this.breakWallUnder(entity, to);
         const keeper = this.entityGrid.getAt(to);
         if (!keeper || keeper === entity || !swapsPastShopkeeper(entity, keeper)) {
             this.entityGrid.moveEntity(entity, from, to);
@@ -2636,7 +2691,7 @@ export class TurnEngine implements TurnEngineContext {
 
         // The leader. A downed spectator (0 HP) is not chipped again.
         const leader = this.playerAdapter;
-        if (leader.stats.hp > 0 && !weatherChipImmune(leader.stats.types, weather)) {
+        if (leader.stats.hp > 0 && !chipImmune(leader, weather)) {
             moved = true;
             this.recordFatalDamage(leader, {
                 source: weather ? { key: `dungeon.hud.weather.${weather}` } : DEFEAT_SOURCE.weather,
@@ -2657,7 +2712,7 @@ export class TurnEngine implements TurnEngineContext {
         // Local allies, the same chip on the same turn (they were never
         // chipped at all before #5509, while their regen paused for it).
         for (const ally of this.getAllAllies()) {
-            if (ally.stats.hp <= 0 || weatherChipImmune(ally.stats.types, weather)) continue;
+            if (ally.stats.hp <= 0 || chipImmune(ally, weather)) continue;
             moved = true;
             ally.stats.hp -= chip;
             this.addMessage('dungeon.log.weather.buffets-ally', {
@@ -2814,7 +2869,7 @@ export class TurnEngine implements TurnEngineContext {
             // still bled on a teammate's rounds and never healed.
             const chip = BALANCE.damagingWeatherDamage;
             for (const enemy of this.enemies) {
-                if (!weatherChipImmune(enemy.stats.types, weatherTick) && enemy.stats.hp > 0) {
+                if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
                         enemy.stats.hp = 0;
@@ -3648,6 +3703,8 @@ export class TurnEngine implements TurnEngineContext {
         const targetPos = { x: attacker.position.x + offset.x, y: attacker.position.y + offset.y };
         const target = this.getEntityAt(targetPos);
         if (!target || target.id === attacker.id) return [];
+        // A body on Fly's or Dig's charge turn is out of reach (doc 83 §3.8).
+        if (hiddenFromMove(target, 'Struggle')) return [];
 
         // Struggle does fixed low damage
         this.recordFatalDamage(target, { source: attacker.speciesName, move: 'Struggle', damage: STRUGGLE_POWER });
@@ -3930,6 +3987,12 @@ export class TurnEngine implements TurnEngineContext {
             });
         } else if (action.type === 'attack') {
             await this.performEntityAttack(entity, action);
+        } else if (action.type === 'breakWall' && action.targetPosition) {
+            // An ally opening the wall a foe stands in, so its next swing
+            // reaches (owner 2026-12-06). Its turn; the foe stays put.
+            if (action.direction) entity.direction = action.direction;
+            this.breakWallUnder(entity, action.targetPosition);
+            await entity.executeAction(action, this);
         } else if (action.type === 'move' && action.targetPosition && deferMoveAnim) {
             // Grid commits NOW (enemy-batch pattern) — the walk tween is
             // cosmetic, so the caller may let it play out instead of
@@ -3940,6 +4003,8 @@ export class TurnEngine implements TurnEngineContext {
             this.queueTrapStep(entity, action.targetPosition);
             deferMoveAnim(entity.executeAction(action, this));
         } else {
+            // A step into rock opens it before the walk, not after.
+            if (action.type === 'move' && action.targetPosition) this.breakWallUnder(entity, action.targetPosition);
             await entity.executeAction(action, this);
 
             if (action.type === 'move' && action.targetPosition) {
@@ -4052,6 +4117,7 @@ export class TurnEngine implements TurnEngineContext {
         snapshots.push({
             id: this.playerAdapter.id,
             speciesName: this.playerAdapter.speciesName,
+            ...(this.playerAdapter.nickname ? { nickname: this.playerAdapter.nickname } : {}),
             pokemonId: this.playerAdapter.pokemonId,
             position: { ...this.playerAdapter.position },
             direction: this.playerAdapter.direction,
@@ -4099,6 +4165,7 @@ export class TurnEngine implements TurnEngineContext {
             snapshots.push({
                 id: ally.id,
                 speciesName: ally.speciesName,
+                ...(ally.nickname ? { nickname: ally.nickname } : {}),
                 pokemonId: ally.pokemonId,
                 position: { ...ally.position },
                 direction: ally.direction,
@@ -4319,7 +4386,7 @@ export class TurnEngine implements TurnEngineContext {
         // input. Attacking is untouched, so a held enemy still hits what is
         // in reach (`STATUS_ACTIONS`).
         if (walkBlocker(entity)) return false;
-        if (!this.isWalkableFor(entity, pos)) return false;
+        if (!this.isWalkableFor(entity, pos) && !this.breaksInto(entity, pos)) return false;
         if (!movementCornersClear(entity.position, pos, movementWallBlocker(entity, this))) return false;
 
         // Mission clients are solid (2026-07-15): characters never share a
@@ -4427,9 +4494,9 @@ export class TurnEngine implements TurnEngineContext {
      * Only `walls` moves; a Ghost keeps its water and its lava.
      *
      * An Absolute Mover's walls are solid here (no `breakable` is passed to
-     * `canEnterTile`): it breaks a wall only on the leader's own step
-     * (`breakWallUnder`), so every planner that reads this (the AI, an
-     * ally's follow, attack reach) treats rock as rock for it.
+     * `canEnterTile`): it breaks a wall rather than standing in one, so
+     * sight lines, room checks and attack reach treat rock as rock for it.
+     * Its STEPS are `breaksInto`'s (`canMoveTo`, an ally's pursuit).
      */
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
@@ -5745,7 +5812,7 @@ export class TurnEngine implements TurnEngineContext {
      * level deep (via the raw StatusEngine) to avoid a chain-recursion loop.
      */
     private applySynchronize(source: DungeonEntity, status: StatusType): void {
-        if (getPMDAbilityMechanic(activeAbility(source))?.kind !== 'synchronize') return;
+        if (!hasAbilityMechanic(source, 'synchronize')) return;
         if (status !== 'burn' && status !== 'poison' && status !== 'badPoison' && status !== 'paralysis') {
             return;
         }
@@ -5781,7 +5848,7 @@ export class TurnEngine implements TurnEngineContext {
             spares?: (entity: DungeonEntity) => boolean;
         } = {},
     ): number {
-        if (getPMDAbilityMechanic(activeAbility(defeated))?.kind !== 'faintExplode') return 0;
+        if (!hasAbilityMechanic(defeated, 'faintExplode')) return 0;
         const say = opts.say ?? ((key: string, params?: LogParams) => this.addMessage(key, params));
         // Damp: its line promises Aftermath does not go off while a holder
         // is on the floor. Same guard the Self-Destruct moves
@@ -5790,7 +5857,7 @@ export class TurnEngine implements TurnEngineContext {
         if (damp) {
             say('dungeon.log.ability.prevents-explosions', {
                 name: who(damp),
-                ability: damp.stats.ability ?? '',
+                ability: abilityNamed(damp, 'suppressExplosions'),
             });
             return 0;
         }
@@ -5956,7 +6023,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.ability.bad-dreams', {
                     name: who(victim),
                     source: who(holder),
-                    ability: holder.stats.ability ?? '',
+                    ability: abilityNamed(holder, 'sleepAura'),
                 });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: victim.id,
@@ -8022,6 +8089,7 @@ export class TurnEngine implements TurnEngineContext {
             },
             isWalkable: pos => this.isWalkable(pos),
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
+            breaksInto: (entity, pos) => this.breaksInto(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
             hasRevealedTrapAt: pos => this.hasRevealedTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),

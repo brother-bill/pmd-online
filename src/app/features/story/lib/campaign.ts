@@ -77,10 +77,17 @@ export const STORY_TIME_SOURCES: Readonly<Record<StoryTimeSource, { serverOnly: 
 };
 
 /**
- * A beat that waits for real time (doc 68 §3.7: at most three in the whole
- * campaign). `next-game-day`: due from the game day AFTER the one on which
- * `after` played, never the same day. Days never skip: a player away for a
- * fortnight is due the next beat, not the seventh.
+ * A beat that waits for real time (doc 68 §3.7). `next-game-day`: due from
+ * the game day AFTER the one on which `after` played, never the same day.
+ * Days never skip: a player away for a fortnight is due the next beat, not
+ * the seventh.
+ *
+ * With `orAfterClear` (Jirachi's Week, owner 2026-12-06, #5705) the beat is
+ * also due once a full dungeon clear finished after `after` played,
+ * whichever comes first. The director records that clear against the
+ * anchor (`StoryClockReading.clearedAfter`), and only against an anchor
+ * that had already played at the time, so a clear before the day does not
+ * count and one clear moves the week at most one beat.
  *
  * Evaluated against `StorySnapshot.clock`. The gate union in
  * `progression/gate.ts` stays free of time on purpose (doc 21 §6 OFF-1);
@@ -99,6 +106,12 @@ export interface StoryClockGate {
     source: StoryTimeSource;
     /** The local source used when `source` cannot be reached. */
     offline?: StoryTimeSource;
+    /**
+     * Also due after a full dungeon clear that finished after `after`
+     * played (`StoryClockReading.clearedAfter`), whichever is first. Only
+     * with `kind: 'next-game-day'`; the clock's own day rule is unchanged.
+     */
+    orAfterClear?: true;
 }
 
 /**
@@ -121,6 +134,13 @@ export interface StoryClockReading {
      * clock waits on, the evening it played in (`duskKey`).
      */
     playedOn: Readonly<Record<string, string>>;
+    /**
+     * The anchor beats a qualifying full clear was recorded after (stored
+     * under `clock-clear.<beatId>`, see `storyClockClearChoiceId`). A beat
+     * whose clock has `orAfterClear` is due once its anchor is in here.
+     * Absent: no clear recorded.
+     */
+    clearedAfter?: ReadonlySet<string>;
 }
 
 /**
@@ -137,6 +157,15 @@ export type StorySnapshot = GateSnapshot & {
 /** The `choices` id a clock-anchor beat's play day is stored under. */
 export function storyClockChoiceId(beatId: string): string {
     return `clock.${beatId}`;
+}
+
+/**
+ * The `choices` id under which a full clear recorded after a clock-anchor
+ * beat is stored (value: the game day of the clear). Beside, never inside,
+ * `clock.<beatId>`, so the play-day reader never sees it.
+ */
+export function storyClockClearChoiceId(beatId: string): string {
+    return `clock-clear.${beatId}`;
 }
 
 /**
@@ -157,13 +186,15 @@ export function clockGatesWithoutOfflinePath(campaign: StoryCampaign): readonly 
 
 /**
  * Does a beat's clock let it be due now? No clock: yes. No reading (a
- * simulation): yes. An anchor that played with no recorded day (a save
- * written by the story browser, or a beat marked before its day was
+ * simulation): yes. An `orAfterClear` clock whose anchor has a full clear
+ * recorded after it: yes. An anchor that played with no recorded day (a
+ * save written by the story browser, or a beat marked before its day was
  * recorded): yes, it played "long ago". Otherwise only on a LATER game day.
  */
 export function clockAllows(beat: StoryBeatDef, snapshot: StorySnapshot): boolean {
     const clock = beat.clock;
     if (!clock || !snapshot.clock) return true;
+    if (clock.orAfterClear && snapshot.clock.clearedAfter?.has(clock.after)) return true;
     const playedOn = snapshot.clock.playedOn[clock.after];
     if (playedOn === undefined) return true;
     const now = clock.kind === 'next-dusk' ? (snapshot.clock.dusk ?? snapshot.clock.today) : snapshot.clock.today;

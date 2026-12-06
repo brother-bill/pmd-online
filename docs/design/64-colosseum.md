@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` since the EoS trapping moves on top of them, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` since the EoS charge, recharge and Set Damage rules on top of them, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,35 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `c601aba1` today. The trapping moves taking Explorers of Sky's
+- It is `bf060ee5` today. The charge, recharge and Set Damage rules held to
+  Explorers of Sky (2026-12-06, #5461, doc 83 §3.8 and §3.17) moved it from
+  `25b14937`: a body on the charge turn of Fly, Dig, Dive, Bounce or Shadow
+  Force is out of reach of every move but the ones that name its place (and
+  Gust, Earthquake and Surf double on it), a Hyper Beam's recharge now costs
+  the turn it promised instead of being ticked away first, Focus Punch
+  charges, and Future Sight and Doom Desire give their user Set Damage (every
+  hit lands for 30) where they did nothing. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion bf060ee5: 113 rows, 84944
+  sims, 337 candidates"), and `bank.v25b14937.json` is gone. Its cards are
+  cleaner: 99.05% of 2000 runs repeat no species (`CARD_CLEAN_SHARE` back to
+  0.97). §9.5's curve was not re-measured on it. (This branch had first
+  regenerated it as `c0f4134f` over `63262338`, before the status, range,
+  trapping and ability tickets landed beside it.)
+- It was `25b14937` before that. A Pokémon taking BOTH of its abilities at once
+  (Explorers of Sky's rule, 2026-12-06, the player-reported ability ticket)
+  moved it from `c601aba1`: a Rattata is Run Away and Guts, a Machop Guts
+  and No Guard. Two damage fixes ride with it. The type swap that makes the
+  regular attack typeless (and lets Scrappy, or an Exposed Ghost, take
+  Normal and Fighting moves) now reaches the calc, which clones its Pokemon
+  from the species record, so the regular attack no longer deals 1 to a
+  Ghost or half to a Rock type. And Iron Fist, Reckless, Sniper and Dry Skin
+  take EoS's numbers. The bank was regenerated with `pnpm sim:colosseum bank
+  --shards 3` ("simVersion 25b14937: 110 rows, 84848 sims, 323 candidates"),
+  and `bank.vc601aba1.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `9a3d14d0` over `63262338`,
+  then as `a29043dd` over `fd8bd16f`, before the trapping ticket landed
+  beside it.)
+- It was `c601aba1` before that. The trapping moves taking Explorers of Sky's
   own holds (2026-12-05, doc 83 §3.9 and §5.1) moved it from `fd8bd16f`:
   Bind, Clamp, Fire Spin, Whirlpool, Sand Tomb and Magma Storm constrict
   on 10% of hits where they held on every one, a constriction lasts 3 to 5
