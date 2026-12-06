@@ -39,8 +39,8 @@ import { pushLog } from '../../../../../testing/log-text';
  *  - Defeatist works (the damage calculator applies it) and now has a line.
  *  - Explorers of Sky's abilities the table lacked do what EoS says.
  *
- * Attract (utility-statuses.spec.ts) and Low Kick (variable-power-moves
- * .spec.ts) are pinned beside their own families.
+ * Attract (utility-statuses.spec.ts, doc 83's infatuation rule) and Low
+ * Kick (variable-power-moves.spec.ts) are pinned beside their own families.
  */
 
 const LEVEL = 20;
