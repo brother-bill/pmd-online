@@ -142,7 +142,7 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/features/town/ui/dialog/storage-dialog/travelling-pokemon-pane.component.ts': {
+        'src/app/features/dungeon/ui/dialog/team-management-dialog/travelling-pokemon-pane.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

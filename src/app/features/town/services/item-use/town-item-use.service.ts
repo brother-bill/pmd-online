@@ -6,15 +6,17 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialog';
 import { getItemDef, type ItemDef } from '../../../../shared/config/item-registry';
-import { clampIq, getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { TmLearnability } from '../../../../shared/lib/items/item-target';
 import { canLearnMove, normalizeMoveLinks, teachMoveFromTm } from '../../../dungeon/lib/progression';
 import { ppAfterTm, townUseKind, type TownItemSource } from './town-item-use';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
+import { GummiFeedService, type GummiFeedOutcome } from '../../../dungeon/services/gummi-feed/gummi-feed.service';
+import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
 
 /** Why a use did nothing. Nothing is spent for any of these. */
 export type TownUseRefusal =
-    /** Not a Gummi or a TM. */
+    /** Not a Gummi, a TM or a held item. */
     | 'unusable'
     /** The Pokémon is not on the roster any more. */
     | 'no-member'
@@ -27,20 +29,33 @@ export type TownUseRefusal =
     /** No copy left where it was taken from (used up, moved, all stuck). */
     | 'missing'
     /** The Pokémon's moves changed while the keep-4 prompt was up. */
-    | 'stale';
+    | 'stale'
+    /** A give: its own held item is stuck fast (doc 30 §1.4). */
+    | 'stuck'
+    /** A give: no bag slot for the item it was holding. */
+    | 'no-room'
+    /** A give: it already holds one of these. */
+    | 'same';
 
 export type TownUseOutcome =
-    | { kind: 'iq'; name: string; gain: number; iq: number }
+    | Extract<GummiFeedOutcome, { kind: 'fed' }>
     | { kind: 'learned'; name: string; move: string; forgot: string | null }
-    | { kind: 'refused'; reason: TownUseRefusal };
+    | Extract<HeldItemOutcome, { kind: 'given' }>
+    | {
+          kind: 'refused';
+          reason: TownUseRefusal;
+          /** A give's refusal: who, and what it holds (the stuck and no-room lines). */
+          name?: string;
+          held?: string | null;
+      };
 
 /** Asks which move to forget for `move`; null keeps the moveset. */
 export type ChooseForget = (member: PmdRosterEntry, move: string) => Promise<string | null>;
 
 /**
- * Uses a Gummi or a TM on one roster member from town: the bag, storage or
- * storage's locked bin (`town-item-use.ts` says why only those two, and
- * whose rules they follow).
+ * Uses a Gummi or a TM on one roster member from town, or gives it a held
+ * item: the bag, storage or storage's locked bin (`town-item-use.ts` says
+ * why only those three, and whose rules they follow).
  *
  * ## The order of the writes
  *
@@ -62,10 +77,12 @@ export class TownItemUseService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly dialogs = inject(DialogService);
+    private readonly gummis = inject(GummiFeedService);
+    private readonly held = inject(HeldItemService);
 
     /** The IQ this Gummi gives this member: the dungeon's own math. */
     gainFor(member: PmdRosterEntry, itemId: string): number {
-        return this.save.gummiGainFor(member, itemId);
+        return this.gummis.gainFor(member, itemId);
     }
 
     /** Copies `source` holds that a use may spend (stuck bag copies cannot be). */
@@ -102,55 +119,55 @@ export class TownItemUseService {
     }
 
     /**
-     * Use one copy of `itemId` from `source` on `memberId`. `chooseForget` is
-     * the keep-4 prompt (doc 03 §5); the default opens the dungeon's own.
+     * Use `itemId` from `source` on `memberId`: `qty` Gummis (one summary
+     * for the lot, `GummiFeedService`), or one TM, or one held item given
+     * to hold. `chooseForget` is the keep-4 prompt (doc 03 §5); the default
+     * opens the dungeon's own.
      */
     async use(
         itemId: string,
         source: TownItemSource,
         memberId: string,
         chooseForget: ChooseForget = (member, move) => this.askForget(member, move),
+        qty = 1,
     ): Promise<TownUseOutcome> {
         const def = getItemDef(itemId);
         const kind = townUseKind(def);
         if (!def || !kind) return refused('unusable');
         const member = (await this.save.getRoster()).find(entry => entry.id === memberId);
         if (!member) return refused('no-member');
-        if (kind === 'gummi') return this.eatGummi(itemId, source, member);
+        if (kind === 'gummi') return this.eatGummis(itemId, source, member, qty);
+        if (kind === 'give') return this.give(itemId, source, member);
         if (def.effect.kind !== 'teach-move') return refused('unusable');
         return this.teach(itemId, source, member, def.effect.move, chooseForget);
     }
 
     /**
-     * A Gummi: IQ only. Its belly in a dungeon (`GUMMI_DUNGEON_BELLY`) is
-     * the run's, and there is no run here.
+     * Gummis: IQ only. Their belly in a dungeon (`GUMMI_DUNGEON_BELLY`) is
+     * the run's, and there is no run here. A feed stops at the IQ cap.
      */
-    private async eatGummi(
+    private async eatGummis(
         itemId: string,
         source: TownItemSource,
         member: PmdRosterEntry,
+        qty: number,
     ): Promise<TownUseOutcome> {
-        let gain = 0;
-        let iq = member.iq ?? 0;
-        // Until the record runs, a refusal is the spend's own: no copy.
-        let reason: TownUseRefusal = 'missing';
-        const spent = await this.save.spendItems([{ itemId, from: source, qty: 1 }], {
-            record: async () => {
-                const fresh = await this.member(member.id);
-                if (!fresh) {
-                    reason = 'no-member';
-                    return false;
-                }
-                // The roster write a Gummi eaten mid-run goes through.
-                gain = await this.save.applyGummiIq(fresh.id, itemId);
-                iq = clampIq((fresh.iq ?? 0) + gain);
-                reason = 'unusable';
-                return gain > 0;
-            },
-        });
-        if (!spent) return refused(reason);
-        this.sync.markDirty();
-        return { kind: 'iq', name: pokemonName(member), gain, iq };
+        const outcome = await this.gummis.feed(member.id, itemId, source, qty);
+        return outcome.kind === 'fed' ? outcome : refused(outcome.reason);
+    }
+
+    /** A held item, given to hold through Chansey's own swap (`HeldItemService`). */
+    private async give(itemId: string, source: TownItemSource, member: PmdRosterEntry): Promise<TownUseOutcome> {
+        // Its own item already: there is nothing to swap, and nothing spent.
+        if (member.heldItem === itemId && !this.held.isStuck(member)) {
+            return { kind: 'refused', reason: 'same', name: pokemonName(member), held: itemId };
+        }
+        const outcome = await this.held.give(member.id, itemId, source);
+        if (outcome.kind === 'given') return outcome;
+        if (outcome.kind !== 'refused') return refused('unusable');
+        const reason: TownUseRefusal =
+            outcome.reason === 'not-held' || outcome.reason === 'nothing' ? 'unusable' : outcome.reason;
+        return { kind: 'refused', reason, name: outcome.name, held: outcome.held };
     }
 
     private async teach(
