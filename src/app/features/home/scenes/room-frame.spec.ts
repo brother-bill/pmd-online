@@ -138,10 +138,13 @@ describe('roomFrame (doc 58 §1.2)', () => {
         const [ghost] = roomFrame(input({
             peers: [peer({ shiny: 1, mega: 'Mega', dir: 'sideways', mv: 0 })],
         })).ghosts;
-        // Town never shows a mega (`MegaRule`), only the coat.
+        // Town never shows the forme last fought in (`MegaRule`), only the coat
+        // and the forme a held stone shows (`tm`).
         expect(ghost.variant).toEqual({ shiny: true });
         expect(ghost.dir).toBe('down');
         expect(ghost.moving).toBe(false);
+        const [held] = roomFrame(input({ peers: [peer({ mega: 'Mega', tm: 'Mega-Y' })] })).ghosts;
+        expect(held.variant).toEqual({ mega: 'Mega-Y' });
     });
 
     it('shows the prompt only when the 2D room does, at its anchor in cell space', () => {
