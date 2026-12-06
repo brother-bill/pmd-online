@@ -355,7 +355,7 @@ describe('the outdoor plot and the camp 3D view', () => {
     });
 
     describe('taps in 3D walk mode (doc 77 §6, W2; click to walk, owner 2026-11-21)', () => {
-        interface CampSource { tap?(at: { point: { x: number; y: number }; piece: string | null } | null): void; face?(at: { x: number; y: number }): void }
+        interface CampSource { tap?(at: { point: { x: number; y: number }; piece: string | null } | null): void; pointsAt?(at: { point: { x: number; y: number }; piece: string | null } | null): boolean; face?(at: { x: number; y: number }): void }
         interface RoomSource { tap?(at: { cell: { x: number; y: number }; point: { x: number; y: number }; piece: string | null } | null): void; face?(point: { x: number; y: number }): void }
         const CELL = 16;
         /** A room with a chair at (3, 2); the door is the bottom edge's middle, (3, 5). */
@@ -466,6 +466,32 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(f.walk().targetKey).toBe('door');
             f.arriveAt({ x: 138, y: 92 });
             expect(f.onClickWalkEnd).toHaveBeenCalledExactlyOnceWith(door, 'reached');
+        });
+
+        it("the pointing hand (owner report 2026-12-06) is up over what a tap walks up to, by the tap's own answer, and down over bare ground", () => {
+            const f = tapFixture();
+            const source = campSource(f);
+            const road = { key: 'exit:hub', point: { x: 383, y: 312 } };
+            f.clickTargetAt.mockImplementation(at => (at.x >= 343 ? road : null));
+            // The road home (a click the 3D pick put on its patch) and a yard piece point; bare ground and the sky do not.
+            expect(source.pointsAt?.({ point: { x: 360, y: 312 }, piece: null })).toBe(true);
+            expect(source.pointsAt?.({ point: { x: 0, y: 0 }, piece: 'chair-9' })).toBe(true);
+            expect(source.pointsAt?.({ point: { x: 160, y: 120 }, piece: null })).toBe(false);
+            expect(source.pointsAt?.(null)).toBe(false);
+            // Asking walks nobody anywhere.
+            expect(f.walk().active).toBe(false);
+            // A click where the hand pointed walks up to the road, as the hand said.
+            source.tap?.({ point: { x: 360, y: 312 }, piece: null });
+            expect(f.walk().targetKey).toBe('exit:hub');
+        });
+
+        it('no pointing hand while a dialog or the editor owns input, nor for a seated leader', () => {
+            const busy = tapFixture({ uiCaptured: true });
+            busy.clickTargetAt.mockReturnValue({ key: 'exit:hub', point: { x: 383, y: 312 } });
+            expect(campSource(busy).pointsAt?.({ point: { x: 360, y: 312 }, piece: null })).toBe(false);
+            const seated = tapFixture({ seatedAgo: 10_000 });
+            seated.clickTargetAt.mockReturnValue({ key: 'exit:hub', point: { x: 383, y: 312 } });
+            expect(campSource(seated).pointsAt?.({ point: { x: 360, y: 312 }, piece: null })).toBe(false);
         });
 
         it('a tap on a yard piece walks up beside it and uses it through the dispatcher, as [E] there would', () => {

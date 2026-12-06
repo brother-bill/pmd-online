@@ -268,6 +268,8 @@ export interface Camp3dViewRig {
     readonly tap: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.face`: the held right button's ground point, handed to the plot. */
     readonly face: ReturnType<typeof vi.fn>;
+    /** `Camp3dWalkService.pointsAt`: the plot's answer for the pointing hand (owner report 2026-12-06); false unless a spec says. */
+    readonly pointsAt: Mock<(at: { point: { x: number; y: number }; piece: string | null } | null) => boolean>;
     /** `Camp3dWalkService.to2d`: the touch panel's "2D view". */
     readonly to2d: ReturnType<typeof vi.fn>;
     readonly game: {
@@ -330,6 +332,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const inputYaw = () => cameraYaw;
     const tap = vi.fn();
     const face = vi.fn();
+    const pointsAt = vi.fn((_at: { point: { x: number; y: number }; piece: string | null } | null) => false);
     const to2d = vi.fn();
     const ownStep = vi.fn();
     const game = {
@@ -371,7 +374,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, whenDrawn: () => Promise.resolve(), reportCamera, inputYaw, tap, face, to2d } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, whenDrawn: () => Promise.resolve(), reportCamera, inputYaw, tap, face, pointsAt, to2d } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -411,6 +414,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         reportCamera,
         tap,
         face,
+        pointsAt,
         to2d,
         attach,
         reported,

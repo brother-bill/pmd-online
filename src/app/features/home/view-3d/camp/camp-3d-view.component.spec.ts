@@ -523,6 +523,22 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         });
     });
 
+    describe('the pointing hand while walking (owner report 2026-12-06)', () => {
+        it("hands the scene the plot's answer for what a click would use, and no hand while a dialog is up", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const pointsAt = rig.scene().options.pointsAt!;
+            const road = { point: { x: 360, y: 312 }, piece: null };
+            rig.pointsAt.mockReturnValue(true);
+            expect(pointsAt(road)).toBe(true);
+            expect(rig.pointsAt).toHaveBeenLastCalledWith(road);
+            rig.pointsAt.mockClear();
+            rig.dialogsOpen.set(true);
+            expect(pointsAt(road)).toBe(false);
+            expect(rig.pointsAt).not.toHaveBeenCalled();
+        });
+    });
+
     describe("a story on the camp (B3D-12)", () => {
         const cast = { id: '1', species: 'Lopunny', variant: {}, x: 150, y: 140, dir: 'left' as const, moving: false, alpha: 1 };
 

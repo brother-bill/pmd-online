@@ -30,7 +30,7 @@ import { graphicsStepDownNotice } from '../../../../core/services/graphics/graph
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource } from '../../services/camp-3d-walk.service';
+import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource, type PlotTap } from '../../services/camp-3d-walk.service';
 import { GardenService } from '../../services/garden.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
@@ -860,6 +860,8 @@ export class Camp3dViewComponent implements OnInit {
                     this.interrupt();
                 },
                 framed: () => this.framed(),
+                // Walking, the hand over a way out, a walk-up or a piece (owner report 2026-12-06).
+                ...(this.editing() ? {} : { pointsAt: (at: PlotTap | null) => this.driving() && this.walk.pointsAt(at) }),
                 reducedMotion: this.ui.reduceMotion(),
                 // The first frame waits for what the player stands on and walks into; the set dressing streams in after.
                 staged: true,

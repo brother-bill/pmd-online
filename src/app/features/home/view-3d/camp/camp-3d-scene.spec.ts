@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource } from '../../services/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
@@ -2783,6 +2783,61 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
             });
         }
     }
+
+    it("a click on the road home's gold shaft or its trail past the trigger is the exit, on the road patch (owner report 2026-12-06)", async () => {
+        const exit = { dir: 'right' as const, trigger: { x: 300, y: 200, w: 8, h: 16 }, path: { x: 260, y: 200, w: 40, h: 16 } };
+        const field = campTestField();
+        const source: PlotSceneSource = { facts: () => ({ ...facts(litYard()), exits: [exit] }), frame: plotFrame };
+        const canvas = document.createElement('canvas');
+        const rect = { left: 0, top: 0, width: 800, height: 600 };
+        canvas.getBoundingClientRect = () => ({ ...rect, x: 0, y: 0, right: rect.width, bottom: rect.height, toJSON: () => rect });
+        const inPath = (at: { x: number; y: number }) =>
+            at.x >= exit.path.x && at.x <= exit.path.x + exit.path.w && at.y >= exit.path.y && at.y <= exit.path.y + exit.path.h;
+        // The plot's answer for the hand, as `campWalkPointsAt` gives it for the road: a tap on its patch.
+        const pointsAt = vi.fn((at: PlotTap | null) => !!at && inPath(at.point));
+        const scene = new HeadlessCamp3dScene(canvas, {
+            source, field, crowns: CAMP_CROWNS, resolveAssetUrl: path => path, sheets, defs, gardenDay: DAY,
+            onContextLost: vi.fn(), onFrameError: vi.fn(), reducedMotion: true, pointsAt, ...SLIVER,
+        });
+        const internals = scene as unknown as { camera: THREE.PerspectiveCamera; world: { walkHeightAt(x: number, z: number): number }; sprites: { load(): Promise<unknown> }; editorChunk: unknown };
+        vi.spyOn(internals.sprites, 'load').mockImplementation(async () => sheet());
+        await run(scene, 3);
+        // The click's picks ride the editor's chunk, asked for on the first drawn frame.
+        await vi.waitFor(() => expect(internals.editorChunk).not.toBeNull());
+        /** A plot point `lift` world units over the walked ground, as the camera drew it, in client px. */
+        const onCanvas = (x: number, y: number, lift: number) => {
+            const wx = x * field.worldPerPx;
+            const wz = y * field.worldPerPx;
+            internals.camera.updateMatrixWorld();
+            const ndc = new THREE.Vector3(wx, internals.world.walkHeightAt(wx, wz) + lift, wz).project(internals.camera);
+            return { x: ((ndc.x + 1) / 2) * rect.width, y: ((1 - ndc.y) / 2) * rect.height };
+        };
+        // The shaft, two thirds of the way up, and the trail running on 16 px past the trigger into the bank:
+        // neither is in the 2D click's trigger-and-patch.
+        for (const [x, y, lift] of [[304, 208, CAMP_3D.exit.beacon.height * 0.66], [320, 208, 0]] as const) {
+            const client = onCanvas(x, y, lift);
+            const tap = scene.walkPick(rect, client.x, client.y);
+            expect(tap, `${x}, ${y} + ${lift}`).not.toBeNull();
+            expect(inPath(tap!.point), JSON.stringify(tap)).toBe(true);
+            expect(tap!.piece).toBeNull();
+        }
+        // The ground well off the road is still the ground.
+        const away = onCanvas(200, 140, 0);
+        const ground = scene.walkPick(rect, away.x, away.y);
+        expect(ground && inPath(ground.point)).toBe(false);
+        // The pointing hand: over the shaft on the next drawn frame, and off it over the ground.
+        const hover = (at: { x: number; y: number }) => {
+            const event = new MouseEvent('pointermove', { clientX: at.x, clientY: at.y });
+            Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+            canvas.dispatchEvent(event);
+            tick!(1000);
+        };
+        hover(onCanvas(304, 208, CAMP_3D.exit.beacon.height * 0.66));
+        expect(canvas.style.cursor).toBe('pointer');
+        hover(away);
+        expect(canvas.style.cursor).toBe('');
+        scene.dispose();
+    });
 });
 
 /**
