@@ -34,7 +34,12 @@ import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, floorLootEntries } from '../../confi
 import { RANK_TIERS } from '../../config/rank.config';
 import { EVOLUTION_STALL_DUNGEONS } from '../../config/shops/evolution-stall.config';
 import type { StallBand } from '../../config/shops/evolution-stall.config';
-import { dailyShopCandidates, dailyShopStockSizes } from '../../config/shops/shop.config';
+import {
+    dailyShopCandidates,
+    dailyShopStockSizes,
+    rolledShopCandidates,
+    shopStaples,
+} from '../../config/shops/shop.config';
 import { CHAMBER_TIER_WEIGHTS, depositBoxPrizesFor, tier2BoxWeightsAt } from './deposit-box';
 import { evolutionItemsInBand } from './evolution-bands';
 
@@ -248,20 +253,25 @@ export function weightedDrawInclusion(
  * The odds a day's green Kecleon counter (`dailyShopStock(day, rankTier,
  * 'items')`, and each paid refresh, which is a fresh roll) lists `itemId`,
  * for each rank tier in `rankTiers`. The quadrature runs once per item; the
- * rank tier only moves the stock size.
+ * rank tier only moves the stock size. A staple (an Apple) is listed every
+ * day; every other row is drawn into what the staples leave of the size.
  */
 export function greenCounterOdds(itemId: string, rankTiers: readonly number[]): number[] {
-    const candidates = dailyShopCandidates('items');
+    const staples = shopStaples('items');
+    if (staples.includes(itemId)) return rankTiers.map(() => 1);
+    const candidates = rolledShopCandidates('items');
     const index = candidates.findIndex(([key]) => key === itemId);
     if (index < 0) return rankTiers.map(() => 0);
-    const sizesByTier = rankTiers.map(tier => dailyShopStockSizes('items', tier));
+    const picksByTier = rankTiers.map(tier =>
+        dailyShopStockSizes('items', tier).map(size => size - staples.length),
+    );
     const inclusion = weightedDrawInclusion(
         candidates.map(([, pricing]) => pricing.shopWeight),
         index,
-        Math.max(...sizesByTier.flat()),
+        Math.max(...picksByTier.flat()),
     );
-    return sizesByTier.map(
-        sizes => sizes.reduce((sum, size) => sum + inclusion[size - 1], 0) / sizes.length,
+    return picksByTier.map(
+        picks => picks.reduce((sum, n) => sum + (n > 0 ? inclusion[n - 1] : 0), 0) / picks.length,
     );
 }
 

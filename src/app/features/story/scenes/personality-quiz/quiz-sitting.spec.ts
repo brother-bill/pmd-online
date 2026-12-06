@@ -13,6 +13,8 @@ import {
     QUIZ_SCORING,
     QUIZ_STARTERS,
     QUIZ_STARTER_SPECIES,
+    CHOOSABLE_STARTER_SPECIES,
+    EXTRA_STARTER_SPECIES,
     forgetQuizLength,
     isQuizStarter,
     isQuizStarterFor,
@@ -371,9 +373,14 @@ describe('the nineteen heroes (owner 2026-12-02: every starter fairly available)
         expect(Object.values(QUIZ_STARTERS).flat()).toHaveLength(32);
     });
 
-    it('are the full list "Neither, let me choose" opens, and the only species the choice accepts', () => {
+    it('with Klefki, are the full list "Neither, let me choose" opens, and the only species the choice accepts', () => {
         expect(QUIZ_STARTER_SPECIES).toEqual(NINETEEN);
-        for (const species of NINETEEN) expect(isQuizStarter(species), species).toBe(true);
+        // Klefki is the one extra (owner 2026-12-06): A to Z among the nineteen,
+        // and no nature names it, so the quiz never suggests it.
+        expect(EXTRA_STARTER_SPECIES).toEqual(['Klefki']);
+        expect(CHOOSABLE_STARTER_SPECIES).toEqual([...NINETEEN, 'Klefki'].sort());
+        expect(Object.values(QUIZ_STARTERS).flat()).not.toContain('Klefki');
+        for (const species of CHOOSABLE_STARTER_SPECIES) expect(isQuizStarter(species), species).toBe(true);
         expect(isQuizStarter('Meowth')).toBe(false);
         expect(isQuizStarter('Munchlax')).toBe(false);
         expect(isQuizStarter('')).toBe(false);

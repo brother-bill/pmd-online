@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { speciesGenders } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizStarterPair } from './quiz-sitting';
+import { EXTRA_STARTER_SPECIES, QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizStarterPair } from './quiz-sitting';
 import { columnCounts, starterGender, tableLeaning } from './starter-gender';
 
 /**
@@ -38,6 +38,20 @@ describe('starterGender', () => {
                 const roll = vi.fn(() => (gender === 'M' ? 'F' : 'M') as 'M' | 'F');
                 expect(starterGender(species, pair, roll), species).toBe(gender);
                 expect(roll).not.toHaveBeenCalled();
+            }
+        });
+
+        it('an extra no nature names (Klefki, owner 2026-12-06) takes the one roll, either way', () => {
+            const pair = quizStarterPair('Hardy')!;
+            expect(EXTRA_STARTER_SPECIES).toEqual(['Klefki']);
+            for (const species of EXTRA_STARTER_SPECIES) {
+                expect(speciesGenders(species), species).toEqual(['M', 'F']);
+                expect(columnCounts(species), species).toEqual({ M: 0, F: 0 });
+                for (const gender of ['M', 'F'] as const) {
+                    const roll = vi.fn(() => gender);
+                    expect(starterGender(species, pair, roll), species).toBe(gender);
+                    expect(roll).toHaveBeenCalledTimes(1);
+                }
             }
         });
 

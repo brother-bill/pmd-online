@@ -112,9 +112,22 @@ const BOX_ORDER = roster()
     .reverse()
     .map(r => r.id);
 
-/** The party, in slot order: the first cells of every page. */
+/** The party, in slot order: the first filled cells of every page. */
 const PARTY = ['mon-0001', 'mon-0002'];
-const PARTY_CELLS = PARTY.length;
+/**
+ * The party's cells at the head of every page: the leader and each party
+ * slot, filled or open. The two above, then `OPEN_SLOTS` open ones.
+ */
+const PARTY_CELLS = MAX_PARTY_SLOT + 1;
+const OPEN_SLOTS = PARTY_CELLS - PARTY.length;
+
+/**
+ * The windows the paging specs measure, in cells. The party's four cells
+ * fill a whole row of the four-column fallback, so a page is that row and
+ * one row of storage (`PAGE`), or that row and two (`TALL`).
+ */
+const PAGE = PARTY_CELLS + COLS;
+const TALL = PARTY_CELLS + 2 * COLS;
 
 /** Pages of storage behind a measured window of `window` cells. */
 function pagesFor(window: number): number {
@@ -334,7 +347,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('says "no match" only when a filter narrowed storage to nobody, never under a box the party fills', async () => {
         const component = dialog as unknown as { store: RosterQueryStore };
-        await windowOf(COLS);
+        await windowOf(PAGE);
         const empty = () => pane().querySelector('.box-empty');
         expect(empty()).toBeNull();
 
@@ -363,7 +376,7 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('labels the art status as a row of the detail pane, like Type and Ability', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
         cell('mon-0001').focus();
         await settle();
         const row = [...pane().querySelectorAll<HTMLElement>('.detail .detail-row')].find(el =>
@@ -378,7 +391,7 @@ describe('team & guild register — the party as the first cells of one box of i
             selectTab(tab: 'team' | 'register'): Promise<void>;
             clearFilters(): Promise<void>;
         };
-        await windowOf(COLS);
+        await windowOf(PAGE);
         await component.store.setSort('species-asc');
         await component.store.nextPage();
         await settle();
@@ -494,8 +507,11 @@ describe('team & guild register — the party as the first cells of one box of i
     // ─── the layout: the party's cells, then storage, in one grid ───
 
     it('puts the party in the box’s first cells — leader first — and everyone else after', () => {
-        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY, ...BOX_ORDER]);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        // The leader and P1, then the open slots, then the box.
+        const open = Array.from({ length: OPEN_SLOTS }, () => undefined);
+        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY, ...open, ...BOX_ORDER]);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual([...PARTY, ...open]);
+        expect(partyCells().slice(PARTY.length).map(c => c.textContent!.trim())).toEqual(['P2', 'P3']);
         // Chips in words on the face, not a coloured border.
         expect(partyCells()[0].querySelector('.slot')!.textContent).toContain('LEAD');
         expect(partyCells()[1].querySelector('.slot')!.textContent).toContain('P1');
@@ -517,7 +533,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('draws every cell as a portrait with a level badge, chunked into rows', () => {
         expect(boxRows().length).toBe(Math.ceil((PARTY_CELLS + BOX_ORDER.length) / COLS));
-        for (const c of boxCells()) {
+        for (const c of boxCells().filter(icon => icon.dataset['memberId'])) {
             expect(c.querySelector('app-pokemon-icon')).not.toBeNull();
             expect(c.querySelector('.level')!.textContent).toMatch(/^Lv\d+$/);
         }
@@ -607,54 +623,58 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('pages the box by the measured WINDOW, not the 50-row data page', async () => {
         expect(counter()).toBe('Page 1 / 1');
-        await windowOf(COLS);
+        await windowOf(PAGE);
         // The window holds the party's cells AND a storage page that fills
         // the rest of it — the store pages storage by the window less them.
-        expect(boxCells().length).toBe(COLS);
-        expect(storageCells().length).toBe(COLS - PARTY_CELLS);
-        expect(counter()).toBe(`Page 1 / ${pagesFor(COLS)}`);
+        expect(boxCells().length).toBe(PAGE);
+        expect(storageCells().length).toBe(PAGE - PARTY_CELLS);
+        expect(counter()).toBe(`Page 1 / ${pagesFor(PAGE)}`);
     });
 
     it('heads EVERY page with the party’s cells, in party order', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
         await turnPageDown();
-        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(counter()).toBe(`Page 2 / ${pagesFor(PAGE)}`);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual([
+            ...PARTY,
+            ...Array.from({ length: OPEN_SLOTS }, () => undefined),
+        ]);
         expect(storageCells().map(c => c.dataset['memberId'])).toEqual(
-            BOX_ORDER.slice(COLS - PARTY_CELLS, 2 * (COLS - PARTY_CELLS)),
+            BOX_ORDER.slice(PAGE - PARTY_CELLS, 2 * (PAGE - PARTY_CELLS)),
         );
     });
 
     it('numbers rows against the WHOLE box, not the page', async () => {
-        await windowOf(2 * COLS);
+        await windowOf(TALL);
         // Storage, plus the party's cells once for every page they head.
-        const pages = pagesFor(2 * COLS);
+        const pages = pagesFor(TALL);
         expect(box().getAttribute('aria-rowcount')).toBe(
             String(Math.ceil((BOX_ORDER.length + pages * PARTY_CELLS) / COLS)),
         );
-        expect(boxRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(['1', '2']);
+        expect(boxRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(['1', '2', '3']);
         expect(boxCells()[1].closest('[role="gridcell"]')!.getAttribute('aria-colindex')).toBe(
             '2',
         );
 
         await turnPageDown();
-        expect(boxRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(['3', '4']);
+        // The party's row, and the two Pokémon left over: a short last page.
+        expect(boxRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(['4', '5']);
     });
 
     it('turns the page when the cursor runs off the bottom of the box', async () => {
-        await windowOf(2 * COLS);
-        await turnPageDown(PARTY_CELLS);
+        await windowOf(TALL);
+        await turnPageDown(1);
         expect(counter()).toBe('Page 2 / 2');
-        // …and lands on the new page's FIRST row, in the column it left —
-        // past the party's cells, the first storage cell of the new page.
-        expect(document.activeElement).toBe(boxCells()[PARTY_CELLS]);
-        expect(document.activeElement!.getAttribute('data-member-id')).toBe(
-            BOX_ORDER[2 * COLS - PARTY_CELLS],
-        );
+        // …and lands on the new page's FIRST row, in the column it left:
+        // the party's row heads it, so that is P1's cell.
+        expect(document.activeElement).toBe(boxCells()[1]);
+        expect(document.activeElement!.getAttribute('data-member-id')).toBe(PARTY[1]);
+        // The storage after the party's row is the new page's.
+        expect(storageCells()[0].dataset['memberId']).toBe(BOX_ORDER[TALL - PARTY_CELLS]);
     });
 
     it('backs over the party’s cells into the previous page on Left', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
         await turnPageDown();
         // The first cell of page 2 is the leader; Left reads back, in text
         // order, to the last cell of page 1.
@@ -662,21 +682,21 @@ describe('team & guild register — the party as the first cells of one box of i
         lead.focus();
         press(lead, 'ArrowLeft');
         await settle();
-        expect(counter()).toBe(`Page 1 / ${pagesFor(COLS)}`);
+        expect(counter()).toBe(`Page 1 / ${pagesFor(PAGE)}`);
         expect(document.activeElement!.getAttribute('data-member-id')).toBe(
-            BOX_ORDER[COLS - PARTY_CELLS - 1],
+            BOX_ORDER[PAGE - PARTY_CELLS - 1],
         );
     });
 
     it('backs into the previous page at its LAST row', async () => {
-        await windowOf(2 * COLS);
+        await windowOf(TALL);
         await turnPageDown();
         const top = boxCells()[0];
         top.focus();
         press(top, 'ArrowUp');
         await settle();
         expect(counter()).toBe('Page 1 / 2');
-        expect(document.activeElement).toBe(boxCells()[COLS]);
+        expect(document.activeElement).toBe(boxCells()[TALL - COLS]);
     });
 
     it('hands the arrow back to the dialog walk when there is no page to turn', async () => {
@@ -691,23 +711,23 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('pages on LT/RT from anywhere in the dialog, with no focus step', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
         // Focus is on the TAB — every tabbed dialog opens there — and the
         // trigger still pages the box (PageOwnerService, ticket 4).
         pane().querySelector<HTMLElement>('[role="tab"]')!.focus();
         pullPageTrigger(TestBed.inject(DialogPageInputService), 1);
         await settle();
-        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
+        expect(counter()).toBe(`Page 2 / ${pagesFor(PAGE)}`);
         expect(document.activeElement!.getAttribute('role')).toBe('tab');
     });
 
     it('pages on the rail chevron without taking focus off it', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
         const next = pane().querySelectorAll<HTMLElement>('app-pmd-cursor-rail button.chev')[1];
         next.focus();
         next.click();
         await settle();
-        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
+        expect(counter()).toBe(`Page 2 / ${pagesFor(PAGE)}`);
         expect(document.activeElement).toBe(next);
     });
 
@@ -1002,7 +1022,7 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('drops the hover card when its Pokémon is paged off the screen', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
         // A resting MOUSE on the cell, and a chevron press: focus is on the
         // chevron, so nothing follows the turn into the new page.
         const hover = new Event('pointerenter');
@@ -1114,9 +1134,10 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('keeps an OPEN party slot when a member rests, so the page size does not move', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
+        await windowOf(PAGE);
         await chooseFromMenu(cell('mon-0002'), 'Send to rest');
-        // Still two party cells: the leader, and P1 standing open.
+        // Still every party cell: the leader, and P1 standing open with P2 and P3.
         expect(partyCells().length).toBe(PARTY_CELLS);
         expect(partyCells()[0].dataset['memberId']).toBe('mon-0001');
         const open = partyCells()[1];
@@ -1124,8 +1145,8 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(open.getAttribute('aria-label')).toBe('Open party slot (P1)');
         expect(open.textContent).toContain('P1');
         // The same window, the same storage page — now with one more in it.
-        expect(boxCells().length).toBe(COLS);
-        expect(counter()).toBe(`Page 1 / ${Math.ceil((BOX_ORDER.length + 1) / (COLS - PARTY_CELLS))}`);
+        expect(boxCells().length).toBe(PAGE);
+        expect(counter()).toBe(`Page 1 / ${Math.ceil((BOX_ORDER.length + 1) / (PAGE - PARTY_CELLS))}`);
 
         // Its press has no menu and nothing to mark: it says how it fills.
         await pressCell(open);
@@ -1150,14 +1171,14 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('returns from Info to the PAGE it was opened on', async () => {
-        await windowOf(COLS);
+        await windowOf(PAGE);
         await turnPageDown();
-        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
+        expect(counter()).toBe(`Page 2 / ${pagesFor(PAGE)}`);
         await chooseFromMenu(storageCells()[0], 'Info');
         pane().querySelector<HTMLElement>('.panel .back')!.click();
         await settle();
-        expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
-        expect(document.activeElement).toBe(cell(BOX_ORDER[COLS - PARTY_CELLS]));
+        expect(counter()).toBe(`Page 2 / ${pagesFor(PAGE)}`);
+        expect(document.activeElement).toBe(cell(BOX_ORDER[PAGE - PARTY_CELLS]));
     });
 
     it('refuses the leader its impossible actions without hiding them', async () => {
@@ -1332,7 +1353,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('keeps marks across a page turn, and confirms the lot', async () => {
         const asked = answerRelease(true);
-        await windowOf(COLS);
+        await windowOf(PAGE);
         await selectMode();
         await pressCell(storageCells()[0]);
         await turnPageDown();
@@ -1341,7 +1362,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
         pane().querySelector<HTMLButtonElement>('.free')!.click();
         await settle();
-        const marked = [BOX_ORDER[0], BOX_ORDER[COLS - PARTY_CELLS]];
+        const marked = [BOX_ORDER[0], BOX_ORDER[PAGE - PARTY_CELLS]];
         // ONE confirm, naming both marks (one of them off this page).
         expect(asked).toHaveLength(1);
         const species = (id: string) => SPECIES[Number(id.slice(4)) - 1];

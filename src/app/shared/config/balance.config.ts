@@ -6987,6 +6987,13 @@ export const BALANCE = {
         maxRefreshesPerDay: 2,
     },
     /**
+     * Copies of each staple the green counter lists every day and on every
+     * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
+     * The most a rolled row can list, so a day's Apples cover a run or two
+     * without filling a bag from one counter.
+     */
+    greenCounterStapleQty: 3,
+    /**
      * The green counter's free food delivery after every dungeon clear
      * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add
      * a free refresh of food only after a clear, "very minimal", and
