@@ -743,7 +743,9 @@ export class TileInteractionHandler {
     /**
      * "Do you have my X?" — and, when the answer is "yes, but not on me",
      * where it is: stuck to the bag (a Sticky trap; only a Cleanse Orb frees
-     * it) or back in Kangaskhan storage (withdraw it before the next run).
+     * it), left at home in a bag too full to carry it (make room before the
+     * next run) or back in Kangaskhan storage (withdraw it before the next
+     * run).
      */
     private askForDelivery(
         client: NonNullable<TileState['hasMissionClient']>,
@@ -755,7 +757,8 @@ export class TileInteractionHandler {
             .inventory()
             .some(i => i.itemKey === wanted && i.sticky && i.count > 0);
         if (stuck) context.addMessage('dungeon.log.mission.deliver-ask-stuck', params);
-        else if (client.stored) context.addMessage('dungeon.log.mission.deliver-ask-stored', params);
+        else if (client.leftAt === 'bag') context.addMessage('dungeon.log.mission.deliver-ask-left-in-bag', params);
+        else if (client.leftAt === 'storage') context.addMessage('dungeon.log.mission.deliver-ask-stored', params);
         else context.addMessage('dungeon.log.mission.deliver-ask', params);
     }
 

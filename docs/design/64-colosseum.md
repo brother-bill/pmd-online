@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` since the EoS move ranges on top of them, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` since the EoS trapping moves on top of them, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,18 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `fd8bd16f` today. Every Explorers of Sky move taking its Explorers
+- It is `c601aba1` today. The trapping moves taking Explorers of Sky's
+  own holds (2026-12-05, doc 83 §3.9 and §5.1) moved it from `fd8bd16f`:
+  Bind, Clamp, Fire Spin, Whirlpool, Sand Tomb and Magma Storm constrict
+  on 10% of hits where they held on every one, a constriction lasts 3 to 5
+  turns, and a freed body cannot be held again until it has had a turn. The
+  bank was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion c601aba1: 111 rows, 88272 sims, 313 candidates"),
+  and `bank.vfd8bd16f.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `fcc773d0` over `0918954e`, then
+  as `0f9e3d76` over `63262338`, before the range, status, counter and
+  protection tickets landed beside it. The counter and protection tickets
+  had not moved it on their own.)
+- It was `fd8bd16f` before that. Every Explorers of Sky move taking its Explorers
   range (2026-12-05, the range and field ticket under #5461) moved it from
   `e88997e1`: Leer, Tail Whip, Cotton Spore and Poison Gas are aimed at the
   foe in front instead of the room, Psychic, Thunder and Giga Drain strike in

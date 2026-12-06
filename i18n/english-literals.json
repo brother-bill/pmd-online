@@ -207,8 +207,8 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 147,
-            "reason": "internal 147: move-name key of a lookup table"
+            "count": 148,
+            "reason": "internal 148: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
             "count": 18,
@@ -253,10 +253,6 @@
         "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
             "count": 1,
             "reason": "data-known 1: Link Box item name fallback (registry)"
-        },
-        "src/app/features/fishing/config/fishing-pools.generated.ts": {
-            "count": 1,
-            "reason": "data-known: generated registry data"
         },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
@@ -543,7 +539,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1005,
+            "count": 1009,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

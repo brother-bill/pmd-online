@@ -118,6 +118,7 @@ export type {
     MoveMechanicCategory,
     MoveMechanicsOverride,
     MoveSelfKo,
+    MoveTrap,
 } from './move-rules/move-rule';
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
 export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
@@ -137,6 +138,7 @@ export {
     RANDOM_STATUS_EFFECTS,
 } from './move-rules/status-chance';
 export { EOS_NOT_STAGES, EOS_STAT_STAGES } from './move-rules/stat-stages';
+export { EOS_TRAPS, NON_EOS_TRAP_MOVE_IDS } from './move-rules/trapping';
 export {
     EOS_DRAIN_SHARE,
     EOS_RECOIL_MAX_HP_SHARE,
