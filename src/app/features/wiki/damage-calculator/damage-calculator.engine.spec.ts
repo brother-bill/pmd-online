@@ -9,7 +9,7 @@ import { CombatResolver } from '../../dungeon/lib/turn-system/combat-resolver';
 import { addCombatBonus, createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { getPMDMove } from '../../../shared/lib/pokemon-data';
+import { getPMDMove, moveBaseCritRate } from '../../../shared/lib/pokemon-data';
 import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { pushLog } from '../../../../testing/log-text';
 import { calculateMatchup, defaultInputs, type CalcInputs } from './damage-calculator';
@@ -22,10 +22,12 @@ import { calculateMatchup, defaultInputs, type CalcInputs } from './damage-calcu
  * roll — whatever the formula, the layers or the checks become.
  *
  * Pinned at `r`, every draw is `r`: the strike hits when `r` is under the
- * move's accuracy, is critical when `r` is under the critical rate (0.12),
+ * move's accuracy, is critical when `r` is under the move's critical rate
+ * (`moveBaseCritRate`: 0.12, or 0.3 for a high ratio like Karate Chop's),
  * and takes roll `⌊r × 16⌋`. So the non-critical cases use r = 0.13, 0.3,
  * 0.5 and 0.9 (rolls 2, 4, 8 and 14; the last only for a move accurate
- * enough to land it) and the critical ones r = 0.01 and 0.07 (rolls 0 and 1).
+ * enough to land it, the first only for a move at the flat rate) and the
+ * critical ones r = 0.01 and 0.07 (rolls 0 and 1).
  */
 
 const NORMAL_DRAWS = [0.13, 0.3, 0.5, 0.9];
@@ -176,7 +178,8 @@ describe('the damage calculator agrees with the combat resolver', () => {
         it(name, () => {
             const result = calculateMatchup(inputs);
             const accuracy = getPMDMove(inputs.move).accuracy / 100;
-            const draws = (inputs.critical ? CRITICAL_DRAWS : NORMAL_DRAWS).filter(r => r < accuracy);
+            const critRate = moveBaseCritRate(inputs.move);
+            const draws = (inputs.critical ? CRITICAL_DRAWS : NORMAL_DRAWS.filter(r => r >= critRate)).filter(r => r < accuracy);
             expect(draws.length).toBeGreaterThanOrEqual(2);
             for (const r of draws) {
                 const roll = Math.floor(r * 16);
