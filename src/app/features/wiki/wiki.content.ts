@@ -1394,8 +1394,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Jirachi’s Week', paragraphs: [
                 'Early in Act 2, a song from the sea wakes Jirachi, a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. It picks the crossroads stone in Pokémon Square for its nap, and it only stays awake for a week.',
             ], bullets: [
-                `The week is ${JIRACHI_WEEK_LENGTH} short scenes, one per game day. Most play the first time you enter the square that day. Day 4 is the Lantern Festival at the Landing.`,
-                'Days never skip and never run out. If you are away for a while, the next day is waiting when you come back, and Jirachi tells you how long you took.',
+                `The week is ${JIRACHI_WEEK_LENGTH} short scenes. A new day comes on the next game day, or sooner after a full dungeon clear (reaching the end, or beating its boss) that finishes after the last day played, whichever is first. Any dungeon counts, a repeat or a party clear too, but the Pit does not. Most days play the next time you enter the square. Day 4 is the Lantern Festival at the Landing, an evening on the calendar, so a clear never brings it forward: it always waits for the next game day.`,
+                'Days never skip and never run out. One clear brings one day, never two. If you are away for a while, the next day is waiting when you come back, and Jirachi tells you how long you took.',
                 `On day ${JIRACHI_WEEK_LENGTH} you walk Jirachi home through Wish Cave, with Jirachi along as a guest who heals the team. That day also waits until you have climbed Sky Tower.`,
                 'When the last day is done, Jirachi goes back to sleep and the story moves on. The week cannot be missed, so take your time.',
             ] },
