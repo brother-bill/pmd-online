@@ -16,7 +16,7 @@ import { crewHpScales, type DescentCrewMember } from '../../story/config/story-d
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
-import { dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
@@ -808,12 +808,15 @@ export class BossFloor {
         // in weaker. Solo only: every client of a party must build the same HP.
         const hpScales = descentCrew && !this.host.session.isActive() ? await this.crewMercyScales(descentCrew) : [];
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
-        // would end a fresh starter; lone guardians fight with their real
-        // moves, capped at the same tier the AI is allowed to select.
+        // would end a fresh starter — and so does a guardian held to its EoS
+        // kit (`bossUsesLevelKit`: Frosty Forest's Articuno); other lone
+        // guardians fight with their real moves, capped at the same tier the
+        // AI is allowed to select.
         const bossBpCap = isRaid
             ? BALANCE.raidBossMoveBpCap
             : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
-        const movesFor = (species: string) => isSwarm
+        const levelKit = bossUsesLevelKit(def.boss, { crew: !!crew, raid: isRaid, pit: this.host.run.isPit() });
+        const movesFor = (species: string) => levelKit
             ? getDefaultMoveset(species, level)
             : getBossMoveset(species, level, 9, bossBpCap);
         if (!carry) this.resetFormes();

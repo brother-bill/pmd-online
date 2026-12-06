@@ -140,7 +140,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Air Slash | ✓ | flinch | range eos, cringe chance eos | L55 E11 TM | Braviary, Crobat, Farfetch’d +24; boss: Kartana, Naganadel +2 |   | chain cringe | same |
 | Amnesia | ✓ | stat-stages | accuracy eos, stages eos, range eos | L53 E57 | Barboach, Camerupt, Cetitan +29 | Munchlax |   | same |
 | Anchor Shot |  | trapping | trap rule | L1 | Dhelmise |   | chain immobilized | same |
-| Ancient Power | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L85 E56 | Aerodactyl, Amaura, Archen +29; boss: Articuno, Celebi +13 |   |   | same |
+| Ancient Power | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L85 E56 | Aerodactyl, Amaura, Archen +29; boss: Celebi, Groudon +12 |   |   | same |
 | Apple Acid |  | stat-stages | side stages rule | L1 |   |   |   |   |
 | Aqua Cutter |  |   |   | L4 E5 | Quaxwell |   |   | differs (no category ticket) |
 | Aqua Jet | ✓ | range | range eos | L42 E31 | Buizel, Carvanha, Clauncher +9; boss: Keldeo |   |   | same |
@@ -448,7 +448,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Ice Fang | ✓ | flinch, status-chance | range eos, freeze chance eos, cringe chance eos | L36 E24 | Croconaw, Glalie, Gyarados +4 | Totodile | chain cringe | same |
 | Ice Hammer |  | stat-stages | self stages rule | L1 E3 | Crabominable |   |   | same |
 | Ice Punch | ✓ | status-chance | range eos, freeze chance eos | L12 E32 |   |   |   |   |
-| Ice Shard | ✓ | range | range eos | L21 E13 | Abomasnow, Cetoddle, Froslass +5; boss: Articuno |   |   | same |
+| Ice Shard | ✓ | range | range eos | L21 E13 | Abomasnow, Cetoddle, Froslass +5 |   |   | same |
 | Ice Spinner |  |   |   | L2 | Cetitan, Cetoddle |   |   | unchecked |
 | Icicle Crash |  | flinch |   | L13 E16 | Arctibax, Arctovish, Arctozolt +3; boss: Chien-Pao, Glastrier |   | chain cringe | same |
 | Icicle Spear | ✓ | multi-hit | hits eos, range eos | L5 E13 |   |   | KO 78% HP | same |
@@ -533,7 +533,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Minimize | ✓ | stat-stages | accuracy eos, stages eos, range eos | L19 | Clefable, Drifloon, Grimer +3 |   |   | same |
 | Mirror Coat | ✓ | counter | accuracy eos, range eos, damage rule override | L27 E41 | Araquanid, Corsola, Cursola +12 |   | KO reflected | same |
 | Mirror Shot | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L16 | Klang, Klink, Klinklang +3 |   |   | same |
-| Mist | ✓ | protection | accuracy eos, range eos | L42 E37 | Abomasnow, Empoleon, Finizen +16 |   |   | same |
+| Mist | ✓ | protection | accuracy eos, range eos | L42 E37 | Abomasnow, Empoleon, Finizen +16; boss: Articuno |   |   | same |
 | Mist Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L1 | boss: Latias |   |   | same |
 | Misty Terrain |  | range | range eos | L19 E13 | Alcremie, Audino, Brionne +7 |   |   | same |
 | Moonblast |  | stat-stages | side stages rule | L30 E4 | Aromatisse, Brionne, Carbink +9; boss: Diancie, Enamorus +6 |   |   | same |
