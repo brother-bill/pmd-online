@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { logLine, translateLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
@@ -36,14 +37,7 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const ROOT = nodeProcess?.cwd() ?? '';
 const TURN_SYSTEM = join(ROOT, 'src/app/features/dungeon/lib/turn-system');
 
-function sourceFiles(dir: string, out: string[] = []): string[] {
-    for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) sourceFiles(path, out);
-        else if (name.endsWith('.ts') && !name.endsWith('.spec.ts')) out.push(path);
-    }
-    return out;
-}
+const sourceFiles = (dir: string): readonly string[] => appSourceFiles(dir, { extensions: ['.ts'] });
 
 /**
  * The first argument of every `addMessage(…)` / `messages.push(…)` call in a
@@ -124,7 +118,7 @@ describe('dungeon log i18n', () => {
         const offenders: string[] = [];
         let scanned = 0;
         for (const file of files) {
-            const source = readFileSync(file, 'utf8');
+            const source = appSourceText(file);
             for (const { line, text } of loggedArguments(source)) {
                 scanned++;
                 if (!isKeyed(text)) {
@@ -144,7 +138,7 @@ describe('dungeon log i18n', () => {
         const keys = [
             ...new Set(
                 appSources.flatMap(file => [
-                    ...readFileSync(file, 'utf8').matchAll(
+                    ...appSourceText(file).matchAll(
                         /['"](dungeon\.log\.[a-zA-Z0-9.-]+)['"]/g,
                     ),
                 ].map(m => m[1])),

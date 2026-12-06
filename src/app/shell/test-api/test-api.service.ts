@@ -1197,6 +1197,17 @@ export class TestApiService implements TestApiHookSink {
             setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
             clearWeather: () => this.store.clearWeather(),
             /**
+             * Set the leader's belly (#5509): the hunger lines, the HUD's
+             * low-belly state and the held walk's hunger stop, without
+             * walking hundreds of turns to reach them. The engine's own
+             * warning line still comes from its next personal tick.
+             */
+            setBelly: (belly: number) => {
+                const now = this.store.belly();
+                if (belly < now) this.store.depleteBelly(now - belly);
+                else this.store.restoreBelly(belly - now);
+            },
+            /**
              * Force this floor's DARKNESS (doc 30 §1.3). The registry ships
              * every dungeon undarkened while the mechanic is parked with the
              * owner (doc 30 §5), so this is how you SEE it: the mask, the
@@ -2466,7 +2477,7 @@ export class TestApiService implements TestApiHookSink {
             /** Deliver everything owed — the same call hub entry makes. */
             drainGrants: (interactive = true) => this.grants.drain({ interactive }),
             bagContents: () => this.save.getBag(),
-            /** Both storage limits, `{ kangaskhan, home }`, each `{ used, cap, locked }` (doc 57). */
+            /** Every storage limit, `{ kangaskhan, home, materials }`, each `{ used, cap, locked }` (doc 57). */
             storageUsage: () => this.save.getStorageUsage(),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
             /**
@@ -4877,6 +4888,20 @@ export class TestApiService implements TestApiHookSink {
                 };
             },
 
+            /**
+             * Ask the relay for a world peer's card token (#4541,
+             * `PartySessionService.requestWorldCard`), as clicking their
+             * ghost does, without the card. The relay answers every `card`
+             * frame it reads (null for a peer in another room), in order on
+             * this socket, so `zosma-party.spec.ts` uses the answer as a
+             * barrier: whatever the relay did with our earlier frames, and
+             * whatever it sent us before it, is done. Null here is also a
+             * timeout, so the spec waits for the answer on the wire.
+             *
+             *   await __pmdTestApi.worldCardToken(peerId)  // string | null
+             */
+            worldCardToken: (peerId: string) => this.session.requestWorldCard(peerId),
+
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({
                 round: this.floorSync.round(),
@@ -5040,6 +5065,14 @@ export class TestApiService implements TestApiHookSink {
              */
             placeFloorItem: (itemKey: string, dx = 0, dy = 0, count = 1) =>
                 this.turnEngine?.debugPlaceFloorItem(itemKey, dx, dy, count) ?? null,
+            /**
+             * Lay an ordinary staircase on a tile beside the leader, on THIS
+             * client only (stairs are not shared floor state), so a spec
+             * steps onto it for the real stairs prompt. The tile, or null on
+             * one the leader cannot step onto. See `TurnEngine.debugPlaceStairs`.
+             */
+            placeStairs: (dx: number, dy: number) =>
+                this.turnEngine?.debugPlaceStairs(dx, dy) ?? null,
             /** Take what is on a tile (leader-relative), through the real
              *  pickup + multiplayer claim. */
             takeFloorItem: (dx = 0, dy = 0) =>

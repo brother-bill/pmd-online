@@ -9,6 +9,11 @@ import {
     getSecondaryTerrainDensity,
     getSecondaryTerrainRiverAttempts,
 } from '../../../../shared/config/balance.config';
+import { buriedItemDensityFor } from '../../../../shared/config/dungeon-registry';
+import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
+
+/** What a floor's profile reads from its dungeon: only how much it buries. */
+export type FloorProfileDungeon = Pick<DungeonDef, 'buriedItemDensity'>;
 
 /**
  * Floor footprint by dungeon level (doc 02): early dungeons use the small
@@ -19,8 +24,17 @@ import {
  *
  * Only the part that changes with DL. `floorGenerationProfile` lays it over
  * the defaults, and that complete profile is what the generator runs on.
+ *
+ * `dungeon` sets how many items the floor buries in its walls
+ * (`buriedItemDensityFor`: its own `buriedItemDensity`, else
+ * `BALANCE.buriedItemDensity`). The density moves no layout: PIGO spends the
+ * same draws on buried items whatever the count (one `RandRange`, a shuffle
+ * of the wall list, one `RandInt`), and only flags wall tiles.
  */
-export function floorGenerationProps(dl: number): Partial<FloorProperties> {
+export function floorGenerationProps(
+    dl: number,
+    dungeon?: FloorProfileDungeon | null,
+): Partial<FloorProperties> {
     // Loot density ramps with DL on every layout — early dungeons used to
     // pour out the same 4–7 items per floor as the endgame (see
     // BALANCE.floorItemDensityByDL).
@@ -28,12 +42,14 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
     // Lake density and river frequency both scale with dungeon level.
     const secondary_terrain_density = getSecondaryTerrainDensity(dl);
     const secondary_terrain_river_attempts = getSecondaryTerrainRiverAttempts(dl);
+    const buried_item_density = buriedItemDensityFor(dungeon);
     // Traps and Monster Houses start at none in the first dungeons and reach
     // the old flat values by DL 15 (BALANCE.floorHazardsByDL).
     const trap_density = getFloorTrapDensity(dl);
     const monster_house_chance = getMonsterHouseChance(dl);
     const byDl = {
         item_density,
+        buried_item_density,
         trap_density,
         monster_house_chance,
         secondary_terrain_density,
@@ -85,7 +101,9 @@ function defaultFloorProperties(): FloorProperties {
         layout: FloorLayout.LAYOUT_LARGE,
         room_density: 6,
         item_density: 5,
-        buried_item_density: 10,
+        // Items hidden in walls (PIGO adds the spread). A registry run's
+        // profile sets its dungeon's own figure (floorGenerationProps).
+        buried_item_density: BALANCE.buriedItemDensity,
         enemy_density: 4,
         trap_density: 5,
         floor_connectivity: 15,
@@ -141,6 +159,12 @@ export interface FloorGenerationProfile {
      * tutorial: the dungeon scene skips the roll there.
      */
     readonly hiddenStairsChance: number;
+    /**
+     * Share of floors whose seed rolls one extra Wonder Tile on top of the
+     * trap pool's (`layBonusWonderTile`, `BALANCE.wonderTileFloorChance`).
+     * Never on the tutorial, a boss floor, a dojo mat or a detour floor.
+     */
+    readonly bonusWonderTileChance: number;
 }
 
 /**
@@ -151,14 +175,27 @@ export interface FloorGenerationProfile {
  * given `dungeonLevel` and `floorProfileId`), and the wiki prints it, so the
  * two cannot disagree.
  *
+ * `dungeon` is read for one field, the buried-item density (the two Buried
+ * Relics bury more), laid in with the level's values and so under the
+ * override row; without it a level's profile buries the balance default,
+ * which is what the wiki prints per band.
+ *
  * A fresh object every call: the generator is handed it to keep.
  */
-export function floorGenerationProfile(dl?: number, profileId?: string): FloorGenerationProfile {
-    const base = { ...defaultFloorProperties(), ...(dl === undefined ? {} : floorGenerationProps(dl)) };
+export function floorGenerationProfile(
+    dl?: number,
+    profileId?: string,
+    dungeon?: FloorProfileDungeon | null,
+): FloorGenerationProfile {
+    const base = {
+        ...defaultFloorProperties(),
+        ...(dl === undefined ? {} : floorGenerationProps(dl, dungeon)),
+    };
     return {
         dl,
         profileId,
         floor: withOverride(base, profileId),
         hiddenStairsChance: BALANCE.hiddenStairsChance,
+        bonusWonderTileChance: BALANCE.wonderTileFloorChance,
     };
 }

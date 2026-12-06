@@ -262,6 +262,45 @@ describe('On-screen controls persistence', () => {
     });
 });
 
+describe('Quick slots use instantly persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is off until the player turns it on, and writes nothing while off', () => {
+        expect(freshService().quickSlotsInstant()).toBe(false);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('quickSlotsInstant');
+    });
+
+    it('survives a reload on, beside the other input setting, and back off', () => {
+        const service = freshService();
+        service.setOnScreenControls('always');
+        service.setQuickSlotsInstant(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({
+            onScreenControls: 'always',
+            quickSlotsInstant: true,
+        });
+        expect(freshService().quickSlotsInstant()).toBe(true);
+        freshService().setQuickSlotsInstant(false);
+        expect(freshService().quickSlotsInstant()).toBe(false);
+        expect(freshService().onScreenControls()).toBe('always');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('quickSlotsInstant');
+    });
+
+    it('reads only a real true, so a hand-edited blob stays off', () => {
+        for (const quickSlotsInstant of ['true', 1, 'on', null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, quickSlotsInstant }));
+            expect(freshService().quickSlotsInstant(), JSON.stringify(quickSlotsInstant)).toBe(false);
+        }
+    });
+
+    it('keeps the session choice when storage cannot persist it', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const service = freshService();
+        service.setQuickSlotsInstant(true);
+        expect(service.quickSlotsInstant()).toBe(true);
+    });
+});
+
 describe('touchDeckShown', () => {
     it('shows the deck on Auto only while touch was the last input', () => {
         expect(touchDeckShown('auto', true)).toBe(true);

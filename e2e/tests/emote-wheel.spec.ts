@@ -176,21 +176,51 @@ test.describe('emote wheel — solo in the square', () => {
         // so this is the un-degraded path (doc 23 §11.1). Pose is not in the
         // walker's narrowed load, so this also fetches the sheet first.
         const logBefore = await page.evaluate(() => (window as any).__pmdTestApi.chatLog().length as number);
-        const played = await page.evaluate(() =>
-            (window as any).__pmdTestApi.playEmote('anim.pose'),
-        );
-        expect(played).toBe(true);
 
         // The body is the channel: the walker strikes its Pose and holds it
         // through frames of standing still, which used to put Idle straight
-        // back. Read on a tight interval: a one-shot ends on the scene clock.
+        // back on the next frame. So the body is read IN THE PAGE, on every
+        // animation frame from before the emote is sent, and what is asserted
+        // is the longest run of consecutive frames that showed the Pose.
+        //
+        // Not an `expect.poll` from here: Pose is a one-shot, about 0.4s of
+        // scene clock (the driver ends a one-shot's hold at its own end, so
+        // its last frame never freezes on screen). Once the sheet is loaded
+        // the Pose starts inside `playEmote` itself, and a poll whose samples
+        // are a CDP round trip plus up to 250ms apart could miss the whole
+        // window on a busy runner (nightly run 47304589993, 2026-12-04).
+        // Two frames in a row is what the old bug could never show: it played
+        // the Pose and the walker's next `setIdle` stood it straight back up.
+        // It holds on a runner drawing a few frames a second because the
+        // driver draws every frame of an emote, one a step at worst
+        // (`PMDAnimationDriver.playEmote`): with Phaser's catch-up on, a 0.4s
+        // Pose ran to its end inside one long step and was never drawn
+        // (nightly run 47459928541; reproduced under CPU throttling x10).
+        const played = await page.evaluate(() => {
+            const w = window as any;
+            const record = { run: 0, longest: 0, stop: false };
+            w.__emotePoseRecord = record;
+            const until = performance.now() + 15_000;
+            const sample = () => {
+                if (record.stop || performance.now() > until) return;
+                const shown = w.__pmdTestApi.walkerAnimation() as string | null;
+                record.run = shown === 'Pose' ? record.run + 1 : 0;
+                record.longest = Math.max(record.longest, record.run);
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+            return w.__pmdTestApi.playEmote('anim.pose') as boolean;
+        });
+        expect(played).toBe(true);
         await expect
-            .poll(() => page.evaluate(() => (window as any).__pmdTestApi.walkerAnimation() as string | null), {
-                message: 'the Pose plays on your own Pokemon',
-                intervals: [50, 50, 100, 100, 250],
+            .poll(() => page.evaluate(() => (window as any).__emotePoseRecord.longest as number), {
+                message: 'the Pose plays on your own Pokemon, held over frames of standing still',
                 timeout: 10_000,
             })
-            .toBe('Pose');
+            .toBeGreaterThanOrEqual(2);
+        await page.evaluate(() => {
+            (window as any).__emotePoseRecord.stop = true;
+        });
         // No chat line; the live region names it.
         expect(await page.evaluate(() => (window as any).__pmdTestApi.chatLog().length as number)).toBe(logBefore);
         await expect(liveRegion(page)).toHaveText(/^.+: Show Off$/);

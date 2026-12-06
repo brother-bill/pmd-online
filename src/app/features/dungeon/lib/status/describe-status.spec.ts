@@ -207,6 +207,26 @@ describe('describeStatus — statuses', () => {
         });
     });
 
+    for (const type of ['poison', 'badPoison'] as const) {
+        it(`carries ${type}'s damage and cadence from BALANCE, under the EoS sentence`, () => {
+            const report = describeStatus(subject({ statuses: [status(type, -1)] }));
+            const row = only(report, 'status');
+            expect(row.effect).toEqual({
+                key: `story.status.state.${type}`,
+                params: {
+                    damage: BALANCE.statusDot[type].damage,
+                    turns: BALANCE.statusDot[type].everyTurns,
+                },
+            });
+            // The sentence says "next turn" because the first beat is on the
+            // first tick; a retune that moves it has to move the words too.
+            expect(BALANCE.statusDot[type].firstTurn).toBe(1);
+            const sentence = (enNode('story.status.state') as Record<string, string>)[type];
+            expect(sentence).toContain('next turn, then every {{turns}} turns');
+            expect(sentence).toContain('No natural healing');
+        });
+    }
+
     it('turns the odds statuses into whole percents', () => {
         const report = describeStatus(subject({ statuses: [status('paralysis')] }));
         expect(only(report, 'status').effect.params).toEqual({

@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` since the EoS stage table, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` since the EoS trapping moves on top of them, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,69 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `4c24a7e6` today. Damage reading stat stages off the EoS table
+- It is `c601aba1` today. The trapping moves taking Explorers of Sky's
+  own holds (2026-12-05, doc 83 §3.9 and §5.1) moved it from `fd8bd16f`:
+  Bind, Clamp, Fire Spin, Whirlpool, Sand Tomb and Magma Storm constrict
+  on 10% of hits where they held on every one, a constriction lasts 3 to 5
+  turns, and a freed body cannot be held again until it has had a turn. The
+  bank was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion c601aba1: 111 rows, 88272 sims, 313 candidates"),
+  and `bank.vfd8bd16f.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `fcc773d0` over `0918954e`, then
+  as `0f9e3d76` over `63262338`, before the range, status, counter and
+  protection tickets landed beside it. The counter and protection tickets
+  had not moved it on their own.)
+- It was `fd8bd16f` before that. Every Explorers of Sky move taking its Explorers
+  range (2026-12-05, the range and field ticket under #5461) moved it from
+  `e88997e1`: Leer, Tail Whip, Cotton Spore and Poison Gas are aimed at the
+  foe in front instead of the room, Psychic, Thunder and Giga Drain strike in
+  front instead of down a line, Rock Slide no longer hits the whole room,
+  Thunder Wave, Toxic, Will-O-Wisp and Confuse Ray lost their ten-tile reach,
+  and the 58 EoS moves the classifier let cut corners no longer do. The bank
+  was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion fd8bd16f: 113 rows, 88064 sims, 307 candidates"),
+  and `bank.ve88997e1.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `72282a6f` over `43879917`, then
+  as `dbedbb25` over `63262338`, before the stat-move counts, the
+  fixed-damage rules and the status ticket landed beside it.)
+- It was `e88997e1` before that. The status moves and side effects taking
+  Explorers of Sky's numbers (2026-12-05, #5461's status ticket) moved it
+  from `63262338`: a status move rolls its EoS accuracy (Thunder Wave 65,
+  Spore 88), a damaging move its EoS status chance (Thunderbolt 15,
+  Body Slam 15), a gen-5-onward move is held to a 30% turn-costing status,
+  confusion lasts 7 to 12 turns and freeze 1 to 3, a body that wakes or
+  sheds a paralysis takes a turn before it can get it back, and a paralysis
+  never skips two turns running. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 2` ("simVersion e88997e1: 113 rows, 85936 sims, 340 candidates"), and
+  `bank.v63262338.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `32f22a77` over `43879917`,
+  before the stat-move counts and the fixed-damage rules landed beside it.)
+- It was `63262338` before that. The fixed, one-hit KO and HP-based damage rules
+  held to Explorers of Sky (2026-12-05, #5461, doc 83 §3.2 to §3.4) moved it
+  from `0918954e`: Flail, Reversal, Crush Grip, Wring Out, Low Kick, Grass
+  Knot, Gyro Ball, Trump Card and Punishment multiply calc-scale power
+  instead of an EoS power bar (they dealt 1 to 3), Eruption and Water Spout
+  take EoS's falloff, Psywave takes type matchup and STAB, Super Fang fails
+  on 1 HP, and a one-hit KO has no effect on a higher level. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion 63262338: 108 rows, 79648 sims, 346 candidates"), and
+  `bank.v0918954e.json` is gone. §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `94e40244` over `43879917`,
+  before the stat-move counts landed beside it.)
+- It was `0918954e` before that. Stat moves taking Explorers of Sky's own stage
+  counts (2026-12-05, doc 83 §3.10 and §4.9) moved it from `43879917`: a
+  Swords Dance is +2 steps where it was +4, a Growl or Leer −1 where it was
+  −2, and a move EoS never had is one step a mainline stage under a cap, so
+  every stat move in a bout does half what it did. The bank was regenerated
+  with `pnpm sim:colosseum bank --shards 3` ("simVersion 0918954e: 105 rows,
+  78944 sims, 345 candidates"), and `bank.v43879917.json` is gone. §9.5's
+  curve was not re-measured on it.
+- It was `43879917` before that. The poisons ticking at Explorers of Sky's rates
+  (2026-12-04, #5509) moved it from `4c24a7e6`: poison is 2 HP at the end
+  of the next turn and every 20 after, bad poison 6 HP the same way every 5
+  (it was 1 and 2 HP every 2 turns), so a poisoned fighter loses a
+  different amount on different turns. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion 43879917: 111 rows,
+  84608 sims, 339 candidates"), and `bank.v4c24a7e6.json` is gone. §9.5's
+  curve was not re-measured on it.
+- It was `4c24a7e6` before that. Damage reading stat stages off the EoS table
   (2026-12-03) moved it from `d2420d4e`: a stage used to reach damage as a
   mainline boost (+10 was ×4), and is now `stageToMultiplier`'s factor (+10
   is ×2.25, −10 ×0.25), so every Growl, Tail Whip, Screech and Swords Dance

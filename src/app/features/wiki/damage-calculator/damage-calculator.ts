@@ -6,9 +6,11 @@ import { ITEM_REGISTRY, getItemDef } from '../../../shared/config/item-registry'
 import {
     DEFAULT_PMD_STAT_STAGES,
     explainPMDDamage,
+    getMoveMechanics,
     getPMDMove,
     getPMDSpecies,
     moveDamageRule,
+    ohkoRefusal,
     pmdGenerations,
     type MoveDamageRule,
     type PMDDamageResult,
@@ -144,8 +146,8 @@ export function speciesNames(): string[] {
  * the floor (Hidden Power, Natural Gift) or by stored stocks (Spit Up).
  */
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
-    undefined, 'mainline', 'punishment', 'user-hp', 'target-hp', 'target-weight', 'half-speed', 'pp',
-    'fixed', 'ohko', 'iq',
+    undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-half-hp', 'target-weight', 'weight-ratio',
+    'half-speed', 'faster-user', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -258,7 +260,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     defenderBody.stats.maxHp = defenderBody.stats.hp = defenderHp;
 
     const pmdMove = getPMDMove(inputs.move);
-    const dexMove = gen.moves.get(inputs.move);
+    const { hits } = getMoveMechanics(inputs.move);
     const rule = moveDamageRule(pmdMove.id);
     const attackStage = 10 + clamp(attacker.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
     const defenseStage = 10 + clamp(defender.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
@@ -270,9 +272,13 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderHp,
         defenderDigging: false,
         attackerHalfSpeed: false,
+        attackerFaster: false,
+        attackerLastMoveFailed: false,
+        // The calculator has no held item: Acrobatics shows the empty hand.
+        attackerHoldsItem: false,
         attackerIq: 0,
         movePpFraction: rule === 'pp' ? 1 : undefined,
-        hitsOverride: dexMove?.multihit ? 1 : undefined,
+        hitsOverride: hits ? 1 : undefined,
         attackerLevel: attacker.level,
         defenderLevel: defender.level,
         attackerStatStages: { ...DEFAULT_PMD_STAT_STAGES, atk: attackStage, spAtk: attackStage },
@@ -284,6 +290,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         // A burn is an afflicting status: Guts reads it.
         attackerHasStatus: inputs.burned,
         defenderHasStatus: false,
+        defenderPoisoned: false,
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
         weather: inputs.weather || undefined,
@@ -306,9 +313,16 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));
 
-    // The resolver's order: an absorbing ability, then a 0× match-up, then Wonder Guard.
+    // The resolver's order: a one-hit KO's boss and level rule (doc 83 §4.5),
+    // an absorbing ability, then a 0× match-up, then Wonder Guard.
     const moveType = trace.moveType as TypeName;
-    const noDamage: NoDamageReason | null = abilityAbsorbs(defenderBody, moveType)
+    const ohkoRefused = rule === 'ohko' && ohkoRefusal(
+        { level: attacker.level, boss: foeAttacks && inputs.foe !== 'wild' },
+        { level: defender.level, boss: bossDefender },
+    ) !== null;
+    const noDamage: NoDamageReason | null = ohkoRefused
+        ? 'no-effect'
+        : abilityAbsorbs(defenderBody, moveType)
         ? 'absorbed'
         : engine.typeEffectiveness === 0
             ? 'no-effect'
@@ -317,7 +331,6 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
                 : null;
     const landed = rolls.map(roll => (noDamage ? 0 : roll.landed));
     const range = [Math.min(...landed), Math.max(...landed)] as const;
-    const multihit = dexMove?.multihit;
     return {
         inputs,
         attackerTypes: attackerBody.stats.types as TypeName[],
@@ -326,7 +339,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         hpMultiplier,
         moveType: trace.moveType,
         category: pmdMove.category,
-        strikes: multihit === undefined ? null : typeof multihit === 'number' ? [multihit, multihit] : [multihit[0], multihit[1]],
+        strikes: hits ? [hits.min, hits.max] : null,
         engine,
         trace,
         layers,

@@ -56,7 +56,34 @@ export interface GhostSprite {
     /** Phaser's own; a spec double may leave them out (it is then never hit). */
     visible?: boolean;
     active?: boolean;
+    /**
+     * Phaser's texture frame. Read only to see that it is still there
+     * (`ghostFrameGone`): typed loosely, since a spec double's is a string.
+     */
+    frame?: unknown;
     getBounds?(): { x: number; y: number; width: number; height: number };
+    /** Phaser's emitter; a spec double may leave it out (`onGhostDestroyed`). */
+    once?(event: string, fn: () => void): unknown;
+}
+
+/**
+ * The sprite's texture frame was destroyed under it (its atlas freed):
+ * Phaser's `Frame.destroy` nulls `data`, and every size read after that
+ * (`getBounds`, `displayWidth`) throws on `data.sourceSize` (Sentry
+ * PMD-ONLINE 7879826284, a pointer moving over a peer's ghost).
+ */
+export function ghostFrameGone(sprite: Pick<GhostSprite, 'frame'>): boolean {
+    const frame = sprite.frame;
+    return frame === null || (typeof frame === 'object' && frame !== undefined && (frame as { data?: unknown }).data === null);
+}
+
+/**
+ * Run `fn` once when Phaser destroys this ghost's body, whoever destroys it
+ * (the scene's display list at shutdown, say): the map that holds the ghost
+ * drops it there, so a hit test never reads a dead body.
+ */
+export function onGhostDestroyed(sprite: Pick<GhostSprite, 'once'>, fn: () => void): void {
+    sprite.once?.('destroy', fn);
 }
 
 /** A ghost's drawn box, in WORLD px: what a click or a tap on it hits. */
@@ -68,8 +95,9 @@ export interface GhostBox {
 }
 
 /** The drawn box of a ghost's body, or null when nothing of it is drawn. */
-export function drawnGhostBox(sprite: Pick<GhostSprite, 'visible' | 'active' | 'getBounds'>): GhostBox | null {
+export function drawnGhostBox(sprite: Pick<GhostSprite, 'visible' | 'active' | 'frame' | 'getBounds'>): GhostBox | null {
     if (sprite.visible === false || sprite.active === false || typeof sprite.getBounds !== 'function') return null;
+    if (ghostFrameGone(sprite)) return null;
     const bounds = sprite.getBounds();
     if (!(bounds.width > 0) || !(bounds.height > 0)) return null;
     return { left: bounds.x, top: bounds.y, right: bounds.x + bounds.width, bottom: bounds.y + bounds.height };
@@ -81,7 +109,7 @@ export function drawnGhostBox(sprite: Pick<GhostSprite, 'visible' | 'active' | '
  * so the body is hit and not the empty air round it. The card still anchors
  * on the whole drawn box (`drawnGhostBox`). Null when nothing is drawn.
  */
-export function walkerHitBox(sprite: Pick<GhostSprite, 'visible' | 'active' | 'getBounds'>): GhostBox | null {
+export function walkerHitBox(sprite: Pick<GhostSprite, 'visible' | 'active' | 'frame' | 'getBounds'>): GhostBox | null {
     const box = drawnGhostBox(sprite);
     if (!box) return null;
     const inset = BALANCE.clickWalk.walkerHitInset;
@@ -107,11 +135,13 @@ export function inGhostBox(point: { x: number; y: number }, box: GhostBox | null
  */
 export function ghostAtPoint(
     point: { x: number; y: number },
-    bodies: Iterable<readonly [string, Pick<GhostSprite, 'depth' | 'visible' | 'active' | 'getBounds'>]>,
+    bodies: Iterable<readonly [string, Pick<GhostSprite, 'depth' | 'visible' | 'active' | 'frame' | 'getBounds'>]>,
 ): string | null {
     let hit: string | null = null;
     let hitDepth = -Infinity;
     for (const [peerId, sprite] of bodies) {
+        // A destroyed body (a peer who left, a ghost rebuilt) is never hit.
+        if (sprite.active === false) continue;
         if (!inGhostBox(point, walkerHitBox(sprite))) continue;
         if (sprite.depth >= hitDepth) {
             hit = peerId;
@@ -333,7 +363,6 @@ export class PeerGhostLayer {
         for (const [peerId, ghost] of this.ghosts) {
             if (present.has(peerId)) continue;
             this.destroyGhost(peerId, ghost);
-            this.ghosts.delete(peerId);
         }
 
         for (const peer of peers) {
@@ -344,7 +373,6 @@ export class PeerGhostLayer {
                 // — and so does a new coat on the same species (a shiny
                 // made leader over a normal one).
                 this.destroyGhost(peer.peerId, ghost);
-                this.ghosts.delete(peer.peerId);
                 ghost = undefined;
             }
             if (!ghost) {
@@ -499,7 +527,7 @@ export class PeerGhostLayer {
             const labelView = this.labelView(latest);
             const label = this.opts.addLabel(latest.x, latest.y - this.opts.labelDy, labelView);
             this.opts.onSpawn?.(peerId, sprites.sprite, driver);
-            this.ghosts.set(peerId, {
+            const ghost: PeerGhost = {
                 species,
                 identity,
                 sprite: sprites.sprite,
@@ -515,6 +543,14 @@ export class PeerGhostLayer {
                 report: { lastSeen: latest.lastSeen, x: latest.x, y: latest.y, mv: latest.mv, dir: peerFacing(latest) },
                 labelAt: this.clock,
                 labelRecord: latest,
+            };
+            this.ghosts.set(peerId, ghost);
+            // Destroyed by someone else (the scene's display list), it still
+            // leaves the map: the hit test and the walk-up never read it.
+            // The body is already dying here, so it is not destroyed again
+            // (`destroyGhost`'s `bodyDying`).
+            onGhostDestroyed(sprites.sprite, () => {
+                if (this.ghosts.get(peerId) === ghost) this.destroyGhost(peerId, ghost, true);
             });
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
@@ -530,10 +566,24 @@ export class PeerGhostLayer {
         }
     }
 
-    private destroyGhost(peerId: string, ghost: PeerGhost): void {
+    /**
+     * Retire one body. `bodyDying` is the body's own DESTROY event calling
+     * (`onGhostDestroyed`), and then the sprite is left to finish dying.
+     * Phaser emits DESTROY after `Sprite.preDestroy` has dropped `anims` and
+     * before it clears `scene`, the guard against a second call, so
+     * destroying it again from inside the event threw on
+     * `this.anims.destroy()`. When the display list did that at a scene's
+     * shutdown, the throw broke off the shutdown and the handoff with it:
+     * a player who left the Guild Grounds for the Stadium while a peer still
+     * stood on the lawn kept the lawn on screen and never reached the floor
+     * (zosma-party, nightly run 47459928541).
+     */
+    private destroyGhost(peerId: string, ghost: PeerGhost, bodyDying = false): void {
+        // Off the map first, so the body's own destroy event finds it gone.
+        if (this.ghosts.get(peerId) === ghost) this.ghosts.delete(peerId);
         // Before the sprite dies, so a room reading it in `onDespawn` still can.
         this.opts.onDespawn?.(peerId);
-        ghost.sprite.destroy();
+        if (!bodyDying) ghost.sprite.destroy();
         ghost.shadow.destroy();
         ghost.label.destroy();
     }

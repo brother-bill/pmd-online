@@ -33,7 +33,7 @@ async function harness() {
         TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
         const save = TestBed.inject(SaveService);
         // Actual storage logic is tested; this collection-only harness has no home.
-        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64 });
+        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64 });
         return { db, save };
     }
     const h = await boot();

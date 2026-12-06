@@ -6,7 +6,6 @@ import { StoryStateService } from './story-state.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { TutorialSkipGrantService } from './tutorial-skip-grant.service';
 
 /** Local-only recovery core. Scene eligibility, cancellation, input retirement
  * and pre-gameplay admission belong to the separately wired UI phase. */
@@ -18,7 +17,6 @@ export class TutorialSkipService {
     private readonly story = inject(StoryStateService);
     private readonly deeds = inject(HomeDeedsService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly skipGrant = inject(TutorialSkipGrantService);
     private readonly recovering = new Map<string, Promise<boolean | 'stale'>>();
     /** Blocked passes per settlement id this page session; the next one salvages. */
     private readonly blocked = new Map<string, number>();
@@ -71,28 +69,10 @@ export class TutorialSkipService {
         const account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         for (let pass = 0; pass < BALANCE.tutorialSkipStaleRereads; pass++) {
             const outcome = await this.recoverCurrentSave();
-            if (outcome === true) await this.settleSkipGrant();
             if (outcome !== 'stale') return outcome;
             if (this.auth.accountVersion !== account || this.auth.isSignedIn() !== signedIn) return false;
         }
         return false;
-    }
-
-    /**
-     * A save that skipped before the skip grant existed (or whose grant was
-     * interrupted) is paid here, on its next Play. It never fails the Play:
-     * a grant that cannot finish is reported and retried on the next one.
-     */
-    private async settleSkipGrant(carried?: Readonly<Record<string, number>>, skipping = false,
-        active?: () => boolean): Promise<void> {
-        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
-        const alive = active ?? (() => this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn);
-        try {
-            await this.skipGrant.settle(alive, { skipping, carried });
-        } catch (error) {
-            if (!alive()) return;
-            this.crashReports.captureException(error, { tags: { where: 'tutorial-skip/grant' }, fingerprint: ['tutorial-skip/grant'] });
-        }
     }
 
     private async recoverCurrentSave(): Promise<boolean | 'stale'> {
@@ -155,6 +135,10 @@ export class TutorialSkipService {
             return await this.save.finishTutorialSkip(pending, generation, active, { stamp: false }) ? 'done' : 'finish';
         }
         if (!(await this.save.settleTutorialSkipGoods(pending, generation, active, { salvage, unpaid })) || !active()) return 'goods';
+        // A skip leaves the dungeon, which frees every stuck item (doc 30
+        // §1.4). Clearing flags is idempotent, so a replayed pass is safe.
+        await this.save.unstickAll(active);
+        if (!active()) return 'goods';
         // HomeDeeds owns its own save barrier. Never call it inside another.
         try {
             await this.deeds.grantTutorialPlot(active);
@@ -176,16 +160,11 @@ export class TutorialSkipService {
             });
             if (!marked) return 'beats';
         }
-        // The skip grant (owner 2026-12-02): what playing the tutorial would
-        // have given, less what the skip already carried off the floor. Its
-        // own receipts make it pay once; a failure here is retried on Play.
-        if (!salvage) {
-            const carried: Record<string, number> = {};
-            for (const good of pending.goods) carried[good.itemId] = good.qty;
-            await this.settleSkipGrant(carried, true, active);
-            if (!active()) return 'finish';
-        }
-        // No found-child or home.arrival stamps.
+        // No completion reward (owner 2026-12-04): a skip keeps what it carried
+        // off the floor and nothing else. The thanks reward's Poké, RP and
+        // materials, the floor items it did not pick up and any experience
+        // top-up are the tutorial's to pay, not the skip's (the 2026-12-02
+        // skip grant is withdrawn). No found-child or home.arrival stamps.
         // Real welcome presentation consumes pending-home only in phase two.
         return await this.save.finishTutorialSkip(pending, generation, active, { verify: !salvage }) ? 'done' : 'finish';
     }

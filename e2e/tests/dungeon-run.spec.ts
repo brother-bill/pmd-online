@@ -43,6 +43,10 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  * does not: its reload refetches the boot, the menus, the square and Tiny
  * Woods from `assets.tahatime.com` itself, with no copy to fall back on, so
  * the deploy tier still sees a CDN that is down or a file it does not have.
+ * The page asks `/assets-local` on its own origin and the e2e server fetches
+ * each file from the CDN (`scripts/lib/asset-proxy.mjs`) with no `Origin`
+ * header: a browser on localhost asking the CDN directly is what the CDN's
+ * origin guard refuses (epic 77).
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the

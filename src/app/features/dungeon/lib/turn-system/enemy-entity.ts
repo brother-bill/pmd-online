@@ -42,14 +42,17 @@ export class EnemyEntity implements DungeonEntity {
     heldItemSticky?: boolean;
     /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
     isBoss = false;
-    /** Weekly raid boss: steeper damage scalar plus a low-HP enrage phase. */
+    /** Weekly raid boss: steeper damage scalar, a low-HP enrage phase, and a Haze reset of a stacked foe. */
     isRaidBoss = false;
     isShiny = false;
     /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */
     isPassive = false;
     /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */
     shopPost?: GridPosition;
-    /** Mega forme suffix when an ally mega-evolves via a held stone. */
+    /**
+     * Mega forme suffix. Never set on a party ally: only the leader Mega
+     * Evolves (owner, 2026-12-04), and the leader is a `PlayerEntityAdapter`.
+     */
     megaForme?: string;
 
     /** AI memory: last known player position */
@@ -279,8 +282,8 @@ export class EnemyEntity implements DungeonEntity {
      * nothing claimed is undone on the third frame, or as soon as the leader
      * turns out not to be stepping.
      *
-     * Solo floors only: on a co-op floor `leaderStep()` and
-     * `leaderOvershoot()` are null and partners move on the shared world round.
+     * Solo floors only: on a co-op floor `leaderOvershoot()` is null and
+     * partners move on the shared world round.
      */
     private coastBehindLeader(tile: GridPosition, engine: TurnEngineContext): NonNullable<EnemyEntity['coast']> | null {
         this.endCoast(true);

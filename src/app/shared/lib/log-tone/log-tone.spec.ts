@@ -160,8 +160,8 @@ describe('segmentLine (doc 69 §5.2)', () => {
     });
 
     it('gives a param-less line one text segment and an empty one none', () => {
-        expect(segmentLine(logLine('dungeon.log.belly.starving'), en)).toEqual([
-            { kind: 'text', text: 'You\'re starving! You lost 1 HP.' },
+        expect(segmentLine(logLine('dungeon.log.belly.getting-empty'), en)).toEqual([
+            { kind: 'text', text: 'Your belly is getting empty...' },
         ]);
         expect(segmentLine(logLine('x'), () => '')).toEqual([]);
     });

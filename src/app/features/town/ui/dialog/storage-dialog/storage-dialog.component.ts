@@ -49,7 +49,11 @@ import {
 } from '../../../../../shared/lib/items/storage-quantity';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
+    HOME_CHEST_POOLS,
+    STORAGE_COUNTER_KEYS,
+    STORAGE_POOLS,
     matchesStorageKind,
+    perPool,
     storagePoolsForKind,
     type StorageKind,
     planPoolDeposit,
@@ -131,12 +135,6 @@ const VOICE: Readonly<
     },
 };
 
-/** Each limit's counter keys: the short form shown, and the sentence read out. */
-const COUNTER_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>> = {
-    kangaskhan: { label: 'capacity.kangaskhan', aria: 'capacity.aria.kangaskhan' },
-    home: { label: 'capacity.home', aria: 'capacity.aria.home' },
-};
-
 /** One limit's counter in the vault header: what is shown, and what is read out. */
 interface StorageCounter {
     pool: StoragePool;
@@ -166,10 +164,11 @@ function cellKey(cell: StorageCell): string {
 }
 
 /**
- * Kangaskhan Storage (doc 08 §4): move items bag ⇄ storage. Storage has two
+ * Kangaskhan Storage (doc 08 §4): move items bag ⇄ storage. Storage has three
  * limits over the same rows (doc 57): Kangaskhan's, from the team rank tier
- * (doc 04), and home storage, from the house tier, for "Base & garden"
- * items. The bag's slot cap applies on withdraw. Each tab counts the limits
+ * (doc 04), home storage, from the house tier, for furniture and tools, and
+ * the materials shelf, one flat high number, for crafting materials (§7).
+ * The bag's slot cap applies on withdraw. Each tab counts the limits
  * it is held to. Over-cap deliveries (run loot banked past a limit) sit in a
  * locked bin — withdraw-only until space frees up.
  *
@@ -257,10 +256,11 @@ function cellKey(cell: StorageCell): string {
  *
  * The same dialog, opened with `{ scope: 'home' }` from a chest at home. It
  * is a second door onto the same `pmdStorage` rows, not a container of its
- * own: All home, Crafting and Furniture & garden subsets, the home limit's
- * counter only, no travelling-Pokémon tab, and
- * a bag side that lists and deposits only home-pool items. Whatever else the
- * bag holds gets one line saying it goes to Kangaskhan.
+ * own: All home, Materials, Crafting and Furniture & garden subsets, the
+ * home limit's and the materials shelf's counters only, no
+ * travelling-Pokémon tab, and a bag side that lists and deposits only what
+ * is kept at home (`HOME_CHEST_POOLS`). Whatever else the bag holds gets one
+ * line saying it goes to Kangaskhan.
  */
 /**
  * The rows of tiles the shelf keeps on a short screen however little height
@@ -384,8 +384,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </h3>
                 } @else {
                 <!-- Only the limits the filter is showing: crafting can
-                     use both pools, furniture uses home storage,
-                     and "Everything" counts both. -->
+                     use every pool, materials the shelf, furniture home
+                     storage, and "Everything" counts all three. -->
                 <h3 class="section">
                     {{ t('story.storage.vault') }}
                     @for (counter of storageCounters(); track counter.pool) {
@@ -782,7 +782,14 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 color: var(--pmd-gold-bright);
             }
 
-            /* Two limits side by side in one header line. */
+            /* Up to three limits side by side in one header line. A narrow
+               line wraps BETWEEN counters, never inside one, so a number
+               is never split from its name. */
+            .counter {
+                display: inline-block;
+                white-space: nowrap;
+            }
+
             .counter + .counter {
                 margin-left: var(--ui-space-4);
             }
@@ -1000,12 +1007,13 @@ export class StorageDialogComponent {
     );
 
     /**
-     * The limit a deposit from this door may go to. Kangaskhan's counter
-     * takes anything (each item to its own limit); the chest takes the home
-     * pool only.
+     * The limits a deposit from this door may go to. Kangaskhan's counter
+     * takes anything (each item to its own limit); the chest takes what is
+     * kept at home, the home limit's and the materials shelf's
+     * (`HOME_CHEST_POOLS`).
      */
-    private readonly depositPool: StoragePool | undefined =
-        this.scope === 'home' ? 'home' : undefined;
+    private readonly depositPools: readonly StoragePool[] | undefined =
+        this.scope === 'home' ? HOME_CHEST_POOLS : undefined;
 
     /**
      * The first answer about Minecraft travel, asked as Kangaskhan's counter
@@ -1034,7 +1042,9 @@ export class StorageDialogComponent {
      * the filter splits by KIND and not by the ten registry categories.
      */
     protected readonly kinds: readonly StorageKind[] =
-        this.scope === 'home' ? ['base', 'crafting', 'furniture'] : ['all', 'dungeon', 'held', 'crafting', 'furniture'];
+        this.scope === 'home'
+            ? ['base', 'materials', 'crafting', 'furniture']
+            : ['all', 'dungeon', 'held', 'materials', 'crafting', 'furniture'];
     protected readonly kind = signal<StorageKind>(this.kinds[0]);
     /** The kind filter: an item tab with more than one kind to pick. */
     protected readonly filterShown = computed(() => !this.pokemonSide() && this.kinds.length > 1);
@@ -1085,6 +1095,8 @@ export class StorageDialogComponent {
                 return this.t('story.storage.filter.home_all');
             case 'crafting':
                 return this.t('story.storage.filter.crafting');
+            case 'materials':
+                return this.t('story.storage.filter.materials');
             case 'furniture':
                 return this.t('story.storage.filter.furniture');
             default:
@@ -1149,16 +1161,15 @@ export class StorageDialogComponent {
         { itemId: string; name: string; qty: number; stacks: number }[]
     >([]);
     protected readonly locked = signal<{ itemId: string; name: string; lockedQty: number }[]>([]);
-    /** Both limits' use, cap and waiting copies (doc 57), as the vault header counts them. */
-    private readonly usage = signal<StorageUsage>({
-        kangaskhan: { used: 0, cap: 0, locked: 0 },
-        home: { used: 0, cap: 0, locked: 0 },
+    /** Every limit's use, cap and waiting copies (doc 57), as the vault header counts them. */
+    private readonly usage = signal<StorageUsage>(perPool({ used: 0, cap: 0, locked: 0 }));
+    /** Every limit (doc 57): a deposit is held to its own item's. */
+    private readonly caps = computed<StorageCaps>(() => {
+        const usage = this.usage();
+        const caps = perPool(0);
+        for (const pool of STORAGE_POOLS) caps[pool] = usage[pool].cap;
+        return caps;
     });
-    /** Both limits (doc 57): a deposit is held to its own item's. */
-    private readonly caps = computed<StorageCaps>(() => ({
-        kangaskhan: this.usage().kangaskhan.cap,
-        home: this.usage().home.cap,
-    }));
     protected readonly notice = signal('');
     /** The bag's slot cap, which bounds how many a withdrawal can pick. */
     private readonly bagCap = signal(0);
@@ -1212,9 +1223,9 @@ export class StorageDialogComponent {
         return Math.max(1, clampQty(pick.qty, this.pickMax()));
     });
 
-    /** Whether this door takes an item: the chest only the home pool's. */
+    /** Whether this door takes an item: the chest only what is kept at home. */
     private accepts(itemId: string): boolean {
-        return this.depositPool === undefined || storagePoolFor(itemId) === this.depositPool;
+        return this.depositPools === undefined || this.depositPools.includes(storagePoolFor(itemId));
     }
 
     /** The bag rows this door can take — every row at Kangaskhan's. */
@@ -1270,14 +1281,16 @@ export class StorageDialogComponent {
     /** The vault header's counters: the limits the filter shows, in counter order. */
     protected readonly storageCounters = computed<StorageCounter[]>(() => {
         const usage = this.usage();
-        const pools = this.scope === 'home' ? ['home'] as const : storagePoolsForKind(this.kind());
+        const pools = storagePoolsForKind(this.kind()).filter(
+            pool => this.depositPools === undefined || this.depositPools.includes(pool),
+        );
         return pools.map(pool => {
             const { used, cap, locked } = usage[pool];
             const params = { used, max: cap };
             return {
                 pool,
-                label: this.t(COUNTER_KEYS[pool].label, params),
-                aria: this.t(COUNTER_KEYS[pool].aria, params),
+                label: this.t(STORAGE_COUNTER_KEYS[pool].label, params),
+                aria: this.t(STORAGE_COUNTER_KEYS[pool].aria, params),
                 locked,
                 lockedNote: this.t('story.storage.lockedNote', { n: locked }),
                 lockedAria: this.t('capacity.locked', { n: locked }),
@@ -1747,14 +1760,14 @@ export class StorageDialogComponent {
         if (!agreed) return;
         this.moving = true;
         try {
-            const result = await this.save.depositBagToStorage(this.depositPool);
+            const result = await this.save.depositBagToStorage(this.depositPools);
             const stored = result.moves.reduce((sum, move) => sum + move.qty, 0);
             const parts = [
                 stored > 0
                     ? this.t('story.storage.bulk.stored', { count: stored })
                     : this.t(this.voice.vaultFull),
             ];
-            const leftover = result.leftover.kangaskhan + result.leftover.home;
+            const leftover = STORAGE_POOLS.reduce((sum, pool) => sum + result.leftover[pool], 0);
             if (stored > 0 && leftover > 0) {
                 parts.push(this.t(this.voice.bulkLeftover, { count: leftover }));
             }

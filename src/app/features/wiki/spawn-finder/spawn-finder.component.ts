@@ -3,7 +3,9 @@ import {
 } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { DungeonSpawnRow, DungeonSpawns, SpawnIndex, SpeciesSpawns } from '../lib/spawn-index';
-import { TIER_WORDS, floorsText, percentText, searchSpecies } from '../lib/spawn-words';
+import {
+    DEX_GENERATIONS, TIER_WORDS, floorsText, generationLabel, percentText, placeText, searchSpecies, speciesOfGeneration,
+} from '../lib/spawn-words';
 import { WikiSpawnIndexService } from './spawn-index.service';
 
 /** The eighteen types, in the order the type chart lists them. */
@@ -15,13 +17,20 @@ export const FINDER_TYPES: readonly string[] = [
 /** How many species cards a search shows at once; the status line says when there are more. */
 export const FINDER_RESULT_LIMIT = 8;
 
-export type FinderMode = 'pokemon' | 'dungeon';
+export type FinderMode = 'pokemon' | 'dungeon' | 'dex';
 type SortKey = 'share' | 'name';
 
 /** A dungeon row with its species attached, for the dungeon view. */
 interface DungeonViewRow {
     readonly row: DungeonSpawnRow;
     readonly species: SpeciesSpawns | undefined;
+}
+
+/** One Pokédex row: a species and where it lives, in words. */
+interface DexViewRow {
+    readonly species: SpeciesSpawns;
+    /** Each dungeon it lives in, then each other way in. */
+    readonly places: readonly string[];
 }
 
 /** One evolution relative and where it lives. */
@@ -33,8 +42,10 @@ interface RelativeView {
 /**
  * "Where Pokémon live" (owner 2026-12-02): search a Pokémon by its English,
  * Spanish or Japanese name and see every dungeon it spawns in, or pick a
- * dungeon and see who lives there, most common first. Filters by type and by
- * whether a wild one can be recruited.
+ * dungeon and see who lives there, most common first, or browse the Pokédex
+ * a generation at a time with every Pokémon's habitats on its row (Discord
+ * #chat, 2026-12-05). Filters by type and by whether a wild one can be
+ * recruited.
  *
  * The data is `buildSpawnIndex` over the live spawn tables, loaded the
  * first time the finder scrolls near the screen or is touched
@@ -65,6 +76,8 @@ export class WikiSpawnFinderComponent {
     protected readonly tierWords = TIER_WORDS;
     protected readonly floorsText = floorsText;
     protected readonly percentText = percentText;
+    protected readonly generations = DEX_GENERATIONS;
+    protected readonly generationLabel = generationLabel;
 
     protected readonly index = signal<SpawnIndex | null>(null);
     protected readonly loadState = signal<'idle' | 'loading' | 'failed'>('idle');
@@ -74,6 +87,8 @@ export class WikiSpawnFinderComponent {
     readonly typeFilter = signal('');
     readonly recruitableOnly = signal(false);
     readonly dungeonId = signal('');
+    /** The Pokédex's generation, an index into `DEX_GENERATIONS`. */
+    readonly generation = signal(0);
     readonly sortKey = signal<SortKey>('share');
     readonly sortDescending = signal(true);
 
@@ -115,11 +130,35 @@ export class WikiSpawnFinderComponent {
             : sign * a.row.species.localeCompare(b.row.species));
     });
 
+    /** The generation's species that pass the filters, in dex order, each with where it lives. */
+    protected readonly dexRows = computed<DexViewRow[]>(() => {
+        const index = this.index();
+        if (!index) return [];
+        const type = this.typeFilter();
+        const recruitable = this.recruitableOnly();
+        return speciesOfGeneration(index, DEX_GENERATIONS[this.generation()])
+            .filter(species => (!type || species.types.includes(type as never)) && (!recruitable || this.recruitableInWild(species)))
+            .map(species => ({ species, places: this.placesOf(species) }));
+    });
+
     /** One sentence for the live region: what is on screen now. */
     protected readonly status = computed(() => {
         const state = this.loadState();
         if (!this.index()) {
             return state === 'failed' ? 'The spawn tables did not load.' : 'Loading the spawn tables…';
+        }
+        if (this.mode() === 'dex') {
+            const generation = DEX_GENERATIONS[this.generation()];
+            const all = speciesOfGeneration(this.index()!, generation);
+            const shown = this.dexRows().length;
+            const head = `Generation ${generation.gen} (${generation.region})`;
+            if (shown === all.length) {
+                const living = all.filter(species => species.foundIn.length > 0).length;
+                return `${head}: ${all.length} Pokémon, ${living} of them live in a dungeon.`;
+            }
+            return shown === 0
+                ? `${head}: none of its ${all.length} Pokémon match the filters.`
+                : `${head}: ${shown} of its ${all.length} Pokémon match the filters.`;
         }
         if (this.mode() === 'dungeon') {
             const dungeon = this.dungeon();
@@ -216,6 +255,20 @@ export class WikiSpawnFinderComponent {
             });
     }
 
+    /**
+     * A Pokédex row's habitats: each dungeon, then every other way in, and
+     * for a Pokémon with neither, the one it evolves from.
+     */
+    private placesOf(species: SpeciesSpawns): string[] {
+        const places = [
+            ...species.foundIn.map(({ dungeonId, row }) => placeText(this.dungeonName(dungeonId), row)),
+            ...species.otherShort,
+        ];
+        if (places.length > 0) return places;
+        const from = species.family?.steps.find(step => step.to === species.name)?.from;
+        return [from ? `No wild home: evolves from ${from}` : 'Not found anywhere yet'];
+    }
+
     protected cardId(species: SpeciesSpawns): string {
         return `finder-${species.dexNo}-${species.name.replace(/[^A-Za-z0-9]+/g, '-')}`;
     }
@@ -237,6 +290,10 @@ export class WikiSpawnFinderComponent {
 
     protected onRecruitable(event: Event): void {
         this.recruitableOnly.set((event.target as HTMLInputElement).checked);
+    }
+
+    protected onGeneration(event: Event): void {
+        this.generation.set(Number((event.target as HTMLSelectElement).value));
     }
 
     protected onDungeon(event: Event): void {

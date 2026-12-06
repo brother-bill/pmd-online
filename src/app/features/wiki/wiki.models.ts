@@ -1,8 +1,34 @@
+/**
+ * A picture from the game's own art, named rather than linked, so the
+ * reader and the static pages each find it their own way: `item` is the
+ * item's icon (`itemIconChain`, the CDN's `item/` sprite), `species` the
+ * Pokémon's portrait (`loadSpeciesPortraitUrl` in the reader, the
+ * portrait snapshot on a static page).
+ *
+ * It always sits beside its name in words, so it is drawn as decoration
+ * (empty alt): a screen reader hears the name once, and nothing is said by
+ * the picture alone.
+ */
+export type WikiArt =
+    | { kind: 'item'; itemId: string }
+    | { kind: 'species'; species: string };
+
 /** Plain content, deliberately no HTML: Angular escapes everything we render. */
 export interface WikiTable {
     caption: string;
     headings: readonly string[];
     rows: readonly (readonly string[])[];
+    /**
+     * Pictures for each row, drawn in its first cell before the name: one
+     * entry per row, in row order (an empty list for a row with none).
+     */
+    rowArt?: readonly (readonly WikiArt[])[];
+    /**
+     * Keep every word whole: a narrow screen scrolls the table sideways in
+     * its region instead of splitting a word down a squeezed column. For a
+     * table whose long cells would crush its short ones.
+     */
+    wholeWords?: boolean;
 }
 
 /** A link: `/wiki#id` for a section of this page, otherwise an https page elsewhere. */
@@ -46,7 +72,26 @@ export interface WikiCaptureFigure {
     journalAction?: never;
 }
 
-export type WikiFigure = WikiTimelapseFigure | WikiCaptureFigure;
+/**
+ * A set of tiles, each the game's own art with its name and a line of
+ * words under it: the Eeveelution chart, the deposit boxes. Everything a
+ * tile says is in its words; the pictures are drawn beside them.
+ */
+export interface WikiGalleryFigure {
+    kind: 'gallery';
+    caption: string;
+    tiles: readonly WikiGalleryTile[];
+    journalAction?: never;
+}
+
+export interface WikiGalleryTile {
+    /** Drawn left to right: a Pokémon's portrait, then the item it takes. */
+    art: readonly WikiArt[];
+    label: string;
+    detail?: string;
+}
+
+export type WikiFigure = WikiTimelapseFigure | WikiCaptureFigure | WikiGalleryFigure;
 
 /**
  * A diagram drawn as plain text: numbered boxes joined by arrows, read in

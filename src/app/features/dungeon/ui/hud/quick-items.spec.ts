@@ -6,7 +6,14 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { logText } from '../../../../../testing/log-text';
-import { QUICK_SLOT_COUNT, quickItemSlots } from './quick-items';
+import {
+    QUICK_SLOT_COUNT,
+    clampPage,
+    quickItemPage,
+    quickItemSlots,
+    quickPageCount,
+    quickStripMove,
+} from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { InventoryItem } from '../../lib/turn-system';
@@ -39,10 +46,77 @@ describe('the quick slots fill themselves from the bag', () => {
         expect(quickItemSlots(bag).map(s => s.bagIndex)).toEqual([3]);
     });
 
-    it('takes the first eight', () => {
+    it('takes every usable stack (the bar pages them), or the first `count` when asked', () => {
         const bag = Array.from({ length: 12 }, () => stack(BERRY));
-        expect(quickItemSlots(bag)).toHaveLength(QUICK_SLOT_COUNT);
+        expect(quickItemSlots(bag)).toHaveLength(12);
+        expect(quickItemSlots(bag, QUICK_SLOT_COUNT)).toHaveLength(8);
         expect(QUICK_SLOT_COUNT).toBe(8);
+    });
+});
+
+describe('the quick strip’s pages (doc 86 §4)', () => {
+    const slots = quickItemSlots(Array.from({ length: 19 }, () => stack(BERRY)));
+
+    it('are eight cells each, never fewer than one page, and snap: the last one pads with empty cells', () => {
+        expect(quickPageCount(0)).toBe(1);
+        expect(quickPageCount(8)).toBe(1);
+        expect(quickPageCount(9)).toBe(2);
+        expect(quickPageCount(19)).toBe(3);
+        expect(quickItemPage(slots, 0).map(c => c?.bagIndex)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect(quickItemPage(slots, 2).map(c => c?.bagIndex ?? null)).toEqual([16, 17, 18, null, null, null, null, null]);
+    });
+
+    it('hold a page asked for out of range to the pages there are (a bag that shrank)', () => {
+        expect(clampPage(5, 3)).toBe(2);
+        expect(clampPage(-1, 3)).toBe(0);
+        expect(clampPage(2, 0)).toBe(0);
+        expect(quickItemPage(slots, 9)[0]?.bagIndex).toBe(16);
+    });
+});
+
+describe('the quick strip’s keys the roving toolbar leaves to it (doc 86 §3)', () => {
+    const arrows = { forward: 'ArrowRight', backward: 'ArrowLeft' };
+    // Three pages: 8, 8 and 3 items
+    const counts = [8, 8, 3];
+
+    it('an arrow inside a page is the toolbar’s own move', () => {
+        expect(quickStripMove('ArrowRight', { page: 0, slot: 3 }, counts, arrows)).toBeNull();
+        expect(quickStripMove('ArrowLeft', { page: 1, slot: 3 }, counts, arrows)).toBeNull();
+    });
+
+    it('an arrow off a page’s end continues on the next or previous page', () => {
+        expect(quickStripMove('ArrowRight', { page: 0, slot: 7 }, counts, arrows)).toEqual({ page: 1, slot: 0 });
+        expect(quickStripMove('ArrowLeft', { page: 1, slot: 0 }, counts, arrows)).toEqual({ page: 0, slot: 7 });
+        expect(quickStripMove('ArrowLeft', { page: 2, slot: 0 }, counts, arrows)).toEqual({ page: 1, slot: 7 });
+    });
+
+    it('off the strip’s very ends the arrows wrap round it, as the toolbar wraps round one page', () => {
+        expect(quickStripMove('ArrowRight', { page: 2, slot: 2 }, counts, arrows)).toEqual({ page: 0, slot: 0 });
+        expect(quickStripMove('ArrowLeft', { page: 0, slot: 0 }, counts, arrows)).toEqual({ page: 2, slot: 2 });
+    });
+
+    it('Home and End reach the whole strip’s first and last item', () => {
+        expect(quickStripMove('Home', { page: 2, slot: 1 }, counts, arrows)).toEqual({ page: 0, slot: 0 });
+        expect(quickStripMove('End', { page: 0, slot: 1 }, counts, arrows)).toEqual({ page: 2, slot: 2 });
+    });
+
+    it('one page in all: every arrow, Home and End are the toolbar’s', () => {
+        for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+            expect(quickStripMove(key, { page: 0, slot: 4 }, [5], arrows)).toBeNull();
+        }
+    });
+
+    it('Up and Down move a row of the grid, and stay put off its edge', () => {
+        expect(quickStripMove('ArrowDown', { page: 0, slot: 1 }, counts, arrows)).toEqual({ page: 0, slot: 5 });
+        expect(quickStripMove('ArrowUp', { page: 0, slot: 5 }, counts, arrows)).toEqual({ page: 0, slot: 1 });
+        expect(quickStripMove('ArrowUp', { page: 0, slot: 2 }, counts, arrows)).toBe('stay');
+        // The short last page: nothing under slot 1
+        expect(quickStripMove('ArrowDown', { page: 2, slot: 1 }, counts, arrows)).toBe('stay');
+    });
+
+    it('right to left: the arrows swap', () => {
+        const rtl = { forward: 'ArrowLeft', backward: 'ArrowRight' };
+        expect(quickStripMove('ArrowLeft', { page: 0, slot: 7 }, counts, rtl)).toEqual({ page: 1, slot: 0 });
     });
 });
 
@@ -61,7 +135,7 @@ function render(bag: InventoryItem[]) {
         ],
     });
     const fixture = TestBed.createComponent(DungeonQuickItemsComponent);
-    const used: number[] = [];
+    const used: { slot: number; bagIndex: number }[] = [];
     let bag$ = 0;
     let menu$ = 0;
     fixture.componentInstance.use.subscribe(i => used.push(i));
@@ -99,10 +173,10 @@ describe('the quick item slots', () => {
         expect(view.slot(1).querySelector('.count')?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('a click asks to use THAT bag stack, and the overlay’s key reaches the same slot', () => {
+    it('a click names its slot and THAT bag stack, and the overlay’s key reaches the same slot', () => {
         const view = render([stack(ORB), stack(BERRY, 2)]);
         view.slot(1).click();
-        expect(view.used).toEqual([1]);
+        expect(view.used).toEqual([{ slot: 0, bagIndex: 1 }]);
         expect(view.fixture.componentInstance.bagIndexFor(1)).toBe(0);
         expect(view.fixture.componentInstance.bagIndexFor(5)).toBeNull();
     });

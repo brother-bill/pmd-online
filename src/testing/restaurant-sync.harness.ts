@@ -53,6 +53,12 @@ export class FakeKitchenRoom {
     private readonly members = new Map<string, FakeKitchenTransport>();
     /** Every transport ever made — a reconnect reuses its peer's, handlers and all. */
     private readonly transports = new Map<string, FakeKitchenTransport>();
+    /**
+     * In flight, kept in delivery order — `at`, then send order — by
+     * inserting each one in its place. The rig steps every 10 ms and most
+     * steps deliver nothing, so `advance` reads the head instead of
+     * filtering and sorting the whole queue every step.
+     */
     private queue: InFlight[] = [];
     private order = 0;
 
@@ -95,16 +101,27 @@ export class FakeKitchenRoom {
         for (const target of targets) {
             if (this.rng() < drop) continue;
             const at = this.now + lo + Math.floor(this.rng() * (hi - lo + 1));
-            this.queue.push({ at, order: this.order++, from, to: target, action: message.a, raw });
+            this.enqueue({ at, order: this.order++, from, to: target, action: message.a, raw });
         }
+    }
+
+    /** After every entry due no later than it: `order` only grows, so that is its place in (at, order). */
+    private enqueue(m: InFlight): void {
+        const queue = this.queue;
+        let i = queue.length;
+        while (i > 0 && queue[i - 1].at > m.at) i--;
+        queue.splice(i, 0, m);
     }
 
     /** Move the clock and deliver everything now due, oldest first. */
     advance(ms: number): void {
         this.now += ms;
-        const due = this.queue.filter(m => m.at <= this.now).sort((a, b) => a.at - b.at || a.order - b.order);
-        if (due.length === 0) return;
-        this.queue = this.queue.filter(m => m.at > this.now);
+        let n = 0;
+        while (n < this.queue.length && this.queue[n].at <= this.now) n++;
+        if (n === 0) return;
+        // Taken off before delivery: whatever a delivery sends lands in the
+        // queue for a later step, even at a zero latency.
+        const due = this.queue.splice(0, n);
         for (const m of due) {
             const target = this.members.get(m.to);
             if (!target || !this.members.has(m.from)) continue;

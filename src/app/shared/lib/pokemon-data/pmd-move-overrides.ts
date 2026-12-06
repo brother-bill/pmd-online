@@ -1,6 +1,7 @@
 import type { MoveCategory } from '@pkmn/data';
 import type { StatusType } from '../../types/status';
 import type { MoveDamageRule } from './pmd-move-power';
+import type { MoveMechanicsOverride } from './move-rules/mechanics-types';
 import type {
     PMDMoveRange,
     PMDMoveTarget,
@@ -46,10 +47,17 @@ export interface PMDMoveOverride {
      * status, in place of the dex's mainline `chance`. Keyed by the status
      * the secondary lays (`mapDexStatus` of its `status` or
      * `volatileStatus`), so one move's effects can differ: Fire Fang's
-     * burn and its cringe are two rows. Read by the turn system's
-     * `secondaryChance`.
+     * burn and its cringe are two rows. The override layer of every effect
+     * chance in the move mechanics profile (`move-rules/move-rule.ts`,
+     * `resolveEffectChance`), above the EoS table of the effect's rule file.
      */
     pmdEffectChance?: Partial<Record<StatusType, number>>;
+    /**
+     * This game's pins on the move mechanics profile's other fields (hit
+     * count, recoil, drain, stages, self-KO, charge, recharge), the override
+     * layer of `getMoveMechanics` (doc 83 §4.7). No row sets one yet.
+     */
+    mechanics?: MoveMechanicsOverride;
 }
 
 /**
@@ -60,61 +68,99 @@ export interface PMDMoveOverride {
 export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy'>;
 
 /**
- * The hand-written rows of PMD_MOVE_OVERRIDES (below, where the EoS effect
- * chances are folded in). Keys are lowercased move IDs (@pkmn/data format).
+ * Known PMD move overrides: the hand-written rows. Keys are lowercased move
+ * IDs (@pkmn/data format). Explorers of Sky's cringe chances are not rows
+ * here: an EoS fact is the layer UNDER an override (doc 83 §2), so they are
+ * the EoS table of `move-rules/flinch.ts`.
  */
-const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
+export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // Variable/fixed moves must opt into a rule. EoS values: each move's
     // Bulbapedia "Pokémon Mystery Dungeon series" table; see also docs/faq/movelist.txt.
-    grassknot: { pmdPower: 1, damageRule: 'target-weight' },
-    flail: { pmdPower: 2, damageRule: 'user-hp' },
-    reversal: { pmdPower: 2, damageRule: 'user-hp' },
-    gyroball: { pmdPower: 1, damageRule: 'half-speed' },
-    crushgrip: { pmdPower: 15, damageRule: 'target-hp' },
-    wringout: { pmdPower: 1, damageRule: 'target-hp' },
-    trumpcard: { pmdPower: 1, damageRule: 'pp' },
+    // The multiplier tiers are EoS's (`PMD_VARIABLE_DAMAGE`), but the POWER
+    // they multiply is on @smogon/calc's scale (doc 83 §6(a)): EoS's power
+    // bars (Flail 2, Wring Out 1, Low Kick 7) are added to Attack in EoS's
+    // own formula, and fed to this one as base power they dealt 1 to 3
+    // damage where Tackle dealt 11 to 15. Each power is the main series' own
+    // at the point where EoS's multiplier is ×1.
+    grassknot: { pmdPower: 80, damageRule: 'target-weight' }, // main series 50-99.9 kg; EoS ×1 is 50-60 kg
+    flail: { pmdPower: 40, damageRule: 'user-hp' }, // main series at half HP, where EoS starts raising it
+    reversal: { pmdPower: 40, damageRule: 'user-hp' }, // as Flail
+    gyroball: { pmdPower: 26, damageRule: 'half-speed' }, // main series at equal Speed: ⌊25 × 1⌋ + 1
+    crushgrip: { pmdPower: 120, damageRule: 'target-hp' }, // main series at full HP
+    wringout: { pmdPower: 120, damageRule: 'target-hp' }, // main series at full HP
+    trumpcard: { pmdPower: 40, damageRule: 'pp' }, // main series with five or more PP left
+    // Eruption and Water Spout keep the dex's 150 and take EoS's falloff on
+    // the user's HP, in place of the calc's 150 × HP ÷ max HP.
+    eruption: { damageRule: 'user-hp-falloff' },
+    waterspout: { damageRule: 'user-hp-falloff' },
+    // Assurance doubles on a target at half HP or less (EoS), on the dex's
+    // 60. The main series' "hit already this turn" has no dungeon meaning.
+    assurance: { damageRule: 'target-half-hp' },
 
-    // No EoS counterpart (introduced after gen 4): keep the existing calc's
-    // speed-ratio, weight-ratio and target-HP rules, explicitly, not a fallback.
-    electroball: { damageRule: 'mainline' },
-    heavyslam: { damageRule: 'mainline' },
-    heatcrash: { damageRule: 'mainline' },
-    hardpress: { damageRule: 'mainline' },
+    // No EoS counterpart (introduced after gen 4): doc 83 §3.2's rule, the
+    // nearest EoS sibling's rule shape, with each move's own main-series
+    // power at the sibling's ×1 point, and the later Mystery Dungeon games'
+    // reading where they have the move (Bulbapedia).
+    electroball: { pmdPower: 60, damageRule: 'faster-user' }, // Gyro Ball turned round: ×1.5 when faster (GtI, SMD); 60 at equal Speed
+    // Ruled here, not by @smogon/calc's own Acrobatics case: the rule renames
+    // the move for the calc, so no dungeon item name reaches its item checks.
+    acrobatics: { damageRule: 'empty-hand' }, // ×2 only when the user holds no item (SMD); the dex's 55 with one
+    heavyslam: { pmdPower: 40, damageRule: 'weight-ratio' }, // Low Kick's weight classes over both weights (GtI, SMD)
+    heatcrash: { pmdPower: 40, damageRule: 'weight-ratio' }, // as Heavy Slam
+    venoshock: { damageRule: 'poisoned-target' }, // the dex's 65, ×2 on a poisoned or badly poisoned target (GtI, SMD)
+    hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
+    stompingtantrum: { damageRule: 'last-move-failed' }, // ×BALANCE.stompingTantrumFailedScalar after the user's last move failed (RTDX); its own power otherwise
+    lashout: { damageRule: 'lowered-user' }, // Gyro Ball's ×2, on a lowered stage; 75 when none is
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
     // bodies rather than @smogon/calc's species-built ones: the calc's
     // Final Gambit spent an HP total the user does not have, and Dragon Rage
     // was mainline's 40 instead of EoS's 30. No variance, crit, stat or STAB
-    // term; a mainline 0x match-up is still no effect.
+    // term; a mainline 0x match-up is still no effect. Psywave alone takes
+    // type matchup and STAB, as in EoS.
     sonicboom: { damageRule: 'fixed' },
-    finalgambit: { damageRule: 'fixed' }, // the user's HP, and the user faints
-    superfang: { damageRule: 'fixed', particleKey: 'Fangs_RSE' }, // the GBA-style bite
+    // The user's real HP (the main series' rule). What it costs the user is
+    // the self-KO rule's (§3.16, §4.5): 1 HP left, as Memento leaves it.
+    finalgambit: {
+        damageRule: 'fixed',
+        pmdDescription: "Deals damage equal to the user's HP. If it lands, the user is left with 1 HP.",
+    },
+    superfang: { damageRule: 'fixed', particleKey: 'Fangs_RSE' }, // the GBA-style bite; fails on 1 HP (EoS)
     naturesmadness: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
     ruination: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
-    guardianofalola: { damageRule: 'fixed' }, // three quarters of the target's HP
+    guardianofalola: { damageRule: 'fixed' }, // three quarters of the target's HP, by Super Fang's rule
     endeavor: { damageRule: 'fixed', particleKey: 'Crush_Grip_Hit' }, // the HP-scaled crush family
-    // One-hit KOs: the target's whole HP. Sturdy refuses them outright.
-    fissure: { damageRule: 'ohko' },
-    guillotine: { damageRule: 'ohko' },
-    sheercold: { damageRule: 'ohko' },
-    horndrill: { damageRule: 'ohko', particleKey: 'Guillotine' }, // the OHKO family's own art
+    // One-hit KOs: the target's whole HP. Sturdy at full HP survives on 1.
+    // EoS's 20% accuracy, then doc 83 §4.5's limits (`move-rules/ohko.ts`):
+    // no effect on a boss or a higher level, +1% a level above, 50% at most.
+    fissure: { damageRule: 'ohko', pmdAccuracy: 20 },
+    guillotine: { damageRule: 'ohko', pmdAccuracy: 20 },
+    sheercold: { damageRule: 'ohko', pmdAccuracy: 20 },
+    horndrill: { damageRule: 'ohko', pmdAccuracy: 20, particleKey: 'Guillotine' }, // the OHKO family's own art
     // Variable type or power, settled once per use by the turn resolver.
     present: { damageRule: 'present' }, // a 40/80/120 gift, or the target healed
     naturalgift: { damageRule: 'natural-gift' }, // the held Berry's type and power
     hiddenpower: { damageRule: 'hidden-power' }, // the dungeon's type and power
 
     // Turn-system effects, NOT attack powers: the combat resolver branches
-    // each by name before range resolution (combat-resolver.ts), and the
-    // damage entry point rejects a call into the power formula.
-    // Counter / Mirror Coat / Metal Burst lay reactive statuses on the user
-    // (EoS: docs/faq/movelist.txt), Bide stores the damage it takes for a
-    // turn, Beat Up summons the team and Fling throws the foe in front.
-    // Comeuppance has no EoS counterpart and keeps the mainline payback.
+    // each before range resolution (combat-resolver.ts), and the damage
+    // entry point rejects a call into the power formula. What each counter
+    // move does, with its numbers, is `move-rules/counter.ts`: Counter,
+    // Payback, Mirror Coat and Metal Burst lay reactive states on the user,
+    // and Bide, Revenge and Avalanche store the damage the user takes and
+    // pay it back doubled (EoS gives Payback the Counter status and the
+    // other two the Bide status). Comeuppance has no EoS counterpart and
+    // keeps the mainline payback. Beat Up summons the team and Fling throws
+    // the foe in front. Each keeps its dex category: the one a reactive
+    // state answers, and what marks the move as one that fights.
     beatup: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0 }, // EoS "Other"
     fling: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, particleKey: 'Knock_Off', vfxAnchor: 'target' }, // EoS "Other"; something thrown at them — it lands on them, not the thrower
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
+    payback: { damageRule: 'resolver' }, // the Counter status (EoS)
+    revenge: { damageRule: 'resolver' }, // the Bide status (EoS)
+    avalanche: { damageRule: 'resolver' }, // the Bide status (EoS)
 
-    punishment: { pmdPower: 1, damageRule: 'punishment' }, // boost count, ignores boosted Defense
+    punishment: { pmdPower: 60, damageRule: 'punishment' }, // main series with no boosts; EoS adds them to Attack and ignores boosted Defense
 
     // ─── Particles for common melee (ranges come from canon/classifier) ───
     tackle: { particleKey: 'Hit_Neutral' },
@@ -189,8 +235,15 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
     airslash: { particleKey: 'Air_Slash_Particle' },
 
     // ─── Particles for AoE (ranges from canon) ───
-    explosion: { particleKey: 'Explosion' },
-    selfdestruct: { particleKey: 'Explosion' },
+    // The explosions' bite is EoS's flat one (doc 83 §3.16, `move-rules/self-ko.ts`).
+    explosion: { particleKey: 'Explosion', damageRule: 'fixed' },
+    selfdestruct: { particleKey: 'Explosion', damageRule: 'fixed' },
+    // Self-Destruct's blast: doc 83 §4.5's rule for a non-EoS explosion.
+    mistyexplosion: {
+        damageRule: 'fixed',
+        pmdDescription:
+            'The user explodes as Self-Destruct does: every Pokémon next to it, the user too, is caught. A teammate loses half its HP, any other Pokémon a set 40 HP. Damp or rain stops it.',
+    },
     surf: { particleKey: 'Water_Column_Ranger' },
     heatwave: { particleKey: 'Blast_Burn' },
     discharge: { particleKey: 'Discharge', beamFallbackKey: 'Lightning' }, // canon: room-wide, not around-1
@@ -206,33 +259,40 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
     junglehealing: { range: 'room', target: 'party', cutsCorners: true },
     lunarblessing: { range: 'room', target: 'party', cutsCorners: true },
     floralhealing: { range: 'front-1', target: 'ally', cutsCorners: true },
-    roar: { range: 'front-1', target: 'enemy', cutsCorners: false },
+    // Roar has no range row: its Explorers range (Front, Enemy, no corners)
+    // is the canon table's EoS default now (pmd-canon-ranges.ts).
 
-    // ─── Deliberate deviations from canon ───
-    // No charge-turn mechanic exists: Solar Beam plays as the line it fires,
-    // instead of canon's charge-then-front-hit.
+    // ─── Range rows checked against Explorers of Sky (doc 83 §4.7) ───
+    // Each was read off its Bulbapedia page's Mystery Dungeon table on
+    // 2026-12-05. None of these keeps a range override, so each plays its
+    // EoS row from pmd-canon-ranges.ts; the visual fields stay.
+    //
+    // Solar Beam: Explorers is Front, Enemy, cuts corners (charge, then the
+    // hit in front). The old front-10 line stood in for a charge turn the
+    // engine did not have; it has one now (`deferred.ts`, the dex `charge`
+    // flag), so the reason is gone and the canon row plays.
     solarbeam: {
-        range: 'front-10',
-        cutsCorners: true,
         animationType: 'beam',
         particleKey: 'Solar_Beam_Particle',
         beamKey: 'Beam',
     },
-    // Rock Slide isn't in the wiki tables; room-wide matches how our boss
-    // fights already use it.
+    // Rock Slide: Explorers is Front, Enemy, no corners. It is an EoS move,
+    // only missing from the wiki's range LIST (which leaves the default
+    // out), and room-wide with a 30% cringe on every foe it could stop a
+    // whole room's turns at once (doc 83 §5.1). The rocks still fall on the
+    // target (`special`).
     rockslide: {
-        range: 'room',
-        target: 'enemy',
         animationType: 'special',
         particleKey: 'Stone_Edge_Rock',
     },
-    // Ranged status: PMD canon has no entry for these mainline staples, and
-    // the classifier would make them front-tile. Our game treats them as
-    // aimed projectiles — more interesting on both sides of the HUD.
+    // Thunder Wave, Will-O-Wisp, Toxic and Confuse Ray: Explorers is the
+    // enemy in front for all four (Will-O-Wisp cuts corners, the others do
+    // not). The front-10 rows said canon had no entry; it does, the wiki's
+    // range list just leaves the default out. A ten-tile Thunder Wave or
+    // Confuse Ray is also a sure turn-cost from out of reach (doc 83 §5.1),
+    // and Toxic and Will-O-Wisp were ranged only to match those two. They
+    // still fly as projectiles.
     thunderwave: {
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
         particleKey: 'Wave_Circle_Yellow',
         // The paralysis bolt, on the target (doc 30 §3.3) — see the beam block
@@ -240,24 +300,14 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
         beamShape: 'column',
     },
     willowisp: {
-        // Canon is front-tile; kept ranged for parity with thunderwave/toxic
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
         particleKey: 'Will_O_Wisp',
     },
     toxic: {
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
         particleKey: 'Poison_Ball_Ranger',
     },
     confuseray: {
-        range: 'front-10',
-        target: 'enemy',
-        cutsCorners: true,
         animationType: 'projectile',
     },
 
@@ -274,6 +324,11 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
     // each foe on the floor (its move data: accuracy 15, second accuracy 125,
     // which is sure). That roll is what keeps the song from ending the
     // whole floor: it reaches every foe, and about one in seven hears it.
+    // Its range stays EoS's (Entire floor, Enemy; Bulbapedia read
+    // 2026-12-05), not doc 83 §5.2's room: the Perish Song ticket (#2229)
+    // chose the EoS reach with this roll as its balance. `RangeResolver`
+    // reads the floor's foes and drops any inside a wall the singer could
+    // not stand in.
     perishsong: { pmdAccuracy: 15 },
 
     // ─── Beams (doc 30 §3.3, A5) ───
@@ -378,6 +433,28 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
             'Seals the last move the target used. That one move cannot be chosen again until the seal wears off; everything else, and the regular attack, still work.',
     },
 
+    // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
+    // The mainline shortDesc says these faint or cost the user outright;
+    // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).
+    mindblown: {
+        pmdDescription:
+            'Hits every Pokémon next to the user. The user pays half its max HP whether it hits or not, but never drops below 1 HP.',
+    },
+    steelbeam: {
+        pmdDescription: 'Hits a target from range. The user pays half its max HP whether it hits or not, but never drops below 1 HP.',
+    },
+    chloroblast: {
+        pmdDescription: 'Hits a target from range. If it deals damage, the user pays half its max HP, but never drops below 1 HP.',
+    },
+    clangoroussoul: {
+        pmdDescription:
+            'The user pays a third of its max HP to raise its Attack, Defense, Special Attack, Special Defense and speed. Fails if its HP is that low or lower.',
+    },
+    filletaway: {
+        pmdDescription:
+            'The user pays half its max HP to raise its Attack, Special Attack and speed. Fails if its HP is that low or lower.',
+    },
+
     // ─── Typeless moves ───
     struggle: {
         isTypeless: true,
@@ -435,9 +512,9 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
     // that one enemy (MOVE_INFLICTED_STATUSES).
     imprison: { particleKey: 'X_RSE', range: 'front-1', target: 'enemy', cutsCorners: false }, // ditto, both ways round
     block: { particleKey: 'Mean_Look.None' }, // the no-escape stare (one of its two versions)
-    // Roar's and Whirlwind's EoS range (dungeon moves 2/2): the enemy in
-    // front, no corners; `CombatResolver.resolveBlowAway` blows it back.
-    whirlwind: { particleKey: 'Gust_Wind', range: 'front-1', target: 'enemy', cutsCorners: false }, // blown away
+    // Whirlwind's EoS range (the enemy in front, no corners) is the canon
+    // table's EoS default now; `CombatResolver.resolveBlowAway` blows it back.
+    whirlwind: { particleKey: 'Gust_Wind' }, // blown away
     smokescreen: { particleKey: 'Smoke_Black' },
     odorsleuth: { particleKey: 'Foresight_Glass' }, // the Foresight lens
     sweetscent: { particleKey: 'Puff_Pink' }, // a scent, not a hit
@@ -495,7 +572,7 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
     doublekick: { particleKey: 'Close_Combat' }, // the limb flurry
     triplekick: { particleKey: 'Close_Combat' },
     rollingkick: { particleKey: 'Close_Combat' },
-    lowkick: { pmdPower: 7, damageRule: 'target-weight', particleKey: 'Close_Combat' },
+    lowkick: { pmdPower: 80, damageRule: 'target-weight', particleKey: 'Close_Combat' }, // as Grass Knot
     jumpkick: { particleKey: 'Sky_Uppercut' }, // a strike from above
     highjumpkick: { particleKey: 'Sky_Uppercut' },
     submission: { particleKey: 'Superpower' }, // the grapple
@@ -623,63 +700,6 @@ const HAND_OVERRIDES: Record<string, PMDMoveOverride> = {
     silverwind: { particleKey: 'Gust.None' }, // the white whirlwind, one layer
 };
 
-/**
- * Explorers of Sky's cringe chance for every flinch move it has, in percent.
- * Mainline's are not EoS's: the dex gives Fake Out 100% (its first-turn rule
- * never runs here), and a faster Fake Out user kept its target cringed every
- * turn. Read from the ROM's constants as pmdsky-debug names them
- * (`symbols/overlay10.yml`, the `*_CRINGE_CHANCE` rows; which moves share
- * one is in `symbols/overlay29/move_effects.yml`, `DoMoveDamageCringe10/20/30`).
- * Bulbapedia's move pages give only Headbutt's 25%, which agrees.
- *
- * A dex flinch move missing here is one EoS never had (Upper Hand, Zing Zap,
- * Mountain Gale, Icicle Crash …), and `secondaryChance` (turn-system's
- * `secondary-chance.ts`) holds it to
- * `BALANCE.nonEosCringeChanceCap`. `cringe-moves.spec.ts` fails when a dex
- * flinch move that IS in EoS (it has an EoS PP row) is missing a chance.
- */
-const EOS_CRINGE_PERCENT: Readonly<Record<string, number>> = {
-    fakeout: 35, // FAKE_OUT_CRINGE_CHANCE
-    // ROCK_SLIDE_CRINGE_CHANCE (DoMoveDamageCringe30)
-    rockslide: 30,
-    astonish: 30,
-    ironhead: 30,
-    darkpulse: 30,
-    airslash: 30,
-    zenheadbutt: 30,
-    dragonrush: 30,
-    waterfall: 30, // WATERFALL_CRINGE_CHANCE
-    snore: 30, // SNORE_CRINGE_CHANCE
-    headbutt: 25, // HEADBUTT_CRINGE_CHANCE
-    skyattack: 25, // SKY_ATTACK_CRINGE_CHANCE
-    firefang: 25, // FIRE_FANG_CRINGE_CHANCE
-    icefang: 25, // ICE_FANG_CRINGE_CHANCE
-    thunderfang: 25, // THUNDER_FANG_CRINGE_CHANCE
-    // BITE_CRINGE_CHANCE (DoMoveDamageCringe20)
-    bite: 20,
-    needlearm: 20,
-    stomp: 20,
-    rollingkick: 20,
-    // EXTRASENSORY_CRINGE_CHANCE (DoMoveDamageCringe10)
-    extrasensory: 10,
-    hyperfang: 10,
-    boneclub: 10,
-    twister: 10, // TWISTER_CRINGE_CHANCE
-};
-
-/** The ids of the moves EoS has a cringe chance for (`EOS_CRINGE_PERCENT`). */
-export const EOS_CRINGE_MOVES: readonly string[] = Object.keys(EOS_CRINGE_PERCENT);
-
-/**
- * Known PMD move overrides: the hand-written rows with each EoS cringe
- * chance laid on its move's `pmdEffectChance`.
- */
-export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = { ...HAND_OVERRIDES };
-for (const [id, cringe] of Object.entries(EOS_CRINGE_PERCENT)) {
-    const row = PMD_MOVE_OVERRIDES[id];
-    PMD_MOVE_OVERRIDES[id] = { ...row, pmdEffectChance: { ...row?.pmdEffectChance, cringe } };
-}
-
 /** EoS variable-damage tables. HP and PP tiers are inclusive; weight ceilings
  * are exclusive. Keep the fixed-damage values distinct from move power.
  * Sources: https://bulbapedia.bulbagarden.net/wiki/Low_Kick_(move)#In_other_games
@@ -689,17 +709,64 @@ for (const [id, cringe] of Object.entries(EOS_CRINGE_PERCENT)) {
 export const PMD_VARIABLE_DAMAGE = {
     userHpScalars: [[0.25, 2], [0.5, 1.5], [Infinity, 1]],
     targetHpScalars: [[0.25, 25 / 256], [0.5, 51 / 256], [0.75, 0.5], [Infinity, 1]],
+    /**
+     * Eruption and Water Spout (EoS): the same falloff as Crush Grip's, read
+     * off the USER's HP: ×1 above three quarters, ×1/2 at 51-75%, ×51/256 at
+     * 26-50% and ×25/256 at a quarter or less (Bulbapedia, both pages).
+     */
+    userHpFalloffScalars: [[0.25, 25 / 256], [0.5, 51 / 256], [0.75, 0.5], [Infinity, 1]],
     weightScalars: [
         [20, 153 / 256], [30, 179 / 256], [40, 204 / 256], [50, 230 / 256],
         [60, 1], [70, 281 / 256], [80, 307 / 256], [200, 332 / 256], [Infinity, 358 / 256],
     ],
     halfSpeedScalar: 2,
+    /**
+     * Electro Ball, which EoS never had: Gates to Infinity and Super Mystery
+     * Dungeon give it 50% more damage when the user is faster, read off
+     * travel speed (Bulbapedia). Gyro Ball's Half Speed rule, turned round.
+     */
+    fasterUserScalar: 1.5,
+    /**
+     * Acrobatics, which EoS never had: Super Mystery Dungeon doubles its
+     * damage when the user holds no item, and only then (Bulbapedia; Gates
+     * to Infinity gave +50%). Read off the dungeon body's `heldItem`.
+     */
+    emptyHandScalar: 2,
+    /**
+     * Venoshock, which EoS never had: Gates to Infinity and Super Mystery
+     * Dungeon double its damage on a poisoned target, badly poisoned
+     * included (Bulbapedia).
+     */
+    poisonedTargetScalar: 2,
+    /**
+     * Assurance (EoS): "deals double damage if the target's HP is at half or
+     * below" (Bulbapedia, the Explorers row), read off the real body.
+     */
+    targetHalfHpScalar: 2,
+    /**
+     * Lash Out, which no Mystery Dungeon game has: Gyro Ball's ×2 on a slowed
+     * user, read off the stages instead. Any of the user's stages below
+     * neutral doubles it, on the main series' 75 (×1). A dungeon has no "this
+     * turn" to lower a stat in, so a lowered stage counts while it lasts.
+     */
+    loweredUserScalar: 2,
+    /**
+     * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
+     * games that have them read both weights (Bulbapedia: "the lighter the
+     * target is in comparison to the user, the greater the power"), so the
+     * rule keeps the main series' weight-ratio classes. Each row is
+     * [target ÷ user ceiling, inclusive; multiplier on the move's 40 power],
+     * which is 40 / 60 / 80 / 100 / 120 power, as the main series.
+     */
+    weightRatioScalars: [[0.2, 3], [0.25, 2.5], [1 / 3, 2], [0.5, 1.5], [Infinity, 1]],
     ppScalars: [[0.2, 2.5], [0.5, 2], [0.7, 1.5], [Infinity, 1]],
     maxStockpile: 3,
     punishmentMaxBoost: 10,
     neutralStatStage: 10,
     maxStatStage: 20,
     diggingScalar: 2,
+    /** Hex on a target with a bad status condition: +50% (Gates to Infinity, Super Mystery Dungeon). */
+    hexStatusScalar: 1.5,
     magnitude: [
         { level: 4, damage: 5, weight: 5 }, { level: 5, damage: 10, weight: 10 },
         { level: 6, damage: 15, weight: 20 }, { level: 7, damage: 25, weight: 30 },
@@ -710,12 +777,24 @@ export const PMD_VARIABLE_DAMAGE = {
         [499, 30], [599, 35], [699, 40], [Infinity, 45]],
     frustrationDamage: [[49, 45], [99, 40], [199, 35], [299, 30], [399, 25],
         [499, 20], [599, 15], [699, 10], [Infinity, 5]],
-    /** EoS: a flat 20 and a flat 30 damage (movelist.txt). */
+    /** EoS: a flat 20 and a flat 30 damage (movelist.txt; Bulbapedia's Explorers rows agree). */
     sonicBoomDamage: 20,
     dragonRageDamage: 30,
-    /** Psywave: the user's level x (50 + 10n)% for n in 0..10, one draw per use (gen 4). */
-    psywavePercents: [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150],
-    /** Super Fang / Nature's Madness / Ruination halve current HP; Guardian of Alola takes 3/4. */
+    /**
+     * Psywave (EoS): the user's level times 128/256 to 383/256, one draw per
+     * use (`rollPsywave`), at least 1 and at most 199 before type matchup
+     * and STAB, which (unlike the main series) both apply. Bulbapedia,
+     * Psywave, "Mystery Dungeon series".
+     */
+    psywaveRatio256: [128, 383],
+    psywaveMaxDamage: 199,
+    /**
+     * Super Fang (EoS) halves the target's current HP, rounded down, so a
+     * target at 1 HP takes 0 and the move fails: it cannot knock out
+     * (Bulbapedia: "unable to KO a target that is at 1 HP"). Nature's
+     * Madness and Ruination take the same rule; Guardian of Alola takes 3/4
+     * by it, which can never knock out either.
+     */
     halveHpFraction: 0.5,
     guardianOfAlolaFraction: 0.75,
     /**

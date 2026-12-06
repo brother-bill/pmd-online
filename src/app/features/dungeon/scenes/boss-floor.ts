@@ -16,13 +16,14 @@ import { crewHpScales, type DescentCrewMember } from '../../story/config/story-d
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
-import { dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import { pickRaidRecruit } from '../../../shared/config/raid-config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import { HAZE_MOVE } from '../lib/turn-system/move-support';
 import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -90,6 +91,7 @@ import type {
     TurnEngine,
 } from '../lib/turn-system';
 import { iqMoneyMultiplier } from '../lib/turn-system/iq-skills';
+import { bossStoryRewardOwed } from '../lib/boss-story-reward';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { assignArenaSlots } from '../../multiplayer/lib/mp-spawn';
 import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
@@ -368,6 +370,18 @@ export class BossFloor {
      */
     private bossVisit: Promise<BossVisit> = Promise.resolve('revisit');
     private bossChoiceAbort?: AbortController;
+    /**
+     * Whether this save is still owed the boss's story reward
+     * (`boss-story-reward.ts`): decided at run start, before the clear can
+     * land, and never rejects.
+     */
+    private bossRewardOwed: Promise<boolean> = Promise.resolve(false);
+    /**
+     * The story reward this run paid into its run money, after the IQ
+     * multiplier (0 when none). The settlement banks it with the run money,
+     * records it as paid and names it on the results as the first clear's.
+     */
+    storyRewardPaid = 0;
     /** The first encounter was passed without a fight: no boss drop, no recruit. */
     bossPassedWithoutFight = false;
     /** The results' heading a story scene asked for on this run (`BossEncounterContext.setResultsHeading`), or null. */
@@ -589,6 +603,8 @@ export class BossFloor {
      */
     beginRun(): void {
         this.bossVisit = this.decideBossVisit();
+        this.bossRewardOwed = this.decideBossRewardOwed();
+        this.storyRewardPaid = 0;
         this.bossPassedWithoutFight = false;
         this.bossEncounterState = null;
         this.resultsHeading = null;
@@ -721,7 +737,12 @@ export class BossFloor {
             prefersReducedMotion,
         );
         if (this.host.bossBackdrop !== backdrop) return; // the floor ended during the art load
-        this.host.dungeonState.setMoneyLevel(this.host.run.isActive() ? this.host.run.dl() : 1);
+        // The arena is the floor after the last regular one (advanceFloor is
+        // below), so a pile here is worth that depth; the Pit counts none.
+        this.host.dungeonState.setMoneyLevel(
+            this.host.run.isActive() ? this.host.run.dl() : 1,
+            this.host.run.isPit() ? 1 : this.host.dungeonTurnStore.floorNumber() + 1,
+        );
         this.host.dungeonState.processGenerationResult(this.host.bossArena.tiles);
         this.host.itemManager?.clear();
         this.host.objectManager?.clear();
@@ -787,12 +808,15 @@ export class BossFloor {
         // in weaker. Solo only: every client of a party must build the same HP.
         const hpScales = descentCrew && !this.host.session.isActive() ? await this.crewMercyScales(descentCrew) : [];
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
-        // would end a fresh starter; lone guardians fight with their real
-        // moves, capped at the same tier the AI is allowed to select.
+        // would end a fresh starter — and so does a guardian held to its EoS
+        // kit (`bossUsesLevelKit`: Frosty Forest's Articuno); other lone
+        // guardians fight with their real moves, capped at the same tier the
+        // AI is allowed to select.
         const bossBpCap = isRaid
             ? BALANCE.raidBossMoveBpCap
             : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
-        const movesFor = (species: string) => isSwarm
+        const levelKit = bossUsesLevelKit(def.boss, { crew: !!crew, raid: isRaid, pit: this.host.run.isPit() });
+        const movesFor = (species: string) => levelKit
             ? getDefaultMoveset(species, level)
             : getBossMoveset(species, level, 9, bossBpCap);
         if (!carry) this.resetFormes();
@@ -887,13 +911,15 @@ export class BossFloor {
         // A boss fights with its real kit (getBossMoveset), and that kit is
         // what its sprite has to be able to play — a guardian rendering a
         // frozen frame mid-fight is the failure this narrowing must not cause.
+        // A raid boss also casts Haze outside its kit (`EnemyAI.raidStageReset`).
+        const casts = opts.isRaid ? [...opts.moves, HAZE_MOVE] : opts.moves;
         const sprite = getPMDSpriteInfo(species);
         const form = bossFormeForm(species);
         const manager = await this.host.pokemonLoader.loadPokemon(
             this.host.stage,
             sprite.spriteId,
             species,
-            { shiny: opts.shiny, animations: animationsForMoves(opts.moves), ...(form ? { form } : {}) },
+            { shiny: opts.shiny, animations: animationsForMoves(casts), ...(form ? { form } : {}) },
         );
         if (!manager || !opts.alive()) return null;
 
@@ -1264,6 +1290,26 @@ export class BossFloor {
     }
 
     /**
+     * Is this save still owed the boss's story reward? A raid or the pit
+     * plays no story scene, so never. A failed flag read decides on the
+     * cleared set alone, which is the rule's own first half.
+     */
+    private async decideBossRewardOwed(): Promise<boolean> {
+        const def = this.host.run.dungeon();
+        if (!def || !this.isStoryGuardianRun()) return false;
+        try {
+            await this.host.progress.whenLoaded();
+            return await bossStoryRewardOwed(def.id, {
+                isCleared: id => this.host.progress.isCleared(id),
+                getStoryFlag: flag => this.host.saveService.getStoryFlag(flag),
+            });
+        } catch (error) {
+            this.host.crashReports.reportRejection('dungeon/boss-reward-owed')(error);
+            return !this.host.progress.isCleared(def.id);
+        }
+    }
+
+    /**
      * A raid wears a real dungeon's id to borrow its tileset and spawn
      * table, but it is not that dungeon's story guardian; the pit's guardian
      * descends rather than clears. Neither plays a story scene.
@@ -1404,6 +1450,9 @@ export class BossFloor {
         // Presentation is local: frame the guardian above our hero. The
         // distinct combat slots are applied only under the final whiteout.
         const walkInTarget = bossCutsceneCenter(arena);
+        // Owed for the whole run once owed: a scene that pays twice (a
+        // Keeper's gift and a scene that also plays) is still the first clear.
+        const rewardOwed = await this.bossRewardOwed;
         return {
             director,
             music: this.host.musicService,
@@ -1423,6 +1472,7 @@ export class BossFloor {
                 if (isActive()) this.resultsHeading = { ...results };
             },
             firstVisit: (await this.bossVisit) === 'first',
+            storyRewardOwed: () => rewardOwed,
             partyChoice: choice => {
                 if (!isActive()) return Promise.reject(new PartyVoteCancelledError());
                 return this.bossPartyChoice(choice);
@@ -1474,13 +1524,18 @@ export class BossFloor {
             },
             placeGoldenChest: pos => this.placeGoldenChest(pos),
             // Chest money is run-locked (doc 03): profile-credited only on
-            // a successful exit — parking mid-run can't bank it early
-            awardMoney: amount =>
-                this.host.dungeonTurnStore.earnRunMoney(
-                    Math.round(
-                        amount * (this.host.playerAdapter ? iqMoneyMultiplier(this.host.playerAdapter) : 1),
-                    ),
-                ),
+            // a successful exit — parking mid-run can't bank it early.
+            // Paid only while the save is owed it (`boss-story-reward.ts`),
+            // whatever the caller asked: the scene's line follows
+            // `storyRewardOwed`, this is the gate.
+            awardMoney: amount => {
+                if (!rewardOwed) return;
+                const paid = Math.round(
+                    amount * (this.host.playerAdapter ? iqMoneyMultiplier(this.host.playerAdapter) : 1),
+                );
+                this.storyRewardPaid += paid;
+                this.host.dungeonTurnStore.earnRunMoney(paid);
+            },
             walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
             bossTile,

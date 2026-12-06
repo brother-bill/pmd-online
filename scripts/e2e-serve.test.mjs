@@ -141,3 +141,48 @@ test('with a policy, every response carries it enforced and reports come back fr
         cspServer.close();
     }
 });
+
+test('by default /assets-local is not proxied anywhere (the community server reaches nobody)', async () => {
+    const res = await send('GET', '/assets-local/particle/manifest.json');
+    // The SPA fallback, as for any other unresolved GET.
+    assert.equal(res.status, 200);
+    assert.equal(res.body, INDEX);
+});
+
+test('with an asset upstream, /assets-local is fetched from it with no Origin, and the rest is untouched', async () => {
+    const heard = [];
+    const assetFetch = async (url, init) => {
+        heard.push({ url, headers: init.headers });
+        return new Response('{"particles":665}', { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const assetPort = await freePort();
+    const assetServer = createE2eServer({ root, port: assetPort, assetUpstream: 'https://assets.example', assetFetch });
+    await new Promise(resolve => assetServer.listen(assetPort, '127.0.0.1', resolve));
+    try {
+        const res = await new Promise((resolve, reject) => {
+            const req = request({
+                host: '127.0.0.1', port: assetPort, path: '/assets-local/particle/manifest.json?v=3', agent: false,
+                headers: { origin: 'http://localhost:4201', referer: 'http://localhost:4201/' },
+            }, answer => {
+                let text = '';
+                answer.setEncoding('utf8');
+                answer.on('data', chunk => (text += chunk));
+                answer.on('end', () => resolve({ status: answer.statusCode, body: text }));
+            });
+            req.once('error', reject);
+            req.end();
+        });
+        assert.equal(res.status, 200);
+        assert.equal(res.body, '{"particles":665}');
+        assert.equal(heard.length, 1);
+        assert.equal(heard[0].url, 'https://assets.example/particle/manifest.json?v=3');
+        assert.equal(heard[0].headers.origin, undefined);
+        assert.equal(heard[0].headers.referer, undefined);
+        // The method gate still runs first, and the rest of the site is the build.
+        assert.equal((await send('POST', '/assets-local/x.json', '{}', assetPort)).status, 405);
+        assert.equal((await send('GET', '/main.js', undefined, assetPort)).body, SCRIPT);
+        assert.equal(heard.length, 1);
+    } finally {
+        assetServer.close();
+    }
+});

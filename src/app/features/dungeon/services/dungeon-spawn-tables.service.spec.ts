@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { DungeonSpawnTablesService, type DungeonSpawnTables } from './dungeon-spawn-tables.service';
@@ -69,14 +69,7 @@ const STATIC_IMPORTERS_ALLOWED: ReadonlySet<string> = new Set([
     'src/app/features/restaurant/services/restaurant-lobby.ts',
 ]);
 
-function sourceFiles(dir: string, out: string[] = []): string[] {
-    for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) sourceFiles(path, out);
-        else if (name.endsWith('.ts') && !name.endsWith('.spec.ts')) out.push(path);
-    }
-    return out;
-}
+const sourceFiles = (dir: string): readonly string[] => appSourceFiles(dir, { extensions: ['.ts'] });
 
 /**
  * A value import or re-export of the generated module (`import type` is
@@ -89,7 +82,7 @@ describe('the spawn tables stay off the boot path', () => {
         const files = sourceFiles(APP);
         expect(files.length).toBeGreaterThan(100);
         const offenders = files
-            .filter(file => STATIC_IMPORT.test(readFileSync(file, 'utf8')))
+            .filter(file => STATIC_IMPORT.test(appSourceText(file)))
             .map(file => relative(ROOT, file).split('\\').join('/'))
             .filter(file => !STATIC_IMPORTERS_ALLOWED.has(file));
         expect(offenders).toEqual([]);
@@ -97,7 +90,7 @@ describe('the spawn tables stay off the boot path', () => {
 
     it('the allow-list is still true (a file that stopped importing comes off it)', () => {
         for (const file of STATIC_IMPORTERS_ALLOWED) {
-            expect(STATIC_IMPORT.test(readFileSync(join(ROOT, file), 'utf8')), file).toBe(true);
+            expect(STATIC_IMPORT.test(appSourceText(join(ROOT, file))), file).toBe(true);
         }
     });
 });

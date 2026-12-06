@@ -1,6 +1,5 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
-import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -124,14 +123,8 @@ describe('dialog accessible name', () => {
      */
     describe('consumer audit', () => {
         /** All dialog component sources, recursively. */
-        function dialogComponentFiles(dir: string): string[] {
-            const out: string[] = [];
-            for (const entry of readdirSync(dir)) {
-                const full = join(dir, entry);
-                if (statSync(full).isDirectory()) out.push(...dialogComponentFiles(full));
-                else if (entry.endsWith('.component.ts')) out.push(full);
-            }
-            return out;
+        function dialogComponentFiles(dir: string): readonly string[] {
+            return appSourceFiles(dir, { extensions: ['.component.ts'] });
         }
 
         const FRAME_TAG = /<app-pmd-dialog-frame\b[^>]*>/g;
@@ -144,7 +137,7 @@ describe('dialog accessible name', () => {
 
         for (const file of files) {
             const name = dialogLabel(APP_ROOT, file);
-            const source = readFileSync(file, 'utf8');
+            const source = appSourceText(file);
             if (!source.includes('<app-pmd-dialog-frame')) continue;
 
             it(`${name}: the frame claims no dialog role of its own`, () => {

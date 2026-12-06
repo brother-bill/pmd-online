@@ -46,7 +46,7 @@ import {
     type PleaChoice,
 } from './beach-plea-cutscene';
 import { INTRO_BEAT, beachOwed } from './intro-owed';
-import { tutorialCast } from '../../config/tutorial.config';
+import { TUTORIAL_REWARD, TUTORIAL_RUN_OPEN_FLAG, tutorialCast } from '../../config/tutorial.config';
 
 /** Depths on the one-screen stage. The cast pins its own (40/41). */
 const DEPTH = { backdrop: 0, water: 1, cover: 10_000 } as const;
@@ -318,6 +318,12 @@ export class BeachIntroScene extends BaseScene {
                     await this.db.withSaveMutation(generation, alive, owned => this.storyDirector.played(owed, owned));
                     awoke = true;
                 };
+                if (plea && solo() && await this.save.getStoryFlag(TUTORIAL_RUN_OPEN_FLAG)) {
+                    if (!alive()) return;
+                    await this.tellRunRestarted(narrative);
+                    await terminal.wait();
+                    if (!alive()) return;
+                }
                 let choice: PleaChoice = 'unanswered';
                 try {
                     choice = await this.stageStory(new StoryScript(this.trans, cast.original), owed ? async () => {
@@ -347,11 +353,34 @@ export class BeachIntroScene extends BaseScene {
         // who joined while the plea was open sends the player to the square
         // instead, where the parent asks them to come back alone.
         if (answer === 'go' && solo()) {
+            // Lowered when the run settles its haul; still raised on the next
+            // plea means a reload lost the floor (`tellRunRestarted`).
+            await this.save.setStoryFlag(TUTORIAL_RUN_OPEN_FLAG);
+            if (!alive() || !solo()) return;
             this.run.startTutorialRun();
             await this.transitionToLazy(Scenes.Dungeon);
             return;
         }
         await this.transitionTo(Scenes.HubWorld, answer ? { pleaUnanswered: true } : {});
+    }
+
+    /**
+     * A tutorial run that ended without settling (a reload or a closed tab,
+     * owner 2026-12-04: "refreshing mid-tutorial behaves like a skip") comes
+     * back to the plea with nothing it found on the floor, and no reward. Say
+     * so once, before the plea is asked again: what was not kept, what
+     * finishing pays, and that a skip does not pay it (the skip warning's
+     * own terms, `story.tutorial.skip.warning`). The flag is lowered first,
+     * so the notice is never shown twice.
+     */
+    private async tellRunRestarted(narrative: StorySaySession): Promise<void> {
+        await this.save.setStoryFlag(TUTORIAL_RUN_OPEN_FLAG, false);
+        const notice = String(this.trans.instant('story.tutorial.restart.notice', {
+            money: TUTORIAL_REWARD.money, rp: TUTORIAL_REWARD.rp,
+        }));
+        // A skip pressed on the notice retires the narrative under it; the
+        // caller's terminal check decides what happens next.
+        await narrative.say([notice], { disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' }).catch(() => null);
     }
 
     /**

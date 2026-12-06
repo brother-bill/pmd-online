@@ -36,6 +36,13 @@ export interface PartyCarry {
     /** Remaining PP in slot order (the tracker is rebuilt per floor). */
     pp?: number[];
     /**
+     * The Mega forme `stats` were built in ('Mega-X'), absent for the base
+     * forme. Only the leader's carry can hold one: a leader switch hands it
+     * to the old leader as an ally, which never stays Mega (owner,
+     * 2026-12-04), so its stats are re-formed to the base species.
+     */
+    megaForme?: string;
+    /**
      * Where the member stood and what it was carrying into the next turn,
      * captured ONLY by a leader switch (player report 2026-12-03: a switch
      * wiped every stat stage, both raised and lowered, and put the partner

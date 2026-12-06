@@ -1,4 +1,4 @@
-export { xpYield, shareXp, xpForLevel, levelForXp } from '../../../../shared/lib/xp-engine/xp-engine';
+export { xpYield, shareXp, xpForLevel, levelForXp, xpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 export { applyLevelUps } from './level-up';
 export { applyLevelUpsWithSummary, levelStatsOf, levelUpSummary, mergeLevelUps, queueLevelUp, statDelta } from './level-up-summary';
 export { LEVEL_UP_STAT_KEYS } from '../../../../shared/types/level-up';
@@ -19,8 +19,9 @@ export {
     eggMovesFor,
     eggMoveBaseSpecies,
     teachMoveFromTm,
+    learnLevelUpMoves,
 } from './move-learn';
-export type { TmLearner, TmTeachOutcome } from './move-learn';
+export type { LevelUpMoveDeps, TmLearner, TmTeachOutcome } from './move-learn';
 export {
     canLinkAt,
     canMoveSlot,
@@ -38,6 +39,7 @@ export {
     toggleMoveLink,
 } from './move-links';
 export type { LinkSite, MovedSlots, MoveLinks, MoveStep, StoredMoveset } from './move-links';
+export { pitCopyOf, runCopyMoveLinks } from './run-copy';
 export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance, bossRecruitRoll } from './recruitment';
 export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 export {
@@ -49,6 +51,6 @@ export {
     tiersCrossed,
 } from '../../../../shared/lib/rank/rank-engine';
 export type { RankProgress } from '../../../../shared/lib/rank/rank-engine';
-export { evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
-export type { EvolutionOption } from './evolution';
+export { evolutionNeedsFor, evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
+export type { EvolutionNeed, EvolutionOption } from './evolution';
 export type { RecruitModifiers, PMDRecruitData } from './recruitment';

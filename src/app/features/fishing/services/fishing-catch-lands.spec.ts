@@ -75,7 +75,11 @@ function setup(seed: Seed = {}, answers: unknown[] = []) {
                 },
                 {
                     provide: ProgressService,
-                    useValue: { whenLoaded: async () => undefined, isCleared: () => false },
+                    useValue: {
+                        whenLoaded: async () => undefined,
+                        isCleared: () => false,
+                        clearedIds: () => new Set<string>(),
+                    },
                 },
                 {
                     provide: StoryStateService,
@@ -118,15 +122,16 @@ const berry = (itemId = 'pecha_berry'): FishingCatch => ({ kind: 'junk', junk: B
 const piece: FishingCatch = { kind: 'junk', junk: PIECE, berryItemId: null };
 
 /**
- * Bag and both storage limits at their cap (doc 57): Kangaskhan's with
- * berries, home storage's — where a furniture piece goes — with 500 full
- * stacks of Wood.
+ * Bag and the storage limits a catch can reach at their cap (doc 57):
+ * Kangaskhan's with berries, home storage's — where a furniture piece goes —
+ * with 500 Hammers, a tool being one stack a piece. (Wood would not do it:
+ * materials have their own shelf, §7.)
  */
 const FULL: Seed = {
     bag: fill(TIER1.bagSlots, 'filler'),
     storage: [
         { itemId: 'oran_berry', qty: TIER1.storageCap },
-        { itemId: 'wood', qty: BALANCE.homeStorageStacksByTier[0] * BALANCE.itemStackCap },
+        { itemId: 'hammer', qty: BALANCE.homeStorageStacksByTier[0] },
     ],
 };
 

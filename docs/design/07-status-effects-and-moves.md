@@ -14,8 +14,8 @@ PMD semantics (turn-based durations, not battle-based):
 | Status | Effect per turn | Duration | Cure |
 |---|---|---|---|
 | Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, Lum Berry, wake |
-| Poison | −1 HP every 2 turns (PMD-slow) | until cured/floor end | Pecha Berry, Heal Seed, Lum Berry |
-| Bad Poison | −2 HP every 2 turns | until cured | Pecha Berry, Heal Seed, Lum Berry |
+| Poison | −2 HP at the end of the next turn, then every 20 turns (EoS); no natural regen | until cured/floor end | Pecha Berry, Heal Seed, Lum Berry |
+| Bad Poison | −6 HP at the end of the next turn, then every 5 turns (EoS), flat, never escalates; no natural regen | until cured | Pecha Berry, Heal Seed, Lum Berry |
 | Burn | −2 HP every 3 turns; Atk-based damage −25% | until cured | Rawst Berry, Heal Seed, Lum Berry |
 | Paralysis | 50% chance to skip acting; movement unaffected (PMD) | 4–7 turns | Cheri Berry, Heal Seed, Lum Berry |
 | Freeze | Cannot act | 3–5 turns or until hit by fire | Aspear Berry, Heal Seed, Lum Berry, fire hit |
@@ -23,6 +23,17 @@ PMD semantics (turn-based durations, not battle-based):
 | Yawn | Falls asleep in 3 turns | — | Chesto Berry, Heal Seed or Lum Berry before it lands |
 | Flinch/Cringe | Skip next turn only | 1 turn | — |
 | Petrified | Cannot act until hit or 10 turns (Petrify Orb — exists) | 10 turns | hit |
+
+_Poison rows set to Explorers of Sky's numbers 2026-12-04 (#5509), from the
+ROM: pret/pmd-sky's `ActivateEndOfTurnEffects` reads pmdsky-debug's
+`POISON_DAMAGE` (2), `POISON_DAMAGE_COOLDOWN` (20),
+`BAD_POISON_DAMAGE_COOLDOWN` (5) and `BAD_POISON_DAMAGE_TABLE`, whose 30
+entries are all 6, so bad poison has an escalation counter that never changes
+the damage. The first beat at the end of the next turn and the halted natural
+regen are Bulbapedia's ("Status condition (Mystery Dungeon)"). That page gives
+bad poison "every 2 turns"; the ROM's 5 wins. Burn keeps our own numbers
+(the ROM says 6 HP every 50 turns, Bulbapedia every 20): not this change's.
+`BALANCE.statusDot` carries the citations._
 
 _Cure column corrected 2026-12-03 (item effects audit, #5448): the Heal Seed
 and the Lum Berry cure every status (`statuses: 'all'`), the Pecha Berry
@@ -86,7 +97,9 @@ Wire the data that `@pkmn/dex` already gives us (`move.secondaries`,
 2. **Pure status moves**: currently unusable. Route non-damaging moves
    through a status-move executor: status infliction (Thunder Wave, Spore),
    stat stages (Growl, Swords Dance — map mainline ±boosts onto the 0–20 PMD
-   scale, ±2 PMD stages per mainline stage), healing (Recover = 50% max HP),
+   scale, ±2 PMD stages per mainline stage; since 2026-12-05 a move's stages
+   are Explorers of Sky's own count instead, doc 83 §3.10 and §4.9),
+   healing (Recover = 50% max HP),
    weather moves (weather system exists — Rain Dance etc. just set it).
 3. **PMD overrides**: `pmd-move-overrides.ts` already exists for range data —
    extend entries with effect overrides where mainline semantics don't

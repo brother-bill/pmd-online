@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibSoundFxService } from '@singularity/ngx-ui';
@@ -45,14 +46,8 @@ const APP_ROOT = nodeProcess?.cwd() ?? '';
 const CURSOR_LIST_DIR = join(APP_ROOT, 'src/app/shared/components/cursor-list');
 const GLOBAL_STYLES = join(APP_ROOT, 'src/styles.scss');
 
-function componentFiles(dir: string): string[] {
-    const out: string[] = [];
-    for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) out.push(...componentFiles(full));
-        else if (entry.endsWith('.component.ts')) out.push(full);
-    }
-    return out;
+function componentFiles(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.component.ts'] });
 }
 
 /**
@@ -289,7 +284,7 @@ describe('dialog focus indicator', () => {
         for (const file of files) {
             const name = dialogLabel(APP_ROOT, file);
             it(`${name}: no focus outline of its own`, () => {
-                expect(INLINED_FOCUS_RING.test(readFileSync(file, 'utf8'))).toBe(false);
+                expect(INLINED_FOCUS_RING.test(appSourceText(file))).toBe(false);
             });
         }
     });
@@ -468,7 +463,7 @@ describe('dialog focus indicator', () => {
 
         it('finds control rules to audit (not scanning an empty corpus)', () => {
             const total = files.reduce(
-                (n, f) => n + paddedControlRules(readFileSync(f, 'utf8')).length,
+                (n, f) => n + paddedControlRules(appSourceText(f)).length,
                 0,
             );
             expect(total).toBeGreaterThan(40);
@@ -477,7 +472,7 @@ describe('dialog focus indicator', () => {
         for (const file of files) {
             const name = file.slice(APP_ROOT.length + 1);
             it(`${name}: every control's padding clears the ring`, () => {
-                for (const { selector, sides } of paddedControlRules(readFileSync(file, 'utf8'))) {
+                for (const { selector, sides } of paddedControlRules(appSourceText(file))) {
                     for (const [side, value] of Object.entries(sides)) {
                         expect(
                             value,

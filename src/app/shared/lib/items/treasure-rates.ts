@@ -5,16 +5,23 @@
  *
  * Every number here is computed from the table the game itself draws from:
  * `BALANCE` for the per-floor chances, `FLOOR_LOOT_POOL`'s weights for floor
- * loot, `CHAMBER_TIER_WEIGHTS` for the chamber's box, `depositBoxPrizes` for
- * what a box holds, `dailyShopCandidates` / `dailyShopStockSizes` for the
- * green Kecleon counter and the contracts' vault list for Pelipper's Import
- * stall. So a retune moves these numbers with it, and
- * `src/testing/treasure-sim/treasure-rates.spec.ts` runs the real draws
- * (floor generation, the loot roll, `chamberTreasure`, `openDepositBox`,
- * `dailyShopStock`, `importStockForDayKey`) and fails when what they do
- * stops matching what this file says. The wiki renders from here.
+ * loot, `CHAMBER_TIER_WEIGHTS` for the chamber's tier, `tier2BoxWeightsAt`
+ * for which tier-2 box it holds at a dungeon level, `depositBoxPrizesFor`
+ * for what each box holds, `EVOLUTION_STALL_DUNGEONS` and
+ * `BALANCE.evolutionItems` for the evolution stalls, `dailyShopCandidates` /
+ * `dailyShopStockSizes` for the green Kecleon counter and the contracts'
+ * vault list for Pelipper's Import stall. So a retune moves these numbers
+ * with it, and `src/testing/treasure-sim/treasure-rates.spec.ts` runs the
+ * real draws (floor generation, the loot roll, `chamberTreasure`,
+ * `openDepositBox`, `floorStallStock` / `layShopWares`, `dailyShopStock`,
+ * `importStockForDayKey`) and fails when what they do stops matching what
+ * this file says. The wiki renders from here.
  *
- * Every odds value is a probability in [0, 1].
+ * Every odds value is a probability in [0, 1]. Where the odds depend on
+ * depth (a tier-2 box's choice, and everything inside one), the functions
+ * take the dungeon level and the table reports both ends of the ramp:
+ * `shallow` at `tier2BoxByDepth.shallowLevel` (and every shallower level),
+ * `deep` at `deepLevel` (and every deeper one).
  */
 import {
     MARKET_CONFIG,
@@ -25,10 +32,11 @@ import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, floorLootEntries } from '../../config/item-registry';
 import { RANK_TIERS } from '../../config/rank.config';
+import { EVOLUTION_STALL_DUNGEONS } from '../../config/shops/evolution-stall.config';
+import type { StallBand } from '../../config/shops/evolution-stall.config';
 import { dailyShopCandidates, dailyShopStockSizes } from '../../config/shops/shop.config';
-import { CHAMBER_TIER_WEIGHTS, depositBoxPrizes } from './deposit-box';
-
-const TIERS: readonly DepositBoxTier[] = [1, 2, 3];
+import { CHAMBER_TIER_WEIGHTS, depositBoxPrizesFor, tier2BoxWeightsAt } from './deposit-box';
+import { evolutionItemsInBand } from './evolution-bands';
 
 // ─── floor loot ───
 
@@ -53,37 +61,70 @@ export function floorItemTileOdds(itemId: string): number {
 
 // ─── the sealed chamber's box ───
 
-/** The chamber's draw weight for one box (`CHAMBER_TIER_WEIGHTS`, per box). */
+/** The chamber's tier-draw weight for one box (`CHAMBER_TIER_WEIGHTS`, per box). */
 function chamberWeight(boxId: string): number {
     const box = depositBox(boxId);
     return box ? CHAMBER_TIER_WEIGHTS[box.tier] : 0;
 }
 
-/** The odds a sealed chamber holds `boxId`. */
-export function chamberBoxOdds(boxId: string): number {
-    const total = DEPOSIT_BOXES.reduce((sum, box) => sum + chamberWeight(box.id), 0);
-    return chamberWeight(boxId) / total;
-}
-
-/** The odds a sealed chamber's box is of `tier`. */
+/** The odds a sealed chamber's box is of `tier`, the same at every depth. */
 export function chamberTierOdds(tier: DepositBoxTier): number {
+    const total = DEPOSIT_BOXES.reduce((sum, box) => sum + chamberWeight(box.id), 0);
     return DEPOSIT_BOXES.filter(box => box.tier === tier).reduce(
-        (sum, box) => sum + chamberBoxOdds(box.id),
+        (sum, box) => sum + chamberWeight(box.id) / total,
         0,
     );
 }
 
+/**
+ * The odds a tier-2 box is `boxId` at `dungeonLevel` (`tier2BoxWeightsAt`).
+ * Zero for anything that is not a tier-2 box.
+ */
+export function tier2BoxOdds(boxId: string, dungeonLevel: number): number {
+    const shares: Readonly<Record<string, number>> = tier2BoxWeightsAt(dungeonLevel);
+    return shares[boxId] ?? 0;
+}
+
+/**
+ * The odds a sealed chamber at `dungeonLevel` holds `boxId`. A tier-1 or
+ * tier-3 box is its tier-draw weight's share, at every depth; a tier-2 box
+ * is the tier's odds times the depth ramp's share for it.
+ */
+export function chamberBoxOdds(boxId: string, dungeonLevel: number): number {
+    const box = depositBox(boxId);
+    if (!box) return 0;
+    if (box.tier === 2) return chamberTierOdds(2) * tier2BoxOdds(boxId, dungeonLevel);
+    const total = DEPOSIT_BOXES.reduce((sum, row) => sum + chamberWeight(row.id), 0);
+    return chamberWeight(boxId) / total;
+}
+
 // ─── what a box holds ───
 
-/** The odds that opening one box of `tier` gives `itemId` (a uniform draw over the tier's pool). */
-export function boxPrizeOdds(tier: DepositBoxTier, itemId: string): number {
-    const pool = depositBoxPrizes(tier);
+/** The odds that opening one `boxId` gives `itemId` (a uniform draw over that box's own pool). */
+export function boxPrizeOdds(boxId: string, itemId: string): number {
+    const pool = depositBoxPrizesFor(boxId);
     return pool.includes(itemId) ? 1 / pool.length : 0;
 }
 
-/** The odds one sealed chamber's box, once Xatu opens it, gives `itemId`. */
-export function chamberPrizeOdds(itemId: string): number {
-    return TIERS.reduce((sum, tier) => sum + chamberTierOdds(tier) * boxPrizeOdds(tier, itemId), 0);
+/**
+ * The odds that one tier-2 box from a chamber at `dungeonLevel`, once Xatu
+ * opens it, gives any of `itemIds`: each tier-2 box's share of the ramp
+ * times that box's odds of holding one of them.
+ */
+export function tier2BoxPrizeOdds(itemIds: readonly string[], dungeonLevel: number): number {
+    return DEPOSIT_BOXES.filter(box => box.tier === 2).reduce(
+        (sum, box) =>
+            sum + tier2BoxOdds(box.id, dungeonLevel) * itemIds.reduce((n, id) => n + boxPrizeOdds(box.id, id), 0),
+        0,
+    );
+}
+
+/** The odds one sealed chamber's box at `dungeonLevel`, once Xatu opens it, gives `itemId`. */
+export function chamberPrizeOdds(itemId: string, dungeonLevel: number): number {
+    return DEPOSIT_BOXES.reduce(
+        (sum, box) => sum + chamberBoxOdds(box.id, dungeonLevel) * boxPrizeOdds(box.id, itemId),
+        0,
+    );
 }
 
 /**
@@ -93,9 +134,54 @@ export function chamberPrizeOdds(itemId: string): number {
  */
 export function floorBoxPrizeOdds(itemId: string): number {
     return DEPOSIT_BOXES.reduce(
-        (sum, box) => sum + floorItemTileOdds(box.id) * boxPrizeOdds(box.tier, itemId),
+        (sum, box) => sum + floorItemTileOdds(box.id) * boxPrizeOdds(box.id, itemId),
         0,
     );
+}
+
+// ─── evolution stalls ───
+
+/** The bands a stall sells, in `EVOLUTION_BANDS` order (treasure is never sold). */
+const STALL_BANDS: readonly StallBand[] = ['common', 'special'];
+
+/** The dungeons whose Kecleon stall can be an evolution stall of `band`, in registry-table order. */
+export function evolutionStallDungeons(band: StallBand): string[] {
+    return Object.entries(EVOLUTION_STALL_DUNGEONS)
+        .filter(([, sells]) => sells === band)
+        .map(([id]) => id);
+}
+
+/** The mean number of items on an evolution stall's shelf (`stallStockSize`, a uniform count). */
+export function evolutionStallMeanStock(): number {
+    const { min, max } = BALANCE.evolutionItems.stallStockSize;
+    return (min + max) / 2;
+}
+
+/**
+ * The odds one evolution stall of `band` stocks `itemId`. The shelf is a
+ * uniform count of distinct items drawn uniformly without replacement from
+ * the band's list, so each item's odds are the mean count over the list's
+ * length. Zero for an item of another band (or none).
+ */
+export function evolutionStallShelfOdds(itemId: string, band: StallBand): number {
+    const pool = evolutionItemsInBand(band);
+    if (!pool.includes(itemId)) return 0;
+    return Math.min(1, evolutionStallMeanStock() / pool.length);
+}
+
+/**
+ * The odds one Kecleon stall in a dungeon that sells `band` stocks
+ * `itemId`: that it is an evolution stall (`stallShare`) times the shelf
+ * odds. An ordinary stall never stocks an evolution item.
+ */
+export function evolutionStallOdds(itemId: string, band: StallBand): number {
+    return BALANCE.evolutionItems.stallShare * evolutionStallShelfOdds(itemId, band);
+}
+
+/** The band of stall that can sell `itemId`, or null (not an evolution item, or treasure band). */
+function stallBandOf(itemId: string): StallBand | null {
+    const band = ITEM_REGISTRY[itemId]?.evolutionBand;
+    return band && (STALL_BANDS as readonly string[]).includes(band) ? (band as StallBand) : null;
 }
 
 // ─── the green Kecleon counter ───
@@ -196,6 +282,64 @@ export function importStallOdds(itemId: string): number {
     return rows / (max - min + 1) / pool;
 }
 
+// ─── where one item comes from ───
+
+/** One deposit box that can hold an item, and where that box turns up. */
+export interface ItemSourceBox {
+    boxId: string;
+    tier: DepositBoxTier;
+    /** The box is floor loot (an item tile can be one). */
+    onFloors: boolean;
+    /** A sealed chamber can hold the box, at some depth. */
+    inChambers: boolean;
+}
+
+/**
+ * Every place `itemId` can come from, read off the same odds as the table
+ * below: a place is listed exactly when its odds for the item are above
+ * zero, so the Luminous Spring's "where to find it" (player reports
+ * 2026-12-04) and the published odds cannot disagree after a retune.
+ */
+export interface ItemSources {
+    /** Loose on a dungeon floor. */
+    floor: boolean;
+    /** The dungeons whose evolution stalls can stock it, in table order. */
+    stallDungeons: readonly string[];
+    /** The boxes that can hold it once Xatu opens them, in `DEPOSIT_BOXES` order. */
+    boxes: readonly ItemSourceBox[];
+    /** The green Kecleon counter in town can list it (some days). */
+    greenCounter: boolean;
+    /** Pelipper's Import stall can list it (some days). */
+    importStall: boolean;
+}
+
+const sourcesCache = new Map<string, ItemSources>();
+
+export function itemSources(itemId: string): ItemSources {
+    const cached = sourcesCache.get(itemId);
+    if (cached) return cached;
+    const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
+    const band = stallBandOf(itemId);
+    const sources: ItemSources = {
+        floor: floorItemTileOdds(itemId) > 0,
+        stallDungeons: band && evolutionStallOdds(itemId, band) > 0 ? evolutionStallDungeons(band) : [],
+        boxes: DEPOSIT_BOXES.filter(box => boxPrizeOdds(box.id, itemId) > 0).map(box => ({
+            boxId: box.id,
+            tier: box.tier,
+            onFloors: floorItemTileOdds(box.id) > 0,
+            inChambers:
+                BALANCE.sealedChamberChance > 0 &&
+                (chamberBoxOdds(box.id, shallowLevel) > 0 || chamberBoxOdds(box.id, deepLevel) > 0),
+        })),
+        // Membership, not `greenCounterOdds`: the odds are a quadrature, and
+        // a row with a positive weight among the candidates has odds above zero.
+        greenCounter: dailyShopCandidates('items').some(([key, pricing]) => key === itemId && pricing.shopWeight > 0),
+        importStall: importStallOdds(itemId) > 0,
+    };
+    sourcesCache.set(itemId, sources);
+    return sources;
+}
+
 // ─── the table ───
 
 /** The rank tiers a player can hold, for the counter odds that depend on one. */
@@ -210,12 +354,34 @@ function byTier(odds: (tier: DepositBoxTier) => number): Readonly<Record<Deposit
     return { 1: odds(1), 2: odds(2), 3: odds(3) };
 }
 
+function byBox(odds: (boxId: string) => number): Readonly<Record<string, number>> {
+    return Object.fromEntries(DEPOSIT_BOXES.map(box => [box.id, odds(box.id)]));
+}
+
+function byStallBand<T>(value: (band: StallBand) => T): Readonly<Record<StallBand, T>> {
+    return { common: value('common'), special: value('special') };
+}
+
+/** A depth-dependent rate at the two ends of the tier-2 ramp. */
+function atEnds<T>(odds: (dungeonLevel: number) => T): { readonly shallow: T; readonly deep: T } {
+    const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
+    return { shallow: odds(shallowLevel), deep: odds(deepLevel) };
+}
+
 /** The ids the table spells out. */
 const LUMINOUS_RIBBON_ID = 'luminous_ribbon';
 const WATER_STONE_ID = 'water_stone';
+const PRETTY_BOX_ID = 'box_pretty';
+const DELUXE_BOX_ID = 'box_deluxe';
 
 function computeTreasureRates() {
     const tier1Boxes = DEPOSIT_BOXES.filter(box => box.tier === 1).map(box => box.id);
+    const tier2Boxes = DEPOSIT_BOXES.filter(box => box.tier === 2).map(box => box.id);
+    const ribbonTypes = evolutionItemsInBand('treasure');
+    const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
+    const waterStoneBand = stallBandOf(WATER_STONE_ID);
+    const anyOf = (boxId: string, ids: readonly string[]) =>
+        ids.reduce((sum, id) => sum + boxPrizeOdds(boxId, id), 0);
     return {
         sealedChamber: {
             /** A regular floor carries a sealed staircase. */
@@ -236,27 +402,83 @@ function computeTreasureRates() {
             anyBoxPerItemTile: tier1Boxes.reduce((sum, id) => sum + floorItemTileOdds(id), 0),
         },
         chamberBox: {
-            byBox: Object.fromEntries(
-                DEPOSIT_BOXES.map(box => [box.id, chamberBoxOdds(box.id)]),
-            ) as Readonly<Record<string, number>>,
+            /** The tier, the same at every depth. */
             byTier: byTier(chamberTierOdds),
+            /** Each box, at the two ends of the depth ramp (tiers 1 and 3 equal at both). */
+            byBox: atEnds(dl => byBox(id => chamberBoxOdds(id, dl))),
+            /**
+             * Which tier-2 box a tier-2 draw holds (`tier2BoxWeightsAt`), at
+             * the levels where the ramp starts and stops moving.
+             */
+            tier2Box: {
+                shallowLevel,
+                deepLevel,
+                ...atEnds(
+                    dl =>
+                        Object.fromEntries(tier2Boxes.map(id => [id, tier2BoxOdds(id, dl)])) as Readonly<
+                            Record<string, number>
+                        >,
+                ),
+            },
+        },
+        /**
+         * Evolution stalls (`evolution-stall.config.ts`): on the dungeons
+         * listed, a share of the floor's Kecleon stalls sell one band of
+         * evolution items instead of the ordinary shelf.
+         */
+        evolutionStall: {
+            /** Each stall dungeon and the band its stalls sell. */
+            dungeons: EVOLUTION_STALL_DUNGEONS,
+            /** The same, by band: which dungeons to hunt a band in. */
+            dungeonsByBand: byStallBand(evolutionStallDungeons),
+            /** A Kecleon stall in a stall dungeon is an evolution stall. */
+            stallShare: BALANCE.evolutionItems.stallShare,
+            /** Distinct items on one evolution stall's shelf (a uniform count), and its mean. */
+            stockSize: { ...BALANCE.evolutionItems.stallStockSize, mean: evolutionStallMeanStock() },
+            /** How many items each band's shelf draws from. */
+            poolSize: byStallBand(band => evolutionItemsInBand(band).length),
+            /** One item of the band is on one evolution stall's shelf. */
+            perItemPerEvolutionStall: byStallBand(band => evolutionStallShelfOdds(evolutionItemsInBand(band)[0], band)),
+            /** One item of the band is on one Kecleon stall in a dungeon that sells the band. */
+            perItemPerStall: byStallBand(band => evolutionStallOdds(evolutionItemsInBand(band)[0], band)),
         },
         boxPrizes: {
-            /** How many prizes each tier's box draws from (uniformly). */
-            poolSize: byTier(tier => depositBoxPrizes(tier).length),
-            /** One prize's odds when a box of that tier is opened. */
-            perPrize: byTier(tier => 1 / depositBoxPrizes(tier).length),
+            /** How many prizes each box draws from (uniformly): a tier-2 box its own bands. */
+            poolSize: byBox(id => depositBoxPrizesFor(id).length),
+            /** One prize's odds when that box is opened. */
+            perPrize: byBox(id => 1 / depositBoxPrizesFor(id).length),
         },
         waterStone: {
-            perTier2Box: boxPrizeOdds(2, WATER_STONE_ID),
-            perChamber: chamberPrizeOdds(WATER_STONE_ID),
-            /** Evolution items are on no counter and no floor: tier-2 boxes are the only find. */
+            /** A common-band item, so the Pretty Box is the one box that holds it. */
+            perPrettyBox: boxPrizeOdds(PRETTY_BOX_ID, WATER_STONE_ID),
+            /** One tier-2 box from a chamber, by depth. */
+            perTier2Box: atEnds(dl => tier2BoxPrizeOdds([WATER_STONE_ID], dl)),
+            perChamber: atEnds(dl => chamberPrizeOdds(WATER_STONE_ID, dl)),
+            /** The dungeons whose evolution stalls can sell one (the common band's). */
+            stallDungeons: waterStoneBand ? evolutionStallDungeons(waterStoneBand) : [],
+            /** One evolution stall in one of those dungeons stocks one. */
+            perEvolutionStall: waterStoneBand ? evolutionStallShelfOdds(WATER_STONE_ID, waterStoneBand) : 0,
+            /** One Kecleon stall in one of those dungeons stocks one. */
+            perStall: waterStoneBand ? evolutionStallOdds(WATER_STONE_ID, waterStoneBand) : 0,
+            /** Evolution items are on no counter and no floor: tier-2 boxes are the only box find. */
             greenCounter: greenCounterOdds(WATER_STONE_ID, RANK_TIER_NUMBERS)[0],
             importStall: importStallOdds(WATER_STONE_ID),
         },
+        /**
+         * Any ribbon-type item: the treasure band (Sun Ribbon, Lunar Ribbon,
+         * Beauty Scarf), which only the Deluxe Box holds.
+         */
+        ribbonType: {
+            items: ribbonTypes,
+            perDeluxeBox: anyOf(DELUXE_BOX_ID, ribbonTypes),
+            /** One tier-2 box from a chamber, by depth. */
+            perTier2Box: atEnds(dl => tier2BoxPrizeOdds(ribbonTypes, dl)),
+            perChamber: atEnds(dl => ribbonTypes.reduce((sum, id) => sum + chamberPrizeOdds(id, dl), 0)),
+        },
         luminousRibbon: {
-            perTier1Box: boxPrizeOdds(1, LUMINOUS_RIBBON_ID),
-            perChamber: chamberPrizeOdds(LUMINOUS_RIBBON_ID),
+            perTier1Box: boxPrizeOdds(tier1Boxes[0], LUMINOUS_RIBBON_ID),
+            /** A tier-1 prize, so the same at every depth. */
+            perChamber: chamberPrizeOdds(LUMINOUS_RIBBON_ID, shallowLevel),
             /** A floor item tile is a tier-1 box that holds one. */
             perFloorItemTile: floorBoxPrizeOdds(LUMINOUS_RIBBON_ID),
             /** One day's green Kecleon stock (or one refresh), by the player's rank tier. */

@@ -7,7 +7,14 @@ import {
     isDepositBox,
 } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
-import { chamberTreasure, depositBoxPrizes, openDepositBox } from './deposit-box';
+import {
+    chamberTreasure,
+    depositBoxPrizes,
+    depositBoxPrizesFor,
+    openDepositBox,
+    tier2BoxWeightsAt,
+} from './deposit-box';
+import { evolutionItemsInBand } from './evolution-bands';
 import {
     FLOOR_LOOT_POOL,
     ITEM_REGISTRY,
@@ -147,10 +154,34 @@ describe('what is inside — the prize pools', () => {
     });
 });
 
+describe('depositBoxPrizesFor — one box\'s own pool', () => {
+    it('gives each tier-2 box its own bands, sorted, and every other box its tier', () => {
+        const sorted = (ids: string[]) => [...ids].sort((a, b) => a.localeCompare(b));
+        expect(depositBoxPrizesFor('box_pretty')).toEqual(evolutionItemsInBand('common'));
+        expect(depositBoxPrizesFor('box_shiny')).toEqual(evolutionItemsInBand('special'));
+        expect(depositBoxPrizesFor('box_deluxe')).toEqual(
+            sorted([...evolutionItemsInBand('special'), ...evolutionItemsInBand('treasure')]),
+        );
+        for (const box of DEPOSIT_BOXES) {
+            if (box.tier !== 2) expect(depositBoxPrizesFor(box.id), box.id).toEqual(depositBoxPrizes(box.tier));
+        }
+        // Between them the three tier-2 boxes still hold every evolution item.
+        const union = new Set(
+            DEPOSIT_BOXES.filter(box => box.tier === 2).flatMap(box => depositBoxPrizesFor(box.id)),
+        );
+        expect(sorted([...union])).toEqual(depositBoxPrizes(2));
+    });
+
+    it('holds nothing for an id that is not a box', () => {
+        expect(depositBoxPrizesFor('oran_berry')).toEqual([]);
+        expect(depositBoxPrizesFor('not_an_item')).toEqual([]);
+    });
+});
+
 describe('openDepositBox — the draw', () => {
     it('is a function of the roll, so a spec can pin it', () => {
         for (const box of DEPOSIT_BOXES) {
-            const prizes = depositBoxPrizes(box.tier);
+            const prizes = depositBoxPrizesFor(box.id);
             expect(openDepositBox(box.id, 0)).toBe(prizes[0]);
             expect(openDepositBox(box.id, 0.999999999)).toBe(prizes[prizes.length - 1]);
             expect(openDepositBox(box.id, 0.5)).toBe(openDepositBox(box.id, 0.5));
@@ -172,15 +203,14 @@ describe('openDepositBox — the draw', () => {
         expect(openDepositBox('not_an_item', 0.5)).toBeNull();
     });
 
-    it('reaches every prize in a tier across the roll range', () => {
+    it('reaches every prize in a box across the roll range, and nothing outside its pool', () => {
         // A draw that could only ever hand out the first three of forty-odd
         // mega stones would pass every test above.
-        for (const tier of [1, 2, 3] as const) {
-            const box = DEPOSIT_BOXES.find(b => b.tier === tier)!;
-            const prizes = depositBoxPrizes(tier);
+        for (const box of DEPOSIT_BOXES) {
+            const prizes = depositBoxPrizesFor(box.id);
             const seen = new Set<string>();
             for (let i = 0; i < 2000; i++) seen.add(openDepositBox(box.id, i / 2000)!);
-            expect(seen.size, `tier ${tier}`).toBe(prizes.length);
+            expect([...seen].sort((a, b) => a.localeCompare(b)), box.id).toEqual(prizes);
         }
     });
 });
@@ -188,15 +218,54 @@ describe('openDepositBox — the draw', () => {
 describe('chamberTreasure — which box the sealed chamber holds', () => {
     it('is always a box, and the same box on every peer', () => {
         for (const seed of [0, 1, 512, 0x51de, 0x7fffffff]) {
-            const box = chamberTreasure(seed);
+            const box = chamberTreasure(seed, 30);
             expect(DEPOSIT_BOX_IDS, String(seed)).toContain(box);
-            expect(chamberTreasure(seed)).toBe(box);
+            expect(chamberTreasure(seed, 30)).toBe(box);
         }
     });
 
-    it('can produce every box, not just the common ones', () => {
-        const seen = new Set<string>();
-        for (let seed = 0; seed < 5000; seed++) seen.add(chamberTreasure(seed));
-        expect(seen.size).toBe(DEPOSIT_BOXES.length);
+    it('can produce every box at every depth, not just the common ones', () => {
+        // Jackpots can turn up early (owner, 2026-12-04): every tier-2 box
+        // keeps a share of the ramp at both ends.
+        for (const dl of [1, 45, 100]) {
+            const seen = new Set<string>();
+            for (let seed = 0; seed < 5000; seed++) seen.add(chamberTreasure(seed, dl));
+            expect(seen.size, `DL ${dl}`).toBe(DEPOSIT_BOXES.length);
+        }
+    });
+
+    it('lets depth choose only WHICH tier-2 box, never the tier or a tier-1 or tier-3 box', () => {
+        const wrong: string[] = [];
+        for (let seed = 0; seed < 2000; seed++) {
+            const shallow = chamberTreasure(seed, 1);
+            for (const dl of [10, 45, 80, 100]) {
+                const deep = chamberTreasure(seed, dl);
+                const same = depositBox(shallow)!.tier === 2 ? depositBox(deep)!.tier === 2 : deep === shallow;
+                if (!same) wrong.push(`seed ${seed}: ${shallow} at DL 1, ${deep} at DL ${dl}`);
+            }
+        }
+        expect(wrong).toEqual([]);
+    });
+});
+
+describe('tier2BoxWeightsAt — the depth ramp', () => {
+    const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
+
+    it('sums to 1 at every level, a non-finite one reading as the shallow end', () => {
+        for (const dl of [Number.NaN, -5, 0, 1, shallowLevel, 33, deepLevel, 200, Infinity]) {
+            const shares = Object.values(tier2BoxWeightsAt(dl));
+            expect(shares.reduce((a, b) => a + b, 0), String(dl)).toBeCloseTo(1, 12);
+            for (const share of shares) expect(share, String(dl)).toBeGreaterThan(0);
+        }
+        expect(tier2BoxWeightsAt(Number.NaN)).toEqual(tier2BoxWeightsAt(shallowLevel));
+    });
+
+    it('moves the Deluxe Box\'s share up and the Pretty Box\'s down, level by level', () => {
+        for (let dl = shallowLevel; dl < deepLevel; dl++) {
+            const here = tier2BoxWeightsAt(dl);
+            const next = tier2BoxWeightsAt(dl + 1);
+            expect(next.box_deluxe, `DL ${dl + 1}`).toBeGreaterThan(here.box_deluxe);
+            expect(next.box_pretty, `DL ${dl + 1}`).toBeLessThan(here.box_pretty);
+        }
     });
 });

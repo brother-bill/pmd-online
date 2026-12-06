@@ -84,7 +84,7 @@ function harness(dungeonId = 'tiny-woods') {
     const bosses = Array.from({ length: definition.boss.count ?? 1 }, (_, i) => ({ id: `boss-${i}` }));
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         scene: { isActive: () => true },
-        dungeonActionService: { setInputGate: vi.fn() },
+        dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
         _cutsceneActive: false,
         bossIntroDone: false,
         run: { dungeon: () => definition, runSeed: () => 42, runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, setPartyVotesEnabled: vi.fn(), isRaid: () => false, isPit: () => false },

@@ -47,6 +47,37 @@ export class DungeonActionService {
         this.inputGate = gate;
     }
 
+    private readonly _stairsHere = signal(false);
+    /**
+     * The leader stands on a staircase that would ask its question again
+     * (#5511 part 2): the ground menu's Stairs row shows while this is true.
+     * The dungeon scene keeps it current every frame.
+     */
+    readonly stairsHere = this._stairsHere.asReadonly();
+    private stairsOffer: (() => void) | null = null;
+
+    /**
+     * Install (or, with null, remove) the scene's "ask the stairs again". It
+     * is not a turn action: asking spends no turn, so it never goes through
+     * `submitAction`, the gate or the buffer. Removing it clears `stairsHere`.
+     */
+    setStairsOffer(offer: (() => void) | null): void {
+        this.stairsOffer = offer;
+        if (!offer) this._stairsHere.set(false);
+    }
+
+    /** The scene's frame read of `stairsHere`. */
+    setStairsHere(here: boolean): void {
+        this._stairsHere.set(here && this.stairsOffer !== null);
+    }
+
+    /** Ask the stairs question again (the ground menu's Stairs row). False when nothing would ask. */
+    offerStairs(): boolean {
+        if (!this.stairsOffer || !this._stairsHere()) return false;
+        this.stairsOffer();
+        return true;
+    }
+
     /** Hand a menu pick to the turn loop. False when the input gate refused it. */
     submitAction(action: EntityAction): boolean {
         if (this.inputGate?.(action)) return false;

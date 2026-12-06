@@ -4,15 +4,19 @@ import type { ReadLogAloud } from '../../../../core/services/ui-settings/ui-sett
 
 /**
  * HUD focus mode's panel groups, in F6 order (doc 69 §6.2): the toolbar,
- * the move cards, the quick items, Bag and Menu, the party cards, the
- * requests, the log, and then back to the game. Each group is an element
+ * the minimap's walk-to cursor (owner 2026-12-04: second, so a pad is two
+ * presses of R3 from it, and the toolbar keeps the first landing that Skip
+ * tutorial's glyph promises), the move cards, the quick items, Bag and
+ * Menu, the party cards, the requests, the log, and then back to the game.
+ * Each group is an element
  * marked `data-hud-group="<id>"`; the log's lives in the chat widget, a
  * canvas sibling, so groups are looked up in the document, not the overlay.
  */
-export type HudFocusGroup = 'toolbar' | 'moves' | 'items' | 'system' | 'party' | 'requests' | 'log';
+export type HudFocusGroup = 'toolbar' | 'map' | 'moves' | 'items' | 'system' | 'party' | 'requests' | 'log';
 
 export const HUD_FOCUS_GROUPS: readonly HudFocusGroup[] = [
     'toolbar',
+    'map',
     'moves',
     'items',
     'system',

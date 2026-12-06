@@ -159,6 +159,7 @@ describe('shop state across save/resume', () => {
                 getMissions: async () => [],
                 penalizeRp,
                 returnLootToBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
+                unstickAll: async () => 0,
             },
             db: { clearRunState: vi.fn() },
             syncService: { pushSnapshot: async () => {} },

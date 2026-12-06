@@ -2,7 +2,9 @@ import type { SaveService } from '../save/save.service';
 import { rowSlotsUsed, rowsFit, type SlotRow } from '../../../shared/lib/items/item-stacking';
 import {
     STORAGE_POOLS,
+    perPool,
     poolUsage,
+    storageFirst,
     storagePoolFor,
     storageRoomFor,
     type StorageCaps,
@@ -17,9 +19,9 @@ import {
  * The caps are counted in different units, which is the whole reason this
  * is a struct and not a boolean: the BAG is capped in SLOTS (doc 04
  * `bagSlots`, laid out by `item-stacking.ts` — a 99-stack is full, a second
- * scarf is a second slot), while STORAGE has two limits on the same rows
- * (doc 57): Kangaskhan's counts copies (throwables by the stack) and home
- * storage counts stacks. Which one an item lands in is its own
+ * scarf is a second slot), while STORAGE has three limits on the same rows
+ * (doc 57): Kangaskhan's counts copies (throwables by the stack), and home
+ * storage and the materials shelf count stacks. Which one an item lands in is its own
  * (`storagePoolFor`), so a full home never turns a berry away — and the
  * same pool decides which side is tried first (`grantDestination`).
  *
@@ -37,7 +39,7 @@ export interface GrantSpace {
     bagCap: number;
     /** Every storage row; only `qty` counts (the locked over-cap bin does NOT). */
     storage: readonly StorageRow[];
-    /** Kangaskhan's limit and home storage's, each in its own unit. */
+    /** Kangaskhan's limit, home storage's and the materials shelf's, each in its own unit. */
     storageCaps: StorageCaps;
 }
 
@@ -70,11 +72,12 @@ export async function readGrantSpace(save: SaveService): Promise<GrantSpace> {
  *
  * The order follows the item's pool, so no caller picks it:
  *
- * - `home` (furniture, materials, tools) goes to storage first (doc 53
- *   §1.5). Nothing in a dungeon uses them, and the bag rides into the run,
- *   where a stack of wood takes a slot and pays the collapse penalty. Home
- *   storage is hundreds of stacks (`homeStorageStacksByTier`), so this is
- *   nearly always where they land; a full one spills into the bag.
+ * - `home` (furniture, tools) and `materials` go to storage first (doc 53
+ *   §1.5, `storageFirst`). Nothing in a dungeon uses them, and the bag rides
+ *   into the run, where a stack of wood takes a slot and pays the collapse
+ *   penalty. Home storage is hundreds of stacks (`homeStorageStacksByTier`)
+ *   and the materials shelf nearly a thousand (`materialShelfStacks`), so
+ *   this is nearly always where they land; a full one spills into the bag.
  * - everything else goes to the bag first: it is where a player looks for
  *   something they were just handed, and the only one of the two they can
  *   use items out of.
@@ -89,7 +92,7 @@ export function grantDestination(
     const fitsBag = (): boolean => rowsFit(space.bag, itemId, qty, space.bagCap);
     const fitsStorage = (): boolean =>
         qty <= storageRoomFor(space.storage, itemId, space.storageCaps);
-    if (storagePoolFor(itemId) === 'home') {
+    if (storageFirst(itemId)) {
         if (fitsStorage()) return 'storage';
         if (fitsBag()) return 'bag';
         return null;
@@ -164,7 +167,7 @@ export function storageShortfall(
     });
     let wanted = landed.storage;
     for (const item of homeless) wanted = withQty(wanted, item.itemId, item.qty);
-    const short: Record<StoragePool, number> = { kangaskhan: 0, home: 0 };
+    const short = perPool(0);
     for (const pool of STORAGE_POOLS) {
         if (!homeless.some(item => storagePoolFor(item.itemId) === pool)) continue;
         short[pool] = Math.max(0, poolUsage(wanted, pool) - space.storageCaps[pool]);

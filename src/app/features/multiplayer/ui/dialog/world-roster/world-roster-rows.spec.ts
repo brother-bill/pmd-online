@@ -33,6 +33,30 @@ describe('world roster rows', () => {
         expect(rows().map(r => r.id)).toEqual(['me', 'mate', 'x', 'home', 'odd']);
     });
 
+    it('names our party by team name and everyone else, ourselves included, by pseudonym', () => {
+        // Owner, 2026-12-04: the party screen, a party-mate's ghost and the
+        // chat call them by team name, so their roster row does too.
+        const presenceOf = (id: string) =>
+            ({ me: { name: 'Team Dawn' }, mate: { name: 'Eternal Dawn' }, x: { name: 'Team Stranger' } })[id];
+        expect(row('mate', { presenceOf })).toMatchObject({ name: 'Eternal Dawn', alias: MATE.alias });
+        expect(row('me', { presenceOf }).name).toBe(ME.alias);
+        // A stranger's name never comes from a presence, even one we hold.
+        expect(row('x', { presenceOf }).name).toBe(STRANGER.alias);
+        expect(row('home', { presenceOf }).name).toBe(HOMEBODY.alias);
+    });
+
+    it('falls back to the pseudonym while a party-mate has no team name in hand', () => {
+        expect(row('mate').name).toBe(MATE.alias);
+        expect(row('mate', { presenceOf: () => ({ name: '   ' }) }).name).toBe(MATE.alias);
+    });
+
+    it('sorts our party by the team name it shows', () => {
+        const SECOND: WorldRosterEntry = { id: 'mate2', alias: 'Aaa Abra #0001', room: 'hub', pt: OUR_TAG };
+        const presenceOf = (id: string) => ({ mate: { name: 'Alpha Team' }, mate2: { name: 'Zulu Team' } })[id];
+        const list = rows({ roster: [SECOND, MATE, ME], partyWorldIds: new Set(['mate', 'mate2']), presenceOf });
+        expect(list.map(r => r.name)).toEqual([ME.alias, 'Alpha Team', 'Zulu Team']);
+    });
+
     it('says where each player is: a town room, away in a named dungeon, or at home', () => {
         expect(row('x').where).toEqual({ kind: 'room', room: 'north' });
         expect(row('mate').where).toEqual({ kind: 'away', dungeonName: 'Tiny Woods' });

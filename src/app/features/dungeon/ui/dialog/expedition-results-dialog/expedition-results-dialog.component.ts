@@ -10,17 +10,11 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import {
+    STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
     storagePoolFor,
-    type StoragePool,
     type StorageUsage,
 } from '../../../../../shared/lib/items/storage-pools';
-
-/** Each limit's counter keys: the short form shown, and the sentence read out. */
-const LIMIT_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>> = {
-    kangaskhan: { label: 'capacity.kangaskhan', aria: 'capacity.aria.kangaskhan' },
-    home: { label: 'capacity.home', aria: 'capacity.aria.home' },
-};
 
 /**
  * One-line credit for a mission completed during the run, as an i18n key and
@@ -58,7 +52,14 @@ export interface ExpeditionResultsData {
     headingKey?: string;
     subheadingKey?: string;
     firstClear: boolean;
+    /** Every Poké banked on this exit, the story reward included. */
     moneyEarned: number;
+    /**
+     * The boss's story reward inside `moneyEarned`, paid on the save's first
+     * clear only (owner 2026-12-06): its own line, marked as the first
+     * clear's. Absent on a later clear.
+     */
+    storyReward?: number;
     rpEarned: number;
     clearItem?: { itemId: string; qty: number };
     /** Repeatable boss-defeat drop (doc 03 §1) — paid on every clear. */
@@ -122,8 +123,11 @@ export interface ExpeditionResultsData {
             <h2 class="title" pmdDialogHeader>{{ heading }}</h2>
             <p class="subtitle" pmdDialogHeader>{{ subheading }}</p>
             <ul class="lines">
-                @if (data.moneyEarned > 0) {
-                <li>{{ t('story.results.money-earned', { amount: data.moneyEarned }) }}</li>
+                @if (otherMoney > 0) {
+                <li>{{ t('story.results.money-earned', { amount: otherMoney }) }}</li>
+                }
+                @if ((data.storyReward ?? 0) > 0) {
+                <li>{{ t('story.results.boss-reward', { amount: data.storyReward ?? 0 }) }}</li>
                 }
                 @if (data.rpEarned > 0) {
                 <li>{{ t('story.results.rp-earned', { amount: data.rpEarned }) }}</li>
@@ -355,12 +359,15 @@ export class ExpeditionResultsDialogComponent {
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
 
-    /** Both limits as they stand now the haul has landed; null until read. */
+    /** The Poké banked besides the boss's story reward, which has its own line. */
+    protected readonly otherMoney = Math.max(0, this.data.moneyEarned - (this.data.storyReward ?? 0));
+
+    /** Every limit as it stands now the haul has landed; null until read. */
     private readonly usage = signal<StorageUsage | null>(null);
 
     /**
-     * The limits the stored loot went to, in counter order — both when the
-     * overspill mixed a berry and a chair. Nothing until the usage is read,
+     * The limits the stored loot went to, in counter order — each of them
+     * when the overspill mixed a berry, a chair and a plank. Nothing until the usage is read,
      * and nothing when the bag took everything.
      */
     protected readonly storedLimits = computed(() => {
@@ -371,8 +378,8 @@ export class ExpeditionResultsDialogComponent {
             const params = { used: usage[pool].used, max: usage[pool].cap };
             return {
                 pool,
-                label: this.t(LIMIT_KEYS[pool].label, params),
-                aria: this.t(LIMIT_KEYS[pool].aria, params),
+                label: this.t(STORAGE_COUNTER_KEYS[pool].label, params),
+                aria: this.t(STORAGE_COUNTER_KEYS[pool].aria, params),
             };
         });
     });

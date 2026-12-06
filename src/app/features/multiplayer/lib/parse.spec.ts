@@ -9,6 +9,7 @@ import {
     parseIntentEnvelope,
     parsePresence,
     parseRunStart,
+    parsePartyEscape,
     parseStairsVote,
     parseTableBye,
     parseTableEvent,
@@ -1118,6 +1119,30 @@ describe('parse gate — tables (doc 26 §2)', () => {
         expect(
             parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, intentSeen: { aaa: 0 } } }),
         ).toBeNull();
+    });
+});
+
+describe('parse gate — escape carry (doc 10 §5)', () => {
+    it('round-trips an escape, with or without a dungeon id', () => {
+        for (const payload of [
+            { floor: 4, dungeon: 'tiny-woods' },
+            { floor: 1, dungeon: '' },
+        ]) {
+            expect(parsePartyEscape(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        }
+    });
+
+    it('never throws on null or wrong types, and refuses a bad floor or id', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parsePartyEscape(raw)).not.toThrow();
+            expect(parsePartyEscape(raw)).toBeNull();
+        }
+        for (const floor of ['3', null, 0, -1, NaN, Infinity]) {
+            expect(parsePartyEscape({ floor, dungeon: 'tiny-woods' })).toBeNull();
+        }
+        for (const dungeon of [undefined, 7, 'Tiny Woods', 'x'.repeat(65)]) {
+            expect(parsePartyEscape({ floor: 2, dungeon })).toBeNull();
+        }
     });
 });
 

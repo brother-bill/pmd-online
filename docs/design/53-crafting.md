@@ -250,7 +250,12 @@ and furniture, yard prizes, restaurant milestones and mission rewards all
 deliver base items storage-first with no call-site change, and the make-room
 panel plans the same order (`planGrants`). The grant id and the ledger are
 unchanged. A player who wants materials in the bag can still withdraw them.
-A full home storage spills into the bag and then into "owed". A Kecleon
+A full home storage spills into the bag and then into "owed". Since
+2026-12-04 materials have a limit of their own, the materials shelf
+(doc 57 §7, `storageFirst` is every pool but Kangaskhan's), and the craft
+transaction still reads the same `pmdStorage` rows: the shelf is a limit, not
+a container, so nothing about how crafting finds or spends a material
+changed. A Kecleon
 purchase is not a grant and still lands in the bag, as does dungeon loot
 coming home (`returnLootToBag`). The rows that said an item went to storage
 "because the bag was full" (crafting, the pond's material and furniture
@@ -954,7 +959,8 @@ like any other small piece. The Crafting Table is `medium` (850 / 210).
 
 The haul cannot outpay the clear. A Tiny Woods clear yields about 2 rolls ×
 2 units × 3 Poké, which is roughly 12 Poké of materials at sell price.
-`clearMoney` is `50 + dungeonLevel × 25` (`expedition-settlement.ts:51-53`).
+`clearMoney` is `dungeonLevel × BALANCE.clearMoneyPerDL` (25, so 75 for
+Tiny Woods; `expedition-settlement.ts`).
 Materials are worth something because they are crafted, not because they are
 sold.
 

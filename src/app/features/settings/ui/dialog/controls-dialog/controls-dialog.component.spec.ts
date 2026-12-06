@@ -275,6 +275,7 @@ describe('ControlsDialogComponent', () => {
                 'Fold or unfold the requests',
                 "Move between the HUD's panels",
                 'Talk to who the prompt names',
+                'Walk to a spot on the map',
             ]);
             // Sprint is live in a dungeon too: named in the section's note, listed under Walking.
             // (The section's first line is its pointer intro, #4540.)
@@ -345,10 +346,12 @@ describe('ControlsDialogComponent', () => {
 
         it('binds a pad button to the map through the dialog', () => {
             h = render();
+            // L3 is the map's walk-to cursor by default (dhud.map-walk), so
+            // the map size takes the left shoulder here.
             startCapture(h, 'Map size: small, large or hidden');
-            h.pad(LibGamepadButton.L3);
-            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MINIMAP)).toEqual([LibGamepadButton.L3]);
-            expect(h.row('Map size: small, large or hidden').textContent).toContain('Controller: Left stick press (L3)');
+            h.pad(LibGamepadButton.LB);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MINIMAP)).toEqual([LibGamepadButton.LB]);
+            expect(h.row('Map size: small, large or hidden').textContent).toContain('Controller: Left bumper (LB)');
         });
     });
 

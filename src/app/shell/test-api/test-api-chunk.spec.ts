@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -69,12 +70,8 @@ esbuild.build({
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
 
-function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return sources(path);
-        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 function matches(pattern: RegExp, text: string): string[] {
@@ -89,7 +86,7 @@ describe('Test API lazy chunk (audit PMD-06)', () => {
         const dynamicImporters: string[] = [];
         for (const path of sources(SRC)) {
             if (path === TEST_API) continue;
-            const text = readFileSync(path, 'utf-8');
+            const text = appSourceText(path);
             if (matches(STATIC_IMPORT, text).some(namesTestApi)) staticImporters.push(relative(APP_ROOT, path));
             if (matches(DYNAMIC_IMPORT, text).some(namesTestApi)) dynamicImporters.push(relative(APP_ROOT, path));
         }

@@ -11,10 +11,11 @@ import type { TypeName } from '@pkmn/data';
  *
  * With "Erratic Player" IQ skill: 1.7x / 0.5x / 0.25x
  *
- * These factors describe the type chart, not guaranteed damage. The damage
- * calculator cannot recover half damage from a mainline zero and clamps its
- * final rolls to at least 1, including declared true immunities. See the
- * player wiki's type-chart note and its damage regression examples.
+ * These factors describe the type chart, not guaranteed damage.
+ * `calculatePMDDamage` cannot recover half damage from a mainline zero, so a
+ * main-series immunity declared ×0.5 does 1 on every roll. A true immunity
+ * (×0) reports a 0 effectiveness, and the combat resolver and the wiki's
+ * damage calculator deal 0 for it ("It doesn't affect…").
  */
 
 export const PMD_SUPER_EFFECTIVE = 1.4;
@@ -30,8 +31,8 @@ export const PMD_ERRATIC_IMMUNE = 0.25;
 
 /**
  * Pairings declared as true immunities (a zero type-effectiveness factor).
- * Most mainline immunities map to 0.5x, but these remain 0. This declaration
- * does not bypass the damage calculator's minimum of 1.
+ * Most mainline immunities map to 0.5x, but these remain 0, and a hit with a
+ * 0 factor deals no damage at all (the resolver's 0× branch).
  */
 const TRUE_IMMUNITIES: ReadonlySet<string> = new Set([
     'Normal>Ghost',

@@ -7,6 +7,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
+import type { PmdPitPartyMember } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bandFloorFor,
@@ -96,15 +97,7 @@ export interface RunResume {
     /** Run-locked money found before the park. */
     money?: number;
     /** Pit resumes rebuild the level-5 copies from this, not the roster. */
-    pitParty?: {
-        rosterId: string;
-        species: string;
-        dexNo: number;
-        level: number;
-        xp: number;
-        moves: string[];
-        heldItem?: string | null;
-    }[];
+    pitParty?: PmdPitPartyMember[];
     /** Well rested's max-belly bonus the run started with; absent = 0. */
     restedBellyBonus?: number;
     /** The Zosma café meal the run took (doc 75 §4.3), with its buff's floors left on the saved floor; absent = none. */

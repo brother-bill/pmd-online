@@ -1,4 +1,4 @@
-import { getPMDMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, isStoringMove, pmdGenerations, PROTECTION_STATES_BY_NAME } from '../../../../shared/lib/pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
 import type { StatusType } from '../../../../shared/types/status';
@@ -20,40 +20,26 @@ export const WEATHER_SETTING_MOVES: Record<string, WeatherType> = {
 
 /**
  * The defensive-state moves (doc 30 §1.1, G4a) and the PMD state each one
- * grants its USER. Like WEATHER_SETTING_MOVES this is the single source of
- * truth: the resolver handles exactly these names, `isMoveImplemented`
- * whitelists exactly these names, so a move can never be offered by the
- * learnset and then shrug in the log.
- *
- * The whole protect family collapses onto one state, which is what PMD does
- * too — Detect and King's Shield are Protect with a different animation, and
- * so are the later guards (Obstruct, Silk Trap, Burning Bulwark, Max Guard):
- * none of them is in a Mystery Dungeon game, and their contact punishments
- * are a mainline flourish on the same block.
- * Deliberately NOT here: Barrier / Iron Defense / Amnesia, which are stat
- * stages the resolver already applies, and the guard-the-side moves
- * (Quick Guard, Wide Guard, Crafty Shield) — PMD has no side to guard
- * (WITHHELD_MOVE_REASONS).
+ * grants. The protecting rows are built from `move-rules/protection.ts`
+ * (doc 83 §3.14), which holds the per-move data: the guards (Protect,
+ * Detect, Endure, the shields, the team guards) and the other protecting
+ * states (Reflect, Light Screen, Safeguard, Mist). This table is what
+ * `isMoveImplemented` whitelists and what the enemy AI reads a move's state
+ * from; the resolver reads the guards off `getMoveMechanics(...).guard`.
  */
 export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
-    Protect: 'protect',
-    Detect: 'protect',
-    "King's Shield": 'protect',
-    'Spiky Shield': 'protect',
-    'Baneful Bunker': 'protect',
-    Obstruct: 'protect',
-    'Silk Trap': 'protect',
-    'Burning Bulwark': 'protect',
-    'Max Guard': 'protect',
-    Reflect: 'reflect',
-    'Light Screen': 'lightScreen',
-    Safeguard: 'safeguard',
-    Mist: 'mist',
-    // EoS's reactive states (movelist.txt): each is cast on the user and
-    // answers the hits it takes while it lasts (`CombatResolver.reflectDamage`).
-    // Their dex category stays Physical/Special — that is the category they
-    // answer — but none of them deals damage itself.
+    // Built at module load, before the dex has loaded, so these rows come
+    // by display name from the rule file and never through the dex.
+    ...PROTECTION_STATES_BY_NAME,
+    // EoS's reactive states: each is cast on the user and answers the hits
+    // it takes while it lasts (`CombatResolver.reflectDamage`). These rows
+    // are the counter rule's (`COUNTER_EFFECTS` in `move-rules/counter.ts`,
+    // where EoS's Payback lays Counter too); `move-rules-parity.spec.ts`
+    // holds them equal. Spelled out rather than built from the dex, which is
+    // not loaded yet when this module is. Their dex category stays
+    // Physical/Special, but none of them deals damage itself.
     Counter: 'counter',
+    Payback: 'counter',
     'Mirror Coat': 'mirrorCoat',
     'Metal Burst': 'metalBurst',
 };
@@ -203,16 +189,14 @@ export const UPROAR_MOVE = 'Uproar';
  * `isMoveImplemented` already offers them; these names are the one place
  * the resolver and the AI agree on which moves they are.
  *
- *  - **Bide** stores the damage it takes over a two-turn charge and pays it
- *    back doubled.
  *  - **Beat Up** summons the user's team to surround it (no damage).
  *  - **Fling** throws the foe in front at another foe.
- *  - **Comeuppance** (no EoS counterpart) keeps the mainline payback.
+ *
+ * The Bide wait (Bide, Revenge, Avalanche) and Comeuppance's payback are the
+ * counter rule's (`counterEffect` in `move-rules/counter.ts`), not names here.
  */
-export const BIDE_MOVE = 'Bide';
 export const BEAT_UP_MOVE = 'Beat Up';
 export const FLING_MOVE = 'Fling';
-export const COMEUPPANCE_MOVE = 'Comeuppance';
 
 /**
  * Dungeon moves 1/2: the self and team moves whose effect the dex keeps in
@@ -225,9 +209,10 @@ export const COMEUPPANCE_MOVE = 'Comeuppance';
  */
 
 /**
- * Stat stages these moves raise, in the dex's own `boosts` shape so each
- * drops straight into `applyStatStages` (Speed moves the travel level, as
- * every Speed change does). One EoS level is one mainline stage.
+ * Stat stages these moves raise, in the dex's own `boosts` shape but counted
+ * in STEPS on the 0–20 scale, as EoS counts them (its `BoostDefensiveStat(…,
+ * 1)` is one step), so each drops straight into `applyStageSteps` (Speed
+ * moves the travel level, as every Speed change does).
  *
  *  - Stockpile: +1 Defense and Sp. Def per stock (EoS), on top of the stock
  *    it stores for Spit Up and Swallow.
@@ -248,13 +233,47 @@ export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number
     'Magnetic Flux': { def: 2, spd: 2 },
 };
 
+/**
+ * The self stat boosts a PARTNER may spend a turn on (#5608), and which
+ * attacking stages each one raises on its user: `atk` feeds a Physical
+ * move, `spAtk` a Special one. Read by ONE caller, the partner AI's buff
+ * rung (`EnemyAI.tryAllyBuff`), which casts one only when the raised stage
+ * feeds the partner's best damaging move. Like INGRAIN_MOVE this is not a
+ * whitelist: every row rides the dex's own `boosts` through the generic
+ * status path, and `ally-buff.spec.ts` holds each row to them.
+ *
+ * Deliberately left out: the boosts that charge for themselves in a way
+ * the rung does not weigh (Shell Smash's lowered defenses, Belly Drum,
+ * Fillet Away, Clangorous Soul, No Retreat), Geomancy's charge turn, and
+ * the stages no damage roll reads (Iron Defense, Agility, Amnesia).
+ */
+export const SELF_ATTACK_BOOSTS: Readonly<Record<string, readonly Extract<StageKey, 'atk' | 'spAtk'>[]>> = {
+    'Swords Dance': ['atk'],
+    'Bulk Up': ['atk'],
+    'Dragon Dance': ['atk'],
+    Howl: ['atk'],
+    'Hone Claws': ['atk'],
+    Meditate: ['atk'],
+    Sharpen: ['atk'],
+    Coil: ['atk'],
+    'Shift Gear': ['atk'],
+    'Victory Dance': ['atk'],
+    'Nasty Plot': ['spAtk'],
+    'Calm Mind': ['spAtk'],
+    'Quiver Dance': ['spAtk'],
+    'Tail Glow': ['spAtk'],
+    Growth: ['atk', 'spAtk'],
+    'Work Up': ['atk', 'spAtk'],
+};
+
 /** The MOVE_BOOSTS rows that reach only a Pokémon with Plus or Minus. */
 export const PLUS_MINUS_MOVES: ReadonlySet<string> = new Set(['Gear Up', 'Magnetic Flux']);
 
 /**
- * Acupressure (EoS): each Pokémon it reaches gets +2 in ONE of Attack,
- * Defense, Sp. Atk and Sp. Def, rolled per Pokémon among the four that are
- * not already at the top. All four maxed is a failure.
+ * Acupressure (EoS): each Pokémon it reaches gets +2 steps in ONE of
+ * Attack, Defense, Sp. Atk and Sp. Def (`DoMoveAcupressure`), rolled per
+ * Pokémon among the four that are not already at the top. All four maxed is
+ * a failure.
  */
 export const ACUPRESSURE_MOVE = 'Acupressure';
 export const ACUPRESSURE_STATS: readonly string[] = ['atk', 'def', 'spa', 'spd'];
@@ -400,7 +419,7 @@ export const DEFOG_CLEARS: readonly StatusType[] = ['mist', 'safeguard', 'reflec
 
 /**
  * Stage drops that only land on a poisoned target (Venom Drench, Super
- * Mystery Dungeon: Attack, Sp. Atk and travel speed).
+ * Mystery Dungeon: Attack, Sp. Atk and travel speed), one step each.
  */
 export const POISONED_ONLY_BOOSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
     'Venom Drench': { atk: -1, spa: -1, spe: -1 },
@@ -408,7 +427,8 @@ export const POISONED_ONLY_BOOSTS: Readonly<Record<string, Readonly<Record<strin
 
 /**
  * Strength Sap (no PMD game; the mainline effect): the user regains HP equal
- * to the target's Attack, and the target's Attack falls one stage.
+ * to the target's Attack, and the target's Attack falls one step, a mainline
+ * stage by doc 83 §4.9's rate.
  */
 export const STRENGTH_SAP_MOVE = 'Strength Sap';
 
@@ -447,8 +467,11 @@ export const TRICK_ROOM_MOVE = 'Trick Room';
  * Roar and Whirlwind (EoS): the target in front is blown up to
  * `BALANCE.blowAwayTiles` straight back; a wall it hits costs it
  * `BALANCE.blowAwayDamage`, and a Pokémon it hits costs both of them that.
+ * Circle Throw and Dragon Tail (Gates to Infinity, Super Mystery Dungeon)
+ * do the same after their hit lands: a damaging move here is resolved as a
+ * hit first.
  */
-export const BLOW_AWAY_MOVES: ReadonlySet<string> = new Set(['Roar', 'Whirlwind']);
+export const BLOW_AWAY_MOVES: ReadonlySet<string> = new Set(['Roar', 'Whirlwind', 'Circle Throw', 'Dragon Tail']);
 
 /**
  * MOVE_BOOSTS rows that reach only one type (Super Mystery Dungeon): Flower
@@ -535,11 +558,8 @@ export const MOVE_CALLERS: Readonly<Record<string, MoveCaller>> = {
  * every move it would unlock.
  */
 export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
-    // No battle sides, turn order or switching in a dungeon.
-    'Quick Guard': 'Guards a battle side against priority moves; a dungeon has no sides or priority.',
-    'Wide Guard': 'Guards a battle side against spread moves; a dungeon has no sides to guard.',
-    'Crafty Shield': 'Guards a battle side against status moves; a dungeon has no sides to guard.',
-    'Mat Block': 'A first-turn side guard; a dungeon has no first turn or sides.',
+    // No battle sides, turn order or switching in a dungeon. (The side
+    // guards play as team guards in the room: doc 83 §3.14.)
     'Court Change': 'Swaps the two battle sides’ conditions; a dungeon has no sides.',
     'After You': 'Moves a target up the battle turn order; a dungeon turn has no such order.',
     Instruct: 'Makes the target use its last move again at once; a dungeon turn has no such order.',
@@ -646,7 +666,7 @@ const FOE_AND_FLOOR_MOVES: ReadonlySet<string> = new Set([
  */
 export function isCallableMove(moveName: string): boolean {
     if (MOVE_CALLERS[moveName] || WEATHER_SETTING_MOVES[moveName] || FLOOR_CONDITION_MOVES[moveName]) return false;
-    if (moveName === 'Double Team' || moveName === 'Struggle' || moveName === BIDE_MOVE) return false;
+    if (moveName === 'Double Team' || moveName === 'Struggle' || isStoringMove(moveName)) return false;
     const move = pmdGenerations.get(9).moves.get(moveName);
     if (!move || move.flags.charge) return false;
     return isMoveImplemented(moveName);
@@ -674,9 +694,10 @@ export function isHealBlockedMove(moveName: string): boolean {
 }
 
 /**
- * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
- * drops straight into `applyStatStages` (which then maps `spe` onto the PMD
- * travel-speed level, as it does for every other Speed change).
+ * Non-Ghost Curse's spread, in the dex's own `boosts` shape counted in steps
+ * (one each, EoS's count), so it drops straight into `applyStageSteps`
+ * (which maps `spe` onto the PMD travel-speed level, as it does for every
+ * other Speed change).
  */
 export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, spe: -1 };
 
@@ -689,7 +710,7 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    the calc (fixed/weight/level-based damage and the one-hit KOs
  *    included), combat-resolver applies drain + recoil from dex data, and
  *    the moves whose EoS effect is not damage at all are branched by name
- *    (DEFENSIVE_STATUS_MOVES' reactive states, BIDE_MOVE and friends).
+ *    (DEFENSIVE_STATUS_MOVES' reactive states, the Bide wait and friends).
  *  - Status moves are implemented iff their dex data maps onto something
  *    resolveStatusEffect applies: stat stages (`boosts`), a status or
  *    volatile that maps into the PMD status set, or self-heal — or they set
@@ -749,11 +770,12 @@ export function hitsAllySide(moveName: string): boolean {
 /**
  * Does casting this move strike anybody? False for a Status move, for the
  * reactive states (their dex category is a damaging one, but the cast only
- * puts a state on the user) and for Bide, whose cast is the wait. Extra
- * Striker and the weather double-strike repeat only a cast that does.
+ * puts a state on the user) and for the Bide wait (Bide, Revenge,
+ * Avalanche). Extra Striker and the weather double-strike repeat only a
+ * cast that does.
  */
 export function strikesOnCast(moveName: string): boolean {
-    if (DEFENSIVE_STATUS_MOVES[moveName] || moveName === BIDE_MOVE) return false;
+    if (DEFENSIVE_STATUS_MOVES[moveName] || isStoringMove(moveName)) return false;
     try {
         return getPMDMove(moveName).category !== 'Status';
     } catch {

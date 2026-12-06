@@ -123,8 +123,10 @@ describe('switched-off partner moves — the AI', () => {
         w.store.setAllyMoveOff(PARTNER, 'Ember', true);
         expect(w.engine.canEntityUseMove(PARTNER, 'Ember')).toBe(false);
         expect(w.engine.canEntityUseMove(PARTNER, 'Scratch')).toBe(true);
+        // Scratch, or the regular attack it ties with (a partner's tie goes
+        // to the swing that spends no PP, ally-move-scoring): never Ember.
         const after = choices(w.engine, w.ally, 60);
-        expect(after.every(a => a.type === 'attack' && a.moveName === 'Scratch')).toBe(true);
+        expect(after.every(a => a.type === 'attack' && (a.moveName === 'Scratch' || a.moveName === undefined))).toBe(true);
 
         // Back on, and it is chosen again.
         w.store.setAllyMoveOff(PARTNER, 'Ember', false);
@@ -214,11 +216,11 @@ describe('switched-off partner moves — the store', () => {
         // The next floor's engine is a new object over the same store.
         const nextFloor = buildEngine(w.store, w.leader, [w.ally, w.foe]);
         expect(nextFloor.canEntityUseMove(PARTNER, 'Ember')).toBe(false);
-        expect(choices(nextFloor, w.ally, 30).every(a => a.moveName === 'Scratch')).toBe(true);
+        expect(choices(nextFloor, w.ally, 30).every(a => a.type === 'attack' && a.moveName !== 'Ember')).toBe(true);
 
         // Between runs the switches live in the SAVE, not here: the store
-        // starts the run empty and `AllyMoveSwitchService` seeds it
-        // (`ally-move-switch.service.spec.ts`), so a run with no save behind
+        // starts the run empty and `AllyOrdersSaveService` seeds it
+        // (`ally-orders-save.service.spec.ts`), so a run with no save behind
         // it (a dojo copy, a spec) never inherits the last one's switches.
         const runs = w.store.runStarts();
         w.store.startDungeon();

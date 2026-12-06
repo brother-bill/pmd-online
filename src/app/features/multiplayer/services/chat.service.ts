@@ -25,7 +25,7 @@ import {
     hashTeamName,
     worldCarriesChatKind,
 } from '../lib/chat/chat-protocol';
-import type { ChatEntry, ChatPayload } from '../lib/chat/chat-protocol';
+import type { ChatChannel, ChatEntry, ChatPayload } from '../lib/chat/chat-protocol';
 import type { EventMap, TypedEventEmitter } from '../../../shared/events/event-types';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 
@@ -199,6 +199,8 @@ export class ChatService {
      * Not the log's key: a party-mate's line is logged under their party id.
      */
     private readonly worldSenders = new WeakMap<ChatEntry, string>();
+    /** Each line's channel (doc 84), fixed when it lands — see `channelOf`. */
+    private readonly channels = new WeakMap<ChatEntry, ChatChannel>();
     /** Lines reported this session — the local "Reported" (the relay never answers). */
     private readonly _reported = signal<ReadonlySet<ChatEntry>>(new Set());
     /** When the last few reports left, oldest first — `BALANCE.worldChatReportBurst`. */
@@ -240,6 +242,20 @@ export class ChatService {
      * `ChatLog.teamTalkEnabled` gates RECEIVING as well as sending.
      */
     readonly teamTalkOn = signal(true);
+
+    /**
+     * Where the next line goes while we hold a party AND a world (doc 84 §3):
+     * `town` = the world room and the party, as every line went before doc
+     * 84; `team` = the party only. Starts on `town`, so nothing changes for a
+     * player who never touches the toggle, and lasts the session (never
+     * saved: a switch that silently survived a reload would be a line said
+     * to the wrong room). Read only while `channelChoice()`; with one room
+     * there is nothing to choose.
+     */
+    readonly channel = signal<ChatChannel>('town');
+
+    /** Is there a choice of channel? Only with a party and a world both held. */
+    readonly channelChoice = computed(() => this.session.isActive() && this.session.inWorld());
     private readonly mutedHashes = signal<ReadonlySet<string>>(new Set());
     readonly unlockedPhraseIds = signal<ReadonlySet<string>>(new Set());
 
@@ -350,6 +366,51 @@ export class ChatService {
         );
     }
 
+    // ─── channels (doc 84) ───
+
+    /** Pick where the next line goes (the widget's Team / Town toggle). */
+    setChannel(channel: ChatChannel): void {
+        this.channel.set(channel);
+    }
+
+    /**
+     * The channel a log line was said on: `team` when only the party heard
+     * it, `town` when it reached a world room too, null for a line said with
+     * nobody to hear it (solo, doc 23 §7).
+     */
+    channelOf(entry: ChatEntry): ChatChannel | null {
+        return this.channels.get(entry) ?? null;
+    }
+
+    /**
+     * Is the next line for the party only although we hold a world? Then it
+     * carries `c: 'p'` and the session keeps it off the world room. Outside a
+     * world every line is party-only already and carries no marker: the
+     * receiver reads the sender's missing `wid` the same way (`remoteChannel`).
+     */
+    private teamOnly(): boolean {
+        return this.channelChoice() && this.channel() === 'team';
+    }
+
+    /** The payload as it goes on the wire: marked party-only on the Team channel. */
+    private outgoing(payload: ChatPayload, teamOnly: boolean): ChatPayload {
+        return teamOnly ? { ...payload, c: 'p' } : payload;
+    }
+
+    /**
+     * A peer's line: `town` when a world room carried it to us, or when the
+     * sender held a world and did not mark it party-only (a party-mate in
+     * another room of the town, heard here through the party); `team`
+     * otherwise. A build before doc 84 sends no marker, and its lines read as
+     * they always went: to the world whenever its sender held one.
+     */
+    private remoteChannel(payload: ChatPayload, senderId: string, via: ArrivedVia): ChatChannel {
+        if (via === 'world') return 'town';
+        if (payload.c === 'p') return 'team';
+        const wid = this.session.peers().find(peer => peer.peerId === senderId)?.wid;
+        return wid ? 'town' : 'team';
+    }
+
     // ─── sending ───
 
     /** Send a Quick Chat phrase ('context.wait'). False = not sent. */
@@ -365,8 +426,10 @@ export class ChatService {
         // With company it reaches both rooms: the session sends Quick Chat
         // to the world and the party alike (doc 50 §7a.4).
         this.applyScope();
+        // Read once, so the wire and the log line cannot disagree.
+        const teamOnly = this.teamOnly();
         if (this.session.hasCompany()) {
-            this.session.sendChat({ k: 'q', p: phraseId, t: '', ts: now, seq });
+            this.session.sendChat(this.outgoing({ k: 'q', p: phraseId, t: '', ts: now, seq }, teamOnly));
         }
         const entry = this.log.addLocal(
             'q',
@@ -375,7 +438,7 @@ export class ChatService {
             now,
             seq,
         );
-        if (entry) this.onLocalEntry(entry);
+        if (entry) this.onLocalEntry(entry, teamOnly);
         return entry !== null;
     }
 
@@ -402,6 +465,7 @@ export class ChatService {
         if (!this.throttle.tryAcquire(now)) return false;
         const seq = this.seq++;
         this.applyScope();
+        const teamOnly = this.teamOnly();
         // Filter on SEND too (doc 19 §6) — receive-side filtering protects
         // us from modified clients; this pass protects everyone else.
         const entry = this.log.addLocal(
@@ -416,11 +480,12 @@ export class ChatService {
         // world-talk flag on (doc 50 §10.4 B, owner 2026-10-21: "needs to
         // feel like club penguin") the session sends it to everyone standing
         // here as well as the party; with the flag off it is party-only and
-        // the session keeps it off the world room.
+        // the session keeps it off the world room. On the Team channel
+        // (doc 84) it is party-only whatever the flag says.
         if (this.session.isActive() || (this.session.inWorld() && worldCarriesChatKind('t'))) {
-            this.session.sendChat({ k: 't', p: '', t: entry.text, ts: now, seq });
+            this.session.sendChat(this.outgoing({ k: 't', p: '', t: entry.text, ts: now, seq }, teamOnly));
         }
-        this.onLocalEntry(entry);
+        this.onLocalEntry(entry, teamOnly);
         return true;
     }
 
@@ -492,6 +557,7 @@ export class ChatService {
         this.throttle.reset();
         this.reportTimes = [];
         this.panelOpen.set(false);
+        this.channel.set('town');
     }
 
     // ─── receiving ───
@@ -502,6 +568,9 @@ export class ChatService {
         // already drops it and so does the server; this is the third wall,
         // and the one this service can promise on its own.
         if (via === 'world' && !this.worldCarries(payload)) return;
+        // A party-only line (doc 84) never travels the world room; a copy
+        // that did is a modified client's, and it is not heard.
+        if (via === 'world' && payload.c === 'p') return;
         this.applyScope();
         const sender = this.resolveSender(fromPeerId, via);
         // Presence hasn't landed yet — no name means no mute check is
@@ -570,12 +639,19 @@ export class ChatService {
             this.onEmote(entry, sender.id);
             return;
         }
+        if (entry) this.channels.set(entry, this.remoteChannel(payload, sender.id, via));
         if (via === 'world') {
             // The world heard it — even when the party's copy got here first
             // and this one is the duplicate the log just refused.
             const line = entry ?? this.log.find(sender.id, payload.seq);
             if (line) this.worldLines.add(line);
             if (line?.kind === 't') this.worldSenders.set(line, fromPeerId);
+            // The party's copy was read as Team (its sender's `wid` had not
+            // landed yet); the world's copy settles it as Town.
+            if (!entry && line && this.channels.get(line) !== 'town') {
+                this.channels.set(line, 'town');
+                this._entries.set([...this.log.list()]);
+            }
         }
         if (entry) this.onEntryAdded(entry, sender.id);
     }
@@ -656,9 +732,17 @@ export class ChatService {
         this._unread.update(n => Math.min(n, kept.length));
     }
 
-    /** Our own line: a world line when the world could hear it (`worldChatKinds`). */
-    private onLocalEntry(entry: ChatEntry): void {
-        if (this.session.inWorld() && worldCarriesChatKind(entry.kind)) this.worldLines.add(entry);
+    /**
+     * Our own line: a world line when the world could hear it
+     * (`worldChatKinds`) and it was not said on the Team channel (doc 84).
+     * Its channel follows: Town when the world heard it, Team when only the
+     * party did, none when nobody did.
+     */
+    private onLocalEntry(entry: ChatEntry, teamOnly: boolean): void {
+        const reachedWorld = !teamOnly && this.session.inWorld() && worldCarriesChatKind(entry.kind);
+        if (reachedWorld) this.worldLines.add(entry);
+        if (reachedWorld) this.channels.set(entry, 'town');
+        else if (this.session.isActive()) this.channels.set(entry, 'team');
         this.onEntryAdded(entry, CHAT_SELF);
     }
 

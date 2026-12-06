@@ -316,9 +316,9 @@ describe('the chamber behind the seal', () => {
 
     it('always holds a deposit box, and the same one on every peer', () => {
         for (const seed of [1, 99, 0x51de, 0x7fffffff]) {
-            const box = chamberTreasure(seed);
+            const box = chamberTreasure(seed, 30);
             expect(DEPOSIT_BOX_IDS, String(seed)).toContain(box);
-            expect(chamberTreasure(seed)).toBe(box);
+            expect(chamberTreasure(seed, 30)).toBe(box);
         }
     });
 
@@ -330,7 +330,7 @@ describe('the chamber behind the seal', () => {
         // in the game).
         const tally = new Map<number, number>();
         for (let seed = 0; seed < 3000; seed++) {
-            const tier = getItemDef(chamberTreasure(seed))!.sellPrice / 200;
+            const tier = getItemDef(chamberTreasure(seed, 1 + (seed % 100)))!.sellPrice / 200;
             tally.set(tier, (tally.get(tier) ?? 0) + 1);
         }
         expect(tally.get(1)!).toBeGreaterThan(0);

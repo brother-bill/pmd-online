@@ -4,6 +4,7 @@ import { DungeonScene } from './dungeon.scene';
 import { PartyPresence, type PartyGhost, type PartyPresenceHost } from './party-presence';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { megaFormeByName } from '../../../shared/lib/pokemon-data';
 
 /**
  * The player's own Pokémon render in their own coat (owner report
@@ -41,7 +42,7 @@ function makeScene(state: Record<string, unknown> = {}) {
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         pokemonLoader: { loadPokemon, getLoadedPokemon },
         pokemonManagers: new Map(),
-        leaderMegaActive: false,
+        leaderMega: undefined,
         currentPokemonId: '0025',
         ...state,
     }) as DungeonScene;
@@ -85,7 +86,7 @@ describe('the leader wears its roster coat', () => {
         const { scene } = makeScene({ leaderEntry: charizard, currentPokemonId: '0006' });
         expect(method('leaderSpriteVariant').call(scene)).toEqual({ shiny: true });
 
-        Object.assign(scene, { leaderMegaActive: true });
+        Object.assign(scene, { leaderMega: megaFormeByName('Charizard', 'Mega-X') });
         expect(method('leaderSpriteVariant').call(scene)).toEqual({ shiny: true, mega: 'Mega-X' });
         expect((method('resolveLeaderMega').call(scene) as { forme: string }).forme).toBe('Mega-X');
     });
@@ -97,7 +98,7 @@ describe('the leader wears its roster coat', () => {
 });
 
 describe('a party ally wears its roster coat', () => {
-    it('shiny, and mega while holding its own stone', async () => {
+    it('shiny, and never mega, even holding its own stone (only the leader Mega Evolves, owner 2026-12-04)', async () => {
         const { scene, loadPokemon } = makeScene({
             entityGrid: new EntityGrid(),
             allyCarry: new Map(),
@@ -118,7 +119,13 @@ describe('a party ally wears its roster coat', () => {
             scene,
             '0006',
             'Charizard',
-            expect.objectContaining({ shiny: true, mega: 'Mega-X' }),
+            expect.objectContaining({ shiny: true }),
+        );
+        expect(loadPokemon).toHaveBeenCalledWith(
+            scene,
+            '0006',
+            'Charizard',
+            expect.not.objectContaining({ mega: expect.anything() }),
         );
     });
 });

@@ -11,8 +11,13 @@ import { StatusEngine, hasStatus } from './status-engine';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { secondaryChance } from './secondary-chance';
-import { EOS_CRINGE_MOVES, PMD_MOVE_OVERRIDES, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import {
+    EOS_CRINGE_MOVES,
+    EOS_CRINGE_PERCENT,
+    getMoveMechanics,
+    pmdGenerations,
+} from '../../../../shared/lib/pokemon-data';
+import type { StatusType } from '../../../../shared/types/status';
 import { PMD_MOVE_DATA } from '../../../../shared/lib/pokemon-data/pmd-move-data.generated';
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
 
@@ -24,8 +29,9 @@ import { setGameplayRng } from '../../../../shared/lib/util/rng';
  * on the user's first turn out, and that rule never runs here. Cringe lasts
  * one turn and can be laid again on the next, so a faster Fake Out user kept
  * its target cringed for good. Every flinch move EoS has now rolls EoS's own
- * chance (`EOS_CRINGE_PERCENT`, the ROM's constants), and one it never had is
- * held to `BALANCE.nonEosCringeChanceCap`.
+ * chance (`EOS_CRINGE_PERCENT` in `move-rules/flinch.ts`, the ROM's
+ * constants), and one it never had is held to `BALANCE.nonEosCringeChanceCap`.
+ * Combat reads each chance off the move's mechanics profile.
  *
  * The strikes are the real `CombatResolver.resolve` with the gameplay RNG
  * pinned (the `damage-calculator.engine.spec.ts` pattern) and a real
@@ -92,6 +98,13 @@ function cringesAt(moveName: string, r: number, target = body('target', 'Rattata
     return hasStatus(target, 'cringe');
 }
 
+/** The profile's chance, 0 to 1, for the move's effect that lays `lays` (`null`: a stat change). */
+function effectChance(moveId: string, lays: StatusType | null): number {
+    const effect = getMoveMechanics(moveId).effects.find(candidate => candidate.lays === lays);
+    expect(effect, `${moveId} has an effect laying ${lays}`).toBeDefined();
+    return effect?.chance ?? NaN;
+}
+
 /** Every move whose dex secondaries include a flinch, with that secondary's dex chance. */
 function dexFlinchMoves(): Map<string, number> {
     const found = new Map<string, number>();
@@ -109,30 +122,29 @@ describe('cringe chances: the table', () => {
         const inEos = [...dex.keys()].filter(id => id in PMD_MOVE_DATA).sort();
         expect(inEos).toEqual([...EOS_CRINGE_MOVES].sort());
         for (const [id, dexPercent] of dex) {
-            const chance = secondaryChance(id, 'cringe', dexPercent);
+            const chance = effectChance(id, 'cringe');
             if (id in PMD_MOVE_DATA) {
-                expect(chance * 100).toBeCloseTo(PMD_MOVE_OVERRIDES[id]?.pmdEffectChance?.cringe ?? NaN);
+                expect(chance * 100).toBeCloseTo(EOS_CRINGE_PERCENT[id] ?? NaN);
             } else {
-                expect(chance).toBeLessThanOrEqual(BALANCE.nonEosCringeChanceCap);
+                expect(chance).toBe(Math.min(dexPercent / 100, BALANCE.nonEosCringeChanceCap));
             }
         }
     });
 
     it('caps at the highest ordinary EoS chance, so Fake Out is the only move above it', () => {
-        const ordinary = EOS_CRINGE_MOVES.filter(id => id !== 'fakeout').map(
-            id => PMD_MOVE_OVERRIDES[id]?.pmdEffectChance?.cringe ?? 0,
-        );
+        const ordinary = EOS_CRINGE_MOVES.filter(id => id !== 'fakeout').map(id => EOS_CRINGE_PERCENT[id] ?? 0);
         expect(Math.max(...ordinary) / 100).toBe(BALANCE.nonEosCringeChanceCap);
-        expect(secondaryChance('fakeout', 'cringe', 100)).toBe(FAKE_OUT_EOS);
+        expect(effectChance('fakeout', 'cringe')).toBe(FAKE_OUT_EOS);
     });
 
-    it("keeps each of a fang's two effects apart: the cringe is EoS's, the burn still the dex's", () => {
-        expect(secondaryChance('firefang', 'cringe', 10)).toBe(0.25);
-        expect(secondaryChance('firefang', 'burn', 10)).toBe(0.1);
+    it("keeps each of a fang's two effects apart: two EoS chances, from two constants", () => {
+        expect(effectChance('firefang', 'cringe')).toBe(0.25); // FIRE_FANG_CRINGE_CHANCE
+        expect(effectChance('firefang', 'burn')).toBe(0.25); // FLARE_BLITZ_BURN_CHANCE, which it shares
+        expect(effectChance('icefang', 'freeze')).toBe(0.15); // ICE_FANG_FREEZE_CHANCE, not the dex's 10
     });
 
     it('leaves a secondary that lays no status (a stat change) at the dex chance', () => {
-        expect(secondaryChance('triplearrows', null, 50)).toBe(0.5);
+        expect(effectChance('triplearrows', null)).toBe(0.5);
     });
 });
 

@@ -26,7 +26,8 @@ export const BALANCE = {
   // 2026-07-15: 0.65 → 0.8. Walking regen returned (naturalRegenEveryTurns),
   // making between-fight attrition recoverable — regular floors turned
   // trivial while bosses stayed on-curve. Mob damage must matter in-fight.
-  enemyDamageScalar: 0.8,
+  // 2026-09-27 owner playtest: 0.8 → 0.9.
+  enemyDamageScalar: 0.9,
   // Extra multiplier when the attacking move's PMD range is beyond melee
   // (front-2, front-10, front-10-piercing, room). Compounds with the scalar.
   enemyRangedPenalty: 0.85,         // 2026-07-15: was 0.75, same rebalance
@@ -41,9 +42,9 @@ export const BALANCE = {
   // Boss multipliers (see doc 03)
   bossHpMultiplier: 3.0,
   bossHpPerExtraMember: 1.5,        // added per ally/peer beyond the leader at spawn
-  bossDamageScalar: 0.7,            // above the 0.65 mob scalar, no ranged penalty; 1.0 two-shot on-curve players
+  bossDamageScalar: 0.8,            // no ranged penalty; 1.0 two-shot on-curve players (raid bosses: raidBossDamageScalar 0.85)
   bossMoveBpCap: 60,                // bosses read their own BP cap (never below the mob tier)
-  damagingWeatherTickEvery: 3,      // sandstorm/hail chip every Nth turn (a turn = one step)
+  damagingWeatherTickEvery: 7,      // sandstorm/hail chip every Nth turn, just under regen's 6 (#5509)
   // Player-side safety valves
   minPlayerHpAfterFullHit: 0,       // set to 1 to enable a "endure first lethal hit per floor" mercy rule; off by default
 } as const;
@@ -54,7 +55,10 @@ export const BALANCE = {
 1. **`combat-resolver.ts`** — after `calculatePMDDamage()` returns, if
    `attacker.isEnemy && defender.isPlayerSide`, multiply by
    `enemyDamageScalar`, then by `enemyRangedPenalty` when the resolved
-   `PMDMoveRange` is not `front-1`/`around-1`/`self`. Round down, min 1.
+   `PMDMoveRange` is not `front-1`/`around-1`/`self`. Round to nearest
+   (not down, so the scalars are delivered on average), min 1
+   (`BALANCE.enemyMinDamage`). A story boss uses `bossDamageScalar` and a raid
+   boss `raidBossDamageScalar` instead, with no ranged penalty.
 2. **`enemy-ai.ts` move selection** — filter candidate moves through
    `enemyMoveBpCapByDL` for the current dungeon's DL *before* scoring.
    Capped-out moves are treated as unknown (AI falls back to basic attack /

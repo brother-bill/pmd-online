@@ -99,7 +99,7 @@ describe('Escapist — the low-HP retreat', () => {
         return { context, foe };
     }
 
-    it('a hurt holder backs away from the foe it sees; a hurt ally without it does not', () => {
+    it('a hurt holder backs away from the foe it sees; a hurt ally without it walks back to the leader', () => {
         const runner = withSkill(body('ally-1', { x: 5, y: 2 }, { isAlly: true }), 'Escapist');
         runner.stats.hp = 1;
         const { context } = board(runner);
@@ -110,8 +110,13 @@ describe('Escapist — the low-HP retreat', () => {
         const stayer = body('ally-1', { x: 5, y: 2 }, { isAlly: true });
         stayer.stats.hp = 1;
         const plain = EnemyAI.decide(stayer, board(stayer).context);
-        // Without the skill a hurt ally under "together" presses on.
-        expect(plain.type === 'move' && plain.targetPosition!.x < 5).toBe(false);
+        // Without the skill a hurt ally under "together" no longer presses
+        // on either (#5608, ally-low-hp.spec.ts): with no heal it stays by
+        // the leader, so it walks back toward him rather than away from the
+        // foe it sees.
+        expect(plain.type).toBe('move');
+        expect(plain.targetPosition!.x).toBeLessThan(5);
+        expect(plain.targetPosition!.x).toBeGreaterThanOrEqual(3);
     });
 
     it('"Wait there" still holds an Escapist to its tile', () => {
@@ -180,6 +185,7 @@ function itemWorld(bag: string[], allies: DungeonEntity[]) {
         inventory: () => [...counts].map(([itemKey, count]) => ({ itemKey, count })),
         downedTeammates: () => [],
         removeFromInventory: vi.fn((key: string) => void counts.set(key, (counts.get(key) ?? 0) - 1)),
+        restoreBelly: vi.fn((amount: number) => amount),
     } as unknown as DungeonTurnStore;
     const handler = new ItemUseHandler(store);
     const logged: LogLine[] = [];

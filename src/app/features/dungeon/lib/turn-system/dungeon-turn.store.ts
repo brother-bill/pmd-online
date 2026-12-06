@@ -125,6 +125,15 @@ export interface MinimapTrap {
 }
 
 /**
+ * A tile picked on the minimap for the leader to walk to (`requestMapWalk`).
+ * Every ask is a new object, so two in a row for one tile are two.
+ */
+export interface MapWalkRequest {
+    readonly x: number;
+    readonly y: number;
+}
+
+/**
  * A teammate who is DOWN on this floor, awaiting a Reviver Seed (doc 10 §5).
  *
  * The store carries it because three unrelated surfaces have to agree about
@@ -164,6 +173,12 @@ export interface DungeonTurnState {
      *  reaches this list once the player has actually seen it. */
     minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
+    /**
+     * Items still buried in this floor's walls (`getBuriedItemLocations`).
+     * Every one, whatever the leader holds: the minimap draws them only
+     * when the leader's reveals include `buried` (X-Ray Specs).
+     */
+    minimapBuried: { x: number; y: number }[];
     /** Revealed traps, remembered for the rest of the floor (doc 30 §1.2). */
     minimapTraps: MinimapTrap[];
     terrainData: number[][] | null;
@@ -215,6 +230,13 @@ export interface DungeonTurnState {
      */
     moveWheelRequests: number;
     /**
+     * A tile picked on the minimap for the leader to walk to (owner
+     * 2026-12-04: a click or tap on the map, or its cursor and Enter or Ⓐ),
+     * until the scene takes it (`takeMapWalkRequest`). Null when nothing is
+     * asked.
+     */
+    mapWalkRequest: MapWalkRequest | null;
+    /**
      * The share of the view's height the HUD's bottom bar covers (doc 69
      * §12 risk 1): 0 when folded. The overlay measures it; the dungeon
      * camera follows the leader that much higher (`hud-bar-framing.ts`).
@@ -222,9 +244,13 @@ export interface DungeonTurnState {
     hudBarCover: number;
     /**
      * Per-ally AI orders from the ground-menu Party page (doc 30 §1.5),
-     * keyed by the ally's roster id. Persists for the RUN: a floor rebuild
-     * and a mid-dungeon leader switch both re-spawn allies under the same
-     * ids, so the orders survive both. Missing entry = DEFAULT_ALLY_TACTIC.
+     * keyed by the ally's roster id: a floor rebuild and a mid-dungeon
+     * leader switch both re-spawn allies under the same ids, so the orders
+     * survive both. Missing entry = DEFAULT_ALLY_TACTIC.
+     *
+     * They outlive the run too (owner 2026-12-04): a new run starts empty
+     * here and `AllyOrdersSaveService` seeds it from the save
+     * (`ally-tactics-save.ts`), then writes each change back.
      */
     allyTactics: Record<string, AllyTactic>;
     /**
@@ -234,14 +260,14 @@ export interface DungeonTurnState {
      * AI leaves a switched-off move alone; the leader's own casts never read
      * it. Missing entry = every move on.
      *
-     * Unlike the tactics they outlive the run: a new run starts empty here
-     * and `AllyMoveSwitchService` seeds it from the save
+     * Like the tactics they outlive the run: a new run starts empty here
+     * and `AllyOrdersSaveService` seeds it from the save
      * (`ally-move-switch-save.ts`), then writes each change back.
      */
     allyMovesOff: Record<string, readonly string[]>;
     /**
      * Bumped by every `startDungeon`: the one signal that a NEW run (or a
-     * quicksave resume) began, which `AllyMoveSwitchService` seeds on.
+     * quicksave resume) began, which `AllyOrdersSaveService` seeds on.
      * `dungeonActive` cannot say it, because one run can start while the last
      * is still marked active.
      */
@@ -330,6 +356,7 @@ const initialState: DungeonTurnState = {
     exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
+    minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
     terrainData: null,
     floorDarkness: 'none' as DarknessLevel,
@@ -341,6 +368,7 @@ const initialState: DungeonTurnState = {
     faceInPlaceToggled: false,
     levelUpDismissible: false,
     moveWheelRequests: 0,
+    mapWalkRequest: null as MapWalkRequest | null,
     hudBarCover: 0,
     allyTactics: {} as Record<string, AllyTactic>,
     allyMovesOff: {} as Record<string, readonly string[]>,
@@ -440,6 +468,7 @@ export const DungeonTurnStore = signalStore(
                 exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
+    minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
                 terrainData: null,
                 floorDarkness: 'none' as DarknessLevel,
@@ -451,11 +480,10 @@ export const DungeonTurnStore = signalStore(
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
-                // Orders are RUN-scoped (doc 30 §1.5) — a new expedition
-                // starts everyone back on "Let's go together".
+                // Tactics and switched-off moves start empty and are seeded
+                // from the save (`AllyOrdersSaveService`), which keeps them
+                // between runs.
                 allyTactics: {} as Record<string, AllyTactic>,
-                // Switched-off moves start empty and are seeded from the save
-                // (`AllyMoveSwitchService`), which keeps them between runs.
                 allyMovesOff: {} as Record<string, readonly string[]>,
                 runStarts: store.runStarts() + 1,
                 leaderSwitchLocked: false,
@@ -515,10 +543,13 @@ export const DungeonTurnStore = signalStore(
                 belly: Math.max(0, s.belly - amount),
             }));
         },
-        restoreBelly(amount: number) {
+        /** Fills the belly up to its cap; returns what it actually gained. */
+        restoreBelly(amount: number): number {
+            const before = store.belly();
             patchState(store, s => ({
                 belly: Math.min(s.maxBelly, s.belly + amount),
             }));
+            return store.belly() - before;
         },
         /**
          * Belly ceiling for this run (Survivalist IQ, doc 16). Raising the
@@ -562,11 +593,13 @@ export const DungeonTurnStore = signalStore(
             stairs: MinimapStair[],
             items: { x: number; y: number }[],
             traps: MinimapTrap[] = [],
+            buried: { x: number; y: number }[] = [],
         ) {
             patchState(store, {
                 minimapStairs: stairs,
                 minimapItems: items,
                 minimapTraps: traps,
+                minimapBuried: buried,
             });
         },
         setGroundMenuOpen(open: boolean) {
@@ -583,6 +616,16 @@ export const DungeonTurnStore = signalStore(
         },
         setHudBarCover(cover: number) {
             patchState(store, { hudBarCover: cover });
+        },
+        /** Ask for a walk to a tile picked on the minimap; the scene takes it. */
+        requestMapWalk(tile: { x: number; y: number }) {
+            patchState(store, { mapWalkRequest: { x: tile.x, y: tile.y } });
+        },
+        /** The scene takes the minimap's ask: the tile, or null when none is waiting. */
+        takeMapWalkRequest(): MapWalkRequest | null {
+            const request = store.mapWalkRequest();
+            if (request) patchState(store, { mapWalkRequest: null });
+            return request;
         },
         /** Ask the move wheel to open, latched (the phone bar's "More" card). */
         requestMoveWheel() {
@@ -606,7 +649,7 @@ export const DungeonTurnStore = signalStore(
             patchState(store, s => ({ allyMovesOff: { ...s.allyMovesOff, [allyId]: next } }));
         },
         /**
-         * The run's switches as the save holds them (`AllyMoveSwitchService`).
+         * The run's switches as the save holds them (`AllyOrdersSaveService`).
          * An ally the player already switched something for in THIS run keeps
          * what they chose: the save read lands a moment after the run began.
          */
@@ -617,6 +660,17 @@ export const DungeonTurnStore = signalStore(
             patchState(store, s => ({
                 allyMovesOff: { ...Object.fromEntries(fresh.map(([id, moves]) => [id, [...moves]])), ...s.allyMovesOff },
             }));
+        },
+        /**
+         * The run's tactics as the save holds them (`AllyOrdersSaveService`).
+         * An ally the player already gave an order in THIS run keeps it: the
+         * save read lands a moment after the run began.
+         */
+        seedAllyTactics(tactics: Readonly<Record<string, AllyTactic>>) {
+            const current = store.allyTactics();
+            const fresh = Object.entries(tactics).filter(([id]) => !(id in current));
+            if (fresh.length === 0) return;
+            patchState(store, s => ({ allyTactics: { ...Object.fromEntries(fresh), ...s.allyTactics } }));
         },
         /** The dungeon scene's verdict on whether a swap is possible at all. */
         setLeaderSwitchLocked(locked: boolean) {
@@ -1003,7 +1057,10 @@ export const DungeonTurnStore = signalStore(
                 // changes" a promise rather than an accident of timing.
                 minimapStairs: [] as MinimapStair[],
                 minimapItems: [] as { x: number; y: number }[],
+                minimapBuried: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
+                // A tile picked on the old floor's map means nothing here.
+                mapWalkRequest: null,
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
@@ -1180,6 +1237,7 @@ export const DungeonTurnStore = signalStore(
                 cutsceneActive: false,
                 hudFocusActive: false,
                 faceInPlaceToggled: false,
+                mapWalkRequest: null,
                 phase: 'idle' as TurnPhase,
                 defeatMessages: store.endReason() === 'defeat'
                     ? store.messages().slice(-BALANCE.defeatLogLines).map(message => ({ ...message }))

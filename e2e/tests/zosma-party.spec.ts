@@ -96,6 +96,17 @@ const B_SPEC: PlayerSpec = {
 interface Player extends PlayerSpec {
     context: BrowserContext;
     page: Page;
+    /** What the page has received on its world socket (`listenToRelay`). */
+    wire: RelayWire;
+}
+
+/**
+ * Every text frame the page received on its CURRENT world socket, in the
+ * order the relay sent them: one socket is one TCP stream, and CDP reports
+ * its frames in order. A reload opens a new socket and starts a new list.
+ */
+interface RelayWire {
+    frames: string[];
 }
 
 interface RosterEntry {
@@ -237,6 +248,7 @@ async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): P
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POPULATION) }),
     );
     const page = await context.newPage();
+    const wire = listenToRelay(page, to);
     await openApp(page);
     if (!(await assetsReachable(page, DUNGEON_ASSETS))) {
         await context.close();
@@ -244,7 +256,21 @@ async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): P
     }
     await page.evaluate((url: string) => (window as any).__pmdTestApi.useWorldRelay(url), to.url);
     await playFromMenu(page, { starter: spec.starter });
-    return { ...spec, context, page };
+    return { ...spec, context, page, wire };
+}
+
+/** Record what the page receives on its world socket (`RelayWire`), from before the socket opens. */
+function listenToRelay(page: Page, to: WorldRelay): RelayWire {
+    const wire: RelayWire = { frames: [] };
+    page.on('websocket', socket => {
+        if (!socket.url().startsWith(to.url)) return;
+        const frames: string[] = [];
+        wire.frames = frames;
+        socket.on('framereceived', ({ payload }) => {
+            if (typeof payload === 'string') frames.push(payload);
+        });
+    });
+    return wire;
 }
 
 /**
@@ -295,9 +321,13 @@ async function dance(player: Player): Promise<void> {
     expect(started, `${player.alias} was not in the Stadium to dance`).toBe(true);
 }
 
-/** One roster row, found by the pseudonym it lists. */
+/**
+ * One roster row, found by the name it lists: the pseudonym here, since a
+ * party-mate's row shows their team name only once their P2P presence lands,
+ * and this spec cuts the P2P link.
+ */
 const rosterRow = (roster: Locator, alias: string) =>
-    roster.locator('li.row').filter({ has: roster.page().locator('.alias', { hasText: alias }) });
+    roster.locator('li.row').filter({ has: roster.page().locator('.name', { hasText: alias }) });
 
 /** Is `peerId` drawn in this player's square? */
 async function seesGhost(viewer: Player, peerId: string): Promise<boolean> {
@@ -630,6 +660,60 @@ async function seesHere(viewer: Player, peerId: string): Promise<boolean> {
     return drawn.some(ghost => ghost.peerId === peerId);
 }
 
+/**
+ * Proof that the relay is done with everything `speaker` sent so far, and
+ * that whatever it sent `listener` because of it is on `listener`'s wire.
+ * Answers the frames `listener` received up to that point.
+ *
+ * Not "wait for my own line to come back": the relay never echoes a frame to
+ * its sender (`message` in `apps/pmd-world/src/relay.ts` fans a line out to
+ * `member !== session` only). A `card` request IS always answered, to the
+ * asker alone, and with `token: null` for a peer in another room (`card`,
+ * same file), so this is two of them:
+ *
+ *  1. The speaker asks for the listener's card. The relay reads one socket's
+ *     frames in the order they were sent (`ws.on('message')` in `server.ts`
+ *     calls `relay.receive`) and handles each to the end before the next:
+ *     `receive` → `frame` → `message` / `card` is synchronous, with no
+ *     `await` anywhere in `relay.ts`, and a fan-out is a `socket.send` in
+ *     that same call. So by the time the answer leaves, the speaker's
+ *     earlier frames have been relayed, or dropped, already.
+ *  2. Only then does the listener ask for the speaker's card. Its answer
+ *     goes out on the listener's socket after anything step 1's frames put
+ *     there, and one socket is one ordered stream.
+ *
+ * Each answer is waited for on the wire (`RelayWire`), not by the hook's
+ * promise, which also settles null when the relay never answers.
+ */
+async function relayBarrier(speaker: Player, listener: Player): Promise<string[]> {
+    await cardRoundTrip(speaker, await worldId(listener));
+    return cardRoundTrip(listener, await worldId(speaker));
+}
+
+/** One `card` request and the relay's answer to it: every frame the asker's socket received up to and including that answer. */
+async function cardRoundTrip(asker: Player, peer: string): Promise<string[]> {
+    const frames = asker.wire.frames;
+    const from = frames.length;
+    await asker.page.evaluate((id: string) => (window as any).__pmdTestApi.worldCardToken(id), peer);
+    let answer = -1;
+    await expect
+        .poll(
+            () => (answer = frames.findIndex((frame, i) => i >= from && isCardAnswer(frame, peer))),
+            { message: `the relay never answered ${asker.alias}'s card request for ${peer}` },
+        )
+        .toBeGreaterThanOrEqual(0);
+    return frames.slice(0, answer + 1);
+}
+
+function isCardAnswer(frame: string, peer: string): boolean {
+    try {
+        const parsed = JSON.parse(frame) as { t?: unknown; peer?: unknown };
+        return parsed.t === 'card' && parsed.peer === peer;
+    } catch {
+        return false;
+    }
+}
+
 /** Free text, typed as Team Talk (`sendChat`); waits out the send throttle first. */
 async function say(player: Player, text: string): Promise<void> {
     await player.page.waitForFunction(() => (window as any).__pmdTestApi.chatReady() === true);
@@ -811,8 +895,10 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
 
         await say(c, 'only the landing hears this');
         await expectBubble(c, 'self', 'only the landing hears this', 'the Landing');
-        // Give the relay every chance to (wrongly) deliver it.
-        await d.page.waitForTimeout(2_000);
+        // Not a sleep: proof that the relay has handled C's line and that
+        // anything it sent D because of it has reached D's page.
+        const heard = await relayBarrier(c, d);
+        expect(heard.some(frame => frame.includes('only the landing hears this'))).toBe(false);
         expect((await chatLines(d.page)).some(l => l.text === 'only the landing hears this')).toBe(false);
         expect((await bubbles(d.page)).some(b => b.speakerId === cId)).toBe(false);
     });

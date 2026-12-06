@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -27,18 +28,13 @@ function withoutComments(text: string): string {
 
 const STYLES = withoutComments(readFileSync(join(SRC, 'styles.scss'), 'utf8'));
 
-function sources(dir: string): string[] {
-    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) return sources(full);
-        if (!entry.isFile() || entry.name.endsWith('.spec.ts')) return [];
-        return /\.(ts|scss|css|html)$/.test(entry.name) ? [full] : [];
-    });
+function sources(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts', '.scss', '.css', '.html'] });
 }
 
 const FILES = sources(SRC).map(file => ({
     path: relative(SRC, file),
-    text: withoutComments(readFileSync(file, 'utf8')),
+    text: withoutComments(appSourceText(file)),
 }));
 
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8');

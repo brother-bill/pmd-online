@@ -778,9 +778,19 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * `holdMs` bounds the hold if `endEmote` never comes (the emote stage's
      * timer belongs to a scene that may have shut down); the stage normally
      * ends it on time.
+     *
+     * It plays EVERY frame of the gesture (`everyFrame`), one a step at worst,
+     * however slow the device. The game clock runs in wall time at any frame
+     * rate (`keepGameClockRealTime`), and Phaser skips the frames a long step
+     * missed, so on a device drawing a frame every 400ms a 0.35s Pose ran its
+     * whole length inside one step's update. The walker's `setIdle` later in
+     * that same step found it finished and stood the body up, and the Pose
+     * was never drawn at all (e2e nightly run 47459928541, 2026-12-05). An
+     * emote is a message, so it is drawn, slowly if it must be; the stage's
+     * hold still ends it on time.
      */
     playEmote(animName: string, direction: Direction8, holdMs: number): void {
-        this.playOnce(animName, direction || this.currentDirection);
+        this.playOnce(animName, direction || this.currentDirection, { everyFrame: true });
         if (!this.spritesAlive()) return;
         this.emoteHold = {
             loops: isLoopingAnimation(animName),
@@ -820,7 +830,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * the completion is sent anyway, a frame later. Without that, a sprite
      * with no art was a player who could never act again.
      */
-    private playOnce(animName: string, direction: Direction8): void {
+    private playOnce(animName: string, direction: Direction8, opts: { everyFrame?: boolean } = {}): void {
         // Any other play (a swing, a Hurt, the next emote) ends a held emote.
         this.emoteHold = null;
         if (!this.spritesAlive()) return;
@@ -836,8 +846,14 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const ak = manager.getAnimationKey(resolved, d);
         const sk = manager.getShadowAnimationKey(resolved, d);
         // The stand-in takes the REQUESTED animation's looping, not its own.
-        const play = (key: string) =>
-            resolved === animName ? key : { key, repeat: oneShot ? 0 : -1 };
+        // `everyFrame` turns off Phaser's catch-up for this play only (each
+        // play reads `skipMissedFrames` afresh, so the next one is back to
+        // the animation's own): an emote's frames are drawn, one a step.
+        const play = (key: string) => {
+            const repeat = resolved === animName ? {} : { repeat: oneShot ? 0 : -1 };
+            if (opts.everyFrame) return { key, ...repeat, skipMissedFrames: false };
+            return resolved === animName ? key : { key, ...repeat };
+        };
 
         let played = false;
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {

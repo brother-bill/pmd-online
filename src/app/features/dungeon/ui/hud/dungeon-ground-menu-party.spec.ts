@@ -81,7 +81,7 @@ function render(
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
-            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false } },
+            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: dialogs },
             { provide: PARTY_ROSTER, useValue: session },

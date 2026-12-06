@@ -35,6 +35,7 @@ import {
     WARES_CATEGORIES,
     dailyShopStock,
     emoteShelf,
+    foodRestockStock,
     gardenShelf,
     groundShelf,
     WORKSHOP_STATIONS,
@@ -98,6 +99,12 @@ import {
     withSalesApplied,
 } from '../../../services/shop-sales';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
+import {
+    foodRestockOf,
+    foodRestockSeed,
+    withFoodRestockTold,
+    withFoodSale,
+} from '../../../../../shared/lib/records/food-restock';
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -1149,6 +1156,19 @@ export class KecleonShopDialogComponent {
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
     /**
+     * The green counter's food delivery after the last dungeon clear
+     * (`food-restock.ts`, owner 2026-12-04), less what was bought from it and
+     * less any ware the day's shelf already carries, so one item is never
+     * two cells. Empty at every other counter and before the first clear.
+     */
+    protected readonly freshStock = signal<ShopStockEntry[]>([]);
+    /** Which delivery `freshStock` is, so a sale is booked against the shelf on screen. */
+    private freshRestock = 0;
+    /** The delivery's item ids, for the words that say a cell came with it. */
+    private readonly freshKeys = computed<ReadonlySet<string>>(
+        () => new Set(this.freshStock().map(row => row.itemKey)),
+    );
+    /**
      * The game day the shelf on screen is for: at a Kecleon counter
      * `DailyCycleService`'s key, so api-time's clock whenever it answers; at
      * the Wares the `dayKey` of api-time's stock. A sale is booked against
@@ -1297,7 +1317,7 @@ export class KecleonShopDialogComponent {
     private readonly hagglerDiscount = signal(0);
     /** Stock with the Haggler buy discount applied (what buy() charges): rounded, at least 1 Poké. */
     protected readonly pricedStock = computed(() =>
-        this.stock().map(e => ({
+        [...this.stock(), ...this.freshStock()].map(e => ({
             ...e,
             buyPrice: Math.max(1, Math.round(e.buyPrice * (1 - this.hagglerDiscount()))),
         })),
@@ -1622,13 +1642,50 @@ export class KecleonShopDialogComponent {
         this.day = dayKey;
         this.refreshCount.set(count);
         this.nextRefreshCost.set(this.shopRefresh.getCostForNextRefresh(count));
-        this.stock.set(
-            withSalesApplied(
-                dailyShopStock(dayKey, rankTier, kind, count),
-                soldThrough(salesRec, dayKey, kind, count),
-            ),
-        );
+        const dayStock = dailyShopStock(dayKey, rankTier, kind, count);
+        this.stock.set(withSalesApplied(dayStock, soldThrough(salesRec, dayKey, kind, count)));
+        if (kind === 'items') this.loadFoodDelivery(refreshRec, dayStock);
         this.stockLoaded.set(true);
+    }
+
+    /**
+     * The food delivery after the last clear, on the green counter's shelf
+     * after the day's roll. The first time the counter shows a delivery,
+     * Kecleon says what it brought, or that it brought nothing (the owner's
+     * "bad hit"), and the record remembers he said it.
+     */
+    private loadFoodDelivery(refreshRec: unknown, dayStock: readonly ShopStockEntry[]): void {
+        const food = foodRestockOf(refreshRec);
+        if (!food) {
+            this.freshRestock = 0;
+            this.freshStock.set([]);
+            return;
+        }
+        const onShelf = new Set(dayStock.map(row => row.itemKey));
+        const delivered = foodRestockStock(foodRestockSeed(food));
+        this.freshRestock = food.restock;
+        this.freshStock.set(
+            withSalesApplied(delivered, food.sold).filter(row => !onShelf.has(row.itemKey)),
+        );
+        if (food.told) return;
+        this.notice.set(
+            delivered.length > 0
+                ? this.say('story.shop.food.delivered', {
+                      items: new Intl.ListFormat(this.document.documentElement.lang || undefined, {
+                          type: 'conjunction',
+                      }).format(delivered.map(row => this.rowName(row.itemKey))),
+                  })
+                : this.say('story.shop.food.empty'),
+        );
+        const restock = food.restock;
+        this.save
+            .mutateTownRecords(current => {
+                const before = foodRestockOf(current.shopRefreshes);
+                const told = withFoodRestockTold(before, restock);
+                if (!current.shopRefreshes || !told || told === before) return { patch: {}, result: undefined };
+                return { patch: { shopRefreshes: { ...current.shopRefreshes, food: told } }, result: undefined };
+            })
+            .catch(this.crashReports.reportRejection('KecleonShop.foodTold'));
     }
 
     /**
@@ -1838,6 +1895,9 @@ export class KecleonShopDialogComponent {
         }
         // Marker + word, never colour alone (WCAG 1.4.1).
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
+        if (this.tab() !== 'sell' && this.freshKeys().has(row.key)) {
+            parts.push(this.t('story.shop.food.row'));
+        }
         const season = this.seasonOf(row);
         if (season) parts.push(season);
         const set = this.setOf(row);
@@ -2133,12 +2193,22 @@ export class KecleonShopDialogComponent {
         // furniture from api-time). The garden, workshop, swatch, emote and
         // ground shelves are not stock — each takes itself off the shelf by
         // what the player owns — so a sale there has nothing to book.
-        if (this.stock().some(r => r.itemKey === entry.itemKey)) {
-            await this.bookSale(entry.itemKey);
+        // The food delivery has a ledger of its own (`food-restock.ts`): it
+        // follows clears, not the day. Its wares are never on the day's shelf
+        // as well (`loadFoodDelivery`), so the key says which ledger.
+        if (this.freshKeys().has(entry.itemKey)) {
+            await this.bookFoodSale(entry.itemKey);
+            this.freshStock.update(rows =>
+                rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
+            );
+        } else {
+            if (this.stock().some(r => r.itemKey === entry.itemKey)) {
+                await this.bookSale(entry.itemKey);
+            }
+            this.stock.update(rows =>
+                rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
+            );
         }
-        this.stock.update(rows =>
-            rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
-        );
         this.notice.set(
             bundle > 1
                 ? this.t('story.shop.notice.bought_bundle', { item: entry.name, count: bundle })
@@ -2166,6 +2236,17 @@ export class KecleonShopDialogComponent {
             },
             result: undefined,
         }));
+    }
+
+    /** One copy out of the food delivery on screen, in its own ledger. */
+    private async bookFoodSale(itemKey: string): Promise<void> {
+        const restock = this.freshRestock;
+        await this.save.mutateTownRecords(current => {
+            const before = foodRestockOf(current.shopRefreshes);
+            const food = withFoodSale(before, restock, itemKey);
+            if (!current.shopRefreshes || !food || food === before) return { patch: {}, result: undefined };
+            return { patch: { shopRefreshes: { ...current.shopRefreshes, food } }, result: undefined };
+        });
     }
 
     /**

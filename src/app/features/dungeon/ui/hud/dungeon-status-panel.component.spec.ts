@@ -14,6 +14,7 @@ import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
 import { hudMeterTone } from './leader-panel/hud-meter.component';
 import { expProgress } from './leader-panel/exp-progress';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**
  * The leader block (doc 69 §3 [G], ticket H2; a row of the party panel since
@@ -160,10 +161,11 @@ describe('the leader block’s words are the pack’s, in every language', () =>
         const [hp, exp, belly] = hud.meters();
         expect(text(hp.querySelector('.key'))).toBe('«HP»');
         expect(hp.getAttribute('aria-label')).toBe('«HP 14 of 19»');
-        expect(text(exp.querySelector('.key'))).toBe('«EXP»');
-        // 5³ = 125 to 6³ = 216: 45 of 91 is 49%.
-        expect(exp.getAttribute('aria-label')).toBe('«Experience: 49% of the way to level 6»');
-        expect(text(exp.querySelector('.value'))).toBe('49%');
+        // Discord request 2026-12-05: the number is the EXP still to earn.
+        expect(text(exp.querySelector('.key'))).toBe('«Next»');
+        // 5³ = 125 to 6³ = 216: 45 of 91 is 49%, and 46 still to go.
+        expect(exp.getAttribute('aria-label')).toBe('«Experience: 46 more to level 6, 49% of the way»');
+        expect(text(exp.querySelector('.value'))).toBe('46');
         expect(text(belly.querySelector('.key'))).toBe('«Belly»');
         expect(belly.getAttribute('aria-label')).toBe('«Belly 80 of 100»');
     });
@@ -200,23 +202,26 @@ describe('the leader block’s meters (WCAG 1.4.3 / 1.4.1)', () => {
 
 describe('the EXP bar reads the REAL level (doc 69 §3 [G])', () => {
     it('measures from this level’s threshold to the next', () => {
-        expect(expProgress({ level: 5, xp: 125 })).toEqual({ percent: 0, next: 6 });
-        expect(expProgress({ level: 5, xp: 215 })).toEqual({ percent: 98, next: 6 });
+        expect(expProgress({ level: 5, xp: 125 })).toEqual({ percent: 0, next: 6, remaining: 91 });
+        expect(expProgress({ level: 5, xp: 215 })).toEqual({ percent: 98, next: 6, remaining: 1 });
     });
 
     it('a capped body fills toward its real next level, off its banked XP', () => {
         // Capped at 5, really level 10 (1000 XP), halfway-ish to 11 (1331).
-        expect(expProgress({ level: 5, xp: 1165 })).toEqual({ percent: 49, next: 11 });
+        expect(expProgress({ level: 5, xp: 1165 })).toEqual({ percent: 49, next: 11, remaining: 166 });
     });
 
     it('a body with no XP yet sits at the start of its level; the top level is full', () => {
-        expect(expProgress({ level: 7 })).toEqual({ percent: 0, next: 8 });
-        expect(expProgress({ level: 100, xp: 1_000_000 })).toEqual({ percent: 100, next: null });
+        expect(expProgress({ level: 7 })).toEqual({ percent: 0, next: 8, remaining: 169 });
+        expect(expProgress({ level: 100, xp: 1_000_000 })).toEqual({ percent: 100, next: null, remaining: null });
     });
 
     it('says the top level in words rather than a percentage of nothing', () => {
         const hud = render([], { stats: { hp: 1, maxHp: 1, level: 100, xp: 1_000_000 } });
-        expect(hud.meters()[1].getAttribute('aria-label')).toBe('Experience: top level reached');
+        const exp = hud.meters()[1];
+        expect(exp.getAttribute('aria-label')).toBe('Experience: top level reached');
+        expect(text(exp.querySelector('.key'))).toBe('EXP');
+        expect(text(exp.querySelector('.value'))).toBe('MAX');
     });
 });
 
@@ -252,5 +257,56 @@ describe('the HUD level of a first-clear-capped leader (doc 02 §3.1)', () => {
 
     it('draws no tag on an uncapped leader', () => {
         expect(render([]).capTags()).toEqual([]);
+    });
+});
+
+describe('the belly meter’s hunger state (#5509, owner 2026-12-04: not only a log line)', () => {
+    const { first, second } = BALANCE.bellyWarningBelow;
+    const belly = (value: number, wrap?: (w: string) => string) =>
+        render([], { belly: [value, 100], wrap }).meters()[2];
+
+    it('is plain at and above the first line', () => {
+        for (const value of [100, first]) {
+            const meter = belly(value);
+            expect(meter.getAttribute('data-alert')).toBeNull();
+            expect(meter.getAttribute('data-tone')).toBe('belly');
+            expect(meter.querySelector('.alert-mark')).toBeNull();
+            expect(meter.getAttribute('aria-label')).toBe(`Belly ${value} of 100`);
+        }
+    });
+
+    it('below the first line: hatched, one "!" before the number, and said', () => {
+        const meter = belly(first - 1);
+        expect(meter.getAttribute('data-alert')).toBe('warn');
+        expect(meter.getAttribute('data-tone')).toBe('warn');
+        expect(meter.querySelector('.fill')!.classList).toContain('tone-warn');
+        expect(text(meter.querySelector('.value'))).toBe(`!${first - 1}/100`);
+        expect(meter.getAttribute('aria-label')).toBe(`Belly ${first - 1} of 100, getting hungry`);
+    });
+
+    it('below the second line and empty: segmented, "!!", and said', () => {
+        const low = belly(second - 1);
+        expect(low.getAttribute('data-alert')).toBe('low');
+        expect(low.querySelector('.fill')!.classList).toContain('tone-low');
+        expect(text(low.querySelector('.value'))).toBe(`!!${second - 1}/100`);
+        expect(low.getAttribute('aria-label')).toBe(`Belly ${second - 1} of 100, very hungry`);
+
+        // Empty, the bar has no fill to pattern: the marks and the words carry it.
+        const empty = belly(0);
+        expect(empty.getAttribute('data-alert')).toBe('low');
+        expect(text(empty.querySelector('.value'))).toBe('!!0/100');
+        expect(empty.getAttribute('aria-label')).toBe('Belly 0 of 100, starving');
+    });
+
+    it('says the state in the pack’s words', () => {
+        const wrap = (w: string) => `«${w}»`;
+        expect(belly(first - 1, wrap).getAttribute('aria-label')).toBe(`«Belly ${first - 1} of 100, getting hungry»`);
+        expect(belly(0, wrap).getAttribute('aria-label')).toBe('«Belly 0 of 100, starving»');
+    });
+
+    it('leaves HP and EXP without a mark', () => {
+        const meters = render([], { belly: [0, 100] }).meters();
+        expect(meters[0].getAttribute('data-alert')).toBeNull();
+        expect(meters[1].getAttribute('data-alert')).toBeNull();
     });
 });

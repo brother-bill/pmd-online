@@ -184,6 +184,7 @@ function makeItemHarness(itemKey: string) {
         inventory: () => inventory,
         downedTeammates: () => [],
         removeFromInventory: () => undefined,
+        restoreBelly: () => 0,
         terrainData: () => null,
         markExplored: () => undefined,
     } as unknown as DungeonTurnStore;

@@ -120,6 +120,56 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
     };
 }
 
+/** The terrain flags a forme can be given on top of its species (All-Terrain Hiker, Absolute Mover). */
+const EARNED_TRAVERSAL = ['walls', 'breaksWalls', 'water', 'lava', 'chasm'] as const;
+
+/**
+ * The same body in another forme: Mega Evolution and its end (2026-12-04,
+ * player report: a Mega kept its form after its stone came off).
+ *
+ * Only the species' share of each stat changes, measured at the body's own
+ * level. Whatever the body has on top of that share stays: vitamins, IQ
+ * stat skills, a held item's flat bonus, the growth of a level gained in
+ * the run. So does everything that is not a species number: XP, the level
+ * cap, IQ, gender, stat stages, `combatBonuses`. HP keeps its fraction of
+ * the new max (a fainted body stays at 0). Types and ability become the new
+ * forme's, and so does its terrain, plus any crossing the old forme had
+ * that its species did not give it (an IQ skill's).
+ *
+ * A round trip (A → B → A) gives back the stats it started from, HP's
+ * rounding aside. Aggressor and Defender scale whole stats, so on a body
+ * that has one the species share moves by the unscaled amount.
+ */
+export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: string): EntityStats {
+    const from = createEntityStats(fromSpecies, stats.level);
+    const to = createEntityStats(toSpecies, stats.level);
+    const shift = (key: 'maxHp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed'): number =>
+        Math.max(1, stats[key] - from[key] + to[key]);
+    const maxHp = shift('maxHp');
+    const hp =
+        stats.hp <= 0 ? stats.hp : Math.max(1, Math.round((maxHp * stats.hp) / Math.max(1, stats.maxHp)));
+    let traversal = to.traversal;
+    if (traversal && stats.traversal && from.traversal) {
+        traversal = { ...traversal };
+        for (const flag of EARNED_TRAVERSAL) {
+            if (stats.traversal[flag] && !from.traversal[flag]) traversal[flag] = true;
+        }
+    }
+    return {
+        ...stats,
+        hp,
+        maxHp,
+        atk: shift('atk'),
+        def: shift('def'),
+        spAtk: shift('spAtk'),
+        spDef: shift('spDef'),
+        speed: shift('speed'),
+        types: to.types,
+        ability: to.ability,
+        traversal,
+    };
+}
+
 /**
  * A roster member at the start of a dungeon visit (leader, ally and town
  * status preview all use this answer). Evolution deliberately stores no
@@ -220,7 +270,9 @@ export async function getDefaultMoveset(
  * dungeon-tier cap so late-game guardians keep their big moves). A
  * guardian fights with its real kit — the level-appropriate learnset left
  * a Lv-9 Articuno flailing with 40-BP filler. Pads from the level moveset
- * when fewer than 4 qualify.
+ * when fewer than 4 qualify. A guardian the registry holds to its EoS kit
+ * (`BossDef.kit`, Frosty Forest's Articuno since 2026-12-06) never comes
+ * here: the boss floor asks `bossUsesLevelKit` first.
  */
 export async function getBossMoveset(
     speciesName: string,

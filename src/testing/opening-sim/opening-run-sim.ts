@@ -483,15 +483,19 @@ export class OpeningRunSim {
         }
         if (action.type !== 'attack') return;
         if (action.direction) entity.direction = action.direction;
-        const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
-        if (!action.chargedRelease) {
+        // No move named: for the team it is the typeless regular attack (no
+        // PP, the engine's `performEntityAttack`; a partner's AI picks it);
+        // for a foe it is its first slot, as the engine does for an enemy.
+        const regular = !action.moveName && body.side === 'team';
+        const moveName = regular ? undefined : (action.moveName ?? entity.moves[0] ?? 'Tackle');
+        if (!action.chargedRelease && moveName) {
             if (!this.pp.hasAnyUsableMove(entity.id)) return this.struggle(body);
             if (!this.pp.canUseMove(entity.id, moveName)) return;
             this.pp.deductPP(entity.id, moveName);
         }
         const before = new Map(this.living().map(e => [e.id, e.stats.hp]));
         const results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
-        this.options.trace?.(`t${this.turn} ${entity.speciesName}(${entity.stats.level}) ${moveName} ${action.direction} [${results.map(r => r.hit ? 'hit' : 'miss').join(',')}]: ` +
+        this.options.trace?.(`t${this.turn} ${entity.speciesName}(${entity.stats.level}) ${moveName ?? 'regular attack'} ${action.direction} [${results.map(r => r.hit ? 'hit' : 'miss').join(',')}]: ` +
             this.living().concat(this.bodies.filter(b => b.entity.stats.hp <= 0).map(b => b.entity))
                 .filter(e => before.has(e.id) && before.get(e.id) !== e.stats.hp)
                 .map(e => `${e.speciesName} ${before.get(e.id)}→${e.stats.hp}/${e.stats.maxHp}`).join(', '));

@@ -77,6 +77,7 @@ function fixture(rounds: number, first: EntityAction = { type: 'wait' }) {
             getItemLocations: () => [],
             // The minimap POI sync reads all three every step (doc 30 §1.2).
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     engine.mpRoundMode = () => true;
@@ -85,12 +86,18 @@ function fixture(rounds: number, first: EntityAction = { type: 'wait' }) {
     // Scheduling is controlled by promises, independent of wall-clock speed.
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame')
         .mockResolvedValue();
-    return { engine, store, player, busy: busy.promise, release: () => animation.resolve() };
+    // Personal upkeep counted at its door: belly drains a tenth of a point a
+    // turn (BALANCE.bellyDrainPerTurnThousandths), too little to count passes by.
+    const personalUpkeep = vi.spyOn(
+        engine as unknown as { processPersonalWorldPhase(): Promise<boolean> },
+        'processPersonalWorldPhase',
+    );
+    return { engine, store, player, personalUpkeep, busy: busy.promise, release: () => animation.resolve() };
 }
 
 describe('completed multiplayer rounds', () => {
     it('keeps replaying party rounds after stepping onto stairs instead of halting the engine', async () => {
-        const { engine, store, release } = fixture(2, {
+        const { engine, store, personalUpkeep, release } = fixture(2, {
             type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 },
         });
         release(); // the step's animation is not the subject here
@@ -117,12 +124,13 @@ describe('completed multiplayer rounds', () => {
         await run;
         expect(store.turnNumber()).toBe(2);
         expect(store.tickWeather).toHaveBeenCalledTimes(2);
-        expect(store.belly()).toBe(100); // stairs spectators spend no personal upkeep
+        expect(personalUpkeep).not.toHaveBeenCalled(); // stairs spectators spend no personal upkeep
+        expect(store.belly()).toBe(100);
         expect(engine.getPacingReport().stalls).toBe(0);
     });
 
     it('processes all five notifications received while an action animation is busy', async () => {
-        const { engine, store, busy, release } = fixture(5);
+        const { engine, store, personalUpkeep, busy, release } = fixture(5);
         const run = engine.run();
         await busy;
         const ticks = [1, 2, 3, 4, 5].map(round => engine.requestExternalTick(round, true));
@@ -132,11 +140,11 @@ describe('completed multiplayer rounds', () => {
         await run;
         expect(store.turnNumber()).toBe(5);
         expect(store.tickWeather).toHaveBeenCalledTimes(5);
-        expect(store.belly()).toBe(99); // five real personal upkeep passes
+        expect(personalUpkeep).toHaveBeenCalledTimes(5); // five real personal upkeep passes
     });
 
     it('keeps each queued round’s engagement instead of reading the latest state', async () => {
-        const { engine, store, busy, release } = fixture(6);
+        const { engine, store, personalUpkeep, busy, release } = fixture(6);
         const run = engine.run();
         await busy;
         const ticks = [true, false, true, false, true, false]
@@ -145,7 +153,7 @@ describe('completed multiplayer rounds', () => {
         await Promise.all(ticks);
         await run;
         expect(store.tickWeather).toHaveBeenCalledTimes(6);
-        expect(store.belly()).toBe(99); // three engaged rounds, not six
+        expect(personalUpkeep).toHaveBeenCalledTimes(3); // three engaged rounds, not six
     });
 
     it('deduplicates a round while queued and after processing', async () => {

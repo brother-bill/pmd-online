@@ -71,6 +71,8 @@ import { rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
     homeStorageCap,
+    materialShelfCap,
+    perPool,
     planPoolDeposit,
     storagePoolFor,
     storageRoomFor,
@@ -1100,14 +1102,17 @@ export class SaveService {
 
     /** The starter or the Partner a finished quiz still owes (`onboarding-owed.ts`). */
     async onboardingOwed(): Promise<OnboardingOwed | null> {
-        const [profile, roster, progress] = await Promise.all([this.getProfile(), this.getRoster(), this.db.getProgress()]);
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        // `StoryStateService.hasBeat`, read raw: core does not import the story
+        // feature. The story record's migration only ever ADDS `act1.tutorial`,
+        // to a pre-v3 record that has `act1.awakening`, which counts here anyway.
+        const beats = profile.story?.beats;
         return onboardingOwed({
             quizCompletedAt: profile.quizCompletedAt,
             partnerRosterId: profile.partnerRosterId,
             rosterIds: roster.map(entry => entry.id),
-            clearedCount: progress.clearedIds.length,
-            // `StoryStateService.hasBeat(INTRO_BEAT)`, read raw: core does not import the story feature.
-            storyBegun: profile.story?.beats?.['spine.act1.awakening'] === true,
+            storyBegun: beats?.['spine.act1.awakening'] === true,
+            tutorialRecorded: beats?.['spine.act1.tutorial'] === true,
         });
     }
 
@@ -2011,9 +2016,10 @@ export class SaveService {
 
     /**
      * Mark `qty` more saved copies of an item as stuck (doc 30 §1.4). The
-     * run store owns stickiness DURING a run; this is how it survives the
-     * trip home. Additive rather than a setter: a haul coming home must not
-     * un-stick what was already stuck in the hub bag.
+     * run store owns stickiness DURING a run, and leaving the dungeon frees
+     * it (`unstickAll`), so this is only `returnLootToBag`'s guard for a
+     * stuck row handed to it. Additive rather than a setter: it must not
+     * un-stick what was already stuck in the bag.
      */
     async markBagSticky(itemId: string, qty: number): Promise<void> {
         await this.storageMutation(() => this.markBagStickyOwned(itemId, qty));
@@ -2029,6 +2035,44 @@ export class SaveService {
         });
     }
 
+    /**
+     * Free every stuck item in the save: the bag's stuck counts and every
+     * roster member's stuck held item (doc 30 §1.4). Stickiness is a
+     * dungeon hazard and ends when the team leaves one (owner, 2026-12-04):
+     * the run-end settlement, a Rest and the tutorial's way home all call
+     * this, so nothing reaches town stuck. A frozen SOS run keeps its own
+     * bag in the run state, which this does not touch: that bag is still in
+     * the dungeon. Returns how many copies came loose (bag plus held).
+     */
+    async unstickAll(isActive?: () => boolean): Promise<number> {
+        const write = async (owned: () => boolean): Promise<number> => {
+            const collections = await this.db.collections();
+            if (!owned()) return 0;
+            let freed = 0;
+            for (const doc of await collections.pmdBag.find().exec()) {
+                if (!owned()) return freed;
+                const stuck = doc.stickyQty ?? 0;
+                if (stuck <= 0) continue;
+                await doc.incrementalModify(current => owned() ? { ...current, stickyQty: 0 } : current);
+                freed += Math.min(stuck, doc.qty);
+            }
+            for (const doc of await collections.pmdRoster.find().exec()) {
+                if (!owned()) return freed;
+                if (doc.heldItemSticky !== true) continue;
+                await doc.incrementalModify(current => owned() ? { ...current, heldItemSticky: false } : current);
+                freed++;
+            }
+            return freed;
+        };
+        if (isActive) {
+            const owner = this.captureReturnOwnership(isActive);
+            return (await this.db.withSaveMutation(owner.generation, owner.active, write)) ?? 0;
+        }
+        const account = this.auth.accountVersion;
+        return (await this.db.withSaveMutation(this.db.saveGeneration,
+            () => this.auth.accountVersion === account, write)) ?? 0;
+    }
+
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
     async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
@@ -2039,15 +2083,17 @@ export class SaveService {
     }
 
     /**
-     * Both storage limits (doc 57 §1): Kangaskhan's is the rank tier's
+     * Every storage limit (doc 57 §1): Kangaskhan's is the rank tier's
      * `storageCap` (doc 04), home storage's follows the home tier, read off
-     * `pmdHome` 'main' the way `growHome` reads it.
+     * `pmdHome` 'main' the way `growHome` reads it, and the materials shelf's
+     * is one flat number (§7).
      */
     async getStorageCaps(): Promise<StorageCaps> {
         const [profile, home] = await Promise.all([this.getProfile(), this.readHome()]);
         return {
             kangaskhan: rankForRp(profile.rankPoints).storageCap,
             home: homeStorageCap(home.tier),
+            materials: materialShelfCap(),
         };
     }
 
@@ -2171,22 +2217,23 @@ export class SaveService {
      *
      * Returns the plan so the counter can say what did not fit.
      *
-     * `pool` narrows the unpack to one limit's items: the home chest
-     * (doc 58 §3.2) takes furniture, materials and tools and leaves every
-     * dungeon item in the bag, uncounted, for Kangaskhan's counter.
+     * `pools` narrows the unpack to those limits' items: the home chest
+     * (doc 58 §3.2) takes furniture, tools and materials (`HOME_CHEST_POOLS`)
+     * and leaves every dungeon item in the bag, uncounted, for Kangaskhan's
+     * counter.
      */
-    async depositBagToStorage(pool?: StoragePool): Promise<PoolDepositPlan> {
-        return (await this.storageMutation(() => this.depositBagToStorageOwned(pool))) ??
-            { moves: [], leftover: { kangaskhan: 0, home: 0 }, sticky: 0 };
+    async depositBagToStorage(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
+        return (await this.storageMutation(() => this.depositBagToStorageOwned(pools))) ??
+            { moves: [], leftover: perPool(0), sticky: 0 };
     }
 
-    private async depositBagToStorageOwned(pool?: StoragePool): Promise<PoolDepositPlan> {
+    private async depositBagToStorageOwned(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
         const [bag, storage, caps] = await Promise.all([
             this.getBag(),
             this.getStorage(),
             this.getStorageCaps(),
         ]);
-        const rows = pool ? bag.filter(row => storagePoolFor(row.itemId) === pool) : bag;
+        const rows = pools ? bag.filter(row => pools.includes(storagePoolFor(row.itemId))) : bag;
         const plan = planPoolDeposit(rows, storage, caps);
         const moves: PoolDepositPlan['moves'] = [];
         const leftover = { ...plan.leftover };
@@ -2569,8 +2616,11 @@ export class SaveService {
             // Stuck copies (doc 30 §1.4) skip the three-bucket split: they
             // can't be stored (Kangaskhan can't take what won't come off the
             // bag) and they can't be owed (a grant is claimed into the bag,
-            // and it would arrive unstuck). They come home to the bag,
-            // cap-exempt, still stuck — the Cleanse Orb is the way out.
+            // and it would arrive unstuck). They land in the bag, cap-exempt,
+            // still stuck. The run-end settlement unsticks its rows first
+            // (`unstickReturnedRows`, owner 2026-12-04), so today no exit
+            // hands this branch a stuck copy; it stays so the bag can never
+            // lose or duplicate one if a caller does.
             const stuck = Math.min(row.stickyQty ?? 0, row.qty);
             if (stuck > 0) {
                 await this.addToBag(row.itemId, stuck);

@@ -300,7 +300,8 @@ describe('restaurant sync — the run (§16.6)', () => {
             const pilot = new KitchenAutopilot();
             session.onApplied = state => pilot.applied(state, session);
         }
-        const both = (phase: string) => () => [host, guest].every(s => s.stats().phase === phase);
+        // `current()`, not `stats()`: this is polled every rig step of a whole day (see `ended`).
+        const both = (phase: string) => () => [host, guest].every(s => s.current()?.phase === phase);
 
         expect(rig.runUntil(both('ended'), 400_000)).toBe(true);
         expect(host.current()!.run!.status).toBe('on');
@@ -330,7 +331,9 @@ describe('restaurant sync — the run (§16.6)', () => {
 
         // The host is a round trip ahead: the guest is checked against the
         // host's frames up to the one it has applied.
-        const applied = room.framesBy.get('aaa')!.filter(frame => frame.s <= guest.stats().frameSeq);
+        // Read once: `stats()` hashes the whole state, and this filters every frame of the run.
+        const appliedSeq = guest.appliedSeq;
+        const applied = room.framesBy.get('aaa')!.filter(frame => frame.s <= appliedSeq);
         expect(replay(start, applied)).toBe(guest.stats().hash);
         expect(guest.current()!.run!.day).toBe(2);
         expect(guest.current()!.layout).toEqual(moved);
@@ -470,7 +473,9 @@ describe('restaurant sync — a run between days (§13.2, §16.6)', () => {
         // Mid-service the host is a round trip ahead: the guest is checked
         // against the host's frames up to the one it has applied.
         const guest = rig.session('bbb');
-        const applied = room.framesBy.get('aaa')!.filter(frame => frame.s <= guest.stats().frameSeq);
+        // Read once: `stats()` hashes the whole state, and this filters every frame of the run.
+        const appliedSeq = guest.appliedSeq;
+        const applied = room.framesBy.get('aaa')!.filter(frame => frame.s <= appliedSeq);
         expect(replay(start, applied)).toBe(guest.stats().hash);
         expect(host.current()!.run!.day).toBe(2);
         expect(host.current()!.chefs.map(chef => chef.peer)).toEqual(['aaa', 'bbb']);

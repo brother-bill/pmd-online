@@ -8,6 +8,7 @@ import type {
     GenerationStepLevel,
     GenerationType,
 } from '../lib/floor-generator';
+import type { DungeonDef } from '../config/dungeon-registry';
 
 export interface DungeonGenerationConfig {
     /** Deterministic floor seed (doc 10): same seed → identical layout. */
@@ -24,6 +25,12 @@ export interface DungeonGenerationConfig {
      * dungeon level's profile alone.
      */
     floorProfileId?: string;
+    /**
+     * The dungeon the floor belongs to, read with `dungeonLevel` for its
+     * buried-item density (`floorGenerationProfile`). Absent: the balance
+     * default. Ignored without a dungeon level.
+     */
+    dungeon?: Pick<DungeonDef, 'buriedItemDensity'> | null;
     /** Overrides laid over that profile (the tutorial floor's); they win. */
     floorProperties?: Partial<FloorProperties>;
     /**

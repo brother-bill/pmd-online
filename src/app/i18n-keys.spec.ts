@@ -7,8 +7,9 @@ import { storyCampaigns } from './features/story/lib/campaign-registry';
 import { isBeatBuilt } from './features/story/lib/campaign';
 import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
 import { GROUNDS_TOUR_STOPS } from './features/town/scenes/district/guild-tour-cutscene';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../testing/app-sources';
 import {
     FRIEND_ERROR_CODES,
     FRIEND_PLOT_ERROR_CODES,
@@ -30,6 +31,7 @@ import { COACH_STEPS } from './features/restaurant/scenes/tutorial/tutorial-coac
 import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './features/dungeon/services/dungeon-run.service';
 import type { ExitDirection } from './core/scenes/district-kit/district-exit-signs';
+import type { MapCursorThing } from './features/dungeon/ui/hud/minimap-cursor';
 import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
 import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
@@ -163,14 +165,8 @@ function resolve(key: string, pack: Tree = EN): unknown {
 // ─── the scan ──────────────────────────────────────────────────────────────
 
 /** What ships: every `.ts` and `.html` under src/app except specs and test doubles. */
-function sourceFiles(dir: string, out: string[] = []): string[] {
-    for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) sourceFiles(path, out);
-        else if (/\.(spec|testing|fixture)\.ts$/.test(name)) continue;
-        else if (name.endsWith('.ts') || name.endsWith('.html')) out.push(path);
-    }
-    return out;
+function sourceFiles(dir: string): string[] {
+    return appSourceFiles(dir, { extensions: ['.ts', '.html'] }).filter(path => !/\.(spec|testing|fixture)\.ts$/.test(path));
 }
 
 /**
@@ -180,7 +176,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
  * none of them reach a player.
  */
 function code(path: string): string {
-    return readFileSync(path, 'utf8')
+    return appSourceText(path)
         .split('\n')
         .map(line => (/^\s*(\*|\/\*|\/\/|<!--)/.test(line) ? '' : line))
         .join('\n');
@@ -287,7 +283,8 @@ const STATUS_TYPES = members<StatusType>()([
     'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
     'counter', 'mirrorCoat', 'metalBurst',
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'luckyChant', 'followMe',
-    'paused', 'healBlock', 'gastroAcid', 'destinyBond',
+    'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
+    'craftyShield', 'matBlock',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
@@ -354,6 +351,10 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'dungeon.name.*': one(DUNGEON_REGISTRY.map(dungeon => dungeon.id)),
     // The leader panel's weather chip (leader-panel/leader-panel-text.ts).
     'dungeon.hud.weather.*': one(STATUS_WEATHERS),
+    // What the minimap's walk-to cursor is over, said aloud (dungeon-minimap.component.ts).
+    'dungeon.hud.map.thing.*': one(members<MapCursorThing>()([
+        'leader', 'foe', 'ally', 'downed', 'stairs', 'hiddenStairs', 'item', 'buried', 'trap', 'wall', 'floor', 'unexplored',
+    ])),
     // A way out's compass word for screen readers (district-exit-signs.ts `exitDirectionKey`).
     'story.district.exit.direction.*': one(members<ExitDirection>()(['left', 'right', 'up', 'down'])),
     // The loading curtain's status line (scene-loading-curtain.component.ts).
@@ -830,6 +831,15 @@ describe('tutorial skip warning', () => {
         for (const key of Object.keys(values)) expect(warning).toContain(`{{${key}}}`);
         expect(warning.replace(/{{(\w+)}}/g, (_match, key: keyof typeof values) => String(values[key]))).not.toContain('{{');
         expect(resolve('story.tutorial.skip.cancel', pack)).not.toBe(resolve('story.tutorial.skip.confirm', pack));
+    });
+
+    // A reload mid-tutorial restarts it at the plea (owner 2026-12-04): the
+    // notice names the reward finishing pays, with the warning's numbers.
+    it.each(['en', 'es', 'ja'])('has the restart notice with the reward it names in %s', lang => {
+        const notice = resolve('story.tutorial.restart.notice', readPack(lang)) as string;
+        expect(notice).toEqual(expect.any(String));
+        for (const key of ['money', 'rp']) expect(notice).toContain(`{{${key}}}`);
+        expect(notice.replace(/{{(money|rp)}}/g, '')).not.toContain('{{');
     });
 });
 

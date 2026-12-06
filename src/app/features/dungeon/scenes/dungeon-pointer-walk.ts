@@ -6,6 +6,7 @@ import {
     besideGoal,
     DungeonClickWalk,
     resolveClickGoal,
+    resolveMapGoal,
     type ClickGoal,
     type ClickWalkCancelCause,
     type ClickWalkEnd,
@@ -13,6 +14,7 @@ import {
     type ClickWalkSnapshot,
 } from '../lib/click-walk/dungeon-click-walk';
 import { faceTowardPointer } from '../lib/click-walk/pointer-face';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 
 /**
@@ -34,8 +36,11 @@ import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
  * is current, which the scene rebuilds on every floor, a boss floor's entry
  * and a leader switch. A rebind ends any walk the old leader was on.
  *
+ * The minimap starts the same walk (`walkToMapTile`, owner 2026-12-04): a
+ * click or tap on the map, or its cursor and Enter or Ⓐ.
+ *
  * What stops a walk besides the walk's own rules (an enemy in view, lost HP,
- * a pickup): any key that is not an auto-repeat, any pad button or stick
+ * a pickup, a trap found, a hunger warning, the stairs): any key that is not an auto-repeat, any pad button or stick
  * press, a second finger (a pinch), anything that captures dungeon input, a
  * boss scene or cutscene, a floor advance, a leader switch and leaving the
  * scene. A click is refused in every one of those states, and so is the
@@ -230,6 +235,28 @@ export class DungeonPointerWalk {
         return true;
     }
 
+    /**
+     * Walk the leader to a tile picked on the minimap (a click or tap there,
+     * or its cursor and Enter or Ⓐ). A wall or unexplored tile takes the
+     * nearest tile a click would accept, within
+     * `BALANCE.dungeonClickWalk.mapSnapTiles` (`resolveMapGoal`). False when
+     * the floor is not the player's right now or nothing near can be walked
+     * to. Every rule of a click walk holds, any key or pad press included.
+     */
+    walkToMapTile(tile: GridPosition): boolean {
+        const leader = this.leader;
+        const grid = this.grid;
+        if (!leader || !grid || this.host.blockedBy()) return false;
+        const goal = resolveMapGoal(leader.currentGridPosition, tile, grid, BALANCE.dungeonClickWalk.mapSnapTiles);
+        if (!goal) return false;
+        this.steering = null;
+        // The Ⓐ that picked the tile is down now: take it as the baseline,
+        // or the next tick reads it as a press and stops the walk at once.
+        this.padPressed();
+        this.walk.start(goal, this.host.snapshot());
+        return true;
+    }
+
     /** Leaving the scene: end the walk and take every listener off. */
     dispose(): void {
         this.walk.cancel('floor');
@@ -271,6 +298,10 @@ export class DungeonPointerWalk {
         } else {
             this.steering = null;
         }
+        // The turn has played out since the step landed: what it did (a hit,
+        // a pickup, a trap, the belly) stops the walk before another step.
+        this.walk.observe(this.host.snapshot());
+        if (!this.walk.active) return null;
         return this.walk.nextStep(at, grid);
     }
 

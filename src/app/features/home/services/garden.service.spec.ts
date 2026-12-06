@@ -78,7 +78,7 @@ describe('GardenService daily watering and save recovery', () => {
                 ],
                 getBagCap: async () => 16,
                 getStorage: async () => [],
-                getStorageCaps: async () => ({ kangaskhan: 64, home: 500 }),
+                getStorageCaps: async () => ({ kangaskhan: 64, home: 500, materials: 500 }),
                 addToBag: async (_id: string, qty: number) => {
                     revivers += qty;
                     return true;

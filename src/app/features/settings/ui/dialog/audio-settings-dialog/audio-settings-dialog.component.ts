@@ -467,6 +467,30 @@ import type { Provider } from '@angular/core';
                     {{ t('story.settings.controls.onScreen.hint') }}
                 </p>
             }
+            <!-- A dungeon HUD quick slot opens the stack's action list by
+                 default; on, it uses the stack in one press (owner report
+                 2026-12-04). Any device: Shift+1-8, a click and a tap all
+                 reach the slots. -->
+            <label libGameChoice class="toggle-row">
+                <input
+                    id="quick-slots-instant-toggle"
+                    type="checkbox"
+                    libGameCheckbox
+                    aria-describedby="quick-slots-instant-hint"
+                    [checked]="uiSettings.quickSlotsInstant()"
+                    (change)="onQuickSlotsInstantToggle($event)" />
+                <span class="toggle-label">{{ t('story.settings.controls.quickSlotsInstant.label') }}</span>
+                <span class="pct" aria-hidden="true">
+                    {{
+                        uiSettings.quickSlotsInstant()
+                            ? t('story.settings.interface.motionOn')
+                            : t('story.settings.interface.motionOff')
+                    }}
+                </span>
+            </label>
+            <p id="quick-slots-instant-hint" class="chat-hint">
+                {{ t('story.settings.controls.quickSlotsInstant.hint') }}
+            </p>
             <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
                 @for (row of controlReference; track row.label) {
                     <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
@@ -1072,6 +1096,11 @@ export class AudioSettingsDialogComponent {
         this.blip();
     }
 
+    protected onQuickSlotsInstantToggle(event: Event): void {
+        this.uiSettings.setQuickSlotsInstant((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
     protected onOnScreenControls(value: OnScreenControls): void {
         this.uiSettings.setOnScreenControls(value);
         this.blip();
@@ -1179,6 +1208,14 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         keyboard: 'story.settings.controls.ref.talk.keyboard',
         gamepad: 'story.settings.controls.ref.talk.gamepad',
         touch: 'story.settings.controls.ref.talk.touch',
+    },
+    // Walk on the map (owner 2026-12-04): a click or a tap on the minimap,
+    // or its cursor by Shift+M or L3, the arrows or the d-pad, and Enter or Ⓐ.
+    {
+        label: 'story.settings.controls.ref.mapWalk.label',
+        keyboard: 'story.settings.controls.ref.mapWalk.keyboard',
+        gamepad: 'story.settings.controls.ref.mapWalk.gamepad',
+        touch: 'story.settings.controls.ref.mapWalk.touch',
     },
     {
         label: 'story.settings.controls.ref.quickMoves.label',

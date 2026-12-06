@@ -57,12 +57,13 @@ export function cafeMealEffect(meal: CafeMealRun | null): CafeMealEffect | null 
 }
 
 /**
- * The belly clock with the meal: `hearty` raises the turns per belly point
- * to its number, and never past it, so with Energy Saver (the same number)
- * it changes nothing. The larger of the two, never their sum.
+ * The belly drain's scale with the meal: `hearty` scales the per-turn drain
+ * (`BALANCE.bellyDrainPerTurnThousandths`) by its number, and with Energy
+ * Saver (the same number) changes nothing. The smaller scale (the larger
+ * slow-down) of the two, never their product.
  */
-export function cafeMealBellyInterval(iqInterval: number, buff: CafeMealBuff | null): number {
-    return buff === 'hearty' ? Math.max(iqInterval, MEAL.buffs.hearty.bellyDepleteInterval) : iqInterval;
+export function cafeMealBellyDrainScale(iqScale: number, buff: CafeMealBuff | null): number {
+    return buff === 'hearty' ? Math.min(iqScale, MEAL.buffs.hearty.bellyDrainScale) : iqScale;
 }
 
 /** The player's own EXP multiplier with the meal: `bright`'s or Exp. Elite's, whichever is larger, never their product. */

@@ -23,9 +23,14 @@ export const environment = {
     // Google web SSO client id (the GOOGLE_SSO_CLIENT_ID api-time verifies
     // against). Public value, safe in the bundle; empty = sign-in disabled.
     googleClientId: '628853327774-m50erh7j1e3d6kt6ev4kpdbgjj6huka8.apps.googleusercontent.com',
-    // Same canonical R2 CDN as dev and prod — a spec that loads sprites loads
-    // the real ones.
-    assetBaseUrl: 'https://assets.tahatime.com',
+    // The CDN's files on this origin, not the CDN itself (epic 77: the CDN is
+    // to refuse any Origin but pmd-online.com, and a browser on localhost
+    // sends one on every fetch and XHR). Same path as the dev and community
+    // builds. The suite answers it from its disk mirror of the CDN
+    // (e2e/helpers/asset-mirror.ts), and `pnpm run e2e:serve` from the CDN
+    // itself (scripts/lib/asset-proxy.mjs), both fetched by Node with no
+    // Origin, so a spec that loads sprites still loads the real ones.
+    assetBaseUrl: '/assets-local',
     debugHooks: true,
     /** Never report from the suite — see `CrashReportService`. */
     sentryDsn: '',

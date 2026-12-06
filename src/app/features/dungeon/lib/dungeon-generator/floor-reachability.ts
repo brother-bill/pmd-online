@@ -35,6 +35,13 @@ export interface GridPoint {
     y: number;
 }
 
+const CARDINALS: readonly (readonly [number, number])[] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+];
+
 /** A grounded leader can stand here (generator TerrainType, not DmaType). */
 function isGroundTile(listTiles: Tile[][], x: number, y: number): boolean {
     const tile = listTiles[x]?.[y];
@@ -60,33 +67,61 @@ export function isReachableOnFoot(
         return false;
     }
     if (from.x === to.x && from.y === to.y) return true;
+    const region = groundRegion(
+        listTiles.length,
+        (x, y) =>
+            isGroundTile(listTiles, x, y) && ((x === from.x && y === from.y) || !blocked?.(x, y)),
+        [from],
+    );
+    return region.has(to.x, to.y);
+}
 
-    const width = listTiles.length;
+/** The tiles one flood reached (`groundRegion`). */
+export interface GroundRegion {
+    has(x: number, y: number): boolean;
+    readonly size: number;
+}
+
+/**
+ * Every tile a walker reaches from `starts` by cardinal steps over tiles
+ * `isGround` accepts: the one flood behind `isReachableOnFoot` and the
+ * warp's landing rule (`TurnEngine.warpEntity`, which floods from the
+ * stairs over the live floor's plain ground). A start `isGround` refuses
+ * is left out, and so is everything only it would have led to. Same
+ * conservatism as above: cardinal moves only, so a tile in the region is
+ * one a walker can really stand on and walk to the stairs from.
+ */
+export function groundRegion(
+    width: number,
+    isGround: (x: number, y: number) => boolean,
+    starts: readonly GridPoint[],
+): GroundRegion {
     const visited = new Set<number>();
     // y fits well under 2^16 for every layout; pack (x,y) into one int
     const key = (x: number, y: number) => x * 0x10000 + y;
-    const queue: GridPoint[] = [from];
-    visited.add(key(from.x, from.y));
+    const queue: GridPoint[] = [];
+    for (const start of starts) {
+        if (start.x < 0 || start.x >= width || start.y < 0) continue;
+        if (!isGround(start.x, start.y) || visited.has(key(start.x, start.y))) continue;
+        visited.add(key(start.x, start.y));
+        queue.push(start);
+    }
 
-    while (queue.length > 0) {
-        const { x, y } = queue.shift()!;
-        for (const [dx, dy] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-        ]) {
+    for (let head = 0; head < queue.length; head++) {
+        const { x, y } = queue[head];
+        for (const [dx, dy] of CARDINALS) {
             const nx = x + dx;
             const ny = y + dy;
-            if (nx < 0 || nx >= width || visited.has(key(nx, ny))) continue;
-            if (!isGroundTile(listTiles, nx, ny)) continue;
-            if (blocked?.(nx, ny)) continue;
-            if (nx === to.x && ny === to.y) return true;
+            if (nx < 0 || nx >= width || ny < 0 || visited.has(key(nx, ny))) continue;
+            if (!isGround(nx, ny)) continue;
             visited.add(key(nx, ny));
             queue.push({ x: nx, y: ny });
         }
     }
-    return false;
+    return {
+        has: (x, y) => x >= 0 && y >= 0 && visited.has(key(x, y)),
+        size: visited.size,
+    };
 }
 
 /**
@@ -116,13 +151,6 @@ export interface MovedTrap {
     /** Null when no tile could take it and it was removed instead. */
     to: GridPoint | null;
 }
-
-const CARDINALS: readonly (readonly [number, number])[] = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-];
 
 /**
  * Keep the way to the stairs free of traps that carry the walker away.

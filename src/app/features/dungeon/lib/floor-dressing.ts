@@ -1,13 +1,15 @@
 /**
- * The two things a regular floor build lays down after the generator and
+ * The three things a regular floor build lays down after the generator and
  * `DungeonStateManager.processGenerationResult` have run, as functions of
- * the floor's tile state and seed: the Kecleon stall's wares and the sealed
- * staircase's tile (doc 30 §1.3, §1.3.3).
+ * the floor's tile state and seed: the bonus Wonder Tile
+ * (`BALANCE.wonderTileFloorChance`), the Kecleon stall's wares and the
+ * sealed staircase's tile (doc 30 §1.3, §1.3.3).
  *
  * They live here rather than inside `DungeonScene` so that the floor the
  * scene builds and the floor `src/testing/treasure-sim` builds are the same
  * code (`treasure-rates.spec.ts` measures how often a seal is placed and
- * what lies on the floor). The scene keeps every decision about WHETHER to
+ * what lies on the floor), and the floor fingerprint lays the same Wonder
+ * Tile the scene does (`src/testing/floor-fingerprint.ts`). The scene keeps every decision about WHETHER to
  * call them: no stall or seal on a boss floor, a dojo mat, a detour floor or
  * the tutorial, and no second seal on a resumed floor.
  *
@@ -20,6 +22,9 @@ import type { DungeonShopEntry } from '../../../shared/config/shops/kecleon-shop
 import { floorStallStock } from '../../../shared/config/shops/evolution-stall.config';
 import type { StallBand } from '../../../shared/config/shops/evolution-stall.config';
 import { sealedStairsIndex } from '../../../shared/lib/dungeon-detour/dungeon-detour';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { TrapType } from '../../../shared/config/trap-table';
+import { hash32, unitHash } from '../../../shared/lib/util/rng';
 import type { DungeonStateManager } from './dungeon-state';
 
 /**
@@ -88,4 +93,78 @@ export function sealedStairsSite(
     }
     if (candidates.length === 0) return null;
     return candidates[sealedStairsIndex(floorSeed, candidates.length)];
+}
+
+/**
+ * Does this floor roll a bonus Wonder Tile (`BALANCE.wonderTileFloorChance`)?
+ *
+ * Its own hash of the floor seed, never a gameplay draw, for the reason the
+ * seal's roll gives: a client that rebuilds the floor (a quicksave resume, a
+ * mid-floor join) has not spent the same number of gameplay rolls, and the
+ * tile must not depend on that.
+ */
+export function floorHasBonusWonderTile(
+    floorSeed: number,
+    chance: number = BALANCE.wonderTileFloorChance,
+): boolean {
+    return unitHash(floorSeed, 0x30d3e7) < chance;
+}
+
+/**
+ * Which tile this floor's bonus Wonder Tile goes on, or null when no tile can
+ * take it.
+ *
+ * The candidates are the tiles the generator itself would lay a trap on
+ * (`SpawnNonEnemies`: plain ground in a room, no shop carpet, no junction
+ * beside a hallway, nothing unbreakable) that hold nothing yet: no item,
+ * trap or staircase, no Monster House (the tile is a gift, and the house
+ * lays its own) and not the leader's spawn, so nobody arrives already on
+ * it. Every test reads the GENERATOR's tiles and flags, which a rebuild of
+ * the floor reproduces exactly, so the same seed picks the same tile on
+ * every client and on every rebuild. Scanned x-then-y, so the list is
+ * sorted by construction, and the floor seed's own hash picks one.
+ */
+export function bonusWonderTileSite(
+    listTiles: Tile[][],
+    floorSeed: number,
+    spawn: GridPosition,
+): GridPosition | null {
+    const candidates: GridPosition[] = [];
+    for (let x = 0; x < listTiles.length; x++) {
+        for (let y = 0; y < listTiles[x].length; y++) {
+            const tile = listTiles[x][y];
+            if (tile.terrain_flags.terrain_type !== 1) continue;
+            if (tile.room_index === 0xff) continue;
+            if (tile.terrain_flags.f_in_kecleon_shop) continue;
+            if (tile.terrain_flags.f_in_monster_house) continue;
+            if (tile.terrain_flags.f_natural_junction) continue;
+            if (tile.terrain_flags.f_unbreakable) continue;
+            const flags = tile.spawn_or_visibility_flags;
+            if (flags.f_item || flags.f_trap || flags.f_stairs) continue;
+            if (x === spawn.x && y === spawn.y) continue;
+            candidates.push({ x, y });
+        }
+    }
+    if (candidates.length === 0) return null;
+    return candidates[hash32(floorSeed ^ 0x7a11e5) % candidates.length];
+}
+
+/**
+ * Lay this floor's bonus Wonder Tile when it rolls one, and say where (null
+ * when it did not roll or found no tile). Idempotent: the same seed and
+ * layout lay the same tile, so a rebuilt floor gets it back where it was.
+ * Visible from the start, as every Wonder Tile is (`ALWAYS_VISIBLE_TRAP_TYPES`).
+ */
+export function layBonusWonderTile(
+    listTiles: Tile[][],
+    state: DungeonStateManager,
+    floorSeed: number,
+    spawn: GridPosition,
+    chance: number = BALANCE.wonderTileFloorChance,
+): GridPosition | null {
+    if (!floorHasBonusWonderTile(floorSeed, chance)) return null;
+    const at = bonusWonderTileSite(listTiles, floorSeed, spawn);
+    if (!at) return null;
+    state.setTrapAt(at.x, at.y, TrapType.WonderTile, true);
+    return at;
 }

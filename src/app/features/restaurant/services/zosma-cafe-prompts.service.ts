@@ -128,9 +128,12 @@ export class ZosmaCafePromptsService {
         return this.clock.now().getTime();
     }
 
-    /** A world peer's pseudonym, from the world roster (never a payload). */
+    /**
+     * A world peer's name, never one a café payload carries: a party-mate's
+     * team name, anyone else's pseudonym (`worldPeerName`).
+     */
     aliasOf(peer: string): string {
-        return this.party.worldRoster().find(entry => entry.id === peer)?.alias ?? '…';
+        return this.party.worldPeerName(peer) ?? '…';
     }
 
     /** Open, keep or close the `kind` prompt to match the relay's deadline for it. */

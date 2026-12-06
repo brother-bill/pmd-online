@@ -2,6 +2,7 @@ import type { DamageSource } from './defeat-report';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
+import { REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
@@ -13,7 +14,7 @@ import {
 } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
-import type { DungeonEntity, EntityStatus } from './entity-types';
+import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -23,6 +24,11 @@ import {
     travelSpeedRestoredKey,
 } from './travel-speed';
 import { logLine, type AddMessage, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import {
+    GUARD_HOLDING_STATES,
+    guardHolds,
+    type GuardedAttack,
+} from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
 
 /**
@@ -210,6 +216,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '💤',
         icon: 'Sleep.None',
         major: true,
+        // Explorers of Sky's 3 to 6 (Bulbapedia, "Sleep (status condition)").
         duration: [3, 6],
         immuneTypes: [],
         bossMaxTurns: 1,
@@ -252,6 +259,11 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Cycle_Yellow.None',
         beam: 'Lightning_RSE',
         major: true,
+        // Not EoS's 2 to 3 turns, on purpose. EoS's paralysis is a flat
+        // lock (no attacking for 2-3 turns, Bulbapedia's Paralysis page);
+        // this game's is mainline's coin flip per turn
+        // (`paralysisSkipChance`, never two skips running), and 4 to 7 turns
+        // of it costs about as many turns as EoS's lock does.
         duration: [4, 7],
         immuneTypes: ['Electric'],
         applyMsg: msg('dungeon.log.status.paralysis.applied'),
@@ -262,7 +274,10 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '❄️',
         icon: 'Freeze.None',
         major: true,
-        duration: [3, 5],
+        // Explorers of Sky thaws a frozen Pokémon after 1 to 3 turns
+        // (Bulbapedia, "Freeze (status condition)", the Mystery Dungeon
+        // section, read 2026-12-05). This was 3 to 5, Rescue Team's 4-5.
+        duration: [1, 3],
         immuneTypes: ['Ice'],
         bossMaxTurns: 1,
         applyMsg: msg('dungeon.log.status.freeze.applied'),
@@ -273,7 +288,11 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '💫',
         icon: 'Confuse.None',
         major: false,
-        duration: [4, 7],
+        // Explorers of Sky: 7 to 12 turns (Bulbapedia, "Confusion (status
+        // condition)", the Mystery Dungeon section; pmdsky-debug's
+        // CONFUSED_TURN_RANGE is the same span counted from 6). This was
+        // mainline's 4 to 7.
+        duration: [7, 12],
         immuneTypes: [],
         applyMsg: msg('dungeon.log.status.confusion.applied'),
         expireMsg: msg('dungeon.log.status.confusion.expired'),
@@ -283,6 +302,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '🥱',
         icon: 'Yawn.None',
         major: false,
+        // Explorers of Sky: asleep 3 turns after the yawn (Bulbapedia's Sleep page).
         duration: [3, 3],
         immuneTypes: [],
         bossMaxTurns: 2,
@@ -453,7 +473,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '💕',
         icon: 'Question_Pink.None',
         major: false,
-        duration: [BALANCE.infatuationTurns, BALANCE.infatuationTurns],
+        duration: [BALANCE.infatuationTurns.min, BALANCE.infatuationTurns.max],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.infatuation.applied'),
@@ -696,9 +716,10 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
 
     // ─── The reactive three (EoS, movelist.txt's status glossary) ───
     // Counter, Mirror Coat and Metal Burst are not payback MOVES in EoS but
-    // states the user wears: "this status lasts a certain number of turns",
-    // and while it does, a hit the holder survives goes back at whoever
-    // dealt it (`CombatResolver.reflectDamage`). Self-cast, so beneficial —
+    // states the user wears for EoS's 7 to 12 turns (Metal Burst 8 to 11,
+    // `REACTIVE_STATE_RULES` in `move-rules/counter.ts`), and while it
+    // lasts, a hit the holder survives goes back at whoever dealt it
+    // (`CombatResolver.reflectDamage`). Self-cast, so beneficial —
     // a Wonder Tile must not strip a guard the holder paid a turn for.
     counter: {
         label: 'Counter',
@@ -706,7 +727,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_Red.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.counterTurns, BALANCE.counterTurns],
+        duration: [...REACTIVE_STATE_RULES.counter.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.counter.applied'),
@@ -718,7 +739,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_Pink.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.mirrorCoatTurns, BALANCE.mirrorCoatTurns],
+        duration: [...REACTIVE_STATE_RULES.mirrorCoat.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.mirrorCoat.applied'),
@@ -730,7 +751,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         icon: 'Sword_Shield_LightBlue.None',
         major: false,
         beneficial: true,
-        duration: [BALANCE.metalBurstTurns, BALANCE.metalBurstTurns],
+        duration: [...REACTIVE_STATE_RULES.metalBurst.turns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
         applyMsg: msg('dungeon.log.status.metalBurst.applied'),
@@ -874,6 +895,59 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.destinyBond.applied'),
         expireMsg: msg('dungeon.log.status.destinyBond.expired'),
     },
+
+    // ─── The team guards (doc 83 §3.14) ───
+    // Laid on the user and its team in the room, each turning away one kind
+    // of move (`guardHolds`). Protect's length and boss cap: they are its
+    // siblings, narrower and wider.
+    wideGuard: {
+        label: 'Wide Guard',
+        glyph: '🧱',
+        icon: 'Shield_DarkBlue.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.wideGuard.applied'),
+        expireMsg: msg('dungeon.log.status.wideGuard.expired'),
+    },
+    quickGuard: {
+        label: 'Quick Guard',
+        glyph: '⚡',
+        icon: 'Sword_Shield_Orange.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.quickGuard.applied'),
+        expireMsg: msg('dungeon.log.status.quickGuard.expired'),
+    },
+    craftyShield: {
+        label: 'Crafty Shield',
+        glyph: '✨',
+        icon: 'Sword_Shield_Purple.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.craftyShield.applied'),
+        expireMsg: msg('dungeon.log.status.craftyShield.expired'),
+    },
+    matBlock: {
+        label: 'Mat Block',
+        glyph: '🟫',
+        icon: 'Sword_Shield_Brown.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.matBlock.applied'),
+        expireMsg: msg('dungeon.log.status.matBlock.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -887,7 +961,17 @@ export type StatusAction = 'move' | 'attack' | 'useItem' | 'throwItem';
  *  - `{ skipChance }` rolled each turn on the seeded stream (paralysis,
  *    infatuation). A turn the roll spares is a normal turn.
  */
-export type StatusTurnRule = 'lost' | 'lostOnce' | { skipChance: () => number };
+export type StatusTurnRule =
+    | 'lost'
+    | 'lostOnce'
+    | {
+          skipChance: () => number;
+          /**
+           * A turn after a skipped one always goes ahead (doc 83 §5.1). Its
+           * roll is still drawn, so the seeded stream is where it was.
+           */
+          neverTwiceRunning?: boolean;
+      };
 
 export interface StatusActionRule {
     /** Walk a step. */
@@ -947,7 +1031,7 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     paused: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.paused.blocked' },
     paralysis: {
         ...FREE,
-        turn: { skipChance: () => BALANCE.paralysisSkipChance },
+        turn: { skipChance: () => BALANCE.paralysisSkipChance, neverTwiceRunning: true },
         refusedKey: 'dungeon.log.status.paralysis.blocked',
     },
     // Rolled LAST, so it only draws on a turn the holder would otherwise
@@ -1015,6 +1099,10 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     healBlock: FREE,
     gastroAcid: FREE,
     destinyBond: FREE,
+    wideGuard: FREE,
+    quickGuard: FREE,
+    craftyShield: FREE,
+    matBlock: FREE,
 };
 
 /** The rows `canAct` asks, in table order. */
@@ -1087,12 +1175,71 @@ export function showsSleepPose(statuses: readonly Pick<EntityStatus, 'type'>[]):
  */
 export const SLEEPLESS_BLOCKS: readonly StatusType[] = [...SLEEP_STATUSES, 'yawn'];
 
+/** What a body that just woke refuses: every way back to sleep. */
+const SLEEP_RECOVERY: readonly StatusType[] = ['sleep', 'nightmare', 'yawn'];
+
 /**
- * Damage-over-time cadence: deal `damage` every `everyTurns` world ticks.
- * The numbers are BALANCE knobs (`statusDot`) — this table only says WHICH
- * states bleed, which is a rule, not a magnitude.
+ * Chain-disable (doc 83 §5.1): when one of these states comes off a body,
+ * by its counter, a hit, a cure or a nap's end, the body refuses the listed
+ * states until it starts a turn of its own (`EntityStats.statusRecovery`,
+ * cleared by `StatusEngine.canAct`). One Spore user, or a room of them, can
+ * put a body back to sleep, but never before it has had a turn awake.
+ *
+ * Explorers of Sky has no such rule to follow. Bulbapedia's Sleep and
+ * Paralysis pages describe none for the Explorers games, and pmdsky-debug
+ * names no re-sleep check among the move handlers
+ * (`symbols/overlay29/move_effects.yml`, `DoMoveSleep`), so this is doc 83's
+ * rule, which the owner's brief for #5461 asks for: a target cannot be kept
+ * asleep or paralyzed for good by one attacker.
  */
-const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number }>> = {
+export const RECOVERY_GUARDS: Partial<Record<StatusType, readonly StatusType[]>> = {
+    sleep: SLEEP_RECOVERY,
+    napping: SLEEP_RECOVERY,
+    nightmare: SLEEP_RECOVERY,
+    paralysis: ['paralysis'],
+    // A hold (doc 83 §3.9, `move-rules/trapping.ts`). Explorers of Sky never
+    // lays one over one that still holds (each `TryInflict…Status` logs
+    // "already …"), but nothing in it refuses a body just freed, so a sure
+    // trap from a user that acts first (Wrap, Mean Look) held its target for
+    // good. Every source obeys this: a move, Arena Trap, an EoS move.
+    immobilized: ['immobilized'],
+};
+
+/** Whether `type` is one this body may not be given again yet (`RECOVERY_GUARDS`). */
+export function isRecovering(entity: DungeonEntity, type: StatusType): boolean {
+    return entity.stats.statusRecovery?.includes(type) ?? false;
+}
+
+/**
+ * One damage-over-time rule: `damage` HP on tick `firstTurn` of the state's
+ * own counter, then every `everyTurns` ticks after it. Leaving `firstTurn`
+ * out puts the first beat on tick `everyTurns`, so burn and nightmare wait a
+ * whole period, while the EoS poisons hit at the end of the next turn
+ * (`BALANCE.statusDot`).
+ */
+export interface DotRule {
+    readonly damage: number;
+    readonly everyTurns: number;
+    readonly firstTurn?: number;
+}
+
+/**
+ * Does a beat of `rule` land on `tick`, the state's own counter (1 on its
+ * first tick)? The counter lives in `status.data`, so it starts again from 0
+ * whenever the state is cured and laid again.
+ */
+export function dotBeatLands(rule: DotRule, tick: number): boolean {
+    const every = Math.max(1, rule.everyTurns);
+    const first = rule.firstTurn ?? every;
+    return tick >= first && (tick - first) % every === 0;
+}
+
+/**
+ * Damage-over-time cadence (`DotRule`, read by `dotBeatLands`). The numbers
+ * are BALANCE knobs (`statusDot`) — this table only says WHICH states bleed,
+ * which is a rule, not a magnitude.
+ */
+const DOT_TABLE: Partial<Record<StatusType, DotRule>> = {
     poison: BALANCE.statusDot.poison,
     badPoison: BALANCE.statusDot.badPoison,
     burn: BALANCE.statusDot.burn,
@@ -1196,6 +1343,11 @@ export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
     return getStatuses(entity).some(s => s.type === type);
 }
 
+/** Poisoned or badly poisoned: what Venom Drench and Venoshock read. */
+export function isPoisoned(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'poison') || hasStatus(entity, 'badPoison');
+}
+
 /**
  * Is anything actually WRONG with this entity? The defensive half (Protect,
  * the screens, Safeguard, Mist) lives in the same array, so a plain
@@ -1208,13 +1360,26 @@ export function hasAfflictingStatus(entity: DungeonEntity): boolean {
 }
 
 /**
- * Protect family (Protect / Detect / King's Shield / Spiky Shield / Baneful
- * Bunker): the holder takes no damage and no status FROM MOVES. Traps, items,
- * weather and the belly clock all still reach it — PMD only ever guarded
- * against moves.
+ * Protect family (Protect / Detect and the shields): the holder takes no
+ * damage and no status FROM MOVES. Traps, items, weather and the belly clock
+ * all still reach it — PMD only ever guarded against moves.
  */
 export function isMoveProof(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'protect');
+}
+
+/**
+ * The guard on `holder` that turns this move away, or `undefined`: Protect
+ * for every move, a team guard for its one kind (`guardHolds`, doc 83
+ * §3.14). The whole status comes back, so a shield's `data.moveName` says
+ * which shield it was.
+ */
+export function guardAgainst(holder: DungeonEntity, attack: GuardedAttack): EntityStatus | undefined {
+    for (const state of GUARD_HOLDING_STATES) {
+        const status = getStatuses(holder).find(s => s.type === state);
+        if (status && guardHolds(state, attack)) return status;
+    }
+    return undefined;
 }
 
 /**
@@ -1477,6 +1642,85 @@ export function wishRegenPerTurn(entity: DungeonEntity): number {
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
  */
+/** Held-item immunity (Pecha Scarf, Insomniscope… — doc 06 §3.5). */
+function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
+    if (!entity.heldItem) return false;
+    const held = getItemDef(entity.heldItem)?.held;
+    return held?.immuneStatuses?.includes(type) ?? false;
+}
+
+/**
+ * The sleeps a new `type` would take off its holder rather than be refused
+ * by. Nightmare is the one major that lands ON a sleeper: a bad dream is
+ * something that happens to somebody already asleep, and both of its
+ * producers (the move, and Bad Dreams' aura) aim at exactly that. It
+ * REPLACES the sleep rather than stacking, so the sleeper is never carrying
+ * two majors and `canAct` never has to choose between two "is asleep" lines.
+ *
+ * Sleepless is the second state that supersedes, for the same one-slot
+ * reason read the other way round: it takes the sleep (or the drowsiness)
+ * OFF, which is how Uproar wakes a room. Being minor, it can never be
+ * refused by the one-major check, so only the refusals before it matter.
+ * Nothing else in the table supersedes anything.
+ */
+function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
+    if (type === 'nightmare') return SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s));
+    if (type === 'sleepless') return SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s));
+    return [];
+}
+
+/**
+ * Would `StatusEngine.apply` refuse `type` on `entity`? The whole of its
+ * refusal rule, as a pure read: no RNG, no message, nothing written. `apply`
+ * asks it first, and the partner AI asks it before it spends a turn on a
+ * status move (enemy-ai, #5608), so the two can never disagree.
+ *
+ * Checks, in order: the states with a rule of their own (Attract's gender,
+ * a seed with no seeder, a Disable naming no move, Foresight on a
+ * non-Ghost), Sleepless, type immunity, the boss block, held-item, ability
+ * and IQ immunity, Safeguard (majors only: Yawn lands, its eventual sleep
+ * does not), the same state already up, and one major at a time.
+ *
+ * `source` is whoever would inflict it and `data` the state's own payload
+ * (the Encore'd or Disabled move name), as `apply` takes them.
+ */
+export function statusRefused(
+    entity: DungeonEntity,
+    type: StatusType,
+    source?: DungeonEntity,
+    data?: EntityStatus['data'],
+): boolean {
+    const meta = STATUS_META[type];
+    if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) return true;
+    // A seed with no seeder cannot drain anywhere.
+    if (type === 'leechSeed' && !source) return true;
+    // A Disable naming no move seals nothing — the caller is supposed to
+    // have read the target's `lastMoveUsed` (combat-resolver
+    // `applyVolatile`), and a nameless lock would sit there inert.
+    if (type === 'disable' && !data?.moveName) return true;
+    // Exposed only means something to a Ghost — the shipped Foresight
+    // description says so in as many words, and on anyone else it would
+    // be a badge, a log line and no rule. An immunity by TYPE would have
+    // said the opposite of what it means (the immune list is a blocklist,
+    // and this is the one state with an allow-list of exactly one type).
+    if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return true;
+    // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
+    if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
+    // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
+    if (isRecovering(entity, type)) return true;
+    if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return true;
+    if (entity.isBoss && meta.bossBlocked) return true;
+    if (isItemImmune(entity, type)) return true;
+    if (abilityBlocksStatus(entity, type)) return true;
+    if (iqBlocksStatus(entity, type)) return true;
+    // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
+    if (meta.major && hasStatus(entity, 'safeguard')) return true;
+    if (hasStatus(entity, type)) return true;
+    if (!meta.major) return false;
+    const superseded = supersededBy(entity, type);
+    return getStatuses(entity).some(s => STATUS_META[s.type].major && !superseded.includes(s.type));
+}
+
 export class StatusEngine {
     constructor(private readonly rng: () => number = gameplayRng) {}
 
@@ -1503,8 +1747,8 @@ export class StatusEngine {
 
     /**
      * Try to apply a status. Returns true when it stuck.
-     * Checks, in order: type immunity, boss block (petrify), held-item
-     * immunity, duplicate, one-major-at-a-time. Bosses take timed statuses
+     * Whether it is refused is `statusRefused`'s answer, the one rule the
+     * partner AI reads too. Bosses take timed statuses
      * at halved duration, further capped per status (doc 03 §1: sleep caps
      * at 1 turn).
      *
@@ -1512,6 +1756,9 @@ export class StatusEngine {
      * (the Encore'd move name). Both end up in `EntityStatus.data` for the
      * G4b states that remember their author — a Leech Seed with no seeder
      * has nowhere to send the HP, so it is refused rather than laid inert.
+     *
+     * `options.turns` is a move's own length for the state (a trapping
+     * move's hold, `MoveTrap.turns`), drawn in place of the table's.
      */
     apply(
         entity: DungeonEntity,
@@ -1519,6 +1766,7 @@ export class StatusEngine {
         addMessage?: AddMessage,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean {
         const meta = STATUS_META[type];
         // All entry routes share this refusal, before any duration RNG draw.
@@ -1527,65 +1775,13 @@ export class StatusEngine {
             return false;
         };
 
-        if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) {
-            return refuse();
-        }
-        // A seed with no seeder cannot drain anywhere.
-        if (type === 'leechSeed' && !source) return refuse();
-        // A Disable naming no move seals nothing — the caller is supposed to
-        // have read the target's `lastMoveUsed` (combat-resolver
-        // `applyVolatile`), and a nameless lock would sit there inert.
-        if (type === 'disable' && !data?.moveName) return refuse();
-        // Exposed only means something to a Ghost — the shipped Foresight
-        // description says so in as many words, and on anyone else it would
-        // be a badge, a log line and no rule. An immunity by TYPE would have
-        // said the opposite of what it means (the immune list is a blocklist,
-        // and this is the one state with an allow-list of exactly one type).
-        if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return refuse();
-        // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
-        if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return refuse();
-        if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return refuse();
-        if (entity.isBoss && meta.bossBlocked) return refuse();
-        if (this.isItemImmune(entity, type)) return refuse();
-        if (abilityBlocksStatus(entity, type)) return refuse();
-        if (iqBlocksStatus(entity, type)) return refuse();
-        // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
-        if (meta.major && hasStatus(entity, 'safeguard')) return refuse();
+        if (statusRefused(entity, type, source, data)) return refuse();
 
         entity.statuses ??= [];
-        if (hasStatus(entity, type)) return refuse();
-        // Nightmare is the one major that lands ON a sleeper: a bad dream is
-        // something that happens to somebody already asleep, and both of its
-        // producers (the move, and Bad Dreams' aura) aim at exactly that. It
-        // REPLACES the sleep rather than stacking, so the sleeper is never
-        // carrying two majors and `canAct` never has to choose between two
-        // "is asleep" lines. Nothing else in the table supersedes anything.
-        //
-        // The removal is deferred past the one-major check rather than done
-        // before it, so a refusal never costs the victim the sleep it already
-        // had. (Today that is belt-and-braces — the only majors it displaces
-        // are majors, so a Pokémon that has one cannot also have a burn — but
-        // "take the state off, then refuse" is a shape that goes wrong the
-        // first time somebody makes one of the sleeps minor.)
-        //
-        // Sleepless is the second state that supersedes, for the same
-        // one-slot reason read the other way round: it takes the sleep (or
-        // the drowsiness) OFF, which is how Uproar wakes a room. Being minor,
-        // it can never be refused by the one-major check below, so the
-        // deferral is only about the refusals above it.
-        const superseded = type === 'nightmare'
-            ? SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s))
-            : type === 'sleepless'
-              ? SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s))
-              : [];
-        if (
-            meta.major &&
-            entity.statuses.some(
-                s => STATUS_META[s.type].major && !superseded.includes(s.type),
-            )
-        ) {
-            return refuse();
-        }
+        // Nightmare and Sleepless take the sleep they supersede OFF (see
+        // `supersededBy`), only now that nothing refused them, so a refusal
+        // never costs the victim the sleep it already had.
+        const superseded = supersededBy(entity, type);
         for (const slept of superseded) this.remove(entity, slept);
         if (type === 'sleepless' && superseded.length > 0) {
             addMessage?.('dungeon.log.status.sleepless.woke', { name: who(entity) });
@@ -1598,7 +1794,7 @@ export class StatusEngine {
         // Beneficial states are the holder's own doing and are left alone —
         // a Natural Cure that expired its owner's Reflect early would be a
         // penalty wearing a cure's name.
-        let turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        let turnsLeft = meta.duration ? this.rollDuration(options?.turns ?? meta.duration) : -1;
         if (!meta.beneficial) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
         if (entity.isBoss && turnsLeft > 0) {
             // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
@@ -1710,7 +1906,7 @@ export class StatusEngine {
             if (dot) {
                 status.data ??= {};
                 status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
-                if (status.data.tickCounter % dot.everyTurns === 0) {
+                if (dotBeatLands(dot, status.data.tickCounter)) {
                     const dealt = scaleTickDamage(dot.damage, scale);
                     damage += dealt;
                     // A beat scaled to nothing stays silent — "the poison
@@ -1983,12 +2179,22 @@ export class StatusEngine {
      * that is `walkBlocker`'s question, asked where a step is decided.
      */
     canAct(entity: DungeonEntity, addMessage?: AddMessage): boolean {
+        // This is the body's own turn starting, which is what a recovery
+        // guard waits for (RECOVERY_GUARDS). No draw.
+        if (entity.stats.statusRecovery) entity.stats.statusRecovery = undefined;
         if (getStatuses(entity).length === 0) return true;
         for (const [type, rule] of TURN_RULES) {
             if (!hasStatus(entity, type)) continue;
             const turn = rule.turn!;
             if (typeof turn === 'object') {
-                if (this.rng() >= turn.skipChance()) continue;
+                const skips = this.rng() < turn.skipChance();
+                if (turn.neverTwiceRunning) {
+                    const held = getStatuses(entity).find(s => s.type === type);
+                    const rested = held?.data?.skippedLastTurn === true;
+                    if (held) held.data = { ...held.data, skippedLastTurn: skips && !rested };
+                    if (rested) continue;
+                }
+                if (!skips) continue;
             } else if (turn === 'lostOnce') {
                 this.remove(entity, type);
                 this.redrawIndicator(entity, entity.statuses ?? []);
@@ -2110,6 +2316,8 @@ export class StatusEngine {
 
     /** Floor transition: clear every status (PMD rule). Stat stages reset separately. */
     clearAll(entity: DungeonEntity): void {
+        // A new floor starts clean: no state, and nothing to recover from.
+        entity.stats.statusRecovery = undefined;
         const cleared = entity.statuses ?? [];
         if (cleared.length) {
             entity.statuses = [];
@@ -2118,122 +2326,23 @@ export class StatusEngine {
         }
     }
 
-    /** Held-item immunity (Pecha Scarf, Insomniscope… — doc 06 §3.5). */
-    private isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
-        if (!entity.heldItem) return false;
-        const held = getItemDef(entity.heldItem)?.held;
-        return held?.immuneStatuses?.includes(type) ?? false;
-    }
-
     private remove(entity: DungeonEntity, type: StatusType): void {
         const held = entity.statuses ?? [];
         entity.statuses = held.filter(s => s.type !== type);
-        if (entity.statuses.length !== held.length) this.onRemoved?.(entity, type);
+        if (entity.statuses.length === held.length) return;
+        const guarded = RECOVERY_GUARDS[type];
+        if (guarded) {
+            const recovering = entity.stats.statusRecovery ?? [];
+            entity.stats.statusRecovery = [...recovering, ...guarded.filter(g => !recovering.includes(g))];
+        }
+        this.onRemoved?.(entity, type);
     }
 
-    private rollDuration([min, max]: [number, number]): number {
+    private rollDuration([min, max]: readonly [number, number]): number {
         return min + Math.floor(this.rng() * (max - min + 1));
     }
 }
 
-/** Map mainline dex status/volatile ids to PMD status types. */
-export function mapDexStatus(id: string): StatusType | null {
-    switch (id) {
-        case 'slp':
-            return 'sleep';
-        case 'psn':
-            return 'poison';
-        case 'tox':
-            return 'badPoison';
-        case 'brn':
-            return 'burn';
-        case 'par':
-            return 'paralysis';
-        case 'frz':
-            return 'freeze';
-        case 'confusion':
-            return 'confusion';
-        case 'flinch':
-            return 'cringe';
-        case 'partiallytrapped':
-            return 'immobilized';
-        case 'yawn':
-            return 'yawn';
-        // The G4b utility half (doc 30 §1.1). Mapping them HERE is what
-        // unhides them: `isMoveImplemented` asks this function, the resolver
-        // asks it for every status move's volatile, and the AI scores
-        // whatever the resolver can apply — so Leech Seed, Taunt, Encore and
-        // Attract become learnable, castable and scored in one line each,
-        // with no move-name branch anywhere. (Curse and Substitute are the
-        // two that can't: see move-support.ts.)
-        case 'leechseed':
-            return 'leechSeed';
-        case 'taunt':
-            return 'taunt';
-        case 'encore':
-            return 'encore';
-        case 'attract':
-            return 'infatuation';
-        case 'curse':
-            return 'curse';
-        // The G4c four (doc 30 §1.1). Three of them had a dex volatile all
-        // along and nothing here to name — which is exactly why this switch
-        // is a WHITELIST: `isMoveImplemented` asks it, so an unmapped
-        // volatile is a blocked move rather than a move that shrugs. Perish
-        // Song is the one of the four that still can't ride this path: its
-        // dex entry carries no volatile at all (it is an `onHitField`), so
-        // it is whitelisted by name in move-support.ts with Curse and
-        // Substitute.
-        case 'ingrain':
-            return 'ingrain';
-        case 'torment':
-            return 'torment';
-        case 'disable':
-            return 'disable';
-        // The G4d three that ride a dex volatile (doc 30 §1.1). Like G4c's
-        // Ingrain and Torment before them these needed no table and no name
-        // anywhere: mapping the volatile here is what makes Nightmare,
-        // Foresight, Odor Sleuth and Magnet Rise learnable, castable, scored
-        // by the AI and applied by the generic status path, in one line each.
-        // The other five exotics have no volatile to map — their producers
-        // are items and abilities, which is why this switch does not grow
-        // five more cases and `move-support.ts` gains no five more names.
-        case 'nightmare':
-            return 'nightmare';
-        case 'foresight':
-            return 'exposed';
-        case 'magnetrise':
-            return 'magnetRise';
-        // Embargo is the one of the last three with a dex volatile, and the
-        // shipped description agrees with it ("can't use items") — so it
-        // maps, and Muzzled stays the narrower "cannot eat" it was built as.
-        // Whiffer and Sleepless have none to map: see MOVE_INFLICTED_STATUSES.
-        case 'embargo':
-            return 'embargo';
-        // Dungeon moves 2/2: the two foe states whose dex volatile is the EoS
-        // status itself. Imprison and Destiny Bond also carry a volatile, but
-        // the dex lays theirs on the USER and EoS lays its status on the
-        // enemy, so they ride MOVE_INFLICTED_STATUSES and stay unmapped here.
-        case 'healblock':
-            return 'healBlock';
-        case 'gastroacid':
-            return 'gastroAcid';
-        // Dungeon moves 1/2: the self states whose dex volatile is the EoS
-        // status itself. Laser Focus is Focus Energy here (its only PMD game,
-        // Rescue Team DX, makes the next move a critical hit; EoS's Focus
-        // Energy makes every one), and Rage Powder is Follow Me's Decoy, which
-        // is what Gates to Infinity made of it.
-        case 'endure':
-            return 'enduring';
-        case 'focusenergy':
-        case 'laserfocus':
-            return 'focusEnergy';
-        case 'aquaring':
-            return 'aquaRing';
-        case 'followme':
-        case 'ragepowder':
-            return 'followMe';
-        default:
-            return null;
-    }
-}
+// `mapDexStatus` lives with the move rules now (the mechanics profile names
+// the status each dex secondary lays); every importer of it here keeps working.
+export { mapDexStatus } from '../../../../shared/lib/pokemon-data/move-rules/dex-status';

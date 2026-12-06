@@ -21,7 +21,7 @@ import {
     iqCritBonus,
     iqHitAndRunner,
     iqAccuracyMultiplier,
-    iqBellyDepleteInterval,
+    iqBellyDrainScale,
     iqSurvivalist,
     iqFastFriendBonus,
     iqNatureGifter,
@@ -52,6 +52,7 @@ import {
 } from './iq-skills';
 import { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityStats } from './entity-types';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 function ent(iq: number, iqGroup: string, maxHp = 30): DungeonEntity {
     return { id: 'e', speciesName: 'e', stats: { iq, iqGroup, hp: maxHp, maxHp } } as unknown as DungeonEntity;
@@ -243,10 +244,10 @@ describe('iq-skills — wired effects', () => {
     });
 
     it('non-combat predicates gate on the right group + IQ (guards skill-name typos)', () => {
-        // Energy Saver (EJ, 250) → belly every 4 turns, else 3.
-        expect(iqBellyDepleteInterval(ent(250, 'E'))).toBe(4);
-        expect(iqBellyDepleteInterval(ent(249, 'E'))).toBe(3);
-        expect(iqBellyDepleteInterval(ent(999, 'A'))).toBe(3); // A not in EJ
+        // Energy Saver (EJ, 250) → the belly drain scaled by its knob, else 1.
+        expect(iqBellyDrainScale(ent(250, 'E'))).toBe(BALANCE.energySaverBellyDrainScale);
+        expect(iqBellyDrainScale(ent(249, 'E'))).toBe(1);
+        expect(iqBellyDrainScale(ent(999, 'A'))).toBe(1); // A not in EJ
         // Survivalist (ACEI, 140).
         expect(iqSurvivalist(ent(140, 'A'))).toBe(true);
         expect(iqSurvivalist(ent(999, 'B'))).toBe(false); // B not in ACEI
@@ -283,7 +284,7 @@ describe('iq-skills — wired effects', () => {
         expect(iqTrapAvoider(ent(999, 'A'))).toBe(false); // A not in DG
         expect(iqLavaEvader(ent(300, 'A'))).toBe(true);
         expect(iqHouseAvoider(ent(800, 'A'))).toBe(true);
-        // Cheerleader (BE, 30) aura; Absolute Mover (J, 990) wall-phase.
+        // Cheerleader (BE, 30) aura; Absolute Mover (J, 990) wall-break.
         expect(iqCheerleader(ent(30, 'B'))).toBe(true);
         expect(iqCheerleader(ent(29, 'B'))).toBe(false);
         expect(iqCheerleader(ent(999, 'A'))).toBe(false); // A not in BE
@@ -346,7 +347,7 @@ describe('iq-skills — wired effects', () => {
         expect(s2.travelSpeed).toBe(1);
     });
 
-    it('Absolute Mover (J, 990) flips the walls traversal flag (phase through walls)', () => {
+    it('Absolute Mover (J, 990) sets breaksWalls, never the Ghost phasing flag', () => {
         const s = {
             iq: 990,
             iqGroup: 'J',
@@ -355,7 +356,13 @@ describe('iq-skills — wired effects', () => {
             traversal: { walls: false, water: false, lava: false, burnsOnLava: true },
         } as unknown as EntityStats;
         applyIqStatSkills(s);
-        expect(s.traversal).toEqual({ walls: true, water: false, lava: false, burnsOnLava: true });
+        expect(s.traversal).toEqual({
+            walls: false,
+            breaksWalls: true,
+            water: false,
+            lava: false,
+            burnsOnLava: true,
+        });
         // Wrong group → walls stay blocked.
         const s2 = {
             iq: 999,
@@ -366,6 +373,7 @@ describe('iq-skills — wired effects', () => {
         } as unknown as EntityStats;
         applyIqStatSkills(s2);
         expect(s2.traversal!.walls).toBe(false);
+        expect(s2.traversal!.breaksWalls).toBeUndefined();
     });
 
     it('All-Terrain Hiker (AFHI, req 400) flips water/lava traversal, not walls', () => {

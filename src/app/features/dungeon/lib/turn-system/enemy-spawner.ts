@@ -654,8 +654,12 @@ export class EnemySpawner {
             // the sprite load, so the stream advances by the same amount
             // whether or not the CDN hands back a manager — the level is
             // also what picks the moveset, and the moveset is what picks
-            // the animation set.
-            const level = rollLevel(options);
+            // the animation set. The level follows the opening spawn's rule
+            // (spawnLevelFor): an entry with an explicit table level is
+            // fitted to ±2 of the floor and takes no level draw, so a
+            // species met as a reinforcement or a trap summon is the same
+            // level it would have been at the floor's start.
+            const level = spawnLevelFor(species, options);
             const moves = await getDefaultMoveset(species.name, level);
             const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
                 shiny,

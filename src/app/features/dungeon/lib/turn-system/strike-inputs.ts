@@ -10,9 +10,11 @@
  * the resolver, in the order they always had.
  */
 import {
+    getMoveMechanics,
     getPMDMove,
     moveDamageRule,
-    pmdGenerations,
+    ohkoAccuracy,
+    ohkoRefusal,
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
@@ -22,7 +24,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
-import { hasAfflictingStatus, hasStatus, hasSureShot, statusAccuracyStages } from './status-engine';
+import { hasAfflictingStatus, hasStatus, hasSureShot, isPoisoned, statusAccuracyStages } from './status-engine';
 import {
     abilityAccuracyStageBonus,
     abilityEvasionStageBonus,
@@ -48,10 +50,30 @@ export interface StrikeUse {
     stockpileCount?: number;
     /** Present's gift: a power, or 0 for the heal (`rollPresent`). */
     presentPower?: number;
-    /** Psywave's share of the user's level, in percent (`rollPsywave`). */
-    psywavePercent?: number;
+    /** Psywave's share of the user's level, in 256ths (`rollPsywave`). */
+    psywaveRatio?: number;
     /** Me First's factor on the called move's damage (`EntityAction.damageScale`). */
     damageScale?: number;
+}
+
+/**
+ * The move accuracy `attacker`'s `move` rolls against `target` with, before
+ * stages: the move's own for every move but a one-hit KO, which takes its
+ * level rule (`ohkoAccuracy`), and `null` when a one-hit KO has no effect on
+ * `target` at all (a boss, or a higher level: `ohkoRefusal`, doc 83 §4.5).
+ * No draw is made for a refused target.
+ */
+export function strikeMoveAccuracy(
+    move: Pick<PMDMove, 'id' | 'accuracy'> | null,
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+): number | null {
+    const accuracy = move?.accuracy ?? 100;
+    if (!move || moveDamageRule(move.id) !== 'ohko') return accuracy;
+    const user = { level: attacker.stats.level, boss: !!(attacker.isBoss || attacker.isRaidBoss) };
+    const foe = { level: target.stats.level, boss: !!(target.isBoss || target.isRaidBoss) };
+    if (ohkoRefusal(user, foe)) return null;
+    return ohkoAccuracy(accuracy, user.level, foe.level);
 }
 
 /**
@@ -222,6 +244,16 @@ export function floorCompanionsOf(
     return leader ? [leader, ...allies] : allies;
 }
 
+/**
+ * On the player's team, as Explorers of Sky's explosion reads it
+ * (`!is_not_team_member`): the player, its allies and every peer's body.
+ * A team member caught in a blast loses half its current HP; anyone else
+ * takes the blast's flat number (`move-rules/self-ko.ts`).
+ */
+export function onPlayerTeam(body: DungeonEntity): boolean {
+    return body.isPlayer === true || body.isAlly === true || body.isRemotePeer === true;
+}
+
 /** `getPMDMove`, with an unknown move as `null` the way the resolver reads it. */
 function moveOrNull(moveName: string): PMDMove | null {
     try {
@@ -251,27 +283,36 @@ export function strikeDamageContext(
     const move = moveOrNull(moveName);
     const rule = move ? moveDamageRule(move.id) : undefined;
     const { dungeonId, naturalGiftItem, conditions, floorType } = strikeMoveType(attacker, move, context, typeless);
-    const dexMove = pmdGenerations.get(9).moves.get(moveName);
+    const { hits } = getMoveMechanics(moveName);
     return {
         // Variable-power context (pmd-move-power.ts). Each field is
         // read only by the moves whose rule names it.
         magnitudeLevel: use.magnitudeLevel,
         stockpileCount: use.stockpileCount,
         presentPower: use.presentPower,
-        psywavePercent: use.psywavePercent,
+        psywaveRatio: use.psywaveRatio,
         dungeonId,
         naturalGiftItem,
         // The real bodies' HP, for the fixed-damage family — the
         // calc's own Pokemon has species HP, never these.
         attackerHp: attacker.stats.hp,
         defenderHp: target.stats.hp,
+        // An explosion's bite reads the body's side and live types.
+        defenderOnTeam: onPlayerTeam(target),
+        defenderTypes: target.stats.types,
         // Dig's charge turn is this engine's "underground".
         defenderDigging: target.stats.charging?.moveName === 'Dig',
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
+        attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
+        // Stomping Tantrum: the record the user's previous use left
+        // (`move-outcome.ts`), not yet overwritten by this one.
+        attackerLastMoveFailed: attacker.stats.lastMoveFailed === true,
+        // Acrobatics doubles only for an empty hand.
+        attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
-        hitsOverride: dexMove?.multihit ? 1 : undefined,
+        hitsOverride: hits ? 1 : undefined,
         attackerLevel: attacker.stats.level,
         defenderLevel: target.stats.level,
         // Cheerleader IQ: an adjacent ally raises the attacker's offenses.
@@ -293,6 +334,8 @@ export function strikeDamageContext(
         // is not a burn to profit from.
         attackerHasStatus: hasAfflictingStatus(attacker),
         defenderHasStatus: hasAfflictingStatus(target),
+        // Venoshock's rule: poison alone, not any affliction.
+        defenderPoisoned: isPoisoned(target),
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,

@@ -78,6 +78,30 @@ export interface BossDef {
      * exactly when `script` is `phases`.
      */
     phases?: readonly string[];
+    /**
+     * `level`: the guardian fights with its Explorers of Sky level-up kit at
+     * its level (`getDefaultMoveset`, the four moves EoS's table has taught
+     * it by then), not `getBossMoveset`'s strongest moves from anywhere in
+     * the gen-9 learnset. Set with `levelKit` and read only through
+     * `bossUsesLevelKit`, which says where it holds.
+     */
+    kit?: 'level';
+}
+
+/**
+ * Whether a boss floor's body fights with the level kit (`getDefaultMoveset`)
+ * rather than the guardian kit (`getBossMoveset`). A swarm always has (two
+ * Hyper Fang Bidoofs would end a fresh starter). A `kit: 'level'` guardian
+ * has where it stands as itself in its own dungeon: not as a crew's stand-in,
+ * not as a weekly raid's boss and not as a Pit trial, which keep the guardian
+ * kit they were tuned with.
+ */
+export function bossUsesLevelKit(
+    boss: Pick<BossDef, 'count' | 'kit'>,
+    where: { crew: boolean; raid: boolean; pit: boolean },
+): boolean {
+    if ((boss.count ?? 1) > 1) return true;
+    return boss.kit === 'level' && !where.crew && !where.raid && !where.pit;
 }
 
 /** Deoxys's three fighting formes, in the order they stand up (owner R82: "defense, attack, speed"). */
@@ -388,7 +412,9 @@ export function bossLevel(dl: number): number {
 
 /**
  * How far a hand/EoS-authored spawn level may sit either side of its floor's
- * level (doc 02 §3's "DL−2..DL+2 across floors" band).
+ * ramp level (`enemyLevelForFloor`). This is a variance around the ramp, not
+ * the old "DL−2..DL+2 across floors" band of doc 02 §3, which the 2026-07-15
+ * rebalance replaced with the DL..DL+span ramp (see `enemyLevelForFloor`).
  */
 export const SPAWN_LEVEL_VARIANCE = 2;
 
@@ -405,6 +431,11 @@ export const SPAWN_LEVEL_VARIANCE = 2;
  * So an explicit level is a RELATIVE hint ("this species is the tough one
  * here"), never an absolute: it's clamped to ±SPAWN_LEVEL_VARIANCE around the
  * floor's level and can never reach the dungeon's own boss.
+ *
+ * "The floor's level" here is the plain ramp (`enemyLevelForFloor`), taken
+ * BEFORE the opening ease (`openingFloorLevelEase`): an explicit-level spawn
+ * on an eased floor is fitted around the un-eased ramp, so it can sit above
+ * that floor's `dungeonEnemyLevel`.
  */
 export function clampSpawnLevel(
     explicit: number,
@@ -509,6 +540,11 @@ export function halfwayAt(dungeon: DungeonDef, halfway: DungeonHalfway): Dungeon
     return { ...dungeon, halfway };
 }
 
+/** Wrap a registry row so its guardian fights with its EoS level-up kit (`BossDef.kit`), as `darkened` does darkness. */
+export function levelKit(dungeon: DungeonDef): DungeonDef {
+    return { ...dungeon, boss: { ...dungeon.boss, kit: 'level' } };
+}
+
 /** Wrap a registry row with its own buried-item density, as `darkened` does darkness. */
 export function buried(dungeon: DungeonDef, buriedItemDensity: number): DungeonDef {
     return { ...dungeon, buriedItemDensity };
@@ -591,7 +627,11 @@ function def(
 /** Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order. */
 export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(1, 'Tiny Woods', 'TinyWoods', 'Bidoof', 399, ['forest'], 2),
-    def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest']),
+    // Articuno is held to Explorers of Sky (owner 2026-12-06, after "hail
+    // plus a room-wide attack feels unfair"): at Lv 9 EoS has taught it Gust,
+    // Powder Snow and Mist, so Ancient Power (EoS Lv 29) and Ice Shard (Lv 15)
+    // come off. Powder Snow's room range and the hail are EoS's or milder.
+    levelKit(def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest'])),
     def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
     def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain']),
     def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave']),

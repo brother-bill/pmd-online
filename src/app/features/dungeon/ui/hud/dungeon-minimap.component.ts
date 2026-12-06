@@ -6,10 +6,21 @@ import {
     effect,
     inject,
     input,
+    output,
     signal,
     viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import type { GridPosition } from '../../../../shared/types/grid';
+import {
+    MAP_CURSOR_KEYS,
+    mapCursorOffset,
+    mapTileAt,
+    stepMapCursor,
+    type MapBounds,
+    type MapCursorThing,
+} from './minimap-cursor';
 import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../lib/turn-system';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
@@ -36,6 +47,12 @@ export const WALL_FILL = 'rgba(255, 255, 255, 0.75)';
  */
 export const MARKER_COLOURS = {
     item: '#3aa0ff',
+    /**
+     * An item buried in a wall (X-Ray Specs only): the item blue, as a
+     * hollow DOWNWARD triangle, a shape no other marker has, so "an item,
+     * but in the rock" survives greyscale (1.4.1).
+     */
+    buried: '#3aa0ff',
     stairs: '#33ffee',
     /** The hidden staircase, once seen (doc 30 §1.3). */
     hiddenStairs: '#ffcc33',
@@ -45,7 +62,44 @@ export const MARKER_COLOURS = {
     /** A teammate lying down: the ally colour, as a hollow diamond. */
     downed: '#ffdd33',
     player: '#ffffff',
+    /**
+     * The walk-to cursor: four corner brackets round a three-tile box, a
+     * shape nothing else on the map has, so white is free to share with you.
+     */
+    cursor: '#ffffff',
 } as const;
+
+/** The marker families X-Ray Specs can reveal, as `shows` reads them. */
+type ShowsMarker = (kind: MinimapReveal, x: number, y: number) => boolean;
+
+/**
+ * THE visibility rule for every marker on this map, and for what the
+ * cursor says is under it (the spoken line can never name a marker the map
+ * does not draw).
+ *
+ * Walked-to ground always shows what is on it; a held item may widen
+ * that, per marker family, out to `xrayRevealRadiusTiles` from the
+ * leader (null = the whole floor, which is what ships). The one family
+ * walked-to ground does NOT show is `buried`: walking past a wall does
+ * not show what is inside it, so a buried item is on the map only while
+ * the leader's reveals include it, explored or not. Walls are
+ * NOT routed through here on purpose — the drawn shape of the floor
+ * is the map itself, and revealing that is a Luminous Orb, not a
+ * pair of Specs.
+ */
+function markerShows(
+    explored: ExploredGrid,
+    reveals: readonly MinimapReveal[],
+    leader: { x: number; y: number } | undefined,
+): ShowsMarker {
+    const radius = BALANCE.xrayRevealRadiusTiles;
+    return (kind, x, y) => {
+        if (kind !== 'buried' && explored.has(x, y)) return true;
+        if (!reveals.includes(kind)) return false;
+        if (radius === null) return true;
+        return !!leader && chebyshev(leader, { x, y }) <= radius;
+    };
+}
 
 /** Either kind of 2D context the minimap paints into. */
 type MinimapContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -87,6 +141,54 @@ function createLayerCanvas(w: number, h: number): OffscreenCanvas | HTMLCanvasEl
     return canvas;
 }
 
+/**
+ * The canvas's size for a floor and the tiles it draws: the whole floor at
+ * `PIXELS_PER_TILE`, capped at `MAX_WIDTH` × `MAX_HEIGHT` (a patched floor
+ * past the cap draws its top-left part). A floor not built yet is 56 × 32.
+ */
+function mapSize(terrainData: number[][] | null): { w: number; h: number; wide: number; high: number } {
+    const floorW = terrainData?.length ?? 56;
+    const floorH = terrainData?.[0]?.length ?? 32;
+    const w = Math.min(floorW * PIXELS_PER_TILE, MAX_WIDTH);
+    const h = Math.min(floorH * PIXELS_PER_TILE, MAX_HEIGHT);
+    return {
+        w,
+        h,
+        wide: Math.min(floorW, Math.floor(w / PIXELS_PER_TILE)),
+        high: Math.min(floorH, Math.floor(h / PIXELS_PER_TILE)),
+    };
+}
+
+function mapBounds(terrainData: number[][] | null): MapBounds {
+    const { wide, high } = mapSize(terrainData);
+    return { wide, high };
+}
+
+/**
+ * The walk-to cursor: four corner brackets round the three tiles centered
+ * on it, so it frames the dot under it rather than covering it.
+ */
+function paintCursor(ctx: MinimapContext, cursor: GridPosition): void {
+    const left = (cursor.x - 1) * PIXELS_PER_TILE;
+    const top = (cursor.y - 1) * PIXELS_PER_TILE;
+    const size = PIXELS_PER_TILE * 3;
+    const arm = PIXELS_PER_TILE;
+    ctx.strokeStyle = MARKER_COLOURS.cursor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [cx, cy, sx, sy] of [
+        [left, top, 1, 1],
+        [left + size, top, -1, 1],
+        [left, top + size, 1, -1],
+        [left + size, top + size, -1, -1],
+    ] as const) {
+        ctx.moveTo(cx + sx * arm, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy + sy * arm);
+    }
+    ctx.stroke();
+}
+
 /** The walls, painted once and composited under every marker frame. */
 interface WallLayer {
     readonly canvas: OffscreenCanvas | HTMLCanvasElement;
@@ -106,7 +208,8 @@ interface WallLayer {
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
  * orange cross = a trap you have found, red dot = enemy, yellow dot = ally,
  * hollow yellow diamond = a teammate lying down (doc 10 §5),
- * blinking white dot = you.
+ * hollow blue downward triangle = an item buried in a wall (X-Ray Specs
+ * only), blinking white dot = you.
  * Rooms reveal whole (turn-engine marks the full room + wall ring on entry).
  *
  * TWO LAYERS. The walls only change when the explored set, the floor or the
@@ -122,19 +225,49 @@ interface WallLayer {
  * file. A revealed marker is drawn IDENTICALLY to a walked-to one, which is
  * also why this is 1.4.1-clean: the Specs introduce no colour that encodes
  * anything, and the fact that they are ON is stated in TEXT beside the map
- * rather than left to be inferred from extra dots.
+ * rather than left to be inferred from extra dots. The buried item is the
+ * one marker only the Specs draw, and it has a shape of its own.
  */
 @Component({
     selector: 'app-dungeon-minimap',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective],
     template: `
-        <div class="minimap-plate" [class.small]="size() === 'small'" [class.hidden]="size() === 'hidden'">
-            <canvas
-                #minimapCanvas
-                [width]="canvasWidth()"
-                [height]="canvasHeight()"
-                class="minimap-canvas"></canvas>
+        <div
+            class="minimap-plate"
+            data-hud-group="map"
+            [class.small]="size() === 'small'"
+            [class.hidden]="size() === 'hidden'">
+            <!-- The map is a button (owner 2026-12-04): a click or a tap
+                 walks the leader to that spot, and in HUD focus mode (F6 or
+                 R3, or Shift+M / L3 straight here) the arrows or the d-pad
+                 move a cursor and Enter, Space or A walks to it. mousedown
+                 is cancelled so a click leaves focus with the game, where
+                 Space attacks, as the party panel's collapse tab does. -->
+            <button
+                type="button"
+                libGameBtn
+                variant="ghost"
+                class="map-button"
+                [disabled]="blinded()"
+                [attr.aria-label]="t('dungeon.hud.map.label')"
+                aria-describedby="dhud-map-hint"
+                (mousedown)="$event.preventDefault()"
+                (focus)="onMapFocus()"
+                (blur)="cursor.set(null)"
+                (keydown)="onMapKey($event)"
+                (click)="onMapClick($event)">
+                <canvas
+                    #minimapCanvas
+                    [width]="canvasWidth()"
+                    [height]="canvasHeight()"
+                    class="minimap-canvas"></canvas>
+            </button>
+            <span id="dhud-map-hint" class="sr-only">{{ t('dungeon.hud.map.hint') }}</span>
+            <!-- Where the cursor is and what is there, said as it moves: the
+                 canvas has no content of its own to read. -->
+            <span class="sr-only" aria-live="polite">{{ cursorLine() }}</span>
         </div>
         <!-- The Specs, said in words. A canvas has no accessible content and
              extra dots are not a perceivable state change, so the ONLY
@@ -170,7 +303,19 @@ interface WallLayer {
             .minimap-plate {
                 @include chrome.panel-frame(plate);
                 width: fit-content;
+                padding: 0;
+            }
+
+            /* The whole plate is the press target, the canvas's own box
+               inside it: a press on the edge takes the nearest edge tile.
+               The host lets presses through to the game everywhere else. */
+            .map-button {
+                display: block;
                 padding: 6px;
+                min-height: 0;
+                min-width: 0;
+                border: 0;
+                pointer-events: auto;
             }
 
             /* The outline: one hard pixel of --dhud-map-outline round every
@@ -190,7 +335,7 @@ interface WallLayer {
                     drop-shadow(0 -1px 0 var(--dhud-map-outline));
             }
 
-            :host-context(.phone) .minimap-plate {
+            :host-context(.phone) .map-button {
                 padding: 4px;
             }
 
@@ -275,6 +420,38 @@ export class DungeonMinimapComponent implements OnDestroy {
     /** Small, large or hidden (`DungeonHudPrefs.minimap`), from the overlay. */
     readonly size = input<MinimapSize>('large');
 
+    /**
+     * A spot picked on the map for the leader to walk to: a click or tap
+     * there, or the cursor and Enter, Space or Ⓐ. The overlay asks the scene
+     * (`DungeonTurnStore.requestMapWalk`) and hands focus back to the game.
+     */
+    readonly walk = output<GridPosition>();
+
+    /**
+     * The walk-to cursor, while the map has focus (null otherwise). It starts
+     * on the leader and rests only on explored tiles (`stepMapCursor`).
+     */
+    readonly cursor = signal<GridPosition | null>(null);
+
+    /** The tiles the map draws, the same sum the render makes. */
+    private readonly bounds = computed<MapBounds>(() => mapBounds(this.store.terrainData()));
+
+    /** Where the cursor is from the leader and what is there, said as it moves. */
+    protected readonly cursorLine = computed(() => {
+        const cursor = this.cursor();
+        if (!cursor) return '';
+        const entities = this.store.entities();
+        const leader = entities.find(e => e.isPlayer)?.position;
+        const thing = this.thingAt(cursor, leader);
+        const what = this.t(`dungeon.hud.map.thing.${thing}`);
+        if (!leader || thing === 'leader') return what;
+        const { east, south } = mapCursorOffset(leader, cursor);
+        const parts: string[] = [];
+        if (east !== 0) parts.push(this.t(east > 0 ? 'dungeon.hud.map.east' : 'dungeon.hud.map.west', { n: Math.abs(east) }));
+        if (south !== 0) parts.push(this.t(south > 0 ? 'dungeon.hud.map.south' : 'dungeon.hud.map.north', { n: Math.abs(south) }));
+        return this.t('dungeon.hud.map.cursor', { where: parts.join(this.t('dungeon.hud.map.joiner')), what });
+    });
+
     protected readonly canvasWidth = signal(MAX_WIDTH);
     protected readonly canvasHeight = signal(MAX_HEIGHT);
 
@@ -302,24 +479,97 @@ export class DungeonMinimapComponent implements OnDestroy {
             const terrainData = this.store.terrainData();
             const stairs = this.store.minimapStairs();
             const items = this.store.minimapItems();
+            const buried = this.store.minimapBuried();
             const traps = this.store.minimapTraps();
             const downed = this.store.downedTeammates();
             const blink = this.blinkOn();
             const reveals = this.reveals();
             const blinded = this.blinded();
+            const cursor = this.cursor();
 
             const canvas = this.canvasRef()?.nativeElement;
             if (!canvas) return;
 
             this.render(
-                canvas, entities, explored, terrainData, stairs, items, traps, downed,
-                blink, reveals, blinded,
+                canvas, entities, explored, terrainData, stairs, items, buried, traps, downed,
+                blink, reveals, blinded, cursor,
             );
+        });
+        // Blinded, the map is gone, and so is its cursor.
+        effect(() => {
+            if (this.blinded()) this.cursor.set(null);
         });
     }
 
     ngOnDestroy(): void {
         clearInterval(this.blinkTimer);
+    }
+
+    protected t(key: string, params?: object): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** Focus on the map (HUD focus mode, Shift+M or L3): the cursor starts on the leader. */
+    protected onMapFocus(): void {
+        if (this.blinded() || this.cursor()) return;
+        const leader = this.store.entities().find(e => e.isPlayer)?.position;
+        if (leader) this.cursor.set({ x: leader.x, y: leader.y });
+    }
+
+    /**
+     * The arrows move the cursor (the d-pad arrives here as arrow keys, from
+     * the overlay's focus pad). Handled, they go no further, so the overlay
+     * does not step to the next control as it does for a plain button.
+     */
+    protected onMapKey(event: KeyboardEvent): void {
+        const step = MAP_CURSOR_KEYS[event.key];
+        const from = this.cursor();
+        if (!step || !from || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const explored = this.explored();
+        this.cursor.set(stepMapCursor(from, step.dx, step.dy, (x, y) => explored.has(x, y), this.bounds()));
+    }
+
+    /**
+     * A press on the map. A click with no pointer behind it (Enter or Space
+     * on the focused map, or the focus pad's Ⓐ, both `detail` 0) walks to
+     * the cursor; a mouse click or a tap walks to the tile under it. The
+     * leader's own tile is nothing to walk to.
+     */
+    protected onMapClick(event: MouseEvent): void {
+        if (this.blinded()) return;
+        const tile = event.detail === 0 ? this.cursor() : this.tileUnder(event);
+        const leader = this.store.entities().find(e => e.isPlayer)?.position;
+        if (!tile || (leader && leader.x === tile.x && leader.y === tile.y)) return;
+        this.walk.emit(tile);
+    }
+
+    private tileUnder(event: MouseEvent): GridPosition | null {
+        const canvas = this.canvasRef().nativeElement;
+        return mapTileAt(event.clientX, event.clientY, canvas.getBoundingClientRect(), canvas, PIXELS_PER_TILE, this.bounds());
+    }
+
+    /** What the map shows on `tile`, by the markers' own rules and drawing order (topmost first). */
+    private thingAt(tile: GridPosition, leader: { x: number; y: number } | undefined): MapCursorThing {
+        const { x, y } = tile;
+        if (leader && leader.x === x && leader.y === y) return 'leader';
+        const explored = this.explored();
+        const shows = markerShows(explored, this.reveals(), leader);
+        const body = this.store.entities().find(e => !e.isPlayer && e.position.x === x && e.position.y === y);
+        if (body?.isAlly) return 'ally';
+        if (body && shows('foes', x, y)) return 'foe';
+        if (this.store.downedTeammates().some(d => d.x === x && d.y === y)) return 'downed';
+        if (explored.has(x, y)) {
+            if (this.store.minimapTraps().some(trap => trap.x === x && trap.y === y)) return 'trap';
+            const stair = this.store.minimapStairs().find(st => st.x === x && st.y === y);
+            if (stair) return stair.hidden ? 'hiddenStairs' : 'stairs';
+        }
+        if (this.store.minimapItems().some(item => item.x === x && item.y === y) && shows('items', x, y)) return 'item';
+        if (this.store.minimapBuried().some(item => item.x === x && item.y === y) && shows('buried', x, y)) return 'buried';
+        if (!explored.has(x, y)) return 'unexplored';
+        return (this.store.terrainData()?.[x]?.[y] ?? 0) === 0 ? 'wall' : 'floor';
     }
 
     private render(
@@ -333,24 +583,22 @@ export class DungeonMinimapComponent implements OnDestroy {
         terrainData: number[][] | null,
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
+        buried: { x: number; y: number }[],
         traps: MinimapTrap[],
         downed: readonly DownedTeammate[],
         blink: boolean,
         reveals: readonly MinimapReveal[],
         blinded: boolean,
+        cursor: GridPosition | null = null,
     ): void {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-
-        const floorW = terrainData?.length ?? 56;
-        const floorH = terrainData?.[0]?.length ?? 32;
 
         // Size canvas to fit the full floor — set directly on element to avoid
         // Angular signal binding resizing (which clears canvas after drawing).
         // Only on a real change: assigning width/height reallocates the bitmap
         // even when the number is the same.
-        const w = Math.min(floorW * PIXELS_PER_TILE, MAX_WIDTH);
-        const h = Math.min(floorH * PIXELS_PER_TILE, MAX_HEIGHT);
+        const { w, h, wide: tilesWide, high: tilesHigh } = mapSize(terrainData);
         if (canvas.width !== w || canvas.height !== h) {
             canvas.width = w;
             canvas.height = h;
@@ -368,16 +616,14 @@ export class DungeonMinimapComponent implements OnDestroy {
         // straight back when the Blinker does.
         if (blinded) return;
 
-        const tilesWide = Math.min(floorW, Math.floor(w / PIXELS_PER_TILE));
-        const tilesHigh = Math.min(floorH, Math.floor(h / PIXELS_PER_TILE));
-
         const layer = this.wallsFor(explored, terrainData, w, h, tilesWide, tilesHigh);
         if (layer) ctx.drawImage(layer.canvas, 0, 0);
 
         this.paintMarkers(
-            ctx, entities, explored, stairs, items, traps, downed, blink, reveals,
+            ctx, entities, explored, stairs, items, buried, traps, downed, blink, reveals,
             tilesWide, tilesHigh,
         );
+        if (cursor) paintCursor(ctx, cursor);
     }
 
     /**
@@ -452,6 +698,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         explored: ExploredGrid,
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
+        buried: { x: number; y: number }[],
         traps: MinimapTrap[],
         downed: readonly DownedTeammate[],
         blink: boolean,
@@ -459,24 +706,8 @@ export class DungeonMinimapComponent implements OnDestroy {
         tilesWide: number,
         tilesHigh: number,
     ): void {
-        /**
-         * THE visibility rule for every marker on this map.
-         *
-         * Walked-to ground always shows what is on it; a held item may widen
-         * that, per marker family, out to `xrayRevealRadiusTiles` from the
-         * leader (null = the whole floor, which is what ships). Walls are
-         * NOT routed through here on purpose — the drawn shape of the floor
-         * is the map itself, and revealing that is a Luminous Orb, not a
-         * pair of Specs.
-         */
-        const leader = entities.find(e => e.isPlayer)?.position;
-        const radius = BALANCE.xrayRevealRadiusTiles;
-        const shows = (kind: MinimapReveal, x: number, y: number): boolean => {
-            if (explored.has(x, y)) return true;
-            if (!reveals.includes(kind)) return false;
-            if (radius === null) return true;
-            return !!leader && chebyshev(leader, { x, y }) <= radius;
-        };
+        // THE visibility rule for every marker (`markerShows`).
+        const shows = markerShows(explored, reveals, entities.find(e => e.isPlayer)?.position);
 
         const dot = (tx: number, ty: number, color: string, radius = PIXELS_PER_TILE * 0.45) => {
             ctx.fillStyle = color;
@@ -490,6 +721,26 @@ export class DungeonMinimapComponent implements OnDestroy {
             );
             ctx.fill();
         };
+
+        // Buried items: a hollow blue triangle pointing down, into the
+        // rock. Only with X-Ray Specs on (`shows('buried', …)` ignores
+        // explored ground), and under everything else: it sits in a wall,
+        // where no other marker is drawn. The stroke style is set per marker
+        // so a floor with none of them draws nothing here at all.
+        const armBuried = PIXELS_PER_TILE * 0.42;
+        for (const item of buried) {
+            if (!shows('buried', item.x, item.y)) continue;
+            const cx = item.x * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            const cy = item.y * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            ctx.strokeStyle = MARKER_COLOURS.buried;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - armBuried, cy - armBuried);
+            ctx.lineTo(cx + armBuried, cy - armBuried);
+            ctx.lineTo(cx, cy + armBuried);
+            ctx.closePath();
+            ctx.stroke();
+        }
 
         // Items: blue dots. Explored ground, or anywhere at all with X-Ray
         // Specs on — which is the whole point of the item.

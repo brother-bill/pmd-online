@@ -67,6 +67,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         },
         progress: { isCleared: () => true },
         progression: { recordClear: vi.fn() },
+        townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
         persistLeader: vi.fn(async () => undefined),
         // A collapse's SOS is its own dialog, before this one: answered "no".
         maybePostRescue: vi.fn(async () => false),
@@ -75,7 +76,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         crashReports: { reportRejection: () => () => undefined },
         dungeonTurnStore: {
             endReason: () => endReason, inventory: () => [], floorNumber: () => 99,
-            shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [], endDungeon: vi.fn(),
+            shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [], endDungeon: vi.fn(), cleanseStickyItems: () => 0,
         },
         grants: { grant: vi.fn(async () => undefined) },
         crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
@@ -84,6 +85,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
             earnMoney: vi.fn(), awardRp: vi.fn(), getMissions: vi.fn(async () => []),
             returnLootToBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
             bankToStorage: vi.fn(async () => undefined),
+            unstickAll: vi.fn(async () => 0),
         },
         db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
         quicksaveRun: vi.fn(async () => undefined),

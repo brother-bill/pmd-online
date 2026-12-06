@@ -47,6 +47,69 @@ export async function carryBagIntoRun(
     }
 }
 
+/** The bag's rank cap — `SaveService.getBagCap` is the one reading of it. */
+export interface RunBagSave extends CarrySave {
+    getBagCap(): Promise<number>;
+}
+
+/** The run store's half of a run's first floor — `DungeonTurnStore` satisfies it. */
+export interface RunBagStore extends CarryRunBag {
+    setBagCap(cap: number): void;
+}
+
+/** One stack of a parked run's bag, as the quicksave wrote it (`RunResume.inventory`). */
+export interface ParkedBagRow {
+    itemKey: string;
+    count: number;
+    sticky?: boolean;
+}
+
+/**
+ * A parked run's bag, back as run stacks: the quicksave's rows exactly, one
+ * stack per row in the order they were written. `sticky: false` is dropped
+ * rather than kept, because the flag is absent-or-true by contract and a
+ * `false` would stop a clean stack merging with the next pickup.
+ */
+export function restoredRunBag(rows: readonly ParkedBagRow[]): ParkedBagRow[] {
+    return rows.map(row => ({
+        itemKey: row.itemKey,
+        count: row.count,
+        ...(row.sticky ? { sticky: true as const } : {}),
+    }));
+}
+
+/**
+ * Stock the run bag on a run's first floor, after a resume has put the
+ * parked bag back (`restoredRunBag`) or a fresh run has emptied it. Two
+ * steps, in this order:
+ *
+ * 1. The rank's slot cap goes on the run bag BEFORE anything is carried. The
+ *    run store is a root singleton whose cap defaults to Normal's 16, so the
+ *    first run after a page load used to carry a higher rank's bag into 16
+ *    slots and leave the rest at home.
+ * 2. The home bag is carried in (`carryBagIntoRun`), on a resume too. What a
+ *    player took out of storage while the run was parked is in the home bag,
+ *    and a resume that skipped the carry left it there: the run came back
+ *    without it, and a deliver job's item never reached its client (player
+ *    report 2026-12-03). The parked stacks are already in the run bag, so
+ *    the carry only adds to them, and what it adds leaves the home bag, so
+ *    nothing is in two places.
+ *
+ * A profile that cannot be read leaves the store's cap as it is.
+ */
+export async function stockRunBag(
+    save: RunBagSave,
+    runBag: RunBagStore,
+    moveOut: boolean,
+): Promise<void> {
+    try {
+        runBag.setBagCap(await save.getBagCap());
+    } catch {
+        /* fresh profile: the store's cap stands */
+    }
+    await carryBagIntoRun(save, runBag, moveOut);
+}
+
 /** What a dojo bout's bag is made of — `DungeonRunService` answers both. */
 export interface DojoBagSource {
     /** The open mat / an own-bag spar: a COPY of the home bag. */

@@ -18,7 +18,8 @@ import type { AllyTactic } from './ally-tactics';
 /**
  * Natural walking regen (doc 01, classic PMD): 1 HP every
  * naturalRegenEveryTurns turns for the player and allies, paused by an
- * empty belly, poison/burn, damaging weather, and attack turns.
+ * empty belly, poison/burn and attack turns. Damaging weather does NOT pause
+ * it (#5509): its chip runs beside regen, `weather-regen-balance.spec.ts`.
  */
 
 function makeEngine(
@@ -108,15 +109,11 @@ describe('natural walking regen (classic 1 HP / 4 turns)', () => {
         expect(playerAdapter.stats.hp).toBe(5);
     });
 
-    it('pauses in damaging weather unless type-immune', () => {
+    it('keeps healing in damaging weather (EoS: the weather never pauses regen)', () => {
         const { playerAdapter, tick } = makeEngine({ weather: 'sandstorm' });
         playerAdapter.stats.hp = 5;
-        for (let i = 0; i < BALANCE.naturalRegenEveryTurns * 2; i++) tick();
-        expect(playerAdapter.stats.hp).toBe(5); // Pikachu isn't immune
-
-        playerAdapter.stats.types = ['Rock'];
         for (let i = 0; i < BALANCE.naturalRegenEveryTurns; i++) tick();
-        expect(playerAdapter.stats.hp).toBe(6); // Rock shrugs off sandstorm
+        expect(playerAdapter.stats.hp).toBe(6); // Pikachu isn't immune, and heals anyway
     });
 
     it('allies heal on the same schedule as the player', () => {

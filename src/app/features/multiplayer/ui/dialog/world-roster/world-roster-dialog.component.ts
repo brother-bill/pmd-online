@@ -17,7 +17,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The world roster (doc 50 §7a.2, §10.3, §13 `roster`): everyone in this
- * world, in any room or away, by pseudonym.
+ * world, in any room or away: our own party by team name, everyone else by
+ * pseudonym (owner, 2026-12-04).
  *
  * Each row says where they are — a town room, "away — Tiny Woods", "away
  * (Friend Area)" or a region for a known zone, or "at home" — with their party tag (colour AND a shape and letter, never colour
@@ -51,7 +52,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     @for (row of rows(); track row.id) {
                     <li class="row" [class.self]="row.isSelf" [class.party]="row.yourParty" [class.muted]="row.muted">
                         <div class="who">
-                            <span class="alias">{{ row.alias }}</span>
+                            <span class="name">{{ row.name }}</span>
                             @if (row.tag; as tag) {
                             <!-- The words carry the tag; the coloured shape is decoration. -->
                             <span class="tag">
@@ -95,7 +96,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             }
                         </div>
                         @if (outcomeOf(row); as outcome) {
-                        <p class="invite-status" role="status">{{ t(outcomeKeys[outcome], { name: row.alias }) }}</p>
+                        <p class="invite-status" role="status">{{ t(outcomeKeys[outcome], { name: row.name }) }}</p>
                         }
                     </li>
                     }
@@ -171,7 +172,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: 13px;
             }
 
-            .alias {
+            .name {
                 color: var(--pmd-gold-bright);
             }
 

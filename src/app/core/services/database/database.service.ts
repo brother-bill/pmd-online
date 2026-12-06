@@ -43,6 +43,7 @@ import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
+import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
@@ -472,6 +473,13 @@ export interface PmdPitPartyMember {
     level: number;
     xp: number;
     moves: string[];
+    /**
+     * The copy's own move links (doc 30 §1.6), made on `moves` during the
+     * run. Never the roster's: the copy's moveset is not the roster's, and
+     * the roster keeps its own links for when the run is over. Absent on a
+     * snapshot from before links were parked, which resumes with none.
+     */
+    moveLinks?: boolean[];
     heldItem?: string | null;
 }
 
@@ -632,8 +640,17 @@ export interface PmdTownRecords {
      * `mergePlaytime`; other devices' entries are kept.
      */
     playtime?: PmdPlaytimeRecord;
-    /** Shop refreshes per day (doc 08 §3.1): tracks cost escalation. */
-    shopRefreshes?: { dateUtc: string; counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>> };
+    /**
+     * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
+     * `food` field is the green counter's food delivery after a dungeon
+     * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
+     * follow the day.
+     */
+    shopRefreshes?: {
+        dateUtc: string;
+        counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>>;
+        food?: FoodRestockRecord;
+    };
     /**
      * What each Kecleon counter has sold today, per refresh roll — so closing
      * and reopening the dialog does not restock it. Written through the shop

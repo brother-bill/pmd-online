@@ -23,7 +23,7 @@ import { who } from './log-ref';
  *
  * WIRED (59 of the 62; the other 3 are ALREADY COVERED below). Build-time
  * stat skills (Brick Tough, All-Terrain Hiker,
- * Aggressor/Defender, Time Tripper, Absolute Mover — walls-phase) via
+ * Aggressor/Defender, Time Tripper, Absolute Mover — wall-break) via
  * applyIqStatSkills; combat hooks in combat-resolver (Critical Dodger, Quick
  * Dodger, Clutch Performer, Concentrator, Sure-Hit Attacker, Sharp Shooter,
  * Type-Advantage Master, Hit-and-Runner, Counter Basher/Hitter, Intimidator,
@@ -116,11 +116,12 @@ export function applyIqStatSkills(stats: EntityStats): void {
     if (activeStats(stats, 'All-Terrain Hiker') && stats.traversal) {
         stats.traversal = { ...stats.traversal, water: true, lava: true };
     }
-    // Absolute Mover: phase through walls (the same traversal flag Ghost types
-    // already use — movement + rendering handle it, and the map-edge OOB guard
-    // still blocks leaving the floor). No tile mutation, so nothing to sync.
+    // Absolute Mover: break through walls. Not the Ghost's `walls` (phasing):
+    // `breaksWalls` lets the leader's own step onto a BREAKABLE wall turn it
+    // into ground, at `BALANCE.wallBreakBellyCost` belly (the turn engine's
+    // `breakWallUnder`). Unbreakable, impassable and border walls stay solid.
     if (activeStats(stats, 'Absolute Mover') && stats.traversal) {
-        stats.traversal = { ...stats.traversal, walls: true };
+        stats.traversal = { ...stats.traversal, breaksWalls: true };
     }
     // Aggressor / Defender: trade offense for defense (or vice versa) ±20%.
     if (activeStats(stats, 'Aggressor')) {
@@ -359,9 +360,9 @@ export function iqMoneyMultiplier(entity: DungeonEntity): number {
 
 // ── Resource / economy skills (leader-scoped) ──────────────────────────────
 
-/** Energy Saver [Leader] — belly depletes every 4 turns instead of 3. */
-export function iqBellyDepleteInterval(leader: DungeonEntity): number {
-    return active(leader, 'Energy Saver') ? 4 : 3;
+/** Energy Saver [Leader] — the belly drain's scale: `BALANCE.energySaverBellyDrainScale` (x3/4), else 1. */
+export function iqBellyDrainScale(leader: DungeonEntity): number {
+    return active(leader, 'Energy Saver') ? BALANCE.energySaverBellyDrainScale : 1;
 }
 
 /** Survivalist [Leader] — +10% max belly (re-applied at every floor build,
@@ -375,9 +376,14 @@ export function iqSurvivalist(entity: DungeonEntity): boolean {
     return active(entity, 'Survivalist');
 }
 
-/** Fast Friend [Leader] — +5% wild recruit chance (folded into iqBonus; the boss roll passes none). */
+/**
+ * Fast Friend [Leader] — +5% wild recruit chance (folded into iqBonus; the
+ * boss roll passes none). Named so the wiki's spawn finder (`spawn-index.ts`)
+ * reads the engine's number instead of keeping a copy.
+ */
+export const FAST_FRIEND_RECRUIT_BONUS = 0.05;
 export function iqFastFriendBonus(leader: DungeonEntity): number {
-    return active(leader, 'Fast Friend') ? 0.05 : 0;
+    return active(leader, 'Fast Friend') ? FAST_FRIEND_RECRUIT_BONUS : 0;
 }
 
 /**
@@ -472,7 +478,8 @@ export function applyDeepBreatherOnEntry(
 }
 
 // (Time Tripper and Absolute Mover act at build time via applyIqStatSkills
-// above — they need no runtime predicate.)
+// above — they need no runtime predicate. Absolute Mover's break itself is
+// the turn engine's, off the `breaksWalls` flag it sets.)
 
 // ── Ally-AI behavior skills (consumed by EnemyAI, which also drives allies) ──
 

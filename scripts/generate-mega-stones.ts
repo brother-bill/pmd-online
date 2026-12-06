@@ -54,7 +54,8 @@ for (const sp of gen.species.all()) {
     lines.push(
         `        def({ id: '${id}', name: '${stoneName.replace(/'/g, "\\'")}', ` +
             `category: 'held', texture: '${texture}', buyPrice: 3000, sellPrice: 800, ` +
-            `effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),`,
+            `effect: { kind: 'held' }, shopWeight: 1, megaStone: true, ` +
+            `megaFor: '${sp.baseSpecies.replace(/'/g, "\\'")}' }),`,
     );
 }
 lines.sort();

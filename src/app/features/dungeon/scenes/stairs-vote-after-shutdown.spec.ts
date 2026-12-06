@@ -186,7 +186,7 @@ describe('the dungeon shutdown and the party session', () => {
             call(scene, 'joinTeammateStairsVote', payload, from);
         session.onStairsReady = vi.fn();
         Object.assign(scene, {
-            dungeonActionService: { setInputGate: vi.fn() },
+            dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
             storySay: { close: vi.fn() },
             floorEntry: { clear: vi.fn() },
             cutsceneCue: { clear: vi.fn() },

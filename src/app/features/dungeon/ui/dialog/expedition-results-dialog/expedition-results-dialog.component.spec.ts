@@ -21,10 +21,11 @@ import { logText } from '../../../../../../testing/log-text';
  *
  * Part of what replaced `e2e/tests/loot-return.spec.ts`.
  */
-/** Both limits after the haul landed, as `SaveService.getStorageUsage` answers. */
+/** Every limit after the haul landed, as `SaveService.getStorageUsage` answers. */
 const USAGE: StorageUsage = {
     kangaskhan: { used: 64, cap: 64, locked: 0 },
     home: { used: 12, cap: 500, locked: 0 },
+    materials: { used: 7, cap: 999, locked: 0 },
 };
 
 function render(over: Partial<ExpeditionResultsData> = {}) {
@@ -132,18 +133,20 @@ describe('ExpeditionResultsDialogComponent — overspill', () => {
         );
     });
 
-    it('names both limits when the overspill mixed a berry and crafting stock', async () => {
+    it('names every limit the overspill reached: a berry, a tool and crafting stock', async () => {
         const { host, settle } = render({
             lootStored: [
                 { itemId: 'wood', qty: 3 },
+                { itemId: 'needle', qty: 1 },
                 { itemId: 'oran_berry', qty: 5 },
             ],
         });
         await settle();
         const limits = [...host.querySelectorAll<HTMLElement>('li.stored .limit')];
         // Counter order, not loot order.
-        expect(limits.map(limit => limit.dataset['pool'])).toEqual(['kangaskhan', 'home']);
+        expect(limits.map(limit => limit.dataset['pool'])).toEqual(['kangaskhan', 'home', 'materials']);
         expect(limits[1].textContent).toContain(logText('capacity.home', { used: 12, max: 500 }));
+        expect(limits[2].textContent).toContain(logText('capacity.materials', { used: 7, max: 999 }));
     });
 
     it('keys the "waiting in the square" line', () => {
@@ -184,5 +187,27 @@ describe('ExpeditionResultsDialogComponent — a story clear names itself (owner
     it('keeps a defeat a defeat, whatever heading a scene asked for', () => {
         const { host } = render({ outcome: 'collapse', headingKey: 'story.act4.pecharunt.first.results.heading' });
         expect(lineText(host, 'h2.title')).toBe('Your team was defeated…');
+    });
+});
+
+describe('ExpeditionResultsDialogComponent — the boss reward is the first clear\'s (owner 2026-12-06)', () => {
+    const lines = (host: HTMLElement) =>
+        [...host.querySelectorAll('li')].map(li => li.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+
+    it('names the story reward on its own line, marked "first clear", apart from the rest of the money', () => {
+        const { host } = render({ firstClear: true, moneyEarned: 1400, storyReward: 1000 });
+        expect(lines(host)).toContain('💰 Boss reward: 1000 Poké (first clear)');
+        expect(lines(host)).toContain('💰 Earned 400 Poké');
+    });
+
+    it('says only the money on a later clear, with no boss reward line', () => {
+        const { host } = render({ moneyEarned: 400 });
+        expect(lines(host)).toEqual(['💰 Earned 400 Poké']);
+        expect(host.textContent).not.toMatch(/Boss reward|first clear\)/);
+    });
+
+    it('drops the plain money line when the story reward was all of it', () => {
+        const { host } = render({ firstClear: true, moneyEarned: 1000, storyReward: 1000 });
+        expect(lines(host)).toEqual(['💰 Boss reward: 1000 Poké (first clear)']);
     });
 });

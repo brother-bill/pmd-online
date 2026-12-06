@@ -30,7 +30,7 @@ import { bossAlwaysShiny } from '../boss/boss-variant';
 import { EnemySpawner } from '../turn-system/enemy-spawner';
 import { EntityGrid } from '../turn-system/entity-grid';
 import type { DungeonEntity, EntityStats } from '../turn-system/entity-types';
-import { iqFastFriendBonus, iqXpMultiplier } from '../turn-system/iq-skills';
+import { FAST_FRIEND_RECRUIT_BONUS, iqFastFriendBonus, iqXpMultiplier } from '../turn-system/iq-skills';
 import { tierWildlife } from '../wildlife/wildlife-tiers';
 import { applyLevelUps } from './level-up';
 import { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
@@ -189,7 +189,8 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
     it('Fast Friend is +5% in all three places that state it: the engine, the spawn finder and the wiki', () => {
         expect(FAST_FRIEND).toBe(0.05);
         expect(iqFastFriendBonus(leaderWith())).toBe(0);
-        // spawn-index.ts's FAST_FRIEND_BONUS, read back through the best rate it computes
+        // spawn-index.ts imports FAST_FRIEND_RECRUIT_BONUS; read back through the best rate it computes
+        expect(FAST_FRIEND_RECRUIT_BONUS).toBe(FAST_FRIEND);
         const bulbasaur = recruitInfo('Bulbasaur');
         expect(bulbasaur.best).toBe(wildRecruitChance('bulbasaur', 318, MAX_LEVEL, T, { hasPrevo: false }, BEST_MODS));
         // wiki.content.ts writes it as a literal
@@ -262,13 +263,11 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         expect(recruitBase('x', 300, {}, { hasPrevo: true }).baseRate).toBeCloseTo(-0.018, 12);
     });
 
-    it("recruitBase's isLegendary branch is dead: no caller passes it, so a gen 5+ legendary takes the BST band", () => {
-        const callers = ['features/dungeon/lib/turn-system/turn-engine.ts', 'features/wiki/lib/spawn-index.ts'];
-        for (const path of callers) expect(source(path), path).not.toMatch(/isLegendary/);
-        // Reshiram (BST 680, no prevo) is -6%, not the branch's +2% "low but boostable"
+    it('a gen 5+ legendary has no case of its own: it takes the BST band like any other species', () => {
+        // Reshiram (BST 680, no prevo) is -6% and needs bonuses, like any BST > 540
         expect(T['reshiram']).toBeUndefined();
         expect(recruitInfo('Reshiram').baseRate).toBe(-0.06);
-        expect(recruitBase('reshiram', 680, T, { isLegendary: true }).baseRate).toBe(0.02); // only if someone passed it
+        expect(recruitBase('reshiram', 680, T)).toEqual(recruitBase('x', 680, {}));
     });
 
     it('the roll joins on draw < chance, the local leader\'s own level and mods (turn-engine tryWildRecruit)', () => {
@@ -458,7 +457,7 @@ describe('spawn selection (enemy-spawner.ts, wildlife-tiers.ts, the generated ta
         expect([1, 2, 3].map(f => dungeonEnemyLevel(woods, f))).toEqual([2, 4, 6]);
     });
 
-    it('the opening spawn fits an explicit table level to ±2 of the floor; a reinforcement ignores it', async () => {
+    it('every spawn path fits an explicit table level to ±2 of the floor: the opening spawn, a reinforcement and a trap summon', async () => {
         const hinted: PokemonConfig[] = [{ id: '0019', name: 'Rattata', level: 50 } as PokemonConfig];
         const opts = { levelMin: 12, levelMax: 12, dungeonLevel: 12, floorNumber: 1, totalFloors: 5 };
         const opening = await withConstantStream(0.5, () =>
@@ -468,7 +467,16 @@ describe('spawn selection (enemy-spawner.ts, wildlife-tiers.ts, the generated ta
         const reinforcement = await withConstantStream(0.01, () =>
             EnemySpawner.spawnSingleEnemy(scene, openFloor(), new EntityGrid(), loader, hinted, { x: 19, y: 19 }, 0, opts),
         );
-        expect(reinforcement?.stats.level).toBe(12);
+        expect(reinforcement?.stats.level).toBe(14);
+        const summoned = await withConstantStream(0.01, () =>
+            EnemySpawner.spawnEnemyNear(scene, openFloor(), new EntityGrid(), loader, hinted, { x: 10, y: 10 }, 2, 0, opts),
+        );
+        expect(summoned?.stats.level).toBe(14);
+        // An entry with no table level still spawns at the floor's own level
+        const plain = await withConstantStream(0.01, () =>
+            EnemySpawner.spawnSingleEnemy(scene, openFloor(), new EntityGrid(), loader, POOL, { x: 19, y: 19 }, 0, opts),
+        );
+        expect(plain?.stats.level).toBe(12);
     });
 });
 

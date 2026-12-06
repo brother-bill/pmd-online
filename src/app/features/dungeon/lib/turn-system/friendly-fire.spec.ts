@@ -101,7 +101,10 @@ describe('AI never volunteers friendly fire (partner Surf)', () => {
 
         expect(action.type).toBe('attack');
         expect(action.moveName).not.toBe('Surf');
-        expect(action.moveName).toBe('Tackle');
+        // The aimed swing: Tackle, or the regular attack it ties with (a
+        // partner's tie goes to the one that spends no PP, ally-move-scoring).
+        expect([undefined, 'Tackle']).toContain(action.moveName);
+        expect(action.direction).toBe('right');
     });
 
     it('with no teammate in the blast the same ally is free to use it', () => {
@@ -412,7 +415,10 @@ describe('calm Kecleon is neutral to AI, not immune to players', () => {
         const ally = partner({ moves: [moveName, 'Tackle'] });
         const shopkeeper = keeper({ x: 1, y: 2 });
         const context = aiContext([ally, foe, shopkeeper]);
-        expect(EnemyAI.decide(ally, context)).toMatchObject({ type: 'attack', moveName: 'Tackle' });
+        // The aimed swing (Tackle, or the regular attack it ties with).
+        const calm = EnemyAI.decide(ally, context);
+        expect(calm.type).toBe('attack');
+        expect([undefined, 'Tackle']).toContain(calm.moveName);
         shopkeeper.isPassive = false;
         expect(EnemyAI.decide(ally, context)).toMatchObject({ type: 'attack', moveName });
     });

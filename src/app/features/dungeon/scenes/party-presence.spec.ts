@@ -441,6 +441,9 @@ describe('DungeonScene drives presence', () => {
             reconcileReplicatedEnemies: vi.fn(),
             reconcileReplicatedEscorts: vi.fn(async () => undefined),
             reconcileSelfPosition: vi.fn(),
+            // A downed player with nobody standing (doc 10 §5): its own
+            // spec is `coop-downed-exit.spec.ts`; here, only its cadence.
+            checkStrandedDown: vi.fn(),
         };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             partyPresenceController: presence,
@@ -477,6 +480,7 @@ describe('DungeonScene drives presence', () => {
                 expect.objectContaining({ location: 'dungeon', dungeonId: 'tiny-woods', floor: 2, x: 1, y: 2, mv: 0 }),
             );
             expect(s.reconcile).toHaveBeenCalledExactlyOnceWith(s.onFloor);
+            expect(s.grid.checkStrandedDown).toHaveBeenCalledOnce();
             expect(s.grid.reconcilePeerMirrors).toHaveBeenCalledExactlyOnceWith(s.onFloor, new Set(['peer-a']));
 
             // A revive or a restarted spar publishes on the very next frame

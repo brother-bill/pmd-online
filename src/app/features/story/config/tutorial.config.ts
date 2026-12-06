@@ -53,3 +53,14 @@ export const TUTORIAL_REWARD = {
         { itemId: 'plant_fiber', qty: BALANCE.tutorialRewardPlantFiber },
     ],
 } as const;
+
+/**
+ * Raised when the plea's "Let's go" starts the tutorial run, and lowered once
+ * that run settles its haul (a faint, an escape or the child found:
+ * `DungeonScene.settleTutorialReturn`). Still raised when the beach owes the
+ * plea again means the run ended without settling, which is a reload or a
+ * closed tab: what it found on the floor was never written to the save. The
+ * beach then says so once (`story.tutorial.restart.notice`), along with what
+ * finishing pays and what a skip does not (owner 2026-12-04).
+ */
+export const TUTORIAL_RUN_OPEN_FLAG = 'tutorial-run-open';

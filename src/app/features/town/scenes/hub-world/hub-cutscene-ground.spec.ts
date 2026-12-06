@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 import { firstBlock, fmt, near, onGround } from '../../../../../testing/stage-walk-audit';
 import { playOnSquare, SQUARE_CASES, squareGate, squareGrid, squareSceneFaults, squareStationAt } from '../../../../../testing/square-stage-cases';
@@ -292,22 +293,15 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/guild-induction-cutscene.ts',
     ];
 
-    const sources = (dir: string, out: string[] = []): string[] => {
-        for (const name of readdirSync(dir)) {
-            const path = join(dir, name);
-            if (statSync(path).isDirectory()) sources(path, out);
-            else if (name.endsWith('.ts') && !name.endsWith('.spec.ts')) out.push(path);
-        }
-        return out;
-    };
+    const sources = (dir: string): readonly string[] => appSourceFiles(dir, { extensions: ['.ts'] });
     const staging = sources(root)
-        .filter(path => /stage\.spawn\(/i.test(readFileSync(path, 'utf8')))
+        .filter(path => /stage\.spawn\(/i.test(appSourceText(path)))
         .map(path => relative(root, path).split('\\').join('/'))
         .sort();
 
     const LISTED = [...PLAYED, ...NO_GROUND, ...NOBODY_WALKS];
     /** Each staging file's own `// stage-audit: <spec>` markers (paths from `src/app`). */
-    const markers = new Map(staging.map(file => [file, stageAuditMarkers(readFileSync(join(root, file), 'utf8'))]));
+    const markers = new Map(staging.map(file => [file, stageAuditMarkers(appSourceText(join(root, file)))]));
     const registered = staging.filter(file => (markers.get(file) ?? []).length > 0);
 
     it('names every file that spawns a stage actor: in a list, or registered by its own spec', () => {

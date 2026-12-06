@@ -161,8 +161,12 @@ export type ItemCategoryId =
  * (doc 06 §3.7). Deliberately NOT a marker list of everything the minimap
  * draws: `stairs` is absent on purpose, and the reasoning is in the X-Ray
  * Specs row below.
+ *
+ * `buried` is the one family with no walked-to form: an item buried in a
+ * wall is never on the map without a held item that reveals it, explored
+ * ground or not, because walking past a wall does not show what is in it.
  */
-export type MinimapReveal = 'items' | 'foes';
+export type MinimapReveal = 'items' | 'foes' | 'buried';
 
 const NO_REVEALS: readonly MinimapReveal[] = [];
 
@@ -179,7 +183,8 @@ export interface HeldBonuses {
     xpFromDamage?: number;
     /**
      * X-Ray Specs: minimap marker families the LEADER holding this sees
-     * through unexplored ground (doc 06 §3.7). Read through
+     * through unexplored ground (doc 06 §3.7), and through walls for
+     * `buried`. Read through
      * `minimapRevealsFor()` — never by reaching into `held` at a draw site.
      */
     revealsOnMap?: readonly MinimapReveal[];
@@ -270,11 +275,19 @@ export interface ItemDef {
     /** Particle base name (particle/manifest.json) played on use (doc 06 §3.6). */
     particle?: string;
     /**
-     * Mega stone (2026-07-16): while its matching base species holds it, the
-     * Pokémon enters dungeons in mega form. The forme is resolved from the
-     * item id via `resolveMega` — this is just the "is a stone" marker.
+     * Mega stone (2026-07-16): held by its own species, it lets the LEADER
+     * Mega Evolve from the dungeon menu, and a party ally enter dungeons in
+     * mega form. The forme is resolved from the item id via `resolveMega` —
+     * this is just the "is a stone" marker.
      */
     megaStone?: boolean;
+    /**
+     * The species a mega stone is FOR ('Sceptile' for the Sceptilite),
+     * written by the generator beside `megaStone` so the stone's description
+     * can name it without this leaf importing the dex (`resolveMega` stays
+     * the rule; `pmd-mega.spec.ts` holds the two equal).
+     */
+    megaFor?: string;
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
@@ -349,9 +362,20 @@ const GUMMI_COLOR: Record<(typeof GUMMI_TYPE_LIST)[number], string> = {
  * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
  * and Nectar) restores when it is eaten in a dungeon, on top of its IQ. Read
  * by `item-use-handler.ts` and by the Info text below, so the two cannot
- * drift. Not a `BALANCE` row yet; moving it there is a ticket of its own.
+ * drift. The number is `BALANCE.gummiDungeonBelly`.
  */
-export const GUMMI_DUNGEON_BELLY = 20;
+export const GUMMI_DUNGEON_BELLY = BALANCE.gummiDungeonBelly;
+
+/**
+ * Does eating this item from the bag also fill the belly a little
+ * (`BALANCE.eatenItemBelly`, Explorers of Sky's +5)? Every berry, seed and
+ * drink does, except one whose effect already IS belly (Dream Juice keeps its
+ * own amount) and the Reviver Seeds, which the bag never eats.
+ */
+export function fillsBellyWhenEaten(def: ItemDef): boolean {
+    if (def.category !== 'berry' && def.category !== 'seed' && def.category !== 'drink') return false;
+    return def.effect.kind !== 'heal-belly' && def.effect.kind !== 'revive';
+}
 
 const GUMMI_DEFS: ItemDef[] = [
     ...GUMMI_TYPE_LIST.map(t =>
@@ -1004,7 +1028,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
         // actually been seen, and a held item that launders a secret the
         // floor has not shown you yet would make that rule unobservable.
-        def({ id: 'xray_specs', name: 'X-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1, maxPerStock: 1 }),
+        // Items buried in walls ARE shown: they are items, and "see the
+        // location of items" is the source game's own text. They are the
+        // one family only the Specs show, explored ground or not.
+        def({ id: 'xray_specs', name: 'X-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes', 'buried'] }, shopWeight: 1, maxPerStock: 1 }),
         // Farsight Specs: NOT a PMD item — original to this game (owner,
         // 2026-09-20). It is the other half of making the dungeon camera an
         // earned thing rather than a free one: see
@@ -1164,53 +1191,53 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // --experimental-strip-types, which can't resolve a local value
         // import. Regenerate: pnpm --filter @singularity/pmd-online generate:mega-stones
         // <<< MEGA_STONES_START
-        def({ id: 'abomasite', name: 'Abomasite', category: 'held', texture: 'Mega_Abomasite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'absolite', name: 'Absolite', category: 'held', texture: 'Mega_Absolite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'aerodactylite', name: 'Aerodactylite', category: 'held', texture: 'Mega_Aerodactylite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'aggronite', name: 'Aggronite', category: 'held', texture: 'Mega_Aggronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'alakazite', name: 'Alakazite', category: 'held', texture: 'Mega_Alakazite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'altarianite', name: 'Altarianite', category: 'held', texture: 'Mega_Altarianite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'ampharosite', name: 'Ampharosite', category: 'held', texture: 'Mega_Ampharosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'audinite', name: 'Audinite', category: 'held', texture: 'Mega_Audinite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'banettite', name: 'Banettite', category: 'held', texture: 'Mega_Banettite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'beedrillite', name: 'Beedrillite', category: 'held', texture: 'Mega_Beedrillite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'blastoisinite', name: 'Blastoisinite', category: 'held', texture: 'Mega_Blastoisinite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'blazikenite', name: 'Blazikenite', category: 'held', texture: 'Mega_Blazikenite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'cameruptite', name: 'Cameruptite', category: 'held', texture: 'Mega_Cameruptite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'charizardite_x', name: 'Charizardite X', category: 'held', texture: 'Mega_Charizardite_X.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'charizardite_y', name: 'Charizardite Y', category: 'held', texture: 'Mega_Charizardite_Y.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'diancite', name: 'Diancite', category: 'held', texture: 'Mega_Diancite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'galladite', name: 'Galladite', category: 'held', texture: 'Mega_Galladite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'garchompite', name: 'Garchompite', category: 'held', texture: 'Mega_Garchompite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'gardevoirite', name: 'Gardevoirite', category: 'held', texture: 'Mega_Gardevoirite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'gengarite', name: 'Gengarite', category: 'held', texture: 'Mega_Gengarite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'glalitite', name: 'Glalitite', category: 'held', texture: 'Mega_Glalitite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'gyaradosite', name: 'Gyaradosite', category: 'held', texture: 'Mega_Gyaradosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'heracronite', name: 'Heracronite', category: 'held', texture: 'Mega_Heracronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'houndoominite', name: 'Houndoominite', category: 'held', texture: 'Mega_Houndoominite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'kangaskhanite', name: 'Kangaskhanite', category: 'held', texture: 'Mega_Kangaskhanite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'latiasite', name: 'Latiasite', category: 'held', texture: 'Mega_Latiasite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'latiosite', name: 'Latiosite', category: 'held', texture: 'Mega_Latiosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'lopunnite', name: 'Lopunnite', category: 'held', texture: 'Mega_Lopunnite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'lucarionite', name: 'Lucarionite', category: 'held', texture: 'Mega_Lucarionite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'manectite', name: 'Manectite', category: 'held', texture: 'Mega_Manectite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'mawilite', name: 'Mawilite', category: 'held', texture: 'Mega_Mawilite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'medichamite', name: 'Medichamite', category: 'held', texture: 'Mega_Medichamite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'metagrossite', name: 'Metagrossite', category: 'held', texture: 'Mega_Metagrossite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'mewtwonite_x', name: 'Mewtwonite X', category: 'held', texture: 'Mega_Mewtwonite_X.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'mewtwonite_y', name: 'Mewtwonite Y', category: 'held', texture: 'Mega_Mewtwonite_Y.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'pidgeotite', name: 'Pidgeotite', category: 'held', texture: 'Mega_Pidgeotite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'pinsirite', name: 'Pinsirite', category: 'held', texture: 'Mega_Pinsirite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'sablenite', name: 'Sablenite', category: 'held', texture: 'Mega_Sablenite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'salamencite', name: 'Salamencite', category: 'held', texture: 'Mega_Salamencite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'sceptilite', name: 'Sceptilite', category: 'held', texture: 'Mega_Sceptilite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'scizorite', name: 'Scizorite', category: 'held', texture: 'Mega_Scizorite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'sharpedonite', name: 'Sharpedonite', category: 'held', texture: 'Mega_Sharpedonite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'slowbronite', name: 'Slowbronite', category: 'held', texture: 'Mega_Slowbronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'steelixite', name: 'Steelixite', category: 'held', texture: 'Mega_Steelixite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'swampertite', name: 'Swampertite', category: 'held', texture: 'Mega_Swampertite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'tyranitarite', name: 'Tyranitarite', category: 'held', texture: 'Mega_Tyranitarite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'venusaurite', name: 'Venusaurite', category: 'held', texture: 'Mega_Venusaurite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'abomasite', name: 'Abomasite', category: 'held', texture: 'Mega_Abomasite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Abomasnow' }),
+        def({ id: 'absolite', name: 'Absolite', category: 'held', texture: 'Mega_Absolite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Absol' }),
+        def({ id: 'aerodactylite', name: 'Aerodactylite', category: 'held', texture: 'Mega_Aerodactylite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Aerodactyl' }),
+        def({ id: 'aggronite', name: 'Aggronite', category: 'held', texture: 'Mega_Aggronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Aggron' }),
+        def({ id: 'alakazite', name: 'Alakazite', category: 'held', texture: 'Mega_Alakazite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Alakazam' }),
+        def({ id: 'altarianite', name: 'Altarianite', category: 'held', texture: 'Mega_Altarianite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Altaria' }),
+        def({ id: 'ampharosite', name: 'Ampharosite', category: 'held', texture: 'Mega_Ampharosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Ampharos' }),
+        def({ id: 'audinite', name: 'Audinite', category: 'held', texture: 'Mega_Audinite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Audino' }),
+        def({ id: 'banettite', name: 'Banettite', category: 'held', texture: 'Mega_Banettite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Banette' }),
+        def({ id: 'beedrillite', name: 'Beedrillite', category: 'held', texture: 'Mega_Beedrillite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Beedrill' }),
+        def({ id: 'blastoisinite', name: 'Blastoisinite', category: 'held', texture: 'Mega_Blastoisinite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Blastoise' }),
+        def({ id: 'blazikenite', name: 'Blazikenite', category: 'held', texture: 'Mega_Blazikenite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Blaziken' }),
+        def({ id: 'cameruptite', name: 'Cameruptite', category: 'held', texture: 'Mega_Cameruptite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Camerupt' }),
+        def({ id: 'charizardite_x', name: 'Charizardite X', category: 'held', texture: 'Mega_Charizardite_X.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Charizard' }),
+        def({ id: 'charizardite_y', name: 'Charizardite Y', category: 'held', texture: 'Mega_Charizardite_Y.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Charizard' }),
+        def({ id: 'diancite', name: 'Diancite', category: 'held', texture: 'Mega_Diancite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Diancie' }),
+        def({ id: 'galladite', name: 'Galladite', category: 'held', texture: 'Mega_Galladite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Gallade' }),
+        def({ id: 'garchompite', name: 'Garchompite', category: 'held', texture: 'Mega_Garchompite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Garchomp' }),
+        def({ id: 'gardevoirite', name: 'Gardevoirite', category: 'held', texture: 'Mega_Gardevoirite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Gardevoir' }),
+        def({ id: 'gengarite', name: 'Gengarite', category: 'held', texture: 'Mega_Gengarite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Gengar' }),
+        def({ id: 'glalitite', name: 'Glalitite', category: 'held', texture: 'Mega_Glalitite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Glalie' }),
+        def({ id: 'gyaradosite', name: 'Gyaradosite', category: 'held', texture: 'Mega_Gyaradosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Gyarados' }),
+        def({ id: 'heracronite', name: 'Heracronite', category: 'held', texture: 'Mega_Heracronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Heracross' }),
+        def({ id: 'houndoominite', name: 'Houndoominite', category: 'held', texture: 'Mega_Houndoominite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Houndoom' }),
+        def({ id: 'kangaskhanite', name: 'Kangaskhanite', category: 'held', texture: 'Mega_Kangaskhanite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Kangaskhan' }),
+        def({ id: 'latiasite', name: 'Latiasite', category: 'held', texture: 'Mega_Latiasite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Latias' }),
+        def({ id: 'latiosite', name: 'Latiosite', category: 'held', texture: 'Mega_Latiosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Latios' }),
+        def({ id: 'lopunnite', name: 'Lopunnite', category: 'held', texture: 'Mega_Lopunnite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Lopunny' }),
+        def({ id: 'lucarionite', name: 'Lucarionite', category: 'held', texture: 'Mega_Lucarionite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Lucario' }),
+        def({ id: 'manectite', name: 'Manectite', category: 'held', texture: 'Mega_Manectite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Manectric' }),
+        def({ id: 'mawilite', name: 'Mawilite', category: 'held', texture: 'Mega_Mawilite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Mawile' }),
+        def({ id: 'medichamite', name: 'Medichamite', category: 'held', texture: 'Mega_Medichamite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Medicham' }),
+        def({ id: 'metagrossite', name: 'Metagrossite', category: 'held', texture: 'Mega_Metagrossite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Metagross' }),
+        def({ id: 'mewtwonite_x', name: 'Mewtwonite X', category: 'held', texture: 'Mega_Mewtwonite_X.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Mewtwo' }),
+        def({ id: 'mewtwonite_y', name: 'Mewtwonite Y', category: 'held', texture: 'Mega_Mewtwonite_Y.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Mewtwo' }),
+        def({ id: 'pidgeotite', name: 'Pidgeotite', category: 'held', texture: 'Mega_Pidgeotite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Pidgeot' }),
+        def({ id: 'pinsirite', name: 'Pinsirite', category: 'held', texture: 'Mega_Pinsirite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Pinsir' }),
+        def({ id: 'sablenite', name: 'Sablenite', category: 'held', texture: 'Mega_Sablenite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Sableye' }),
+        def({ id: 'salamencite', name: 'Salamencite', category: 'held', texture: 'Mega_Salamencite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Salamence' }),
+        def({ id: 'sceptilite', name: 'Sceptilite', category: 'held', texture: 'Mega_Sceptilite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Sceptile' }),
+        def({ id: 'scizorite', name: 'Scizorite', category: 'held', texture: 'Mega_Scizorite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Scizor' }),
+        def({ id: 'sharpedonite', name: 'Sharpedonite', category: 'held', texture: 'Mega_Sharpedonite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Sharpedo' }),
+        def({ id: 'slowbronite', name: 'Slowbronite', category: 'held', texture: 'Mega_Slowbronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Slowbro' }),
+        def({ id: 'steelixite', name: 'Steelixite', category: 'held', texture: 'Mega_Steelixite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Steelix' }),
+        def({ id: 'swampertite', name: 'Swampertite', category: 'held', texture: 'Mega_Swampertite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Swampert' }),
+        def({ id: 'tyranitarite', name: 'Tyranitarite', category: 'held', texture: 'Mega_Tyranitarite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Tyranitar' }),
+        def({ id: 'venusaurite', name: 'Venusaurite', category: 'held', texture: 'Mega_Venusaurite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true, megaFor: 'Venusaur' }),
         // <<< MEGA_STONES_END
     ]
         .map(withVaultEligibility)
@@ -1366,6 +1393,19 @@ function statusList(statuses: readonly StatusType[], joiner: string): string {
     return statuses.map(status => STATUS_WORDS[status] ?? status).join(joiner);
 }
 
+/** What each X-Ray family is called in the Info text and the wiki. */
+export const REVEAL_WORDS: Record<MinimapReveal, string> = {
+    items: 'items',
+    foes: 'Pokémon',
+    buried: 'buried items',
+};
+
+/** "a", "a and b", "a, b and c". */
+function englishList(words: readonly string[]): string {
+    if (words.length <= 2) return words.join(' and ');
+    return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
 function describeItemEffect(effect: ItemEffect): string {
     switch (effect.kind) {
         case 'heal-hp':
@@ -1413,9 +1453,12 @@ function describeItemEffect(effect: ItemEffect): string {
             // the floor host at half HP and half PP from either seed (doc 10
             // §5, `handleCoopRevive`); saying so here moves the Trade Post
             // DOM golden, so it is a ticket of its own (#5448 audit).
+            // The Belly line is Explorers of Sky's: a revived leader gets
+            // a full Belly (`TurnEngine.refillBellyOnRevive`). An ally has
+            // no Belly of its own, so its revive leaves the team's alone.
             return effect.full
-                ? 'Revives a fainted team member with full HP and all PP restored.'
-                : 'Revives a fainted team member with full HP and half PP.';
+                ? 'Revives a fainted team member with full HP and all PP restored. Reviving the leader also fills the Belly.'
+                : 'Revives a fainted team member with full HP and half PP. Reviving the leader also fills the Belly.';
         case 'escape':
             return 'Whisks the team out of the dungeon, ending the expedition safely.';
         case 'room-effect':
@@ -1452,6 +1495,25 @@ export function isThrowOnlyItem(item: ItemDef): boolean {
  * Human-readable item info (doc 06/08 Info panels): the eaten/used effect,
  * plus what happens when it's thrown and what it does while held.
  */
+/**
+ * What a mega stone does, by the rule `pmd-mega.ts` resolves: its own
+ * species only (not a pre-evolution), the leader only, by the dungeon
+ * menu's Mega Evolve row, for the rest of the expedition.
+ */
+function megaStoneText(species: string): string {
+    return `${species}’s Mega Stone. A ${species} leader holding it can Mega Evolve: open the dungeon menu and choose Mega Evolve. It costs a turn and lasts the rest of the expedition.`;
+}
+
+/**
+ * The Luminous Ribbon's whole rule (`evolution.ts`): it stands in for an
+ * evolution that needs no item of its own, never for a stone.
+ */
+const LUMINOUS_RIBBON_TEXT =
+    'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. The Spring lists what each Pokémon needs.';
+
+const EVOLUTION_ITEM_TEXT =
+    'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it. The Spring lists which Pokémon need which item.';
+
 export function describeItem(itemId: string): string {
     const def = getItemDef(itemId);
     if (!def) return 'An unidentified item.';
@@ -1464,7 +1526,15 @@ export function describeItem(itemId: string): string {
     if (def.id === COMPOST_ITEM_ID) return 'Garden compost. Spread it on a seed, sprout or bud to grow it one stage. A flower takes one a day.';
     if (def.category === 'material') return 'A crafting material. It is spent at a crafting station, not used from the bag.';
     if (def.category === 'tool') return GARDEN_TOOL_TEXT[def.id] ?? 'A crafting tool. It is kept, never used up.';
-    const parts: string[] = [describeItemEffect(def.effect)];
+    // Both act at the Luminous Spring and nowhere else, and "no effect when
+    // eaten" left players guessing which evolutions the Ribbon covers
+    // (player reports 2026-12-04: it would not take a Skitty or a Gligar).
+    if (def.id === 'luminous_ribbon') return LUMINOUS_RIBBON_TEXT;
+    if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
+    // A stone's whole use is the Mega Evolve row, which nothing else in the
+    // game points at (player report 2026-12-03).
+    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];
+    if (fillsBellyWhenEaten(def)) parts.push(`Used in a dungeon, it also restores ${BALANCE.eatenItemBelly} belly.`);
 
     const t = def.throwable;
     if (t) {
@@ -1492,9 +1562,7 @@ export function describeItem(itemId: string): string {
         if (h.xpFromDamage) bits.push('earns XP from damage taken');
         if (h.revealsOnMap?.length) {
             bits.push(
-                `shows ${h.revealsOnMap
-                    .map(r => (r === 'items' ? 'items' : 'Pokémon'))
-                    .join(' and ')} on the map, even where you have not been`,
+                `shows ${englishList(h.revealsOnMap.map(r => REVEAL_WORDS[r]))} on the map, even where you have not been`,
             );
         }
         // Worth saying even when the gate is off: the player is reading this

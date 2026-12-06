@@ -1,4 +1,6 @@
 import type { BossEncounterContext, CutsceneActor, CutsceneBody } from './boss-cutscene';
+import { payStoryReward } from './boss-cutscene';
+import { BOSS_REWARD_GIVEN_KEY } from '../lib/boss-story-reward';
 import { cutsceneActorBody, endStaging, heroBody, keeperBody, newStagingState, playStagingDirection, type StagingBodies, type StagingHost } from './floor-staging';
 import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './floor-staging';
 
@@ -446,7 +448,11 @@ export interface KeeperSceneSpec {
     challenge: KeeperBlock;
     /** After the win, with the Keeper still standing there. */
     outro: KeeperBlock;
-    /** Money left behind, and the narrator line that says so. */
+    /**
+     * Money left behind, and the narrator line that says so. Paid on the
+     * save's first clear only (`boss-story-reward.ts`); a later clear says
+     * `BOSS_REWARD_GIVEN_KEY` in its place.
+     */
     reward?: { money: number; key: string };
     /**
      * What the results say over this scene's clear instead of "Dungeon
@@ -1327,9 +1333,7 @@ async function playKeeperPass(
         if ((await askKeeperChoice(ctx, spec, spec.outroChoice, memory, stage, holds)) === null) return;
     }
     if (spec.reward) {
-        void sfx.play('DUN_Money');
-        ctx.awardMoney(spec.reward.money);
-        await ctx.say([ctx.script.narrator(spec.reward.key)]);
+        await sayKeeperReward(ctx, spec.reward);
         if (!active()) return;
     }
     if (spec.results) ctx.setResultsHeading?.(spec.results);
@@ -1341,6 +1345,16 @@ async function playKeeperPass(
     await ctx.passWithoutFight();
     if (!active()) return;
     await bounded(music.stop(900));
+}
+
+/**
+ * The Keeper's gift: paid and said on the first clear, and on a later one
+ * the line that says it went to that clear (owner 2026-12-06).
+ */
+async function sayKeeperReward(ctx: BossEncounterContext, reward: { money: number; key: string }): Promise<void> {
+    const paid = payStoryReward(ctx, reward.money);
+    if (paid) void ctx.sfx.play('DUN_Money');
+    await ctx.say([ctx.script.narrator(paid ? reward.key : BOSS_REWARD_GIVEN_KEY)]);
 }
 
 /** After the win: the Keeper's last word, its gift, and the witness. */
@@ -1385,9 +1399,7 @@ export async function playKeeperOutro(
             if ((await askKeeperChoice(ctx, spec, spec.outroChoice, memory, stage, holds)) === null) return {};
         }
         if (spec.reward) {
-            void sfx.play('DUN_Money');
-            ctx.awardMoney(spec.reward.money);
-            await ctx.say([ctx.script.narrator(spec.reward.key)]);
+            await sayKeeperReward(ctx, spec.reward);
             if (!active()) return {};
         }
         if (spec.results) ctx.setResultsHeading?.(spec.results);

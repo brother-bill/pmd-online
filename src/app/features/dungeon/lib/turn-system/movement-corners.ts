@@ -18,7 +18,9 @@ export function movementCornersClear(
 /**
  * The tiles an entity's body could occupy, by terrain alone: open ground
  * (`isWalkable`, the context's non-wall read) plus whatever its own
- * traversal opens, which for a Ghost or an Absolute Mover is a wall. Not
+ * traversal opens, which for a Ghost is a wall. An Absolute Mover's is not:
+ * it breaks a wall rather than standing in one, and only on the leader's own
+ * step (`DungeonPlayer`'s terrain policy), so here a wall is solid to it. Not
  * per-entity standability: a Pokémon that cannot swim still reaches a foe
  * in a pond.
  *

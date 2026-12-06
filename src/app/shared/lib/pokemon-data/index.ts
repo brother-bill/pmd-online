@@ -54,6 +54,7 @@ export {
     resolveMega,
     megaEligibility,
     megaFormeByName,
+    megaFormeByStone,
 } from './pmd-mega';
 
 // Ability effects (PMD-authentic descriptions + structured mechanics)
@@ -99,8 +100,69 @@ export type { MoveDamageRule } from './pmd-move-power';
 
 // Move overrides data
 export type { PMDMoveOverride } from './pmd-move-overrides';
+export { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
+
+// Move mechanics: the one record combat reads instead of the dex (doc 83 §2)
+export type { MechanicField, MoveMechanics } from './pmd-move-mechanics';
+export { getMoveMechanics, MOVE_CATEGORY_RULES } from './pmd-move-mechanics';
+export type {
+    DamageFraction,
+    GuardPunishment,
+    MechanicSource,
+    MoveBoosts,
+    MoveEffect,
+    MoveGuard,
+    MoveExplosion,
+    MoveHitCount,
+    MoveHpCost,
+    MoveMechanicCategory,
+    MoveMechanicsOverride,
+    MoveSelfKo,
+    MoveTrap,
+} from './move-rules/move-rule';
+export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
+export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
+export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
+export type { GuardedAttack } from './move-rules/protection';
 export {
-    EOS_CRINGE_MOVES,
-    PMD_MOVE_OVERRIDES,
-    PMD_VARIABLE_DAMAGE,
-} from './pmd-move-overrides';
+    GUARD_HOLDING_STATES,
+    GUARD_STATES_BY_MOVE,
+    guardHolds,
+    PROTECTION_STATES,
+    PROTECTION_STATES_BY_NAME,
+} from './move-rules/protection';
+export {
+    EOS_STATUS_MOVE_ACCURACY,
+    EOS_STATUS_PERCENT,
+    EOS_STATUS_UNSOURCED,
+    RANDOM_STATUS_EFFECTS,
+} from './move-rules/status-chance';
+export { EOS_NOT_STAGES, EOS_STAT_STAGES } from './move-rules/stat-stages';
+export { EOS_TRAPS, NON_EOS_TRAP_MOVE_IDS } from './move-rules/trapping';
+export {
+    EOS_DRAIN_SHARE,
+    EOS_RECOIL_MAX_HP_SHARE,
+    resolveRecoilMaxHp,
+} from './move-rules/recoil-drain';
+export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';
+export {
+    DEX_HP_COSTS,
+    EOS_EXPLOSION_FOE_DAMAGE,
+    EOS_EXPLOSIONS,
+    EOS_HP_COSTS,
+    explosionDamage,
+    hpCostAmount,
+    type ExplosionBody,
+} from './move-rules/self-ko';
+export {
+    BIDE_RELEASE_MULTIPLIER,
+    COUNTER_EFFECTS,
+    REACTIVE_STATE_RULES,
+    REACTIVE_STATES,
+    counterEffect,
+    isStoringMove,
+    reflectedShare,
+    type CounterEffect,
+    type ReactiveState,
+    type ReactiveStateRule,
+} from './move-rules/counter';

@@ -54,7 +54,7 @@ import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.p
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
-import { provideAllyMoveSwitches } from './features/dungeon/services/ally-move-switch.service';
+import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
@@ -177,8 +177,8 @@ export const appConfig: ApplicationConfig = {
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
         provideRunRest(),
-        // A partner's switched-off moves, kept in the save between runs.
-        provideAllyMoveSwitches(),
+        // A partner's tactic and switched-off moves, kept in the save between runs.
+        provideAllyOrdersSave(),
         // Settings → Account's card reads a guest's team name and leader from the save (`LOCAL_TEAM_CARD`).
         provideLocalTeamCard(),
         // A teammate's mission-plan request is answered from this save (`MISSION_PLAN_ANSWERS`).

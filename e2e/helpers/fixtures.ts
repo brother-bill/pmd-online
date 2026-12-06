@@ -11,7 +11,13 @@ import {
     waitForHub,
 } from './boot';
 import { startTestClock, stopTestClock } from './test-clock';
-import { mirrorAssets, processAssetMirror } from './asset-mirror';
+import {
+    describeDirectCdnRequests,
+    directCdnRequestCount,
+    directCdnRequestsSince,
+    mirrorAssets,
+    processAssetMirror,
+} from './asset-mirror';
 
 /**
  * ONE boot per worker, reused by every test that worker runs.
@@ -66,13 +72,19 @@ import { mirrorAssets, processAssetMirror } from './asset-mirror';
  *
  * ── The asset CDN ───────────────────────────────────────────────────────
  *
- * Every context here, the shared one and Playwright's own `{ page }`, routes
- * `assets.tahatime.com` through the runner's disk copy (`asset-mirror-core.ts`):
- * the first request for a file in a worker goes to the CDN, every later one
- * is replayed from disk, and a CDN that fails gets the disk copy instead of
- * failing the boot. `test.use({ assetSource: 'live' })` gives a test the real
- * CDN with nothing in between; `dungeon-run`'s @smoke test is the one that
- * does, so the deploy tier still catches a CDN that is down or missing a file.
+ * The e2e build reads its assets from `/assets-local` on its own origin
+ * (`environment.e2e.ts`), and every context here, the shared one and
+ * Playwright's own `{ page }`, answers that path from the runner's disk copy
+ * of `assets.tahatime.com` (`asset-mirror-core.ts`): the first request for a
+ * file in a worker goes to the CDN, every later one is replayed from disk,
+ * and a CDN that fails gets the disk copy instead of failing the boot.
+ * `test.use({ assetSource: 'live' })` gives a test the real CDN with no disk
+ * copy in between: the e2e server fetches every file from it
+ * (`scripts/lib/asset-proxy.mjs`). `dungeon-run`'s @smoke test is the one
+ * that does, so the deploy tier still catches a CDN that is down or missing
+ * a file. Either way the CDN is asked by Node with no `Origin` header, which
+ * is what survives its origin guard (epic 77), and a page that asks the CDN
+ * host directly fails its test (`directCdnGuard`).
  */
 
 /** `devices['Desktop Chrome']`'s own viewport — the project default. */
@@ -202,7 +214,8 @@ export interface WorkerGame extends GameFixture {
 
 /**
  * `mirror`: the runner's disk copy of the CDN (`asset-mirror-core.ts`).
- * `live`: the CDN itself, every request, as a player's browser fetches it.
+ * `live`: the CDN itself, every request, fetched by the e2e server
+ * (`scripts/lib/asset-proxy.mjs`) with no disk copy to fall back on.
  */
 export type AssetSource = 'mirror' | 'live';
 
@@ -334,7 +347,13 @@ async function onFreshSave(page: Page, body: (page: Page) => Promise<void>): Pro
  * or fails short of cancellation, it leaves the boot to `game`.
  */
 export const test = base.extend<
-    { game: GameFixture; warmGame: WorkerGame; resetOptions: ResetOptions | undefined; assetSource: AssetSource },
+    {
+        game: GameFixture;
+        warmGame: WorkerGame;
+        resetOptions: ResetOptions | undefined;
+        assetSource: AssetSource;
+        directCdnGuard: void;
+    },
     { workerGame: WorkerGame }
 >({
     /**
@@ -347,19 +366,36 @@ export const test = base.extend<
     resetOptions: [undefined, { option: true }],
 
     /**
-     * Where this test's CDN requests go: the disk mirror, or with
-     * `test.use({ assetSource: 'live' })` the real CDN. A test option, not a
+     * Where this test's asset requests go: the disk mirror, or with
+     * `test.use({ assetSource: 'live' })` the real CDN through the e2e server. A test option, not a
      * worker one, so a live test shares its worker's boot rather than buying
      * a worker of its own; the shared context asks before every request.
      */
     assetSource: ['mirror', { option: true }],
 
     /**
+     * Every test, whatever it boots: a page that asked `assets.tahatime.com`
+     * directly fails it, naming the requests (`asset-mirror.ts`). The e2e
+     * build reads `/assets-local`, so the count stays at zero, and a request
+     * that slips past it would carry the localhost `Origin` the CDN refuses.
+     */
+    directCdnGuard: [
+        // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
+        async ({}, use) => {
+            const before = directCdnRequestCount();
+            await use();
+            const made = directCdnRequestsSince(before);
+            if (made.length > 0) throw new Error(describeDirectCdnRequests(made));
+        },
+        { auto: true },
+    ],
+
+    /**
      * Playwright's own per-test context, for the COLD BOOT specs that take
-     * `{ page }` or `{ context }`: the same mirror as the shared page.
+     * `{ page }` or `{ context }`: the same asset routes as the shared page.
      */
     context: async ({ context, assetSource }, use) => {
-        if (assetSource === 'mirror') await mirrorAssets(context);
+        await mirrorAssets(context, () => assetSource === 'live');
         await use(context);
     },
 
@@ -460,6 +496,7 @@ export const test = base.extend<
             });
             const mirror = processAssetMirror();
             if (mirror) console.log(mirror.summary());
+            console.log(`[asset-mirror] ${directCdnRequestCount()} direct page request(s) to the CDN host in this worker`);
         },
         { scope: 'worker', timeout: BOOT_TIMEOUT_MS },
     ],

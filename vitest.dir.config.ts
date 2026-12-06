@@ -7,6 +7,7 @@ import ts from 'typescript';
 import { configDefaults, defineConfig, type Plugin } from 'vitest/config';
 import { ForksPoolWorker, type PoolOptions } from 'vitest/node';
 import { vitestWorkers } from './config/test-workers.mjs';
+import { UnitProfileReporter } from './vitest-profile-reporter';
 import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
 
 /**
@@ -279,6 +280,10 @@ export default defineConfig({
         // lockfile; `vitest --clearCache` or deleting the folder resets it.
         experimental: { fsModuleCache: true, fsModuleCachePath: 'node_modules/.cache/vitest-dir' },
         maxWorkers: vitestWorkers({ memory: DIR_RUN_MEMORY }),
+        // The full suite's `[unit-profile]` block too: the slowest files and
+        // the summed test time, printed after vitest's summary, never a gate
+        // (`vitest-profile-reporter.ts`). No heap half here.
+        reporters: ['default', new UnitProfileReporter()],
         // The full suite's pool: a worker past the heap mark is replaced
         // before its next file (`vitest-recycling-pool.ts`). One worker over
         // all of `src` ran out of heap at file 830 of 1368 without it.

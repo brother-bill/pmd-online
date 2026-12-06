@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -71,14 +72,8 @@ const FRAME_SOURCE = readFileSync(
 );
 
 /** All dialog component sources, recursively. */
-function dialogComponentFiles(dir: string): string[] {
-    const out: string[] = [];
-    for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) out.push(...dialogComponentFiles(full));
-        else if (entry.endsWith('.component.ts')) out.push(full);
-    }
-    return out;
+function dialogComponentFiles(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.component.ts'] });
 }
 
 describe('dialog chrome budget', () => {
@@ -313,7 +308,7 @@ describe('dialog chrome budget', () => {
         // the argument that already lost, and the answer to it is to put
         // the controls somewhere the body can scroll.
         const users = dialogDirs(APP_ROOT).flatMap(dialogComponentFiles)
-            .filter(file => readFileSync(file, 'utf8').includes('--pmd-dialog-chrome-max:'))
+            .filter(file => appSourceText(file).includes('--pmd-dialog-chrome-max:'))
             .map(file => dialogLabel(APP_ROOT, file));
         expect(users).toEqual([]);
     });

@@ -7,7 +7,17 @@ import path from 'node:path';
  * The suite's copy of the asset CDN, on the runner's disk.
  *
  * Every page the suite boots pulls a few hundred files from
- * `assets.tahatime.com` (`environment.e2e.ts`). On 2026-10-28 that host was
+ * `assets.tahatime.com`. The page asks for them on its own origin, as
+ * `/assets-local/<key>` (`environment.e2e.ts`), and they are fetched from the
+ * CDN by Node, never by the browser: by this mirror (`route.fetch`, with the
+ * page's `Origin` and `Referer` dropped), or by the e2e server
+ * (`scripts/lib/asset-proxy.mjs`) for a request no mirror answered. That is
+ * what keeps the suite working once the CDN refuses any `Origin` but
+ * pmd-online.com (epic 77): no request the suite makes to the CDN carries
+ * one, and `asset-mirror.ts` fails a test whose page asks the CDN directly.
+ * The disk copy is keyed on the CDN URL, as it always was.
+ *
+ * On 2026-10-28 that host was
  * the deploy's single point of failure: build-sites runs 40656350368 and
  * 40667441749 failed 47 and 65 specs at boot ("Sprite resource failed
  * json:Charge_Anim_0004_0000 timeout", the worker boot out of its 120s) while
@@ -64,8 +74,28 @@ import path from 'node:path';
  * `BrowserContext`.
  */
 
-/** The asset CDN every build of the game loads from (`environment*.ts`'s `assetBaseUrl`). */
+/** The asset CDN the production build loads from (`environment.prod.ts`'s `assetBaseUrl`). */
 export const CDN_ORIGIN = 'https://assets.tahatime.com';
+
+/**
+ * The same-origin path the e2e, dev and community builds read assets from
+ * (`environment.e2e.ts`'s `assetBaseUrl`): `/assets-local/<key>` is the CDN's
+ * `<key>`. `scripts/lib/asset-proxy.mjs` holds the same constant for the
+ * server side.
+ */
+export const LOCAL_ASSET_PATH = '/assets-local';
+
+/** `<origin>/assets-local/<key>?<query>` as the CDN URL of the same key, the one the disk copy is keyed on. */
+export function cdnUrlFor(localUrl: string): string {
+    const url = new URL(localUrl);
+    return `${CDN_ORIGIN}${url.pathname.slice(LOCAL_ASSET_PATH.length)}${url.search}`;
+}
+
+/** Whether `url` is a page's own `/assets-local/<key>` request, on this machine. */
+export function isLocalAssetUrl(url: URL): boolean {
+    return (url.hostname === 'localhost' || url.hostname === '127.0.0.1') &&
+        url.pathname.startsWith(`${LOCAL_ASSET_PATH}/`);
+}
 
 /**
  * How long a URL the disk already has may take to answer from the CDN before
@@ -105,8 +135,17 @@ function isDefiniteRefusal(status: number): boolean {
 /** The response headers worth keeping. Encoding and length describe the wire copy, not the body on disk. */
 const KEPT_HEADERS = ['content-type', 'etag', 'last-modified'] as const;
 
-/** Request headers that would ask the CDN for something other than the whole, current file. */
-const DROPPED_REQUEST_HEADERS = new Set(['range', 'if-range', 'if-none-match', 'if-modified-since']);
+/**
+ * Request headers never sent to the CDN: the ones that would ask for
+ * something other than the whole, current file, and the ones that name the
+ * page. `origin` and `referer` are what the CDN's origin guard reads (epic 77),
+ * and a page on localhost is not pmd-online.com; `cookie` and `host` are the
+ * page's own origin's.
+ */
+const DROPPED_REQUEST_HEADERS = new Set([
+    'range', 'if-range', 'if-none-match', 'if-modified-since',
+    'origin', 'referer', 'cookie', 'host',
+]);
 
 /** One file as the CDN served it, with a 200. */
 export interface CachedAsset {
@@ -237,7 +276,7 @@ export interface MirrorResponse {
 /** What the mirror needs of Playwright's `Route`. */
 export interface MirrorRoute {
     request(): MirrorRequest;
-    fetch(options: { method: string; headers: Record<string, string>; timeout: number }): Promise<MirrorResponse>;
+    fetch(options: { url?: string; method: string; headers: Record<string, string>; timeout: number }): Promise<MirrorResponse>;
     fulfill(options: { status: number; headers: Record<string, string>; body?: Buffer }): Promise<void>;
     abort(errorCode?: string): Promise<void>;
     fallback(): Promise<void>;
@@ -300,12 +339,16 @@ export class AssetMirror {
         this.log = options.log ?? (line => console.warn(line));
     }
 
-    /** The route handler. GET and HEAD are mirrored; anything else goes on untouched. */
-    async handle(route: MirrorRoute): Promise<void> {
+    /**
+     * The route handler. GET and HEAD are mirrored; anything else goes on
+     * untouched. `url` is the CDN URL the request stands for (`cdnUrlFor` of
+     * the page's `/assets-local` URL); it is what the CDN is asked for and
+     * what the disk copy is keyed on.
+     */
+    async handle(route: MirrorRoute, url: string = route.request().url()): Promise<void> {
         const request = route.request();
         const method = request.method();
         if (method !== 'GET' && method !== 'HEAD') return route.fallback();
-        const url = request.url();
         let resolution = this.pending.get(url);
         if (!resolution) {
             resolution = this.resolve(route, url).finally(() => this.pending.delete(url));
@@ -339,6 +382,7 @@ export class AssetMirror {
         let response: MirrorResponse;
         try {
             response = await route.fetch({
+                url,
                 method: 'GET',
                 headers: forwardedHeaders(route.request().headers()),
                 // With no copy there is nothing to fall back on, so a healthy
@@ -488,7 +532,7 @@ export function parseRange(
     return { start, end };
 }
 
-/** The request's own headers, minus the ones that would get a partial or 304 answer back. */
+/** The request's own headers, minus the ones that would get a partial or 304 answer back, or name the page. */
 function forwardedHeaders(headers: Record<string, string>): Record<string, string> {
     const kept: Record<string, string> = {};
     for (const [name, value] of Object.entries(headers)) {
@@ -507,10 +551,12 @@ function keptHeaders(headers: Record<string, string>): Record<string, string> {
 }
 
 /**
- * The bucket answers every origin with `*` (docs/asset-cdn.md), but only to a
- * request that sent an `Origin`. A copy stored from an `<img>`'s request has
- * no CORS header, and the same file replayed to a `fetch` would then fail,
- * so every replay carries the bucket's wildcard.
+ * The page's own `/assets-local` is same-origin and needs no CORS header,
+ * and the CDN sends none to the mirror's requests (they carry no `Origin`).
+ * Every answer still carries the bucket's wildcard (docs/asset-cdn.md), so a
+ * page that asked the CDN URL directly (which `asset-mirror.ts` fails the
+ * test for) still gets a readable answer and the failure names the request,
+ * not a CORS error.
  */
 function corsHeaders(headers: Record<string, string>): Record<string, string> {
     return { ...headers, 'access-control-allow-origin': '*' };

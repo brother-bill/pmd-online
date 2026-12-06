@@ -61,6 +61,8 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
+                // The main page's purse: Poké picked up on this run
+                runMoney: () => 0,
                 inventory: signal(bag),
                 // The store's own rule, not a second one: a sticky pile pays
                 // for nothing, so the menu counts what `looseCount` counts.
@@ -75,7 +77,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false),
                 shopHostile: signal(false),
             } },
-            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false } },
+            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },

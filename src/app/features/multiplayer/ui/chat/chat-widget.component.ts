@@ -40,8 +40,8 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
-import { CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
-import type { ChatEntry } from '../../lib/chat/chat-protocol';
+import { CHAT_CHANNEL_KEYS, CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
+import type { ChatChannel, ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
 /**
  * Scenes the pill belongs in: the ones you can be standing in with a party.
@@ -71,7 +71,8 @@ import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
-import { dungeonLogView, LOG_TONE_GLYPHS, type DungeonLogView } from './dungeon-log-view';
+import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
+import { DungeonLogLineComponent } from './dungeon-log-line.component';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -201,6 +202,7 @@ const LOG_STICK_EPSILON_PX = 24;
         LibGameButtonDirective,
         LibGameMenuComponent,
         ChatKeyboardComponent,
+        DungeonLogLineComponent,
         RankBadgeComponent,
         NgTemplateOutlet,
         HudDockItemDirective,
@@ -235,6 +237,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 class="badge"
                 [rank]="rankBadge(entry)"
                 [decorative]="true" />
+            <!-- The line's channel in words (doc 84): Team or Town. Its
+                 colour repeats the word and carries nothing alone. -->
+            @let channel = chat.channelOf(entry);
+            @if (channel) {
+            <span class="channel" [attr.data-channel]="channel">{{ t(channelKeys[channel]) }}</span>
+            }
             <span class="name">{{ entry.name }}</span>
             <span class="text">{{ entry.text || entry.glyph }}</span>
             @if (isMutedEntry(entry)) {
@@ -268,6 +276,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.side-panel]="sidePanel() && !inDock"
             [class.dock-start]="inDock && dockSide() === 'start'"
             [class.idle]="logIdle() && !store.dungeonActive()"
+            [class.log-only]="logOnly()"
             tabindex="-1"
             data-lib-focus-target
             (keydown)="onPanelKeydown($event)"
@@ -283,6 +292,25 @@ const LOG_STICK_EPSILON_PX = 24;
                  footer has no close button. See cornerExpanded. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
+                @if (chat.channelChoice()) {
+                <!-- Team / Town (doc 84 §3): only with a party AND a world,
+                     the one case with two rooms to say a line to. Its word
+                     opens its name (2.5.3), which says who hears the next
+                     line and what a press does. A press keeps focus where it
+                     was, as the fold arrow's does, so a half-typed line
+                     survives a switch. -->
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="channel-btn"
+                    [attr.data-channel]="chat.channel()"
+                    [attr.tabindex]="chat.panelOpen() ? null : -1"
+                    [attr.aria-label]="channelLabel()"
+                    [attr.title]="channelLabel()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="toggleChannel()">
+                    {{ t(channelKeys[chat.channel()]) }}
+                </button>
+                }
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="log-fold"
@@ -319,22 +347,10 @@ const LOG_STICK_EPSILON_PX = 24;
                 [attr.tabindex]="chat.panelOpen() || store.hudFocusActive() ? 0 : -1"
                 [attr.aria-label]="panelTitle()">
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
-                <!-- Doc 69 §5.2: names bold and coloured by side, numbers
-                     bold, a glyph per tone. The row's accessible name is the
-                     plain sentence, so nothing is announced twice and the
-                     colour carries no meaning the words do not. -->
+                <!-- Doc 69 §5.2: the row, its tone glyph and the battle
+                     log's colours are DungeonLogLineComponent's. -->
                 @let view = logView(line.message);
-                <p class="message" [attr.data-tone]="view.tone" [attr.aria-label]="view.text">
-                    <svg class="tone-glyph" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
-                        <path fill-rule="evenodd" [attr.d]="toneGlyphs[view.tone]" />
-                    </svg>
-                    @for (seg of view.segments; track $index) {
-                    @switch (seg.kind) {
-                    @case ('text') {<span>{{ seg.text }}</span>}
-                    @case ('entity') {<b class="who" [attr.data-side]="seg.side">{{ seg.text }}</b>}
-                    @default {<b>{{ seg.text }}</b>}
-                    } }
-                </p>
+                <p appDungeonLogLine [view]="view"></p>
                 } @else { @let entry = line.entry;
                 @if (chat.panelOpen() && chat.canReport(entry)) {
                 <!-- A stranger's typed line in Zosma, while composing: the
@@ -363,7 +379,10 @@ const LOG_STICK_EPSILON_PX = 24;
 
             <!-- The footer IS the chat input, resting or composing: at rest a
                  click, tap or focus on it opens the composer where it
-                 stands (owner 2026-11-03), and nothing in it is a tab stop. -->
+                 stands (owner 2026-11-03), and nothing in it is a tab stop.
+                 A floor before chat unlocks has no footer at all (logOnly):
+                 the log is the whole panel there. -->
+            @if (!logOnly()) {
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
                     [attr.tabindex]="chat.panelOpen() ? null : -1"
@@ -461,6 +480,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 </button>
                 }
             </div>
+            }
 
             @if (keyboardOpen() && canTalk() && chat.panelOpen()) {
             <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
@@ -474,7 +494,9 @@ const LOG_STICK_EPSILON_PX = 24;
                  so the solo field's aria-describedby (the soloHint below)
                  always resolves; open, it is lifted into an overlay pane
                  (createLibOverlay), which gives it Esc, click-away and focus
-                 return to the info button. -->
+                 return to the info button. Log-only has no info button, so
+                 no help either. -->
+            @if (!logOnly()) {
             <div
                 #helpBox
                 class="chat-help"
@@ -512,6 +534,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     {{ t('dialog_frame.close') }}
                 </button>
             </div>
+            }
         </section>
         </ng-template>
 
@@ -1127,78 +1150,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 align-self: flex-end;
             }
 
-            /*
-             * ── The battle log's colours (doc 69 §5.2, ticket H8) ───────
-             *
-             * Names bold whatever their side, coloured by it; numbers and
-             * other terms bold in the line's colour; the line coloured by
-             * its tone, with a glyph whose SHAPE says the tone too (1.4.1).
-             * Every colour here is held to 4.5:1 on the panel, both ends of
-             * its gradient (ui-colours.config.spec.ts). Only a floor has
-             * these lines.
-             */
-            .message {
-                margin: 0;
-                align-self: stretch;
-                /* Same rhythm as .line — a combat line and a chat line are
-                   consecutive rows of one transcript, so they cannot carry
-                   different leading without the log looking ragged. No
-                   min-height here: a <p> is not a target, so it keeps flex's
-                   'min-height: auto'; the flex-shrink is restated anyway so
-                   both kinds of row survive an overflowing log identically
-                   (see the note on .line). */
-                padding: 0.03em 0.35em;
-                flex-shrink: 0;
-                overflow-wrap: anywhere;
-            }
-
-            .message b {
-                font-weight: bold;
-            }
-
-            .message .who[data-side='self'] {
-                color: var(--pmd-gold);
-            }
-
-            .message .who[data-side='ally'] {
-                color: var(--pmd-ok);
-            }
-
-            .message .who[data-side='peer'] {
-                color: var(--pmd-info);
-            }
-
-            .message .who[data-side='foe'] {
-                color: var(--dhud-log-foe);
-            }
-
-            .message[data-tone='levelUp'],
-            .message[data-tone='reward'] {
-                color: var(--pmd-gold);
-            }
-
-            .message[data-tone='hurt'],
-            .message[data-tone='danger'] {
-                color: var(--dhud-log-danger);
-            }
-
-            .message[data-tone='heal'] {
-                color: var(--pmd-ok);
-            }
-
-            .message[data-tone='status'] {
-                color: var(--pmd-warn);
-            }
-
-            .tone-glyph {
-                display: inline-block;
-                width: 0.62em;
-                height: 0.62em;
-                margin-right: 0.3em;
-                vertical-align: -0.04em;
-                fill: currentColor;
-                shape-rendering: crispEdges;
-            }
+            /* The battle log's rows (.message) and their colours are
+               DungeonLogLineComponent's (dungeon-log-line.component.ts). */
 
             /* Folded (the chevron; L on a floor): the newest two lines,
                the last thing said and what led to it (owner 2026-11-10:
@@ -1221,6 +1174,29 @@ const LOG_STICK_EPSILON_PX = 24;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.8em);
                 letter-spacing: 0.04em;
                 text-transform: uppercase;
+            }
+
+            /* Team / Town (doc 84): beside the fold arrow, its hit area the
+               24 CSS px floor (2.5.8). */
+            .channel-btn {
+                margin-left: auto;
+                min-height: max(24px, 1.1em);
+                padding: 0 0.5em;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                white-space: nowrap;
+            }
+
+            /* A line's channel tag: the word, in the colour of its channel,
+               the two accents this log already draws text in (an ally's
+               name and a peer's, .who below). */
+            .channel {
+                flex: none;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                color: var(--pmd-info);
+            }
+
+            .channel[data-channel='team'] {
+                color: var(--pmd-ok);
             }
 
             /* The fold arrow: small in the corner, its hit area the 24 CSS
@@ -1644,6 +1620,22 @@ const LOG_STICK_EPSILON_PX = 24;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
 
+            /* Team / Town (doc 84) rides the top edge too, just left of the
+               fold arrow, in the arrow's own type size so the two read as
+               one control strip. The head ignores the pointer, so this takes
+               it back as the arrow does. */
+            .chat-panel.dock-start .channel-btn {
+                position: absolute;
+                top: calc(max(24px, 1.1em) / -2);
+                right: calc(#{design-em(14px)} + max(24px, 1.1em) + #{design-em(6px)});
+                margin-left: 0;
+                display: inline-flex;
+                align-items: center;
+                line-height: 1;
+                pointer-events: auto;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
+            }
+
             .chat-panel.dock-start .chat-log {
                 flex: 1 1 auto;
                 min-height: 0;
@@ -1681,12 +1673,11 @@ const LOG_STICK_EPSILON_PX = 24;
                         visibility 0s;
                 }
 
+                /* Going idle, 'visibility' waits out the 400ms fade: only
+                   the delays change, so the list above still applies. */
                 .chat-panel.resting.idle .chat-log,
                 .chat-panel.resting.idle .log-title {
-                    transition:
-                        opacity 400ms ease,
-                        max-height 400ms ease,
-                        visibility 0s linear 400ms;
+                    transition-delay: 0s, 0s, 400ms;
                 }
 
                 @keyframes chat-panel-in {
@@ -1723,9 +1714,10 @@ export class ChatWidgetComponent {
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
     protected readonly transcript = signal<TranscriptLine[]>([]);
-    protected readonly panelTitle = computed(() =>
-        this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title'),
-    );
+    protected readonly panelTitle = computed(() => {
+        if (this.logOnly()) return this.t('dungeon.hud.log.panel_title');
+        return this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title');
+    });
 
     /**
      * `aria-describedby` target for the solo state's field: the one line
@@ -1784,9 +1776,28 @@ export class ChatWidgetComponent {
      */
     protected readonly visible = computed(
         () =>
-            this.chat.chatEnabled() &&
+            (this.chat.chatEnabled() || this.store.dungeonActive()) &&
             WORLD_SCENES.includes(this.sceneKey() ?? '') &&
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
+    );
+
+    /**
+     * A floor before chat is on the Charter: the dungeon log ALONE.
+     *
+     * The log is this widget, so gating the widget on the chat unlock (the
+     * guild induction, after Tiny Woods) left every solo player with no
+     * combat log on the tutorial floor and in Tiny Woods, and a player who
+     * skipped the induction with none anywhere (player reports, 2026-12-03
+     * and 2026-12-04: "to let me know what the hell I got hit by"). So a
+     * floor always shows the log, and until chat unlocks it is the log and
+     * nothing else: no footer (field, Quick Chat, keyboard, send), no T,
+     * Enter or SELECT into a composer, and no chat lines. Town and the
+     * districts keep the Charter gate, so the induction still gives chat.
+     * A party opens chat whatever the Charter says (`chatEnabled`), so a
+     * party floor is never log-only.
+     */
+    protected readonly logOnly = computed(
+        () => this.store.dungeonActive() && !this.chat.chatEnabled(),
     );
 
     /**
@@ -1858,17 +1869,39 @@ export class ChatWidgetComponent {
     );
 
     /** The empty log's line: what a first line would reach. */
-    protected readonly emptyKey = computed(
-        () =>
-            ({
-                solo: 'story.chat.emptySolo',
-                world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
-                party: 'story.chat.empty',
-                worldParty: this.worldTalk
-                    ? 'story.chat.emptyWorldPartyTalk'
-                    : 'story.chat.emptyWorldParty',
-            })[this.reach()],
+    protected readonly emptyKey = computed(() =>
+        this.logOnly()
+            ? 'dungeon.hud.log.empty'
+            : {
+                  solo: 'story.chat.emptySolo',
+                  world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
+                  party: 'story.chat.empty',
+                  worldParty: this.teamChannel()
+                      ? 'story.chat.emptyTeamChannel'
+                      : this.worldTalk
+                        ? 'story.chat.emptyWorldPartyTalk'
+                        : 'story.chat.emptyWorldParty',
+              }[this.reach()],
     );
+
+    /** The Team / Town labels (doc 84), keyed by channel. */
+    protected readonly channelKeys = CHAT_CHANNEL_KEYS;
+
+    /** Talking on the Team channel: two rooms held, the party picked. */
+    protected readonly teamChannel = computed(
+        () => this.chat.channelChoice() && this.chat.channel() === 'team',
+    );
+
+    /**
+     * The toggle's name: the channel's word first (2.5.3), who hears the next
+     * line, and what a press switches to.
+     */
+    protected readonly channelLabel = computed(() => {
+        const now = this.chat.channel();
+        const next: ChatChannel = now === 'team' ? 'town' : 'team';
+        const reach = this.t(now === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown');
+        return `${reach} ${this.t('story.chat.channel.switchTo', { channel: this.t(CHAT_CHANNEL_KEYS[next]) })}`;
+    });
 
     /**
      * The sender's rank badge. NAMED here (not decorative): a chat row shows
@@ -1911,6 +1944,7 @@ export class ChatWidgetComponent {
     protected readonly enterOpensComposer = computed(
         () =>
             this.visible() &&
+            !this.logOnly() &&
             !this.pickerBlocked() &&
             !sceneClaimsEnter(this.sceneKey() ?? ''),
     );
@@ -1953,6 +1987,8 @@ export class ChatWidgetComponent {
      * the `aria-describedby` notice under it carries the rest.
      */
     protected readonly talkPlaceholder = computed(() => {
+        // On the Team channel (doc 84) only the party reads it.
+        if (this.teamChannel()) return this.t('story.chat.teamtalk.placeholder');
         // In a world with world talk on, everyone standing here reads it.
         if (this.worldTalk && this.session.inWorld()) return this.t('story.chat.teamtalk.placeholderWorld');
         return this.inParty()
@@ -2052,6 +2088,8 @@ export class ChatWidgetComponent {
                     this.toggleHeld = true;
                 }
                 if (event.type !== 'down' || !this.visible() || this.pickerBlocked()) return;
+                // Log-only: no composer to open or close (SELECT stays the report's).
+                if (this.logOnly()) return;
                 switch (event.action) {
                     case PAD_ACTIONS.TOGGLE:
                         if (this.chat.panelOpen()) this.closePanel();
@@ -2073,7 +2111,7 @@ export class ChatWidgetComponent {
 
         effect(() => {
             const lines = this.history.update(
-                this.chat.entries(),
+                this.logOnly() ? [] : this.chat.entries(),
                 this.store.dungeonActive() ? this.store.messages() : [],
             );
             this.transcript.set(lines);
@@ -2121,15 +2159,17 @@ export class ChatWidgetComponent {
             const latest = entries[entries.length - 1];
             untracked(() => {
                 if (!latest || latest.peerId === CHAT_SELF) return;
-                this.announcement.set(chatLineSpeech(latest));
+                this.announcement.set(this.withChannel(latest, chatLineSpeech(latest)));
             });
         });
 
         // Scene handoff (or the feature going away) mid-open: release the
         // input gate + close state. Not focus — the element that had it is
         // already gone, and there is no pill to hand it back to.
+        // So does a floor turning log-only under an open composer (a party
+        // ending on a floor before the induction): there is no footer left.
         effect(() => {
-            if (!this.visible()) {
+            if (!this.visible() || this.logOnly()) {
                 untracked(() => this.closeHelp(false));
                 this.chat.panelOpen.set(false);
                 this.quickOpen.set(false);
@@ -2160,7 +2200,9 @@ export class ChatWidgetComponent {
 
         // The exact gate the SELECT handler above applies, mirrored for the
         // report shortcut, which shares the button (ChatService).
-        effect(() => this.chat.selectToggleLive.set(this.visible() && !this.pickerBlocked()));
+        effect(() =>
+            this.chat.selectToggleLive.set(this.visible() && !this.logOnly() && !this.pickerBlocked()),
+        );
 
         // A click or tap anywhere outside the open panel puts the composer
         // away (owner playtest 2026-11-14: "when I click out of the chat log,
@@ -2194,7 +2236,8 @@ export class ChatWidgetComponent {
     }
 
     onDocumentKeydown(event: KeyboardEvent): void {
-        if (!this.visible() || this.dialogService.hasOpenDialogs()) return;
+        // Log-only: T and Enter are the game's, and no composer is ever open.
+        if (!this.visible() || this.logOnly() || this.dialogService.hasOpenDialogs()) return;
         if (
             event.defaultPrevented ||
             event.isComposing ||
@@ -2240,7 +2283,7 @@ export class ChatWidgetComponent {
     }
 
     protected openPanel(withKeyboard = false): void {
-        if (this.pickerBlocked()) return;
+        if (this.pickerBlocked() || this.logOnly()) return;
         this.keyboardOpen.set(withKeyboard && this.canTalk());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
@@ -2303,7 +2346,7 @@ export class ChatWidgetComponent {
     }
 
     protected openQuick(): void {
-        if (!this.chat.quickChatReady()) return;
+        if (this.logOnly() || !this.chat.quickChatReady()) return;
         this.keyboardOpen.set(false);
         this.quickGroup.set(null);
         this.quickIndex.set(0);
@@ -2485,13 +2528,30 @@ export class ChatWidgetComponent {
             : this.t('story.chat.reportLabel', { name: entry.name, text: entry.text });
     }
 
+    /**
+     * A line as a screen reader hears it, its channel first (doc 84: every
+     * line says its channel). A line nobody else heard has none.
+     */
+    private withChannel(entry: ChatEntry, line: string): string {
+        const channel = this.chat.channelOf(entry);
+        if (!channel) return line;
+        return this.t('story.chat.channel.speech', { channel: this.t(CHAT_CHANNEL_KEYS[channel]), line });
+    }
+
+    /** Team ↔ Town (doc 84 §3), said aloud: the toggle's name changes under focus. */
+    protected toggleChannel(): void {
+        const next: ChatChannel = this.chat.channel() === 'team' ? 'town' : 'team';
+        this.chat.setChannel(next);
+        this.announcement.set(this.t(next === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown'));
+    }
+
     protected muteLabel(entry: ChatEntry): string {
         // The tier, first, in the order the row draws it. The badge beside
         // the name is an image inside a labelled button, so this string is
         // the ONLY place a screen reader can learn the sender's rank.
         const rank = this.rankBadge(entry)?.label;
         const said = entry.text || entry.glyph;
-        const line = rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`;
+        const line = this.withChannel(entry, rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`);
         // A resting row is disabled (read-only history), so the name must
         // not offer an action the row cannot perform — 4.1.2, and the same
         // reason a self line never offers it either.
@@ -2519,8 +2579,6 @@ export class ChatWidgetComponent {
     protected logView(message: TurnMessage): DungeonLogView {
         return dungeonLogView(message, (key, params) => this.t(key, params));
     }
-
-    protected readonly toneGlyphs = LOG_TONE_GLYPHS;
 
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───
 

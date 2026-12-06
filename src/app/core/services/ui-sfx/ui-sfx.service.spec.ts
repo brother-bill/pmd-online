@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { TestBed } from '@angular/core/testing';
 import { UiSfxService } from './ui-sfx.service';
 import type { UiSfxScene } from './ui-sfx.service';
@@ -213,20 +213,12 @@ describe('UiSfxService — a UI blip never throws into a click', () => {
 describe('UI blips play through UiSfxService only', () => {
     const SRC = join(import.meta.dirname, '../../../..');
 
-    function sourceFiles(dir: string): string[] {
-        return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-            const full = join(dir, entry.name);
-            if (entry.isDirectory()) return sourceFiles(full);
-            return entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
-                ? [full]
-                : [];
-        });
-    }
+    const sourceFiles = (dir: string): readonly string[] => appSourceFiles(dir, { extensions: ['.ts'] });
 
     it('no source plays a UI key straight on a sound manager', () => {
         const keys = Object.keys(UI_SFX_ASSETS).join('|');
         const raw = new RegExp(`sound\\.(play|add)\\(\\s*['"\`](${keys})['"\`]`);
-        const offenders = sourceFiles(SRC).filter(file => raw.test(readFileSync(file, 'utf8')));
+        const offenders = sourceFiles(SRC).filter(file => raw.test(appSourceText(file)));
 
         expect(
             offenders.map(file => file.replace(`${SRC}/`, '')),

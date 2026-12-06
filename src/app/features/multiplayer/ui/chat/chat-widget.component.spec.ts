@@ -61,8 +61,15 @@ vi.mock('phaser', async () =>
  * nobody, and standing in the hub with somebody.
  */
 
-/** Echoes the key back, so assertions read the KEY and never English prose. */
-const fakeTranslate = { instant: (key: string) => key };
+/**
+ * Echoes the key back, so assertions read the KEY and never English prose.
+ * The one exception is a line's spoken channel (doc 84), a frame around the
+ * line: it keeps the line's own words, so an assertion can still read them.
+ */
+const fakeTranslate = {
+    instant: (key: string, params?: Record<string, string | number>) =>
+        key === 'story.chat.channel.speech' && params ? `${params['channel']} · ${params['line']}` : key,
+};
 
 class FakeSave {
     profile: Record<string, unknown> = {
@@ -596,6 +603,67 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe(
             'story.chat.emptyWorldPartyTalk',
         );
+    });
+
+    /** The Team / Town toggle in the log's head (doc 84 §3). */
+    const channelBtn = (ui: Awaited<ReturnType<typeof openIn>>) =>
+        ui.root.querySelector<HTMLButtonElement>('.channel-btn');
+
+    it.each(['solo', 'world', 'party'] as const)('%s: one room, so no channel toggle', async state => {
+        const ui = await openIn(state);
+        ui.pill()?.click();
+        ui.detect();
+        expect(channelBtn(ui)).toBeNull();
+    });
+
+    it('world and party: a Team / Town toggle, a real button that says who hears the next line', async () => {
+        worldTalk(true);
+        const ui = await openIn('worldParty');
+        const atRest = channelBtn(ui);
+        expect(atRest?.tagName).toBe('BUTTON');
+        expect(atRest?.getAttribute('tabindex'), 'resting: read-only, no tab stop').toBe('-1');
+
+        ui.pill()?.click();
+        ui.detect();
+        const toggle = channelBtn(ui)!;
+        expect(toggle.hasAttribute('tabindex'), 'composing: in the tab order').toBe(false);
+        expect(toggle.textContent?.trim()).toBe('story.chat.channel.town');
+        // Its word opens its name (2.5.3): the fake echoes keys, so the
+        // name is the two keys the English joins.
+        expect(toggle.getAttribute('aria-label')).toBe('story.chat.channel.nowTown story.chat.channel.switchTo');
+
+        toggle.click();
+        ui.detect();
+        expect(ui.chat.channel()).toBe('team');
+        expect(toggle.textContent?.trim()).toBe('story.chat.channel.team');
+        expect(toggle.getAttribute('aria-label')).toBe('story.chat.channel.nowTeam story.chat.channel.switchTo');
+        expect(ui.root.querySelector('[role="status"]')?.textContent?.trim()).toBe('story.chat.channel.nowTeam');
+        // The field and the empty log say the party alone hears it now.
+        expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholder');
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe('story.chat.emptyTeamChannel');
+
+        // A line typed now goes to the party only.
+        ui.input()!.value = 'just us';
+        ui.input()!.dispatchEvent(new Event('input'));
+        ui.input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        ui.detect();
+        expect(ui.session.sent).toEqual([expect.objectContaining({ k: 't', t: 'just us', c: 'p' })]);
+    });
+
+    it('every line says its channel, in the row and in its name', async () => {
+        worldTalk(true);
+        const ui = await openIn('worldParty');
+        ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Ember', badge: '⚪' }]);
+        ui.detect();
+        ui.session.onChat?.({ k: 't', p: '', t: 'just us', ts: 1, seq: 0, c: 'p' }, 'p-mate');
+        ui.detect();
+
+        const row = ui.rows()[0];
+        const tag = row.querySelector('.channel');
+        expect(tag?.textContent?.trim()).toBe('story.chat.channel.team');
+        expect(tag?.getAttribute('data-channel')).toBe('team');
+        expect(row.getAttribute('aria-label')).toMatch(/^story\.chat\.channel\.team · /);
+        expect(ui.root.querySelector('[role="status"]')?.textContent).toBe('story.chat.channel.team · Team Ember: just us');
     });
 });
 
@@ -1210,6 +1278,135 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
 });
 
 /**
+ * Player reports, 2026-12-03 and 2026-12-04: no dungeon log on a floor. The
+ * log is this widget, and the widget waited for chat, which the Charter opens
+ * at the guild induction, after Tiny Woods. So the tutorial floor and Tiny
+ * Woods had no combat log for anyone playing alone, and a player who never
+ * walked into the guild had none anywhere. A floor now always shows the log,
+ * and before the induction it is the log alone (`logOnly`).
+ */
+describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
+    async function lockedFloor() {
+        const ui = await setup(Scenes.Dungeon, { chatRemembered: false });
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        return ui;
+    }
+
+    it('shows the floor\'s log with chat still locked, combat lines and all', async () => {
+        const ui = await lockedFloor();
+        const panel = ui.panel();
+        expect(panel).not.toBeNull();
+        expect(panel?.classList.contains('log-only')).toBe(true);
+        expect(panel?.getAttribute('aria-label')).toBe('dungeon.hud.log.panel_title');
+        expect(panel?.querySelector('.log-title')?.textContent).toContain('dungeon.hud.log.title');
+        expect(ui.root.querySelector('[role="log"] .message')?.getAttribute('aria-label')).toContain(
+            'Pikachu used Thunder Shock!',
+        );
+    });
+
+    it('has no composer: no field, no Quick Chat, no keyboard, no send, no notice', async () => {
+        const ui = await lockedFloor();
+        expect(ui.root.querySelector('.input-row')).toBeNull();
+        expect(ui.input()).toBeNull();
+        expect(ui.pill()).toBeNull();
+        for (const selector of ['.quick-btn', '.talk-open', '.keyboard-toggle', '.send-btn', '.off-notice', '.help-btn']) {
+            expect(ui.root.querySelector(selector)).toBeNull();
+        }
+        // The fold arrow is the one control, and it folds, never composes.
+        expect(ui.buttonLabels()).toHaveLength(1);
+        ui.root.querySelector<HTMLButtonElement>('.log-fold')!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('takes no T, Enter or SELECT: those stay the game\'s', async () => {
+        const ui = await lockedFloor();
+        for (const key of ['t', 'Enter', 'y', '/']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            document.body.dispatchEvent(event);
+            ui.detect();
+            expect(event.defaultPrevented).toBe(false);
+            expect(ui.chat.panelOpen()).toBe(false);
+        }
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.SELECT);
+        pad.release(LibGamepadButton.SELECT);
+        pad.press(LibGamepadButton.RB);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        // SELECT is not chat's to claim, so the issue report keeps it.
+        expect(ui.chat.selectToggleLive()).toBe(false);
+    });
+
+    it('keeps the log\'s screen-reader behavior: a role=log region, combat not spoken', async () => {
+        const ui = await lockedFloor();
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]')!;
+        expect(log.getAttribute('aria-live')).toBe('off');
+        expect(log.getAttribute('aria-label')).toBe('dungeon.hud.log.panel_title');
+        expect(ui.root.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    });
+
+    it('says the floor is quiet, not who would hear a chat line, while empty', async () => {
+        const ui = await setup(Scenes.Dungeon, { chatRemembered: false });
+        ui.store.startDungeon();
+        ui.detect();
+        expect(ui.root.querySelector('[role="log"] .empty')?.textContent).toContain('dungeon.hud.log.empty');
+    });
+
+    it('stays hidden in town until the induction', async () => {
+        const ui = await lockedFloor();
+        expect(ui.panel()).not.toBeNull();
+        // Back in the square: the Charter gate again.
+        ui.store.endDungeon();
+        ui.sceneNow.set({ scene: { key: Scenes.HubWorld } });
+        ui.detect();
+        expect(ui.panel()).toBeNull();
+    });
+
+    it('hides for a dungeon cutscene, as with chat unlocked', async () => {
+        const ui = await lockedFloor();
+        ui.store.setCutsceneActive(true);
+        ui.detect();
+        expect(ui.panel()).toBeNull();
+        ui.store.setCutsceneActive(false);
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(true);
+    });
+
+    it('is the full log and chat on a floor once chat is unlocked', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(false);
+        expect(ui.panel()?.getAttribute('aria-label')).toBe('story.chat.dungeonTitle');
+        expect(ui.input()).not.toBeNull();
+        expect(ui.root.querySelector('.quick-btn')).not.toBeNull();
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('gives the footer back the moment the induction lands, and takes it away if a party ends', async () => {
+        const ui = await lockedFloor();
+        ui.session.join('QK7PW3');
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(false);
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        // The party ends on the floor with the row still forgotten: the
+        // composer closes rather than linger with no footer under it.
+        ui.session.isActive.set(false);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()?.classList.contains('log-only')).toBe(true);
+        expect(ui.input()).toBeNull();
+    });
+});
+
+/**
  * The 2026-09-20 follow-up, in the owner's words: "The chat feels a little
  * too large. But the text feels like there is too much padding between
  * rows/spacing between text. need to compact space more".
@@ -1236,22 +1433,30 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
         join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
         'utf8',
     );
+    /** The dungeon line's own sheet: its row (`.message`) is that component's host. */
+    const dungeonLine = readFileSync(
+        join(appRoot, 'src/app/features/multiplayer/ui/chat/dungeon-log-line.component.ts'),
+        'utf8',
+    );
 
     /**
      * Every top-level declaration block written against exactly this
      * selector, concatenated. The media-query copies are indented deeper
      * and are deliberately out of reach here.
      */
-    function rule(selector: string): string {
+    function rule(selector: string, sheet = source): string {
         const anchor = `\n            ${selector} {`;
         const blocks: string[] = [];
-        for (let at = source.indexOf(anchor); at > -1; at = source.indexOf(anchor, at + 1)) {
-            const open = source.indexOf('{', at);
-            blocks.push(source.slice(open + 1, source.indexOf('}', open)));
+        for (let at = sheet.indexOf(anchor); at > -1; at = sheet.indexOf(anchor, at + 1)) {
+            const open = sheet.indexOf('{', at);
+            blocks.push(sheet.slice(open + 1, sheet.indexOf('}', open)));
         }
         expect(blocks.length, `no rule for ${selector}`).toBeGreaterThan(0);
         return blocks.join('\n');
     }
+
+    /** A combat line's row: DungeonLogLineComponent's host, a `.message`. */
+    const messageRule = (): string => rule(':host', dungeonLine);
 
     /**
      * A single `em` length out of one declaration, as a number. The leading
@@ -1295,7 +1500,7 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
     it('keeps the per-row stride inside a compact budget', () => {
         const log = rule('.chat-log');
         const line = rule('.line');
-        const message = rule('.message');
+        const message = messageRule();
 
         const lineBox = Number(/line-height:\s*([\d.]+);/.exec(log)?.[1]);
         const gap = em(log, 'gap');
@@ -1335,10 +1540,11 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
         // replaces that, and the floor silently becomes a squash target:
         // measured at 1920x1080, rows fell 44px at six messages -> 36 at
         // eight -> 28 at ten -> 24 at fourteen.
-        for (const selector of ['.line', '.message']) {
-            expect(rule(selector), `${selector} must not shrink`).toMatch(
-                /flex-shrink:\s*0;/,
-            );
+        for (const [selector, block] of [
+            ['.line', rule('.line')],
+            ['.message', messageRule()],
+        ]) {
+            expect(block, `${selector} must not shrink`).toMatch(/flex-shrink:\s*0;/);
         }
         // Belt and braces on the pairing itself: whichever row type states a
         // min-height must also state the flex-shrink that keeps it honest.
@@ -1480,7 +1686,7 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         // rankTier — an older build — and is still named Bronze, which is
         // `rankBadgeView`'s back-compat path running through the widget.
         expect(ui.rows()[0].getAttribute('aria-label')).toBe(
-            'Bronze Rank Team Ember: on my way',
+            'story.chat.channel.team · Bronze Rank Team Ember: on my way',
         );
     });
 

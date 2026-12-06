@@ -426,7 +426,7 @@ describe('co-op: the pose follows the replicated status on every screen', () => 
         const grid = new EntityGrid();
         const turns = new TurnEngine(
             store as never, grid, { getTileAt: () => null } as never, player as never,
-            { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+            { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
         );
         grid.add(w.enemy);
         turns.setEnemies([w.enemy]);

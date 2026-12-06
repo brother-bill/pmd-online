@@ -221,7 +221,9 @@ interface Harness {
     flush(): void;
 }
 
-function mount(state: MinimapState = representativeState()): Harness {
+type Instant = (key: string, params?: Record<string, unknown>) => string;
+
+function mount(state: MinimapState = representativeState(), instant: Instant = key => key): Harness {
     const contexts = new Map<HTMLCanvasElement, RecordingContext>();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
         this: HTMLCanvasElement,
@@ -256,10 +258,13 @@ function mount(state: MinimapState = representativeState()): Harness {
                     minimapStairs: store.stairs,
                     minimapItems: store.items,
                     minimapTraps: store.traps,
+                    // Buried items have their own spec (buried-minimap.spec.ts);
+                    // none here keeps the legacy oracle call for call.
+                    minimapBuried: signal([]),
                     downedTeammates: store.downed,
                 },
             },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: TranslationService, useValue: { instant } },
         ],
     });
     const fixture = TestBed.createComponent(DungeonMinimapComponent);
@@ -543,13 +548,18 @@ describe('DungeonMinimapComponent: the map plate', () => {
         return h.fixture.nativeElement as HTMLElement;
     }
 
-    it('sits the canvas, alone, on a plate of the family that hugs it', () => {
+    it('sits the canvas, alone, in the map button on a plate of the family that hugs it', () => {
         const h = mount();
         // The boss camera and the e2e probe find the map by this name.
         expect(reflectComponentType(DungeonMinimapComponent)?.selector).toBe('app-dungeon-minimap');
         const plate = host(h).querySelector('.minimap-plate')!;
-        expect(plate.children).toHaveLength(1);
-        expect(plate.firstElementChild).toBe(h.mainCanvas);
+        // The button (the walk-to press, owner 2026-12-04), then its two
+        // screen-reader lines: the hint and the cursor's live line.
+        const button = plate.firstElementChild!;
+        expect(button.matches('button.map-button.lib-game-btn')).toBe(true);
+        expect(button.children).toHaveLength(1);
+        expect(button.firstElementChild).toBe(h.mainCanvas);
+        expect([...plate.children].slice(1).every(child => child.matches('span.sr-only'))).toBe(true);
 
         const rule = emittedRule('.minimap-plate');
         expect(rule).toMatch(/background:\s*var\(--dhud-plate-bg\)/);
@@ -730,5 +740,170 @@ describe('the minimap palette over a white and a black floor', () => {
         const wall = rgba(WALL_FILL);
         expect(contrast(throughOutline(wall, OUTLINE, ON_WHITE), ON_WHITE)).toBeGreaterThanOrEqual(3);
         expect(contrast(throughOutline(wall, OUTLINE, ON_BLACK), ON_BLACK)).toBeGreaterThanOrEqual(3);
+    });
+});
+
+/** The English pack, read and interpolated as the app's TranslationService does. */
+function englishInstant(): Instant {
+    const pack = JSON.parse(readFileSync(join(process.cwd(), 'public/i18n/en.json'), 'utf8')) as Record<string, unknown>;
+    return (key, params = {}) => {
+        let node: unknown = pack;
+        for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+        if (typeof node !== 'string') return key;
+        return node.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, name: string) => String(params[name] ?? ''));
+    };
+}
+
+describe('DungeonMinimapComponent: walk to a spot (owner 2026-12-04)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    function parts(h: Harness) {
+        const root = h.fixture.nativeElement as HTMLElement;
+        const button = root.querySelector<HTMLButtonElement>('button.map-button')!;
+        const walks: { x: number; y: number }[] = [];
+        h.fixture.componentInstance.walk.subscribe(tile => walks.push(tile));
+        const key = (k: string) => {
+            const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+            button.dispatchEvent(event);
+            h.flush();
+            return event;
+        };
+        /** Enter or Space on the focused map, or the focus pad's A: a click with no pointer (detail 0). */
+        const press = () => {
+            button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+        };
+        const live = () => root.querySelector('[aria-live="polite"]')!.textContent!.trim();
+        return { root, button, walks, key, press, live };
+    }
+
+    it('is a named button on the plate, in the map focus group, described by its hint', () => {
+        const h = mount();
+        const { root, button } = parts(h);
+        expect(root.querySelector('[data-hud-group="map"]')).toBe(root.querySelector('.minimap-plate'));
+        expect(button.getAttribute('aria-label')).toBe('dungeon.hud.map.label');
+        const hint = root.querySelector(`#${button.getAttribute('aria-describedby')}`)!;
+        expect(hint.textContent?.trim()).toBe('dungeon.hud.map.hint');
+        // The host lets presses through to the game; the button takes them.
+        expect(emittedRule('.map-button')).toMatch(/pointer-events:\s*auto/);
+    });
+
+    it('focus puts the cursor on the leader, and the arrows move it over the explored map', () => {
+        const h = mount();
+        const { button, key } = parts(h);
+        expect(h.fixture.componentInstance.cursor()).toBeNull();
+        button.focus();
+        h.flush();
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 5, y: 4 });
+        const right = key('ArrowRight');
+        expect(right.defaultPrevented).toBe(true);
+        key('ArrowDown');
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 6, y: 5 });
+        // The room's top wall ring is row 2; above it is unexplored.
+        key('ArrowUp');
+        key('ArrowUp');
+        key('ArrowUp');
+        key('ArrowUp');
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 6, y: 2 });
+        // Not an arrow: left for the button (Enter clicks it) and the overlay.
+        expect(key('Enter').defaultPrevented).toBe(false);
+        button.blur();
+        h.flush();
+        expect(h.fixture.componentInstance.cursor()).toBeNull();
+    });
+
+    it('Enter, Space or A walks to the cursor; never to the leader’s own tile', () => {
+        const h = mount();
+        const { button, key, press, walks } = parts(h);
+        button.focus();
+        h.flush();
+        press();
+        expect(walks).toEqual([]);
+        key('ArrowRight');
+        key('ArrowRight');
+        press();
+        expect(walks).toEqual([{ x: 7, y: 4 }]);
+    });
+
+    it('a click or a tap walks to the tile under it, measured off the canvas box', () => {
+        const h = mount();
+        const { button, walks } = parts(h);
+        // 40 x 24 tiles at 6 px is a 240 x 144 bitmap, drawn here at half size.
+        vi.spyOn(h.mainCanvas, 'getBoundingClientRect').mockReturnValue(
+            { left: 10, top: 20, width: 120, height: 72, right: 130, bottom: 92, x: 10, y: 20, toJSON: () => ({}) } as DOMRect,
+        );
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 10 + 3 * 12 + 1, clientY: 20 + 3 * 10 + 1 }));
+        expect(walks).toEqual([{ x: 12, y: 10 }]);
+        // A mouse press never takes focus: Space stays the game's attack.
+        const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        button.dispatchEvent(down);
+        expect(down.defaultPrevented).toBe(true);
+    });
+
+    it('draws the cursor as four corner brackets round its tile, over everything, only while focused', () => {
+        const h = mount();
+        const { button } = parts(h);
+        button.focus();
+        h.flush();
+        const frame = lastFrame(h.main);
+        const at = frame.findIndex(call => call[0] === 'strokeStyle' && call[1] === MARKER_COLOURS.cursor);
+        expect(at).toBeGreaterThan(0);
+        const cursor = frame.slice(at);
+        // The leader on (5, 4): the box spans tiles 4-6 by 3-5.
+        expect(cursor).toContainEqual(['moveTo', 4 * PX + PX, 3 * PX]);
+        expect(cursor).toContainEqual(['lineTo', 4 * PX, 3 * PX]);
+        expect(cursor).toContainEqual(['lineTo', 7 * PX, 6 * PX]);
+        expect(cursor.at(-1)).toEqual(['stroke']);
+        expect(cursor.filter(call => call[0] === 'moveTo')).toHaveLength(4);
+
+        button.blur();
+        h.flush();
+        expect(lastFrame(h.main)).not.toContainEqual(['strokeStyle', MARKER_COLOURS.cursor]);
+    });
+
+    it('is disabled, and drops its cursor, when the leader is blinded', () => {
+        const h = mount();
+        const { button, key, press, walks } = parts(h);
+        button.focus();
+        h.flush();
+        key('ArrowRight');
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 6, y: 4 });
+        const [leader, ...rest] = h.store.entities();
+        h.store.entities.set([{ ...leader, statuses: [{ type: 'blinker' }] }, ...rest]);
+        h.flush();
+        expect(button.disabled).toBe(true);
+        expect(h.fixture.componentInstance.cursor()).toBeNull();
+        press();
+        expect(walks).toEqual([]);
+    });
+
+    it('says where the cursor is from the leader and what the map shows there', () => {
+        const h = mount(representativeState(), englishInstant());
+        const { button, key, live } = parts(h);
+        button.focus();
+        h.flush();
+        expect(live()).toBe('You are here');
+        key('ArrowRight');
+        expect(live()).toBe('1 east: a teammate');
+        for (let i = 0; i < 6; i++) key('ArrowRight');
+        for (let i = 0; i < 7; i++) key('ArrowDown');
+        // (12, 11): the stairs.
+        expect(live()).toBe('7 east, 7 south: the stairs');
+        key('ArrowLeft');
+        key('ArrowLeft');
+        key('ArrowLeft');
+        // (9, 11): a trap found.
+        expect(live()).toBe('4 east, 7 south: a trap');
+        key('ArrowUp');
+        expect(live()).toBe('4 east, 6 south: open ground');
+        for (let i = 0; i < 10; i++) key('ArrowLeft');
+        // Past the room's floor to its west wall ring (x 2).
+        expect(live()).toBe('3 west, 6 south: a wall');
     });
 });

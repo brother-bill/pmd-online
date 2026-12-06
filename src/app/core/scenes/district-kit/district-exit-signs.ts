@@ -231,3 +231,37 @@ export function exitChevronTips(
     }
     return tips;
 }
+
+/**
+ * Where the columns of chevrons sit across a sign's road, as offsets from
+ * the road's middle line: one column every `laneSpacingPx`, spread evenly
+ * and centered, so a wide road mouth (the Guild Grounds' 96 px road south)
+ * is marked across its width. A road narrower than two lanes keeps the one
+ * column down its middle.
+ */
+export function exitChevronLanes(
+    sign: Pick<ExitSign, 'path' | 'dir'>,
+    laneSpacingPx: number = BALANCE.exitMarker.chevronLaneSpacingPx,
+): number[] {
+    const { path, dir } = sign;
+    const across = dir === 'left' || dir === 'right' ? path.h : path.w;
+    const count = Math.max(1, Math.floor(across / laneSpacingPx));
+    const step = across / count;
+    return Array.from({ length: count }, (_, i) => (i + 0.5) * step - across / 2);
+}
+
+/**
+ * Every chevron tip on a sign's road, row by row in walking order (the last
+ * row is at the trigger): `exitChevronTips` down the middle, repeated in
+ * each of `exitChevronLanes`' columns.
+ */
+export function exitChevronRows(
+    sign: Pick<ExitSign, 'path' | 'dir'>,
+    spacingPx: number = BALANCE.exitMarker.chevronSpacingPx,
+    laneSpacingPx: number = BALANCE.exitMarker.chevronLaneSpacingPx,
+): MapPoint[][] {
+    const horizontal = sign.dir === 'left' || sign.dir === 'right';
+    const lanes = exitChevronLanes(sign, laneSpacingPx);
+    return exitChevronTips(sign, spacingPx).map(tip =>
+        lanes.map(offset => (horizontal ? { x: tip.x, y: tip.y + offset } : { x: tip.x + offset, y: tip.y })));
+}

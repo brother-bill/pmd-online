@@ -3,6 +3,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { BeachIntroScene } from './beach-intro.scene';
 import { INTRO_BEAT } from './intro-owed';
+import { TUTORIAL_REWARD, TUTORIAL_RUN_OPEN_FLAG } from '../../config/tutorial.config';
 import { BEACH_BACKDROP_KEY, BEACH_STAGE, BEACH_STAGE_FRAME } from './beach-stage';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -38,6 +39,7 @@ function makeScene(opts: {
     const crashReports = fakeCrashReports();
     const flags = new Set(opts.flags ?? []);
     const company = opts.company ?? (() => false);
+    const said: unknown[][] = [];
     const scene = Object.assign(Object.create(BeachIntroScene.prototype), {
         crashReports,
         db: { saveGeneration: 0, withSaveMutation: async (_generation: number, active: () => boolean, work: (owned: () => boolean) => Promise<void>) => { if (active()) await work(active); } },
@@ -45,15 +47,22 @@ function makeScene(opts: {
         run: { isActive: () => false, startTutorialRun: vi.fn(() => void order.push('run')) },
         session: { isActive: () => company(), hasCompany: () => company() },
         tutorialSkip: { action: {}, register: vi.fn(() => vi.fn()) },
-        storySay: { createSession: () => ({ retire: vi.fn(), hold: (work: () => Promise<unknown>) => work(), say: async () => ({}) }) },
+        storySay: { createSession: () => ({ retire: vi.fn(), hold: (work: () => Promise<unknown>) => work(),
+            say: async (lines: unknown[]) => { said.push(lines); order.push('notice'); return {}; } }) },
         storyDirector: director,
         storyState: {
             hasBeat: async (beat: string) => director.beats.has(beat),
             cast: async () => ({ original: pair, current: pair }),
             speciesName: (species: string) => species,
         },
-        save: { getStoryFlag: async (flag: string) => flags.has(flag) },
-        trans: { instant: (key: string) => key },
+        save: {
+            getStoryFlag: async (flag: string) => flags.has(flag),
+            setStoryFlag: vi.fn(async (flag: string, value = true) => {
+                if (value) flags.add(flag); else flags.delete(flag);
+                order.push(`${flag}:${value}`);
+            }),
+        },
+        trans: { instant: (key: string, params?: Record<string, unknown>) => params ? `${key} ${JSON.stringify(params)}` : key },
         scene: { isActive: () => true },
         stageStory: vi.fn(async (script: { cast: unknown }, awoken: (() => Promise<void>) | null) => {
             staged.push({ cast: script.cast, intro: awoken !== null });
@@ -71,7 +80,7 @@ function makeScene(opts: {
         transitionToLazy: vi.fn(async (key: string) => void order.push(key)),
         ensureScene: vi.fn(async () => Scenes.Plot),
     });
-    return { scene, director, staged, order, pair, crashReports };
+    return { scene, director, staged, order, pair, crashReports, flags, said };
 }
 
 const play = (scene: object) =>
@@ -87,7 +96,7 @@ describe('BeachIntroScene', () => {
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
         // beach → plea → run-off → tutorial B1F: the awakening is spent
         // before the plea is asked, and the square never comes up.
-        expect(order).toEqual(['cold open', `seam:${INTRO_BEAT}`, 'plea', 'run', Scenes.Dungeon]);
+        expect(order).toEqual(['cold open', `seam:${INTRO_BEAT}`, 'plea', `${TUTORIAL_RUN_OPEN_FLAG}:true`, 'run', Scenes.Dungeon]);
         expect(scene.run.startTutorialRun).toHaveBeenCalledOnce();
         expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon);
         expect(scene.transitionTo).not.toHaveBeenCalled();
@@ -124,7 +133,25 @@ describe('BeachIntroScene', () => {
         // Not asked: the rescue's home is the square, which settles it.
         expect(director.moments).toEqual([]);
         expect(director.played).not.toHaveBeenCalled();
-        expect(order).toEqual(['plea', 'run', Scenes.Dungeon]);
+        expect(order).toEqual(['plea', `${TUTORIAL_RUN_OPEN_FLAG}:true`, 'run', Scenes.Dungeon]);
+    });
+
+    it('a run that a reload ended unsettled is told, once, what it lost and what a skip does not pay, before the plea', async () => {
+        // Owner 2026-12-04: "refreshing mid-tutorial behaves like a skip".
+        // The run-open flag is still raised: the floor's finds never reached the save.
+        const { scene, order, flags, said } = makeScene({ held: [INTRO_BEAT], flags: [TUTORIAL_RUN_OPEN_FLAG] });
+        await play(scene);
+
+        expect(said).toEqual([[`story.tutorial.restart.notice ${JSON.stringify({ money: TUTORIAL_REWARD.money, rp: TUTORIAL_REWARD.rp })}`]]);
+        // Lowered before the notice (never shown twice), raised again by the new run.
+        expect(order).toEqual([`${TUTORIAL_RUN_OPEN_FLAG}:false`, 'notice', 'plea', `${TUTORIAL_RUN_OPEN_FLAG}:true`, 'run', Scenes.Dungeon]);
+        expect(flags.has(TUTORIAL_RUN_OPEN_FLAG)).toBe(true);
+    });
+
+    it('a plea after a settled run (a faint or an escape) or a first plea shows no notice', async () => {
+        const { scene, said } = makeScene({ held: [INTRO_BEAT] });
+        await play(scene);
+        expect(said).toEqual([]);
     });
 
     it('a peer who joined during the plea sends "Let\'s go" to the square, not the tutorial', async () => {

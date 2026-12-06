@@ -16,10 +16,13 @@ import {
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
-import { TransferNoticeService } from '../transfer/transfer-notice.service';
+import { TransferNoticeService, type TransferNotice } from '../transfer/transfer-notice.service';
+import { SceneService } from '../scene/scene.service';
+import { Scenes } from '../../../shared/enums/scenes';
 import { decideSyncAction } from './sync-decision';
 import { boardCompletionOutcome } from './board-completion';
 import type { BoardCompletionOutcome } from './board-completion';
@@ -31,13 +34,17 @@ import {
     readParkedSave,
     readPendingRestore,
     readSaveOwner,
+    readSetAsideSave,
     removeParkedSave,
     writeParkedSave,
     writeRestorePending,
     writeSaveOwner,
+    writeSetAsideSave,
     type ParkedSave,
     type PendingRestore,
+    type SetAsideReason,
 } from './save-owner';
+import { freshOverMature, hasRealProgress } from './save-progress';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
 import { blobPlaytime, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
@@ -123,6 +130,22 @@ export interface SaveConflict {
     readonly server: PmdSaveBlob;
     /** This device's snapshot, as it stood when the conflict was raised. */
     readonly local: PmdSaveBlob;
+    /**
+     * Whether this device put its own save aside when the question was
+     * raised (`SyncService.setAsideLocalSave`), so that "Use the cloud save"
+     * leaves a copy Settings → Save slots can download. False when the
+     * browser refused it (storage full): the dialog then says that choosing
+     * the cloud save loses this device's save, rather than promise a backup.
+     */
+    readonly deviceKept: boolean;
+    /**
+     * When the device save was last played (its profile's `updatedAt`), on
+     * the server's clock where this device has measured its own against it
+     * (`SyncService.onServerClock`): the cloud column is dated by the server
+     * copy's `savedAt`, and a slow device clock must not make its own save
+     * look older than it is.
+     */
+    readonly localPlayedAt: string;
 }
 
 /**
@@ -155,10 +178,50 @@ export const OTHER_ACCOUNT_NOTICE = 'transfer.sync.otherAccount';
 /** The banner line when this account's own save, put aside here earlier, comes back. */
 export const UNPARKED_NOTICE = 'transfer.sync.unparked';
 /**
+ * The banner lines when the cloud save is restored over a new game that had
+ * made no real progress (`save-progress.ts`): with that new game put aside
+ * (Settings → Save slots can download it), or not (storage full, or the copy
+ * already put aside there holds more).
+ */
+export const FRESH_SET_ASIDE_NOTICE = 'transfer.sync.freshSetAside';
+export const FRESH_REPLACED_NOTICE = 'transfer.sync.freshReplaced';
+/**
  * The banner line when api-time refuses the save with a 401: the session is
  * over and could not be renewed. It carries the Sign in button.
  */
 export const CLOUD_SAVE_PAUSED_NOTICE = 'transfer.sync.paused';
+/**
+ * The banner line after a reload into a save restored while the game was
+ * past the title (`reloadIfRestoredInPlay`), when the restore said nothing
+ * of its own.
+ */
+export const RESTORED_RELOAD_NOTICE = 'transfer.sync.restoredReload';
+
+/**
+ * The scenes before the game proper: nothing in them reads the save as it
+ * plays, so a save restored while one runs needs no reload. Every other scene
+ * (the quiz, the beach, the square, a floor) is playing a save.
+ */
+const FRONT_DOOR_SCENES: ReadonlySet<string> = new Set<string>([
+    Scenes.Boot,
+    Scenes.Preloader,
+    Scenes.Intro,
+    Scenes.Title,
+    Scenes.MainMenu,
+]);
+
+/**
+ * What the title's Play may route from (`SyncService.readyForPlay`):
+ *
+ * - `guest`: no account session, so the local save is the only one.
+ * - `ready`: the account session's reconcile has had the server's answer,
+ *   and the local save is the one that stands (restored, pushed or in sync).
+ * - `asking`: it has, and a question about the save is on screen
+ *   (`conflict` or `foreignSave`). Its answer decides the save.
+ * - `unanswered`: the server gave no answer (offline, a 5xx, a refused
+ *   session). The local save may not be the account's.
+ */
+export type PlaySaveState = 'guest' | 'ready' | 'asking' | 'unanswered';
 
 /**
  * How one PUT ended: stored, not stored, refused as superseded and the server
@@ -257,6 +320,19 @@ export class SyncService {
     private readonly reloadPage = inject(PAGE_RELOAD);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
+    /** The server's clock: what a save is stamped with, and what corrects this device's (`onServerClock`). */
+    private readonly clock = inject(ServerClock);
+    /** Which scene is running, so a restore past the title reloads into it (`reloadIfRestoredInPlay`). */
+    private readonly scenes = inject(SceneService);
+
+    /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
+    private imports = 0;
+    /**
+     * Has this page imported a save under a running scene and asked for a
+     * reload (`reloadIfRestoredInPlay`)? From then on nothing is pushed: the
+     * scene may still write onto the restored save before the page goes.
+     */
+    private reloadingIntoRestore = false;
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -563,7 +639,10 @@ export class SyncService {
             missions,
             ...(home === undefined ? {} : { home }),
             ...(townRecords === undefined ? {} : { townRecords }),
-            savedAt: new Date().toISOString(),
+            // The server's clock where this device has measured it, so a
+            // device clock that is off does not stamp its save older or
+            // newer than it is against every other device's.
+            savedAt: this.clock.now().toISOString(),
             schemaVersion: SAVE_SCHEMA_VERSION,
             // Slot 1 says nothing, exactly as before slots: absent IS slot 1.
             ...(this.slot === DEFAULT_SAVE_SLOT ? {} : { slot: this.slot }),
@@ -668,6 +747,8 @@ export class SyncService {
         // The slot was reset under this page: what it holds is the save the
         // reset threw away (`slotResetHere`).
         if (this.slotResetHere) return 'failed';
+        // A save restored under a running scene, the page reloading into it.
+        if (this.reloadingIntoRestore) return 'failed';
         // The story browser's dev slot (`StoryDevStateService`) is never a
         // save anybody played, so no path pushes it, reconciliation included.
         if (this.storyDev.active()) return 'failed';
@@ -862,7 +943,64 @@ export class SyncService {
     private async raiseConflictFrom(body: unknown, local: PmdSaveBlob): Promise<void> {
         const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
         const server = parsed.success ? oneSlot(parsed.data) : await this.pullSnapshot();
-        if (server) this._conflict.set({ server, local });
+        if (server) this.raiseConflict(server, local);
+    }
+
+    /**
+     * Put the restore-or-keep question to the player. The device save is put
+     * aside first, so "Use the cloud save" leaves a copy, and the dialog says
+     * whether it could be (`SaveConflict.deviceKept`).
+     */
+    private raiseConflict(server: PmdSaveBlob, local: PmdSaveBlob): void {
+        const deviceKept = this.setAsideLocalSave(local, 'chose-cloud');
+        this._conflict.set({ server, local, deviceKept, localPlayedAt: this.onServerClock(local.profile.updatedAt) });
+    }
+
+    /**
+     * Put this device's save (`local`, or the save as it reads now) aside in
+     * the slot in use (`SET_ASIDE_SAVE_KEY`), before another save replaces
+     * it. True when the copy reads back.
+     *
+     * Never for a restore that is pending (the database is half one save and
+     * half another, and nobody's), and never for a new install with nothing
+     * in it. `keepBetter` keeps a copy already put aside that has real
+     * progress from being replaced by one that has none: a new game put
+     * aside is worth less than the save it would push out.
+     */
+    private async setAsideCurrentSave(reason: SetAsideReason, keepBetter = false): Promise<boolean> {
+        if (readPendingRestore()) return false;
+        let local: PmdSaveBlob;
+        try {
+            if (await this.save.isFreshInstall()) return false;
+            local = await this.buildSaveBlob();
+        } catch {
+            return false;
+        }
+        return this.setAsideLocalSave(local, reason, keepBetter);
+    }
+
+    private setAsideLocalSave(local: PmdSaveBlob, reason: SetAsideReason, keepBetter = false): boolean {
+        if (readPendingRestore()) return false;
+        if (keepBetter && !hasRealProgress(local)) {
+            const existing = readSetAsideSave();
+            const parsed = existing ? PmdSaveBlobSchema.safeParse(existing.blob) : null;
+            if (parsed?.success && hasRealProgress(parsed.data)) return false;
+        }
+        return writeSetAsideSave({ setAsideAt: this.clock.now().toISOString(), reason, blob: local });
+    }
+
+    /**
+     * A time this device stamped with its own clock (a profile's
+     * `updatedAt`), moved onto the server's clock when this device has
+     * measured how far off it is (`ServerClock.deviceOffsetMs`), so it can be
+     * weighed against a `savedAt` another device stamped. Unchanged when the
+     * server has never answered, or the stamp is not a time.
+     */
+    private onServerClock(deviceIso: string): string {
+        const offset = this.clock.deviceOffsetMs();
+        const at = Date.parse(deviceIso);
+        if (offset === null || !Number.isFinite(offset) || offset === 0 || !Number.isFinite(at)) return deviceIso;
+        return new Date(at + offset).toISOString();
     }
 
     /** Login-time pull; null when signed out, unreachable, or no server save. */
@@ -1074,7 +1212,10 @@ export class SyncService {
             (async () => {
                 const server = await this.pullServerSave();
                 if (!server) return false;
+                const importsBefore = this.imports;
+                const noticeBefore = this.notices.notice();
                 await this.adoptServerSave(server);
+                this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
                 return true;
             })(),
         );
@@ -1098,6 +1239,8 @@ export class SyncService {
         userId: number | null = this.userId(),
     ): Promise<void> {
         if (server.blob) {
+            // The save the Guild's copy replaces stays on this device.
+            if (!localIsFresh) await this.setAsideCurrentSave('adopted', true);
             await this.restoreFromServer(server.blob, userId);
             this.adoptRevision(server.revision, userId);
             this.notices.show('transfer.sync.adopted');
@@ -1216,6 +1359,78 @@ export class SyncService {
     }
 
     /**
+     * The title's Play waits on this before it reads the save (Discord
+     * #feedback, 2026-12-04: signing in on a second device started the
+     * personality quiz, because Play read the empty local save while the
+     * cloud save was still on its way). Resolves once the save on this device
+     * is the one to route from: at once for a guest, and for an account
+     * session (signed in, or a restore still asking whose the cookies are)
+     * once its reconcile has had the server's answer, or has failed to get
+     * one (`PlaySaveState`).
+     *
+     * It never pulls on its own: it joins the pass in flight, or starts the
+     * one this session still owes (a boot pass that got no answer is retried
+     * by the press, as a checkpoint would retry it). Unbounded: the caller
+     * bounds its wait (`SAVE_SYNC.playWaitMs`), and the pass goes on after.
+     */
+    async readyForPlay(): Promise<PlaySaveState> {
+        await this.auth.sessionReady;
+        await this.auth.whenSettled();
+        if (!this.auth.isSignedIn()) return 'guest';
+        if (this.sessionPass) await this.sessionPass.catch(() => undefined);
+        else if (this.reconcileOwed()) await this.reconcileSession().catch(() => undefined);
+        await this.settled();
+        if (!this.auth.isSignedIn()) return 'guest';
+        if (this.offerOpen()) return 'asking';
+        return this.reconcileOwed() ? 'unanswered' : 'ready';
+    }
+
+    /**
+     * Would `readyForPlay` wait right now? A restore is asking whose session
+     * the cookies hold, or an account session's reconcile is owed or running.
+     * What the title reads to show "Loading your save…" at all, so a guest's
+     * Play does not flash it.
+     */
+    playMayWait(): boolean {
+        if (this.auth.resolving()) return true;
+        if (!this.auth.isSignedIn()) return false;
+        return this.reconcileOwed() || this.sessionPass !== null || this.reconciling !== null;
+    }
+
+    /**
+     * A save was imported (`imports` moved since `importsBefore`) while the
+     * game was past the title: the quiz, the beach, the square. That scene
+     * read the save before the import and goes on playing what it read, and
+     * its own writes (the quiz's starter and partner, say) would land on the
+     * restored save. So the page reloads into the restored save, the same
+     * reload a reset adopted from the server does (`adoptServerSave`), with
+     * the line the restore said (or `RESTORED_RELOAD_NOTICE`) parked to be
+     * said after it. Nothing is pushed in between (`reloadingIntoRestore`).
+     *
+     * At the title nothing has read the save yet: Play waits for the restore
+     * (`readyForPlay`) and routes from it, so there is nothing to reload.
+     */
+    private reloadIfRestoredInPlay(importsBefore: number, noticeBefore: TransferNotice | null): void {
+        if (this.imports === importsBefore || this.reloadingIntoRestore || !this.playingPastFrontDoor()) return;
+        this.reloadingIntoRestore = true;
+        if (this.pushTimer) {
+            clearTimeout(this.pushTimer);
+            this.pushTimer = null;
+        }
+        // The restore's own line, when it said one (the new game put aside,
+        // another account's save parked): the reload would cut it short.
+        const said = this.notices.notice();
+        parkRevisionNotice(said && said !== noticeBefore && !said.params ? said.key : RESTORED_RELOAD_NOTICE);
+        this.reloadPage();
+    }
+
+    /** Is a scene running that plays the save (`FRONT_DOOR_SCENES` are the ones that do not)? */
+    private playingPastFrontDoor(): boolean {
+        const key = this.scenes.getCurrentScene()?.scene.key;
+        return key !== undefined && !FRONT_DOOR_SCENES.has(key);
+    }
+
+    /**
      * Post-login resolution (doc 09 §2), for the interactive sign-in. Returns
      * what happened so the dialog can narrate it; 'offer-restore' is returned
      * WITHOUT acting — the choice goes on `conflict()` and the player answers
@@ -1244,6 +1459,8 @@ export class SyncService {
     private runResolve(): Promise<SyncOutcome> {
         if (this.resolvePass) return this.resolvePass;
         const session = this.session;
+        const importsBefore = this.imports;
+        const noticeBefore = this.notices.notice();
         const work = this.resolveNow(session).then(({ outcome, answered }) => {
             // Recorded before the gate opens, so a checkpoint waiting on it
             // finds the session reconciled. A session that started during
@@ -1258,6 +1475,7 @@ export class SyncService {
                 if (!this.offerOpen()) this.claimOwnership();
             }
             this.lastOutcome = outcome;
+            this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
             return outcome;
         });
         const pass: Promise<SyncOutcome> = (this.resolvePass = this.hold(work).finally(() => {
@@ -1349,18 +1567,37 @@ export class SyncService {
         // on screen — so it is the base of the next PUT.
         this.adoptRevision(pulled.revision, userId);
 
-        const action: SyncAction = decideSyncAction({
+        let action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
-            localUpdatedAt: profile.updatedAt,
+            // Stamped by this device's clock, and weighed against a `savedAt`
+            // another device stamped: on the server's clock where known.
+            localUpdatedAt: profile.updatedAt ? this.onServerClock(profile.updatedAt) : profile.updatedAt,
             localIsFresh,
             lastSyncedSavedAt: stamp?.savedAt ?? null,
         });
 
-        if (action === 'in-sync' && serverBlob) {
+        // The local save, for every branch that weighs it against the cloud's.
+        // One that cannot be assembled (over a size bound) is weighed by
+        // nothing here: a push of it says why (`refusedTooLarge`).
+        const local = serverBlob && action !== 'restore-silent' ? await this.buildSaveBlob().catch(() => null) : null;
+        if (session !== this.session) return null;
+        if (serverBlob && local) {
+            // A new game never replaces a save with real progress, whichever
+            // the clocks call newer and whoever owns it (the Discord report
+            // of 2026-12-04: site data cleared, a guest game, a sign-in, and
+            // that game PUT over 33 Pokémon). The cloud save comes back, and
+            // the new game is put aside on this device.
+            if (freshOverMature(local, serverBlob)) return this.restoreOverFresh(serverBlob, local, userId);
+            // A save nobody owns, that has progress of its own, against a
+            // cloud save that has some too: two games, and a clock cannot
+            // say which one the player means. Asked, never pushed.
+            if (action === 'push' && owner === null && hasRealProgress(serverBlob)) action = 'offer-restore';
+        }
+
+        if (action === 'in-sync' && serverBlob && local) {
             // The server holds the snapshot this device accepted. Nothing to
             // ask — but there may still be something to SEND, so the local
             // save is weighed against what it looked like when we accepted.
-            const local = await this.buildSaveBlob();
             if (this.unchangedSinceSync(local, stamp, serverBlob)) {
                 return { action: 'in-sync', done: true };
             }
@@ -1375,8 +1612,7 @@ export class SyncService {
             await this.restoreFromServer(serverBlob, userId);
             return { action: 'restore-silent', done: true };
         }
-        if (serverBlob) {
-            const local = await this.buildSaveBlob();
+        if (serverBlob && local) {
             // Belt and braces behind the stamp: a device with no stamp yet
             // (first boot after this fix shipped, cleared storage, a second
             // browser profile) can still be holding a byte-identical save,
@@ -1393,10 +1629,24 @@ export class SyncService {
             if (sameSaveIgnoringPlaytime(local, serverBlob)) {
                 return this.mergePlaytimeDuringResolve(serverBlob, userId, session);
             }
-            this._conflict.set({ server: serverBlob, local });
+            this.raiseConflict(serverBlob, local);
             return { action: 'offer-restore', done: false, serverBlob };
         }
         return { action: 'offline', done: true };
+    }
+
+    /**
+     * The cloud save has real progress and the local save has none
+     * (`freshOverMature`): restore the cloud save, putting the new game aside
+     * first, and say so. Not a question: there is nothing on this device a
+     * player could mean to keep over their game, and the copy put aside is
+     * one download away (Settings → Save slots) if they did.
+     */
+    private async restoreOverFresh(server: PmdSaveBlob, local: PmdSaveBlob, userId: number | null): Promise<SyncOutcome> {
+        const kept = this.setAsideLocalSave(local, 'fresh-over-mature', true);
+        await this.restoreFromServer(server, userId);
+        this.notices.show(kept ? FRESH_SET_ASIDE_NOTICE : FRESH_REPLACED_NOTICE);
+        return { action: 'restore-silent', done: true };
     }
 
     /**
@@ -1483,7 +1733,7 @@ export class SyncService {
             // the import (`PendingRestore`). A browser that refuses it is as
             // full as one that refused the park: ask, never replace.
             if (!kept || !this.beginRestore(userId)) {
-                this._conflict.set({ server: pulled.blob, local });
+                this.raiseConflict(pulled.blob, local);
                 return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
             }
             await this.restoreFromServer(pulled.blob, userId);
@@ -1577,6 +1827,7 @@ export class SyncService {
             return false;
         }
         if (!this.beginRestore(parked.userId)) return false;
+        this.imports++;
         await this.save.importBlob(parsed.data);
         if (parked.stamp) writeLastSynced(parked.stamp);
         if (parked.revision !== null) this.adoptRevision(parked.revision, parked.userId);
@@ -1630,6 +1881,10 @@ export class SyncService {
         const pending = this._conflict();
         if (!pending) return;
         try {
+            // The device save is put aside again as it is NOW (the player may
+            // have played on while the question was up). If the browser
+            // refuses, the copy put aside when the question was raised stays.
+            await this.setAsideCurrentSave('chose-cloud');
             await this.restoreFromServer(pending.server);
             // The account's own cloud save is what this device holds now.
             this.claimOwnership();
@@ -1729,6 +1984,7 @@ export class SyncService {
     async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
         const sameAccount = userId !== null && !readPendingRestore() && this.localOwner() === userId;
         if (userId !== null) this.beginRestore(userId);
+        this.imports++;
         const kept = await this.save.importBlob(blob, { keepKnownRecipes: sameAccount, keepPlaytime: sameAccount });
         if (userId !== null) writeSaveOwner(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally

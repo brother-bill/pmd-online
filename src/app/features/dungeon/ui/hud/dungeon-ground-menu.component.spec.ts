@@ -58,6 +58,8 @@ function render(
         providers: [
             { provide: TutorialSkipState, useValue: tutorialSkip },
             { provide: DungeonTurnStore, useValue: {
+                // The main page's purse: Poké picked up on this run
+                runMoney: () => 0,
                 inventory: signal(inventory),
                 // The Items/Throw titles' counter; its live wiring is the bag spec's
                 inventorySlots: () => inventory.length,
@@ -70,7 +72,7 @@ function render(
                 isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(onCarpet), shopHostile: signal(false),
             } },
-            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false } },
+            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },

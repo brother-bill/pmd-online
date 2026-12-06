@@ -72,6 +72,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS]: 'story.controls.action.dungeonFoldRequests',
     [INPUT_ACTIONS.DUNGEON_HUD_FOCUS]: 'story.controls.action.dungeonHudFocus',
     [INPUT_ACTIONS.DUNGEON_TALK]: 'story.controls.action.dungeonTalk',
+    [INPUT_ACTIONS.DUNGEON_MAP_WALK]: 'story.controls.action.dungeonMapWalk',
 };
 
 export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
@@ -106,7 +107,9 @@ export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, reado
     // right button held to turn, and what stops a walk. Then Wait: Sprint
     // held with the attack press (owner 2026-12-02), a chord of two bindings
     // rather than an action of its own, so it has no row to remap.
-    dungeon: ['story.controls.intro.dungeon', 'story.controls.intro.dungeonWait'],
+    // The minimap's walk (owner 2026-12-04): a click or a tap on the map, or
+    // its cursor by keyboard and pad.
+    dungeon: ['story.controls.intro.dungeon', 'story.controls.intro.dungeonWait', 'story.controls.intro.dungeonMap'],
 };
 
 /** Keys whose `keyToken` is not already readable as written. */

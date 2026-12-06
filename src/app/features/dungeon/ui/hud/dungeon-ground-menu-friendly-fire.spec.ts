@@ -56,6 +56,8 @@ function render(inBlast: number, answer: boolean) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
+                // The main page's purse: Poké picked up on this run
+                runMoney: () => 0,
                 inventory: signal([]),
                 looseCount: () => 0,
                 playerEntity: signal(leader(inBlast)),
@@ -67,7 +69,7 @@ function render(inBlast: number, answer: boolean) {
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false),
                 shopHostile: signal(false),
             } },
-            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false } },
+            { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },

@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -33,19 +34,14 @@ function stripComments(source: string): string {
     return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 }
 
-function sourceFiles(dir: string, out: string[] = []): string[] {
-    for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) sourceFiles(full, out);
-        else if (entry.endsWith('.ts') && !entry.endsWith('.spec.ts')) out.push(full);
-    }
-    return out;
+function sourceFiles(dir: string): readonly string[] {
+    return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
 const FILES = sourceFiles(SRC).map(path => ({
     path,
     name: path.slice(SRC.length + 1),
-    source: stripComments(readFileSync(path, 'utf8')),
+    source: stripComments(appSourceText(path)),
 }));
 
 /** Anything that reads the local save's tradeable contents. */

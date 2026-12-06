@@ -1,0 +1,532 @@
+import { vi } from 'vitest';
+
+// The resolver's EventBus wraps a Phaser emitter; the shared stub, never an inline one.
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { BALANCE, applyEnemyDamageTuning } from '../../../shared/config/balance.config';
+import {
+    DEFAULT_PMD_STAT_STAGES,
+    calculatePMDDamage,
+    explainPMDDamage,
+    stageToMultiplier,
+    type PMDDamageExplanation,
+    type PMDDamageModifierId,
+} from '../../../shared/lib/pokemon-data';
+import type { PMDDamageContext } from '../../../shared/lib/pokemon-data/pmd-types';
+import { pmdWeatherScalar } from '../../../shared/lib/pokemon-data/pmd-damage';
+import {
+    PMD_ERRATIC_IMMUNE,
+    PMD_ERRATIC_NOT_EFFECTIVE,
+    PMD_ERRATIC_SUPER,
+    PMD_IMMUNE,
+    PMD_NOT_EFFECTIVE,
+    PMD_SUPER_EFFECTIVE,
+    PMD_TRUE_IMMUNE,
+    toPMDEffectiveness,
+} from '../../../shared/lib/pokemon-data/pmd-type-effectiveness';
+import { dexHitCount, rollHitCount } from '../../../shared/lib/pokemon-data/move-rules/multi-hit';
+import { withGameplayRng } from '../../../shared/lib/util/rng';
+import { describeStatus, type StatusSubject } from '../../dungeon/lib/status/describe-status';
+import { CombatResolver } from '../../dungeon/lib/turn-system/combat-resolver';
+import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import type { CombatResult } from '../../dungeon/lib/turn-system/combat-result';
+import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
+import { iqCritBonus } from '../../dungeon/lib/turn-system/iq-skills';
+import { landedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
+import { MOVE_BOOSTS } from '../../dungeon/lib/turn-system/move-support';
+import { calculateMatchup, defaultInputs, type CalcInputs } from './damage-calculator';
+
+/**
+ * The damage path's claims, one `it` each, against what the code DOES
+ * (#5448 area 3). Every claim names where it is made: a code comment, a
+ * `BALANCE` docstring, the wiki's battle section (`wiki.content.ts`), the
+ * damage calculator's step text (`story.wiki.calculator.step.*`), the
+ * Status panel (`describe-status.ts`, `story.status.*`) or design docs 01,
+ * 16 and 55. A claim the code does not keep is asserted the way the code
+ * behaves, and the `it` says so ("CLAIM WRONG"): the correction is listed in
+ * the pull request, not made here.
+ *
+ * Determinism: the damage function itself draws nothing. Every resolver
+ * strike runs inside `withGameplayRng` on a stream this file owns, which
+ * puts the previous stream back afterwards, so no shared draw is consumed.
+ * Stat stage multipliers are #5447's and are not re-audited here.
+ */
+
+const LEVEL = 50;
+
+function explain(
+    attacker: string,
+    defender: string,
+    move: string,
+    context: Partial<PMDDamageContext> = {},
+): PMDDamageExplanation {
+    return explainPMDDamage(attacker, defender, move, {
+        attackerLevel: LEVEL,
+        defenderLevel: LEVEL,
+        ...context,
+    });
+}
+
+/** The factor a named PMD modifier applied, or undefined when it was ×1 (not traced). */
+function modifier(explanation: PMDDamageExplanation, id: PMDDamageModifierId): number | undefined {
+    return explanation.trace.modifiers.find(entry => entry.id === id)?.factor;
+}
+
+function beforeSpread(explanation: PMDDamageExplanation): number {
+    return explanation.trace.beforeSpread ?? Number.NaN;
+}
+
+// ─── A board for the resolver ───
+
+function body(
+    id: string,
+    speciesName: string,
+    x: number,
+    flags: Partial<DungeonEntity> = {},
+    ability?: string,
+): DungeonEntity {
+    const stats = createEntityStats(speciesName, LEVEL);
+    if (ability !== undefined) stats.ability = ability;
+    return {
+        id,
+        speciesName,
+        pokemonId: '0000',
+        position: { x, y: 1 },
+        direction: 'right',
+        stats,
+        statuses: [],
+        moves: ['Tackle'],
+        isPlayer: false,
+        isAlly: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+        ...flags,
+    };
+}
+
+function board(entities: DungeonEntity[]): TurnEngineContext {
+    return {
+        getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'player',
+        addMessage: () => undefined,
+        removeEntity: () => undefined,
+        applyStatusToEntity: () => true,
+    };
+}
+
+/**
+ * One strike of `attacker`'s move at the body beside it, every draw `r`
+ * (`moveName` undefined: the regular attack). On this file's own stream.
+ */
+function strike(attacker: DungeonEntity, target: DungeonEntity, moveName: string | undefined, r: number): CombatResult {
+    const results = withGameplayRng(() => r, () =>
+        CombatResolver.resolve(attacker, { type: 'attack', ...(moveName ? { moveName } : {}) }, board([attacker, target])));
+    expect(results).toHaveLength(1);
+    return results[0];
+}
+
+function player(species: string, ability?: string, flags: Partial<DungeonEntity> = {}): DungeonEntity {
+    return body('player', species, 1, { isPlayer: true, ...flags }, ability);
+}
+
+function foe(species: string, ability?: string, flags: Partial<DungeonEntity> = {}): DungeonEntity {
+    return body('foe', species, 2, flags, ability);
+}
+
+const status = (type: EntityStatus['type']): EntityStatus => ({ type, turnsLeft: -1 });
+
+const NO_LAYERS: LandedDamageLayers = {
+    flat: false, burnWeakened: false, enemyTuning: null, screenScalar: 1, floorScalar: 1,
+};
+
+/** The strike count the resolver rolls: the dex's `multihit` read as a hit count, then `rollHitCount`. */
+const rollMultihitCount = (multihit: number | number[]): number => rollHitCount(dexHitCount(multihit));
+
+describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FACTOR_TABLE)', () => {
+    it('super effective ×1.4, not very effective ×0.7, a main-series immunity ×0.5 and the four true immunities ×0', () => {
+        expect(toPMDEffectiveness(2)).toBe(PMD_SUPER_EFFECTIVE);
+        expect(PMD_SUPER_EFFECTIVE).toBe(1.4);
+        expect(toPMDEffectiveness(0.5)).toBe(PMD_NOT_EFFECTIVE);
+        expect(PMD_NOT_EFFECTIVE).toBe(0.7);
+        expect(toPMDEffectiveness(0, 'Ground', 'Flying')).toBe(PMD_IMMUNE);
+        expect(PMD_IMMUNE).toBe(0.5);
+        for (const [attack, defend] of [['Normal', 'Ghost'], ['Ghost', 'Normal'], ['Electric', 'Ground'], ['Fighting', 'Ghost']] as const) {
+            expect(toPMDEffectiveness(0, attack, defend)).toBe(PMD_TRUE_IMMUNE);
+        }
+    });
+
+    it('Erratic Player: ×1.7 / ×0.5 / ×0.25, and a true immunity stays ×0', () => {
+        expect(toPMDEffectiveness(2, 'Fire', 'Grass', true)).toBe(PMD_ERRATIC_SUPER);
+        expect(PMD_ERRATIC_SUPER).toBe(1.7);
+        expect(toPMDEffectiveness(0.5, 'Fire', 'Water', true)).toBe(PMD_ERRATIC_NOT_EFFECTIVE);
+        expect(PMD_ERRATIC_NOT_EFFECTIVE).toBe(0.5);
+        expect(toPMDEffectiveness(0, 'Ground', 'Flying', true)).toBe(PMD_ERRATIC_IMMUNE);
+        expect(PMD_ERRATIC_IMMUNE).toBe(0.25);
+        expect(toPMDEffectiveness(0, 'Normal', 'Ghost', true)).toBe(0);
+    });
+
+    it('two weaknesses multiply to ×1.96 (Electric on Water/Flying)', () => {
+        const { result } = explain('Pikachu', 'Wingull', 'Thunder Shock');
+        expect(result.typeEffectiveness).toBeCloseTo(1.96, 10);
+    });
+
+    it('the type swap is middle × PMD factor ÷ main-series factor (wiki bullet, step text "type")', () => {
+        const { trace } = explain('Pikachu', 'Wingull', 'Thunder Shock');
+        const [low, high] = trace.mainlineRange!;
+        expect(trace.middle).toBe((low + high) / 2);
+        expect(trace.mainlineTypeFactor).toBe(4);
+        expect(trace.afterType).toBeCloseTo(trace.middle! * 1.96 / 4, 10);
+    });
+
+    it('a main-series immunity "listed as ×0.5" does exactly 1, every roll (wiki type-chart note says "usually")', () => {
+        // Mud-Slap (Ground) into Pidgey (Flying): the calc returns 0, and no
+        // ratio recovers a 0, so the ×0.5 factor never reaches the damage.
+        const { result, trace } = explain('Sandshrew', 'Pidgey', 'Mud-Slap');
+        expect(trace.pmdTypeFactor).toBe(0.5);
+        expect(trace.middle).toBe(0);
+        expect(new Set(result.damageRolls)).toEqual(new Set([1]));
+        // Psychic on Dark, the same.
+        expect(new Set(explain('Abra', 'Poochyena', 'Confusion').result.damageRolls)).toEqual(new Set([1]));
+    });
+
+    it('calculatePMDDamage clamps a true immunity\'s rolls to 1 but reports effectiveness 0 (pmd-damage.ts header)', () => {
+        const result = calculatePMDDamage('Rattata', 'Gastly', 'Tackle', { attackerLevel: LEVEL });
+        expect(result.typeEffectiveness).toBe(0);
+        expect(new Set(result.damageRolls)).toEqual(new Set([1]));
+    });
+
+    it('CLAIM WRONG (wiki inShort + type-chart note): a true immunity does 0 in the dungeon, not "at least 1"', () => {
+        const hit = strike(player('Rattata'), foe('Gastly'), 'Tackle', 0.5);
+        expect(hit.hit).toBe(true);
+        expect(hit.damage).toBe(0);
+        expect(hit.messages.some(line => line.key === 'dungeon.log.combat.no-effect')).toBe(true);
+        // Electric on Ground, the same.
+        expect(strike(player('Pikachu'), foe('Geodude'), 'Thunder Shock', 0.5).damage).toBe(0);
+    });
+
+    it('the damage calculator agrees with the dungeon: a true immunity is 0–0, "does not affect"', () => {
+        const inputs: CalcInputs = {
+            ...defaultInputs(),
+            attacker: { species: 'Rattata', level: LEVEL, ability: 'Run Away', item: '', stage: 0 },
+            defender: { species: 'Gastly', level: LEVEL, ability: 'Levitate', item: '', stage: 0 },
+            move: 'Tackle',
+        };
+        const matchup = calculateMatchup(inputs);
+        expect(matchup.noDamage).toBe('no-effect');
+        expect(matchup.range).toEqual([0, 0]);
+    });
+
+    it('the regular attack has no type: it hits a Ghost, neutral, with no STAB (wiki "STAB and the regular attack")', () => {
+        const hit = strike(player('Rattata'), foe('Gastly'), undefined, 0.5);
+        expect(hit.damage).toBeGreaterThan(0);
+        const typeless = explain('Rattata', 'Gastly', 'Tackle', { typeless: true });
+        expect(typeless.trace.pmdTypeFactor).toBe(1);
+        expect(typeless.result.isSTAB).toBe(false);
+        expect(modifier(typeless, 'typeless-stab')).toBeCloseTo(1 / 1.5, 10);
+    });
+});
+
+describe('damage claims: STAB and the critical hit', () => {
+    it('a move of the attacker\'s own type gets ×1.5, ×2 with Adaptability (wiki, step text "stab")', () => {
+        expect(explain('Pikachu', 'Rattata', 'Thunder Shock').trace.stab).toBe(1.5);
+        expect(explain('Eevee', 'Rattata', 'Tackle', { attackerAbility: 'Adaptability' }).trace.stab).toBe(2);
+        expect(explain('Pikachu', 'Rattata', 'Tackle').trace.stab).toBe(1);
+    });
+
+    it('a critical hit is about ×1.5, inside the main-series range (DAMAGE_STEPS, step text "critical")', () => {
+        const normal = explain('Pikachu', 'Rattata', 'Thunderbolt');
+        const critical = explain('Pikachu', 'Rattata', 'Thunderbolt', { isCritical: true });
+        expect(critical.trace.mainlineRange![1] / normal.trace.mainlineRange![1]).toBeCloseTo(1.5, 1);
+        expect(beforeSpread(critical) / beforeSpread(normal)).toBeCloseTo(1.5, 1);
+        expect(critical.trace.modifiers.map(entry => entry.id)).toEqual(normal.trace.modifiers.map(entry => entry.id));
+    });
+
+    it(`the critical rate is BALANCE.critRate (${BALANCE.critRate}): one draw, under it is critical`, () => {
+        expect(strike(player('Pikachu'), foe('Rattata'), 'Tackle', BALANCE.critRate - 0.001).isCritical).toBe(true);
+        expect(strike(player('Pikachu'), foe('Rattata'), 'Tackle', BALANCE.critRate).isCritical).toBe(false);
+    });
+
+    it('CLAIM INCOMPLETE (wiki "Critical hits"): Super Luck adds BALANCE.abilities.superLuckCritBonus to the rate', () => {
+        const r = BALANCE.critRate + BALANCE.abilities.superLuckCritBonus - 0.001;
+        expect(strike(player('Pikachu', 'Super Luck'), foe('Rattata'), 'Tackle', r).isCritical).toBe(true);
+        expect(strike(player('Pikachu'), foe('Rattata'), 'Tackle', r).isCritical).toBe(false);
+    });
+
+    it('Sharp Shooter adds 0.15, a literal in iq-skills.ts rather than a BALANCE knob (note only)', () => {
+        const sharp = player('Pikachu');
+        sharp.stats.iqSkills = ['Sharp Shooter'];
+        expect(iqCritBonus(sharp, 'Electric', ['Normal'])).toBe(0.15);
+        const r = BALANCE.critRate + 0.15 - 0.001;
+        expect(strike(sharp, foe('Rattata'), 'Tackle', r).isCritical).toBe(true);
+    });
+
+    it('Type-Advantage Master adds 0.15 more only on a super-effective hit', () => {
+        const master = player('Pikachu');
+        master.stats.iqSkills = ['Type-Advantage Master'];
+        expect(iqCritBonus(master, 'Electric', ['Water', 'Flying'])).toBe(0.15);
+        expect(iqCritBonus(master, 'Electric', ['Normal'])).toBe(0);
+    });
+
+    it('Focus Energy makes it certain; Battle Armor, Shell Armor and Lucky Chant block it', () => {
+        expect(strike(player('Pikachu', undefined, { statuses: [status('focusEnergy')] }), foe('Rattata'), 'Tackle', 0.99).isCritical)
+            .toBe(true);
+        expect(strike(player('Pikachu'), foe('Rattata', 'Battle Armor'), 'Tackle', 0.001).isCritical).toBe(false);
+        expect(strike(player('Pikachu'), foe('Rattata', 'Shell Armor'), 'Tackle', 0.001).isCritical).toBe(false);
+        expect(strike(player('Pikachu'), foe('Rattata', undefined, { statuses: [status('luckyChant')] }), 'Tackle', 0.001).isCritical)
+            .toBe(false);
+    });
+});
+
+describe('damage claims: the PMD multipliers after the type swap (pmd-damage.ts, wiki bullets)', () => {
+    it('a foe\'s hit is divided by 340/256 (about ×0.75)', () => {
+        const foeHit = explain('Rattata', 'Pikachu', 'Tackle', { isTeamMember: false });
+        expect(modifier(foeHit, 'not-team')).toBeCloseTo(256 / 340, 12);
+        expect(modifier(explain('Rattata', 'Pikachu', 'Tackle'), 'not-team')).toBeUndefined();
+    });
+
+    it('Torrent, Blaze, Overgrow and Swarm double a matching move below 25% HP, and only below it', () => {
+        expect(modifier(explain('Charmander', 'Rattata', 'Ember', { attackerAbility: 'Blaze', attackerHpFraction: 0.24 }), 'pinch')).toBe(2);
+        expect(modifier(explain('Charmander', 'Rattata', 'Ember', { attackerAbility: 'Blaze', attackerHpFraction: 0.25 }), 'pinch'))
+            .toBeUndefined();
+        expect(modifier(explain('Charmander', 'Rattata', 'Scratch', { attackerAbility: 'Blaze', attackerHpFraction: 0.1 }), 'pinch'))
+            .toBeUndefined();
+        expect(modifier(explain('Squirtle', 'Rattata', 'Water Gun', { attackerAbility: 'Torrent', attackerHpFraction: 0.1 }), 'pinch')).toBe(2);
+        expect(modifier(explain('Bulbasaur', 'Rattata', 'Vine Whip', { attackerAbility: 'Overgrow', attackerHpFraction: 0.1 }), 'pinch')).toBe(2);
+        expect(modifier(explain('Beedrill', 'Rattata', 'Twineedle', { attackerAbility: 'Swarm', attackerHpFraction: 0.1 }), 'pinch')).toBe(2);
+    });
+
+    it('a pinch holder at low HP gets ×2 once: the main-series ×1.5 does not stack on it', () => {
+        const low = explain('Charmander', 'Rattata', 'Ember', { attackerAbility: 'Blaze', attackerHpFraction: 0.1 });
+        const full = explain('Charmander', 'Rattata', 'Ember', { attackerAbility: 'Blaze', attackerHpFraction: 1 });
+        expect(low.trace.middle).toBe(full.trace.middle);
+        expect(beforeSpread(low)).toBeCloseTo(beforeSpread(full) * 2, 10);
+    });
+
+    it('Guts doubles a physical move while its holder has a condition, and not a special one', () => {
+        expect(modifier(explain('Machop', 'Rattata', 'Karate Chop', { attackerAbility: 'Guts', attackerHasStatus: true }), 'guts')).toBe(2);
+        expect(modifier(explain('Machop', 'Rattata', 'Karate Chop', { attackerAbility: 'Guts' }), 'guts')).toBeUndefined();
+        expect(modifier(explain('Machop', 'Rattata', 'Swift', { attackerAbility: 'Guts', attackerHasStatus: true }), 'guts')).toBeUndefined();
+    });
+
+    it('Marvel Scale divides incoming physical damage by 1.5 while its holder has a condition ("two-thirds")', () => {
+        expect(modifier(explain('Rattata', 'Milotic', 'Tackle', { defenderAbility: 'Marvel Scale', defenderHasStatus: true }), 'marvel-scale'))
+            .toBeCloseTo(1 / 1.5, 12);
+        expect(modifier(explain('Rattata', 'Milotic', 'Swift', { defenderAbility: 'Marvel Scale', defenderHasStatus: true }), 'marvel-scale'))
+            .toBeUndefined();
+    });
+
+    it(`fog: Electric moves ×${BALANCE.fogElectricScalar}; cloudy: every move that is not Normal ×${BALANCE.cloudyNonNormalScalar}`, () => {
+        expect(modifier(explain('Pikachu', 'Rattata', 'Thunder Shock', { weather: 'fog' }), 'weather')).toBe(BALANCE.fogElectricScalar);
+        expect(modifier(explain('Pikachu', 'Rattata', 'Tackle', { weather: 'fog' }), 'weather')).toBeUndefined();
+        expect(modifier(explain('Charmander', 'Rattata', 'Ember', { weather: 'cloudy' }), 'weather')).toBe(BALANCE.cloudyNonNormalScalar);
+        expect(modifier(explain('Charmander', 'Rattata', 'Scratch', { weather: 'cloudy' }), 'weather')).toBeUndefined();
+    });
+
+    it('sun: Fire ×1.5 and Water ×0.5, inside the main-series range (Status panel "sunny")', () => {
+        const clearFire = explain('Charmander', 'Rattata', 'Ember');
+        const sunFire = explain('Charmander', 'Rattata', 'Ember', { weather: 'sunny' });
+        expect(sunFire.trace.mainlineRange![1] / clearFire.trace.mainlineRange![1]).toBeCloseTo(1.5, 1);
+        const clearWater = explain('Squirtle', 'Rattata', 'Water Gun');
+        const sunWater = explain('Squirtle', 'Rattata', 'Water Gun', { weather: 'sunny' });
+        expect(sunWater.trace.mainlineRange![1] / clearWater.trace.mainlineRange![1]).toBeCloseTo(0.5, 1);
+        expect(modifier(sunFire, 'weather')).toBeUndefined();
+    });
+
+    it('snow changes no damage (pmd-damage.ts: EoS snow is chip and sight only)', () => {
+        const clear = explain('Squirtle', 'Sneasel', 'Water Gun');
+        const snow = explain('Squirtle', 'Sneasel', 'Water Gun', { weather: 'snow' });
+        expect(snow.result.damageRolls).toEqual(clear.result.damageRolls);
+    });
+
+    it('Intimidate multiplies incoming physical damage by 0.8, and leaves special moves alone', () => {
+        expect(modifier(explain('Rattata', 'Growlithe', 'Tackle', { defenderAbility: 'Intimidate' }), 'intimidate')).toBe(0.8);
+        expect(modifier(explain('Rattata', 'Growlithe', 'Swift', { defenderAbility: 'Intimidate' }), 'intimidate')).toBeUndefined();
+    });
+
+    it('Plus / Minus scale special moves only, by the scalar the caller passes', () => {
+        const scalar = BALANCE.abilities.plusMinusSpecialScalar;
+        expect(modifier(explain('Plusle', 'Rattata', 'Thunder Shock', { pairSpecialScalar: scalar }), 'plus-minus')).toBe(scalar);
+        expect(modifier(explain('Plusle', 'Rattata', 'Quick Attack', { pairSpecialScalar: scalar }), 'plus-minus')).toBeUndefined();
+    });
+
+    it('held stat bonuses: × (Attack + bonus) ÷ Attack and × Defense ÷ (Defense + bonus)', () => {
+        const plain = explain('Rattata', 'Pikachu', 'Tackle');
+        const held = explain('Rattata', 'Pikachu', 'Tackle', {
+            attackerCombatBonuses: { atk: 10 },
+            defenderCombatBonuses: { def: 5 },
+        });
+        const attack = modifier(held, 'attack-bonus')!;
+        const defense = modifier(held, 'defense-bonus')!;
+        expect(attack).toBeGreaterThan(1);
+        expect(defense).toBeLessThan(1);
+        expect(beforeSpread(held)).toBeCloseTo(beforeSpread(plain) * attack * defense, 10);
+    });
+
+    it('Helping Hand is a stage boost, not a multiplier: +1 Attack and Sp. Atk, read as the attack-stage factor', () => {
+        // In steps on the 0-20 scale, EoS's count (move-support.ts).
+        expect(MOVE_BOOSTS['Helping Hand']).toEqual({ atk: 1, spa: 1 });
+        const stage = DEFAULT_PMD_STAT_STAGES.atk + 1;
+        const helped = explain('Rattata', 'Pikachu', 'Tackle', {
+            attackerStatStages: { ...DEFAULT_PMD_STAT_STAGES, atk: stage },
+        });
+        expect(modifier(helped, 'attack-stage')).toBe(stageToMultiplier(stage));
+        expect(helped.trace.modifiers.map(entry => entry.id)).toEqual(['attack-stage']);
+    });
+
+    it('16 rolls from 87.5% to 112.5% of the number, each rounded down, at least 1', () => {
+        const { result, trace } = explain('Pikachu', 'Rattata', 'Thunderbolt');
+        const base = trace.beforeSpread!;
+        expect(result.damageRolls).toHaveLength(16);
+        expect(result.damageRolls).toEqual(
+            Array.from({ length: 16 }, (_, i) => Math.max(1, Math.floor(base * (0.875 + (i * 0.25) / 15)))));
+        const weak = explain('Caterpie', 'Steelix', 'Tackle', { attackerLevel: 1, defenderLevel: 100 });
+        expect(Math.min(...weak.result.damageRolls)).toBe(1);
+    });
+});
+
+describe('damage claims: Rivalry (pmd-damage.ts, pmd-ability-effects.ts, doc 30)', () => {
+    const rivalry = (attackerGender: 'M' | 'F' | null | undefined, defenderGender: 'M' | 'F' | null | undefined) =>
+        beforeSpread(explain('Nidoking', 'Wingull', 'Tackle', { attackerAbility: 'Rivalry', attackerGender, defenderGender }));
+    const without = beforeSpread(explain('Nidoking', 'Wingull', 'Tackle', { attackerAbility: 'Sheer Force' }));
+
+    it('is live: ×1.25 on the same gender, ×0.75 on the other, nothing when either side is genderless', () => {
+        expect(rivalry('M', 'M') / without).toBeCloseTo(1.25, 1);
+        expect(rivalry('M', 'F') / without).toBeCloseTo(0.75, 1);
+        expect(rivalry('M', null)).toBe(without);
+    });
+
+    it('CALC DIFFERS: the damage calculator passes no genders, so the calc\'s species default (male) is a same-gender ×1.25', () => {
+        const inputs: CalcInputs = {
+            ...defaultInputs(),
+            attacker: { species: 'Nidoking', level: LEVEL, ability: 'Rivalry', item: '', stage: 0 },
+            defender: { species: 'Wingull', level: LEVEL, ability: 'Keen Eye', item: '', stage: 0 },
+            move: 'Tackle',
+        };
+        const calculator = calculateMatchup(inputs).trace.beforeSpread!;
+        expect(calculator).toBe(rivalry('M', 'M'));
+        // A female Wingull in a dungeon (`genderOf`) takes ×0.75 instead.
+        expect(calculator).not.toBe(rivalry('M', 'F'));
+    });
+});
+
+describe('damage claims: the resolver\'s layers (combat-resolver.ts, landed-damage.ts, BALANCE)', () => {
+    it('a 2–5 hit move: 2 or 3 strikes 35% each, 4 or 5 strikes 15% each, from one draw', () => {
+        let draws = 0;
+        const count = (r: number) => withGameplayRng(() => (draws++, r), () => rollMultihitCount([2, 5]));
+        expect([0, 0.3499, 0.35, 0.6999, 0.7, 0.8499, 0.85, 0.9999].map(count)).toEqual([2, 2, 3, 3, 4, 4, 5, 5]);
+        expect(draws).toBe(8);
+        draws = 0;
+        expect(withGameplayRng(() => (draws++, 0.5), () => rollMultihitCount(2))).toBe(2);
+        expect(draws).toBe(0);
+    });
+
+    it(`burn: a physical hit ×${BALANCE.burnPhysicalScalar}, rounded down, at least 1; special and flat moves untouched`, () => {
+        expect(landedDamage(10, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(Math.floor(10 * BALANCE.burnPhysicalScalar));
+        expect(landedDamage(1, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(1);
+        expect(landedDamage(10, { ...NO_LAYERS, burnWeakened: true, flat: true }).landed).toBe(10);
+    });
+
+    it('burn does not weaken a Guts holder (Guts\' description, wiki burn bullet)', () => {
+        const burned = { statuses: [status('burn')] };
+        const guts = strike(player('Machop', 'Guts', burned), foe('Rattata'), 'Karate Chop', 0.5);
+        const noGuts = strike(player('Machop', 'No Guard', burned), foe('Rattata'), 'Karate Chop', 0.5);
+        const clean = strike(player('Machop', 'No Guard'), foe('Rattata'), 'Karate Chop', 0.5);
+        expect(noGuts.damage).toBe(Math.max(1, Math.floor(clean.damage * BALANCE.burnPhysicalScalar)));
+        // Guts: its own ×2 and no burn cut.
+        expect(guts.damage).toBeGreaterThan(clean.damage);
+    });
+
+    it('DEFECT: a Gastro Acid-suppressed Guts holder skips the burn cut too (the resolver reads stats.ability)', () => {
+        const suppressed = { statuses: [status('burn'), status('gastroAcid')] };
+        const gutsSuppressed = strike(player('Machop', 'Guts', suppressed), foe('Rattata'), 'Karate Chop', 0.5);
+        const clean = strike(player('Machop', 'No Guard'), foe('Rattata'), 'Karate Chop', 0.5);
+        // No Guts ×2 (suppressed) and no burn ×0.75 either: the clean number.
+        expect(gutsSuppressed.damage).toBe(clean.damage);
+    });
+
+    it(`enemy tuning: ×${BALANCE.enemyDamageScalar}, ×${BALANCE.enemyRangedPenalty} more at range, ROUNDED (doc 01 says 0.8/0.7 and round down)`, () => {
+        expect(BALANCE.enemyDamageScalar).toBe(0.9);
+        expect(BALANCE.bossDamageScalar).toBe(0.8);
+        expect(applyEnemyDamageTuning(10, { range: 'front-1' })).toBe(9);
+        // 5 × 0.9 × 0.85 = 3.825: rounding gives 4, rounding down would give 3.
+        expect(applyEnemyDamageTuning(5, { range: 'front-10' })).toBe(4);
+        expect(applyEnemyDamageTuning(1, { range: 'front-10' })).toBe(BALANCE.enemyMinDamage);
+    });
+
+    it(`a story boss ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, neither with the ranged penalty; the raid enrages`, () => {
+        expect(applyEnemyDamageTuning(10, { range: 'front-10', isBoss: true })).toBe(Math.round(10 * BALANCE.bossDamageScalar));
+        expect(applyEnemyDamageTuning(10, { range: 'front-10', isRaidBoss: true })).toBe(Math.round(10 * BALANCE.raidBossDamageScalar));
+        expect(applyEnemyDamageTuning(10, { range: 'front-1', isRaidBoss: true, attackerHpFraction: 0.2 }))
+            .toBe(Math.round(10 * BALANCE.raidBossDamageScalar * BALANCE.raidBossEnrageDamage));
+        // The raid scalar is ABOVE the story boss's, which is 0.8, not the 0.7 its docstring says.
+        expect(BALANCE.raidBossDamageScalar).toBeGreaterThan(BALANCE.bossDamageScalar);
+    });
+
+    it('the order: burn, then the enemy tuning, then the screen and the floor (rounded down, at least 1)', () => {
+        const tuned = landedDamage(10, { ...NO_LAYERS, enemyTuning: { range: 'front-1' }, screenScalar: BALANCE.screenDamageScalar });
+        expect(tuned.afterTuning).toBe(9);
+        expect(tuned.landed).toBe(Math.floor(9 * BALANCE.screenDamageScalar));
+        expect(landedDamage(1, { ...NO_LAYERS, screenScalar: BALANCE.screenDamageScalar }).landed).toBe(1);
+        expect(landedDamage(10, { ...NO_LAYERS, floorScalar: 0.5, screenScalar: 0.5 }).landed).toBe(2);
+    });
+
+    it('the fixed-damage and one-hit-KO families skip every layer', () => {
+        expect(landedDamage(20, {
+            flat: true, burnWeakened: true, enemyTuning: { range: 'front-10' }, screenScalar: 0.5, floorScalar: 0.5,
+        }).landed).toBe(20);
+    });
+
+    it('a critical hit still meets the screen (no claim says otherwise; pinned)', () => {
+        const shielded = foe('Rattata', undefined, { statuses: [status('reflect')] });
+        const critical = strike(player('Pikachu'), shielded, 'Tackle', 0.01);
+        expect(critical.isCritical).toBe(true);
+        const open = strike(player('Pikachu'), foe('Rattata'), 'Tackle', 0.01);
+        expect(critical.damage).toBe(Math.max(1, Math.floor(open.damage * BALANCE.screenDamageScalar)));
+    });
+});
+
+describe('damage claims: the Status panel (describe-status.ts)', () => {
+    function subject(over: Partial<StatusSubject> = {}): StatusSubject {
+        const stats = createEntityStats('Pikachu', LEVEL);
+        return { speciesName: 'Pikachu', stats, statuses: [], ...over };
+    }
+
+    it('its stage multipliers are the table the damage applies (doc comment: "the same table the damage calc indexes")', () => {
+        const stats = createEntityStats('Pikachu', LEVEL);
+        stats.statStages = { ...DEFAULT_PMD_STAT_STAGES, atk: 13 };
+        const row = describeStatus({ speciesName: 'Pikachu', stats }).stages.find(entry => entry.stat === 'atk')!;
+        const factor = modifier(explain('Pikachu', 'Rattata', 'Tackle', { attackerStatStages: { ...DEFAULT_PMD_STAT_STAGES, atk: 13 } }), 'attack-stage')!;
+        expect(row.multiplier).toBe(Math.round(factor * 100) / 100);
+    });
+
+    it('the burn row\'s scalar is the one the burn layer applies', () => {
+        const row = describeStatus(subject({ statuses: [status('burn')] })).modifiers.find(entry => entry.id === 'status.burn')!;
+        const scalar = (row.effect.params as Record<string, unknown>)['scalar'];
+        expect(scalar).toBe(BALANCE.burnPhysicalScalar);
+        expect(landedDamage(100, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(100 * (scalar as number));
+    });
+
+    it('the Reflect and Light Screen rows\' scalar is the one the screen layer applies', () => {
+        for (const screen of ['reflect', 'lightScreen'] as const) {
+            const row = describeStatus(subject({ statuses: [status(screen)] })).modifiers.find(entry => entry.id === `status.${screen}`)!;
+            const scalar = (row.effect.params as Record<string, unknown>)['scalar'];
+            expect(scalar).toBe(BALANCE.screenDamageScalar);
+            expect(landedDamage(100, { ...NO_LAYERS, screenScalar: scalar as number }).landed).toBe(100 * (scalar as number));
+        }
+    });
+
+    it('the fog and cloudy rows\' scalars are the ones the damage applies', () => {
+        for (const weather of ['fog', 'cloudy'] as const) {
+            const row = describeStatus(subject(), weather).modifiers.find(entry => entry.source === 'weather')!;
+            const scalar = (row.effect.params as Record<string, unknown>)['scalar'];
+            const moveType = weather === 'fog' ? 'Electric' : 'Fire';
+            expect(scalar).toBe(pmdWeatherScalar(weather, moveType));
+        }
+    });
+});

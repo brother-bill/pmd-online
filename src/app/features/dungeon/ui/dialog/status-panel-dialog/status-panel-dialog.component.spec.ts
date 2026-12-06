@@ -115,8 +115,11 @@ describe('the Status panel', () => {
             expect(body).toContain('5 turns left');
             expect(body).toContain(`${BALANCE.statusDot.burn.damage} HP every`);
             expect(body).toContain(`x${BALANCE.burnPhysicalScalar}`);
-            // Weather: the chip, from the same knob the engine ticks with.
-            expect(body).toContain(`${BALANCE.damagingWeatherDamage} HP every`);
+            // Weather: the chip and its cadence, from the same knobs the
+            // engine ticks with (#5509 moved the cadence under regen's).
+            expect(body).toContain(
+                `${BALANCE.damagingWeatherDamage} HP every ${BALANCE.damagingWeatherTickEvery} turns`,
+            );
             // Ability: its own PMD description, not a placeholder.
             expect(body).toContain('Blaze');
             expect(body).not.toContain(enText('story.status.ability.unknown'));
@@ -124,6 +127,24 @@ describe('the Status panel', () => {
             fixture.destroy();
         }
     });
+
+    for (const type of ['poison', 'badPoison'] as const) {
+        it(`writes ${type}'s EoS rule: next turn, then every ${BALANCE.statusDot[type].everyTurns}`, () => {
+            const poisoned: StatusPanelData = {
+                ...LEADER,
+                subject: { ...LEADER.subject, statuses: [{ type, turnsLeft: -1 }] },
+            };
+            const { fixture, text } = render(poisoned);
+            try {
+                const rule = BALANCE.statusDot[type];
+                expect(text()).toContain(
+                    `${rule.damage} HP next turn, then every ${rule.everyTurns} turns. No natural healing.`,
+                );
+            } finally {
+                fixture.destroy();
+            }
+        });
+    }
 
     it('renders a town leader with no dungeon-only sections', () => {
         const town: StatusPanelData = {

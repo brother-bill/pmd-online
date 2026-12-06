@@ -41,7 +41,7 @@ class FakeSession {
         { id: 'home', alias: 'Calm Squirtle #0007', room: null },
         { id: 'x', alias: 'Bold Mudkip #0420', room: 'north' },
     ]);
-    readonly peers = signal<{ peerId: string; wid?: string; location?: string; placeKey?: string }[]>([
+    readonly peers = signal<{ peerId: string; wid?: string; name?: string; location?: string; placeKey?: string }[]>([
         { peerId: 'p1', wid: 'mate' },
     ]);
     readonly localPresence = signal<{ location?: string; placeKey?: string }>({ location: 'hub' });
@@ -111,14 +111,24 @@ describe('WorldRosterDialogComponent', () => {
 
     it('lists everyone, ourselves first, with where they are', async () => {
         const { root, rowOf } = await setup();
-        const aliases = [...root.querySelectorAll('.alias')].map(el => el.textContent?.trim());
-        expect(aliases).toEqual(['Quiet Eevee #0001', 'Brave Charizard #4821', 'Bold Mudkip #0420', 'Calm Squirtle #0007']);
+        const names = [...root.querySelectorAll('.name')].map(el => el.textContent?.trim());
+        expect(names).toEqual(['Quiet Eevee #0001', 'Brave Charizard #4821', 'Bold Mudkip #0420', 'Calm Squirtle #0007']);
         expect(rowOf('Quiet Eevee').querySelector('.where')?.textContent).toContain('story.party.location.hub');
         expect(rowOf('Bold Mudkip').querySelector('.where')?.textContent).toContain('story.party.location.north');
         expect(rowOf('Brave Charizard').querySelector('.where')?.textContent).toContain(
             'story.zosma.roster.away {"dungeon":"Tiny Woods"}',
         );
         expect(rowOf('Calm Squirtle').querySelector('.where')?.textContent).toContain('story.zosma.roster.home');
+    });
+
+    it('names a party-mate by the team name their party presence carries (owner, 2026-12-04)', async () => {
+        const { fixture, root, session, rowOf } = await setup();
+        session.peers.set([{ peerId: 'p1', wid: 'mate', name: 'Eternal Dawn' }]);
+        fixture.detectChanges();
+        const names = [...root.querySelectorAll('.name')].map(el => el.textContent?.trim());
+        expect(names).toEqual(['Quiet Eevee #0001', 'Eternal Dawn', 'Bold Mudkip #0420', 'Calm Squirtle #0007']);
+        expect(root.textContent).not.toContain('Brave Charizard');
+        expect(rowOf('Eternal Dawn').textContent).toContain('story.zosma.roster.your-party');
     });
 
     it('shows the party tag in words, with the coloured shape as decoration', async () => {

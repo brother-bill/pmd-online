@@ -1,5 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 import { DHUD_LOG_DANGER, DHUD_LOG_FOE, DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from './ui-colours.config';
 
@@ -22,22 +23,18 @@ const STYLES = readFileSync(join(SRC, 'styles.scss'), 'utf8');
 const MIRROR = join(import.meta.dirname, 'ui-colours.config.ts');
 
 function sources(dir: string): string[] {
-    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) return sources(full);
-        if (!entry.isFile() || entry.name.endsWith('.spec.ts')) return [];
+    return appSourceFiles(dir, { extensions: ['.ts', '.scss', '.css', '.html'] }).filter(file => {
         // Generated from brand.config.json by ngx-ui's (contrast-gated) theme
         // generator: its M3 palette can coincide with a --pmd-* literal, and
         // it is never hand-edited, so it is not a place a colour gets re-spelled.
-        if (entry.name === 'generated-colors.scss') return [];
-        return /\.(ts|scss|css|html)$/.test(entry.name) ? [full] : [];
+        return basename(file) !== 'generated-colors.scss';
     });
 }
 
 const FILES = sources(SRC).map(file => ({
     path: relative(SRC, file),
     full: file,
-    text: readFileSync(file, 'utf8'),
+    text: appSourceText(file),
 }));
 
 function withoutComments(text: string): string {

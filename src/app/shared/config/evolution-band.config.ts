@@ -22,8 +22,10 @@
  *
  *  - an evolution stall on a dungeon floor: common and special, never
  *    treasure;
- *  - the tier-2 deposit box, weighted by band, the one box that can hold a
- *    treasure-band item;
+ *  - the three tier-2 deposit boxes, one band each (Pretty: common, Shiny:
+ *    special, Deluxe: special and treasure, the one box that can hold a
+ *    treasure-band item), with depth choosing which box a sealed chamber
+ *    holds;
  *  - a rare extra on a 5-star daily board notice, treasure band only.
  *
  * There is no always-stocked town counter (owner: it flattens every item to

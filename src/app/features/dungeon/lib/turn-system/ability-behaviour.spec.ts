@@ -227,9 +227,9 @@ describe('ability behaviour: the damage path', () => {
             strike(attacker, target, 'Growl', ctx);
             return target.stats.statStages.atk;
         };
-        // Growl is -1 mainline = -2 PMD stages from the neutral 10.
-        expect(growl('Sturdy')).toBe(8);
-        expect(growl('Simple')).toBe(6);
+        // Growl is EoS's one step down from the neutral 10 (stat-stages.ts).
+        expect(growl('Sturdy')).toBe(9);
+        expect(growl('Simple')).toBe(8);
     });
 
     it('Shield Dust refuses a move’s after-effect but still draws its roll', () => {
@@ -306,11 +306,20 @@ describe('ability behaviour: the damage path', () => {
             const bystander = foe('Psyduck', bystanderAbility);
             const ctx = makeContext([electrode, bystander]);
             strike(electrode, bystander, 'Self-Destruct', ctx);
-            return { userHp: electrode.stats.hp, messages: ctx.messages };
+            return {
+                userHp: electrode.stats.hp,
+                maxHp: electrode.stats.maxHp,
+                bystanderHp: bystander.stats.hp,
+                bystanderMaxHp: bystander.stats.maxHp,
+                messages: ctx.messages,
+            };
         };
-        expect(build('Sturdy').userHp).toBe(0);
+        // Without Damp the blast goes off and catches its user too (EoS: half its HP).
+        const undamped = build('Sturdy');
+        expect(undamped.userHp).toBeLessThan(undamped.maxHp);
         const damped = build('Damp');
-        expect(damped.userHp).toBeGreaterThan(0);
+        expect(damped.userHp).toBe(damped.maxHp);
+        expect(damped.bystanderHp).toBe(damped.bystanderMaxHp);
         expect(damped.messages.join(' ')).toMatch(/Damp/);
     });
 

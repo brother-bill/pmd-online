@@ -13,7 +13,7 @@ PMD-canon ladder, 10 tiers. Points are cumulative rank points (RP).
 
 | Tier | Name | RP needed | Bag slots | Storage cap | Recruit bonus | Tier reward |
 |---|---|---|---|---|---|---|
-| 1 | Normal | 0 | 16 | 64 | +0% | — |
+| 1 | Normal | 0 | 16 | 80 | +0% | — |
 | 2 | Bronze | 100 | 20 | 96 | +0.5% | Bronze badge + 500 Poké + 2 Reviver Seeds |
 | 3 | Silver | 300 | 24 | 128 | +1% | Silver badge + 1,000 Poké + Power Band |
 | 4 | Gold | 800 | 28 | 192 | +1.5% | Gold badge + 2,000 Poké + Friend Bow¹ |

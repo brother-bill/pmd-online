@@ -21,7 +21,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { floorGenerationProfile } from './floor-generation-profile';
 
 export { floorGenerationProfile, floorGenerationProps } from './floor-generation-profile';
-export type { FloorGenerationProfile } from './floor-generation-profile';
+export type { FloorGenerationProfile, FloorProfileDungeon } from './floor-generation-profile';
 
 /** How many fresh layouts to try before repairing the last one by carving. */
 const MAX_REACHABILITY_ATTEMPTS = 12;
@@ -137,7 +137,8 @@ export class DungeonGenerator {
         // this floor's hidden-stairs roll, then a caller's own overrides (the
         // tutorial floor's), which win.
         const floorProps: FloorProperties = {
-            ...floorGenerationProfile(config.dungeonLevel, config.floorProfileId).floor,
+            ...floorGenerationProfile(config.dungeonLevel, config.floorProfileId, config.dungeon)
+                .floor,
             // The secret-room detour (doc 30 §1.3): a hidden staircase in
             // ADDITION to the real one, on floors the caller rolled one for.
             hidden_stairs_type: config.hiddenStairs

@@ -31,7 +31,7 @@ const transStub = {
         ),
 };
 
-/** Rank 1: 16 bag stacks, 64 storage — both filled to the brim below. */
+/** Rank 1: 16 bag stacks, 80 storage — both filled to the brim below. */
 const TIER1 = rankForRp(0);
 
 const ONE: MakeRoomData = {
@@ -219,7 +219,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(body).not.toContain(enText('story.grant.from.generic'));
     });
 
-    describe('the two storage limits (doc 57)', () => {
+    describe('the storage limits (doc 57)', () => {
         /** A piece of furniture: home storage's, one stack a piece. */
         const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!;
         const HOME = BALANCE.homeStorageStacksByTier[0];
@@ -282,13 +282,14 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         });
 
         it('throws away a whole stack from a pile counted by stack — what frees the room', async () => {
-            // 150 Wood (two stacks) and 498 chairs fill the home's 500.
+            // 150 Wood (two stacks) and the rest in full stacks of Stone
+            // fill the materials shelf (doc 57 §7); one more Stone needs a stack.
             const { fixture, collections } = render(
-                { incoming: [{ key: 'c', itemId: CHAIR.id, qty: 1, source: 'loot' }] },
+                { incoming: [{ key: 's', itemId: 'stone', qty: 1, source: 'loot' }] },
                 {
                     storage: [
                         { itemId: 'wood', qty: BALANCE.itemStackCap + 51 },
-                        { itemId: CHAIR.id, qty: HOME - 2 },
+                        { itemId: 'stone', qty: (BALANCE.materialShelfStacks - 2) * BALANCE.itemStackCap },
                     ],
                 },
             );

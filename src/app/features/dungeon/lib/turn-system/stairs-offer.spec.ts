@@ -66,6 +66,11 @@ interface FixtureOptions {
     unpaid?: boolean;
     /** Keys in the bag, for the sealed staircase. */
     keys?: number;
+    /**
+     * A party floor in round mode: each committed action is mirrored (the
+     * scene's `onPlayerActionCommitted`), and the first one ends the run.
+     */
+    party?: boolean;
 }
 
 function fixture(opts: FixtureOptions = {}) {
@@ -76,8 +81,9 @@ function fixture(opts: FixtureOptions = {}) {
     let bag: { itemKey: string; count: number }[] = opts.bagFull ? [{ itemKey: 'stick', count: 3 }] : [];
     let bagFull = !!opts.bagFull;
     let keys = opts.keys ?? 0;
+    let active = true;
     const store = {
-        dungeonActive: () => turns < 1,
+        dungeonActive: () => active && turns < 1,
         turnNumber: () => turns,
         advanceTurn: () => {
             turns++;
@@ -169,6 +175,14 @@ function fixture(opts: FixtureOptions = {}) {
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockResolvedValue();
+    const committed: EntityAction[] = [];
+    if (opts.party) {
+        engine.mpRoundMode = () => true;
+        engine.onPlayerActionCommitted = action => {
+            committed.push(action);
+            active = false;
+        };
+    }
 
     /** Run the loop, collecting the floor-leaving events in `order`. */
     async function run(): Promise<void> {
@@ -191,7 +205,7 @@ function fixture(opts: FixtureOptions = {}) {
     }
 
     /** Answer the stairs prompt, recording that it was asked. */
-    function answerStairs(answer: boolean) {
+    function answerStairs(answer: boolean | null | Promise<boolean | null>) {
         engine.onConfirmStairs = vi.fn(async () => {
             order.push('stairs-prompt');
             return answer;
@@ -199,7 +213,7 @@ function fixture(opts: FixtureOptions = {}) {
         return engine.onConfirmStairs;
     }
 
-    return { engine, state, store, leader, order, run, answerStairs, turns: () => turns, bag: () => bag };
+    return { engine, state, store, leader, order, committed, run, answerStairs, turns: () => turns, bag: () => bag };
 }
 
 const SITES = [
@@ -362,6 +376,36 @@ for (const site of SITES) {
             expect(f.order.some(e => e.startsWith('advance:'))).toBe(false);
         });
 
+        it('a withdrawn question (answered null): nothing leaves and nothing is said', async () => {
+            const f = fixture({ speed: site.speed, unpaid: true });
+            f.answerStairs(null);
+
+            await f.run();
+
+            expect(f.order.some(e => e.startsWith('advance:'))).toBe(false);
+            expect(f.order).not.toContain('log:dungeon.log.stairs.stayed');
+            expect(f.store.commitShopTheft).not.toHaveBeenCalled();
+        });
+
+        it('a Proceed that lands after the engine was halted (the floor torn down while asking) leaves nothing', async () => {
+            const f = fixture({ speed: site.speed, unpaid: true });
+            let answer!: (value: boolean) => void;
+            f.answerStairs(new Promise<boolean>(yes => (answer = yes)));
+
+            const running = f.run();
+            for (let i = 0; i < 50 && !f.order.includes('stairs-prompt'); i++) await Promise.resolve();
+            expect(f.order).toContain('stairs-prompt');
+            f.engine.halt();
+            answer(true);
+            await running;
+
+            expect(f.order.some(e => e.startsWith('advance:'))).toBe(false);
+            expect(f.order).not.toContain('log:dungeon.log.stairs.stayed');
+            expect(f.order).not.toContain('log:dungeon.log.tile.stairs-found');
+            expect(f.store.commitShopTheft).not.toHaveBeenCalled();
+            expect(f.turns(), 'the step of a floor that is gone ends nothing').toBe(0);
+        });
+
         it('no hook wired: the stairs leave at once, as before the prompt', async () => {
             const f = fixture({ speed: site.speed, unpaid: true });
 
@@ -388,5 +432,50 @@ describe('stairs offer — the debug pickup', () => {
         }
         expect(stairs).not.toHaveBeenCalled();
         expect(advanced).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The co-op turn clock and an open stairs prompt (ticket stairs-prompt-party,
+ * measured here). The engine awaits the question INSIDE the step that
+ * reached the stairs, before that step is mirrored to the party. So while
+ * the prompt is open this player has not acted: the round waits on them,
+ * and only the floor host's turn clock (`BALANCE.coopTurnTimeoutMs`) moves
+ * it on without them. The scene answers the prompt Cancel when that clock
+ * runs out on us (`DungeonScene.onOwnTurnTimedOut`, `co-op-stairs-prompt.spec.ts`).
+ */
+describe('stairs offer — a party round and the open question', () => {
+    it('the step is not on the wire while its question is open, and goes out once answered Cancel', async () => {
+        const f = fixture({ party: true });
+        let answer!: (value: boolean) => void;
+        const prompt = f.answerStairs(new Promise<boolean>(yes => (answer = yes)));
+
+        const running = f.run();
+        for (let i = 0; i < 50 && !f.order.includes('stairs-prompt'); i++) await Promise.resolve();
+        expect(prompt).toHaveBeenCalledOnce();
+        for (let i = 0; i < 50; i++) await Promise.resolve();
+        expect(f.committed, 'nothing mirrored: the round is still waiting on this player').toEqual([]);
+
+        answer(false);
+        await running;
+
+        expect(f.committed).toEqual([{ type: 'move', direction: 'right', targetPosition: REAL_STAIRS }]);
+        expect(f.order).toContain('log:dungeon.log.stairs.stayed');
+        expect(f.order.some(e => e.startsWith('advance:'))).toBe(false);
+    });
+
+    it('halted while asking (the stairs vote resolved and the floor went): the step is never mirrored', async () => {
+        const f = fixture({ party: true });
+        let answer!: (value: boolean) => void;
+        f.answerStairs(new Promise<boolean>(yes => (answer = yes)));
+
+        const running = f.run();
+        for (let i = 0; i < 50 && !f.order.includes('stairs-prompt'); i++) await Promise.resolve();
+        f.engine.halt();
+        answer(true);
+        await running;
+
+        expect(f.committed).toEqual([]);
+        expect(f.order.some(e => e.startsWith('advance:'))).toBe(false);
     });
 });

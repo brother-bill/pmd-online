@@ -16,6 +16,7 @@ import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import { captureEnemyCarry, EnemySpawner } from './enemy-spawner';
 import { isReplicatedEnemyId, type DungeonEntity } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
+import type { PPTracker } from './pp-tracker';
 
 /**
  * Leader faint (doc 03 §4, revised 2026-07-28): the leader going down ENDS
@@ -241,6 +242,43 @@ describe('a downed body leaves the grid, and a revive puts it back', () => {
         expect(Math.max(Math.abs(x - 1), Math.abs(y - 1))).toBe(1);
         expect(grid.getAt({ x, y })).toBe(playerAdapter as never);
         expect(grid.getAt({ x: 1, y: 1 })).toBeUndefined();
+    });
+
+    /**
+     * Discord report 2026-12-04: in a party, a revived player's move slots
+     * were EMPTY (the moves themselves, not their PP) until the next floor.
+     * A combat KO runs the leader through `defeatEntity`, whose
+     * `removeEntity` dropped its PP slots, so the revive's half-PP restore
+     * had nothing to restore and the HUD had no slots to show. The upkeep
+     * deaths (starvation, a trap) never went through it, which is why it
+     * looked random. Solo never saw it: the faint ends the run there.
+     */
+    it('a combat KO keeps the leader\'s moves, and the revive gives them back at half PP', async () => {
+        const { engine, grid, playerAdapter, down } = makeEngine({
+            mpSpectator: true,
+            openFloor: true,
+        });
+        playerAdapter.moves = ['Tackle', 'Thunder Shock'];
+        Object.assign(playerAdapter, { destroy: () => undefined });
+        const pp = (engine as never as { ppTracker: PPTracker }).ppTracker;
+        pp.initEntity('player', playerAdapter.moves);
+        // Spent dry before the faint, so the half restore is visible.
+        pp.applyPpSnapshot('player', [0, 0]);
+        grid.add(playerAdapter as never);
+
+        // The combat pipeline (`handleDefeatedEntities`), THEN the faint.
+        await engine.defeatEntity(playerAdapter as never);
+        expect(await down()).toBe(true);
+        expect(grid.getAt({ x: 1, y: 1 })).toBeUndefined();
+
+        engine.reviveDownedPlayer(Math.floor(playerAdapter.stats.maxHp / 2));
+
+        const slots = pp.getMoveSlotsForEntity('player');
+        expect(slots?.map(slot => slot.name)).toEqual(['Tackle', 'Thunder Shock']);
+        for (const slot of slots ?? []) {
+            expect(slot.currentPp).toBe(Math.ceil(slot.maxPp / 2));
+        }
+        expect(grid.getAt({ x: 1, y: 1 })).toBe(playerAdapter as never);
     });
 
     it('places a revive deterministically — no seeded RNG draw to desync the party', () => {

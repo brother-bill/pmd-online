@@ -55,6 +55,7 @@ import { PmdCursorListDirective } from '../../../../shared/components/cursor-lis
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
+import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../shared/config/rank.config';
 import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
@@ -271,6 +272,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         RankBadgeComponent,
+        PokePurseComponent,
         AutoScrollOverflowDirective,
         PmdBandSheetDirective,
         CountBadgeComponent,
@@ -315,6 +317,10 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                     <!-- The tier is written out right beside it -->
                     <app-rank-badge [rank]="rank()" [decorative]="true" />
                     {{ rankName() }}
+                    <!-- What a collapse would take, beside the rank as
+                         Mystery Dungeon's own menu has it (Discord feedback,
+                         owner 2026-12-04), and the bank when it holds any. -->
+                    <app-poke-purse class="purse" [carried]="carried()" [banked]="banked()" />
                 </small>
             </div>
             <button type="button" libGameBtn variant="ghost"
@@ -551,10 +557,19 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 
             .rank-line {
                 display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
                 align-items: center;
                 gap: 4px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
+            }
+
+            /* The purse goes under the rank, never past the panel's edge,
+               when the title row is short of room (a long team name, the
+               sheet on a phone held upright). */
+            .rank-line .purse {
+                margin-left: 0.75em;
             }
 
             /* The list's box, and it has to be DEFINITE: pageSize="auto"
@@ -801,6 +816,9 @@ export class HubMenuComponent {
     /** The badge the rank line draws, from the one ladder (doc 04 §Badges). */
     protected readonly rank = signal<RankBadgeView | null>(null);
     protected readonly rankName = signal('');
+    /** Poké on hand and in the Persian Bank, read with the rank on open. */
+    protected readonly carried = signal(0);
+    protected readonly banked = signal(0);
     /** Saved rows, sticky counts kept: a stuck pile never shares a slot. */
     protected readonly bag = signal<SlotRow[]>([]);
     /** The rank's slot cap, read with the bag on open. */
@@ -1119,6 +1137,8 @@ export class HubMenuComponent {
             this.teamName.set(profile.teamName);
             this.rank.set(rankBadgeView(rank.tier));
             this.rankName.set(this.t('story.hub_menu.rank', { rank: rank.name }));
+            this.carried.set(profile.money ?? 0);
+            this.banked.set(profile.bankMoney ?? 0);
             this.bag.set(bag);
             this.bagCap.set(rank.bagSlots);
             this.moves.set(leader?.moves ?? []);

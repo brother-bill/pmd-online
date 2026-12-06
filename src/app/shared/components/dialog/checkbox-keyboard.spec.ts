@@ -1,6 +1,6 @@
 import { FRIEND_AREA_SLUGS } from '../../lib/camp-housing/camps.config';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -180,6 +180,7 @@ describe('checkbox keyboard operability', () => {
         const optIn = signal(false);
         const reduceMotion = signal(false);
         const alwaysDaytime = signal(false);
+        const quickSlotsInstant = signal(false);
         let setOptIn: ReturnType<typeof vi.fn>;
         let setReduceMotion: ReturnType<typeof vi.fn<(on: boolean) => void>>;
         let setAlwaysDaytime: ReturnType<typeof vi.fn<(on: boolean) => void>>;
@@ -188,6 +189,7 @@ describe('checkbox keyboard operability', () => {
             optIn.set(false);
             reduceMotion.set(false);
             alwaysDaytime.set(false);
+            quickSlotsInstant.set(false);
             setOptIn = vi.fn((on: boolean) => {
                 optIn.set(on);
                 return Promise.resolve();
@@ -224,6 +226,8 @@ describe('checkbox keyboard operability', () => {
                             setLanguage: () => undefined,
                             readLogAloud: signal('important').asReadonly(),
                             setReadLogAloud: () => undefined,
+                            quickSlotsInstant: quickSlotsInstant.asReadonly(),
+                            setQuickSlotsInstant: (on: boolean) => quickSlotsInstant.set(on),
                         },
                     },
                     {
@@ -267,16 +271,30 @@ describe('checkbox keyboard operability', () => {
             expect(alwaysDaytime()).toBe(true);
         });
 
+        it('toggles Quick slots use instantly on SPACE', async () => {
+            openIn(AudioSettingsDialogComponent);
+            await settle();
+            const [box] = boxes('#quick-slots-instant-toggle');
+            expect(pressSpace(box)).toBe(true);
+            expect(quickSlotsInstant()).toBe(true);
+        });
+
         it('exposes checkbox role, checked state and a name', async () => {
             openIn(AudioSettingsDialogComponent);
             await settle();
             const found = boxes();
-            expect(found.map(box => box.id)).toEqual(['reduce-motion-toggle', 'always-daytime-toggle', 'team-talk-toggle']);
+            expect(found.map(box => box.id)).toEqual([
+                'reduce-motion-toggle',
+                'always-daytime-toggle',
+                'team-talk-toggle',
+                'quick-slots-instant-toggle',
+            ]);
             expect(found.every(box => !box.checked)).toBe(true);
             for (const box of found) expectCheckboxSemantics(box);
             optIn.set(true);
             reduceMotion.set(true);
             alwaysDaytime.set(true);
+            quickSlotsInstant.set(true);
             tick();
             expect(found.every(box => box.checked)).toBe(true);
         });
@@ -429,18 +447,12 @@ describe('checkbox keyboard operability', () => {
         const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
         const APP_DIR = join(nodeProcess?.cwd() ?? '', 'src/app');
 
-        function sources(dir: string): string[] {
-            const out: string[] = [];
-            for (const entry of readdirSync(dir)) {
-                const full = join(dir, entry);
-                if (statSync(full).isDirectory()) out.push(...sources(full));
-                else if (/\.(ts|html)$/.test(entry) && !entry.endsWith('.spec.ts')) out.push(full);
-            }
-            return out;
+        function sources(dir: string): readonly string[] {
+            return appSourceFiles(dir, { extensions: ['.ts', '.html'] });
         }
 
         const files = sources(APP_DIR)
-            .map(file => ({ file, source: readFileSync(file, 'utf8') }))
+            .map(file => ({ file, source: appSourceText(file) }))
             .filter(({ source }) => /role="checkbox"|type="checkbox"/.test(source));
 
         it('finds the checkbox-bearing sources (audit is not scanning nothing)', () => {

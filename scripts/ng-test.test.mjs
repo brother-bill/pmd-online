@@ -13,7 +13,13 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { angularBuildRoot, COMPILER_PLUGIN, PARALLEL_COMPILATION, releaseAfterDiagnostics } from './ng-test.mjs';
+import {
+    angularBuildRoot,
+    COMPILER_PLUGIN,
+    PARALLEL_COMPILATION,
+    releaseAfterDiagnostics,
+    releasedLine,
+} from './ng-test.mjs';
 
 const require = createRequire(import.meta.url);
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -87,4 +93,12 @@ test('the wrapper refuses a run that is not --watch=false', () => {
     const run = spawnSync(process.execPath, ['scripts/ng-test.mjs'], { cwd: APP_ROOT, encoding: 'utf8' });
     assert.equal(run.status, 2);
     assert.match(run.stderr, /\[ng-test\] refusing to start: .*--watch=false/);
+});
+
+test('the release line carries the seconds since start, to a tenth', () => {
+    assert.equal(
+        releasedLine(93_449),
+        '[ng-test] spec compilation released after diagnostics, before bundling (93.4s after start)',
+    );
+    assert.match(releasedLine(0), /\(0\.0s after start\)$/);
 });

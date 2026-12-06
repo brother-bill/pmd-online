@@ -95,6 +95,8 @@ export const HUD_FOCUS_PAD = {
     RIGHT: 'dhudFocusRight',
     CONFIRM: 'dhudFocusConfirm',
     BACK: 'dhudFocusBack',
+    /** Straight to the minimap's cursor (`dhud.map-walk`, L3). */
+    MAP: 'dhudFocusMap',
 } as const;
 
 const PAD_ARROWS: Readonly<Record<string, string>> = {
@@ -196,7 +198,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <app-dungeon-floor-banner />
             </div>
             <div class="hud-region map-slot" [class.folded]="layout.hudFolded()">
-                <app-dungeon-minimap [size]="minimapSize()" />
+                <app-dungeon-minimap [size]="minimapSize()" (walk)="onMapWalk($event)" />
             </div>
             <div class="hud-region requests-slot" [class.folded]="layout.hudFolded()">
                 <app-dungeon-mission-tracker data-hud-group="requests" />
@@ -221,7 +223,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
-                        (use)="leaveFocusAfterAction(); groundMenu()?.quickUse($event)"
+                        (use)="onQuickSlot($event.slot, $event.bagIndex)"
                         (openBag)="leaveFocusAfterAction(); groundMenu()?.openFromHud('items')"
                         (openMenu)="leaveFocusAfterAction(); groundMenu()?.openFromHud('main')" />
                 </div>
@@ -778,10 +780,7 @@ export class DungeonHudOverlayComponent {
         const item = DUNGEON_ITEM_ACTIONS.indexOf(action);
         if (item >= 0) {
             const bagIndex = this.quickItems()?.bagIndexFor(item) ?? null;
-            if (bagIndex !== null) {
-                this.leaveFocusAfterAction();
-                this.groundMenu()?.quickUse(bagIndex);
-            }
+            if (bagIndex !== null) this.onQuickSlot(item, bagIndex);
             return true;
         }
         switch (action) {
@@ -799,6 +798,9 @@ export class DungeonHudOverlayComponent {
                 return true;
             case INPUT_ACTIONS.DUNGEON_HUD_FOCUS:
                 this.stepFocusMode();
+                return true;
+            case INPUT_ACTIONS.DUNGEON_MAP_WALK:
+                this.toggleMapFocus();
                 return true;
             default:
                 return false;
@@ -835,6 +837,39 @@ export class DungeonHudOverlayComponent {
         this.focusTarget(next)?.focus();
     }
 
+    /**
+     * Shift+M / pad L3 (`dhud.map-walk`): HUD focus mode straight on the
+     * minimap's cursor, or, from there, back to the game. Nothing while the
+     * map cannot take focus (hidden, folded, the leader blinded).
+     */
+    toggleMapFocus(): void {
+        if (!this.store.dungeonActive() || this.store.cutsceneActive()) return;
+        if (this.dialogs.hasOpenDialogs() || this.store.groundMenuOpen() || this.store.moveWheelOpen()) return;
+        if (this.store.hudFocusActive() && this.focusGroup === 'map') {
+            this.leaveFocusMode(true);
+            return;
+        }
+        const target = this.focusTarget('map');
+        if (!target) return;
+        if (!this.store.hudFocusActive()) {
+            const active = this.document.activeElement;
+            this.returnFocus = active instanceof HTMLElement && active !== this.document.body ? active : null;
+            this.store.setHudFocusActive(true);
+        }
+        this.focusGroup = 'map';
+        target.focus();
+    }
+
+    /**
+     * A spot picked on the minimap (a click or tap, or its cursor and Enter,
+     * Space or Ⓐ): the scene walks the leader there, and the game has the
+     * keys and the pad again, so any press can stop the walk.
+     */
+    protected onMapWalk(tile: { x: number; y: number }): void {
+        this.store.requestMapWalk(tile);
+        this.leaveFocusMode(true);
+    }
+
     /** Leave the mode; `restore` hands focus back to where it was. */
     leaveFocusMode(restore: boolean): void {
         if (!this.store.hudFocusActive()) return;
@@ -855,6 +890,36 @@ export class DungeonHudOverlayComponent {
      */
     protected leaveFocusAfterAction(): void {
         this.leaveFocusMode(false);
+    }
+
+    /**
+     * A quick slot was activated (a click, Enter / Space / A on it, Shift+1-8):
+     * the ground menu opens its stack's action list. From HUD focus mode the
+     * slot held focus, so backing out of that list hands it back to the slot,
+     * with the mode on again as it was (WCAG 2.4.3). A slot pressed with the
+     * pointer or its key from the floor never held focus, and backing out
+     * leaves focus with the game, where the walker's keys are.
+     */
+    protected onQuickSlot(slot: number, bagIndex: number): void {
+        const returnFocus = this.store.hudFocusActive() ? this.slotReturn(slot) : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.activateQuickSlot(bagIndex, { returnFocus });
+    }
+
+    /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
+    private slotReturn(slot: number): () => void {
+        const before = this.returnFocus;
+        return () => {
+            if (!this.store.dungeonActive() || this.store.cutsceneActive() || this.dialogs.hasOpenDialogs()) return;
+            const target = this.host.querySelector<HTMLElement>(
+                `[data-hud-group="items"] button[data-quick-slot="${slot + 1}"]`,
+            );
+            if (!target || target.closest('.folded')) return;
+            this.returnFocus = before;
+            this.store.setHudFocusActive(true);
+            this.focusGroup = 'items';
+            target.focus();
+        };
     }
 
     protected onToolbar(): void {
@@ -907,6 +972,10 @@ export class DungeonHudOverlayComponent {
             const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_HUD_FOCUS);
             untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.TOGGLE, { gamepad: { buttons: [...buttons] } }));
         });
+        effect(() => {
+            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MAP_WALK);
+            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.MAP, { gamepad: { buttons: [...buttons] } }));
+        });
         const fixed: [string, number][] = [
             [HUD_FOCUS_PAD.UP, LibGamepadButton.DPAD_UP],
             [HUD_FOCUS_PAD.DOWN, LibGamepadButton.DPAD_DOWN],
@@ -929,6 +998,10 @@ export class DungeonHudOverlayComponent {
     onFocusPad(action: string): void {
         if (action === HUD_FOCUS_PAD.TOGGLE) {
             this.stepFocusMode();
+            return;
+        }
+        if (action === HUD_FOCUS_PAD.MAP) {
+            this.toggleMapFocus();
             return;
         }
         if (!this.store.hudFocusActive() || this.dialogs.hasOpenDialogs()) return;

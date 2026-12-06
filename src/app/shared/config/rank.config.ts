@@ -78,7 +78,7 @@ export interface RankTier {
 
 /** The ladder as authored: every column but the server's `rpNeeded`. */
 const RANK_TIER_ROWS: readonly Omit<RankTier, 'rpNeeded'>[] = [
-    { tier: 1, name: 'Normal', bagSlots: 16, storageCap: 64, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: artBadge('⚪', 'Rank_Badge_Normal.None') },
+    { tier: 1, name: 'Normal', bagSlots: 16, storageCap: 80, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: artBadge('⚪', 'Rank_Badge_Normal.None') },
     { tier: 2, name: 'Bronze', bagSlots: 20, storageCap: 96, recruitBonus: 0.005, rewardMoney: 500, rewardItems: [{ itemId: 'reviver_seed', qty: 2 }], badge: artBadge('🥉', 'Rank_Badge_Bronze.None'), unlocksPhrases: ['social.cheer', 'combat.nice-hit'] },
     { tier: 3, name: 'Silver', bagSlots: 24, storageCap: 128, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: artBadge('🥈', 'Rank_Badge_Silver.None'), unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'] },
     { tier: 4, name: 'Gold', bagSlots: 28, storageCap: 192, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [{ itemId: 'friend_bow', qty: 1 }], badge: artBadge('🥇', 'Rank_Badge_Gold.None'), unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'] },

@@ -22,7 +22,7 @@ import {
     type SaveResetOutcome,
     type SaveSlotSwitchBlock,
 } from '../../../services/save-slots.service';
-import { SaveFileService } from '../../../services/save-file.service';
+import { SaveFileService, type SetAsideCopy } from '../../../services/save-file.service';
 import { localDay, type SaveFileRefusal } from '../../../lib/save-file';
 import { openResetSaveDialog } from '../reset-save-dialog/reset-save-dialog.component';
 
@@ -83,7 +83,12 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
  *
  * Between the list and the reset, the save as a file (ticket 5418: a guest
  * save left behind on www.pmd-online.com, a new phone, cleared storage):
- * Download save writes the slot in use (`SaveFileService.download`), and
+ * Download save writes the slot in use (`SaveFileService.download`); when
+ * this device put its own save aside because another replaced it here (the
+ * cloud save restored over a new game, or "Use the cloud save" in the
+ * "Which save do you want?" dialog, which promises it), Download set-aside
+ * save writes that copy in the same format (`SaveFileService.downloadSetAside`);
+ * and
  * Load save file opens the browser's file picker (a hidden file input, the
  * one control a page cannot draw itself; the visible control is the
  * `libGameBtn` that opens it), reads the file (`SaveFileService.read`),
@@ -140,6 +145,23 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
                 {{ t('saveSlots.file.download.button') }}
             </button>
         </div>
+        @if (setAside(); as aside) {
+            <div class="account-row" data-testid="save-file-set-aside">
+                <span class="account-status" id="save-set-aside-status">
+                    <strong>{{ t('saveSlots.file.setAside.title') }}</strong>
+                    <span class="slot-detail">{{ setAsideDetail(aside) }}</span>
+                </span>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="save-file-set-aside"
+                    aria-describedby="save-set-aside-status"
+                    (click)="downloadSetAside()">
+                    {{ t('saveSlots.file.setAside.button') }}
+                </button>
+            </div>
+        }
         <div class="account-row" data-testid="save-file-load">
             <span class="account-status" id="save-load-status">
                 <strong>{{ t('saveSlots.file.load.title') }}</strong>
@@ -265,9 +287,16 @@ export class SaveSlotsSectionComponent {
     protected readonly slotIds = SAVE_SLOT_IDS;
     protected readonly signedInKey = SIGNED_IN_KEY;
     protected readonly notice = signal('');
+    /**
+     * This device's own save as it was put aside when another save replaced
+     * it in the slot in use (`SaveFileService.setAside`): the copy the
+     * "Which save do you want?" dialog promises. Read when the section opens.
+     */
+    protected readonly setAside = signal<SetAsideCopy | null>(null);
 
     constructor() {
         this.slots.refresh();
+        this.setAside.set(this.files.setAside());
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {
@@ -314,6 +343,30 @@ export class SaveSlotsSectionComponent {
             this.notice.set(this.t('saveSlots.file.notice.downloaded', { name }));
         } catch (error) {
             this.crashReports.reportRejection('save-slots/download')(error);
+            this.notice.set(this.t('saveSlots.file.notice.downloadFailed'));
+        }
+    }
+
+    protected setAsideDetail(aside: SetAsideCopy): string {
+        const at = new Date(aside.setAsideAt);
+        return this.t('saveSlots.file.setAside.detail', {
+            team: aside.teamName.trim() || DEFAULT_TEAM_NAME,
+            date: Number.isNaN(at.getTime()) ? '?' : localDay(at),
+            slot: this.slots.active,
+        });
+    }
+
+    /**
+     * Download set-aside save: the put-aside copy as a save file. Allowed
+     * whatever else is going on (a run, the story browser): it is a copy on
+     * the side, not the save in play.
+     */
+    protected async downloadSetAside(): Promise<void> {
+        try {
+            const name = await this.files.downloadSetAside();
+            this.notice.set(this.t('saveSlots.file.notice.downloaded', { name }));
+        } catch (error) {
+            this.crashReports.reportRejection('save-slots/download-set-aside')(error);
             this.notice.set(this.t('saveSlots.file.notice.downloadFailed'));
         }
     }

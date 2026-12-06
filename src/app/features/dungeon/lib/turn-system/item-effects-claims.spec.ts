@@ -17,7 +17,7 @@ import {
     ITEM_MASTER_HEAL_HP_FRACTION,
     PP_SAVER_CHANCE,
     iqBellyCapMultiplier,
-    iqBellyDepleteInterval,
+    iqBellyDrainScale,
     iqHealMultiplier,
     iqMultitalentBonus,
 } from './iq-skills';
@@ -31,7 +31,7 @@ import {
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { IQ_SKILL_EFFECTS } from '../../../../shared/lib/pokemon-data/pmd-iq-effects';
 import { gummiIqGain } from '../../../../shared/lib/pokemon-data/pmd-gummi';
-import { cafeMealBellyInterval } from '../../../../shared/lib/cafe-meal/cafe-meal';
+import { cafeMealBellyDrainScale } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { pushLog } from '../../../../../testing/log-text';
@@ -58,6 +58,12 @@ import type { ColosseumMatchup } from '../../../colosseum/lib/colosseum-types';
  */
 
 afterEach(() => resetGameplayRng());
+
+/**
+ * The sentence `describeItem` adds for a berry, seed or drink: eaten from
+ * the bag it also restores `BALANCE.eatenItemBelly` (eaten-item-belly.spec.ts).
+ */
+const ATE_BELLY = ` Used in a dungeon, it also restores ${BALANCE.eatenItemBelly} belly.`;
 
 /** Feed the gameplay stream (`chance`, `pick`) these numbers, in order. */
 function draws(...values: number[]): void {
@@ -97,7 +103,9 @@ function harness(items: string[], options: { belly?: number; maxBelly?: number; 
             if (entry) entry.count -= 1;
         },
         restoreBelly: (amount: number) => {
+            const before = belly.now;
             belly.now = Math.min(belly.max, belly.now + amount);
+            return belly.now - before;
         },
         setEndReason: (reason: string) => void (endReason = reason),
         cleanseStickyItems: () => {
@@ -254,7 +262,7 @@ describe('heal-belly (Apple, Big Apple, Grimy Food, Rainbow Gummi)', () => {
 
 describe('restore-pp (Elixir, Leppa Berry, Max Elixir) and the PP tracker', () => {
     it('Info text "Restores 10 PP to one move." (describeItem): one move, +10, capped at its max', async () => {
-        expect(describeItem('elixir')).toBe('Restores 10 PP to one move.');
+        expect(describeItem('elixir')).toBe(`Restores 10 PP to one move.${ATE_BELLY}`);
         const eater = body('player');
         const h = harness(['elixir']);
         h.pp.initEntity('player', ['Tackle', 'Thunder Shock']);
@@ -268,7 +276,7 @@ describe('restore-pp (Elixir, Leppa Berry, Max Elixir) and the PP tracker', () =
     });
 
     it('Info text "Restores all PP for every move." (describeItem, Max Elixir)', async () => {
-        expect(describeItem('max_elixir')).toBe('Restores all PP for every move.');
+        expect(describeItem('max_elixir')).toBe(`Restores all PP for every move.${ATE_BELLY}`);
         const h = harness(['max_elixir']);
         h.pp.initEntity('player', ['Tackle', 'Thunder Shock']);
         h.pp.drainPP('player', 'Tackle');
@@ -420,7 +428,7 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
 
 describe('vitamins, levels, stages and travel speed', () => {
     it('Info text "Permanently raises Attack by 1." (describeItem, Protein): +1 now, in combat too, and the boost is announced for the save', async () => {
-        expect(describeItem('protein')).toBe('Permanently raises Attack by 1.');
+        expect(describeItem('protein')).toBe(`Permanently raises Attack by 1.${ATE_BELLY}`);
         const eater = body('player');
         const atk = eater.stats.atk;
         const boosts: unknown[] = [];
@@ -435,7 +443,7 @@ describe('vitamins, levels, stages and travel speed', () => {
     });
 
     it(`Info text "Permanently raises max HP by ${BALANCE.lifeSeedMaxHp}." (Life Seed, BALANCE "PMD's own +5"): max and current both rise`, async () => {
-        expect(describeItem('life_seed')).toBe(`Permanently raises max HP by ${BALANCE.lifeSeedMaxHp}.`);
+        expect(describeItem('life_seed')).toBe(`Permanently raises max HP by ${BALANCE.lifeSeedMaxHp}.${ATE_BELLY}`);
         const eater = body('player');
         const { hp, maxHp } = eater.stats;
         const h = harness(['life_seed']);
@@ -475,7 +483,7 @@ describe('vitamins, levels, stages and travel speed', () => {
 
     it(`Info text (Quick Seed): double travel speed for BALANCE.travelSpeedBoostTurns (${BALANCE.travelSpeedBoostTurns}) turns, not "the rest of the floor"`, async () => {
         expect(describeItem('quick_seed')).toBe(
-            `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
+            `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.${ATE_BELLY}`,
         );
         const eater = body('player');
         eater.playSpeedUpAnim = () => Promise.resolve();
@@ -572,7 +580,11 @@ describe('orbs', () => {
 
 function reviverEngine(seeds: string[]) {
     const inventory = seeds.map(itemKey => ({ itemKey, count: 1 }));
+    let belly = 0;
     const store = {
+        belly: () => belly,
+        maxBelly: () => 100,
+        restoreBelly: (amount: number) => void (belly = Math.min(100, belly + amount)),
         dungeonActive: () => false,
         inventory: () => inventory,
         removeFromInventory: (key: string) => {
@@ -594,13 +606,13 @@ function reviverEngine(seeds: string[]) {
         new EntityGrid(),
         { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     const pp = (engine as unknown as { ppTracker: PPTracker }).ppTracker;
     pp.initEntity('player', ['Tackle', 'Thunder Shock']);
     for (const slot of pp.getMoveSlotsForEntity('player')!) pp.drainPP('player', slot.name);
     player.stats.hp = 0;
-    return { engine, player, pp, inventory };
+    return { engine, player, pp, inventory, belly: () => store.belly() };
 }
 
 describe('revive (Reviver Seed, Max Reviver Seed)', () => {
@@ -621,6 +633,16 @@ describe('revive (Reviver Seed, Max Reviver Seed)', () => {
         expect(engine.tryReviverIntercept(player)).toBe(true);
         expect(player.stats.hp).toBe(player.stats.maxHp);
         for (const slot of pp.getMoveSlotsForEntity('player')!) expect(slot.currentPp).toBe(slot.maxPp);
+    });
+
+    it('Info text "Reviving the leader also fills the Belly" (both seeds, leader’s faint): Explorers of Sky’s full Belly', () => {
+        for (const seed of ['reviver_seed', 'max_reviver_seed']) {
+            expect(describeItem(seed)).toContain('Reviving the leader also fills the Belly');
+            const { engine, player, belly } = reviverEngine([seed]);
+            expect(belly()).toBe(0);
+            expect(engine.tryReviverIntercept(player)).toBe(true);
+            expect(belly()).toBe(100);
+        }
     });
 
     it('FLEET_TICKET: a party friend gets up with half HP and half PP from EITHER seed (doc 10 §5, wiki "half HP and half PP"), not the Info text’s "full HP" / "all PP"', () => {
@@ -674,7 +696,7 @@ function enterFloor(configure: (engine: TurnEngine, player: DungeonEntity) => vo
         new EntityGrid(),
         { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     configure(engine, player);
     return async () => {
@@ -706,21 +728,23 @@ describe('belly drain and max belly', () => {
         expect(await run()).toEqual({ belly: expected, maxBelly: expected });
     });
 
-    it('IQ line "When it leads, the team’s Belly empties more slowly." (Energy Saver): 1 belly every 4 turns, not 3', () => {
+    it('IQ line "When it leads, the team’s Belly empties more slowly." (Energy Saver): the drain scaled below 1', () => {
         expect(IQ_SKILL_EFFECTS['Energy Saver']).toBe("When it leads, the team's Belly empties more slowly.");
         const plain = body('player');
         const saver = body('player');
         saver.stats.iqSkills = ['Energy Saver'];
-        expect(iqBellyDepleteInterval(plain)).toBe(3);
-        expect(iqBellyDepleteInterval(saver)).toBe(4);
+        expect(iqBellyDrainScale(plain)).toBe(1);
+        expect(iqBellyDrainScale(saver)).toBe(BALANCE.energySaverBellyDrainScale);
+        expect(iqBellyDrainScale(saver)).toBeLessThan(1);
     });
 
-    it('BALANCE.cafeMeal "hearty" docstring: the larger of the meal and Energy Saver, never both', () => {
-        const hearty = BALANCE.cafeMeal.buffs.hearty.bellyDepleteInterval;
-        expect(cafeMealBellyInterval(3, 'hearty')).toBe(Math.max(3, hearty));
-        expect(cafeMealBellyInterval(4, 'hearty')).toBe(Math.max(4, hearty));
-        expect(cafeMealBellyInterval(3, null)).toBe(3);
-        expect(cafeMealBellyInterval(3, 'bright')).toBe(3);
+    it('BALANCE.cafeMeal "hearty" docstring: the larger slow-down of the meal and Energy Saver, never both', () => {
+        const hearty = BALANCE.cafeMeal.buffs.hearty.bellyDrainScale;
+        const saver = BALANCE.energySaverBellyDrainScale;
+        expect(cafeMealBellyDrainScale(1, 'hearty')).toBe(hearty);
+        expect(cafeMealBellyDrainScale(saver, 'hearty')).toBe(Math.min(saver, hearty));
+        expect(cafeMealBellyDrainScale(1, null)).toBe(1);
+        expect(cafeMealBellyDrainScale(1, 'bright')).toBe(1);
     });
 });
 

@@ -870,6 +870,203 @@ describe('ChatService — two rooms', () => {
  * be reported to the relay, once, naming the world peer id it came from and
  * the text as shown. The relay never answers, so "Reported" is local.
  */
+/**
+ * Team / Town (doc 84 §3). With a party and a world both held, the player
+ * picks where a line goes: Town (the world room and the party, as before)
+ * or Team (the party only, marked `c: 'p'`, which the session keeps off the
+ * world room). Every line is tagged with the channel it was said on.
+ */
+describe('ChatService — Team and Town channels (doc 84)', () => {
+    const phrase = () => baseQuickChatIds()[0];
+    const quick = (seq: number, extra: Record<string, unknown> = {}) => ({ k: 'q', p: phrase(), t: '', ts: 1000 + seq, seq, ...extra });
+    const talk = (text: string, seq: number, extra: Record<string, unknown> = {}) => ({ k: 't', p: '', t: text, ts: 1000 + seq, seq, ...extra });
+
+    /** Each send a throttle interval after the last: the throttle is not the rule under test. */
+    function spacedClock(): void {
+        let now = Date.now();
+        vi.spyOn(Date, 'now').mockImplementation(() => (now += BALANCE.chatRateLimitMs + 1));
+    }
+
+    async function bothRooms() {
+        const ui = await setup();
+        ui.session.enterWorld();
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([
+            { peerId: 'p-mate', name: 'Team Rascal', badge: '⚪', wid: 'w-mate' },
+            { peerId: 'p-guest', name: 'Team Guest', badge: '⚪' },
+        ]);
+        ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+        TestBed.tick();
+        return ui;
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('offers a choice only with a party AND a world, and starts on Town', async () => {
+        const ui = await setup();
+        try {
+            expect(ui.chat.channelChoice()).toBe(false);
+            ui.session.join('QK7PW3');
+            expect(ui.chat.channelChoice(), 'a party alone: one room').toBe(false);
+            ui.session.leave();
+            ui.session.enterWorld();
+            expect(ui.chat.channelChoice(), 'a world alone: one room').toBe(false);
+            ui.session.join('QK7PW3');
+            expect(ui.chat.channelChoice()).toBe(true);
+            expect(ui.chat.channel()).toBe('town');
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('Team marks Quick Chat and Team Talk party-only; Town sends them as before', async () => {
+        const ui = await bothRooms();
+        spacedClock();
+        try {
+            ui.chat.setChannel('team');
+            expect(ui.chat.sendTeamTalk('just us')).toBe(true);
+            expect(ui.chat.sendQuickChat(phrase())).toBe(true);
+            ui.chat.setChannel('town');
+            expect(ui.chat.sendTeamTalk('hello all')).toBe(true);
+
+            expect(ui.session.sent.map(p => [p['k'], p['c']])).toEqual([
+                ['t', 'p'],
+                ['q', 'p'],
+                ['t', undefined],
+            ]);
+            expect(ui.session.sent[2]).not.toHaveProperty('c');
+            expect(ui.chat.entries().map(e => ui.chat.channelOf(e))).toEqual(['team', 'team', 'town']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('an emote is a body, not a line: never marked, whatever the channel', async () => {
+        const ui = await bothRooms();
+        try {
+            ui.chat.setChannel('team');
+            expect(ui.chat.sendEmote('emoji.happy')).toBe(true);
+            expect(ui.session.sent).toHaveLength(1);
+            expect(ui.session.sent[0]).not.toHaveProperty('c');
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('the channel only applies with two rooms: a party alone sends no marker and reads Team', async () => {
+        const ui = await setup();
+        try {
+            ui.chat.setChannel('team');
+            ui.session.join('QK7PW3');
+            expect(ui.chat.sendTeamTalk('hi team')).toBe(true);
+            expect(ui.session.sent[0]).not.toHaveProperty('c');
+            expect(ui.chat.channelOf(ui.chat.entries()[0])).toBe('team');
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('solo lines have no channel, and a world-only line reads Town', async () => {
+        const ui = await setup();
+        spacedClock();
+        try {
+            expect(ui.chat.sendTeamTalk('to myself')).toBe(true);
+            expect(ui.chat.channelOf(ui.chat.entries()[0])).toBeNull();
+            ui.session.enterWorld();
+            expect(ui.chat.sendQuickChat(phrase())).toBe(true);
+            expect(ui.chat.channelOf(ui.chat.entries().at(-1)!)).toBe('town');
+        } finally {
+            ui.release();
+        }
+    });
+
+    it("tags a peer's line by where it went", async () => {
+        const ui = await bothRooms();
+        try {
+            ui.session.onChat?.(quick(0), 'w-a', 'world'); // a stranger here
+            ui.session.onChat?.(talk('just us', 0, { c: 'p' }), 'p-mate'); // Team
+            ui.session.onChat?.(quick(1), 'p-mate'); // Town, said in another room
+            ui.session.onChat?.(talk('hi', 0), 'p-guest'); // no world held: Team
+            TestBed.tick();
+
+            // The log orders by (ts, peerId, seq); read each line by its seq.
+            const tagged = ui.chat.entries().map(e => [e.name, e.kind, ui.chat.channelOf(e)]);
+            expect(tagged).toHaveLength(4);
+            expect(tagged).toEqual(expect.arrayContaining([
+                ['Brave Lotad', 'q', 'town'],
+                ['Team Rascal', 't', 'team'],
+                ['Team Rascal', 'q', 'town'],
+                ['Team Guest', 't', 'team'],
+            ]));
+        } finally {
+            ui.release();
+        }
+    });
+
+    it("a party copy read as Team (the mate's wid not landed) turns Town when the world's copy follows", async () => {
+        const ui = await bothRooms();
+        try {
+            ui.session.peers.set([{ peerId: 'p-new', name: 'Team New', badge: '⚪' }]);
+            TestBed.tick();
+            ui.session.onChat?.(quick(0), 'p-new');
+            expect(ui.chat.channelOf(ui.chat.entries()[0])).toBe('team');
+
+            ui.session.peers.set([{ peerId: 'p-new', name: 'Team New', badge: '⚪', wid: 'w-new' }]);
+            TestBed.tick();
+            ui.session.onChat?.(quick(0), 'w-new', 'world');
+            expect(ui.chat.entries()).toHaveLength(1);
+            expect(ui.chat.channelOf(ui.chat.entries()[0])).toBe('town');
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a party-only line that arrives through the world is not heard', async () => {
+        const ui = await bothRooms();
+        try {
+            ui.session.onChat?.(talk('leaked?', 0, { c: 'p' }), 'w-a', 'world');
+            ui.session.onChat?.(talk('leaked?', 0, { c: 'p' }), 'w-mate', 'world');
+            TestBed.tick();
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.bubbles).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a Team line is a party line: a party change takes it, and keeps the Town ones', async () => {
+        const ui = await bothRooms();
+        spacedClock();
+        try {
+            ui.chat.setChannel('team');
+            expect(ui.chat.sendTeamTalk('just us')).toBe(true);
+            ui.session.onChat?.(talk('me too', 1, { c: 'p' }), 'p-mate');
+            ui.chat.setChannel('town');
+            expect(ui.chat.sendTeamTalk('hello all')).toBe(true);
+            TestBed.tick();
+            expect(ui.chat.entries()).toHaveLength(3);
+
+            ui.session.leave();
+            ui.session.join('ZYXWVU');
+            TestBed.tick();
+            expect(ui.chat.entries().map(e => e.text)).toEqual(['hello all']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a session reset puts the channel back on Town', async () => {
+        const ui = await bothRooms();
+        try {
+            ui.chat.setChannel('team');
+            ui.chat.resetSession();
+            expect(ui.chat.channel()).toBe('town');
+        } finally {
+            ui.release();
+        }
+    });
+});
+
 describe('ChatService — reporting a world line', () => {
     const talk = (text: string, seq: number) => ({ k: 't', p: '', t: text, ts: 1000 + seq, seq });
     const quick = (seq: number) => ({ k: 'q', p: baseQuickChatIds()[0], t: '', ts: 1000 + seq, seq });

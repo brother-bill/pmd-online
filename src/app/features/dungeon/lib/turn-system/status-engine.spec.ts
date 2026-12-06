@@ -9,6 +9,7 @@ import {
     StatusEngine,
     STATUS_META,
     curableByWonderTile,
+    dotBeatLands,
     hasStatus,
     mapDexStatus,
     wonderTileCureLists,
@@ -21,6 +22,7 @@ import { entityRef, toLogLine, type LogLine } from '../../../../shared/lib/log-l
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 function makeEntity(types: TypeName[] = ['Normal'], isBoss = false): DungeonEntity {
     return {
@@ -140,22 +142,73 @@ describe('StatusEngine', () => {
     });
 
     describe('tick math', () => {
-        it('poison deals 1 damage every 2 ticks', () => {
+        // The two poisons over 20 ticks, against BALANCE: one beat on the
+        // first tick, then one every `everyTurns`. The beat ticks are written
+        // out here rather than asked of `dotBeatLands`, so the engine's
+        // cadence is checked against the rule, not against itself.
+        function poisonBeats(rule: { everyTurns: number; firstTurn: number }, ticks: number) {
+            const beats: number[] = [];
+            for (let t = rule.firstTurn; t <= ticks; t += rule.everyTurns) beats.push(t);
+            return beats;
+        }
+
+        for (const type of ['poison', 'badPoison'] as const) {
+            it(`${type} lands on the next tick, then every ${BALANCE.statusDot[type].everyTurns}, over 20 ticks`, () => {
+                const rule = BALANCE.statusDot[type];
+                const engine = new StatusEngine(seqRng(0));
+                const entity = makeEntity();
+                entity.stats.hp = entity.stats.maxHp = 500;
+                engine.apply(entity, type);
+                const hits: number[] = [];
+                let total = 0;
+                for (let t = 1; t <= 20; t++) {
+                    const { damage } = engine.tick(entity);
+                    if (damage > 0) hits.push(t);
+                    total += damage;
+                }
+                const beats = poisonBeats(rule, 20);
+                expect(hits).toEqual(beats);
+                expect(total).toBe(beats.length * rule.damage);
+            });
+        }
+
+        it('holds the poisons to the EoS ROM (pret/pmd-sky, pmdsky-debug names)', () => {
+            // POISON_DAMAGE / POISON_DAMAGE_COOLDOWN, and
+            // BAD_POISON_DAMAGE_TABLE (all 6) / BAD_POISON_DAMAGE_COOLDOWN.
+            // Retuning these is leaving EoS parity: say so in balance.config.
+            expect(BALANCE.statusDot.poison).toEqual({ damage: 2, everyTurns: 20, firstTurn: 1 });
+            expect(BALANCE.statusDot.badPoison).toEqual({ damage: 6, everyTurns: 5, firstTurn: 1 });
+        });
+
+        it('bad poison never escalates: every beat deals the same', () => {
+            const engine = new StatusEngine(seqRng(0));
+            const entity = makeEntity();
+            entity.stats.hp = entity.stats.maxHp = 500;
+            engine.apply(entity, 'badPoison');
+            const dealt = new Set<number>();
+            for (let t = 1; t <= 100; t++) {
+                const { damage } = engine.tick(entity);
+                if (damage > 0) dealt.add(damage);
+            }
+            expect([...dealt]).toEqual([BALANCE.statusDot.badPoison.damage]);
+        });
+
+        it('a cured and re-laid poison starts its count again', () => {
             const engine = new StatusEngine(seqRng(0));
             const entity = makeEntity();
             engine.apply(entity, 'poison');
-            expect(engine.tick(entity).damage).toBe(0);
-            expect(engine.tick(entity).damage).toBe(1);
-            expect(engine.tick(entity).damage).toBe(0);
-            expect(engine.tick(entity).damage).toBe(1);
+            engine.tick(entity); // the first beat
+            engine.tick(entity);
+            entity.statuses = entity.statuses!.filter(s => s.type !== 'poison');
+            engine.apply(entity, 'poison');
+            expect(engine.tick(entity).damage).toBe(BALANCE.statusDot.poison.damage);
         });
 
-        it('bad poison deals 2 damage every 2 ticks', () => {
-            const engine = new StatusEngine(seqRng(0));
-            const entity = makeEntity();
-            engine.apply(entity, 'badPoison');
-            expect(engine.tick(entity).damage).toBe(0);
-            expect(engine.tick(entity).damage).toBe(2);
+        it('dotBeatLands: no firstTurn waits a whole period', () => {
+            const rule = { damage: 1, everyTurns: 3 };
+            expect([1, 2, 3, 4, 5, 6].filter(t => dotBeatLands(rule, t))).toEqual([3, 6]);
+            const early = { ...rule, firstTurn: 1 };
+            expect([1, 2, 3, 4, 5, 6, 7].filter(t => dotBeatLands(early, t))).toEqual([1, 4, 7]);
         });
 
         it('burn deals 2 damage every 3 ticks', () => {
@@ -381,6 +434,11 @@ describe('StatusEngine', () => {
                 'sureShot',
                 'luckyChant',
                 'followMe',
+                // Doc 83 §3.14's team guards, cast by the user on its team.
+                'wideGuard',
+                'quickGuard',
+                'craftyShield',
+                'matBlock',
             ]);
         });
 

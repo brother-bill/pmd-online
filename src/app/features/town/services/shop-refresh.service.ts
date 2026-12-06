@@ -1,10 +1,13 @@
 import { Injectable } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ShopKind } from '../../../shared/types/records/shop-sales';
+import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 
 interface ShopRefreshRecord {
     dateUtc: string;
     counts: Partial<Record<ShopKind, number>>;
+    /** The food delivery after a clear (`food-restock.ts`): carried over a new day untouched. */
+    food?: FoodRestockRecord;
 }
 
 /**
@@ -76,7 +79,9 @@ export class ShopRefreshService {
      * refresh purchase. Returns the NEW record. A record for a LATER day than
      * `dayKey` (a dialog left open across midnight) is returned untouched
      * rather than rewound. The Wares record nothing: the record comes back
-     * as it was (an empty one for `dayKey` when there was none).
+     * as it was (an empty one for `dayKey` when there was none). A new day
+     * drops yesterday's counts and keeps the food delivery, which follows
+     * clears rather than days.
      */
     recordRefresh(
         record: ShopRefreshRecord | undefined,
@@ -87,6 +92,7 @@ export class ShopRefreshService {
         if (record && record.dateUtc > dayKey) return record;
         if (!record || record.dateUtc !== dayKey) {
             return {
+                ...(record?.food ? { food: record.food } : {}),
                 dateUtc: dayKey,
                 counts: { [kind]: 1 },
             };

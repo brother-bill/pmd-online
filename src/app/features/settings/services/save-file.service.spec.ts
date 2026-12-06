@@ -6,6 +6,7 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { SAVE_FILE_MAX_BYTES, parseSaveFile } from '../lib/save-file';
 import { SaveFileService } from './save-file.service';
+import { SET_ASIDE_SAVE_KEY, writeSetAsideSave } from '../../../core/services/sync/save-owner';
 import { SaveSlotsService, type SaveSlotSwitchBlock } from './save-slots.service';
 import { saveSlotsStub } from './save-slots.testing';
 
@@ -123,5 +124,46 @@ describe('SaveFileService', () => {
         expect(await service.read(broken)).toEqual({ ok: false, reason: 'unreadable' });
         expect(await service.read(picked('hello'))).toEqual({ ok: false, reason: 'unreadable' });
         expect(await service.read(picked('{"format":"other"}'))).toEqual({ ok: false, reason: 'notSave' });
+    });
+
+    describe('the set-aside save (the copy "Use the cloud save" promises)', () => {
+        afterEach(() => localStorage.removeItem(SET_ASIDE_SAVE_KEY));
+
+        it('has none until this device put a save aside', () => {
+            expect(make().setAside()).toBeNull();
+        });
+
+        it('downloads the put-aside copy as a save file that Load save file reads back', async () => {
+            const asideBlob = { ...BLOB, profile: { ...BLOB.profile, teamName: 'Team Aside' } } as PmdSaveBlob;
+            expect(writeSetAsideSave({ setAsideAt: STAMP, reason: 'chose-cloud', blob: asideBlob })).toBe(true);
+            const texts: Promise<string>[] = [];
+            const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+            URL.createObjectURL = vi.fn((made: Blob) => {
+                texts.push(blobText(made));
+                return 'blob:pmd/2';
+            });
+            URL.revokeObjectURL = vi.fn();
+            const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => order.push('click'));
+            try {
+                const service = make();
+                expect(service.setAside()).toMatchObject({ teamName: 'Team Aside', setAsideAt: STAMP });
+                const name = await service.downloadSetAside(new Date(2026, 11, 4, 9));
+                expect(name).toBe('pmd-online-team-aside-2026-12-04.json');
+                // The copy, not the save in play: nothing was built from the database.
+                expect(order).toEqual(['click']);
+                expect(parseSaveFile(await texts[0]!)).toMatchObject({ ok: true, teamName: 'Team Aside', blob: asideBlob });
+            } finally {
+                click.mockRestore();
+                URL.createObjectURL = original.create;
+                URL.revokeObjectURL = original.revoke;
+            }
+        });
+
+        it('offers nothing for a copy that no longer reads as a save', async () => {
+            localStorage.setItem(SET_ASIDE_SAVE_KEY, JSON.stringify({ setAsideAt: STAMP, reason: 'adopted', blob: { profile: 'nope' } }));
+            const service = make();
+            expect(service.setAside()).toBeNull();
+            await expect(service.downloadSetAside()).rejects.toThrow();
+        });
     });
 });

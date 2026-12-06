@@ -93,6 +93,7 @@ function fixture(actions: EntityAction[], opts: { bagCap?: number; allyHeld?: st
             getStairLocations: () => [],
             getItemLocations: () => [],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     // Scheduling is promise-driven; the frame yields and pacing delays are

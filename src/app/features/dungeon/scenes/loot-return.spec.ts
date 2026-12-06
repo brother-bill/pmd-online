@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { carryBagIntoRun } from './carry-bag';
+import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
@@ -115,6 +116,23 @@ describe('expedition loot comes home to the bag', () => {
         expect(results.subheadingKey).toBeUndefined();
     });
 
+    it('records a boss story reward as paid when the run that carried it banks, and names it on the results (owner 2026-12-06)', async () => {
+        store.earnRunMoney(1400);
+        store.setEndReason('escape');
+        const { results } = await exitRun({ bossFloorController: { resultsHeading: null, storyRewardPaid: 1000 } });
+        expect(results.moneyEarned).toBe(1400);
+        expect(results.storyReward).toBe(1000);
+        expect(await save.getStoryFlag(bossRewardPaidFlag(dungeon.id))).toBe(true);
+    });
+
+    it('records nothing and names no boss reward when the run paid none (a later clear)', async () => {
+        store.earnRunMoney(400);
+        store.setEndReason('escape');
+        const later = await exitRun({ bossFloorController: { resultsHeading: null, storyRewardPaid: 0 } });
+        expect(later.results.storyReward).toBeUndefined();
+        expect(await save.getStoryFlag(bossRewardPaidFlag(dungeon.id))).toBe(false);
+    });
+
     it('items carried in are back in the bag after a live exit', async () => {
         await carryIn();
 
@@ -175,14 +193,14 @@ describe('expedition loot comes home to the bag', () => {
         return { scene, owner: register.mock.calls[0][0], player, engine };
     }
 
-    it('captures the actual sticky haul, ordinary money and earned roster progression before ending the tutorial', () => {
+    it('captures the actual haul (a sticky pile comes home unstuck), ordinary money and earned roster progression before ending the tutorial', () => {
         const { scene, owner } = tutorialScene();
         store.addInventoryStack('oran_berry', 3); store.addInventoryStack('oran_berry', 2, true);
         store.earnRunMoney(37);
         expect(owner.admit()).toBe(true);
         const captured = owner.capture();
         expect(captured).toMatchObject({ runInstanceId: run.runInstanceId(), money: 37,
-            goods: [{ itemId: 'oran_berry', qty: 5, stickyQty: 2 }], members: [
+            goods: [{ itemId: 'oran_berry', qty: 5, stickyQty: 0 }], members: [
                 { id: 'hero', level: 6, xp: 251, moves: ['Tackle', 'Growl'], pp: [13, 7], moveLinks: [true] },
                 { id: 'partner', level: 7, xp: 400, moves: ['ThunderShock'], pp: [5] },
             ] });

@@ -12,7 +12,7 @@ import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-ty
 import type { FloorConditionType } from './floor-condition-type';
 import { CONCENTRATOR_ACC_MULT } from './iq-skills';
 import { strikeDamageContext, strikeHitChance, strikeIsSureHit, strikeMoveType } from './strike-inputs';
-import { getPMDMove, stageToMultiplier, variableMoveType } from '../../../../shared/lib/pokemon-data';
+import { explainPMDDamage, getPMDMove, stageToMultiplier, variableMoveType } from '../../../../shared/lib/pokemon-data';
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
 
 function body(
@@ -254,11 +254,30 @@ describe('strikeDamageContext', () => {
             attacker,
             target,
             'Magnitude',
-            { magnitudeLevel: 7, stockpileCount: 2, psywavePercent: 120 },
+            { magnitudeLevel: 7, stockpileCount: 2, psywaveRatio: 300 },
             harness([attacker, target]),
             false,
         );
-        expect(ctx).toMatchObject({ magnitudeLevel: 7, stockpileCount: 2, psywavePercent: 120, isCritical: false });
+        expect(ctx).toMatchObject({ magnitudeLevel: 7, stockpileCount: 2, psywaveRatio: 300, isCritical: false });
+    });
+
+    it('Acrobatics hits at base power for a holder and doubled for an empty hand', () => {
+        const target = body('t', 'Rattata');
+        target.position = { x: 2, y: 1 };
+        const strike = (heldItem: string | null) => {
+            const attacker = body('a', 'Fletchling', undefined, { heldItem });
+            const ctx = strikeDamageContext(attacker, target, 'Acrobatics', {}, harness([attacker, target]), false);
+            return explainPMDDamage('Fletchling', 'Rattata', 'Acrobatics', ctx);
+        };
+        const holder = strike('power_band');
+        const empty = strike(null);
+
+        expect(holder.trace.power).toBe(55);
+        expect(holder.trace.modifiers.find(m => m.id === 'move-rule')).toBeUndefined();
+        expect(empty.trace.power).toBe(55);
+        expect(empty.trace.modifiers.find(m => m.id === 'move-rule')?.factor).toBe(2);
+        holder.result.damageRolls.forEach((roll, i) =>
+            expect(Math.abs(empty.result.damageRolls[i] - 2 * roll)).toBeLessThanOrEqual(1));
     });
 
     it('Cheerleader on an adjacent same-side ally raises the stages the calc sees', () => {

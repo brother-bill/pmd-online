@@ -64,7 +64,14 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
         blocked: null as ClickWalkCancelCause | null,
         faceToggle: false,
         levelUp: false,
-        snapshot: { visibleEnemyIds: [], leaderHp: 30, pickupTally: 0, onStairs: false } as ClickWalkSnapshot,
+        snapshot: {
+            visibleEnemyIds: [],
+            leaderHp: 30,
+            pickupTally: 0,
+            onStairs: false,
+            knownTraps: 0,
+            bellyWarning: 0,
+        } as ClickWalkSnapshot,
     };
     const host: PointerWalkHost = {
         blockedBy: () => state.blocked,
@@ -404,6 +411,78 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             expect(t.walk.walk.active).toBe(true);
             t.state.snapshot = { ...t.state.snapshot, visibleEnemyIds: ['foe'] };
             t.turn();
+            expect(t.walk.walk.active).toBe(false);
+        });
+
+        it('what the turn did after a step landed (a hit), before another step is taken', () => {
+            const t = walking();
+            t.turn();
+            const at = { ...t.leader.currentGridPosition };
+            // The turn plays out after the landing: the leader is hit.
+            t.state.snapshot = { ...t.state.snapshot, leaderHp: 25 };
+            expect(t.turn()).toBeNull();
+            expect(t.leader.currentGridPosition).toEqual(at);
+            expect(t.walk.walk.active).toBe(false);
+        });
+
+        it.each([
+            ['a trap found', { knownTraps: 1 }],
+            ['a hunger warning', { bellyWarning: 1 }],
+        ] as const)('%s (owner 2026-12-04)', (_name, change) => {
+            const t = walking();
+            t.turn();
+            t.state.snapshot = { ...t.state.snapshot, ...change };
+            expect(t.turn()).toBeNull();
+            expect(t.walk.walk.active).toBe(false);
+        });
+    });
+
+    describe('a spot picked on the minimap (owner 2026-12-04)', () => {
+        it('walks the leader there, one step a turn, as a click does', () => {
+            const t = setup();
+            expect(t.walk.walkToMapTile({ x: 5, y: 2 })).toBe(true);
+            expect(t.walk.walk.goal?.tile).toEqual({ x: 5, y: 2 });
+            for (let i = 0; i < 5; i++) t.turn();
+            expect(t.leader.currentGridPosition).toEqual({ x: 5, y: 2 });
+            expect(t.walk.walk.active).toBe(false);
+        });
+
+        it('a wall picked takes the nearest open tile', () => {
+            const t = setup();
+            // (9, 2) is the room's east wall; (8, 2) is open floor beside it.
+            expect(t.walk.walkToMapTile({ x: 9, y: 2 })).toBe(true);
+            expect(t.walk.walk.goal?.tile).toEqual({ x: 8, y: 2 });
+        });
+
+        it('is refused on the leader’s own tile and while the floor or input is taken', () => {
+            const t = setup();
+            expect(t.walk.walkToMapTile({ x: 2, y: 2 })).toBe(false);
+            t.state.blocked = 'menu';
+            expect(t.walk.walkToMapTile({ x: 5, y: 5 })).toBe(false);
+            expect(t.walk.walk.active).toBe(false);
+        });
+
+        it('the Ⓐ that picked the spot does not stop it; the next press does', () => {
+            const t = setup();
+            t.setPad(fakePad([false]));
+            t.walk.tick();
+            // Ⓐ goes down on the map's cursor; the walk starts with it held.
+            t.setPad(fakePad([true]));
+            expect(t.walk.walkToMapTile({ x: 7, y: 7 })).toBe(true);
+            t.walk.tick();
+            expect(t.walk.walk.active).toBe(true);
+            t.setPad(fakePad([false]));
+            t.walk.tick();
+            expect(t.walk.walk.active).toBe(true);
+            t.setPad(fakePad([true]));
+            t.walk.tick();
+            expect(t.walk.walk.active).toBe(false);
+        });
+
+        it('stops on a key press like any walk', () => {
+            const t = setup();
+            t.walk.walkToMapTile({ x: 7, y: 7 });
+            t.domTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
             expect(t.walk.walk.active).toBe(false);
         });
     });

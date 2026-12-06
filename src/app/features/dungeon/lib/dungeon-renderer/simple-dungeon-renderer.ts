@@ -6,7 +6,7 @@ import { DmaType, DungeonTileSelector } from './dungeon-tile-selector';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
-import { canBreakWall, cellsAround } from '../wall-break/wall-break';
+import { canBreakWall, cellsAround, isImpassableWall } from '../wall-break/wall-break';
 
 export class SimpleDungeonRenderer {
     private dataManager: DungeonDataManager;
@@ -31,8 +31,20 @@ export class SimpleDungeonRenderer {
     width: number;
     height: number;
 
+    /** The generator's tiles the floor was last drawn from (`renderTiles`). */
+    private drawnFrom: Tile[][] | null = null;
+
     public getDataManager(): DungeonDataManager {
         return this.dataManager;
+    }
+
+    /**
+     * The `Tile[][]` the last `renderTiles` drew, by reference: the array a
+     * wall break mutates (`applyWallBreak`) and retiles from. Null before
+     * the first draw.
+     */
+    renderedTiles(): Tile[][] | null {
+        return this.drawnFrom;
     }
 
     constructor(scene: Scene, width: number, height: number, mapName: string, atlasKey?: string) {
@@ -58,6 +70,7 @@ export class SimpleDungeonRenderer {
 
     renderTiles(tileMap: Tile[][]) {
         this.clear();
+        this.drawnFrom = tileMap;
 
         // First pass: Calculate tile indices based on neighbors
         const tileIndices = new Map<string, number>();
@@ -136,6 +149,9 @@ export class SimpleDungeonRenderer {
                 variant: '0', // Initial variant, will be properly selected in dataManager
                 roomIndex: tile.room_index,
                 breakable: canBreakWall(tileMap, { x, y }),
+                impassable:
+                    tile.terrain_flags.terrain_type === TerrainType.TERRAIN_WALL &&
+                    isImpassableWall(tileMap, { x, y }),
             },
             tileIndex,
         );
@@ -164,6 +180,7 @@ export class SimpleDungeonRenderer {
         });
         this.tiles.clear();
         this.dataManager.clear();
+        this.drawnFrom = null;
     }
 
     destroy() {

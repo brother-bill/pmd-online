@@ -374,6 +374,56 @@ export function dailyShopStock(
 }
 
 /**
+ * What the green counter's food delivery after a dungeon clear draws from
+ * (owner, 2026-12-04: "for Apple, Gummies and Berries"): every food and
+ * berry row the daily roll may stock, in the same weights, so an Apple or an
+ * Oran Berry is the usual delivery and a Wonder Gummi a rare one. Grimy Food
+ * stays out with its `shopWeight: 0`. Seeds, drinks and every other
+ * category are the day roll's alone.
+ */
+export function foodRestockCandidates(): [string, ShopPricing][] {
+    return dailyShopCandidates('items').filter(([key]) => {
+        const category = ITEM_REGISTRY[key]?.category;
+        return category === 'food' || category === 'berry';
+    });
+}
+
+/**
+ * One food delivery (`shared/lib/records/food-restock.ts`): a pure function
+ * of the delivery's seed (`foodRestockSeed`), so reopening the counter shows
+ * the same rows. Its size is one draw over `BALANCE.shopFoodRestock.sizes`,
+ * where a 0 is a delivery that brought nothing. Distinct rows, weighted by
+ * `shopWeight`, `BALANCE.shopFoodRestock.qty` copies each, at the counter's
+ * prices.
+ */
+export function foodRestockStock(seed: number): ShopStockEntry[] {
+    const rng = mulberry32(seed);
+    const sizes = BALANCE.shopFoodRestock.sizes;
+    const size = sizes[Math.floor(rng() * sizes.length)];
+    const candidates = foodRestockCandidates();
+    const stock: ShopStockEntry[] = [];
+    const picked = new Set<string>();
+    while (stock.length < size && picked.size < candidates.length) {
+        const pool = candidates.filter(([key]) => !picked.has(key));
+        let roll = rng() * pool.reduce((sum, [, p]) => sum + p.shopWeight, 0);
+        for (const [key, pricing] of pool) {
+            roll -= pricing.shopWeight;
+            if (roll > 0) continue;
+            picked.add(key);
+            stock.push({
+                itemKey: key,
+                name: ITEM_CONFIGS[key]?.name ?? key,
+                qty: stockQty(key, BALANCE.shopFoodRestock.qty),
+                buyPrice: pricing.buyPrice,
+                sellPrice: pricing.sellPrice,
+            });
+            break;
+        }
+    }
+    return stock;
+}
+
+/**
  * How many copies of `itemKey` one stock lists: the roll, held to the row's
  * `maxPerStock` (owner playtest 2026-11-29: three Farsight Specs on one
  * counter). The caller spends its draw before asking, so a cap trims this

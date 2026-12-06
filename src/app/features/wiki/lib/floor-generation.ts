@@ -170,7 +170,9 @@ export interface FloorGenerationBand {
 }
 
 const sameProfile = (a: FloorGenerationProfile, b: FloorGenerationProfile): boolean =>
-    JSON.stringify(a.floor) === JSON.stringify(b.floor) && a.hiddenStairsChance === b.hiddenStairsChance;
+    JSON.stringify(a.floor) === JSON.stringify(b.floor) &&
+    a.hiddenStairsChance === b.hiddenStairsChance &&
+    a.bonusWonderTileChance === b.bonusWonderTileChance;
 
 /** The runs of dungeon levels that build floors the same way, from 1 to `maxDl`. */
 export function floorGenerationBands(maxDl: number = MAX_LEVEL): FloorGenerationBand[] {
@@ -270,6 +272,7 @@ export const FLOOR_GENERATION_ROWS: readonly FloorGenerationRow[] = [
         cell: () => [t('story.wiki.floorGeneration.value.reinforcements', { turns: BALANCE.reinforcementIntervalTurns, max: BALANCE.maxEnemiesAfterReinforcements })],
     },
     { id: 'traps', label: t('story.wiki.floorGeneration.row.traps'), cell: band => [range(trapCount(band.profile.floor))] },
+    { id: 'wonderTile', label: t('story.wiki.floorGeneration.row.wonderTile'), cell: band => [chance(roundPercent(band.profile.bonusWonderTileChance))] },
     { id: 'monsterHouse', label: t('story.wiki.floorGeneration.row.monsterHouse'), cell: band => [monsterHouseWords(band.profile.floor)] },
     { id: 'shop', label: t('story.wiki.floorGeneration.row.shop'), cell: band => [chance(band.profile.floor.kecleon_shop_chance)] },
     { id: 'items', label: t('story.wiki.floorGeneration.row.items'), cell: band => [range(floorItemCount(band.profile.floor))] },
