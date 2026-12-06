@@ -2185,9 +2185,11 @@ export class DungeonGroundMenuComponent {
 
     /**
      * Esc / pad B with the menu closed: take back the buffered action, if
-     * there is one (co-op ticket 2026-10-06). Nothing is spent and nothing
-     * is logged — the HUD chip's live region says it was cancelled. False
+     * there is one (co-op ticket 2026-10-06). Nothing is spent; the HUD
+     * chip's live region and the combat log say it was canceled. False
      * when there was nothing to cancel, so the key keeps its usual job.
+     * Every other input cancels it too (`BufferedActionCancel`, which hears
+     * keys after this does, so Esc never both cancels and opens the menu).
      */
     private cancelBufferedAction(): boolean {
         if (!this.actionService.cancelBuffered()) return false;
