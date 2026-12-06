@@ -25,16 +25,31 @@ export class MenuControllerService {
     private readonly selectedIndexState = signal(0);
     readonly selectedIndex = this.selectedIndexState.asReadonly();
 
+    private readonly busyState = signal<string | null>(null);
+    /**
+     * A wait the menu's last choice started, in words ("Loading your save…"),
+     * or null. The overlay says it, with a spinner, where the hovered row's
+     * description goes, through the same polite live region. A second press
+     * meanwhile is the scene's to queue or ignore.
+     */
+    readonly busy = this.busyState.asReadonly();
+
+    setBusy(text: string | null): void {
+        this.busyState.set(text);
+    }
+
     clear(): void {
         this.menuStack = [];
         this.currentMenuState.set([]);
         this.selectedIndexState.set(0);
+        this.busyState.set(null);
     }
 
     openMenu(menu: MenuOption[]): void {
         this.menuStack = [{ options: menu, index: 0 }];
         this.currentMenuState.set(menu);
         this.selectedIndexState.set(0);
+        this.busyState.set(null);
     }
 
     selectCurrent(): void {
