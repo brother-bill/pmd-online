@@ -975,7 +975,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.spawnPoint.y,
                 leaderDexId,
                 this.playerAnimations(leader),
-                spriteVariantFor(leader),
+                // Its own held stone shows in town (owner 2026-12-04, `MegaRule`).
+                spriteVariantFor(leader, 'held-stone'),
             ]);
             await this.waitForPlayerInitialization(alive);
             if (!alive()) return;
@@ -2264,7 +2265,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             const leader = await this.save.getLeader();
             if (!leader || !this.scene.isActive() || !this.player) return;
             const dexId = String(leader.dexNo).padStart(4, '0');
-            const variant = spriteVariantFor(leader);
+            // A stone given or taken in a dialog repaints the walker here.
+            const variant = spriteVariantFor(leader, 'held-stone');
             if (
                 dexId !== this.player.currentPokemonId ||
                 spriteVariantKey(variant) !== this.player.currentCoat
@@ -3241,7 +3243,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             species: leader.species,
             shiny: leader.shiny === true,
         });
-        const variant = spriteVariantFor(leader);
+        const variant = spriteVariantFor(leader, 'held-stone');
         const opening = this.playerCard.open(
             target,
             openedBy,
