@@ -2283,7 +2283,7 @@ that a bank ships for it.
   nothing, every other main-series immunity but Ghost on Normal and
   Electric on Ground is real half damage where it did 1, and the fixed
   family (Seismic Toss, Night Shade, Sonic Boom …) reads no type at all.
-  The probe's Karate Chop into Gastly and Gastly's Night Shade read it. The
+  The probe's Karate Chop into its Gastly reads it. The
   bank was regenerated with `pnpm sim:colosseum bank --shards 3`
   ("simVersion f69027f0: 114 rows, 85024 sims, 318 candidates"; exhibition
   cards 99.3% repeat-free, army cards 100%), and `bank.vecd95fd8.json` is
