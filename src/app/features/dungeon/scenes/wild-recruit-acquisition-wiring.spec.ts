@@ -385,6 +385,9 @@ function scene(
         session: party.session,
         floorSync: party.floorSync,
         crashReports: { reportRejection: (where: string) => () => reported.push(where) },
+        // A shiny that joins plays the shiny sound (`cueShinyRecruit`;
+        // `shiny-sighting-wiring.spec.ts` owns that cue)
+        battleSfx: { play: async () => undefined },
         acquisitionRun: null,
         acquisitionRefusalsSaid: new Set<string>(),
     }) as unknown as SceneSeams;

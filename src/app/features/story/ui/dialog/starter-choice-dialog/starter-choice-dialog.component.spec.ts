@@ -7,7 +7,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { QUIZ_STARTERS, QUIZ_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
+import { CHOOSABLE_STARTER_SPECIES, QUIZ_STARTERS } from '../../../scenes/personality-quiz/quiz-sitting';
 import { tableLeaning } from '../../../scenes/personality-quiz/starter-gender';
 import { StarterChoiceDialogComponent } from './starter-choice-dialog.component';
 import type { StarterChoiceData, StarterChoiceResult } from './starter-choice-dialog.component';
@@ -79,16 +79,16 @@ describe('StarterChoiceDialogComponent', () => {
     /** Every tile the grid offers, walked with Right alone from its first: rows AND pages. */
     function walkGrid(): Map<string, string> {
         const seen = new Map<string, string>();
-        for (let i = 0; i < QUIZ_STARTER_SPECIES.length; i++) {
+        for (let i = 0; i < CHOOSABLE_STARTER_SPECIES.length; i++) {
             seen.set(active()?.dataset['species'] ?? '', active()?.textContent ?? '');
-            if (i < QUIZ_STARTER_SPECIES.length - 1) press('ArrowRight');
+            if (i < CHOOSABLE_STARTER_SPECIES.length - 1) press('ArrowRight');
         }
         return seen;
     }
 
     /** Walk Right from the grid's first tile to `species`, as a keyboard or d-pad player would. */
     function walkTo(species: string, step: () => void = () => press('ArrowRight')): void {
-        for (let i = 0; i < QUIZ_STARTER_SPECIES.length && active()?.dataset['species'] !== species; i++) step();
+        for (let i = 0; i < CHOOSABLE_STARTER_SPECIES.length && active()?.dataset['species'] !== species; i++) step();
         expect(active()?.dataset['species']).toBe(species);
     }
 
@@ -232,9 +232,11 @@ describe('StarterChoiceDialogComponent', () => {
             expect(grid()?.getAttribute('aria-label')).toBe(lookup('personality_quiz.choice.grid_candidates'));
             expect(pane().textContent).toContain('None of these feel like you? Choose for yourself.');
             // The cursor is on the first tile, and Right alone reaches every one.
-            expect(QUIZ_STARTER_SPECIES).toHaveLength(19);
+            // The table's nineteen and Klefki, the one extra (owner 2026-12-06).
+            expect(CHOOSABLE_STARTER_SPECIES).toHaveLength(20);
+            expect(CHOOSABLE_STARTER_SPECIES).toContain('Klefki');
             const walked = walkGrid();
-            expect([...walked.keys()]).toEqual([...QUIZ_STARTER_SPECIES]);
+            expect([...walked.keys()]).toEqual([...CHOOSABLE_STARTER_SPECIES]);
             // The nature's two say so, in words that are the tile's own text,
             // and no other tile does.
             const suggestion = lookup('personality_quiz.choice.suggested');
@@ -252,7 +254,7 @@ describe('StarterChoiceDialogComponent', () => {
             expect(closed).toBe('pending');
         });
 
-        it.each(QUIZ_STARTER_SPECIES.map(species => [species]))('%s can be chosen from the grid by keyboard', species => {
+        it.each(CHOOSABLE_STARTER_SPECIES.map(species => [species]))('%s can be chosen from the grid by keyboard', species => {
             open();
             neither()!.click();
             tick();
@@ -337,11 +339,11 @@ describe('StarterChoiceDialogComponent', () => {
             neither()!.click();
             tick();
             const shown = new Map<string, { gender?: string; mark: ReturnType<typeof mark> }>();
-            for (let i = 0; i < QUIZ_STARTER_SPECIES.length; i++) {
+            for (let i = 0; i < CHOOSABLE_STARTER_SPECIES.length; i++) {
                 shown.set(active()!.dataset['species']!, { gender: focusedGender(), mark: mark(active()) });
-                if (i < QUIZ_STARTER_SPECIES.length - 1) press('ArrowRight');
+                if (i < CHOOSABLE_STARTER_SPECIES.length - 1) press('ArrowRight');
             }
-            expect(shown.size).toBe(19);
+            expect(shown.size).toBe(CHOOSABLE_STARTER_SPECIES.length);
             for (const [species, { gender, mark: m }] of shown) {
                 expect(m, species).toEqual(gender === 'M' ? MALE : FEMALE);
                 const expected = species === PAIR[0] ? 'M' : species === PAIR[1] ? 'F' : (tableLeaning(species) ?? 'M');

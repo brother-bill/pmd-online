@@ -4031,6 +4031,20 @@ export class TestApiService implements TestApiHookSink {
              */
             stageEnemy: (enemyId: string, x: number, y: number) =>
                 this.turnEngine?.debugStageEnemy(enemyId, { x, y }) ?? false,
+            /**
+             * Flag enemy `enemyId` as a wild shiny, as its 1-in-256 spawn roll
+             * would have (`BALANCE.shinySpawnChance`), so a probe can stage
+             * the first-sight cue (`shiny-sighting.ts`: the sparkle, the
+             * sound, the log line) and the minimap's star without searching
+             * seeds. The flag only: the sprite keeps the coat it loaded with.
+             * Local; false outside a run or for an unknown id.
+             */
+            stageShiny: (enemyId: string) => {
+                const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
+                if (!enemy) return false;
+                enemy.isShiny = true;
+                return true;
+            },
 
             /**
              * Force a Kecleon shop around the leader (doc 30 §1.3) instead

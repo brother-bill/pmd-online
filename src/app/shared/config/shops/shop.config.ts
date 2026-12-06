@@ -249,6 +249,17 @@ const MAX_STOCK = 10;
 const TM_MIN_STOCK = 4;
 const TM_MAX_STOCK = 6;
 
+/**
+ * What the green counter stocks EVERY day, before its roll (owner,
+ * 2026-12-06, players' request: "food is never optional"). Each staple is
+ * the day's first rows, `BALANCE.greenCounterStapleQty` copies each, inside
+ * the counter's 6–10 rows; the roll fills the rest from everything else
+ * (`rolledShopCandidates`). A staple is still one of the counter's
+ * candidates (`dailyShopCandidates`), so the Spring's "where to find it"
+ * names the counter for it.
+ */
+export const GREEN_COUNTER_STAPLES: readonly string[] = ['apple_red'];
+
 /** The two rolled Kecleon counters (the mega counter carries its whole catalog). */
 export type RolledShopKind = Exclude<KecleonShopKind, 'megas'>;
 
@@ -290,6 +301,20 @@ export function dailyShopCandidates(kind: RolledShopKind): [string, ShopPricing]
     });
 }
 
+/** The staples a rolled counter lists every day: the green counter's, none at the TM counter. */
+export function shopStaples(kind: RolledShopKind): readonly string[] {
+    return kind === 'items' ? GREEN_COUNTER_STAPLES : [];
+}
+
+/**
+ * What a rolled counter's draw walks once its staples are on the shelf: its
+ * candidates less the staples, in the same order and weights.
+ */
+export function rolledShopCandidates(kind: RolledShopKind): [string, ShopPricing][] {
+    const staples = new Set(shopStaples(kind));
+    return dailyShopCandidates(kind).filter(([key]) => !staples.has(key));
+}
+
 /**
  * A Kecleon counter's day stock, seeded by hash(dateUtc + 'shop') so every
  * player sees the same rotation (doc 08 §3). `rankTier` grows only its SIZE,
@@ -297,7 +322,9 @@ export function dailyShopCandidates(kind: RolledShopKind): [string, ShopPricing]
  * the counter's maximum, so Normal and Bronze get the green counter's 6–10
  * rows and Master and Guildmaster three more, up to 10 (the TM counter 4–6,
  * up to 6). The Mega counter ignores it. Sudowoodo's Wares are not one of
- * these counters: their day stock is api-time's (`WaresStockService`).
+ * these counters: their day stock is api-time's (`WaresStockService`). The
+ * green counter's first rows are its staples (`GREEN_COUNTER_STAPLES`, an
+ * Apple every day), counted inside that size.
  *
  * Seeds from whatever key it is handed and reads no clock. Which day that is
  * belongs to the caller: the Kecleon shop passes `DailyCycleService`'s day,
@@ -344,8 +371,20 @@ export function dailyShopStock(
     const rng = mulberry32(hashString(`${dateUtc}shop${suffix}${seedSuffix}`));
     const sizes = dailyShopStockSizes(kind, rankTier);
     const size = sizes[Math.floor(rng() * sizes.length)];
-    const candidates = dailyShopCandidates(kind);
-    const stock: ShopStockEntry[] = [];
+    // The staples first, spending no draw, so the roll after them is the
+    // same stream on every rank (a bigger stock still extends a smaller one).
+    const stock: ShopStockEntry[] = shopStaples(kind).flatMap(key => {
+        const pricing = SHOP_PRICING[key];
+        if (!pricing) return [];
+        return [{
+            itemKey: key,
+            name: ITEM_CONFIGS[key]?.name ?? key,
+            qty: stockQty(key, BALANCE.greenCounterStapleQty),
+            buyPrice: pricing.buyPrice,
+            sellPrice: pricing.sellPrice,
+        }];
+    });
+    const candidates = rolledShopCandidates(kind);
     const picked = new Set<string>();
 
     while (stock.length < size && picked.size < candidates.length) {
@@ -376,13 +415,15 @@ export function dailyShopStock(
 /**
  * What the green counter's food delivery after a dungeon clear draws from
  * (owner, 2026-12-04: "for Apple, Gummies and Berries"): every food and
- * berry row the daily roll may stock, in the same weights, so an Apple or an
- * Oran Berry is the usual delivery and a Wonder Gummi a rare one. Grimy Food
+ * berry row the daily roll may stock, in the same weights, so an Oran Berry
+ * is the usual delivery and a Wonder Gummi a rare one. Grimy Food
  * stays out with its `shopWeight: 0`. Seeds, drinks and every other
- * category are the day roll's alone.
+ * category are the day roll's alone. The staples stay out too (2026-12-06):
+ * an Apple is on the shelf every day, and a delivered row the shelf already
+ * lists is never shown, so an Apple here would be a delivery wasted.
  */
 export function foodRestockCandidates(): [string, ShopPricing][] {
-    return dailyShopCandidates('items').filter(([key]) => {
+    return rolledShopCandidates('items').filter(([key]) => {
         const category = ITEM_REGISTRY[key]?.category;
         return category === 'food' || category === 'berry';
     });
