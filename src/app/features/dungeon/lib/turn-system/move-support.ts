@@ -1,4 +1,4 @@
-import { getPMDMove, isStoringMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, isStoringMove, pmdGenerations, PROTECTION_STATES_BY_NAME } from '../../../../shared/lib/pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
 import type { StatusType } from '../../../../shared/types/status';
@@ -20,35 +20,17 @@ export const WEATHER_SETTING_MOVES: Record<string, WeatherType> = {
 
 /**
  * The defensive-state moves (doc 30 §1.1, G4a) and the PMD state each one
- * grants its USER. Like WEATHER_SETTING_MOVES this is the single source of
- * truth: the resolver handles exactly these names, `isMoveImplemented`
- * whitelists exactly these names, so a move can never be offered by the
- * learnset and then shrug in the log.
- *
- * The whole protect family collapses onto one state, which is what PMD does
- * too — Detect and King's Shield are Protect with a different animation, and
- * so are the later guards (Obstruct, Silk Trap, Burning Bulwark, Max Guard):
- * none of them is in a Mystery Dungeon game, and their contact punishments
- * are a mainline flourish on the same block.
- * Deliberately NOT here: Barrier / Iron Defense / Amnesia, which are stat
- * stages the resolver already applies, and the guard-the-side moves
- * (Quick Guard, Wide Guard, Crafty Shield) — PMD has no side to guard
- * (WITHHELD_MOVE_REASONS).
+ * grants. The protecting rows are built from `move-rules/protection.ts`
+ * (doc 83 §3.14), which holds the per-move data: the guards (Protect,
+ * Detect, Endure, the shields, the team guards) and the other protecting
+ * states (Reflect, Light Screen, Safeguard, Mist). This table is what
+ * `isMoveImplemented` whitelists and what the enemy AI reads a move's state
+ * from; the resolver reads the guards off `getMoveMechanics(...).guard`.
  */
 export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
-    Protect: 'protect',
-    Detect: 'protect',
-    "King's Shield": 'protect',
-    'Spiky Shield': 'protect',
-    'Baneful Bunker': 'protect',
-    Obstruct: 'protect',
-    'Silk Trap': 'protect',
-    'Burning Bulwark': 'protect',
-    'Max Guard': 'protect',
-    Reflect: 'reflect',
-    'Light Screen': 'lightScreen',
-    Safeguard: 'safeguard',
-    Mist: 'mist',
+    // Built at module load, before the dex has loaded, so these rows come
+    // by display name from the rule file and never through the dex.
+    ...PROTECTION_STATES_BY_NAME,
     // EoS's reactive states: each is cast on the user and answers the hits
     // it takes while it lasts (`CombatResolver.reflectDamage`). These rows
     // are the counter rule's (`COUNTER_EFFECTS` in `move-rules/counter.ts`,
@@ -575,11 +557,8 @@ export const MOVE_CALLERS: Readonly<Record<string, MoveCaller>> = {
  * every move it would unlock.
  */
 export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
-    // No battle sides, turn order or switching in a dungeon.
-    'Quick Guard': 'Guards a battle side against priority moves; a dungeon has no sides or priority.',
-    'Wide Guard': 'Guards a battle side against spread moves; a dungeon has no sides to guard.',
-    'Crafty Shield': 'Guards a battle side against status moves; a dungeon has no sides to guard.',
-    'Mat Block': 'A first-turn side guard; a dungeon has no first turn or sides.',
+    // No battle sides, turn order or switching in a dungeon. (The side
+    // guards play as team guards in the room: doc 83 §3.14.)
     'Court Change': 'Swaps the two battle sides’ conditions; a dungeon has no sides.',
     'After You': 'Moves a target up the battle turn order; a dungeon turn has no such order.',
     Instruct: 'Makes the target use its last move again at once; a dungeon turn has no such order.',

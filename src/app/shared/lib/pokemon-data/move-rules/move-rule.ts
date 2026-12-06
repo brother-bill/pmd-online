@@ -7,6 +7,7 @@ import type {
     DamageFraction,
     MoveBoosts,
     MoveExplosion,
+    MoveGuard,
     MoveHitCount,
     MoveHpCost,
     MoveMechanicsOverride,
@@ -17,8 +18,10 @@ import type {
 
 export type {
     DamageFraction,
+    GuardPunishment,
     MoveBoosts,
     MoveExplosion,
+    MoveGuard,
     MoveHitCount,
     MoveHpCost,
     MoveMechanicsOverride,
@@ -219,6 +222,8 @@ export interface MoveMechanicFields {
     readonly recharge: boolean;
     /** `trapping.ts`: the hold the move lays, its chance and its length. `null` for none. */
     readonly trap: MoveTrap | null;
+    /** `protection.ts`: the guard the move puts up, `null` for none. */
+    readonly guard: MoveGuard | null;
     /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
     readonly swapsBehind: boolean;
 }

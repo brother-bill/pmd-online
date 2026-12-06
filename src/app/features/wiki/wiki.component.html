@@ -106,6 +106,22 @@
                                             </picture>
                                         }
                                     }
+                                    @case ('gallery') {
+                                        <!-- Each tile says in words what its pictures show (wiki-art is aria-hidden). -->
+                                        @if (galleryOf(figure); as gallery) {
+                                            <ul class="gallery">
+                                                @for (tile of gallery.tiles; track tile.label) {
+                                                    <li>
+                                                        <span class="gallery-art">
+                                                            @for (art of tile.art; track $index) { <app-wiki-art [art]="art" [size]="artSize(art, $first)" /> }
+                                                        </span>
+                                                        <strong>{{ tile.label }}</strong>
+                                                        @if (tile.detail) { <span class="gallery-detail">{{ tile.detail }}</span> }
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    }
                                     @case ('damage-calculator') {
                                         <!--
                                             Its own chunk with the damage code behind it, fetched when
@@ -223,7 +239,7 @@
 </ng-template>
 
 <ng-template #tableBlock let-table>
-    <div class="table-scroll" role="region" [attr.aria-label]="table.caption" tabindex="0">
+    <div class="table-scroll" [class.whole-words]="table.wholeWords" role="region" [attr.aria-label]="table.caption" tabindex="0">
         <table>
             <caption>{{ table.caption }}</caption>
             <thead><tr>
@@ -232,10 +248,15 @@
                 }
             </tr></thead>
             <tbody>
-                @for (row of table.rows; track $index) {
+                @for (row of table.rows; track $index; let rowIndex = $index) {
                     <tr>
                         @for (cell of row; track $index) {
-                            @if ($first) { <th scope="row">{{ cell }}</th> }
+                            @if ($first) {
+                                <th scope="row">
+                                    @for (art of table.rowArt?.[rowIndex] ?? []; track $index) { <app-wiki-art class="row-art" [art]="art" /> }
+                                    {{ cell }}
+                                </th>
+                            }
                             @else { <td>{{ cell }}</td> }
                         }
                     </tr>
