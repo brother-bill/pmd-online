@@ -90,7 +90,13 @@ function serverBlob(overrides: Partial<PmdSaveBlob> = {}): PmdSaveBlob {
     } as PmdSaveBlob;
 }
 
-/** This device's save, in the same shape the blob getters assemble. */
+/**
+ * This device's save, in the same shape the blob getters assemble. It has
+ * real progress of its own (a dungeon cleared, `save-progress.ts`): these
+ * specs are about two saves that each hold a game. A new game against a
+ * cloud save with progress is never asked about, only restored over
+ * (`sync.fresh-over-mature.spec.ts`).
+ */
 function localBlob(): PmdSaveBlob {
     return {
         profile: {
@@ -106,8 +112,8 @@ function localBlob(): PmdSaveBlob {
         storage: [],
         progress: {
             id: 'main',
-            highestUnlockedIndex: 1,
-            clearedIds: [],
+            highestUnlockedIndex: 2,
+            clearedIds: ['beach-cave'],
             updatedAt: LOCAL_UPDATED_AT,
         },
         missions: [],

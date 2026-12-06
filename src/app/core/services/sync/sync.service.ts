@@ -16,6 +16,7 @@ import {
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
@@ -31,13 +32,17 @@ import {
     readParkedSave,
     readPendingRestore,
     readSaveOwner,
+    readSetAsideSave,
     removeParkedSave,
     writeParkedSave,
     writeRestorePending,
     writeSaveOwner,
+    writeSetAsideSave,
     type ParkedSave,
     type PendingRestore,
+    type SetAsideReason,
 } from './save-owner';
+import { freshOverMature, hasRealProgress } from './save-progress';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
 import { blobPlaytime, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
@@ -123,6 +128,22 @@ export interface SaveConflict {
     readonly server: PmdSaveBlob;
     /** This device's snapshot, as it stood when the conflict was raised. */
     readonly local: PmdSaveBlob;
+    /**
+     * Whether this device put its own save aside when the question was
+     * raised (`SyncService.setAsideLocalSave`), so that "Use the cloud save"
+     * leaves a copy Settings → Save slots can download. False when the
+     * browser refused it (storage full): the dialog then says that choosing
+     * the cloud save loses this device's save, rather than promise a backup.
+     */
+    readonly deviceKept: boolean;
+    /**
+     * When the device save was last played (its profile's `updatedAt`), on
+     * the server's clock where this device has measured its own against it
+     * (`SyncService.onServerClock`): the cloud column is dated by the server
+     * copy's `savedAt`, and a slow device clock must not make its own save
+     * look older than it is.
+     */
+    readonly localPlayedAt: string;
 }
 
 /**
@@ -154,6 +175,14 @@ export interface ForeignSaveOffer {
 export const OTHER_ACCOUNT_NOTICE = 'transfer.sync.otherAccount';
 /** The banner line when this account's own save, put aside here earlier, comes back. */
 export const UNPARKED_NOTICE = 'transfer.sync.unparked';
+/**
+ * The banner lines when the cloud save is restored over a new game that had
+ * made no real progress (`save-progress.ts`): with that new game put aside
+ * (Settings → Save slots can download it), or not (storage full, or the copy
+ * already put aside there holds more).
+ */
+export const FRESH_SET_ASIDE_NOTICE = 'transfer.sync.freshSetAside';
+export const FRESH_REPLACED_NOTICE = 'transfer.sync.freshReplaced';
 /**
  * The banner line when api-time refuses the save with a 401: the session is
  * over and could not be renewed. It carries the Sign in button.
@@ -257,6 +286,8 @@ export class SyncService {
     private readonly reloadPage = inject(PAGE_RELOAD);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
+    /** The server's clock: what a save is stamped with, and what corrects this device's (`onServerClock`). */
+    private readonly clock = inject(ServerClock);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -563,7 +594,10 @@ export class SyncService {
             missions,
             ...(home === undefined ? {} : { home }),
             ...(townRecords === undefined ? {} : { townRecords }),
-            savedAt: new Date().toISOString(),
+            // The server's clock where this device has measured it, so a
+            // device clock that is off does not stamp its save older or
+            // newer than it is against every other device's.
+            savedAt: this.clock.now().toISOString(),
             schemaVersion: SAVE_SCHEMA_VERSION,
             // Slot 1 says nothing, exactly as before slots: absent IS slot 1.
             ...(this.slot === DEFAULT_SAVE_SLOT ? {} : { slot: this.slot }),
@@ -862,7 +896,64 @@ export class SyncService {
     private async raiseConflictFrom(body: unknown, local: PmdSaveBlob): Promise<void> {
         const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
         const server = parsed.success ? oneSlot(parsed.data) : await this.pullSnapshot();
-        if (server) this._conflict.set({ server, local });
+        if (server) this.raiseConflict(server, local);
+    }
+
+    /**
+     * Put the restore-or-keep question to the player. The device save is put
+     * aside first, so "Use the cloud save" leaves a copy, and the dialog says
+     * whether it could be (`SaveConflict.deviceKept`).
+     */
+    private raiseConflict(server: PmdSaveBlob, local: PmdSaveBlob): void {
+        const deviceKept = this.setAsideLocalSave(local, 'chose-cloud');
+        this._conflict.set({ server, local, deviceKept, localPlayedAt: this.onServerClock(local.profile.updatedAt) });
+    }
+
+    /**
+     * Put this device's save (`local`, or the save as it reads now) aside in
+     * the slot in use (`SET_ASIDE_SAVE_KEY`), before another save replaces
+     * it. True when the copy reads back.
+     *
+     * Never for a restore that is pending (the database is half one save and
+     * half another, and nobody's), and never for a new install with nothing
+     * in it. `keepBetter` keeps a copy already put aside that has real
+     * progress from being replaced by one that has none: a new game put
+     * aside is worth less than the save it would push out.
+     */
+    private async setAsideCurrentSave(reason: SetAsideReason, keepBetter = false): Promise<boolean> {
+        if (readPendingRestore()) return false;
+        let local: PmdSaveBlob;
+        try {
+            if (await this.save.isFreshInstall()) return false;
+            local = await this.buildSaveBlob();
+        } catch {
+            return false;
+        }
+        return this.setAsideLocalSave(local, reason, keepBetter);
+    }
+
+    private setAsideLocalSave(local: PmdSaveBlob, reason: SetAsideReason, keepBetter = false): boolean {
+        if (readPendingRestore()) return false;
+        if (keepBetter && !hasRealProgress(local)) {
+            const existing = readSetAsideSave();
+            const parsed = existing ? PmdSaveBlobSchema.safeParse(existing.blob) : null;
+            if (parsed?.success && hasRealProgress(parsed.data)) return false;
+        }
+        return writeSetAsideSave({ setAsideAt: this.clock.now().toISOString(), reason, blob: local });
+    }
+
+    /**
+     * A time this device stamped with its own clock (a profile's
+     * `updatedAt`), moved onto the server's clock when this device has
+     * measured how far off it is (`ServerClock.deviceOffsetMs`), so it can be
+     * weighed against a `savedAt` another device stamped. Unchanged when the
+     * server has never answered, or the stamp is not a time.
+     */
+    private onServerClock(deviceIso: string): string {
+        const offset = this.clock.deviceOffsetMs();
+        const at = Date.parse(deviceIso);
+        if (offset === null || !Number.isFinite(offset) || offset === 0 || !Number.isFinite(at)) return deviceIso;
+        return new Date(at + offset).toISOString();
     }
 
     /** Login-time pull; null when signed out, unreachable, or no server save. */
@@ -1098,6 +1189,8 @@ export class SyncService {
         userId: number | null = this.userId(),
     ): Promise<void> {
         if (server.blob) {
+            // The save the Guild's copy replaces stays on this device.
+            if (!localIsFresh) await this.setAsideCurrentSave('adopted', true);
             await this.restoreFromServer(server.blob, userId);
             this.adoptRevision(server.revision, userId);
             this.notices.show('transfer.sync.adopted');
@@ -1349,18 +1442,37 @@ export class SyncService {
         // on screen — so it is the base of the next PUT.
         this.adoptRevision(pulled.revision, userId);
 
-        const action: SyncAction = decideSyncAction({
+        let action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
-            localUpdatedAt: profile.updatedAt,
+            // Stamped by this device's clock, and weighed against a `savedAt`
+            // another device stamped: on the server's clock where known.
+            localUpdatedAt: profile.updatedAt ? this.onServerClock(profile.updatedAt) : profile.updatedAt,
             localIsFresh,
             lastSyncedSavedAt: stamp?.savedAt ?? null,
         });
 
-        if (action === 'in-sync' && serverBlob) {
+        // The local save, for every branch that weighs it against the cloud's.
+        // One that cannot be assembled (over a size bound) is weighed by
+        // nothing here: a push of it says why (`refusedTooLarge`).
+        const local = serverBlob && action !== 'restore-silent' ? await this.buildSaveBlob().catch(() => null) : null;
+        if (session !== this.session) return null;
+        if (serverBlob && local) {
+            // A new game never replaces a save with real progress, whichever
+            // the clocks call newer and whoever owns it (the Discord report
+            // of 2026-12-04: site data cleared, a guest game, a sign-in, and
+            // that game PUT over 33 Pokémon). The cloud save comes back, and
+            // the new game is put aside on this device.
+            if (freshOverMature(local, serverBlob)) return this.restoreOverFresh(serverBlob, local, userId);
+            // A save nobody owns, that has progress of its own, against a
+            // cloud save that has some too: two games, and a clock cannot
+            // say which one the player means. Asked, never pushed.
+            if (action === 'push' && owner === null && hasRealProgress(serverBlob)) action = 'offer-restore';
+        }
+
+        if (action === 'in-sync' && serverBlob && local) {
             // The server holds the snapshot this device accepted. Nothing to
             // ask — but there may still be something to SEND, so the local
             // save is weighed against what it looked like when we accepted.
-            const local = await this.buildSaveBlob();
             if (this.unchangedSinceSync(local, stamp, serverBlob)) {
                 return { action: 'in-sync', done: true };
             }
@@ -1375,8 +1487,7 @@ export class SyncService {
             await this.restoreFromServer(serverBlob, userId);
             return { action: 'restore-silent', done: true };
         }
-        if (serverBlob) {
-            const local = await this.buildSaveBlob();
+        if (serverBlob && local) {
             // Belt and braces behind the stamp: a device with no stamp yet
             // (first boot after this fix shipped, cleared storage, a second
             // browser profile) can still be holding a byte-identical save,
@@ -1393,10 +1504,24 @@ export class SyncService {
             if (sameSaveIgnoringPlaytime(local, serverBlob)) {
                 return this.mergePlaytimeDuringResolve(serverBlob, userId, session);
             }
-            this._conflict.set({ server: serverBlob, local });
+            this.raiseConflict(serverBlob, local);
             return { action: 'offer-restore', done: false, serverBlob };
         }
         return { action: 'offline', done: true };
+    }
+
+    /**
+     * The cloud save has real progress and the local save has none
+     * (`freshOverMature`): restore the cloud save, putting the new game aside
+     * first, and say so. Not a question: there is nothing on this device a
+     * player could mean to keep over their game, and the copy put aside is
+     * one download away (Settings → Save slots) if they did.
+     */
+    private async restoreOverFresh(server: PmdSaveBlob, local: PmdSaveBlob, userId: number | null): Promise<SyncOutcome> {
+        const kept = this.setAsideLocalSave(local, 'fresh-over-mature', true);
+        await this.restoreFromServer(server, userId);
+        this.notices.show(kept ? FRESH_SET_ASIDE_NOTICE : FRESH_REPLACED_NOTICE);
+        return { action: 'restore-silent', done: true };
     }
 
     /**
@@ -1483,7 +1608,7 @@ export class SyncService {
             // the import (`PendingRestore`). A browser that refuses it is as
             // full as one that refused the park: ask, never replace.
             if (!kept || !this.beginRestore(userId)) {
-                this._conflict.set({ server: pulled.blob, local });
+                this.raiseConflict(pulled.blob, local);
                 return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
             }
             await this.restoreFromServer(pulled.blob, userId);
@@ -1630,6 +1755,10 @@ export class SyncService {
         const pending = this._conflict();
         if (!pending) return;
         try {
+            // The device save is put aside again as it is NOW (the player may
+            // have played on while the question was up). If the browser
+            // refuses, the copy put aside when the question was raised stays.
+            await this.setAsideCurrentSave('chose-cloud');
             await this.restoreFromServer(pending.server);
             // The account's own cloud save is what this device holds now.
             this.claimOwnership();

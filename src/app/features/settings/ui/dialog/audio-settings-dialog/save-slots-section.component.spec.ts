@@ -11,7 +11,7 @@ import type { SaveSlotPointer } from '../../../../../core/services/save-slots/sa
 import type { SaveResetOutcome, SaveSlotResetBlock, SaveSlotSwitchBlock } from '../../../services/save-slots.service';
 import { ResetSaveDialogComponent } from '../reset-save-dialog/reset-save-dialog.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
-import { SaveFileService } from '../../../services/save-file.service';
+import { SaveFileService, type SetAsideCopy } from '../../../services/save-file.service';
 import type { SaveFileRead } from '../../../lib/save-file';
 import type { SaveFileLoadOutcome } from '../../../services/save-slots.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -39,7 +39,11 @@ describe('Settings → Save slots', () => {
         downloadBlock: ReturnType<typeof vi.fn>;
         download: ReturnType<typeof vi.fn<() => Promise<string>>>;
         read: ReturnType<typeof vi.fn<(file: Blob) => Promise<SaveFileRead>>>;
+        setAside: ReturnType<typeof vi.fn<() => SetAsideCopy | null>>;
+        downloadSetAside: ReturnType<typeof vi.fn<() => Promise<string>>>;
     };
+    /** The copy this device put aside in the slot in use, as `SaveFileService.setAside` reads it. */
+    let aside: SetAsideCopy | null = null;
 
     async function render(
         pointer?: SaveSlotPointer,
@@ -57,6 +61,8 @@ describe('Settings → Save slots', () => {
             downloadBlock: vi.fn(() => (block === 'inRun' ? null : block)),
             download: vi.fn(() => Promise.resolve('pmd-online-team-ember-2026-12-03.json')),
             read: vi.fn((_file: Blob): Promise<SaveFileRead> => Promise.resolve({ ok: false, reason: 'unreadable' })),
+            setAside: vi.fn(() => aside),
+            downloadSetAside: vi.fn(() => Promise.resolve('pmd-online-team-fresh-2026-12-04.json')),
         };
         TestBed.configureTestingModule({
             providers: [
@@ -84,6 +90,7 @@ describe('Settings → Save slots', () => {
         host.querySelector<HTMLElement>(`[data-testid="save-slot-${slot}"]`)!;
 
     beforeEach(() => {
+        aside = null;
         confirm = vi.fn(() => Promise.resolve(true));
         open = vi.fn(() => ({ closed: of(true) }));
     });
@@ -398,6 +405,44 @@ describe('Settings → Save slots', () => {
             loadFile.mockResolvedValue('refused');
             await pick(host);
             expect(status(host)).toContain('The save file could not be loaded right now. Nothing changed.');
+        });
+    });
+
+    describe('Download set-aside save (the copy "Use the cloud save" promises)', () => {
+        const setAsideButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.save-file-set-aside');
+        const status = (host: HTMLElement) => host.querySelector('[role="status"]')?.textContent ?? '';
+
+        it('is not offered while nothing was put aside', async () => {
+            const host = await render();
+            expect(setAsideButton(host)).toBeNull();
+        });
+
+        it('names the copy, the day and the slot, and downloads it as a real button', async () => {
+            aside = { blob: {} as PmdSaveBlob, setAsideAt: new Date(2026, 11, 4, 9).toISOString(), teamName: 'Team Fresh' };
+            const host = await render({ active: 2, started: [1, 2] });
+            const button = setAsideButton(host)!;
+            expect(button.textContent).toContain('Download set-aside save');
+            expect(button.hasAttribute('libgamebtn')).toBe(true);
+            expect(button.getAttribute('aria-describedby')).toBe('save-set-aside-status');
+            const detail = host.querySelector('#save-set-aside-status')?.textContent ?? '';
+            expect(detail).toContain('Team Fresh');
+            expect(detail).toContain('2026-12-04');
+            expect(detail).toContain('Slot 2');
+
+            button.click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(files.downloadSetAside).toHaveBeenCalledTimes(1);
+            expect(status(host)).toContain('Your save was downloaded as pmd-online-team-fresh-2026-12-04.json.');
+        });
+
+        it('is offered during a dungeon run too: it is a copy on the side, not the save in play', async () => {
+            aside = { blob: {} as PmdSaveBlob, setAsideAt: '', teamName: '' };
+            const host = await render(undefined, 'inRun');
+            expect(setAsideButton(host)?.getAttribute('aria-disabled')).toBeNull();
+            files.downloadSetAside.mockRejectedValue(new Error('no'));
+            setAsideButton(host)!.click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(status(host)).toContain('could not be downloaded');
         });
     });
 });
