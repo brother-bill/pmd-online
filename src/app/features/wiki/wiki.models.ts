@@ -23,6 +23,12 @@ export interface WikiTable {
      * entry per row, in row order (an empty list for a row with none).
      */
     rowArt?: readonly (readonly WikiArt[])[];
+    /**
+     * Keep every word whole: a narrow screen scrolls the table sideways in
+     * its region instead of splitting a word down a squeezed column. For a
+     * table whose long cells would crush its short ones.
+     */
+    wholeWords?: boolean;
 }
 
 /** A link: `/wiki#id` for a section of this page, otherwise an https page elsewhere. */

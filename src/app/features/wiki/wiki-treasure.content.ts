@@ -22,11 +22,11 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { DEPOSIT_BOXES, type DepositBoxTier } from '../../shared/config/deposit-box.config';
 import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
 import { EVOLUTION_BANDS, type EvolutionBand } from '../../shared/config/evolution-band.config';
-import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, getItemDef, type ItemCategoryId } from '../../shared/config/item-registry';
+import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { depositBoxPrizesFor } from '../../shared/lib/items/deposit-box';
 import { evolutionItemsInBand } from '../../shared/lib/items/evolution-bands';
-import { TRADE_CATEGORY_RULES, isTradeable } from '../../shared/lib/items/item-trade';
+import { isTradeable } from '../../shared/lib/items/item-trade';
 import { TREASURE_RATES, importStallOdds, itemSources } from '../../shared/lib/items/treasure-rates';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { LUMINOUS_RIBBON_ID, evolutionTargets } from '../dungeon/lib/progression/evolution';
@@ -82,15 +82,16 @@ export const MOVE_EVOLUTIONS = EVO_REQS.filter(({ req }) => req.method === 'move
 const example = ([from, to]: readonly [string, string]): string => stepSentence(from, to);
 
 export const EVOLUTION_KIND_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'What an evolution can need',
-    headings: ['Kind', 'What it takes', 'Used up', 'For example'],
+    headings: ['Kind', 'What it takes', 'For example'],
     rows: [
-        ['Level', 'The Pokémon reaches a level.', 'Nothing', example(EVOLUTION_KIND_EXAMPLES.level)],
-        ['IQ', 'The Pokémon reaches an IQ. Feed it Gummis to raise it.', 'Nothing', example(EVOLUTION_KIND_EXAMPLES.iq)],
-        ['Evolution item', 'That one item, in your bag.', 'The item', example(EVOLUTION_KIND_EXAMPLES.item)],
-        ['Luminous Ribbon', 'A Luminous Ribbon in your bag. A few also need an IQ.', 'The Ribbon',
+        ['Level', 'The Pokémon reaches a level.', example(EVOLUTION_KIND_EXAMPLES.level)],
+        ['IQ', 'The Pokémon reaches an IQ. Feed it Gummis to raise it.', example(EVOLUTION_KIND_EXAMPLES.iq)],
+        ['Evolution item', 'That one item in your bag. The Spring uses it up.', example(EVOLUTION_KIND_EXAMPLES.item)],
+        ['Luminous Ribbon', 'A Luminous Ribbon in your bag, which the Spring uses up. A few also need an IQ.',
             `${example(EVOLUTION_KIND_EXAMPLES.ribbon)}. ${example(EVOLUTION_KIND_EXAMPLES.iqRibbon)}`],
-        ['Move', 'The Pokémon knows one move, from a level on.', 'Nothing',
+        ['Move', 'The Pokémon knows one move, from a level on.',
             MOVE_EVOLUTIONS[0] ? stepSentence(MOVE_EVOLUTIONS[0].from, MOVE_EVOLUTIONS[0].to) : 'None'],
     ],
 };
@@ -197,6 +198,7 @@ export const EVOLUTION_ITEM_TABLE: WikiTable = (() => {
         .map(id => ({ id, band }))
         .sort((a, b) => itemName(a.id).localeCompare(itemName(b.id))));
     return {
+        wholeWords: true,
         caption: 'Every evolution item, commonest first',
         headings: ['Item', 'Rarity', 'Evolves', 'Where to find it'],
         rows: rows.map(({ id, band }) => [
@@ -219,6 +221,7 @@ const TIER2_BANDS = BALANCE.evolutionItems.tier2BoxBands;
 const bandWords = (bands: readonly EvolutionBand[]): string => listOr(bands.map(band => BAND_NAMES[band].toLowerCase()));
 
 export const EVOLUTION_STALL_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'Kecleon’s evolution stalls',
     headings: ['Rarity', 'Dungeons', 'A Kecleon stall there sells evolution items', 'Items on its shelf', 'Odds one item is on the shelf'],
     rows: (['common', 'special'] as const).map(band => [
@@ -231,6 +234,7 @@ export const EVOLUTION_STALL_TABLE: WikiTable = {
 };
 
 export const EVOLUTION_CHAMBER_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'Evolution items from one sealed chamber',
     headings: ['What the chamber holds', SHALLOW, DEEP],
     rows: [
@@ -258,6 +262,7 @@ const FIRST_RANK = RANK_TIERS[0];
 const LAST_RANK = RANK_TIERS[RANK_TIERS.length - 1];
 
 export const LUMINOUS_RIBBON_TABLE: WikiTable = {
+    wholeWords: true,
     caption: `Odds of finding a ${itemName(LUMINOUS_RIBBON_ID)}`,
     headings: ['Where', 'Odds'],
     rows: [
@@ -294,6 +299,7 @@ function boxHolds(boxId: string, tier: DepositBoxTier): string {
 }
 
 export const BOX_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'The deposit boxes',
     headings: ['Box', 'Tier', 'Where it turns up', 'What is inside', 'Odds of each item inside'],
     rows: DEPOSIT_BOXES.map(box => [
@@ -320,6 +326,7 @@ export const BOX_GALLERY: WikiGalleryFigure = {
 };
 
 export const CHAMBER_BOX_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'Which box a sealed chamber holds',
     headings: ['Box', SHALLOW, DEEP],
     rows: DEPOSIT_BOXES.map(box => [
@@ -336,17 +343,6 @@ const MEGA_STONE_COUNT = depositBoxPrizesFor(DEPOSIT_BOXES.find(box => box.tier 
 
 // ─── Party trade and the Post Vault ───
 
-/** The categories a party trade carries, and the ones it never does (`TRADE_CATEGORY_RULES`). */
-const CATEGORY_WORDS: Readonly<Record<ItemCategoryId, string>> = {
-    food: 'food', berry: 'berries', seed: 'seeds', orb: 'orbs', drink: 'drinks', tm: 'TMs',
-    throwable: 'throwing items', held: 'held items', furniture: 'furniture', material: 'crafting materials',
-    tool: 'tools', key: 'Keys and Link Boxes', box: 'deposit boxes',
-};
-const categories = (rule: (yes: boolean) => boolean): string[] =>
-    (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[])
-        .filter(category => rule(TRADE_CATEGORY_RULES[category] === 'yes'))
-        .map(category => CATEGORY_WORDS[category]);
-
 const MEGA_STONE_IDS = Object.values(ITEM_REGISTRY).filter(def => def.megaStone).map(def => def.id);
 const KEYS_AND_BOXES = Object.values(ITEM_REGISTRY).filter(def => def.category === 'key' || def.category === 'box').map(def => def.id);
 const onPost = (ids: readonly string[]): 'all' | 'none' | 'some' =>
@@ -357,6 +353,7 @@ const tradeWord = (ids: readonly string[]): string =>
     ids.every(isTradeable) ? 'Yes' : ids.some(isTradeable) ? 'Some of them' : 'Never';
 
 export const TRADE_VS_POST_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'A party trade or the Trade Post',
     headings: ['What', 'A party trade', 'Pelipper’s Trade Post'],
     rows: [

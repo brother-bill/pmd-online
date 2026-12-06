@@ -239,7 +239,7 @@
 </ng-template>
 
 <ng-template #tableBlock let-table>
-    <div class="table-scroll" role="region" [attr.aria-label]="table.caption" tabindex="0">
+    <div class="table-scroll" [class.whole-words]="table.wholeWords" role="region" [attr.aria-label]="table.caption" tabindex="0">
         <table>
             <caption>{{ table.caption }}</caption>
             <thead><tr>

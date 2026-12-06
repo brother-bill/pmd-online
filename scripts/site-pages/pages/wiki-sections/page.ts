@@ -232,7 +232,7 @@ ${table.rows.map((row, r) => html`<tr>${row.map((cell, i) => (i === 0
 
 /** A gallery: one list item a tile, its pictures, then its name and line in words. */
 export function renderGallery(figure: WikiGalleryFigure): Html {
-    return html`<figure>
+    return html`<figure class="site-gallery">
 <ul style="list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem">
 ${figure.tiles.map(tile => html`<li style="flex: 0 1 11rem; text-align: center">${tile.art.map(art => renderArt(art, art.kind === 'species' ? PORTRAIT_SIZE : ICON_SIZE))}<br><strong>${tile.label}</strong>${tile.detail && html`<br>${tile.detail}`}</li>
 `)}</ul>
