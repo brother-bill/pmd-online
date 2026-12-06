@@ -172,7 +172,7 @@ describe('what the game has to offer', () => {
         for (const id of [
             'exploring', 'floors', 'battle', 'moves', 'items', 'traps', 'party', 'recruitment', 'rank',
             'multiplayer', 'trading-rescues', 'home', 'crafting', 'flowers', 'fishing', 'cafe',
-            'dojo', 'colosseum', 'pastimes',
+            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure',
         ]) {
             expect(linked.has(id), id).toBe(true);
         }

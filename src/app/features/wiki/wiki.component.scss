@@ -83,6 +83,14 @@ summary { cursor: pointer; padding: 0.75rem 0; min-height: 44px; }
 // width and height attributes, so nothing shifts while it loads.
 .figure picture { display: block; width: 100%; max-width: 960px; }
 .figure img { display: block; width: 100%; height: auto; }
+// A gallery (`WikiGalleryFigure`): tiles of the game's own art, each with
+// its name and a line of words, wrapping to the column's width.
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.75rem; width: 100%; list-style: none; margin: 0; padding: 0; }
+.gallery li { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; margin: 0; padding: 0.6rem; text-align: center; background: #223247; border: 1px solid #69778b; }
+.gallery-detail { font-size: 0.9rem; color: #cbd5e3; }
+.gallery-art { display: flex; align-items: flex-end; gap: 0.25rem; }
+// An item's icon in a table's row heading, before its name.
+.row-art { margin-inline-end: 0.4em; }
 // The two lines a new player reads first.
 .in-short { padding: 0.75rem 1rem; margin-bottom: 1.5rem; background: #223247; border-left: 4px solid var(--pmd-gold); }
 .in-short-label { margin-bottom: 0.25rem; }
