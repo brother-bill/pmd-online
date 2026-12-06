@@ -754,6 +754,8 @@ describe('Settings Credits', () => {
         expect(document.activeElement).toBe(button);
         pad(LibGamepadButton.A);
         await TestBed.inject(ApplicationRef).whenStable();
+        // The credits dialog loads on demand (a dynamic import), so the open lands a tick later.
+        await vi.waitFor(() => expect(open).toHaveBeenCalled());
         expect(open.mock.calls[0]?.[0]).toBe(CreditsDialogComponent);
     });
 });
