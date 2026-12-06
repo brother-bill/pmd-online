@@ -13,7 +13,8 @@ import {
     LAST_RUN_LOG_PAGE_SIZE,
 } from '../../../services/dungeon-run.service';
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
-import { openLastRunLog } from './last-run-log-dialog.component';
+import { provideLastRunLogDialog } from './last-run-log-dialog.component';
+import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -75,6 +76,8 @@ describe('the hub "Last Expedition" log', () => {
             providers: [
                 { provide: TranslationService, useValue: lang.service },
                 { provide: TranslateService, useValue: { onLangChange: lang.onLangChange } },
+                // Opened by key, as the Team Log opens it.
+                provideLastRunLogDialog(),
             ],
         });
         dialogs = TestBed.inject(DialogService);
@@ -115,7 +118,7 @@ describe('the hub "Last Expedition" log', () => {
     }
 
     function open() {
-        openLastRunLog(dialogs);
+        dialogs.openDialog(LAST_RUN_LOG_DIALOG);
         tick();
     }
 

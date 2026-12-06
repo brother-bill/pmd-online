@@ -1,16 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import type { Provider } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     DungeonRunService,
     LAST_RUN_LOG_PAGE_SIZE,
 } from '../../../services/dungeon-run.service';
-import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-pages.component';
 
 /**
  * The hub's "Last Expedition" page: the previous run's combat log, opened
- * from the town Tab menu after the run is over.
+ * from the Team Log's footer after the run is over (`LAST_RUN_LOG_DIALOG`;
+ * it was a row of the Tab menu's Team page until 2026-12-06).
  *
  * It is the defeat dialog's log reader (`DungeonLogPagesComponent`) over a
  * different slot — `DungeonRunService.lastRunLog`, the one bounded copy the
@@ -19,8 +22,8 @@ import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-p
  * lines, never prose, and every string here is a computed over the language
  * stream: switching language with the page open re-translates it in place.
  *
- * Reachability: the menu row is a plain button (click / tap, Enter, pad A)
- * and inside the dialog the shared roving walk moves between Older and
+ * Reachability: the Team Log's button is a plain button (click / tap, Enter,
+ * Space, pad A) and inside the dialog the shared roving walk moves between Older and
  * Newer; the frame's X (and B, and Escape) closes it. With no run behind it yet the page still opens and says so,
  * rather than being a row that silently does nothing.
  */
@@ -54,6 +57,8 @@ import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-p
     `],
 })
 export class LastRunLogDialogComponent {
+    static readonly dialogKey = LAST_RUN_LOG_DIALOG;
+
     private readonly trans = inject(TranslationService);
     private readonly lang = injectLanguageChanges();
     protected readonly log = inject(DungeonRunService).lastRunLog;
@@ -82,7 +87,7 @@ export class LastRunLogDialogComponent {
     }
 }
 
-/** Open the page — the hub menu's one call. */
-export function openLastRunLog(dialogService: DialogService): void {
-    dialogService.open(LastRunLogDialogComponent);
+/** `LAST_RUN_LOG_DIALOG` is this component (the Team Log opens it by key). Provided once, in `app.config.ts`. */
+export function provideLastRunLogDialog(): Provider {
+    return provideDialog(LastRunLogDialogComponent);
 }
