@@ -1090,33 +1090,26 @@ export const BALANCE = {
      *   host's frozen list for a teammate who stepped into range that same
      *   tick. Nobody is under-paid by more than that one share.
      *
-     * Allies (the AI teammates on one client) keep the classic doc 03 §5
-     * rule either way (`shareXp`): the killer's 100% (the leader's when no
-     * killer is known), everyone else's 50%.
+     * Allies (the AI teammates on one client) are paid as the leader is:
+     * EoS gives every team member the whole award (doc 01 "EXP").
      */
     multiplayerXpShare: 'full' as 'full' | 'split',
 
     /**
-     * Dungeon progression curve inputs. XP yield uses the base-stat-total
-     * approximation from the dex, while the level values keep the main quest
-     * moving one step at a time without hardcoding the curve into its users.
+     * What a defeat pays is Explorers of Sky's EXP (`xpYield`, xp-engine.ts:
+     * the species' EoS base EXP and EoS's level formula, converted onto the
+     * level³ curve so a kill moves a Pokémon as far through its level as in
+     * EoS), times this. The one departure from EoS's numbers, and its reason
+     * (doc 01 "EXP"): EoS's story dungeons climb about two levels each
+     * (Beach Cave 1-2, Drenched Bluff 3-5, Mt. Bristle 5-9, Waterfall Cave
+     * 9-12, Apple Woods 10-15) and ours climb `dungeonLevelSlope`, 0.95. At
+     * EoS's full pace a first clear of every dungeon ran four to nine levels
+     * over the next one's recommendation by dungeon 20; 0.4 is the largest
+     * share that holds doc 02 §3's ±3 (`progression.spec.ts`). It costs the
+     * opening little: a Lv 5 still levels in about six Tiny Woods kills, where
+     * a Lv 5 in Beach Cave takes eight.
      */
-    /** Base-stat-total square divisor for the dex-derived base XP estimate. */
-    xpBstDivisor: 1500,
-    /** XP yield divisor; four regular defeats per floor keeps a first-clear lead near the next gate. */
-    xpYieldDivisor: 100,
-    /**
-     * Levels added to the defeated enemy's level in the XP yield
-     * (`xpYield`: base × (enemyLv + this) ÷ divisor). The yield is linear in
-     * enemy level, so on the Lv 3–7 floors of the first dungeons it starved:
-     * 2 XP of the 91 a Lv 5 starter needs (2%) per Tiny Woods B1F kill, and a
-     * whole 3-floor first clear without a level-up — the failure doc 03 §5's
-     * flat +1 was added to stop, back when Tiny Woods had 5 floors (owner
-     * report 2026-11-03). The offset matters at low levels and fades with
-     * level; the divisor rose 80 → 100 with it so the mid and late game hold
-     * the same pace (`progression.spec.ts`'s ±3 simulation).
-     */
-    xpYieldLevelOffset: 6,
+    eosExpLadderScale: 0.4,
     /** Recommended level increase per dungeon unlock, before rounding. */
     dungeonLevelSlope: 0.95,
     /**
@@ -1183,29 +1176,64 @@ export const BALANCE = {
     /** Boss level increase over the dungeon's recommended level. */
     dungeonBossLevelOffset: 5,
     /**
-     * The opening ease (owner 2026-12-02, launch-day feedback: "make the
-     * first dungeon (not the tutorial one) slightly easier on players, but
-     * not too much easier as we need the scaling to feel good"): levels taken
-     * off each regular floor's enemies, by dungeon id and floor (index 0 is
-     * the first floor). A dungeon left out keeps the main quest's ramp
-     * (`enemyLevelForFloor`), and so does a floor past its list. Read only
-     * through `dungeonEnemyLevel`, which the run and the gate both use.
+     * The opening ease: levels taken off each regular floor's enemies, by
+     * dungeon id and floor (index 0 is the first floor). A dungeon left out
+     * keeps the main quest's ramp (`enemyLevelForFloor`), and so does a floor
+     * past its list. Read only through `dungeonEnemyLevel`, which the run and
+     * the gate both use.
      *
-     * Tiny Woods' floors were Lv 3 / 5 / 7 into the Lv 8 Bidoof pair; one
-     * level off each makes them 2 / 4 / 6, an even two-level climb into the
-     * same boss, and Frosty Forest (Lv 4 / 5 / 6 / 8, boss 9) still opens
-     * below Tiny Woods' last floor, so the next dungeon joins without a
-     * cliff. Measured with
-     * `pnpm sim:opening` (2026-12-02, every quiz starter and partner, 8 seeds
-     * a pair, a new save with the tutorial's haul): a melee leader with a
-     * melee partner cleared 49% before and 63% after (with a ranged partner
-     * 59% → 72%), a party of two melee leaders 65% → 78%, against 68-75%
-     * solo and 81-97% in a party for a ranged leader before the ease. The
-     * boss and every later dungeon keep today's curve.
+     * The numbers are Explorers of Sky's (owner 2026-12-06: "compare Tiny
+     * Woods and the first three dungeons against Explorers of Sky … fix
+     * whatever departs"; doc 01 "Enemy levels"). EoS's first three dungeons
+     * spawn at Lv 1-2 (Beach Cave, B1F-B4F), Lv 3-5 (Drenched Bluff, B1F-B6F)
+     * and Lv 5-9 (Mt. Bristle, B1F-B9F) against a Lv 5 team (Mystery Dungeon
+     * Franchise Wiki, Explorers dungeon tables). Ours, on the ramp, were
+     * Tiny Woods 3 / 5 / 7, Frosty Forest 4 / 5 / 6 / 8 and Mt. Thunder
+     * 5-9, so the first two sat two to five levels above EoS:
+     *
+     * - Tiny Woods → 1 / 2 / 2 (Beach Cave: Kabuto and Shellder Lv 1,
+     *   Corsola and Shellos Lv 2, on every floor).
+     * - Frosty Forest → 3 / 4 / 4 / 5 (Drenched Bluff: Lv 3-4 to B5F, 4-5
+     *   on B6F, mapped onto four floors).
+     * - Mt. Thunder keeps the ramp's 5-9, which is Mt. Bristle's band.
+     *
+     * Before this the ease was one level off each Tiny Woods floor (owner
+     * 2026-12-02, 3 / 5 / 7 → 2 / 4 / 6).
      */
     openingFloorLevelEase: {
-        'tiny-woods': [1, 1, 1],
+        'tiny-woods': [2, 3, 5],
+        'frosty-forest': [1, 1, 2, 3],
     } as Readonly<Record<string, readonly number[]>>,
+    /**
+     * Levels taken off a dungeon's boss (`dungeonBossLevel`), by dungeon id:
+     * the boss's half of the opening ease. Tiny Woods' Bidoof pair stood at
+     * the ramp's DL + 5 = Lv 8; EoS's first boss, Team Skull at Beach Cave
+     * Pit, is a Lv 6 Koffing and a Lv 3 Zubat (Mystery Dungeon Franchise
+     * Wiki, "Explorers of Sky: Bosses and Special Enemies"), so the pair
+     * stands at Koffing's Lv 6. Every other boss keeps `bossLevel`.
+     */
+    openingBossLevelEase: {
+        'tiny-woods': 2,
+    } as Readonly<Record<string, number>>,
+    /**
+     * A scale on an opening boss's HP multiplier (`bossHpMultiplier`), by
+     * dungeon id. Explorers of Sky's first bosses carry 0.4-1.7× the HP of
+     * the same Pokémon met wild at their level: Team Skull's Zubat 15 of 36
+     * and Koffing 27 of 52 at Beach Cave, Mt. Bristle's Lv 12 Drowzee 100 of
+     * 60 (Mystery Dungeon Franchise Wiki, "Explorers of Sky: Bosses and
+     * Special Enemies", against the Explorers level tables). Its 4-7× walls
+     * are its late legendaries (Groudon 5.7×, Uxie 6.4×, Dialga 6.3×), which
+     * is what `bossHpMultiplier` (3 + 1.5 a teammate) was set for. Our
+     * second and third bosses are legendaries by doc 02's dex-order map, so
+     * they stood at 4.5× against a leader and partner, and the opening sim
+     * lost 95% of Frosty Forest runs to Articuno with the floors cleared.
+     * 0.37 puts a leader and partner against EoS's Drowzee: 0.37 × 4.5 =
+     * 1.67×. Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
+     */
+    openingBossHpScale: {
+        'frosty-forest': 0.37,
+        'mt-thunder': 0.37,
+    } as Readonly<Record<string, number>>,
     /**
      * The level the quiz starter and the story partner join at
      * (`SaveService.completeQuiz` / `recruitPartner`). Also the floor of the

@@ -411,6 +411,16 @@ export function bossLevel(dl: number): number {
 }
 
 /**
+ * The boss level of THIS dungeon: `bossLevel` less its opening ease
+ * (`BALANCE.openingBossLevelEase`, 0 for a dungeon it does not name). What a
+ * run's boss stands at and what the gate states, so the two cannot disagree.
+ */
+export function dungeonBossLevel(def: Pick<DungeonDef, 'id' | 'index'>): number {
+    const ease = (BALANCE.openingBossLevelEase as Readonly<Record<string, number>>)[def.id] ?? 0;
+    return Math.max(1, bossLevel(dungeonLevel(def.index)) - ease);
+}
+
+/**
  * How far a hand/EoS-authored spawn level may sit either side of its floor's
  * ramp level (`enemyLevelForFloor`). This is a variance around the ramp, not
  * the old "DL−2..DL+2 across floors" band of doc 02 §3, which the 2026-07-15

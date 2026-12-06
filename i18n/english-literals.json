@@ -718,6 +718,10 @@
             "count": 3,
             "reason": "dev-only 3: 3D look-switch probe results (debug probes)"
         },
+        "src/app/shared/lib/xp-engine/eos-exp.generated.ts": {
+            "count": 27,
+            "reason": "data-known: generated registry data (species names as lookup keys)"
+        },
         "src/app/shared/types/dungeon-object-types.ts": {
             "count": 3,
             "reason": "internal 3: ObjectConfig.name: internal name, used only to build the animation key"

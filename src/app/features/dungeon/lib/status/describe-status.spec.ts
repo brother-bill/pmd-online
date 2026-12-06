@@ -4,7 +4,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../turn-system/status-engine';
 import type { EntityStatus } from '../turn-system/entity-types';
 import type { StatusType } from '../../../../shared/types/status';
-import { DEFAULT_PMD_STAT_STAGES, stageToMultiplier } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, stageToMultiplier, unlockedIqSkills } from '../../../../shared/lib/pokemon-data';
 import {
     BASE_STATS,
     STAGE_STATS,
@@ -360,6 +360,22 @@ describe('describeStatus — ability and IQ', () => {
 
     it('says nothing about IQ for a Pokemon that has none', () => {
         expect(describeStatus(subject()).modifiers.some(row => row.source === 'iq')).toBe(false);
+    });
+
+    it('lists EVERY unlocked IQ skill with its effect line, read-only (owner 2026-12-06)', () => {
+        const report = describeStatus(subject({ stats: { ...subject().stats, iq: 800, iqGroup: 'A' } }));
+        const expected = unlockedIqSkills(800, 'A');
+        expect(report.iqSkills).toEqual(expected.map(skill => ({ name: skill.name, effect: skill.effect })));
+        // The whole list, not only the stat skills the modifiers keep.
+        const statRows = report.modifiers.filter(row => row.source === 'iq' && row.id !== 'iq.points');
+        expect(report.iqSkills!.length).toBeGreaterThan(statRows.length);
+        expect(report.iqSkills!.every(skill => skill.effect.length > 0)).toBe(true);
+    });
+
+    it('has an empty skill list at low IQ, and no list at all without an IQ group', () => {
+        const low = describeStatus(subject({ stats: { ...subject().stats, iq: 0, iqGroup: 'A' } }));
+        expect(low.iqSkills).toEqual(unlockedIqSkills(0, 'A').map(s => ({ name: s.name, effect: s.effect })));
+        expect(describeStatus(subject()).iqSkills).toBeNull();
     });
 });
 
