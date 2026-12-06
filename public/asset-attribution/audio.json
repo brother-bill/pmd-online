@@ -154,6 +154,25 @@
       }
     },
     {
+      "path": "sound/battle/DUN_Moonlight.ogg",
+      "title": "DUN_Moonlight",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "2fdba7acdd54cea8d69ed11d3479cb494e4d2a45543cf111e1d80fdc1a829935",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Moonlight.ogg",
+        "use": "Shiny sighting stand-in: a wild shiny's first sight on a floor (src/app/features/dungeon/config/shiny-sighting-sfx.config.ts; owner request 2026-12-06)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-12-06). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
       "path": "sound/battle/DUN_Pick_Up.ogg",
       "title": "DUN_Pick_Up",
       "kind": "sfx",

@@ -3113,7 +3113,7 @@
             "notice": {
                 "leader": "{{name}} es ahora el líder.",
                 "joined": "{{name}} se unió al equipo.",
-                "party-full": "El equipo está lleno (líder + 1).",
+                "party-full": "El equipo está lleno (líder + {{count}}).",
                 "stored": "{{name}} descansa en el almacén.",
                 "item-gone": "Ese objeto ya no está en la mochila.",
                 "swap-no-room": "No hay hueco en la mochila para {{item}}, que ya lleva. Haz sitio primero.",
@@ -17678,6 +17678,7 @@
                 "bazaar-lede": "Lámparas, puestos y cinco tenderos que llevan aquí un buen rato…",
                 "quiet-room": "Una sala tranquila, sin nadie más dentro…",
                 "shiny-nearby": "✨ Algo brilla en este piso…",
+                "shiny-sighted": "✨ ¡Apareció un {{name}} variocolor!",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
@@ -18091,6 +18092,7 @@
                 "thing": {
                     "leader": "Estás aquí",
                     "foe": "un enemigo",
+                    "shinyFoe": "un enemigo variocolor",
                     "ally": "un compañero",
                     "downed": "un compañero caído",
                     "stairs": "las escaleras",

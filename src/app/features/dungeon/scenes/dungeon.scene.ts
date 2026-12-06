@@ -238,6 +238,9 @@ import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.s
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
+import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
+import { ShinySightings } from '../lib/shiny-sighting';
+import { playShinySparkle } from '../lib/shiny-sparkle';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -1858,6 +1861,11 @@ export class DungeonScene extends BaseScene {
         // frame and a dark one pays one render-texture pass per step.
         this.onFrame('update', () => this.syncDarknessLayer());
 
+        // A wild shiny's first sight on this floor (owner 2026-12-06): the
+        // sparkle, the sound and the log line. One `some` over the enemies a
+        // frame on a floor with no unseen shiny, which is nearly every floor.
+        this.onFrame('update', () => this.watchShinySightings());
+
         // A detour room's (or a boss painting's) framing follows the zoom and
         // the viewport.
         this.onFrame('update', () => {
@@ -3411,7 +3419,7 @@ export class DungeonScene extends BaseScene {
         );
         this.entityGrid.add(adapter);
 
-        // Party of leader + 1 partner (doc 03 §4)
+        // The leader's party, up to three more (doc 03 §4)
         await this.spawnPartyAllies(freshEntry);
 
         // Tiles: boss floors use the fixed arena, dojo bouts the symmetric
@@ -3622,6 +3630,8 @@ export class DungeonScene extends BaseScene {
             this.enemies = spawned;
             if (this.enemies.some(e => e.isShiny)) {
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-nearby');
+                // Fetched now, so the first sight's sound lands on the sparkle
+                this.battleSfx.preload(SHINY_SIGHTING_SFX.key);
             }
             this.turnEngine.setSpawnerContext(
                 this,
@@ -3632,6 +3642,10 @@ export class DungeonScene extends BaseScene {
             );
         }
         this.turnEngine.setEnemies(this.enemies);
+        // A new floor: nothing on it has been seen. A rebuild of the SAME
+        // floor (a leader switch, a faint cascade) keeps what was, so a shiny
+        // the party already met does not announce itself twice.
+        if (!continuesFloor) this.shinySightings.reset();
 
         // Seed the leader-switch lock for this floor (pit/dojo copies, an MP
         // party) so the ground menu greys the entry out before the player
@@ -6774,6 +6788,43 @@ export class DungeonScene extends BaseScene {
         };
     }
 
+    /** Which wild shinies have had their first-sight cue on this floor (`shiny-sighting.ts`). */
+    private readonly shinySightings = new ShinySightings();
+
+    /**
+     * Each frame: a wild shiny the leader can see for the first time on this
+     * floor gets its cue. "Can see" is `visibleEnemies()`, Z-targeting's own
+     * rule, so the line never names a Pokémon you could not have targeted.
+     * Only asked while an unseen shiny is on the floor at all, and only at
+     * the leader's prompt: never under the floor card's hold or a cutscene,
+     * where nobody would see the sparkle. A shiny that walks into view on
+     * the enemies' turn is announced the moment the prompt comes back.
+     */
+    private watchShinySightings(): void {
+        if (!this.player || !this.turnEngine || this.enemies.length === 0) return;
+        if (!this.shinySightings.anyUnseen(this.enemies)) return;
+        if (!this.turnEngine.playerAcceptsActions()) return;
+        for (const shiny of this.shinySightings.sight(this.visibleEnemies())) {
+            this.announceShinySighting(shiny);
+        }
+    }
+
+    /**
+     * The cue itself: local presentation only (nothing on the wire; every
+     * client cues off its own leader). The log line and the sound are the
+     * same in any view; the sparkle is the 2D floor's, still under reduced
+     * motion.
+     */
+    private announceShinySighting(shiny: EnemyEntity): void {
+        this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-sighted', { name: who(shiny) });
+        void this.battleSfx.play(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
+        void playShinySparkle(
+            this,
+            () => (shiny.stats.hp > 0 ? shiny.cinematicTarget() : null),
+            prefersReducedMotion(),
+        );
+    }
+
     /** The enemies the leader can see: Z-targeting's rule, and what stops a click walk. */
     private visibleEnemies(): EnemyEntity[] {
         const player = this.player;
@@ -8778,19 +8829,47 @@ export class DungeonScene extends BaseScene {
                   shiny: recruit.shiny === true,
                   origin: 'wild',
               });
+        const placement = await this.placeWildRecruit(entry, recruit.position);
+        // A shiny that joined is celebrated as it was found (owner
+        // 2026-12-06): the sparkle off its body where it stood up, and the
+        // sound either way. The coat is the entry's, i.e. what the offer
+        // showed, a granted shiny included.
+        if (entry.shiny === true) this.cueShinyRecruit(placement === 'party' ? recruit.position : null);
+        return placement;
+    }
+
+    /** Where a recruit that said yes goes: a body on this floor, or the party or storage for later. */
+    private async placeWildRecruit(entry: PmdRosterEntry, position: GridPosition): Promise<'party' | 'storage'> {
         // A party floor holds no local-only ally (doc 51 §3 E): the roster
         // write above is ours alone (recruitment.ts), but a body on the
         // floor would fight and take tiles on this screen only. The
         // recruit keeps its party slot and walks in on the next solo run.
         if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
         if (entry.partySlot > 0 && this.entityGrid) {
-            const spawned = await this.spawnAllyEntity(entry, recruit.position);
+            const spawned = await this.spawnAllyEntity(entry, position);
             if (spawned) return 'party';
             // Couldn't materialize the sprite — demote to storage
             await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
             return 'storage';
         }
         return entry.partySlot > 0 ? 'party' : 'storage';
+    }
+
+    /**
+     * A shiny recruit's cue: the shiny sound, and the sparkle off the new
+     * teammate's body when one stood up at `at` (null: it went to the party
+     * for later or to storage, so there is no body to sparkle off). Local
+     * presentation; still under reduced motion (`shiny-sparkle.ts`).
+     */
+    private cueShinyRecruit(at: GridPosition | null): void {
+        void this.battleSfx.play(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
+        const body = at ? (this.entityGrid?.getAt(at) as EnemyEntity | undefined) : undefined;
+        if (!body?.isAlly || typeof body.cinematicTarget !== 'function') return;
+        void playShinySparkle(
+            this,
+            () => (body.stats.hp > 0 ? body.cinematicTarget() : null),
+            prefersReducedMotion(),
+        );
     }
 
     /**

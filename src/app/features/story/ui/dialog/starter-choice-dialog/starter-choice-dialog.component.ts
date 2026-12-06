@@ -13,7 +13,7 @@ import { TYPE_LABEL_KEYS } from '../../../../../shared/config/type-labels.config
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
-import { QUIZ_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
+import { CHOOSABLE_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
 import { starterGender } from '../../../scenes/personality-quiz/starter-gender';
 import type { StarterGender } from '../../../scenes/personality-quiz/starter-gender';
 
@@ -56,7 +56,8 @@ interface StarterCard {
  * ## Neither, let me choose
  *
  * Under the two cards sits a quieter third action that opens every starter
- * (`QUIZ_STARTER_SPECIES`, nineteen) in one grid, the nature's two marked
+ * (`CHOOSABLE_STARTER_SPECIES`: the table's nineteen and Klefki, the one
+ * extra no nature names, owner 2026-12-06) in one grid, the nature's two marked
  * "Suggested for you" (owner 2026-12-02: "lets people pick their starters if
  * they don't like what they got from the quiz … should be available to
  * everyone right away"). The grid is `appPmdIconGrid`, the partner pick's
@@ -465,10 +466,10 @@ export class StarterChoiceDialogComponent {
     private readonly genders = new Map<string, StarterGender | undefined>();
 
     protected readonly pairCards = computed((): StarterCard[] => this.cardsFor(this.data.pair, this.portraitUrls()));
-    protected readonly allCards = computed((): StarterCard[] => this.cardsFor(QUIZ_STARTER_SPECIES, this.portraitUrls()));
+    protected readonly allCards = computed((): StarterCard[] => this.cardsFor(CHOOSABLE_STARTER_SPECIES, this.portraitUrls()));
 
     constructor() {
-        void this.loadPortraits(this.data.pair).then(() => this.loadPortraits(QUIZ_STARTER_SPECIES));
+        void this.loadPortraits(this.data.pair).then(() => this.loadPortraits(CHOOSABLE_STARTER_SPECIES));
     }
 
     /** Choose a card and ask "Start as …?", focus on Yes once it has rendered. */
