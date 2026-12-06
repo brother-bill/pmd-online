@@ -915,10 +915,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   sprite-variant.ts`: `spriteVariantFor(entry, rule)` for anything the
   player owns, `peerSpriteVariant(peer, 'dungeon' | 'town')` for a peer,
   spread into `loadPokemon`'s opts (or `HubWorldPlayer`'s / a cutscene
-  `spawn`'s `variant`). Mega shows in a dungeon, and in town as the forme
-  the leader's own held stone gives (`'held-stone'`, visual only, owner
-  2026-12-04; a peer's through presence `tm`); cutscenes, menus and
-  portraits stay the base forme (`MegaRule`). A
+  `spawn`'s `variant`). Mega shows only in a dungeon (`MegaRule`). A
   manifest variant is read by NAME (`variantTraits`) — the CDN's flags are
   snake_case and wrong (a plain Mega flagged `is_shiny`), which is why no
   coat ever switched before 2026-09-30.
