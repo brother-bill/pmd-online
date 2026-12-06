@@ -15,7 +15,7 @@ import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
  * (`district-peer-card.spec.ts`), the Tab menu row
  * (`hub-menu.component.spec.ts`).
  *
- * The journey is a player's: Tab, Team, Your card, Edit look, a hat. The
+ * The journey is a player's: the menu, Friends, Your card, Edit look, a hat. The
  * Straw hat is free (in every wardrobe), the Top hat is earned at the café
  * and a fresh save does not own it, so it must not be listed at all. The
  * fixture's next reset wipes the look.
@@ -36,9 +36,10 @@ test('Edit look puts a hat on the card\'s figure and on the walker in the square
 
     await expect.poll(async () => (await worn()).walker, { message: 'the reset leader should stand bare' }).toEqual([]);
 
-    // Tab → Team → Your card.
+    // The menu → Friends → Your card (owner 2026-12-06: it left Team).
     await openHubMenu(page);
-    await hubMenuRow(page, 'Team').click();
+    // By its test id: a guest's row also says "Account needed" beside its name.
+    await page.getByTestId('hub-menu-friends').click();
     await hubMenuRow(page, 'Your card').click();
 
     const card = page.locator('app-player-card lib-game-popover.player-card');

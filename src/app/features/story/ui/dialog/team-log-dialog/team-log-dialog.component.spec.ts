@@ -18,6 +18,7 @@ import type { WaitingStoryRun } from '../../../config/story-runs.config';
 import type { StoryJournalRow } from '../../../lib/story-journal';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
+import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
@@ -62,6 +63,8 @@ const JOURNAL: StoryJournalRow[] = [
 ];
 
 const dialogOpen = vi.fn();
+/** A dialog another feature owns, opened by its key (`DialogService.openDialog`). */
+const dialogOpenByKey = vi.fn();
 
 async function render(
     rememberedIds: TownFeatureId[],
@@ -70,6 +73,7 @@ async function render(
     waiting: WaitingStoryRun[] = [],
 ) {
     dialogOpen.mockReset();
+    dialogOpenByKey.mockReset();
     await TestBed.configureTestingModule({
         imports: [TeamLogDialogComponent],
         providers: [
@@ -82,7 +86,7 @@ async function render(
                 provide: StoryDirectorService,
                 useValue: { journal: async () => JOURNAL, waitingStoryRuns: async () => waiting },
             },
-            { provide: DialogService, useValue: { open: dialogOpen } },
+            { provide: DialogService, useValue: { open: dialogOpen, openDialog: dialogOpenByKey } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeamLogDialogComponent);
@@ -287,6 +291,31 @@ describe('TeamLogDialogComponent', () => {
         expect(open.textContent?.trim()).toBe(enText('story.ledger.open'));
         open.click();
         expect(dialogOpen).toHaveBeenCalledWith(SceneLedgerDialogComponent);
+    });
+
+    it('opens the last expedition\'s log over itself from a footer lib button, on every page (owner 2026-12-06)', async () => {
+        const { fixture, el } = await render([]);
+        const tabs = [...el.querySelectorAll<HTMLButtonElement>('[role="tablist"] [role="tab"]')];
+        expect(tabs).toHaveLength(4);
+        for (const tab of tabs) {
+            tab.click();
+            fixture.detectChanges();
+            const open = el.querySelectorAll<HTMLButtonElement>('[data-testid="team-log-last-run"]');
+            expect(open).toHaveLength(1);
+            // In the frame's footer, under whichever page is up, not inside one.
+            expect(open[0].closest('.frame-foot')).not.toBeNull();
+            expect(open[0].closest('[role="tabpanel"]')).toBeNull();
+        }
+        const open = el.querySelector<HTMLButtonElement>('[data-testid="team-log-last-run"]')!;
+        expect(open.tagName).toBe('BUTTON');
+        expect(open.type).toBe('button');
+        expect(open.hasAttribute('libgamebtn')).toBe(true);
+        expect(open.disabled).toBe(false);
+        expect(open.textContent?.trim()).toBe(enText('story.dungeon.lastLog.open'));
+        open.click();
+        expect(dialogOpenByKey).toHaveBeenCalledExactlyOnceWith(LAST_RUN_LOG_DIALOG);
+        // Over this dialog: nothing closes the Team Log on the way.
+        expect(TestBed.inject(DialogRef).close).not.toHaveBeenCalled();
     });
 
     it('rows are focusable buttons (keyboard/pad walkable, touch tappable)', async () => {
