@@ -184,18 +184,22 @@ describe('ability-engine: damage-path predicates (Batch B)', () => {
         expect(abilityAbsorbs(ent('a', 'Volt Absorb'), 'Electric')).toEqual({
             heal: true,
             boostSpaStages: 0,
+            ability: 'Volt Absorb',
         });
         expect(abilityAbsorbs(ent('a', 'Water Absorb'), 'Water')).toEqual({
             heal: true,
             boostSpaStages: 0,
+            ability: 'Water Absorb',
         });
         expect(abilityAbsorbs(ent('a', 'Flash Fire'), 'Fire')).toEqual({
             heal: false,
             boostSpaStages: 1,
+            ability: 'Flash Fire',
         });
         expect(abilityAbsorbs(ent('a', 'Lightning Rod'), 'Electric')).toEqual({
             heal: false,
             boostSpaStages: 1,
+            ability: 'Lightning Rod',
         });
         // Wrong type / no ability → no absorb
         expect(abilityAbsorbs(ent('a', 'Volt Absorb'), 'Water')).toBeUndefined();

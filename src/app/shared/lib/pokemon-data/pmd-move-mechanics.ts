@@ -6,6 +6,7 @@ import { pmdGenerations } from './pmd-generations';
 import type { PMDMoveRange } from './pmd-types';
 import { counterRule } from './move-rules/counter';
 import { deferredRule, resolveCharge, resolveRecharge } from './move-rules/deferred';
+import { resolveSwapsBehind } from './move-rules/teammate-swap';
 import { mapDexStatus } from './move-rules/dex-status';
 import { fixedDamageRule, resolveDamageRule } from './move-rules/fixed-damage';
 import { flinchChance, flinchRule } from './move-rules/flinch';
@@ -21,10 +22,10 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
-import { protectionRule } from './move-rules/protection';
+import { protectionRule, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
-import { resolveSelfKo, selfKoRule } from './move-rules/self-ko';
+import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
 import {
     resolveBoosts,
     resolveSelfBoosts,
@@ -32,8 +33,16 @@ import {
     stageEffectChance,
     statStagesRule,
 } from './move-rules/stat-stages';
-import { resolveStatus, resolveVolatileStatus, statusChanceRule, statusEffectChance } from './move-rules/status-chance';
-import { trapEffectChance, trappingRule } from './move-rules/trapping';
+import {
+    eosStatusMoveAccuracy,
+    randomStatusChoices,
+    randomStatusEffectChance,
+    resolveStatus,
+    resolveVolatileStatus,
+    statusChanceRule,
+    statusEffectChance,
+} from './move-rules/status-chance';
+import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
 /**
  * One move's mechanics as the dungeon plays them (doc 83 §2): the record
@@ -120,6 +129,7 @@ function adapterFields(moveIdOrName: string, dexAccuracy: number | true | undefi
 function accuracySource(id: string): MechanicSource {
     if (byId(PMD_MOVE_OVERRIDES, id)?.pmdAccuracy !== undefined) return 'override';
     if (byId(PMD_MOVE_DATA, id)?.pmdAccuracy !== undefined) return 'eos';
+    if (eosStatusMoveAccuracy(id) !== undefined) return 'eos';
     return 'dex';
 }
 
@@ -128,8 +138,14 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
     const lays = secondary.volatileStatus ?? secondary.status;
     const laid = lays ? mapDexStatus(String(lays)) : null;
     const dexChance = secondary.chance ?? 100;
+    // A secondary with nothing to lay but a chance is the dex's `onHit`
+    // picking a status (Tri Attack, Dire Claw), which combat never runs; the
+    // status rule file names the list it picks from.
+    const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
+    const laysOneOf = bare ? randomStatusChoices(input.id) : null;
     let resolved: Resolved<number>;
-    if (laid === 'cringe') resolved = flinchChance(input, dexChance);
+    if (laysOneOf) resolved = randomStatusEffectChance(input, laysOneOf, dexChance);
+    else if (laid === 'cringe') resolved = flinchChance(input, dexChance);
     else if (laid === 'immobilized') resolved = trapEffectChance(input, dexChance);
     else if (laid === null) resolved = stageEffectChance(input, dexChance);
     else resolved = statusEffectChance(input, laid, dexChance);
@@ -140,6 +156,7 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
         lays: laid,
         status: secondary.status ?? null,
         volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
+        laysOneOf: laysOneOf ? Object.freeze([...laysOneOf]) : null,
         boosts: stages?.boosts ?? null,
         selfBoosts: stages?.selfBoosts ?? null,
         stagesSource: stages?.source ?? null,
@@ -186,8 +203,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolveRange(input),
         damageRule: resolveDamageRule(input),
         selfKo: resolveSelfKo(input),
+        explosion: resolveExplosion(input),
+        hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        trap: resolveTrap(input),
+        guard: resolveGuard(input),
+        swapsBehind: resolveSwapsBehind(input),
     };
     const fields: MoveMechanicFields = {
         accuracy: input.accuracy,
@@ -203,8 +225,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolved.range.value,
         damageRule: resolved.damageRule.value,
         selfKo: resolved.selfKo.value,
+        explosion: resolved.explosion.value,
+        hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        trap: resolved.trap.value,
+        guard: resolved.guard.value,
+        swapsBehind: resolved.swapsBehind.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
@@ -219,8 +246,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolved.range.source,
         damageRule: resolved.damageRule.source,
         selfKo: resolved.selfKo.source,
+        explosion: resolved.explosion.source,
+        hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        trap: resolved.trap.source,
+        guard: resolved.guard.source,
+        swapsBehind: resolved.swapsBehind.source,
     });
 
     return Object.freeze({

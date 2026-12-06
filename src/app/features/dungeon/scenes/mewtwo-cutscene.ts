@@ -1,4 +1,6 @@
 import type { BossCutsceneContext } from './boss-cutscene';
+import { payStoryReward } from './boss-cutscene';
+import { BOSS_REWARD_GIVEN_KEY } from '../lib/boss-story-reward';
 import { bossFightTrack, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { emitColumn } from '../lib/sheets/column-vfx';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
@@ -107,9 +109,10 @@ export async function playMewtwoOutro(ctx: BossCutsceneContext): Promise<StoryTe
 
     // A formal grant, not a comedy chest — the money appears where it
     // stood, no transformation gag
-    void sfx.play('DUN_Money');
-    ctx.awardMoney(1000);
-    await ctx.say([script.narrator('story.act1.mewtwo.reward.1')]);
+    // Paid on the first clear only (owner 2026-12-06).
+    const paid = payStoryReward(ctx, 1000);
+    if (paid) void sfx.play('DUN_Money');
+    await ctx.say([script.narrator(paid ? 'story.act1.mewtwo.reward.1' : BOSS_REWARD_GIVEN_KEY)]);
 
     void sfx.play('EVT_CH01_Transition');
     await director.fadeToWhite(500);

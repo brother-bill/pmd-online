@@ -97,6 +97,15 @@ Sample points: dungeon 1 → DL 3 (Bidoof ~lvl 8 boss), dungeon 2 (Articuno) →
 DL 4, dungeon 27 (Dialga) → DL 28, dungeon 54 (Kyurem) → DL 53, dungeon 80
 (Melmetal) → DL 78, dungeon 104 (Pecharunt) → DL 100 (boss capped at 100).
 
+**The first two dungeons are on Explorers of Sky's levels** (owner
+2026-12-06, doc 01 "Explorers of Sky parity"): Tiny Woods spawns at
+1 / 2 / 2 with its Bidoof pair at Lv 6 (Beach Cave and Team Skull), and
+Frosty Forest at 3 / 4 / 4 / 5 (Drenched Bluff). The ramp above gave
+3 / 5 / 7 (boss 8) and 4 / 5 / 6 / 8; `BALANCE.openingFloorLevelEase` and
+`openingBossLevelEase` take the difference off, read through
+`dungeonEnemyLevel` / `dungeonBossLevel` by the run and the gate alike.
+Mt. Thunder's ramp, 5-9, is already Mt. Bristle's band.
+
 Player XP curve (doc 03 §party) is tuned so that clearing each dungeon once,
 with normal mission play, keeps the party within ±3 of `recommendedLevel`.
 Enemy stats come from `@pkmn/data` at `enemyLevel`; the balance layer
@@ -146,8 +155,9 @@ its own levels) rather than on every row of a 104-entry list.
 - **Only the run is capped.** The save's level, stats and XP are never
   written down. The capped body carries the Pokémon's REAL total XP
   (`stats.xp`) and a `stats.levelCap` mark:
-  - XP it earns banks on the real Pokémon, as it always has; the yield is
-    scaled by the level it FIGHTS at (it is the body in the fight).
+  - XP it earns banks on the real Pokémon, as it always has; the award is
+    converted at that real total, as the uncapped Pokémon would earn it
+    (EoS's EXP has no receiver term, doc 01 "Explorers of Sky parity").
   - The body does not level mid-run. When the banked XP crosses a real
     level the log says so (`dungeon.log.exp.level-up-banked`); nothing is
     learned for those levels mid-run — the move relearner has them.

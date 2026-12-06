@@ -1504,6 +1504,16 @@ function megaStoneText(species: string): string {
     return `${species}’s Mega Stone. A ${species} leader holding it can Mega Evolve: open the dungeon menu and choose Mega Evolve. It costs a turn and lasts the rest of the expedition.`;
 }
 
+/**
+ * The Luminous Ribbon's whole rule (`evolution.ts`): it stands in for an
+ * evolution that needs no item of its own, never for a stone.
+ */
+const LUMINOUS_RIBBON_TEXT =
+    'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. The Spring lists what each Pokémon needs.';
+
+const EVOLUTION_ITEM_TEXT =
+    'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it. The Spring lists which Pokémon need which item.';
+
 export function describeItem(itemId: string): string {
     const def = getItemDef(itemId);
     if (!def) return 'An unidentified item.';
@@ -1516,6 +1526,11 @@ export function describeItem(itemId: string): string {
     if (def.id === COMPOST_ITEM_ID) return 'Garden compost. Spread it on a seed, sprout or bud to grow it one stage. A flower takes one a day.';
     if (def.category === 'material') return 'A crafting material. It is spent at a crafting station, not used from the bag.';
     if (def.category === 'tool') return GARDEN_TOOL_TEXT[def.id] ?? 'A crafting tool. It is kept, never used up.';
+    // Both act at the Luminous Spring and nowhere else, and "no effect when
+    // eaten" left players guessing which evolutions the Ribbon covers
+    // (player reports 2026-12-04: it would not take a Skitty or a Gligar).
+    if (def.id === 'luminous_ribbon') return LUMINOUS_RIBBON_TEXT;
+    if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
     const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];

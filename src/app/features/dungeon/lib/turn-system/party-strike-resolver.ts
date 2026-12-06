@@ -5,7 +5,7 @@ import { chance, mixSeed, withSeededRng } from '../../../../shared/lib/util/rng'
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerSelfEffect, ResolvedStrike } from '../../../multiplayer/lib/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
-import { abilityDoubleStrikes } from './ability-engine';
+import { abilityDoubleStrikes, abilityNamed } from './ability-engine';
 import { CombatResolver, type CombatResult } from './combat-resolver';
 import { strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
@@ -57,6 +57,12 @@ export interface PartyStrikeResolution {
     defeats: string[];
     /** PP the owner still owes past its own cast (Pressure, No-Charger). */
     extraPp: { moveName: string; amount: number }[];
+    /**
+     * Volt Switch traded the attacker's tile with this teammate player's (the
+     * host's own peer id when it was the host's leader). Nobody moved here:
+     * `FloorHost.resolvedStrike` orders both steps behind the strike.
+     */
+    swapWith?: string;
 }
 
 /**
@@ -114,12 +120,15 @@ function resolveOnStream(
     const stagesBefore = { ...mirror.stats.statStages };
     const speedBefore = mirror.stats.travelSpeed ?? 1;
     const stocksBefore = mirror.stats.stockpile ?? 0;
+    const failedBefore = mirror.stats.lastMoveFailed === true;
     const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
     const grudgeBefore = mirror.stats.grudge === true;
     // Belly Drum's and Teleport's halves are the owner's (its Belly, its
     // tile): recorded here, applied by `applyOwnStrikeSelf`.
     let bellyAfter: number | undefined;
     let warp = false;
+    // Volt Switch's partner: both tiles are their owners', ordered by the host.
+    let swapWith: string | undefined;
     const hp = watchHp(mirror.stats);
     // Where each target's lines end in `log`, for its hit's `logTo` (doc 55 §4.2).
     const logEnds = new Map<CombatResult, number>();
@@ -133,8 +142,8 @@ function resolveOnStream(
         // Dropped on purpose: the hit's number, the faint and the flash are
         // all in the outcome, and the timeline plays them (doc 55 §4.5).
         captureCombatEvent: () => undefined,
-        applyStatusToEntity: (target, status, source, data) => {
-            const applied = host.applyStatusToEntity?.(target, status, source, data) ?? false;
+        applyStatusToEntity: (target, status, source, data, options) => {
+            const applied = host.applyStatusToEntity?.(target, status, source, data, options) ?? false;
             if (applied && target === mirror) selfStatus.push(status);
             return applied;
         },
@@ -148,6 +157,16 @@ function resolveOnStream(
         warpEntity: entity => {
             if (entity !== mirror) return host.warpEntity?.(entity) ?? false;
             warp = true;
+            return true;
+        },
+        swapTeammates: (user, mate) => {
+            if (user !== mirror) return host.swapTeammates?.(user, mate) ?? false;
+            const partner = mate.isRemotePeer
+                ? (mate as RemotePeerEntity).peerId
+                : mate.isPlayer ? options.localPeerId : undefined;
+            // One trade an action: a second swing would only trade back.
+            if (partner === undefined || swapWith !== undefined) return false;
+            swapWith = partner;
             return true;
         },
         // The owner's PP tracker, not ours: report it, spend nothing here.
@@ -235,6 +254,8 @@ function resolveOnStream(
     if (Object.keys(boosts).length > 0) self.boosts = boosts;
     const stocks = mirror.stats.stockpile ?? 0;
     if (stocks !== stocksBefore) self.stockpile = stocks;
+    const failed = mirror.stats.lastMoveFailed === true;
+    if (failed !== failedBefore) self.lastMoveFailed = failed;
     const statusesAfter = new Set((mirror.statuses ?? []).map(status => status.type));
     const cured = statusesBefore.filter(type => !statusesAfter.has(type));
     if (cured.length > 0) self.cured = cured;
@@ -250,7 +271,7 @@ function resolveOnStream(
     const defeats = strikes.flatMap(strike =>
         strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),
     );
-    return { direction, confused, strikes, self, log, defeats, extraPp };
+    return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };
 }
 
 /**
@@ -302,7 +323,7 @@ function extraSwing(
     } else if (abilityDoubleStrikes(mirror, context.getWeather?.())) {
         context.addMessage('dungeon.log.ability.strike-again', {
             name: who(mirror),
-            ability: mirror.stats.ability ?? '',
+            ability: abilityNamed(mirror, 'weatherDoubleStrike'),
         });
         swing(action);
     }

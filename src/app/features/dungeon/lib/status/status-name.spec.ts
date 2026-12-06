@@ -43,7 +43,7 @@ const TYPES = Object.keys(STATUS_META) as StatusType[];
 
 describe('status names', () => {
     it('covers every status in STATUS_META', () => {
-        expect(TYPES).toHaveLength(52);
+        expect(TYPES).toHaveLength(56);
         expect([...STATUS_NAME_TYPES].sort()).toEqual([...TYPES].sort());
     });
 

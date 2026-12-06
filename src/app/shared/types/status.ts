@@ -39,6 +39,12 @@
  * Gastro Acid and Destiny Bond, the Explorers of Sky statuses Imprison, Heal
  * Block, Gastro Acid and Destiny Bond lay on an ENEMY. Every one is an
  * affliction, laid off `MOVE_INFLICTED_STATUSES` or a mapped dex volatile.
+ *
+ * The ninth is the team guards of doc 83 §3.14 (Wide Guard, Quick Guard,
+ * Crafty Shield, Mat Block): moves Explorers of Sky never had, each laid on
+ * the user and its team in the room, each turning away one kind of move
+ * the way Protect turns away every kind. What each holds against is
+ * `guardHolds` in `move-rules/protection.ts`.
  */
 export type StatusType =
     | 'sleep'
@@ -142,4 +148,12 @@ export type StatusType =
      * Destiny Bond: linked to the Pokémon that laid it (`sourceId`), so any
      * damage that Pokémon takes from a move is dealt to the holder as well.
      */
-    | 'destinyBond';
+    | 'destinyBond'
+    /** Wide Guard: moves that reach more than one tile's worth of bodies are turned away. */
+    | 'wideGuard'
+    /** Quick Guard: moves used from more than one tile away are turned away. */
+    | 'quickGuard'
+    /** Crafty Shield: status moves from other Pokémon are turned away. */
+    | 'craftyShield'
+    /** Mat Block: damaging moves from other Pokémon are turned away. */
+    | 'matBlock';

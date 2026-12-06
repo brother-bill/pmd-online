@@ -379,10 +379,17 @@ describe('determinism', () => {
         // when the flinch moves took their EoS cringe chances (#5461), when
         // stat moves took EoS's stage counts (Swords Dance +2 steps, not +4;
         // doc 83 §4.9), at 63262338 (2026-12-05), when the fixed, one-hit KO
-        // and HP-based damage rules were held to EoS (#5461), and at c0f4134f
-        // (2026-12-05), when the charge, out-of-view, recharge and Set Damage
-        // rules were (#5461, doc 83 §3.8 and §3.17) on top of them: all combat
-        // changes, not token ones.
+        // and HP-based damage rules were held to EoS (#5461) on top of them,
+        // at dbedbb25, when every EoS move took its Explorers range (Leer
+        // and Tail Whip in front, Rock Slide off the room, the range and field
+        // ticket), and when the status moves and side effects took EoS's
+        // accuracy, chances and durations with the sleep and paralysis guard
+        // (#5461's status ticket), when the binding moves took EoS's 10%
+        // constriction and a hold joined that guard (doc 83 §3.9), when a
+        // Pokémon took both of its abilities (Explorers of Sky) and the
+        // regular attack's type swap reached the calc, and at bf060ee5, when
+        // the charge, out-of-view, recharge and Set Damage rules were held to
+        // EoS (doc 83 §3.8 and §3.17): all combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -391,7 +398,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('a73574f8');
+        expect(h.toString(16).padStart(8, '0')).toBe('daad4049');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

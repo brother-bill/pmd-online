@@ -83,11 +83,15 @@ export function bossHpMultiplier(options: {
     extraMembers: number;
     isSwarm: boolean;
     isRaid: boolean;
+    /** The registry dungeon of a main-quest boss: an opening boss's EoS scale (`BALANCE.openingBossHpScale`). */
+    dungeonId?: string;
 }): number {
     if (options.isSwarm) return 1;
-    return options.isRaid
-        ? BALANCE.raidBossHpMultiplier + BALANCE.raidBossHpPerExtraMember * options.extraMembers
-        : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * options.extraMembers;
+    if (options.isRaid) return BALANCE.raidBossHpMultiplier + BALANCE.raidBossHpPerExtraMember * options.extraMembers;
+    const scale = options.dungeonId
+        ? ((BALANCE.openingBossHpScale as Readonly<Record<string, number>>)[options.dungeonId] ?? 1)
+        : 1;
+    return (BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * options.extraMembers) * scale;
 }
 
 /** A boss body's max HP under that multiplier (boss-floor.ts builds every boss with it). */

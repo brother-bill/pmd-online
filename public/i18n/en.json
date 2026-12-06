@@ -3262,7 +3262,8 @@
                 "1": "The treasure box contained...",
                 "2": "{{species}}'s life savings!",
                 "3": "(1,000 Poké)",
-                "4": "Well alrighty then..."
+                "4": "Well alrighty then...",
+                "empty": "...nothing! {{species}}'s life savings went to you on your first clear."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -4666,7 +4667,7 @@
                 "register": "Register"
             },
             "hint": {
-                "team": "Leader + up to 2 members enter dungeons together.",
+                "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
@@ -4690,7 +4691,7 @@
                 "lead_hint": "Leads the team into dungeons",
                 "lead_refused": "Already leading the team",
                 "join": "Join the party",
-                "join_hint": "Leader + up to 2 members",
+                "join_hint": "Leader + up to {{count}} more Pokémon",
                 "rest": "Send to rest",
                 "rest_hint": "Out of the party, back to storage",
                 "party_refused": "The leader is always in the party",
@@ -4700,7 +4701,10 @@
                 "take_hint": "Back into the bag",
                 "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
                 "feed": "Feed a Gummi",
-                "feed_hint": "Raises IQ"
+                "feed_hint": "Raises IQ",
+                "free": "Set free",
+                "free_hint": "Leaves your team for good",
+                "free_refused_leader": "Make another Pokémon leader first"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4759,11 +4763,6 @@
             },
             "free": {
                 "anchor_aria": "{{species}} anchors your story and cannot be set free",
-                "confirm_title": "Set them free?",
-                "confirm_body": "Set {{count}} Pokémon free? They leave your team for good.",
-                "confirm_body_sealed": "Set {{count}} Pokémon free? {{sealed}} of them carry the guild seal, and a released Pokémon loses its seal for good: it cannot be registered again.",
-                "confirm_yes": "Set them free",
-                "confirm_no": "Keep them",
                 "done": "{{count}} Pokémon set free.",
                 "cancelled": "Nobody was set free.",
                 "refused_hero": "Your partner in this story cannot be set free: you woke up in that body.",
@@ -4772,7 +4771,9 @@
                 "select_hint": "Select mode: press Pokémon to mark them, then Set free.",
                 "select_on": "Select mode on. Pressing a Pokémon marks it to set free.",
                 "select_off": "Select mode off. Marks cleared.",
-                "button_count": "Set free ({{count}})"
+                "button_count": "Set free ({{count}})",
+                "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
+                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}."
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
@@ -4823,7 +4824,6 @@
                 "art": "Art",
                 "summary": "Lv {{level}} · {{types}} · {{seal}}",
                 "iq": "IQ",
-                "iq-skills": "IQ Skills",
                 "exp": "Exp",
                 "weak": "Weak to",
                 "resist": "Resists",
@@ -4831,7 +4831,6 @@
                 "xp-max": "{{xp}} · max level",
                 "xp-next": "{{xp}} · {{remaining}} to Lv {{level}}",
                 "iq-group": "{{iq}} · Group {{group}}",
-                "iq-none": "none yet, feed Gummis",
                 "footer-dex": "Dex #{{number}}",
                 "footer-recruited": "recruited {{date}}",
                 "footer-boss": "boss recruit"
@@ -4853,6 +4852,20 @@
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
                 "took": "Took the {{item}} back."
+            },
+            "release": {
+                "title_one": "Set {{species}} free?",
+                "title_many": "Set {{count}} Pokémon free?",
+                "intro_one": "This Pokémon leaves your team for good:",
+                "intro_many": "These Pokémon leave your team for good:",
+                "list_label": "Pokémon to set free",
+                "row": "{{species}} · Lv {{level}}",
+                "holds": "Holds {{item}}, which goes to storage",
+                "holds_nothing": "Holds nothing",
+                "sealed": "Carries the guild seal",
+                "sealed_warning": "A released Pokémon loses its guild seal for good: it cannot be registered again.",
+                "yes": "Set free",
+                "no": "Keep"
             }
         },
         "yard": {
@@ -6763,7 +6776,7 @@
                 },
                 "super": {
                     "name": "Super Rod",
-                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
+                    "desc": "The story-well's depths. Rarer Pokémon bite more often, and shiny ones twice as often.",
                     "gate": "Return all of Whiscash's lines and land 100 catches"
                 }
             },
@@ -6787,6 +6800,7 @@
                 "unlocked": "Unlocked",
                 "rods": "Rods",
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
+                "poolsHelp": "At first only unevolved Pokémon bite. An evolved one bites once your team has cleared a dungeon as deep as the first one it lives in. Legendaries never bite.",
                 "prizes": "Prizes",
                 "prizesHelp": "Bought with pond tickets: one per catch you land.",
                 "owned": "Owned",
@@ -6819,8 +6833,7 @@
                     "common": "Common",
                     "uncommon": "Uncommon",
                     "rare": "Rare",
-                    "veryRare": "Very rare",
-                    "legendary": "Legendary"
+                    "veryRare": "Very rare"
                 },
                 "phase": {
                     "starting": "Preparing your line…",
@@ -9280,7 +9293,8 @@
                 "stats": "Stats",
                 "stages": "Stat stages",
                 "speed": "Action speed",
-                "modifiers": "Active modifiers"
+                "modifiers": "Active modifiers",
+                "iq-skills": "IQ skills"
             },
             "stages": {
                 "none": "Every stat is at its normal level."
@@ -9383,7 +9397,7 @@
                 "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
                 "terrified": "Too frightened to attack: status moves only.",
                 "muzzled": "Cannot eat. Belly keeps falling.",
-                "exposed": "Seen: no longer walks through walls.",
+                "exposed": "Seen: Normal- and Fighting-type moves hit it, and it no longer walks through walls.",
                 "invisible": "Enemies cannot pick it as a target.",
                 "magnetRise": "Ground-type moves pass underneath.",
                 "whiffer": "Its moves and attacks land only {{percent}}% as often.",
@@ -9403,7 +9417,14 @@
                 "paused": "Can't act at all.",
                 "healBlock": "No HP can be restored.",
                 "gastroAcid": "Its ability does nothing.",
-                "destinyBond": "Takes the damage its binder takes."
+                "destinyBond": "Takes the damage its binder takes.",
+                "wideGuard": "Moves that reach more than one body are turned away.",
+                "quickGuard": "Moves used from more than a tile away are turned away.",
+                "craftyShield": "Status moves from other Pokémon are turned away.",
+                "matBlock": "Damaging moves from other Pokémon are turned away."
+            },
+            "iq-skills": {
+                "none": "No IQ skills yet. Feed it Gummis at Chansey's desk to raise its IQ."
             }
         },
         "wiki": {
@@ -9592,6 +9613,10 @@
                         "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
                         "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
+                        "iron-fist": "Iron Fist on a punching move: ×{{factor}} = {{value}}.",
+                        "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
+                        "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
+                        "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
@@ -11432,7 +11457,8 @@
             "boost-gold": "Gold",
             "boost-hint": "= boosted by items/vitamins",
             "return": "Return to town",
-            "unknown-dungeon": "the dungeon"
+            "unknown-dungeon": "the dungeon",
+            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)"
         },
         "reward": {
             "thanks": {
@@ -17104,7 +17130,26 @@
             "empty": "The water is still. Nobody on the roster is ready to evolve yet.",
             "need-ribbon": "You need a Luminous Ribbon for that evolution.",
             "need-item": "You need a {{item}} for that evolution.",
-            "need-special-item": "You need a special item for that evolution."
+            "need-special-item": "You need a special item for that evolution.",
+            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself.",
+            "need-item-line": "→ {{into}} needs:",
+            "need-iq-line": "→ {{into}} needs IQ {{need}} (now {{iq}}). Feed it Gummis to raise its IQ.",
+            "need-iq-ribbon-line": "→ {{into}} needs IQ {{need}} (now {{iq}}) and:",
+            "need-move-line": "→ {{into}} needs to know {{move}}, at Lv. {{level}} or above.",
+            "have-none": "(none in your bag)",
+            "have-bag": "({{count}} in your bag)",
+            "have-storage": "({{count}} in storage: take one out to your bag)",
+            "where": "Where to find one:",
+            "source": {
+                "stall": "Kecleon evolution shops, on some floors of {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, lying on dungeon floors or past a sealed staircase (Xatu opens it in town)",
+                "box-chamber": "{{boxes}}, past a sealed staircase in a dungeon (Xatu opens it in town)",
+                "box-floor": "{{boxes}}, lying on dungeon floors (Xatu opens it in town)",
+                "floor": "Lying on dungeon floors",
+                "counter": "The Kecleon Shop in town, on some days",
+                "import": "Kecleon Imports at the Post, on some days",
+                "none": "No dungeon, box or shop gives one yet."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -17174,6 +17219,9 @@
                 "missing": "There's no {{item}} left there to use.",
                 "unusable": "The {{item}} can't be used here."
             }
+        },
+        "boss-reward": {
+            "given": "Its gift went to your first clear. Nothing glints here this time."
         }
     },
     "species": {
@@ -17402,6 +17450,7 @@
                 "shield-dust": "{{name}}'s {{ability}} shielded it from the after-effect!",
                 "movement-speed-up": "{{name}}'s {{ability}} raised its movement speed!",
                 "hydration": "{{name}}'s {{ability}} washed its troubles away!",
+                "healed-by": "{{name}}'s {{ability}} restored {{amount}} HP!",
                 "suction-cups": "{{name}}'s {{ability}} kept it rooted to the spot!",
                 "sticky-hold": "{{name}} tripped, but its {{ability}} held on!",
                 "unburden": "{{name}}'s {{ability}} quickened its step!",
@@ -17463,11 +17512,13 @@
                 "rescue-away": "{{name}} was whisked to safety!",
                 "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
                 "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\"",
+                "deliver-ask-left-in-bag": "{{name}}: \"My {{item}}? Yours stayed at home: your bag was too full to carry it. Make room in your bag and bring it next time. I'll wait right here.\"",
                 "deliver-ask-stored": "{{name}}: \"My {{item}}? Yours is back in Kangaskhan storage. Only your bag comes into a dungeon. Withdraw it into your bag and bring it next time. I'll wait right here.\"",
                 "deliver-ask-stuck": "{{name}}: \"That {{item}} is stuck to your bag! A Cleanse Orb would free it. I'll wait right here.\"",
                 "deliver-declined": "{{name}}: \"Not yet? That's fine. Step away and come back when you're ready.\"",
                 "deliver-given": "You gave the {{item}} to {{name}}.",
                 "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon: withdraw it into your bag before the next expedition.",
+                "deliver-left-in-bag": "{{name}} is waiting for {{item}}, but your bag was too full to carry yours, so it stayed at home. Make room in your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
@@ -17489,7 +17540,8 @@
                 "used-move-nothing": "Lv{{level}} {{name}} used {{move}}! But it hit nothing.",
                 "attacked": "Lv{{level}} {{name}} attacked Lv{{targetLevel}} {{target}}!",
                 "attacked-nothing": "Lv{{level}} {{name}} attacked! But nothing happened.",
-                "blew-up": "{{name}} blew itself up!",
+                "blew-up": "{{name}} exploded!",
+                "rain-stops-explosion": "The rain kept {{name}} from exploding!",
                 "fainted": "{{name}} fainted!",
                 "missed": "{{name}}'s {{move}} missed {{target}}!",
                 "missed-attack": "{{name}}'s attack missed {{target}}!",
@@ -17534,6 +17586,7 @@
                 "flung": "{{name}} hurled {{target}} at {{other}}!",
                 "hp-cost": "{{name}} paid {{amount}} HP!",
                 "healing-wish-cost": "{{name}} gave up its own strength for its team!",
+                "left-at-one-hp": "{{name}} was left with 1 HP!",
                 "teleported": "{{name}} warped away!",
                 "power-trick": "{{name}} switched its Attack and Defense!",
                 "belly-drum": "{{name}} drummed its Belly down to 1!",
@@ -17543,13 +17596,15 @@
                 "called-move": "{{name}}'s move turned into {{move}}!",
                 "stats-reset": "{{name}}'s stat changes were removed!",
                 "blown-away": "{{name}} was blown away!",
+                "switched-places": "{{name}} switched places with {{target}}!",
                 "stages-swapped": "{{name}} switched stat changes with {{target}}!",
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
-                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone."
+                "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
+                "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -17870,6 +17925,22 @@
                     "applied": "{{name}} is bound by destiny!",
                     "expired": "{{name}}'s Destiny Bond faded.",
                     "shared": "Destiny Bond! {{name}} shares {{source}}'s pain and takes {{amount}} damage!"
+                },
+                "wideGuard": {
+                    "applied": "{{name}} is guarded against wide moves!",
+                    "expired": "{{name}}'s Wide Guard wore off!"
+                },
+                "quickGuard": {
+                    "applied": "{{name}} is guarded against distant moves!",
+                    "expired": "{{name}}'s Quick Guard wore off!"
+                },
+                "craftyShield": {
+                    "applied": "{{name}} is shielded from status moves!",
+                    "expired": "{{name}}'s Crafty Shield wore off!"
+                },
+                "matBlock": {
+                    "applied": "{{name}} is sheltered behind a mat!",
+                    "expired": "{{name}}'s Mat Block wore off!"
                 }
             },
             "move": {
@@ -18010,6 +18081,7 @@
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
+                "gained-next": "{{name}} got {{amount}} EXP! ({{remaining}} more to Lv {{level}})",
                 "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
                 "level-up-banked": "{{name}}'s real level rose to {{level}}! (Capped here until the first clear.)"
             },
@@ -18213,7 +18285,9 @@
             "leader": {
                 "aria": "{{name}}, you",
                 "exp": "EXP",
-                "exp_aria": "Experience: {{percent}}% of the way to level {{next}}",
+                "exp_next": "Next",
+                "exp_max": "MAX",
+                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
                 "exp_top": "Experience: top level reached"
             },
             "moves": {
@@ -18428,7 +18502,11 @@
                 "paused": "Paused",
                 "healBlock": "Heal Block",
                 "gastroAcid": "Gastro Acid",
-                "destinyBond": "Destiny Bond"
+                "destinyBond": "Destiny Bond",
+                "wideGuard": "Wide Guard",
+                "quickGuard": "Quick Guard",
+                "craftyShield": "Crafty Shield",
+                "matBlock": "Mat Block"
             }
         },
         "pit": {
@@ -18500,6 +18578,13 @@
             "wiki": "Player Wiki",
             "wiki_hint": "Read the game guide, battle rules, and credits (English).",
             "settings_hint": "Your account and sign-in, volume, interface size, motion, daylight, chat, your Twitch and Minecraft links, and the controls to view or remap."
+        },
+        "save": {
+            "loading": "Loading your save…",
+            "offlineTitle": "Couldn't load your save",
+            "offlineBody": "The server did not answer, so your cloud save could not be checked. Try again, or play offline: a new game started now stays on this device and never replaces your cloud save.",
+            "playOffline": "Play offline",
+            "tryAgain": "Try again"
         }
     },
     "population": {
@@ -18624,7 +18709,10 @@
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
             "unparked": "Welcome back! This device kept your save while another account used it, and it is back now.",
-            "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud."
+            "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
+            "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
+            "freshReplaced": "Your cloud save is back on this device, in place of the new game started here.",
+            "restoredReload": "Your cloud save was loaded, so the game restarted to open it."
         }
     },
     "minecraftLink": {
@@ -18775,7 +18863,12 @@
                 "refused": "The save file could not be loaded right now. Nothing changed."
             },
             "loaded": "The save file was loaded into this slot.",
-            "loadFailed": "The save file could not be loaded completely, so this slot may not hold what you expect. Try loading the file again from Settings."
+            "loadFailed": "The save file could not be loaded completely, so this slot may not hold what you expect. Try loading the file again from Settings.",
+            "setAside": {
+                "title": "Set-aside save",
+                "detail": "{{team}}, put aside on {{date}} when another save replaced it in Slot {{slot}}. Download it to keep it as a file, and Load save file brings it back.",
+                "button": "Download set-aside save"
+            }
         }
     },
     "minecraftTravel": {
@@ -19568,11 +19661,14 @@
         "conflict": {
             "label": "Two saves to choose between",
             "title": "Which save do you want?",
-            "body": "Your cloud save and this device's save have gone their separate ways. Pick the one to carry on with: it becomes your cloud save, and the other is kept as a backup you can ask about.",
+            "body": "Your cloud save and this device's save have gone their separate ways. Pick the one to carry on with: it becomes your cloud save.",
             "cloud": "Cloud save",
             "device": "This device",
             "use_cloud": "Use the cloud save",
-            "keep_device": "Keep this device's save"
+            "keep_device": "Keep this device's save",
+            "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
+            "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
+            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back."
         },
         "foreign": {
             "label_interrupted": "A save that did not finish loading",

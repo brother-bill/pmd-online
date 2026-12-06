@@ -288,8 +288,9 @@ describe('self-destruct (stage 3)', () => {
     beforeEach(() => setGameplayRng(() => 0.5));
     afterEach(() => resetGameplayRng());
 
-    it('Self-Destruct faints the user after dealing damage', () => {
+    it('Self-Destruct catches its user after dealing damage, for half its HP (EoS)', () => {
         const { attacker, target, context, messages } = duel('Voltorb', 'Rattata');
+        const before = attacker.stats.hp;
 
         CombatResolver.resolve(
             attacker,
@@ -298,8 +299,8 @@ describe('self-destruct (stage 3)', () => {
         );
 
         expect(target.stats.hp).toBeLessThan(target.stats.maxHp);
-        expect(attacker.stats.hp).toBe(0);
-        expect(messages.join(' ')).toMatch(/blew itself up/i);
+        expect(attacker.stats.hp).toBe(before - Math.floor(before / 2));
+        expect(messages.join(' ')).toMatch(/exploded/i);
     });
 
     it('non-selfdestruct moves leave the user standing', () => {

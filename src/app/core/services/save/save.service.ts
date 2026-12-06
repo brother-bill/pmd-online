@@ -201,14 +201,24 @@ export interface ItemSpendStep {
     qty: number;
 }
 
-/** Why a Set-free was refused — the UI turns this into the keyed line. */
-export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
+/**
+ * Why a Set-free was refused — the UI turns this into the keyed line.
+ * `leader` only ever comes from `releaseFromRoster` (the player's release):
+ * the transfers' `removeFromRoster` may take the leader and refill the slot.
+ */
+export type ReleaseRefusal = 'hero' | 'partner' | 'leader' | 'missing';
 
 export interface ReleaseOutcome {
     /** Entries actually removed from the roster. */
     freed: PmdRosterEntry[];
     /** Entries left alone, with the reason the player is owed. */
     refused: { id: string; reason: ReleaseRefusal }[];
+}
+
+/** A player's Set free: what `removeFromRoster` says, and where the items went. */
+export interface PlayerReleaseOutcome extends ReleaseOutcome {
+    /** The held items the freed Pokémon carried, now in storage, one per holder. */
+    stored: string[];
 }
 
 /** One serialised town-records edit: what to merge, and what to hand back. */
@@ -1101,14 +1111,17 @@ export class SaveService {
 
     /** The starter or the Partner a finished quiz still owes (`onboarding-owed.ts`). */
     async onboardingOwed(): Promise<OnboardingOwed | null> {
-        const [profile, roster, progress] = await Promise.all([this.getProfile(), this.getRoster(), this.db.getProgress()]);
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        // `StoryStateService.hasBeat`, read raw: core does not import the story
+        // feature. The story record's migration only ever ADDS `act1.tutorial`,
+        // to a pre-v3 record that has `act1.awakening`, which counts here anyway.
+        const beats = profile.story?.beats;
         return onboardingOwed({
             quizCompletedAt: profile.quizCompletedAt,
             partnerRosterId: profile.partnerRosterId,
             rosterIds: roster.map(entry => entry.id),
-            clearedCount: progress.clearedIds.length,
-            // `StoryStateService.hasBeat(INTRO_BEAT)`, read raw: core does not import the story feature.
-            storyBegun: profile.story?.beats?.['spine.act1.awakening'] === true,
+            storyBegun: beats?.['spine.act1.awakening'] === true,
+            tutorialRecorded: beats?.['spine.act1.tutorial'] === true,
         });
     }
 
@@ -1344,6 +1357,58 @@ export class SaveService {
             outcome.freed.push(entry);
         }
         return outcome;
+    }
+
+    /**
+     * The player's Set free, from Chansey's desk (owner 2026-12-06): the
+     * roster delete of `removeFromRoster`, with two things a player is owed
+     * that a transfer is not.
+     *
+     * - **A held item goes to storage**, never with the Pokémon. It is
+     *   banked (`bankToStorage`): what fits under the item's limit stores
+     *   normally and the rest waits in the locked bin, so a full storage
+     *   cannot eat it. A STUCK item comes off too: the Pokémon it was stuck
+     *   to is gone, and the item was the player's before it stuck.
+     * - **The leader is refused** (`leader`): a save always has one, and the
+     *   desk asks the player to pick the next leader rather than picking it
+     *   for them. (A transfer takes the leader and refills the slot itself,
+     *   `dropAwayElsewhere`.)
+     *
+     * One storage mutation for the lot, so a save swapped mid-release does
+     * not get half of it.
+     */
+    async releaseFromRoster(ids: readonly string[]): Promise<PlayerReleaseOutcome> {
+        return (
+            (await this.storageMutation(() => this.releaseFromRosterOwned(ids))) ?? {
+                freed: [],
+                refused: ids.map(id => ({ id, reason: 'missing' as const })),
+                stored: [],
+            }
+        );
+    }
+
+    private async releaseFromRosterOwned(ids: readonly string[]): Promise<PlayerReleaseOutcome> {
+        const collections = await this.db.collections();
+        const { heroRosterId, partnerRosterId } = await this.getProfile();
+        const refusedLeader: ReleaseOutcome['refused'] = [];
+        const rest: string[] = [];
+        for (const id of ids) {
+            // An anchor says why it is an anchor (removeFromRoster's
+            // refusal), even when it is leading too.
+            const anchor = id === heroRosterId || id === partnerRosterId;
+            const doc = anchor ? null : await collections.pmdRoster.findOne(id).exec();
+            if (doc?.partySlot === 0) refusedLeader.push({ id, reason: 'leader' });
+            else rest.push(id);
+        }
+        const outcome = await this.removeFromRoster(rest);
+        const stored: string[] = [];
+        for (const entry of outcome.freed) {
+            const item = entry.heldItem;
+            if (!item || !getItemDef(item)) continue;
+            await this.bankToStorageOwned(item, 1);
+            stored.push(item);
+        }
+        return { freed: outcome.freed, refused: [...refusedLeader, ...outcome.refused], stored };
     }
 
     /**

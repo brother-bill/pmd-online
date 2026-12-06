@@ -1,4 +1,5 @@
-import { CANON_MOVE_RANGES } from './pmd-canon-ranges';
+import { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
+import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { getPMDMove, classifyMove, pmdGenerations } from './pmd-move-adapter';
 
 /**
@@ -50,14 +51,62 @@ describe('canon PMD move ranges', () => {
     });
 
     it('explicit game overrides still beat canon (deliberate deviations)', () => {
-        // Canon is the foe in front; kept ranged for parity with Thunder Wave
-        expect(getPMDMove('Will-O-Wisp').range).toBe('front-10');
+        // Imprison: Gates to Infinity's row is the whole floor, the override
+        // holds it to its Explorers reach, the enemy in front
+        expect(CANON_MOVE_RANGES['imprison'].range).toBe('floor');
+        expect(getPMDMove('Imprison').range).toBe('front-1');
     });
 
-    it('Solar Beam takes its canon row: it charges, then hits in front cutting corners', () => {
-        const solarBeam = getPMDMove('Solar Beam');
-        expect(solarBeam.range).toBe('front-1');
-        expect(solarBeam.cutsCorners).toBe(true);
+    describe('every Explorers of Sky move plays its Explorers row (Bulbapedia, read 2026-12-05)', () => {
+        it('has a canon row, so the classifier never answers for one', () => {
+            // Vital Throw's Explorers range is the user (a throwing stance
+            // the engine does not model): the one EoS move left to the classifier.
+            const missing = Object.keys(PMD_MOVE_DATA).filter(id => !(id in CANON_MOVE_RANGES));
+            expect(missing).toEqual(['vitalthrow']);
+        });
+
+        it.each([
+            // Range rows the overrides used to change, each an EoS move
+            ['Rock Slide', 'front-1', false],
+            ['Thunder Wave', 'front-1', false],
+            ['Toxic', 'front-1', false],
+            ['Confuse Ray', 'front-1', false],
+            ['Will-O-Wisp', 'front-1', true],
+            ['Solar Beam', 'front-1', true],
+            ['Roar', 'front-1', false],
+            ['Whirlwind', 'front-1', false],
+            // EoS moves the wiki's range list leaves out (its default row),
+            // which the classifier used to send down a line or round the room
+            ['Air Slash', 'front-1', false],
+            ['Dream Eater', 'front-1', true],
+            ['Extrasensory', 'front-1', false],
+            ['Giga Drain', 'front-1', false],
+            ['Magma Storm', 'front-1', false],
+            ['Petal Dance', 'front-1', false],
+            ['Psychic', 'front-1', false],
+            ['Thunder', 'front-1', false],
+            ['Captivate', 'front-1', false],
+            ['Cotton Spore', 'front-1', false],
+            ['Leer', 'front-1', false],
+            ['Poison Gas', 'front-1', false],
+            ['Tail Whip', 'front-1', false],
+            // A spit the classifier let cut corners: Explorers does not
+            ['Bone Club', 'front-1', false],
+        ] as const)('%s → %s, cuts corners %s, at the enemy', (name, range, cutsCorners) => {
+            const move = getPMDMove(name);
+            expect({ range: move.range, target: move.target, cutsCorners: move.cutsCorners }).toEqual({
+                range,
+                target: 'enemy',
+                cutsCorners,
+            });
+            expect(getCanonMoveRange(name), name).toBeDefined();
+        });
+
+        it('keeps Perish Song on the floor, aimed at the foes (EoS; the Perish Song ticket, #2229)', () => {
+            const song = getPMDMove('Perish Song');
+            expect(song.range).toBe('floor');
+            expect(song.target).toBe('enemy');
+        });
     });
 
     it('animation types follow the resolved range', () => {
@@ -105,10 +154,11 @@ describe('canon PMD move ranges', () => {
             expect(classifyMove(move).range).toBe('around-1');
         });
 
-        it('priority physical → front-2 dash', () => {
+        it('priority damaging → front-2 dash, physical and special (doc 83 §4.2)', () => {
             // Jet Punch: gen 9, physical, priority +1 — Quick Attack family
-            const move = gen.moves.get('jetpunch')!;
-            expect(classifyMove(move).range).toBe('front-2');
+            expect(classifyMove(gen.moves.get('jetpunch')!).range).toBe('front-2');
+            // Thunderclap: gen 9, special, priority +1 — was a 10-tile line
+            expect(getPMDMove('Thunderclap').range).toBe('front-2');
         });
 
         it('field status → floor; team status → room party', () => {

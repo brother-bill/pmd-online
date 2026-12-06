@@ -63,7 +63,7 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDMove } from '../../../../shared/lib/pokemon-data';
 import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
-import { abilityAbsorbs, abilityBlocksMoveFlag, abilityIgnoresRecoil } from './ability-engine';
+import { abilityAbsorbs, abilityBlocksMoveFlag, abilityIgnoresRecoil, hasActiveAbility } from './ability-engine';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -187,7 +187,7 @@ export function estimateStrike(
     const burnWeakened =
         move.category === 'Physical' &&
         hasStatus(attacker, 'burn') &&
-        (attacker.stats.ability ?? '').toLowerCase() !== 'guts';
+        !hasActiveAbility(attacker, 'Guts');
     const screen = screenScalarFor(target, move.category);
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
 

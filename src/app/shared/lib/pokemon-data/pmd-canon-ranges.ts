@@ -1,3 +1,4 @@
+import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import type { PMDMoveRange, PMDMoveTarget } from './pmd-types';
 
 /**
@@ -14,6 +15,11 @@ import type { PMDMoveRange, PMDMoveTarget } from './pmd-types';
  *  - move-callers (Metronome, Assist…)   → self (no-op until modeled)
  *  - "targets a wall" (Rock Smash)       → front-1
  *  - random-adjacent (Thrash)            → front-1, cuts corners
+ *
+ * Every Explorers of Sky move has a row: the wiki's list leaves out the
+ * default "enemy in front, no corners", so an EoS move it does not name gets
+ * that row (`EOS_FRONT_DEFAULT` below), and the classifier only ever answers
+ * for a move EoS never had.
  *
  * Resolution order in the adapter: PMD_MOVE_OVERRIDES (our game's explicit
  * tuning) → CANON_MOVE_RANGES (this table) → classifier inference (new moves).
@@ -58,6 +64,9 @@ const FRONT_CUTS_CORNERS = [
     'Brave Bird', 'Charge Beam', 'Copycat', 'Dragon Pulse', 'Drain Punch',
     'Flash Cannon', 'Mirror Shot', 'Mud Bomb', 'Power Gem', 'Psycho Cut', 'Seed Bomb',
     'Wood Hammer',
+    // Not in the wiki's range list; its Explorers row is Front, Enemy, cuts
+    // corners (Bulbapedia, Dream_Eater_(move), read 2026-12-05).
+    'Dream Eater',
 ];
 
 /** "Facing Pokémon" (any side), no corners. */
@@ -139,6 +148,23 @@ const FLOOR_ALL = [
 
 /** "Enemy in front" without corner-cutting (default range, listed for clarity). */
 const FRONT_NO_CORNERS = ['Snore', 'Rock Smash', 'Me First'];
+
+/**
+ * The Explorers moves whose EoS range is NOT the default "enemy in front, no
+ * corners" and that no group above names. Every other EoS move the groups
+ * leave out gets the default (`EOS_FRONT_DEFAULT` in `buildCanon`).
+ *
+ * Checked move by move on 2026-12-05: each of the 179 EoS moves (a
+ * `PMD_MOVE_DATA` row) with no row above, read off its Bulbapedia page's
+ * "Pokémon Mystery Dungeon series" table, Explorers row. 177 are Front,
+ * Enemy, no corners. Dream Eater cuts corners and is in
+ * `FRONT_CUTS_CORNERS` now. The one left is Vital Throw, whose Explorers
+ * range is the user: a stance that
+ * throws whoever strikes it, which this engine does not model, so the
+ * classifier keeps it a strike in front rather than a row that names a
+ * reach it does not have.
+ */
+const EOS_NOT_FRONT: ReadonlySet<string> = new Set(['vitalthrow']);
 
 /**
  * Charge moves — canonically "User" range with a release hit in front. The
@@ -289,6 +315,12 @@ function buildCanon(): Record<string, CanonMoveRange> {
     group(GTI_FLOOR_ALL, 'floor', 'all', true, canon);
     group(GTI_FRONT_ALLY, 'front-1', 'ally', false, canon);
     group(GTI_SELF, 'self', 'self', false, canon);
+
+    // EOS_FRONT_DEFAULT: an Explorers move no group names is the enemy in
+    // front, no corners (see `EOS_NOT_FRONT` for how that was checked).
+    for (const id of Object.keys(PMD_MOVE_DATA)) {
+        if (!(id in canon) && !EOS_NOT_FRONT.has(id)) canon[id] = { range: 'front-1', target: 'enemy', cutsCorners: false };
+    }
     return canon;
 }
 

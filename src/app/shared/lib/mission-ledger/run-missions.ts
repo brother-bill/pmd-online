@@ -194,33 +194,61 @@ export function mayStageMissionItem(entry: RunMission): boolean {
     );
 }
 
+/** Where a deliver job's item was left when the run set out without it. */
+export type DeliveryLeftAt = 'bag' | 'storage';
+
+/** One deliver job the run cannot finish with what it carried, and where its item is. */
+export interface DeliveryLeftHome {
+    mission: Mission;
+    at: DeliveryLeftAt;
+}
+
+/** A saved row of the home bag or of Kangaskhan storage, as far as this reads it. */
+export interface HomeItemRow {
+    itemId: string;
+    qty: number;
+    lockedQty?: number;
+}
+
 /**
  * The deliver jobs on this run that cannot be finished with what was
- * carried in: nothing loose of the item in the run bag, but some in
- * Kangaskhan storage (usable or locked — both withdraw into the bag).
+ * carried in: nothing loose of the item in the run bag, and where the
+ * player's own copy is instead. Read AFTER the home bag was carried in
+ * (`carryBagIntoRun`), so `home.bag` is what the carry left behind.
  *
- * Storage is deliberately NOT a source the client can take from. The bag is
- * what the team carries (`carryBagIntoRun` MOVES it into the run, and the
- * run-end loot rules are written against that), so a client five floors
- * down drawing on the hub's bank would be the one item in the game that
- * reaches a dungeon without being carried there. What the player needs is
- * to be told, which is what this list is for.
+ * - `bag`: a copy is still in the home bag. The carry takes every stack it
+ *   has room for, so a copy left there is one the run bag had no slot for
+ *   (a bag over the rank's cap from a reward grant, or a resumed run whose
+ *   parked stacks filled it). Checked FIRST: the player sees that copy in
+ *   their bag, and telling them it is in storage was the owner's report of
+ *   2026-12-03 ("it's in storage" with Blast Seeds in the bag AND storage).
+ * - `storage`: none in the bag, some in Kangaskhan storage (usable or
+ *   locked — both withdraw into the bag).
+ *
+ * Neither is a source the client can take from. The bag is what the team
+ * carries (`carryBagIntoRun` MOVES it into the run, and the run-end loot
+ * rules are written against that), so a client five floors down drawing on
+ * the hub's bank would be the one item in the game that reaches a dungeon
+ * without being carried there. What the player needs is to be told, which
+ * is what this list is for.
  */
 export function deliveryItemsLeftHome(
     missions: readonly Mission[],
     looseInBag: (itemKey: string) => number,
-    storage: readonly { itemId: string; qty: number; lockedQty?: number }[],
-): Mission[] {
-    const stored = new Set(
-        storage.filter(row => row.qty + (row.lockedQty ?? 0) > 0).map(row => row.itemId),
-    );
-    return missions.filter(
-        mission =>
-            mission.type === 'deliver-item' &&
-            !!mission.target &&
-            looseInBag(mission.target) <= 0 &&
-            stored.has(mission.target),
-    );
+    home: { bag: readonly HomeItemRow[]; storage: readonly HomeItemRow[] },
+): DeliveryLeftHome[] {
+    const held = (rows: readonly HomeItemRow[]) =>
+        new Set(rows.filter(row => row.qty + (row.lockedQty ?? 0) > 0).map(row => row.itemId));
+    const inBag = held(home.bag);
+    const inStorage = held(home.storage);
+    const left: DeliveryLeftHome[] = [];
+    for (const mission of missions) {
+        if (mission.type !== 'deliver-item' || !mission.target) continue;
+        if (looseInBag(mission.target) > 0) continue;
+        if (inBag.has(mission.target)) left.push({ mission, at: 'bag' });
+        else if (inStorage.has(mission.target)) left.push({ mission, at: 'storage' });
+    }
+    return left;
 }
 
 /**

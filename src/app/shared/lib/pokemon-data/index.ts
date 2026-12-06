@@ -40,7 +40,7 @@ export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 
 // Species adapter
-export { getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
+export { eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';
@@ -63,6 +63,7 @@ export {
     PMD_ABILITY_EFFECTS,
     getPMDAbilityDesc,
     getPMDAbilityMechanic,
+    getPMDAbilityMechanics,
 } from './pmd-ability-effects';
 
 // Gummi → IQ (type-derived, all generations)
@@ -107,24 +108,65 @@ export type { MechanicField, MoveMechanics } from './pmd-move-mechanics';
 export { getMoveMechanics, MOVE_CATEGORY_RULES } from './pmd-move-mechanics';
 export type {
     DamageFraction,
+    GuardPunishment,
     MechanicSource,
     MoveBoosts,
     MoveEffect,
+    MoveGuard,
+    MoveExplosion,
     MoveHitCount,
+    MoveHpCost,
     MoveMechanicCategory,
     MoveMechanicsOverride,
     MoveSelfKo,
+    MoveTrap,
 } from './move-rules/move-rule';
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
 export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
+export type { GuardedAttack } from './move-rules/protection';
+export {
+    GUARD_HOLDING_STATES,
+    GUARD_STATES_BY_MOVE,
+    guardHolds,
+    PROTECTION_STATES,
+    PROTECTION_STATES_BY_NAME,
+} from './move-rules/protection';
+export {
+    EOS_STATUS_MOVE_ACCURACY,
+    EOS_STATUS_PERCENT,
+    EOS_STATUS_UNSOURCED,
+    RANDOM_STATUS_EFFECTS,
+} from './move-rules/status-chance';
 export { EOS_NOT_STAGES, EOS_STAT_STAGES } from './move-rules/stat-stages';
+export { EOS_TRAPS, NON_EOS_TRAP_MOVE_IDS } from './move-rules/trapping';
 export {
     EOS_DRAIN_SHARE,
     EOS_RECOIL_MAX_HP_SHARE,
     resolveRecoilMaxHp,
 } from './move-rules/recoil-drain';
 export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';
+export {
+    DEX_HP_COSTS,
+    EOS_EXPLOSION_FOE_DAMAGE,
+    EOS_EXPLOSIONS,
+    EOS_HP_COSTS,
+    explosionDamage,
+    hpCostAmount,
+    type ExplosionBody,
+} from './move-rules/self-ko';
+export {
+    BIDE_RELEASE_MULTIPLIER,
+    COUNTER_EFFECTS,
+    REACTIVE_STATE_RULES,
+    REACTIVE_STATES,
+    counterEffect,
+    isStoringMove,
+    reflectedShare,
+    type CounterEffect,
+    type ReactiveState,
+    type ReactiveStateRule,
+} from './move-rules/counter';
 export {
     doublesOnHiddenPlace,
     hiddenPlaceOf,

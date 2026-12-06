@@ -25,11 +25,14 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
-import { hasAfflictingStatus, hasStatus, hasSureShot, statusAccuracyStages } from './status-engine';
+import { hasAfflictingStatus, hasStatus, hasSureShot, isExposed, isPoisoned, statusAccuracyStages } from './status-engine';
 import {
     abilityAccuracyStageBonus,
     abilityEvasionStageBonus,
+    abilityIgnoresAccuracyStages,
+    abilityNormalizes,
     abilityPairSpecialScalar,
+    activeAbilities,
     activeAbility,
 } from './ability-engine';
 import { genderOf } from './gender';
@@ -110,6 +113,19 @@ export function strikeHitChance(
 ): number {
     if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
 
+    // No Guard on either side (EoS): accuracy and evasion changes, good and
+    // bad, count for nothing, and so do the holder's own accuracy and
+    // dodging IQ skills. The move's own accuracy still decides.
+    const attackerNoGuard = abilityIgnoresAccuracyStages(attacker);
+    const targetNoGuard = abilityIgnoresAccuracyStages(target);
+    if (attackerNoGuard || targetNoGuard) {
+        return clamp01(
+            (moveAccuracy / 100) *
+                (attackerNoGuard ? 1 : iqAccuracyMultiplier(attacker)) *
+                (targetNoGuard ? 1 : iqAccuracyPenalty(target)),
+        );
+    }
+
     // Compound Eyes: a permanent accuracy stage bonus (PMD +2). Whiffer
     // (doc 30 §1.1): the holder's own state takes stages OFF, in the same
     // units and at the same place — it never touches `statStages`, so it
@@ -178,7 +194,13 @@ export function strikeMoveType(
     const naturalGiftItem = attacker.heldItem ? (getItemDef(attacker.heldItem)?.name ?? null) : null;
     const variableType = move ? variableMoveType(move.id, { dungeonId, naturalGiftItem }) : undefined;
     const conditions = context.getFloorConditions?.() ?? [];
-    const floorType = typeless ? undefined : floorMoveType(variableType ?? move?.type, conditions);
+    // Normalize: every move the holder uses is Normal-type (its regular
+    // attack stays typeless), read where Ion Deluge's floor retype is.
+    const floorType = typeless
+        ? undefined
+        : move && abilityNormalizes(attacker)
+          ? 'Normal'
+          : floorMoveType(variableType ?? move?.type, conditions);
     const effectType = typeless ? undefined : (floorType ?? variableType ?? move?.type);
     return { dungeonId, naturalGiftItem, variableType, conditions, floorType, effectType };
 }
@@ -245,6 +267,16 @@ export function floorCompanionsOf(
     return leader ? [leader, ...allies] : allies;
 }
 
+/**
+ * On the player's team, as Explorers of Sky's explosion reads it
+ * (`!is_not_team_member`): the player, its allies and every peer's body.
+ * A team member caught in a blast loses half its current HP; anyone else
+ * takes the blast's flat number (`move-rules/self-ko.ts`).
+ */
+export function onPlayerTeam(body: DungeonEntity): boolean {
+    return body.isPlayer === true || body.isAlly === true || body.isRemotePeer === true;
+}
+
 /** `getPMDMove`, with an unknown move as `null` the way the resolver reads it. */
 function moveOrNull(moveName: string): PMDMove | null {
     try {
@@ -288,11 +320,19 @@ export function strikeDamageContext(
         // calc's own Pokemon has species HP, never these.
         attackerHp: attacker.stats.hp,
         defenderHp: target.stats.hp,
+        // An explosion's bite reads the body's side and live types.
+        defenderOnTeam: onPlayerTeam(target),
+        defenderTypes: target.stats.types,
         // Where a two-turn move's charge turn hid the target (Dig's
         // underground, Fly's sky): read by the moves that double there.
         defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
         attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
+        // Stomping Tantrum: the record the user's previous use left
+        // (`move-outcome.ts`), not yet overwritten by this one.
+        attackerLastMoveFailed: attacker.stats.lastMoveFailed === true,
+        // Acrobatics doubles only for an empty hand.
+        attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
@@ -306,6 +346,12 @@ export function strikeDamageContext(
         // no ability to the calc either.
         attackerAbility: activeAbility(attacker),
         defenderAbility: activeAbility(target),
+        // Both abilities, as Explorers of Sky gives them.
+        attackerAbilities: activeAbilities(attacker),
+        defenderAbilities: activeAbilities(target),
+        // Foresight / Odor Sleuth: an Exposed Ghost takes Normal and
+        // Fighting moves at the type chart's own value.
+        ...(isExposed(target) ? { defenderExposed: true } : {}),
         // Live HP + status state: pinch abilities (Torrent etc.),
         // engine-side HP gates (Defeatist/Multiscale), and the PMD
         // Guts/Marvel Scale modifiers all read these — the full-HP/
@@ -318,6 +364,8 @@ export function strikeDamageContext(
         // is not a burn to profit from.
         attackerHasStatus: hasAfflictingStatus(attacker),
         defenderHasStatus: hasAfflictingStatus(target),
+        // Venoshock's rule: poison alone, not any affliction.
+        defenderPoisoned: isPoisoned(target),
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,

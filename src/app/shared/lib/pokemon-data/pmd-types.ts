@@ -124,7 +124,14 @@ export interface PMDDamageContext {
     attackerHalfSpeed?: boolean;
     /** The user's travel speed is above the target's (Electro Ball's rule). */
     attackerFaster?: boolean;
+    /**
+     * The user holds an item (Acrobatics' rule doubles only without one).
+     * Unset, it is read off `attackerItem`: no item named is an empty hand.
+     */
+    attackerHoldsItem?: boolean;
     attackerIq?: number;
+    /** The user's last move failed (`EntityStats.lastMoveFailed`): Stomping Tantrum's rule. */
+    attackerLastMoveFailed?: boolean;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;
     /** Caller consumes these stocks after resolving the move. */
@@ -137,6 +144,12 @@ export interface PMDDamageContext {
      */
     attackerHp?: number;
     defenderHp?: number;
+    /**
+     * The defender is on the player's team: an explosion takes half a team
+     * member's current HP and a flat number from anyone else (EoS). Absent,
+     * the defender is taken to be the attacker's foe (`!isTeamMember`).
+     */
+    defenderOnTeam?: boolean;
     /** Psywave's share of the user's level in 256ths, rolled once per use (`rollPsywave`). */
     psywaveRatio?: number;
     /** Present's gift power for this use (`rollPresent`); the heal never reaches the calc. */
@@ -154,6 +167,19 @@ export interface PMDDamageContext {
     isCritical: boolean;
     attackerAbility?: string;
     defenderAbility?: string;
+    /**
+     * Every working ability of each side, in slot order. Explorers of Sky
+     * gives a Pokémon both of its species' abilities at once, and these win
+     * over `attackerAbility` / `defenderAbility` when given. Absent: the
+     * single name above is the whole list.
+     */
+    attackerAbilities?: readonly string[];
+    defenderAbilities?: readonly string[];
+    /**
+     * The defender is Exposed (Foresight, Odor Sleuth): Normal- and
+     * Fighting-type moves reach it even if it is a Ghost (EoS).
+     */
+    defenderExposed?: boolean;
     /**
      * Attacker's current HP as a fraction of max (0-1). Drives the PMD
      * pinch abilities (Torrent/Blaze/Overgrow/Swarm: <25% HP → matching-
@@ -178,6 +204,13 @@ export interface PMDDamageContext {
      */
     attackerHasStatus?: boolean;
     defenderHasStatus?: boolean;
+    /**
+     * The defender is poisoned or badly poisoned: Venoshock's rule (its
+     * damage doubles, Gates to Infinity and Super Mystery Dungeon). Narrower
+     * than `defenderHasStatus`, which any affliction sets. Omitted = not
+     * poisoned.
+     */
+    defenderPoisoned?: boolean;
     /**
      * Force the smogon Move's hit count (multi-hit handling): the resolver
      * passes 1 and applies per-strike rolls itself — otherwise the calc

@@ -21,7 +21,8 @@ import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import { getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { chance, setGameplayRng, resetGameplayRng, weightedIndex } from '../../../../shared/lib/util/rng';
-import { levelForXp, shareXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
+import { baseExpOf, eosExpToGame, eosKillExp, levelForXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
+import { DERIVED_BASE_EXP } from '../../../../shared/lib/xp-engine/eos-exp.generated';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { recruitInfo } from '../../../wiki/lib/spawn-index';
 import { RECRUIT_LEVEL_TABLE, SHINY_TABLE, WIKI_SECTIONS, oneIn } from '../../../wiki/wiki.content';
@@ -53,7 +54,7 @@ import { bossRecruitChance, bossRecruitRoll, recruitBase, recruitLevelBand, wild
  *  - doc 03 §1–§5 (`docs/design/03-bosses-and-recruitment.md`);
  *  - the `recruitment.ts`, `xp-engine.ts`, `enemy-spawner.ts`,
  *    `wildlife-tiers.ts` and `boss-variant.ts` comments;
- *  - BALANCE docstrings (`shinySpawnChance`, `xpYieldLevelOffset`,
+ *  - BALANCE docstrings (`shinySpawnChance`, `eosExpLadderScale`,
  *    `rosterStorageCap`, `rosterCap`, `multiplayerXpShare`);
  *  - the wiki sections recruitment, where-pokemon-live and shiny, its
  *    `RECRUIT_LEVEL_TABLE` and `SHINY_TABLE`, and the spawn finder's
@@ -452,9 +453,9 @@ describe('spawn selection (enemy-spawner.ts, wildlife-tiers.ts, the generated ta
         expect(scene).toContain('levelMin: floorLevel, levelMax: floorLevel,');
         const enemies = await withConstantStream(0.5, SPAWN_PATHS['the opening spawn']);
         expect(enemies.map(e => (e as DungeonEntity).stats.level)).toEqual(enemies.map(() => OPTIONS.levelMin));
-        // Tiny Woods: DL 3, ramp 3..7 over its three floors, eased one level each
+        // Tiny Woods: DL 3, ramp 3..7 over its three floors, eased to Beach Cave's Lv 1-2
         const woods = getDungeonById('tiny-woods')!;
-        expect([1, 2, 3].map(f => dungeonEnemyLevel(woods, f))).toEqual([2, 4, 6]);
+        expect([1, 2, 3].map(f => dungeonEnemyLevel(woods, f))).toEqual([1, 2, 2]);
     });
 
     it('every spawn path fits an explicit table level to ±2 of the floor: the opening spawn, a reinforcement and a trap summon', async () => {
@@ -497,48 +498,35 @@ describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level
         expect(levelForXp(xpForLevel(MAX_LEVEL) * 8)).toBe(MAX_LEVEL);
     });
 
-    it('a Lv 5 starter needs 91 XP for Lv 6 (BALANCE.xpYieldLevelOffset)', () => {
+    it('a Lv 5 starter needs 91 XP for Lv 6', () => {
         expect(xpForLevel(6) - xpForLevel(5)).toBe(91);
     });
 
-    it('base exp ≈ BST² ÷ 1500: Bidoof 42, Charizard 190, Mewtwo 308 (xp-engine.ts)', () => {
-        expect(BALANCE.xpBstDivisor).toBe(1500);
-        const base = (name: string) => Math.round(bstOf(name) ** 2 / BALANCE.xpBstDivisor);
-        expect([base('Bidoof'), base('Charizard'), base('Mewtwo')]).toEqual([42, 190, 308]);
+    it("a kill is worth EoS's GetExp at the species' EoS base EXP: Beach Cave's Corsola Lv 2 → 13 (xp-engine.ts)", () => {
+        expect(baseExpOf('Corsola')).toBe(12);
+        expect(eosKillExp(baseExpOf('Corsola'), 2)).toBe(13);
+        // Bidoof is in EoS's table (119); Fomantis is not, so it takes the derived row.
+        expect(baseExpOf('Bidoof')).toBe(119);
+        expect(baseExpOf('Fomantis')).toBe(DERIVED_BASE_EXP['Fomantis']);
     });
 
-    it('yield = floor(base × (enemyLv + 6) × scale ÷ 100) + 1, at least 1 (doc 03 §5)', () => {
-        expect([BALANCE.xpYieldLevelOffset, BALANCE.xpYieldDivisor]).toEqual([6, 100]);
-        // Equal levels: scale 1. Charizard (190) at Lv 30: floor(190 × 36 / 100) + 1
-        expect(xpYield(534, 30, 30)).toBe(Math.floor((190 * 36) / 100) + 1);
-        expect(xpYield(1, 1, MAX_LEVEL)).toBe(1);
+    it('the award is scaled to the dungeon ladder, 0.4 (BALANCE.eosExpLadderScale), and nothing about the receiver but its total enters it', () => {
+        expect(BALANCE.eosExpLadderScale).toBe(0.4);
+        const xp = xpForLevel(30);
+        expect(xpYield('Charizard', 30, xp)).toBe(eosExpToGame(xp, eosKillExp(baseExpOf('Charizard'), 30) * 0.4));
+        expect(xpYield('Shaymin', 1, xpForLevel(MAX_LEVEL - 1))).toBe(1);
     });
 
-    it('scale ((2·enemyLv + 10) / (enemyLv + receiverLv + 10))^2.5: 1 at equal level, a trickle above, a boost below', () => {
-        const scale = (e: number, r: number) => ((2 * e + 10) / (e + r + 10)) ** 2.5;
-        const base = Math.round(534 ** 2 / 1500);
-        expect(xpYield(534, 30, 60)).toBe(Math.floor((base * 36 * scale(30, 60)) / 100) + 1);
-        expect(xpYield(534, 30, 60)).toBeLessThan(xpYield(534, 30, 30));
-        expect(xpYield(534, 30, 10)).toBeGreaterThan(xpYield(534, 30, 30));
-    });
-
-    it("Tiny Woods B1F pays a Lv 5 starter 2–7 XP a kill today, by species, not the comments' \"2 → 4\"", () => {
+    it("Tiny Woods B1F pays a Lv 5 starter 4–28 XP a kill, by species, partner included", () => {
         const woods = getDungeonById('tiny-woods')!;
-        // Lv 2 since the opening ease (BALANCE.openingFloorLevelEase, 2026-12-02); it was 3
+        // Lv 1 since the EoS opening (BALANCE.openingFloorLevelEase, 2026-12-06): Beach Cave's
         const level = dungeonEnemyLevel(woods, 1);
-        expect(level).toBe(2);
-        const yields = DUNGEON_SPAWN_TABLES['tiny-woods'].map(e => xpYield(bstOf(e.species), level, 5));
-        expect(Math.min(...yields)).toBe(2);
-        expect(Math.max(...yields)).toBe(7);
-        // The "2 → 4" was Wingull at Lv 3, the floor's level before the ease; it is 3 now
-        expect(xpYield(bstOf('Wingull'), 3, 5)).toBe(4);
-        expect(xpYield(bstOf('Wingull'), level, 5)).toBe(3);
-    });
-
-    it('killer 100%, every other party member half, at least 1 (doc 03 §5, shareXp)', () => {
-        expect(shareXp(41, true)).toBe(41);
-        expect(shareXp(41, false)).toBe(20);
-        expect(shareXp(1, false)).toBe(1);
+        expect(level).toBe(1);
+        const yields = DUNGEON_SPAWN_TABLES['tiny-woods'].map(e => xpYield(e.species, level, xpForLevel(5)));
+        expect(Math.min(...yields)).toBe(4);
+        expect(Math.max(...yields)).toBe(28);
+        // The owner's report (2026-11-03) was 2 XP of the 91; Wingull pays 19 now.
+        expect(xpYield('Wingull', level, xpForLevel(5))).toBe(19);
     });
 
     it('every human in the fight is paid in full by default (BALANCE.multiplayerXpShare)', () => {

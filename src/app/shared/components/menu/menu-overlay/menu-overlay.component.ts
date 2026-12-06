@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import {
     LibGameMenuComponent,
+    LibSpinnerComponent,
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
@@ -15,7 +16,7 @@ import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 @Component({
     selector: 'app-menu-overlay',
     standalone: true,
-    imports: [LibGameMenuComponent, PmdBandSheetDirective],
+    imports: [LibGameMenuComponent, LibSpinnerComponent, PmdBandSheetDirective],
     template: `
         <div
             class="menu-overlay"
@@ -45,8 +46,20 @@ import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
                         (back)="onBack()" />
                 </div>
 
+                <!-- A wait the last choice started (the title's Play waiting
+                     on the cloud save) takes the description's place, in the
+                     same polite live region, so it is announced as it
+                     appears. Its words are the accessible text: the
+                     spinner is hidden from assistive tech. -->
                 <div class="menu-overlay-description" aria-live="polite">
-                    {{ activeDescription() }}
+                    @if (menuController.busy(); as busy) {
+                        <span class="menu-overlay-busy">
+                            <lib-spinner class="menu-overlay-spinner" aria-hidden="true" [diameter]="24" [strokeWidth]="3" />
+                            <span>{{ busy }}</span>
+                        </span>
+                    } @else {
+                        {{ activeDescription() }}
+                    }
                 </div>
             </div>
             </ng-template>

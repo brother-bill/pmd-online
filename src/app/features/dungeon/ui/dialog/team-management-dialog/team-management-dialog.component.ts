@@ -68,6 +68,7 @@ import { filterableTypes } from '../../../../../shared/lib/roster/species-filter
 import { describeStatus, rosterStatusSubject } from '../../../lib/status/describe-status';
 import { StatusSheetComponent } from '../../status-sheet/status-sheet.component';
 import {
+    eosAbilities,
     getPMDSpecies,
     getPMDMove,
     describeMove,
@@ -75,7 +76,6 @@ import {
     getPMDAbilityDesc,
     iqLabel,
     iqGroupFor,
-    unlockedIqSkills,
     pmdGenerations,
 } from '../../../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
@@ -83,6 +83,7 @@ import { AutoScrollOverflowDirective } from '../../../../../shared/directives/au
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
+import { confirmRelease } from '../release-confirm-dialog/release-confirm-dialog.component';
 
 interface MemberMoveDetail {
     name: string;
@@ -95,7 +96,6 @@ interface MemberDetails {
     types: string;
     ability: string;
     iq: string;
-    iqSkills: string;
     xp: string;
     weak: string;
     resist: string;
@@ -126,14 +126,22 @@ interface BoxCell {
 const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 
 /**
+ * How many Pokémon may follow the leader, the `{{count}}` of the party-size
+ * hints (the Team tab's and Join the party's). Read from the slot rule, so
+ * the words cannot drift from it again: they said "up to 2 members" long
+ * after the party was capped at leader + 1 (players' report, 2026-12).
+ */
+const PARTY_SIZE_PARAMS = { count: MAX_PARTY_SLOT } as const;
+
+/**
  * Which of the body's three faces is showing. Info and Give are sub-panels
  * that REPLACE the box: a page of prose cannot live in a 48px cell, and a
  * cell whose size depends on its state cannot be measured (doc 29 §6.1).
  */
 type BoardPanel = 'list' | 'details' | 'give';
 
-/** The five actions a cell's menu offers, in the order the menu lists them. */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
+/** The six actions a cell's menu offers, in the order the menu lists them. */
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
 
 /**
  * Team management (doc 08 §5) and the Guild Register (doc 28 §6).
@@ -160,9 +168,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
  *   A cell names itself in words (`cellAria`), so the pane and the card are
  *   second renderings of facts the focused cell already announced.
  * - **Pressing a cell opens the row menu** it always opened (Info / Lead /
- *   Join or Rest / Give or Take / Feed), anchored to the cell, and focus
- *   comes back to the cell when it closes. Info still opens the details
- *   sub-panel.
+ *   Join or Rest / Give or Take / Feed / Set free), anchored to the cell,
+ *   and focus comes back to the cell when it closes. Info still opens the
+ *   details sub-panel.
  *
  * ## Paging stays in the database
  *
@@ -206,14 +214,23 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
  * is unreachable chrome. `size="full"`, as every icon grid is (doc 29 §6c):
  * the grid is a workspace and every pixel the frame keeps is a row of box.
  *
- * ## Set free
+ * ## Set free (reworked, owner 2026-12-06)
  *
- * Multi-select with a confirm (doc 28 §6), through a SELECT MODE: the
- * footer's Select toggle makes a press mark a cell (✓ and a dashed frame,
- * "selected to set free" in its name) instead of opening its menu, and
- * "Set free (n)" releases the lot after one confirmation. The hero and the
- * partner cannot be marked: in select mode their cells carry an ⚓ and say
- * why, and pressing one says it again in the notice line.
+ * Two ways in, one confirmation (doc 28 §6), and the confirmation names
+ * every Pokémon and what it holds (`ReleaseConfirmDialogComponent`):
+ *
+ * - **One Pokémon**: Set free is the last action of its cell's menu. Players
+ *   could not find release when it lived only behind the footer's Select.
+ * - **Several**: the footer's Select toggle is a SELECT MODE, where a press
+ *   marks a cell (✓ and a dashed frame, "selected to set free" in its name)
+ *   instead of opening its menu, and "Set free (n)", shown only in that
+ *   mode, asks about the lot.
+ *
+ * A freed Pokémon's held item goes to storage (`releaseFromRoster`). The
+ * hero, the partner and the leader cannot be freed, and the UI says so rather
+ * than hiding the option: the menu item is soft-disabled with the reason as
+ * its hint, and in select mode the anchors carry an ⚓ and a press on any of
+ * the three says why in the notice line.
  */
 @Component({
     selector: 'app-team-management-dialog',
@@ -340,7 +357,6 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.types') }}</span>{{ d.types }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.ability') }}</span>{{ d.ability }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.iq') }}</span>{{ d.iq }}</p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.iq-skills') }}</span>{{ d.iqSkills }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.exp') }}</span>{{ d.xp }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.weak') }}</span>{{ d.weak }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.resist') }}</span>{{ d.resist }}</p>
@@ -751,7 +767,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         (click)="toggleSelectMode()">
                         {{ t('story.register.free.select') }}
                     </button>
-                    }
+                    <!-- Only in select mode, where marks exist: outside it
+                         this was a "Set free (0)" nobody could press, which
+                         players read as release being broken. One Pokémon
+                         is set free from its own cell's menu. -->
+                    @if (selectMode()) {
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action free"
@@ -759,6 +779,8 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         (click)="setFree()">
                         {{ t('story.register.free.button_count', { count: selected().size }) }}
                     </button>
+                    }
+                    }
                 </div>
 
                 <p class="live" role="status" aria-live="polite">{{ announcement() }}</p>
@@ -1642,7 +1664,8 @@ export class TeamManagementDialogComponent {
     });
 
     /**
-     * The five actions, exactly the five buttons the row used to carry.
+     * The six actions: the five buttons the row used to carry, and Set
+     * free (owner 2026-12-06), which used to hide behind the footer's Select.
      *
      * The leader's two impossible ones (it can neither promote nor rest
      * itself) are `disabled` rather than absent, the same call the ground
@@ -1694,6 +1717,7 @@ export class TeamManagementDialogComponent {
                         : resting
                           ? 'story.register.menu.join_hint'
                           : 'story.register.menu.rest_hint',
+                    PARTY_SIZE_PARAMS,
                 ),
                 disabled: leader || homeless !== null,
             },
@@ -1720,6 +1744,14 @@ export class TeamManagementDialogComponent {
                 id: 'feed' satisfies RowAction,
                 label: this.t('story.register.menu.feed'),
                 hint: this.t('story.register.menu.feed_hint'),
+            },
+            {
+                // Last, away from the everyday actions: the one that cannot
+                // be undone. Refused in the same voice as the leader's two.
+                id: 'free' satisfies RowAction,
+                label: this.t('story.register.menu.free'),
+                hint: this.freeRefusal(member) ?? this.t('story.register.menu.free_hint'),
+                disabled: this.freeRefusal(member) !== null,
             },
         ];
     });
@@ -1817,7 +1849,10 @@ export class TeamManagementDialogComponent {
 
     protected tabHint(): string {
         if (this.selectMode()) return this.t('story.register.free.select_hint');
-        return this.t(`story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`);
+        return this.t(
+            `story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`,
+            PARTY_SIZE_PARAMS,
+        );
     }
 
     protected originLabel(origin: (typeof this.origins)[number]): string {
@@ -1971,16 +2006,32 @@ export class TeamManagementDialogComponent {
         );
     }
 
-    /** Mark or unmark one Pokémon; the anchors refuse, by name. */
-    protected toggleSelected(member: PmdRosterEntry): void {
+    /**
+     * Why this Pokémon cannot be set free, in words, or null when it can:
+     * the story's two anchors (by name), and the leader, which a save always
+     * has (`releaseFromRoster` refuses it too). The menu item's hint and the
+     * select mode's notice both say this line.
+     */
+    protected freeRefusal(member: PmdRosterEntry): string | null {
         if (this.isAnchor(member.id)) {
-            this.notice.set(
-                this.t('story.register.free.anchor_aria', {
-                    species: member.species,
-                    level: member.level,
-                }),
-            );
-            return;
+            return this.t('story.register.free.anchor_aria', {
+                species: member.species,
+                level: member.level,
+            });
+        }
+        return member.partySlot === 0 ? this.t('story.register.menu.free_refused_leader') : null;
+    }
+
+    /** Mark or unmark one Pokémon; the anchors and the leader refuse, saying why. */
+    protected toggleSelected(member: PmdRosterEntry): void {
+        if (!this.selected().has(member.id)) {
+            const refusal = this.freeRefusal(member);
+            if (refusal) {
+                this.notice.set(
+                    this.isAnchor(member.id) ? refusal : this.t('story.register.free.refused_leader'),
+                );
+                return;
+            }
         }
         const next = new Map(this.selected());
         if (!next.delete(member.id)) next.set(member.id, member);
@@ -1993,50 +2044,73 @@ export class TeamManagementDialogComponent {
         return this.isSelected(member.id);
     }
 
-    /**
-     * Set free. One confirmation names the count AND says plainly that a
-     * released registered Pokémon loses its seal for good — the register does
-     * not re-seal a surrendered row, so this is the irreversible half of the
-     * whole feature and it is not going to be a silent one.
-     */
+    /** Set free from a cell's menu: this one Pokémon, after the confirm. */
+    protected async releaseOne(member: PmdRosterEntry): Promise<void> {
+        const refusal = this.freeRefusal(member);
+        if (refusal) {
+            this.notice.set(refusal);
+            return;
+        }
+        await this.release([member]);
+    }
+
+    /** Set free (n) in select mode: every mark, across pages, after the confirm. */
     protected async setFree(): Promise<void> {
-        const ids = [...this.selected().keys()];
-        if (ids.length === 0) return;
-        const sealed = [...this.selected().values()].filter(r => r.registered === true).length;
-        const confirmed = await this.dialogs.confirm({
-            title: this.t('story.register.free.confirm_title'),
-            body: this.t(
-                sealed > 0
-                    ? 'story.register.free.confirm_body_sealed'
-                    : 'story.register.free.confirm_body',
-                { count: ids.length, sealed },
-            ),
-            confirmLabel: this.t('story.register.free.confirm_yes'),
-            cancelLabel: this.t('story.register.free.confirm_no'),
-            defaultTo: 'cancel',
-        });
+        const members = [...this.selected().values()];
+        if (members.length === 0) return;
+        await this.release(members);
+    }
+
+    /**
+     * The release itself, after ONE confirmation that names every Pokémon,
+     * what it holds and that its item goes to storage, and that a registered
+     * one loses its seal for good — the register does not re-seal a
+     * surrendered row, so this is the irreversible half of the whole feature
+     * and it is not going to be a silent one.
+     *
+     * Done is done: the marks and select mode go with it (kept, they stay,
+     * to adjust and ask again).
+     */
+    private async release(members: readonly PmdRosterEntry[]): Promise<void> {
+        const confirmed = await confirmRelease(
+            this.dialogs,
+            members.map(member => ({
+                species: member.species,
+                level: member.level,
+                heldItemName: member.heldItem ? this.itemName(member.heldItem) : null,
+                registered: member.registered === true,
+            })),
+        );
         if (!confirmed) {
             this.notice.set(this.t('story.register.free.cancelled'));
             return;
         }
 
-        const outcome = await this.save.removeFromRoster(ids);
+        const outcome = await this.save.releaseFromRoster(members.map(member => member.id));
+        if (this.selectMode()) {
+            this.selected.set(new Map());
+            this.selectMode.set(false);
+            // Set free (n) goes with the mode, and it held focus: hand focus
+            // to the Select toggle beside it, never to the page body.
+            afterNextRender(
+                () => this.host.nativeElement.querySelector<HTMLElement>('.select-toggle')?.focus(),
+                { injector: this.injector },
+            );
+        }
         // Only the register can un-seal a released Pokémon; queued offline.
         await this.registry.release(outcome.freed);
-        this.selected.set(new Map());
-        this.selectMode.set(false);
 
-        const refusedAnchor = outcome.refused.find(
-            r => r.reason === 'hero' || r.reason === 'partner',
+        const refused = outcome.refused.find(
+            r => r.reason === 'hero' || r.reason === 'partner' || r.reason === 'leader',
         );
-        this.notice.set(
-            refusedAnchor
-                ? this.t(`story.register.free.refused_${refusedAnchor.reason}`)
-                : this.t('story.register.free.done', { count: outcome.freed.length }),
-        );
-        this.announcement.set(
-            this.t('story.register.free.done', { count: outcome.freed.length }),
-        );
+        const done = outcome.stored.length
+            ? this.t('story.register.free.done_stored', {
+                  count: outcome.freed.length,
+                  items: outcome.stored.map(item => this.itemName(item)).join(', '),
+              })
+            : this.t('story.register.free.done', { count: outcome.freed.length });
+        this.notice.set(refused ? this.t(`story.register.free.refused_${refused.reason}`) : done);
+        this.announcement.set(done);
         await this.refresh();
     }
 
@@ -2227,12 +2301,13 @@ export class TeamManagementDialogComponent {
         const species = getPMDSpecies(member.species);
         const types: TypeName[] = species?.types ?? ['Normal'];
 
-        const abilityName = species?.abilities['0'];
+        // Both abilities, as a dungeon body has them (Explorers of Sky).
         // Prefer the PMD-authentic ability text; fall back to the mainline
         // @pkmn shortDesc for abilities the classic PMD list didn't cover.
-        const abilityDesc = abilityName
-            ? getPMDAbilityDesc(abilityName) ?? gen.abilities.get(abilityName)?.shortDesc
-            : undefined;
+        const abilityLines = eosAbilities(member.species).map(name => {
+            const desc = getPMDAbilityDesc(name) ?? gen.abilities.get(name)?.shortDesc;
+            return desc ? `${name} — ${desc}` : name;
+        });
 
         const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
         const xp =
@@ -2272,19 +2347,11 @@ export class TeamManagementDialogComponent {
         ].join(' · ');
 
         const iqGroup = iqGroupFor(member.dexNo, species?.eggGroups ?? []);
-        const iqSkills = unlockedIqSkills(member.iq ?? 0, iqGroup);
 
         return {
             types: types.join(' · '),
-            ability: abilityName
-                ? abilityDesc
-                    ? `${abilityName} — ${abilityDesc}`
-                    : abilityName
-                : '—',
+            ability: abilityLines.length ? abilityLines.join(' / ') : '—',
             iq: this.t('story.register.detail.iq-group', { iq: iqLabel(member.iq ?? 0), group: iqGroup }),
-            iqSkills: iqSkills.length
-                ? iqSkills.map(s => s.name).join(', ')
-                : this.t('story.register.detail.iq-none'),
             xp,
             weak: weak.join(', ') || this.t('story.register.detail.nothing'),
             resist: resist.join(', ') || this.t('story.register.detail.nothing'),
@@ -2327,7 +2394,7 @@ export class TeamManagementDialogComponent {
     }
 
     protected abilityOf(member: PmdRosterEntry): string {
-        return getPMDSpecies(member.species)?.abilities['0'] ?? '—';
+        return eosAbilities(member.species).join(' / ') || '—';
     }
 
     /**
@@ -2463,7 +2530,7 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * One of the five, on the cell the menu was opened from. The menu has
+     * One of the six, on the cell the menu was opened from. The menu has
      * already closed and put focus back on that cell.
      */
     protected onRowAction(action: string): void {
@@ -2487,6 +2554,9 @@ export class TeamManagementDialogComponent {
                 break;
             case 'feed':
                 void this.feed(member);
+                break;
+            case 'free':
+                void this.releaseOne(member);
                 break;
         }
     }

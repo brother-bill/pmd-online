@@ -435,6 +435,11 @@ describe('StatusEngine', () => {
                 'sureShot',
                 'luckyChant',
                 'followMe',
+                // Doc 83 §3.14's team guards, cast by the user on its team.
+                'wideGuard',
+                'quickGuard',
+                'craftyShield',
+                'matBlock',
             ]);
         });
 

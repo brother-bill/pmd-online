@@ -8,6 +8,12 @@ import { moveDamageRule } from './pmd-move-power';
 import { pmdGenerations } from './pmd-generations';
 import { mapDexStatus } from './move-rules/dex-status';
 import { EOS_CRINGE_PERCENT } from './move-rules/flinch';
+import {
+    CAPPED_STATUSES,
+    EOS_RANDOM_STATUS_PERCENT,
+    EOS_STATUS_PERCENT,
+    RANDOM_STATUS_EFFECTS,
+} from './move-rules/status-chance';
 import { DEX_ONHIT_BOOSTS, EOS_STAT_STAGES, nonEosStageSteps } from './move-rules/stat-stages';
 import type { MoveBoosts } from './move-rules/mechanics-types';
 import { MOVE_MECHANIC_CATEGORIES, type MoveMechanicCategory } from './move-rules/move-rule';
@@ -16,7 +22,8 @@ import { MOVE_MECHANIC_CATEGORIES, type MoveMechanicCategory } from './move-rule
  * The move mechanics profile changes no behavior (doc 83 §2, parent #5461):
  * every field is what combat read off the dex before it existed, plus the
  * category tickets' rules since (the cringe chances, #2230; the stat-move
- * steps, doc 83 §4.9). This spec
+ * steps, doc 83 §4.9; the status chances and accuracy, the status ticket),
+ * each mirrored below from its own table. This spec
  * derives those values here the way combat used to, straight from the gen-9
  * dex and the adapter, and holds the profile to them: for a sample from
  * every category, and then for every move in the dex.
@@ -96,11 +103,25 @@ function todaysValues(name: string) {
             const lays = secondary.volatileStatus ?? secondary.status;
             const laid = lays ? mapDexStatus(String(lays)) : null;
             const dexPercent = secondary.chance ?? 100;
-            // The cringe ticket's rule (#2230): an own chance for the status
-            // (every EoS flinch move has one), otherwise the dex's, a cringe
-            // held to the cap.
-            const own = laid === 'cringe' ? EOS_CRINGE_PERCENT[dex?.id ?? ''] : undefined;
-            const handOwn = laid ? PMD_MOVE_OVERRIDES[dex?.id ?? '']?.pmdEffectChance?.[laid] : undefined;
+            // A bare secondary (a chance and nothing to lay) picks a status
+            // from the status rule file's list (Tri Attack, Dire Claw).
+            const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
+            const laysOneOf = bare ? (RANDOM_STATUS_EFFECTS[id] ?? null) : null;
+            // The cringe ticket's rule (#2230) and the status ticket's: an own
+            // EoS chance for the status, otherwise the dex's, a cringe held to
+            // its cap and, on a move EoS never had, a turn-costing status to
+            // `nonEosStatusChanceCap`.
+            const statuses = laysOneOf ?? (laid ? [laid] : []);
+            const own =
+                laid === 'cringe'
+                    ? EOS_CRINGE_PERCENT[id]
+                    : laysOneOf
+                      ? EOS_RANDOM_STATUS_PERCENT[id]
+                      : laid
+                        ? EOS_STATUS_PERCENT[id]?.[laid]
+                        : undefined;
+            const handOwn = laid ? PMD_MOVE_OVERRIDES[id]?.pmdEffectChance?.[laid] : undefined;
+            const statusCapped = !isEos && statuses.some(status => CAPPED_STATUSES.includes(status));
             const chance =
                 handOwn !== undefined
                     ? handOwn / 100
@@ -108,6 +129,8 @@ function todaysValues(name: string) {
                       ? own / 100
                       : laid === 'cringe'
                         ? Math.min(dexPercent / 100, BALANCE.nonEosCringeChanceCap)
+                        : statusCapped
+                          ? Math.min(dexPercent / 100, BALANCE.nonEosStatusChanceCap)
                         : laid === null && eosEffect
                           ? eosEffect.percent / 100
                           : dexPercent / 100;
@@ -120,6 +143,7 @@ function todaysValues(name: string) {
             };
             return {
                 lays: laid,
+                laysOneOf,
                 status: secondary.status ?? null,
                 volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
                 boosts: stagesOf(secondary.boosts, false, 'boosts'),
@@ -150,6 +174,7 @@ function profileValues(mechanics: MoveMechanics) {
         recharge: mechanics.recharge,
         effects: mechanics.effects.map(effect => ({
             lays: effect.lays,
+            laysOneOf: effect.laysOneOf,
             status: effect.status,
             volatileStatus: effect.volatileStatus,
             boosts: effect.boosts,

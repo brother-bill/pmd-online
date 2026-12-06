@@ -2,15 +2,17 @@ import { isDevMode } from '@angular/core';
 import type { TypeName } from '@pkmn/data';
 import { hashString } from '@singularity/pmd-contracts';
 
+import { BALANCE } from '../../config/balance.config';
 import { randInt, weightedIndex } from '../util/rng';
+import { EOS_EXPLOSIONS, explosionDamage } from './move-rules/explosion';
 import { pmdGenerations } from './pmd-generations';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 import type { PMDDamageContext, PMDMove } from './pmd-types';
 import { doublesOnHiddenPlace } from './move-rules/hidden-place';
 
 export type MoveDamageRule =
-    | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-weight' | 'weight-ratio'
-    | 'half-speed' | 'faster-user' | 'pp'
+    | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
+    | 'half-speed' | 'faster-user' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift'
     | 'resolver';
@@ -90,6 +92,16 @@ interface FixedDamageInput {
     attackerHp: number;
     defenderHp: number;
     psywaveRatio: number;
+    /** The defender is on the player's team (an explosion's half-HP rule). */
+    defenderOnTeam: boolean;
+    defenderTypes: readonly TypeName[];
+}
+
+/** An explosion's bite on the defender (`move-rules/self-ko.ts`). */
+function blast(radius: 1 | 2): (input: FixedDamageInput) => number {
+    const explosion = radius === 2 ? EOS_EXPLOSIONS.explosion : EOS_EXPLOSIONS.selfdestruct;
+    return ({ defenderHp, defenderOnTeam, defenderTypes }) =>
+        explosionDamage(explosion, { hp: defenderHp, onTeam: defenderOnTeam, types: defenderTypes });
 }
 
 /**
@@ -112,7 +124,16 @@ const FIXED_DAMAGE: Readonly<Record<string, (input: FixedDamageInput) => number>
     guardianofalola: ({ defenderHp }) => Math.floor(defenderHp * PMD_VARIABLE_DAMAGE.guardianOfAlolaFraction),
     endeavor: ({ attackerHp, defenderHp }) => Math.max(0, defenderHp - attackerHp),
     finalgambit: ({ attackerHp }) => attackerHp,
+    // EoS's explosions, and Misty Explosion as wide as Self-Destruct (doc
+    // 83 §3.16): `getMoveMechanics(id).explosion` names the same radius,
+    // which `self-ko-moves.spec.ts` holds equal.
+    explosion: blast(2),
+    selfdestruct: blast(1),
+    mistyexplosion: blast(1),
 };
+
+/** The explosions: the flat bite reads no type matchup at all (EoS's `CalcDamageFixedNoCategory`). */
+const FIXED_NO_MATCHUP: ReadonlySet<string> = new Set(['explosion', 'selfdestruct', 'mistyexplosion']);
 
 /** Rounded down, so 1 HP halves to 0: the failure, never a knockout. */
 function halveHp(hp: number): number {
@@ -168,7 +189,7 @@ export interface ResolvedMovePower {
 
 /** The HP-rule moves that read the defender's real current HP. */
 const FIXED_NEEDS_DEFENDER_HP: ReadonlySet<string> = new Set([
-    'superfang', 'naturesmadness', 'ruination', 'guardianofalola', 'endeavor',
+    'superfang', 'naturesmadness', 'ruination', 'guardianofalola', 'endeavor', ...FIXED_NO_MATCHUP,
 ]);
 
 function required(value: number | undefined, move: string, field: string): number {
@@ -181,6 +202,9 @@ function required(value: number | undefined, move: string, field: string): numbe
 function tier(value: number, rows: readonly (readonly [number, number])[]): number {
     return rows.find(([ceiling]) => value <= ceiling)![1];
 }
+
+/** The stages Lash Out reads: every one but travel speed, which is a level of its own. */
+const LOWERED_USER_STAGES = ['atk', 'def', 'spAtk', 'spDef', 'accuracy', 'evasion'] as const;
 
 /** Pure target calculation. State-changing effects belong to the turn resolver. */
 export function resolveMovePower(
@@ -225,8 +249,13 @@ export function resolveMovePower(
                     psywaveRatio: move.id === 'psywave'
                         ? required(context.psywaveRatio, move.name, 'psywaveRatio (rolled once per use)')
                         : 0,
+                    // Without the body's side, the defender is the user's foe.
+                    defenderOnTeam: context.defenderOnTeam ?? !context.isTeamMember,
+                    defenderTypes: context.defenderTypes ?? [],
                 }),
-                ...(FIXED_TYPE_MODIFIED.has(move.id) ? { fixedTypeModifiers: true } : { fixedImmunityOnly: true }),
+                ...(FIXED_NO_MATCHUP.has(move.id)
+                    ? {}
+                    : FIXED_TYPE_MODIFIED.has(move.id) ? { fixedTypeModifiers: true } : { fixedImmunityOnly: true }),
                 scalar,
             };
         }
@@ -269,6 +298,9 @@ export function resolveMovePower(
         case 'target-hp':
             scalar = tier(context.defenderHpFraction ?? 1, config.targetHpScalars);
             break;
+        case 'target-half-hp':
+            scalar = (context.defenderHpFraction ?? 1) <= 0.5 ? config.targetHalfHpScalar : 1;
+            break;
         case 'target-weight':
             scalar = config.weightScalars.find(([ceiling]) => targetWeightKg < ceiling)![1];
             break;
@@ -283,6 +315,22 @@ export function resolveMovePower(
         case 'faster-user':
             scalar = context.attackerFaster ? config.fasterUserScalar : 1;
             break;
+        case 'last-move-failed':
+            scalar = context.attackerLastMoveFailed ? BALANCE.stompingTantrumFailedScalar : 1;
+            break;
+        case 'empty-hand':
+            // A caller that names an item (`attackerItem`) holds one too.
+            scalar = (context.attackerHoldsItem ?? !!context.attackerItem) ? 1 : config.emptyHandScalar;
+            break;
+        case 'poisoned-target':
+            scalar = context.defenderPoisoned ? config.poisonedTargetScalar : 1;
+            break;
+        case 'lowered-user': {
+            const stages = context.attackerStatStages;
+            const lowered = !!stages && LOWERED_USER_STAGES.some(stat => stages[stat] < config.neutralStatStage);
+            scalar = lowered ? config.loweredUserScalar : 1;
+            break;
+        }
         case 'pp':
             scalar = tier(required(context.movePpFraction, move.name, 'movePpFraction'), config.ppScalars);
             break;
@@ -297,5 +345,10 @@ export function resolveMovePower(
     if (move.category !== 'Status' && move.basePower <= 0) {
         return movePowerError(move.name, 'unresolved zero power');
     }
+    // Hex: half again as much on a target with a bad status condition (Gates
+    // to Infinity, Super Mystery Dungeon). The calc never sees a dungeon
+    // status, so its own mainline doubling never fires and this is the one
+    // application.
+    if (move.id === 'hex' && context.defenderHasStatus) scalar *= config.hexStatusScalar;
     return { power: move.basePower, scalar: scalar * hidden };
 }

@@ -1095,9 +1095,10 @@ export class FloorSyncService {
     onMoveRejected?: (at: GridPos, reason: 'occupied' | 'allowance') => void;
     /**
      * The host moved US one step in a teammate swap (doc 10 §3.1): `mutual`
-     * when we walked into each other and it spent our turn (the only swap a
-     * host orders since 2026-11-06), otherwise an older host's one-sided,
-     * free trade.
+     * when we walked into each other and it spent our turn (since
+     * 2026-11-06), otherwise a free trade: Volt Switch's, ordered behind
+     * the strike that made it, whose log already says so (or an older
+     * host's one-sided walk-through).
      */
     onSwapped?: (at: GridPos, mutual: boolean) => void;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
@@ -3352,7 +3353,8 @@ export class FloorSyncService {
 
         // Teammate swap (doc 10 §3.1): a host-ordered step of US. Mutual
         // (`swap`): we and a teammate walked into each other, and neither
-        // client moved on its own. Free: an older host's one-sided trade.
+        // client moved on its own. Free: Volt Switch's trade behind its
+        // strike (or an older host's one-sided trade).
         // Walk it now (the drift back-stop would catch it late and silently).
         if (
             event.body.kind === 'peerMoved' &&

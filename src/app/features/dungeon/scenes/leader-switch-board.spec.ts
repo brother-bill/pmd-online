@@ -141,7 +141,7 @@ async function buildLeader(scene: Record<string, unknown>, at: GridPosition): Pr
     Object.assign(scene, {
         player: walker(at),
         currentPokemonId: '0610',
-        leaderMegaActive: false,
+        leaderMega: undefined,
         run: {
             isActive: () => false,
             onBossFloor: () => false,
