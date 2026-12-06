@@ -2,7 +2,7 @@ import type { DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
-import { getPMDAbilityMechanic } from '../../../../shared/lib/pokemon-data';
+import { getPMDAbilityMechanics } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { raiseTravelSpeedBase } from './travel-speed';
@@ -28,26 +28,104 @@ import { who } from './log-ref';
  * through the entity snapshot stream.
  */
 
-/** The ability name that produced a mechanic, for player-facing messages. */
-function abilityOf(entity: DungeonEntity): string | undefined {
-    return entity.stats.ability ?? undefined;
+/** One ability a body holds, with the mechanic it gives it. */
+interface HeldMechanic {
+    name: string;
+    mechanic: PMDAbilityMechanic;
+}
+
+type MechanicKind = PMDAbilityMechanic['kind'];
+type MechanicOf<K extends MechanicKind> = Extract<PMDAbilityMechanic, { kind: K }>;
+
+/**
+ * Bodies whose abilities are switched off for the strike being resolved:
+ * the target of a Mold Breaker holder's move (`withAbilitiesSuppressed`).
+ * Set and cleared inside one synchronous resolution, never across a turn.
+ */
+const moldBroken = new Set<DungeonEntity>();
+
+function suppressed(entity: DungeonEntity): boolean {
+    return moldBroken.has(entity) || !!entity.statuses?.some(status => status.type === 'gastroAcid');
 }
 
 /**
- * The mechanic this body's ability gives it right now: none under Gastro
- * Acid (dungeon moves 2/2, EoS: "loses the benefit of its ability"). Every
- * rule in this file reads its ability through here. Read off the status
- * list directly, because status-engine imports this file.
+ * Run `resolve` with `target`'s abilities off when `attacker` holds Mold
+ * Breaker (EoS's `DefenderAbilityIsActive`: every ability of the defender is
+ * off while a Mold Breaker attacks it). The attacker's own abilities, and
+ * every other body's, are untouched. `resolve` must be synchronous: the
+ * suppression ends when it returns.
  */
-function mechanicOf(entity: DungeonEntity): PMDAbilityMechanic | undefined {
-    if (entity.statuses?.some(status => status.type === 'gastroAcid')) return undefined;
-    return getPMDAbilityMechanic(entity.stats.ability);
+export function withAbilitiesSuppressed<T>(attacker: DungeonEntity, target: DungeonEntity, resolve: () => T): T {
+    if (attacker === target || moldBroken.has(target) || !held(attacker, 'moldBreaker')) return resolve();
+    moldBroken.add(target);
+    try {
+        return resolve();
+    } finally {
+        moldBroken.delete(target);
+    }
 }
 
-/** The ability's name while it works, or undefined under Gastro Acid. */
+/**
+ * Every ability this body has that works right now, in slot order: one or
+ * two (Explorers of Sky gives a Pokémon both of its species' abilities at
+ * once, `eosAbilities`), and none under Gastro Acid (dungeon moves 2/2,
+ * EoS: "loses the benefit of its ability"). Every rule in this file reads
+ * its abilities through here. Read off the status list directly, because
+ * status-engine imports this file. `stats?.` because a few harnesses stand
+ * up a bare body with no stats for a trap that never needed them.
+ */
+export function activeAbilities(entity: DungeonEntity): string[] {
+    const stats = entity.stats;
+    if (!stats || suppressed(entity)) return [];
+    const out: string[] = [];
+    if (stats.ability) out.push(stats.ability);
+    if (stats.secondAbility && stats.secondAbility !== stats.ability) out.push(stats.secondAbility);
+    return out;
+}
+
+/** The first working ability (slot order), or undefined. */
 export function activeAbility(entity: DungeonEntity): string | undefined {
-    if (entity.statuses?.some(status => status.type === 'gastroAcid')) return undefined;
-    return entity.stats.ability ?? undefined;
+    return activeAbilities(entity)[0];
+}
+
+function mechanicsOf(entity: DungeonEntity): HeldMechanic[] {
+    const out: HeldMechanic[] = [];
+    for (const name of activeAbilities(entity)) {
+        for (const mechanic of getPMDAbilityMechanics(name)) out.push({ name, mechanic });
+    }
+    return out;
+}
+
+/** The first of this body's working abilities whose mechanic is `kind`. */
+function held<K extends MechanicKind>(entity: DungeonEntity, kind: K): (HeldMechanic & { mechanic: MechanicOf<K> }) | undefined {
+    return mechanicsOf(entity).find(
+        (h): h is HeldMechanic & { mechanic: MechanicOf<K> } => h.mechanic.kind === kind,
+    );
+}
+
+function mechanicOf<K extends MechanicKind>(entity: DungeonEntity, kind: K): MechanicOf<K> | undefined {
+    return held(entity, kind)?.mechanic;
+}
+
+/**
+ * The name of the ability that gives this body a `kind` mechanic, for the
+ * log line that says which ability fired. With two abilities the first one
+ * (`stats.ability`) is not always the one: a Miltank's Scrappy is its second.
+ * Falls back to the first ability, then to an empty string.
+ */
+export function abilityNamed(entity: DungeonEntity, ...kinds: MechanicKind[]): string {
+    const hit = mechanicsOf(entity).find(h => kinds.includes(h.mechanic.kind));
+    return hit?.name ?? activeAbility(entity) ?? entity.stats?.ability ?? '';
+}
+
+/** Does one of this body's working abilities give it a `kind` mechanic? */
+export function hasAbilityMechanic(entity: DungeonEntity, kind: MechanicKind): boolean {
+    return !!held(entity, kind);
+}
+
+/** Does this body hold the ability `name`, working (not under Gastro Acid)? */
+export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
+    return activeAbilities(entity).includes(name);
 }
 
 /**
@@ -57,8 +135,9 @@ export function activeAbility(entity: DungeonEntity): string | undefined {
  * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit).
  */
 export function abilityBlocksStatus(entity: DungeonEntity, status: StatusType): boolean {
-    const mechanic = mechanicOf(entity);
-    return mechanic?.kind === 'statusImmunity' && mechanic.statuses.includes(status);
+    return mechanicsOf(entity).some(
+        h => h.mechanic.kind === 'statusImmunity' && h.mechanic.statuses.includes(status),
+    );
 }
 
 /**
@@ -73,6 +152,10 @@ export interface AbilityAbsorb {
     heal: boolean;
     /** Flash Fire / Lightning Rod / Storm Drain: +N mainline Sp. Atk stages. */
     boostSpaStages: number;
+    /** Motor Drive: the holder moves one level faster instead. */
+    boostSpeed?: boolean;
+    /** The ability that absorbed it, for the log line. */
+    ability: string;
 }
 
 /**
@@ -84,11 +167,17 @@ export function abilityAbsorbs(
     defender: DungeonEntity,
     moveType: TypeName | undefined,
 ): AbilityAbsorb | undefined {
-    const mechanic = mechanicOf(defender);
-    if (mechanic?.kind !== 'typeAbsorb' || moveType == null || mechanic.moveType !== moveType) {
-        return undefined;
-    }
-    return { heal: !!mechanic.heal, boostSpaStages: mechanic.boostStages ?? 0 };
+    if (moveType == null) return undefined;
+    const hit = mechanicsOf(defender).find(
+        h => h.mechanic.kind === 'typeAbsorb' && h.mechanic.moveType === moveType,
+    );
+    if (hit?.mechanic.kind !== 'typeAbsorb') return undefined;
+    return {
+        heal: !!hit.mechanic.heal,
+        boostSpaStages: hit.mechanic.boostStages ?? 0,
+        ...(hit.mechanic.boostSpeed ? { boostSpeed: true } : {}),
+        ability: hit.name,
+    };
 }
 
 /** Battle Armor / Shell Armor — the holder can never be crit. */
@@ -98,37 +187,33 @@ export function abilityAbsorbs(
  * Keen Eye: accuracy only). Self-inflicted drops (Overheat) never blocked.
  */
 export function abilityBlocksStatDrop(entity: DungeonEntity, stageKey: string): boolean {
-    const mechanic = mechanicOf(entity);
-    if (mechanic?.kind !== 'statDropImmunity') return false;
-    if (!mechanic.only) return true;
-    return mechanic.only === stageKey;
+    return mechanicsOf(entity).some(
+        h => h.mechanic.kind === 'statDropImmunity' && (!h.mechanic.only || h.mechanic.only === stageKey),
+    );
 }
 
 export function abilityBlocksCrit(defender: DungeonEntity): boolean {
-    return mechanicOf(defender)?.kind === 'critImmunity';
+    return !!mechanicOf(defender, 'critImmunity');
 }
 
 /** Sturdy — survive an otherwise-lethal hit with 1 HP when at full HP. */
 export function abilitySurvivesOHKO(defender: DungeonEntity): boolean {
-    return mechanicOf(defender)?.kind === 'surviveOHKO';
+    return !!mechanicOf(defender, 'surviveOHKO');
 }
 
 /** Shed Skin — end-of-turn chance (0 when not held) to clear all statuses. */
 export function abilityEndTurnCureChance(entity: DungeonEntity): number {
-    const mechanic = mechanicOf(entity);
-    return mechanic?.kind === 'endTurnCure' ? mechanic.chance : 0;
+    return mechanicOf(entity, 'endTurnCure')?.chance ?? 0;
 }
 
 /** Speed Boost — turns between +1 travel-speed gains (0 when not held). */
 export function abilitySpeedBoostInterval(entity: DungeonEntity): number {
-    const mechanic = mechanicOf(entity);
-    return mechanic?.kind === 'speedBoost' ? mechanic.everyTurns : 0;
+    return mechanicOf(entity, 'speedBoost')?.everyTurns ?? 0;
 }
 
 /** Compound Eyes — permanent accuracy stage bonus (0 when not held). */
 export function abilityAccuracyStageBonus(attacker: DungeonEntity): number {
-    const mechanic = mechanicOf(attacker);
-    return mechanic?.kind === 'accuracyBoost' ? mechanic.stages : 0;
+    return mechanicOf(attacker, 'accuracyBoost')?.stages ?? 0;
 }
 
 /**
@@ -144,12 +229,12 @@ export function abilityEvasionStageBonus(
     weather: string | null | undefined,
     confused: boolean,
 ): number {
-    const mechanic = mechanicOf(defender);
-    if (mechanic?.kind === 'weatherEvasion') {
-        return weather === mechanic.weather ? mechanic.stages : 0;
+    let stages = 0;
+    for (const { mechanic } of mechanicsOf(defender)) {
+        if (mechanic.kind === 'weatherEvasion' && weather === mechanic.weather) stages += mechanic.stages;
+        if (mechanic.kind === 'confusedEvasion' && confused) stages += mechanic.stages;
     }
-    if (mechanic?.kind === 'confusedEvasion') return confused ? mechanic.stages : 0;
-    return 0;
+    return stages;
 }
 
 /**
@@ -159,28 +244,69 @@ export function abilityEvasionStageBonus(
  * the seeded stream untouched.
  */
 export function abilityCritBonus(attacker: DungeonEntity): number {
-    const mechanic = mechanicOf(attacker);
-    return mechanic?.kind === 'critBoost' ? mechanic.bonus : 0;
+    return mechanicOf(attacker, 'critBoost')?.bonus ?? 0;
 }
 
 /** Anger Point — being crit slams the holder's Attack and Sp. Atk to max stage. */
 export function abilityMaxesOffenseOnCrit(defender: DungeonEntity): boolean {
-    return mechanicOf(defender)?.kind === 'critMaxOffense';
+    return !!mechanicOf(defender, 'critMaxOffense');
 }
 
 /** Rock Head — the holder's own recoil moves cost it nothing. */
 export function abilityIgnoresRecoil(attacker: DungeonEntity): boolean {
-    return mechanicOf(attacker)?.kind === 'noRecoil';
+    return !!mechanicOf(attacker, 'noRecoil') || abilityBlocksIndirectDamage(attacker);
+}
+
+/** Magic Guard: only a direct hit takes HP from the holder. */
+export function abilityBlocksIndirectDamage(entity: DungeonEntity): boolean {
+    return !!mechanicOf(entity, 'indirectDamageImmunity');
+}
+
+/**
+ * How a status bleed lands on this holder: `heal` (Poison Heal: the beat
+ * is HP back), a `scalar` on it (Heatproof's burn), or undefined for the
+ * plain bleed. Magic Guard is a scalar of 0. Reads no RNG.
+ */
+export function abilityStatusBleed(
+    entity: DungeonEntity,
+    status: StatusType,
+): { heal: boolean; scalar: number } | undefined {
+    let scalar = 1;
+    let heal = false;
+    for (const { mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind === 'statusBleed' && mechanic.statuses.includes(status)) {
+            if (mechanic.heal) heal = true;
+            scalar *= mechanic.scalar ?? 1;
+        }
+    }
+    if (heal) return { heal: true, scalar: 1 };
+    if (abilityBlocksIndirectDamage(entity)) return { heal: false, scalar: 0 };
+    return scalar === 1 ? undefined : { heal: false, scalar };
+}
+
+/** Skill Link: a move that strikes a varying number of times strikes its most. */
+export function abilityMaxesHits(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'maxHits');
+}
+
+/** No Guard: accuracy and evasion stages count for nothing on this body's moves, or on moves at it. */
+export function abilityIgnoresAccuracyStages(entity: DungeonEntity): boolean {
+    return !!mechanicOf(entity, 'ignoreAccuracyStages');
+}
+
+/** Normalize: every move this body uses is Normal-type. */
+export function abilityNormalizes(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'normalize');
 }
 
 /** Liquid Ooze — draining the holder hurts the drainer by the same amount. */
 export function abilityReversesDrain(defender: DungeonEntity): boolean {
-    return mechanicOf(defender)?.kind === 'reverseDrain';
+    return !!mechanicOf(defender, 'reverseDrain');
 }
 
 /** Shield Dust — a damaging move's additional effects never land on the holder. */
 export function abilityBlocksSecondaries(defender: DungeonEntity): boolean {
-    return mechanicOf(defender)?.kind === 'secondaryImmunity';
+    return !!mechanicOf(defender, 'secondaryImmunity');
 }
 
 /**
@@ -189,14 +315,12 @@ export function abilityBlocksSecondaries(defender: DungeonEntity): boolean {
  * moves the threshold, never the number of draws.
  */
 export function abilitySecondaryChanceScalar(attacker: DungeonEntity): number {
-    const mechanic = mechanicOf(attacker);
-    return mechanic?.kind === 'secondaryChanceScalar' ? mechanic.scalar : 1;
+    return mechanicOf(attacker, 'secondaryChanceScalar')?.scalar ?? 1;
 }
 
 /** Simple — every stat-stage change on the holder is multiplied (1 otherwise). */
 export function abilityStatChangeScalar(target: DungeonEntity): number {
-    const mechanic = mechanicOf(target);
-    return mechanic?.kind === 'statChangeScalar' ? mechanic.scalar : 1;
+    return mechanicOf(target, 'statChangeScalar')?.scalar ?? 1;
 }
 
 /**
@@ -211,7 +335,7 @@ export function abilityWondersGuard(
     typeEffectiveness: number,
     typeless: boolean,
 ): boolean {
-    if (mechanicOf(defender)?.kind !== 'superEffectiveOnly') return false;
+    if (!mechanicOf(defender, 'superEffectiveOnly')) return false;
     return !typeless && typeEffectiveness <= PMD_NEUTRAL;
 }
 
@@ -225,9 +349,8 @@ export function abilityBlocksMoveFlag(
     defender: DungeonEntity,
     flags: Partial<Record<'sound', unknown>> | undefined,
 ): boolean {
-    const mechanic = mechanicOf(defender);
-    if (mechanic?.kind !== 'moveFlagImmunity') return false;
-    return !!flags?.[mechanic.flag];
+    const mechanic = mechanicOf(defender, 'moveFlagImmunity');
+    return !!mechanic && !!flags?.[mechanic.flag];
 }
 
 /**
@@ -246,16 +369,15 @@ export function abilityStatusDuration(
     status: StatusType,
     rolled: number,
 ): number {
-    const mechanic = mechanicOf(entity);
-    if (mechanic?.kind === 'sleepDurationScalar') {
-        if (status !== 'sleep' && status !== 'yawn') return rolled;
-        return rolled > 0 ? Math.max(1, Math.round(rolled * mechanic.scalar)) : rolled;
+    let turns = rolled;
+    const early = mechanicOf(entity, 'sleepDurationScalar');
+    if (early && (status === 'sleep' || status === 'yawn') && turns > 0) {
+        turns = Math.max(1, Math.round(turns * early.scalar));
     }
-    if (mechanic?.kind === 'statusDurationCap') {
-        // -1 (untimed) becomes the cap, which is the whole point of the text.
-        return rolled > 0 ? Math.min(rolled, mechanic.turns) : mechanic.turns;
-    }
-    return rolled;
+    const cap = mechanicOf(entity, 'statusDurationCap');
+    // -1 (untimed) becomes the cap, which is the whole point of the text.
+    if (cap) turns = turns > 0 ? Math.min(turns, cap.turns) : cap.turns;
+    return turns;
 }
 
 /** Hydration — every affliction clears at end of turn while its weather holds. */
@@ -263,13 +385,12 @@ export function abilityCuresInWeather(
     entity: DungeonEntity,
     weather: string | null | undefined,
 ): boolean {
-    const mechanic = mechanicOf(entity);
-    return mechanic?.kind === 'weatherCure' && weather === mechanic.weather;
+    return mechanicsOf(entity).some(h => h.mechanic.kind === 'weatherCure' && weather === h.mechanic.weather);
 }
 
 /** Steadfast — cringing raises the holder's movement speed a level. */
 export function abilityBoostsSpeedOnCringe(entity: DungeonEntity): boolean {
-    return mechanicOf(entity)?.kind === 'cringeSpeedBoost';
+    return !!mechanicOf(entity, 'cringeSpeedBoost');
 }
 
 /**
@@ -280,7 +401,7 @@ export function abilityBoostsSpeedOnCringe(entity: DungeonEntity): boolean {
  * rather than re-deriving the rule.
  */
 export function applyUnburdenOnItemLoss(entity: DungeonEntity): boolean {
-    if (mechanicOf(entity)?.kind !== 'unburdenSpeed') return false;
+    if (!mechanicOf(entity, 'unburdenSpeed')) return false;
     // Permanent: it lasts as long as the hands stay empty, which is the floor.
     return raiseTravelSpeedBase(entity.stats, BALANCE.abilities.speedLevelsPerBoost) !== 0;
 }
@@ -290,9 +411,8 @@ export function abilityRegenIntervalScalar(
     entity: DungeonEntity,
     weather: string | null | undefined,
 ): number {
-    const mechanic = mechanicOf(entity);
-    if (mechanic?.kind !== 'weatherRegen') return 1;
-    return weather === mechanic.weather ? mechanic.intervalScalar : 1;
+    const hit = mechanicsOf(entity).find(h => h.mechanic.kind === 'weatherRegen' && weather === h.mechanic.weather);
+    return hit?.mechanic.kind === 'weatherRegen' ? hit.mechanic.intervalScalar : 1;
 }
 
 /** Chlorophyll / Swift Swim — the holder's attack repeats once, free, in its weather. */
@@ -300,14 +420,14 @@ export function abilityDoubleStrikes(
     attacker: DungeonEntity,
     weather: string | null | undefined,
 ): boolean {
-    const mechanic = mechanicOf(attacker);
-    return mechanic?.kind === 'weatherDoubleStrike' && weather === mechanic.weather;
+    return mechanicsOf(attacker).some(
+        h => h.mechanic.kind === 'weatherDoubleStrike' && weather === h.mechanic.weather,
+    );
 }
 
 /** Pressure — extra PP the ATTACKER pays for striking this defender (0 otherwise). */
 export function abilityExtraPpCost(defender: DungeonEntity): number {
-    const mechanic = mechanicOf(defender);
-    return mechanic?.kind === 'extraPpCost' ? mechanic.extra : 0;
+    return mechanicOf(defender, 'extraPpCost')?.extra ?? 0;
 }
 
 /**
@@ -319,31 +439,30 @@ export function abilityExtraPpCost(defender: DungeonEntity): number {
  * stats. A crash there would be this ability breaking unrelated code.
  */
 export function abilityResistsWarp(entity: DungeonEntity): boolean {
-    return entity.stats ? mechanicOf(entity)?.kind === 'warpImmunity' : false;
+    return !!mechanicOf(entity, 'warpImmunity');
 }
 
 /** Sticky Hold — the holder never has its held item shaken loose. */
 export function abilityAnchorsItem(entity: DungeonEntity): boolean {
-    return mechanicOf(entity)?.kind === 'itemAnchor';
+    return !!mechanicOf(entity, 'itemAnchor');
 }
 
 /** Truant — casting a move leaves the holder unable to act next turn. */
 export function abilityPausesAfterMove(entity: DungeonEntity): boolean {
-    return mechanicOf(entity)?.kind === 'pauseAfterMove';
+    return !!mechanicOf(entity, 'pauseAfterMove');
 }
 
 /** Pickup — an empty-handed holder finds a floor item on entry. */
 export function abilityPicksUpOnFloorEntry(entity: DungeonEntity): boolean {
-    return mechanicOf(entity)?.kind === 'floorEntryPickup';
+    return !!mechanicOf(entity, 'floorEntryPickup');
 }
 
 /** Bad Dreams — what it does to sleepers, or undefined when not held. */
 export function abilitySleepAura(
     entity: DungeonEntity,
 ): { damage: number; radius: number } | undefined {
-    const mechanic = mechanicOf(entity);
-    if (mechanic?.kind !== 'sleepAura') return undefined;
-    return { damage: mechanic.damage, radius: mechanic.radius };
+    const mechanic = mechanicOf(entity, 'sleepAura');
+    return mechanic ? { damage: mechanic.damage, radius: mechanic.radius } : undefined;
 }
 
 /**
@@ -361,10 +480,10 @@ export function abilityPairSpecialScalar(
     attacker: DungeonEntity,
     companions: readonly DungeonEntity[],
 ): number {
-    const partner = PLUS_MINUS_PARTNER[activeAbility(attacker) ?? ''];
-    if (!partner) return 1;
+    const partners = activeAbilities(attacker).map(a => PLUS_MINUS_PARTNER[a]).filter(Boolean);
+    if (partners.length === 0) return 1;
     const paired = companions.some(
-        c => c.id !== attacker.id && c.stats.hp > 0 && activeAbility(c) === partner,
+        c => c.id !== attacker.id && c.stats.hp > 0 && activeAbilities(c).some(a => partners.includes(a)),
     );
     return paired ? BALANCE.abilities.plusMinusSpecialScalar : 1;
 }
@@ -377,7 +496,7 @@ export function abilitySuppressesExplosions(
         e =>
             e &&
             e.stats.hp > 0 &&
-            mechanicOf(e)?.kind === 'suppressExplosions',
+            !!mechanicOf(e, 'suppressExplosions'),
     );
 }
 
@@ -396,8 +515,8 @@ export function resolveFloorWeatherSetter(
 ): FloorWeatherSet | undefined {
     for (const entity of entities) {
         if (!entity) continue;
-        const mechanic = mechanicOf(entity);
-        if (mechanic?.kind === 'weatherSetter') return mechanic.weather;
+        const mechanic = mechanicOf(entity, 'weatherSetter');
+        if (mechanic) return mechanic.weather;
     }
     return undefined;
 }
@@ -435,10 +554,24 @@ export function resolveDefenderOnHit(
     hooks: AbilityHitHooks,
 ): void {
     if (attacker.stats.hp <= 0 || attacker.id === defender.id || damageDealt <= 0) return;
-    const mechanic = mechanicOf(defender);
-    if (!mechanic) return;
-    const ability = abilityOf(defender) ?? '';
+    // Each of the defender's abilities reacts in slot order (a Pokémon has
+    // both, Explorers of Sky's rule), so a one-ability body draws exactly
+    // what it drew before.
+    for (const { name, mechanic } of mechanicsOf(defender)) {
+        if (attacker.stats.hp <= 0) return;
+        reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic);
+    }
+}
 
+function reactToHit(
+    attacker: DungeonEntity,
+    defender: DungeonEntity,
+    move: PMDMove | null,
+    damageDealt: number,
+    hooks: AbilityHitHooks,
+    ability: string,
+    mechanic: PMDAbilityMechanic,
+): void {
     switch (mechanic.kind) {
         case 'contactStatus':
             // Any damaging hit by another Pokémon, physical or special, as
@@ -473,6 +606,8 @@ export function resolveDefenderOnHit(
             break;
         case 'contactRecoil': {
             // Rough Skin: attacker loses a fraction of the damage it dealt.
+            // Magic Guard on the attacker: nothing but a direct hit hurts it.
+            if (abilityBlocksIndirectDamage(attacker)) break;
             const amount = Math.max(1, Math.floor(damageDealt * mechanic.fraction));
             hooks.dealRecoil(attacker, amount);
             hooks.addMessage('dungeon.log.ability.hurt', {

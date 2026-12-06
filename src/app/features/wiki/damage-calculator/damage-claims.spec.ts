@@ -88,7 +88,12 @@ function body(
     ability?: string,
 ): DungeonEntity {
     const stats = createEntityStats(speciesName, LEVEL);
-    if (ability !== undefined) stats.ability = ability;
+    // The named ability alone: the species' second (a body has both,
+    // Explorers of Sky) would otherwise speak for it.
+    if (ability !== undefined) {
+        stats.ability = ability;
+        delete stats.secondAbility;
+    }
     return {
         id,
         speciesName,
@@ -442,12 +447,12 @@ describe('damage claims: the resolver\'s layers (combat-resolver.ts, landed-dama
         expect(guts.damage).toBeGreaterThan(clean.damage);
     });
 
-    it('DEFECT: a Gastro Acid-suppressed Guts holder skips the burn cut too (the resolver reads stats.ability)', () => {
+    it('a Gastro Acid-suppressed Guts holder takes the burn cut like anyone (fixed: the resolver read stats.ability)', () => {
         const suppressed = { statuses: [status('burn'), status('gastroAcid')] };
         const gutsSuppressed = strike(player('Machop', 'Guts', suppressed), foe('Rattata'), 'Karate Chop', 0.5);
-        const clean = strike(player('Machop', 'No Guard'), foe('Rattata'), 'Karate Chop', 0.5);
-        // No Guts ×2 (suppressed) and no burn ×0.75 either: the clean number.
-        expect(gutsSuppressed.damage).toBe(clean.damage);
+        const burnedPlain = strike(player('Machop', 'Pickup', { statuses: [status('burn')] }), foe('Rattata'), 'Karate Chop', 0.5);
+        // No Guts ×2 (suppressed), and the burn ×0.75 lands as on anyone.
+        expect(gutsSuppressed.damage).toBe(burnedPlain.damage);
     });
 
     it(`enemy tuning: ×${BALANCE.enemyDamageScalar}, ×${BALANCE.enemyRangedPenalty} more at range, ROUNDED (doc 01 says 0.8/0.7 and round down)`, () => {

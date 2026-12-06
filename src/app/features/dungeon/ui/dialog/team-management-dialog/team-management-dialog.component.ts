@@ -68,6 +68,7 @@ import { filterableTypes } from '../../../../../shared/lib/roster/species-filter
 import { describeStatus, rosterStatusSubject } from '../../../lib/status/describe-status';
 import { StatusSheetComponent } from '../../status-sheet/status-sheet.component';
 import {
+    eosAbilities,
     getPMDSpecies,
     getPMDMove,
     describeMove,
@@ -2300,12 +2301,13 @@ export class TeamManagementDialogComponent {
         const species = getPMDSpecies(member.species);
         const types: TypeName[] = species?.types ?? ['Normal'];
 
-        const abilityName = species?.abilities['0'];
+        // Both abilities, as a dungeon body has them (Explorers of Sky).
         // Prefer the PMD-authentic ability text; fall back to the mainline
         // @pkmn shortDesc for abilities the classic PMD list didn't cover.
-        const abilityDesc = abilityName
-            ? getPMDAbilityDesc(abilityName) ?? gen.abilities.get(abilityName)?.shortDesc
-            : undefined;
+        const abilityLines = eosAbilities(member.species).map(name => {
+            const desc = getPMDAbilityDesc(name) ?? gen.abilities.get(name)?.shortDesc;
+            return desc ? `${name} — ${desc}` : name;
+        });
 
         const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
         const xp =
@@ -2348,11 +2350,7 @@ export class TeamManagementDialogComponent {
 
         return {
             types: types.join(' · '),
-            ability: abilityName
-                ? abilityDesc
-                    ? `${abilityName} — ${abilityDesc}`
-                    : abilityName
-                : '—',
+            ability: abilityLines.length ? abilityLines.join(' / ') : '—',
             iq: this.t('story.register.detail.iq-group', { iq: iqLabel(member.iq ?? 0), group: iqGroup }),
             xp,
             weak: weak.join(', ') || this.t('story.register.detail.nothing'),
@@ -2396,7 +2394,7 @@ export class TeamManagementDialogComponent {
     }
 
     protected abilityOf(member: PmdRosterEntry): string {
-        return getPMDSpecies(member.species)?.abilities['0'] ?? '—';
+        return eosAbilities(member.species).join(' / ') || '—';
     }
 
     /**

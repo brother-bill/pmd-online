@@ -67,6 +67,7 @@ import {
     drawsAttacks,
     hasAfflictingStatus,
     hasStatus,
+    isExposed,
     isInvisibleToEnemies,
     isPoisoned,
     mapDexStatus,
@@ -83,7 +84,7 @@ import {
     type AllyDamageOption,
 } from './ally-move-scoring';
 import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
-import { activeAbility } from './ability-engine';
+import { activeAbilities, activeAbility } from './ability-engine';
 
 /**
  * PMD-faithful enemy AI.
@@ -344,7 +345,7 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // not yet linked. Heal Block is the plain affliction it looks like.
         paused: s => scoreIfAnyTargetLacks(s, 'paused', BALANCE.aiStatusMoveScore),
         gastroAcid: s =>
-            s.targets.some(t => !!t.stats.ability && !hasStatus(t, 'gastroAcid'))
+            s.targets.some(t => activeAbilities(t).length > 0)
                 ? BALANCE.aiStatusMoveScore
                 : 0,
         destinyBond: s => scoreIfAnyTargetLacks(s, 'destinyBond', BALANCE.aiStatusMoveScore),
@@ -728,6 +729,9 @@ function sureDamage(
             defenderStatStages: foe.stats.statStages,
             attackerAbility: activeAbility(attacker),
             defenderAbility: activeAbility(foe),
+            attackerAbilities: activeAbilities(attacker),
+            defenderAbilities: activeAbilities(foe),
+            ...(isExposed(foe) ? { defenderExposed: true } : {}),
             attackerHpFraction: attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
             defenderHpFraction: foe.stats.maxHp > 0 ? foe.stats.hp / foe.stats.maxHp : 1,
             attackerHasStatus: hasAfflictingStatus(attacker),
