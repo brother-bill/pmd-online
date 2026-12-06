@@ -65,8 +65,26 @@ const SPRINT_PX_PER_SECOND = 240;
  * report it replaced moved a whole send's worth, 3× a 60 fps frame.
  */
 const GLIDE_HEADROOM = 2.5;
-/** How far each leg walks, plot px: from below the door it stays on open ground (128 ran into the camp's edge). */
+/** How far each run of a leg walks, plot px: from below the door it stays on open ground (128 ran into the camp's edge). */
 const LEG_PX = 64;
+/**
+ * The fewest drawn frames that MOVE the body a leg is judged on. A leg is
+ * as many frames as the observer draws while the body moves, not a
+ * distance: one run of `LEG_PX` is 0.4s at a walk, two or three frames on a
+ * software-rendered runner drawing two views at ~5 fps, and nightly
+ * 47502985958 (2026-12-05) drew fewer than three of the host's walk. Two
+ * CPUs shared with two busy loops drew one or two frames a run here,
+ * 350-680ms apart.
+ */
+const MIN_LEG_FRAMES = 3;
+/**
+ * The most runs a leg takes to show `MIN_LEG_FRAMES`, odd: out, then back
+ * and out again, each `LEG_PX`, so the leg ends where one run would have and
+ * the walker covers the same open ground however slowly the observer draws
+ * (an even count put the sprint on ground east of the door, where it stuck).
+ * A box drawing faster than ~8 fps sees them in the first run.
+ */
+const MAX_LEG_RUNS = 7;
 
 const partyPeers = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.partyPeers().length as number);
@@ -180,6 +198,23 @@ async function walkLeg(page: Page, keys: readonly string[], px: number): Promise
     }
 }
 
+/** `keys` the other way along the leg: a walk west comes back east, a sprint east goes back west. */
+function mirrored(keys: readonly string[]): string[] {
+    return keys.map(key => (key === 'ArrowLeft' ? 'ArrowRight' : key === 'ArrowRight' ? 'ArrowLeft' : key));
+}
+
+/** How many of the observer's frames so far moved the sampled body (the `moving` of `glideReport`). */
+async function movingFrames(page: Page): Promise<number> {
+    return page.evaluate(() => {
+        const samples = (window as any).__glideSamples.samples as { x: number; y: number }[];
+        let moved = 0;
+        for (let i = 1; i < samples.length; i++) {
+            if (Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y) > 1e-3) moved++;
+        }
+        return moved;
+    });
+}
+
 /** What the samples say: the largest frame's move against its sprint allowance, and how often it stood still mid-walk. */
 function glideReport(samples: readonly Sample[]) {
     const steps = samples.slice(1).map((sample, i) => {
@@ -196,6 +231,7 @@ function glideReport(samples: readonly Sample[]) {
     const worst = walk.reduce((max, step) => (step.d / step.allowed > max.d / max.allowed ? step : max), walk[0] ?? { dt: 0, d: 0, allowed: 1 });
     return {
         frames: walk.length,
+        moved: walk.filter(step => step.d > 1e-3).length,
         travelled: walk.reduce((sum, step) => sum + step.d, 0),
         medianDtMs: dts[Math.floor(dts.length / 2)] ?? 0,
         worst,
@@ -225,17 +261,29 @@ async function bodySettled(page: Page, what: string): Promise<void> {
     throw new Error(`${what}: the body never settled: ${JSON.stringify(why)}`);
 }
 
-/** One leg of `walker`'s, sampled on `observer`'s 3D view from a standing start to a standing finish. */
+/**
+ * One leg of `walker`'s, sampled on `observer`'s 3D view from a standing
+ * start to a standing finish: a run of `LEG_PX`, then back and out again
+ * until the observer has drawn the body moving on `MIN_LEG_FRAMES` frames
+ * (or `MAX_LEG_RUNS` runs have gone, and `expectSmooth` says how few it
+ * drew).
+ */
 async function sampleLeg(observer: Player, walker: Player, keys: readonly string[], leg: string): Promise<ReturnType<typeof glideReport>> {
     await startSampling(observer.page, walker.selfId);
     await bodySettled(observer.page, `${walker.name} before the ${leg}`);
     await observer.page.evaluate(() => { (window as any).__glideSamples.samples.length = 0; });
     await walkLeg(walker.page, keys, LEG_PX);
+    let runs = 1;
+    while (runs < MAX_LEG_RUNS && (await movingFrames(observer.page)) < MIN_LEG_FRAMES) {
+        await walkLeg(walker.page, mirrored(keys), LEG_PX);
+        await walkLeg(walker.page, keys, LEG_PX);
+        runs += 2;
+    }
     await bodySettled(observer.page, `${walker.name} after the ${leg}`);
     const report = glideReport(await stopSampling(observer.page));
     await test.info().attach(`${walker.name}'s ${leg} as ${observer.name} saw it`, {
         contentType: 'application/json',
-        body: JSON.stringify({ ...report, over: report.over.slice(0, 10) }, null, 1),
+        body: JSON.stringify({ ...report, runs, over: report.over.slice(0, 10) }, null, 1),
     });
     return report;
 }
@@ -255,14 +303,15 @@ async function sampleWhileWalking(observer: Player, walker: Player): Promise<Ret
 }
 
 function expectSmooth(report: ReturnType<typeof glideReport>, who: string): void {
-    // A software-rendered runner draws two views at ~5 fps, so a leg is a handful of frames there.
-    expect(report.frames, `${who}: enough drawn frames of the leg`).toBeGreaterThanOrEqual(3);
+    // A software-rendered runner draws two views at ~5 fps, so a leg walks on until it is a handful of frames there (`sampleLeg`).
+    expect(report.moved, `${who}: enough drawn frames of the leg`).toBeGreaterThanOrEqual(MIN_LEG_FRAMES);
     expect(report.travelled, `${who}: the body crossed the leg`).toBeGreaterThan(LEG_PX * 0.8);
     expect(report.over, `${who}: a frame moved the body further than a sprint covers in it (worst ${JSON.stringify(report.worst)})`).toEqual([]);
     // A body that waits for the next report stands still on the frames between
     // reports (two in three at 60 fps). That only shows where frames come faster
     // than reports; on a runner drawing slower than 20 fps every frame has one.
-    // Each leg is sampled from a standing start, so a rest is not counted.
+    // Each leg is sampled from a standing start, so a rest is not counted, and
+    // at these frame rates a leg is one run, so no turn back is either.
     if (report.medianDtMs < 40) expect(report.stillShare, `${who}: frames the walking body stood still`).toBeLessThan(0.15);
 }
 

@@ -81,7 +81,7 @@ describe('MoveDetailsComponent', () => {
         const sleep = render('Sleep Powder');
         expect(field(sleep, 'category').value).toBe('Status');
         expect(field(sleep, 'power').value).toBe('None');
-        expect(field(sleep, 'accuracy').value).toBe('75%');
+        expect(field(sleep, 'accuracy').value).toBe('80%'); // EoS's, not mainline's 75
         expect(field(sleep, 'range').value).toBe('All 8 tiles around the user');
 
         const dance = render('Swords Dance');

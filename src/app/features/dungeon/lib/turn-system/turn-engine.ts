@@ -77,7 +77,7 @@ import {
     wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
-import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import {
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
@@ -95,14 +95,15 @@ import {
     levelForXp,
     linkAccuracyScale,
     linkBoxRequiredAt,
+    learnLevelUpMoves,
     linksAfterAppend,
-    movesLearnedAtLevel,
     moveSlot,
     normalizeMoveLinks,
     shareXp,
     toggleMoveLink,
     wildRecruitChance,
     xpForLevel,
+    xpToNextLevel,
     xpYield,
     PMD_RECRUIT_DATA,
     bankedLevel,
@@ -161,6 +162,7 @@ import {
 import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
+import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
@@ -238,6 +240,12 @@ export interface PlayerStrike {
     hits: ReplicatedHit[];
     /** Every log line the strike printed here, in order — the event carries them. */
     log: LogLine[];
+    /**
+     * Volt Switch traded tiles with this teammate player (`swapTeammates`).
+     * Neither body moved here: the floor host orders both steps behind the
+     * strike (`FloorHost.resolvedStrike`).
+     */
+    swapWith?: string;
 }
 
 /**
@@ -530,6 +538,13 @@ export class TurnEngine implements TurnEngineContext {
      */
     strikesViaHost?: () => boolean;
     /**
+     * Co-op: the floor host orders a Volt Switch trade between two players
+     * (`PlayerStrike.swapWith` → `HostStrikeOutcome.swapWith`, doc 55). True
+     * on a host-combat floor. Unset, or false (a spar, a legacy floor), and
+     * such a trade is refused: nobody would move the other player's body.
+     */
+    partySwapsOrdered?: () => boolean;
+    /**
      * Send one of our strikes to the floor host (doc 55 §4.4). Null when it
      * could not be sent (the floor is recovering), which ends the swing.
      */
@@ -765,10 +780,24 @@ export class TurnEngine implements TurnEngineContext {
     private attackMirror: { action: EntityAction; sent: boolean } | null = null;
     /** Lines `addMessage` printed while one mirrored strike resolved (`resolveMirrored`). */
     private strikeLog: LogLine[] | null = null;
+    /** The teammate player one mirrored strike traded tiles with (`swapTeammates`), for its `swapWith`. */
+    private strikeSwap: string | null = null;
+    /**
+     * The walks of the trades a strike made (`swapTeammates`). The grid
+     * moved at the hit frame; the bodies walk once the swing is over
+     * (`playSwapWalks`), so a sprite is never tweened out of its own attack.
+     */
+    private swapWalks: (() => void)[] = [];
     /** …and where each of its targets' lines end (`endTargetHit`, doc 55 §4.2). */
     private strikeLogEnds: Map<CombatResult, number> | null = null;
     /** The scene's lines about the target being hit now (`addLocalMessage`); null between hits. */
     private targetHitLines: LogLine[] | null = null;
+
+    /**
+     * PUPPET: wild Pokémon whose replayed strike was a Volt Switch, until
+     * their next ordered step, which may be its trade (`applyReplicatedEnemyMove`).
+     */
+    private readonly voltSwitchers = new Set<string>();
 
     /** Wakes a loop parked on the closed turn gate (`waitForTurnGate`). */
     private wakeTurnGate: (() => void) | null = null;
@@ -917,6 +946,12 @@ export class TurnEngine implements TurnEngineContext {
     async promptMoveReplace(entity: DungeonEntity, newMove: string): Promise<string | null> {
         return this.onMoveReplacePrompt ? this.onMoveReplacePrompt(entity, newMove) : null;
     }
+
+    /**
+     * A TM taught `entity` a move (`ItemUseHandler`, after the disc is
+     * spent): the scene writes the moveset to the roster there and then.
+     */
+    onMoveTaught?: (entity: DungeonEntity) => void;
 
     /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
@@ -1795,6 +1830,7 @@ export class TurnEngine implements TurnEngineContext {
                     enemy.destroy();
                     this.ppTracker.removeEntity(enemy.id);
                     this.enemies = this.enemies.filter(e => e.id !== enemy.id);
+                    this.rallyRetaliators(enemy);
                     enemies.splice(i, 1);
                     sweptEnemy = true;
                 }
@@ -3743,6 +3779,7 @@ export class TurnEngine implements TurnEngineContext {
             } catch (error) {
                 this.flushTargetHitLines();
                 this.areaHits.abortStrike();
+                this.swapWalks = [];
                 throw error;
             }
             const landed = this.areaHits.endStrike(results);
@@ -3759,6 +3796,7 @@ export class TurnEngine implements TurnEngineContext {
             await this.awaitAnimation(
                 animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
             );
+            this.playSwapWalks();
             first = false;
         }
     }
@@ -3783,6 +3821,7 @@ export class TurnEngine implements TurnEngineContext {
         this.onPlayerStrikeResolving?.();
         let results: CombatResult[] = [];
         this.strikeLog = [];
+        this.strikeSwap = null;
         const logEnds = new Map<CombatResult, number>();
         this.strikeLogEnds = logEnds;
         try {
@@ -3790,7 +3829,9 @@ export class TurnEngine implements TurnEngineContext {
             return results;
         } finally {
             const log = this.strikeLog;
+            const swapWith = this.strikeSwap;
             this.strikeLog = null;
+            this.strikeSwap = null;
             this.strikeLogEnds = null;
             const followUp = mirror.sent;
             mirror.sent = true;
@@ -3811,6 +3852,7 @@ export class TurnEngine implements TurnEngineContext {
                     logEnds,
                 ),
                 log,
+                ...(swapWith !== null ? { swapWith } : {}),
             });
         }
     }
@@ -4823,6 +4865,9 @@ export class TurnEngine implements TurnEngineContext {
      * has not reached its hit on this screen yet (doc 51 §2).
      */
     removeEntity(entity: DungeonEntity, opts: { keepBody?: boolean } = {}): void {
+        // Asked before the removal: a body taken off twice (a second report
+        // of one faint) rallies its Retaliate teammates once.
+        const onBoard = this.entityGrid.getById(entity.id) === entity || this.enemies.includes(entity);
         this.entityGrid.remove(entity);
         // The leader only leaves the BOARD. Its body outlives the faint: in
         // a party it goes down as a spectator and a teammate's seed stands
@@ -4835,8 +4880,32 @@ export class TurnEngine implements TurnEngineContext {
         if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
+        if (onBoard) this.rallyRetaliators(entity);
         if (!opts.keepBody) entity.destroy();
         this.checkAnnihilationVictory();
+    }
+
+    /**
+     * Retaliate (`retaliate.ts`): a teammate that FAINTED (a walk-off, a
+     * recruit or a cleared board leaves at HP above 0) sharply raises the
+     * Attack of everyone on its side who knows the move. Every faint that
+     * leaves the board passes here or the enemy phase's dead-sweep.
+     *
+     * The leader is not among the fallen: its faint ends a solo run, and in
+     * a party it goes down as a spectator beside teammates whose bodies are
+     * their own clients'. A puppet raises no enemy: the floor host owns
+     * enemy stages, as it owns their HP.
+     */
+    private rallyRetaliators(fallen: DungeonEntity): void {
+        if (fallen.stats.hp > 0 || fallen.isDecoy || fallen.isRemotePeer) return;
+        const enemySide = isEnemy(fallen);
+        if (enemySide && this.isPuppet()) return;
+        const team = enemySide ? this.enemies : [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        const lines: LogLine[] = [];
+        for (const mate of retaliators(fallen, team)) {
+            CombatResolver.applyStatStageDeltas(mate, { ...RETALIATE_ATTACK_DELTA }, lines, this);
+        }
+        for (const line of lines) this.addMessage(line);
     }
 
     /** Read live replicas for the two-browser probe, independent of UI snapshots. */
@@ -5898,6 +5967,68 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * TurnEngineContext: Volt Switch's trade (`CombatResolver`'s
+     * `switchWithTeammateBehind`, which has judged the pair). Solo, the two
+     * trade tiles now and walk once the swing is over. On a shared floor a
+     * player's tile is the floor host's to order: our own leader's trade
+     * with a teammate player is recorded for the strike's `swapWith`, and
+     * the only bodies traded here are the host's own wild Pokémon, which it
+     * announces like any step. Anything else there (an escort, our leader
+     * with one) is refused rather than moved on one screen.
+     */
+    swapTeammates(user: DungeonEntity, mate: DungeonEntity): boolean {
+        if (user.isRemotePeer || mate.isRemotePeer) {
+            if (user !== this.playerAdapter || !mate.isRemotePeer) return false;
+            if (this.strikeLog === null || this.strikeSwap !== null || this.partySwapsOrdered?.() !== true) return false;
+            this.strikeSwap = (mate as RemotePeerEntity).peerId;
+            return true;
+        }
+        if (this.mpRoundMode?.() === true && (this.isPuppet() || !isEnemy(user) || !isEnemy(mate))) return false;
+        const from = { ...user.position };
+        const to = { ...mate.position };
+        this.entityGrid.swapEntities(user, mate);
+        if (user === this.playerAdapter || mate === this.playerAdapter) {
+            this.store.setOnShopCarpet(this.dungeonState.isShopTileAt(this.playerAdapter.position.x, this.playerAdapter.position.y));
+            this.markTilesAroundPlayer(this.playerAdapter.position);
+        }
+        this.store.syncEntities(this.snapshotEntities());
+        this.swapWalks.push(() => {
+            this.walkSwapped(user, from, to);
+            this.walkSwapped(mate, to, from);
+        });
+        return true;
+    }
+
+    /** Play the walks `swapTeammates` queued, once the strike's swing is over. */
+    private playSwapWalks(): void {
+        const walks = this.swapWalks;
+        this.swapWalks = [];
+        for (const walk of walks) walk();
+    }
+
+    /**
+     * One half of a Volt Switch trade, drawn: the leader walks under the
+     * order (a warp flight when it cannot, `displaceWalkTo`), anybody else
+     * walks on its own tween chain. A wild Pokémon's step is announced to the
+     * party, and an escort's, as every displacement of theirs is.
+     */
+    private walkSwapped(entity: DungeonEntity, from: GridPosition, to: GridPosition): void {
+        if (entity.stats.hp <= 0) return;
+        const direction = deltaToDir(to.x - from.x, to.y - from.y);
+        if (entity === this.playerAdapter) {
+            this.playerAdapter.displaceWalkTo(to);
+            return;
+        }
+        this.queueReplicatedMoveAnim(entity.id, () =>
+            entity.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
+        );
+        this.announceEscortMove(entity, to, direction);
+        if (isEnemy(entity) && !this.isPuppet()) {
+            this.onEnemyActed?.(entity, { type: 'move', direction, targetPosition: { ...to } });
+        }
+    }
+
+    /**
      * The displacement every warp and placement shares: grid, sprite, the
      * shop's theft rule, escort and enemy announcements, the store sync.
      */
@@ -5983,6 +6114,7 @@ export class TurnEngine implements TurnEngineContext {
     applyReplicatedEnemyMove(enemyId: string, to: GridPosition, direction: Direction8): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
+        const voltSwitched = this.voltSwitchers.delete(enemyId);
         const oldPos = { ...enemy.position };
         const isKeeper = enemyId === KECLEON_SHOPKEEPER_ID;
         // On the host this is only ever a trade somebody made with him
@@ -6003,6 +6135,40 @@ export class TurnEngine implements TurnEngineContext {
             occupant &&
             occupant !== enemy &&
             isWalkingPartyAlly(occupant) &&
+            this.entityGrid.isIndexed(enemy) &&
+            chebyshev(oldPos, to) === 1
+        ) {
+            this.entityGrid.swapEntities(enemy, occupant);
+            this.store.syncEntities(this.snapshotEntities());
+            this.queueReplicatedMoveAnim(enemyId, () =>
+                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
+            );
+            this.queueReplicatedMoveAnim(occupant.id, () =>
+                occupant.executeAction(
+                    {
+                        type: 'move',
+                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
+                        targetPosition: oldPos,
+                    },
+                    this,
+                ),
+            );
+            return;
+        }
+        // Volt Switch between two wild Pokémon (`swapTeammates`): the host
+        // orders the user's half first, a step onto its partner's tile, and
+        // it arrives with the partner still standing there. That is the
+        // trade; the partner's own order then finds it already home. Only
+        // the step right behind a replayed Volt Switch trades: any other
+        // step onto a body keeps waiting for the tile, as before.
+        if (
+            voltSwitched &&
+            occupant &&
+            occupant !== enemy &&
+            isEnemy(occupant) &&
+            !occupant.isPassive &&
+            !occupant.isDecoy &&
+            occupant.stats.hp > 0 &&
             this.entityGrid.isIndexed(enemy) &&
             chebyshev(oldPos, to) === 1
         ) {
@@ -6162,6 +6328,9 @@ export class TurnEngine implements TurnEngineContext {
         moveName?: string,
         hits?: ReplicatedHit[],
     ): Promise<void> {
+        // Now, not when the replay runs: the trade's steps are ordered right
+        // behind this attack and may be applied before its replay starts.
+        if (moveName !== undefined && getMoveMechanics(moveName).swapsBehind) this.voltSwitchers.add(enemyId);
         const replay = this.replicatedEnemyAttackQueue.then(() =>
             this.replayEnemyAttack(enemyId, direction, moveName, hits),
         );
@@ -6552,6 +6721,31 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Probe/debug: lay an ordinary staircase (the floor's way down, neither
+     * hidden nor sealed) on the tile `dx`/`dy` from the leader, and report
+     * the tile (`__pmdTestApi.placeStairs`, #5511 part 4).
+     *
+     * For the two-client stairs spec: a generated floor's exit is wherever
+     * the seed put it, and walking a leader there measures the route, not
+     * the prompt. One step onto this tile is the real step, through the real
+     * tile handler and stairs prompt. Local only, like `debugPlaceFloorItem`:
+     * stairs are not shared floor state, and a party's vote carries only the
+     * floor number, so each client lays its own beside its own leader.
+     *
+     * Refused (null) on the leader's own tile, on a tile the leader cannot
+     * enter, and on one somebody stands on: a step there would be a turn to
+     * face them, never the stairs.
+     */
+    debugPlaceStairs(dx: number, dy: number): GridPosition | null {
+        if (dx === 0 && dy === 0) return null;
+        const pos = this.playerAdapter.position;
+        const at = { x: pos.x + dx, y: pos.y + dy };
+        if (!this.isWalkableFor(this.playerAdapter, at) || this.entityGrid.getAt(at)) return null;
+        this.dungeonState.setStairsAt(at.x, at.y);
+        return at;
+    }
+
+    /**
      * Probe/debug: take what is on a tile through the REAL tile handler —
      * same pickup, same `ITEM_PICKED_UP`, same multiplayer claim as walking
      * onto it. `dx`/`dy` are relative to the leader and default to its own
@@ -6916,6 +7110,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.sealedMoves = undefined;
         stats.grudge = undefined;
         stats.protectGuard = undefined;
+        stats.statusRecovery = undefined;
         stats.lastMoveUsed = undefined;
         stats.lastMoveFailed = undefined;
         this.fatalDamage = null;
@@ -7793,8 +7988,12 @@ export class TurnEngine implements TurnEngineContext {
             getAllCombatants: () => this.getAllCombatants(),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
+            swapTeammates: (user, mate) => this.swapTeammates(user, mate),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
+            learnLevelUpMoves: (entity, oldLevel, newLevel) =>
+                this.learnLevelUpMoves(entity, oldLevel, newLevel),
+            moveTaught: entity => this.onMoveTaught?.(entity),
         };
     }
 
@@ -8162,11 +8361,16 @@ export class TurnEngine implements TurnEngineContext {
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
-            // leader's — the 50% ally split was invisible before
-            this.addMessage('dungeon.log.exp.gained', {
-                name: who(member),
-                amount: gained,
-            });
+            // leader's — the 50% ally split was invisible before — with
+            // what is left to the next REAL level (Discord request
+            // 2026-12-05), the same reading as the HUD's EXP bar.
+            const toNext = xpToNextLevel(member.stats.level, member.stats.xp);
+            this.addMessage(
+                toNext ? 'dungeon.log.exp.gained-next' : 'dungeon.log.exp.gained',
+                toNext
+                    ? { name: who(member), amount: gained, remaining: toNext.remaining, level: toNext.next }
+                    : { name: who(member), amount: gained },
+            );
 
             // First-clear cap (doc 02 §3.1): the XP is the real Pokémon's and
             // stays banked; the body keeps fighting at the cap. The log still
@@ -8202,52 +8406,33 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
-    private async learnLevelUpMoves(
+    /**
+     * The shared learnset walk (`learnLevelUpMoves`, `move-learn.ts`) with this engine's
+     * PP tracker, log, keep-4 dialog and the leader's move links. The XP
+     * path and a level-raising item (`TurnEngineContext.learnLevelUpMoves`)
+     * both come through here, so a level learns the same moves however it
+     * was gained. Public, and on the class rather than only on the
+     * `withClaimedPositions` wrapper: the player's item use passes the
+     * engine itself as the context (see `getAllyTactic`).
+     */
+    learnLevelUpMoves(
         entity: DungeonEntity,
         oldLevel: number,
         newLevel: number,
     ): Promise<void> {
-        for (let level = oldLevel + 1; level <= newLevel; level++) {
-            const learned = await movesLearnedAtLevel(entity.speciesName, level);
-            for (const moveName of learned) {
-                if (entity.moves.includes(moveName)) continue;
-                if (entity.moves.length < 4) {
-                    entity.moves.push(moveName);
-                    this.ppTracker.addMove(entity.id, moveName);
-                    // A new slot arrives unlinked (doc 30 §1.6): joining the
-                    // chain that happened to end above it would link two
-                    // moves the player never chose to link.
-                    if (entity.isPlayer) {
-                        this.playerMoveLinks = linksAfterAppend(
-                            entity.moves,
-                            this.playerMoveLinks,
-                        );
-                    }
-                    this.addMessage('dungeon.log.move.learned', {
-                        name: who(entity),
-                        move: moveName,
-                    });
-                    continue;
+        return learnLevelUpMoves(entity, oldLevel, newLevel, {
+            ppTracker: this.ppTracker,
+            addMessage: (key, params) => this.addMessage(key, params),
+            promptMoveReplace: (learner, newMove) =>
+                this.tracked('move-replace-prompt', this.promptMoveReplace(learner, newMove)),
+            // A new slot arrives unlinked (doc 30 §1.6): joining the chain
+            // that happened to end above it would link two moves the player
+            // never chose to link.
+            onMoveAppended: learner => {
+                if (learner.isPlayer) {
+                    this.playerMoveLinks = linksAfterAppend(learner.moves, this.playerMoveLinks);
                 }
-                // Keep-4 flow (doc 03 §5): the scene's dialog picks the forget
-                const forget = await this.tracked('move-replace-prompt', this.promptMoveReplace(entity, moveName));
-                if (forget && entity.moves.includes(forget)) {
-                    entity.moves[entity.moves.indexOf(forget)] = moveName;
-                    this.ppTracker.replaceMove(entity.id, forget, moveName);
-                    if (entity.isPlayer && 'defaultMoveName' in entity) {
-                        // keep the quick-attack binding valid
-                        (entity as { defaultMoveName?: string }).defaultMoveName =
-                            entity.moves[0];
-                    }
-                    this.addMessage('dungeon.log.move.replaced', {
-                        name: who(entity),
-                        forgot: forget,
-                        move: moveName,
-                    });
-                } else {
-                    this.addMessage('dungeon.log.move.kept', { name: who(entity) });
-                }
-            }
-        }
+            },
+        });
     }
 }

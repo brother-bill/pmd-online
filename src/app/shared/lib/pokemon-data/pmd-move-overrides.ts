@@ -99,6 +99,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // power at the sibling's ×1 point, and the later Mystery Dungeon games'
     // reading where they have the move (Bulbapedia).
     electroball: { pmdPower: 60, damageRule: 'faster-user' }, // Gyro Ball turned round: ×1.5 when faster (GtI, SMD); 60 at equal Speed
+    // Ruled here, not by @smogon/calc's own Acrobatics case: the rule renames
+    // the move for the calc, so no dungeon item name reaches its item checks.
+    acrobatics: { damageRule: 'empty-hand' }, // ×2 only when the user holds no item (SMD); the dex's 55 with one
     heavyslam: { pmdPower: 40, damageRule: 'weight-ratio' }, // Low Kick's weight classes over both weights (GtI, SMD)
     heatcrash: { pmdPower: 40, damageRule: 'weight-ratio' }, // as Heavy Slam
     hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
@@ -110,9 +113,12 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // term; a mainline 0x match-up is still no effect. Psywave alone takes
     // type matchup and STAB, as in EoS.
     sonicboom: { damageRule: 'fixed' },
-    // The user's real HP (the main series' rule; Gates to Infinity leaves the
-    // user at 1 HP instead). The faint is the self-KO rule's (§3.16).
-    finalgambit: { damageRule: 'fixed' },
+    // The user's real HP (the main series' rule). What it costs the user is
+    // the self-KO rule's (§3.16, §4.5): 1 HP left, as Memento leaves it.
+    finalgambit: {
+        damageRule: 'fixed',
+        pmdDescription: "Deals damage equal to the user's HP. If it lands, the user is left with 1 HP.",
+    },
     superfang: { damageRule: 'fixed', particleKey: 'Fangs_RSE' }, // the GBA-style bite; fails on 1 HP (EoS)
     naturesmadness: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
     ruination: { damageRule: 'fixed' }, // Super Fang's rule, no EoS counterpart
@@ -217,8 +223,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     airslash: { particleKey: 'Air_Slash_Particle' },
 
     // ─── Particles for AoE (ranges from canon) ───
-    explosion: { particleKey: 'Explosion' },
-    selfdestruct: { particleKey: 'Explosion' },
+    // The explosions' bite is EoS's flat one (doc 83 §3.16, `move-rules/self-ko.ts`).
+    explosion: { particleKey: 'Explosion', damageRule: 'fixed' },
+    selfdestruct: { particleKey: 'Explosion', damageRule: 'fixed' },
+    // Self-Destruct's blast: doc 83 §4.5's rule for a non-EoS explosion.
+    mistyexplosion: {
+        damageRule: 'fixed',
+        pmdDescription:
+            'The user explodes as Self-Destruct does: every Pokémon next to it, the user too, is caught. A teammate loses half its HP, any other Pokémon a set 40 HP. Damp or rain stops it.',
+    },
     surf: { particleKey: 'Water_Column_Ranger' },
     heatwave: { particleKey: 'Blast_Burn' },
     discharge: { particleKey: 'Discharge', beamFallbackKey: 'Lightning' }, // canon: room-wide, not around-1
@@ -404,6 +417,28 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         particleKey: 'X_RSE', // an X over the sealed move
         pmdDescription:
             'Seals the last move the target used. That one move cannot be chosen again until the seal wears off; everything else, and the regular attack, still work.',
+    },
+
+    // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
+    // The mainline shortDesc says these faint or cost the user outright;
+    // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).
+    mindblown: {
+        pmdDescription:
+            'Hits every Pokémon next to the user. The user pays half its max HP whether it hits or not, but never drops below 1 HP.',
+    },
+    steelbeam: {
+        pmdDescription: 'Hits a target from range. The user pays half its max HP whether it hits or not, but never drops below 1 HP.',
+    },
+    chloroblast: {
+        pmdDescription: 'Hits a target from range. If it deals damage, the user pays half its max HP, but never drops below 1 HP.',
+    },
+    clangoroussoul: {
+        pmdDescription:
+            'The user pays a third of its max HP to raise its Attack, Defense, Special Attack, Special Defense and speed. Fails if its HP is that low or lower.',
+    },
+    filletaway: {
+        pmdDescription:
+            'The user pays half its max HP to raise its Attack, Special Attack and speed. Fails if its HP is that low or lower.',
     },
 
     // ─── Typeless moves ───
@@ -678,6 +713,12 @@ export const PMD_VARIABLE_DAMAGE = {
      */
     fasterUserScalar: 1.5,
     /**
+     * Acrobatics, which EoS never had: Super Mystery Dungeon doubles its
+     * damage when the user holds no item, and only then (Bulbapedia; Gates
+     * to Infinity gave +50%). Read off the dungeon body's `heldItem`.
+     */
+    emptyHandScalar: 2,
+    /**
      * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
      * games that have them read both weights (Bulbapedia: "the lighter the
      * target is in comparison to the user, the greater the power"), so the
@@ -692,6 +733,8 @@ export const PMD_VARIABLE_DAMAGE = {
     neutralStatStage: 10,
     maxStatStage: 20,
     diggingScalar: 2,
+    /** Hex on a target with a bad status condition: +50% (Gates to Infinity, Super Mystery Dungeon). */
+    hexStatusScalar: 1.5,
     magnitude: [
         { level: 4, damage: 5, weight: 5 }, { level: 5, damage: 10, weight: 10 },
         { level: 6, damage: 15, weight: 20 }, { level: 7, damage: 25, weight: 30 },

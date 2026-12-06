@@ -50,6 +50,11 @@ export interface EntityStatus {
          * mean — each carries its own, in its own row of `statuses`.
          */
         moveName?: string;
+        /**
+         * Paralysis: the holder's last turn was the one it skipped, so the
+         * next is never skipped (doc 83 §5.1, `StatusEngine.canAct`).
+         */
+        skippedLastTurn?: boolean;
     };
 }
 
@@ -322,6 +327,15 @@ export interface EntityStats {
      * Plain data by contract — stats cross the MP wire and survive a save.
      */
     protectGuard?: { streak: number; lastTurn: number };
+    /**
+     * Chain-disable guard (doc 83 §5.1): the states this body cannot be given
+     * again until it starts a turn of its own, set when a sleep or a
+     * paralysis comes off it (`RECOVERY_GUARDS` in status-engine.ts) and
+     * cleared by `StatusEngine.canAct`. So a body that wakes always gets a
+     * turn before anything can put it back to sleep. Plain data by contract,
+     * like `protectGuard`.
+     */
+    statusRecovery?: StatusType[];
     /**
      * The last move this entity actually CAST (the regular attack is not a
      * move and never lands here). Encore reads it at application time — a
@@ -716,6 +730,14 @@ export interface TurnEngineContext {
      */
     placeEntity?(entity: DungeonEntity, pos: GridPosition, opts?: { quiet?: boolean }): boolean;
     /**
+     * Volt Switch: `user` and `mate`, two bodies on one side, trade tiles.
+     * The resolver has already judged that they may (neighbours, alive,
+     * neither anchored); the engine says whether the trade can be made here.
+     * A player's tile on a shared floor is the floor host's to order, so
+     * there the trade is recorded for the strike's outcome rather than made.
+     */
+    swapTeammates?(user: DungeonEntity, mate: DungeonEntity): boolean;
+    /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine
      * before the flight is worked out, so a co-op floor host is sent the
@@ -734,6 +756,19 @@ export interface TurnEngineContext {
      * Resolves with the forgotten move's name, or null to skip learning.
      */
     promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
+    /**
+     * Learn the level-up moves of every level from `oldLevel + 1` to
+     * `newLevel`, keep-4 prompt included (`move-learn.ts`). The XP path
+     * and a level-raising item (Joy Seed, Golden Seed) share it, so a level
+     * learns the same moves however it was gained.
+     */
+    learnLevelUpMoves?(entity: DungeonEntity, oldLevel: number, newLevel: number): Promise<void>;
+    /**
+     * A TM taught `entity` a move and the disc is spent (doc 03 §5). The
+     * scene writes the new moveset to the roster at once, as the relearner
+     * does, rather than at the next checkpoint (`persistLeader`).
+     */
+    moveTaught?(entity: DungeonEntity): void;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
     /**

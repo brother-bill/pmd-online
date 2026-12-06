@@ -1,0 +1,333 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { DungeonScene } from './dungeon.scene';
+import { ItemUseHandler } from '../lib/turn-system/item-use-handler';
+import { StatusEngine } from '../lib/turn-system/status-engine';
+import { PPTracker } from '../lib/turn-system/pp-tracker';
+import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
+import { normalizeMoveLinks } from '../lib/progression/move-links';
+import type { DungeonEntity, TurnEngineContext } from '../lib/turn-system/entity-types';
+import type { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
+import { DatabaseService, type PmdRosterEntry } from '../../../core/services/database/database.service';
+import { fakeDatabaseService } from '../../../core/services/database/database.testing';
+import { SaveService } from '../../../core/services/save/save.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { getItemDef, tmItemId } from '../../../shared/config/item-registry';
+import { getPMDMove } from '../../../shared/lib/pokemon-data';
+
+/**
+ * A TM taught in a dungeon is kept (player report 2026-12-04: "my Calm mind
+ * TM that i used didnt save").
+ *
+ * The disc is spent the moment the move is learned, so the move is the
+ * roster's at that moment too, the way the relearner writes one: the moves,
+ * the links normalized against them, and the live PP. Before, it waited for
+ * a checkpoint (`persistLeader`). A reload mid-floor resumed the floor-start
+ * quicksave without the move, and a partner's move reached the roster only
+ * if the partner was still on the board at the run's end, because the floor
+ * advance's checkpoint read the allies after the board was torn down.
+ *
+ * Driven through the real bag (`ItemUseHandler`), the scene's own methods
+ * on a bare object (as `pit-move-links.spec.ts` does), and the real
+ * `SaveService` over an in-memory save, which a "reload" opens again.
+ */
+
+const MOVE = 'Calm Mind';
+const TM = tmItemId(MOVE);
+
+const persistTaughtMove = DungeonScene.prototype['persistTaughtMove'];
+const persistLeader = DungeonScene.prototype['persistLeader'];
+const rosterIdFor = DungeonScene.prototype['rosterIdFor'];
+
+type Row = Record<string, unknown>;
+
+const rosterRow = (id: string, species: string, dexNo: number, level: number, partySlot: number,
+    moves: string[], moveLinks: boolean[] = []): Row => ({
+    id, species, dexNo, level, xp: 0, moves, moveLinks, partySlot,
+    heldItem: null, isBossRecruit: false, recruitedAt: '2026-12-04T00:00:00.000Z',
+});
+
+function entity(id: string, species: string, level: number, moves: string[], isPlayer: boolean): DungeonEntity {
+    return {
+        id,
+        speciesName: species,
+        pokemonId: '0063',
+        position: { x: 5, y: isPlayer ? 5 : 6 },
+        direction: 'down',
+        stats: createEntityStats(species, level),
+        moves: [...moves],
+        isPlayer,
+        isAlly: !isPlayer,
+        isBoss: false,
+        statuses: [],
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+    } as unknown as DungeonEntity;
+}
+
+function configure(fake: ReturnType<typeof fakeDatabaseService>): SaveService {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: DatabaseService, useValue: fake.service },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+        ],
+    });
+    return TestBed.inject(SaveService);
+}
+
+/** A run of Abra (leading) and Ralts, a TM in the bag, on floor 1. */
+function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
+    const fake = fakeDatabaseService({
+        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
+        roster: [
+            rosterRow('abra-1', 'Abra', 63, 20, 0, ['Teleport', 'Confusion']),
+            // A full set with a chain on its first gap: the forget page swaps
+            // Growl IN PLACE, and the chain the player built stays on its gap.
+            rosterRow('ralts-1', 'Ralts', 280, 15, 1,
+                ['Growl', 'Confusion', 'Double Team', 'Teleport'], [true, false, false]),
+        ],
+        bag: [],
+        storage: [],
+        townRecords: [{ id: 'main' }],
+    });
+    const save = configure(fake);
+    const row = (id: string) =>
+        fake.collections.pmdRoster.rows.find(r => r['id'] === id) as unknown as PmdRosterEntry;
+
+    const leader = entity('player', 'Abra', 20, row('abra-1').moves, true);
+    const partner = entity('ralts-1', 'Ralts', 15, row('ralts-1').moves, false);
+
+    const inventory = [{ itemKey: TM, count: 1 }];
+    const store = {
+        inventory: () => inventory,
+        removeFromInventory: (key: string) => {
+            const item = inventory.find(i => i.itemKey === key);
+            if (item) item.count -= 1;
+        },
+        restoreBelly: () => undefined,
+        terrainData: () => null,
+    } as unknown as DungeonTurnStore;
+
+    // The real tracker, with some PP spent: the roster gets what is LEFT.
+    let ppTracker = new PPTracker();
+    for (const body of [leader, partner]) {
+        ppTracker.initEntity(body.id, [...body.moves]);
+        ppTracker.deductPP(body.id, body.moves[1]);
+    }
+    let playerLinks: boolean[] = [];
+
+    const order: string[] = [];
+    const write = save.updateRosterEntry.bind(save);
+    vi.spyOn(save, 'updateRosterEntry').mockImplementation(async (...args) => {
+        await write(...args);
+        order.push('roster');
+    });
+    const quicksaveRun = vi.fn(async () => void order.push('quicksave'));
+    const scene = {
+        run: {
+            isPit: () => opts.pit === true,
+            isDojo: () => opts.dojo === true,
+            isActive: () => true,
+            isTutorial: () => false,
+        },
+        leaderEntry: row('abra-1'),
+        playerAdapter: leader as DungeonEntity | undefined,
+        turnEngine: {
+            getPpSnapshot: (id: string) => ppTracker.snapshotPp(id),
+            getMoveLinks: () => normalizeMoveLinks(scene.playerAdapter!.moves, playerLinks),
+        } as unknown,
+        entityGrid: { getAllAllies: () => [partner] } as unknown,
+        allyRoster: new Map<string, PmdRosterEntry>([['ralts-1', row('ralts-1')]]),
+        saveService: save,
+        quicksaveRun,
+        rosterIdFor,
+    };
+    const asScene = scene as unknown as DungeonScene;
+
+    const pending: Promise<void>[] = [];
+    let forgetAnswer: string | null = null;
+    const countAtTeach: number[] = [];
+    const context = {
+        getEntityAt: () => undefined,
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'player',
+        addMessage: () => undefined,
+        removeEntity: () => undefined,
+        getAllEnemies: () => [],
+        getAllAllies: () => [partner],
+        warpEntity: () => false,
+        promptMoveReplace: () => Promise.resolve(forgetAnswer),
+        // The scene's hook (`TurnEngine.onMoveTaught`), awaited here
+        moveTaught: (body: DungeonEntity) => {
+            countAtTeach.push(inventory[0].count);
+            pending.push(persistTaughtMove.call(asScene, body));
+        },
+    } as unknown as TurnEngineContext;
+    const handler = new ItemUseHandler(store, ppTracker, new StatusEngine(() => 0.9));
+
+    return {
+        fake, row, scene, asScene, leader, partner, quicksaveRun, order, countAtTeach,
+        tracker: () => ppTracker,
+        /** Use the TM from the bag on `targetId` (none = the leader), and let the write land. */
+        async teach(targetId?: string, forget: string | null = null) {
+            forgetAnswer = forget;
+            const used = await handler.useItem(TM, leader, context, targetId);
+            await Promise.all(pending.splice(0));
+            return used;
+        },
+        linkLeader(links: boolean[]) {
+            playerLinks = links;
+        },
+        /**
+         * The stairs, as `advanceFloor` takes them: the checkpoint unawaited,
+         * then the board torn down on the very next line, then the next floor
+         * built from the carry (a fresh tracker with the carried PP).
+         */
+        async nextFloor(survivors: DungeonEntity[] = [partner]) {
+            const carried = new Map(
+                [leader, ...survivors].map(body => [body.id, ppTracker.snapshotPp(body.id) ?? []]),
+            );
+            const checkpoint = persistLeader.call(asScene);
+            scene.entityGrid = undefined;
+            scene.turnEngine = undefined;
+            await checkpoint;
+            ppTracker = new PPTracker();
+            for (const body of [leader, ...survivors]) {
+                ppTracker.initEntity(body.id, [...body.moves]);
+                ppTracker.applyPpSnapshot(body.id, carried.get(body.id)!);
+            }
+            scene.entityGrid = { getAllAllies: () => survivors };
+            scene.turnEngine = {
+                getPpSnapshot: (id: string) => ppTracker.snapshotPp(id),
+                getMoveLinks: () => normalizeMoveLinks(leader.moves, playerLinks),
+            };
+        },
+        /** The run's end: the last checkpoint, awaited before the board goes. */
+        async runEnd() {
+            await persistLeader.call(asScene);
+        },
+        /** A reload: a fresh SaveService over what the save holds now. */
+        async reload() {
+            return (await configure(fake).getRoster()).reduce<Record<string, PmdRosterEntry>>(
+                (byId, entry) => ({ ...byId, [entry.id]: entry }), {});
+        },
+    };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('a TM taught in a dungeon is kept on the roster', () => {
+    it('the TM under test teaches Calm Mind, and Abra and Ralts can learn it', () => {
+        expect(getItemDef(TM)?.effect).toEqual({ kind: 'teach-move', move: MOVE });
+    });
+
+    it('on the LEADER: written at once, then kept through the next floor, the run end and a reload', async () => {
+        const h = setup();
+        h.linkLeader([true]);
+
+        expect(await h.teach()).toBe(true);
+        // Spent, then written, then the run parked over the spent bag
+        expect(h.countAtTeach).toEqual([0]);
+        expect(h.order).toEqual(['roster', 'quicksave']);
+        const written = h.row('abra-1');
+        expect(written.moves).toEqual(['Teleport', 'Confusion', MOVE]);
+        // The chain the player made stays; the appended slot arrives unlinked
+        expect(written.moveLinks).toEqual([true, false]);
+        // What is left of each slot, the new one full
+        expect(written.pp).toEqual([getPMDMove('Teleport').pp, getPMDMove('Confusion').pp - 1, getPMDMove(MOVE).pp]);
+        expect(h.quicksaveRun).toHaveBeenCalledTimes(1);
+
+        await h.nextFloor();
+        expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion', MOVE]);
+
+        await h.runEnd();
+        expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion', MOVE]);
+
+        const after = await h.reload();
+        expect(after['abra-1'].moves).toEqual(['Teleport', 'Confusion', MOVE]);
+        expect(after['abra-1'].moveLinks).toEqual([true, false]);
+        // The partner was not touched by the leader's disc
+        expect(after['ralts-1'].moves).toEqual(['Growl', 'Confusion', 'Double Team', 'Teleport']);
+    });
+
+    it('on a PARTNER: swapped in place with its links, kept after it faints, and after a reload', async () => {
+        const h = setup();
+
+        expect(await h.teach('ralts-1', 'Growl')).toBe(true);
+        const written = h.row('ralts-1');
+        expect(written.moves).toEqual([MOVE, 'Confusion', 'Double Team', 'Teleport']);
+        // Exactly the relearner's rule: replaced in place, links on their gaps
+        expect(written.moveLinks).toEqual(normalizeMoveLinks(written.moves, [true, false, false]));
+        expect(written.moveLinks).toEqual([true, false, false]);
+        expect(written.pp).toEqual([
+            getPMDMove(MOVE).pp, getPMDMove('Confusion').pp - 1, getPMDMove('Double Team').pp, getPMDMove('Teleport').pp,
+        ]);
+        // The leader's row is not the one written
+        expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion']);
+
+        // A level on this floor; the stairs' checkpoint writes it, even with
+        // the board torn down on the next line (it used to be dropped there)
+        h.partner.stats.level = 16;
+        await h.nextFloor();
+        expect(h.row('ralts-1').level).toBe(16);
+        expect(h.row('ralts-1').moves).toEqual([MOVE, 'Confusion', 'Double Team', 'Teleport']);
+
+        // It faints and sits out: the run's end no longer sees it
+        await h.nextFloor([]);
+        await h.runEnd();
+        const after = await h.reload();
+        expect(after['ralts-1'].moves).toEqual([MOVE, 'Confusion', 'Double Team', 'Teleport']);
+        expect(after['ralts-1'].moveLinks).toEqual([true, false, false]);
+    });
+
+    it('on a partner who took the lead (leader switch): written to ITS row', async () => {
+        const h = setup();
+        // `promoteInRoster`: the input now drives Ralts, whose body is 'player'
+        const ralts = entity('player', 'Ralts', 15, ['Growl', 'Confusion'], true);
+        h.tracker().initEntity('player', [...ralts.moves]);
+        h.scene.leaderEntry = h.row('ralts-1');
+        h.scene.playerAdapter = ralts;
+        h.scene.entityGrid = { getAllAllies: () => [] };
+
+        await persistTaughtMove.call(h.asScene, Object.assign(ralts, { moves: ['Growl', 'Confusion', MOVE] }));
+        expect(h.row('ralts-1').moves).toEqual(['Growl', 'Confusion', MOVE]);
+        expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion']);
+    });
+
+    it('a disc that taught nothing writes nothing', async () => {
+        const h = setup();
+        // Backed out of the forget page: the set and the disc are kept
+        expect(await h.teach('ralts-1', null)).toBe(false);
+        expect(h.countAtTeach).toEqual([]);
+        expect(h.quicksaveRun).not.toHaveBeenCalled();
+        expect(h.row('ralts-1').moves).toEqual(['Growl', 'Confusion', 'Double Team', 'Teleport']);
+    });
+
+    it('a body that is no roster member of ours (an escort, a peer) writes nothing', async () => {
+        const h = setup();
+        const escort = entity('escort-m1', 'Abra', 10, ['Teleport', MOVE], false);
+        await persistTaughtMove.call(h.asScene, escort);
+        expect(h.quicksaveRun).not.toHaveBeenCalled();
+        expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion']);
+    });
+
+    it.each([
+        ['the Pit', { pit: true }],
+        ['a dojo bout', { dojo: true }],
+    ])('in %s the body is a copy, and the roster is left alone', async (_mode, opts) => {
+        const h = setup(opts);
+        expect(await h.teach()).toBe(true);
+        expect(h.leader.moves).toContain(MOVE);
+        expect(h.quicksaveRun).not.toHaveBeenCalled();
+        expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion']);
+    });
+});

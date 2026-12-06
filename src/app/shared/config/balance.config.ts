@@ -2507,6 +2507,13 @@ export const BALANCE = {
      * `nonEosStages` for a move EoS never had.
      */
     pmdStagesPerMainlineStage: 2,
+    /**
+     * Retaliate's Attack rise when a teammate faints (Gates to Infinity and
+     * Super Mystery Dungeon: "sharply", the +2 Swords Dance takes), in steps
+     * on the 0–20 scale, for every Pokémon on the fallen one's side that
+     * knows the move (`turn-system/retaliate.ts`).
+     */
+    retaliateAttackStages: 2,
 
     /**
      * ─── Ability magnitudes (doc 16) ───
@@ -2637,7 +2644,11 @@ export const BALANCE = {
     },
     /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,
-    /** Chance paralysis skips the turn. */
+    /**
+     * Chance paralysis skips the turn. Never two turns running (doc 83
+     * §5.1): a turn after a skipped one always goes ahead, though its roll is
+     * still drawn (`StatusEngine.canAct`).
+     */
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
@@ -2761,12 +2772,11 @@ export const BALANCE = {
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
     /**
-     * Ghost Curse: the user pays this share of its OWN max HP to lay it, and
-     * the cursed then bleeds `curseDamage` every `curseEveryTurns` ticks for
-     * `curseTurns`. The price is what keeps it out of the AI's spam pile —
+     * Ghost Curse: the cursed bleeds `curseDamage` every `curseEveryTurns`
+     * ticks for `curseTurns`. Its user's price is EoS's own, half its current
+     * HP (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile:
      * a Gengar that curses twice has spent its floor.
      */
-    curseUserHpFraction: 0.25,
     curseDamage: 2,
     curseEveryTurns: 2,
     curseTurns: 10,
@@ -2778,8 +2788,12 @@ export const BALANCE = {
      * Infatuation: an opposite-gender foe skips `infatuationSkipChance` of
      * its turns for `infatuationTurns`. Genderless species and same-gender
      * pairs can't be infatuated at all, and Oblivious refuses it outright.
+     * The 5 to 6 turns are Explorers of Sky's (Bulbapedia, "Infatuation",
+     * the Mystery Dungeon section). EoS's infatuation takes every one of
+     * them; the half-chance skip is Gates to Infinity's rule, kept so one
+     * Attract is not five lost turns.
      */
-    infatuationTurns: 8,
+    infatuationTurns: { min: 5, max: 6 },
     infatuationSkipChance: 0.5,
     /**
      * Decoy (Substitute / PMD's Decoy Maker): a bait body with FIXED HP —
@@ -2980,8 +2994,6 @@ export const BALANCE = {
      * Pokémon pays in HP, and the drum fails when that would leave it at 0.
      */
     bellyDrumHpFraction: 0.5,
-    /** Shed Tail's price for its decoy, as a share of max HP (mainline: half). */
-    shedTailHpFraction: 0.5,
     /**
      * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
      * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
@@ -3007,6 +3019,16 @@ export const BALANCE = {
      * moves' own chances are `EOS_CRINGE_PERCENT` (`move-rules/flinch.ts`).
      */
     nonEosCringeChanceCap: 0.3,
+    /**
+     * The most a damaging move Explorers of Sky never had may sleep,
+     * paralyze, freeze or confuse for on a hit, 0 to 1 (doc 83 §4.1's
+     * `statusChanceCap`, its default): Nuzzle's 100% paralysis and Dire
+     * Claw's 50% become 30%. Burn and poison cost no turn and are not
+     * capped. EoS moves keep EoS's own chance (`EOS_STATUS_PERCENT` in
+     * `move-rules/status-chance.ts`), and a status move's effect is its
+     * accuracy, not a chance.
+     */
+    nonEosStatusChanceCap: 0.3,
     /**
      * Stat stages for a move Explorers of Sky never had (doc 83 §4.9,
      * `nonEosStageSteps` in `move-rules/stat-stages.ts`), in steps on the 0–20
@@ -3396,8 +3418,10 @@ export const BALANCE = {
         },
         /**
          * Chance a daily board notice of `boardTreasureMinDifficulty` stars
-         * or more also pays a treasure-band item. EoS paid each of the three
-         * on 1.7–2.7% of its 5-star-and-up jobs.
+         * or more also pays a treasure-band item (`lib/items/board-treasure.ts`).
+         * EoS paid each of the three on 1.7–2.7% of its 5-star-and-up jobs.
+         * 5-star notices come only from dungeons past index 85 (one or two a
+         * day), so 0.06 is about one treasure notice every ten days.
          */
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,
@@ -7961,6 +7985,25 @@ export const SAVE_SYNC = {
      * erased on the device, and the player is told the server did not answer.
      */
     resetTimeoutMs: 20_000,
+    /**
+     * What a save that has made no real progress can hold (`hasRealProgress`,
+     * `core/services/sync/save-progress.ts`): a new game played through the
+     * tutorial, or with it skipped. Above any of these, a save has progress
+     * that a fresh one must never silently replace (Discord report, user 842,
+     * 2026-12-04: a guest game PUT over 33 Pokémon and 3,471 Poké banked).
+     *
+     * - `rosterMax`: the quiz starter and the partner.
+     * - `pokeMax`: Poké on hand plus banked. The tutorial's thanks reward
+     *   (`BALANCE.tutorialRewardMoney`, 300) and what its floor can drop,
+     *   with room to spare: too low only asks a question (or restores a cloud
+     *   save with this one put aside), too high could let a fresh save win.
+     * - `rankPointsMax`: the tutorial's thanks reward (`BALANCE.tutorialRewardRp`).
+     */
+    freshSave: {
+        rosterMax: 2,
+        pokeMax: 1_000,
+        rankPointsMax: 20,
+    },
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

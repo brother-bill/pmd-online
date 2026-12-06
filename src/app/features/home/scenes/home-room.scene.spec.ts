@@ -9,6 +9,7 @@ import { DistrictScene } from '../../town/scenes/district/district.scene';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 import { atRoomDoor } from './room-map';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { handoffRoom, interactInRoom, roomInteractionCell } from './room-input';
 
 const room: RoomLayout = { id: 'main', w: 8, h: 6, placed: [{
@@ -502,6 +503,7 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
             digging: undefined,
             interiorEnteredAt: Date.now() - (opts.enteredAgo ?? 10_000),
             innerDoorWalk: 0,
+            houseOrigin: { x: 0, y: 0 },
             standingRoomId: rooms[active].id,
             lotView: () => null,
             viewRoom: () => rooms[active],
@@ -577,6 +579,28 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         await vi.waitFor(() => expect(player.inputLocked).toBe(false));
     });
 
+    it('records where the door gave the walker back, at the unlock, for a probe that lets go of the key late (nightly 47494281938)', async () => {
+        // The e2e let go of the arrow a round trip after the room changed; on
+        // a slow runner that was after the unlock, the held key walked them
+        // on in sight (by design), and the live cell read {9,4} for {9,1}.
+        const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
+        f.s['houseOrigin'] = { x: 100, y: 50 };
+        f.s['innerDoorArrival'] = { roomId: 'stale', cell: { x: 0, y: 0 } };
+        const player = f.s['player'] as { sprite: { x: number; y: number }; inputLocked: boolean };
+        let lift!: (arrived: boolean) => void;
+        (f.s['sceneLoading'] as { arrive: unknown }).arrive = vi.fn(() => new Promise<boolean>(resolve => { lift = resolve; }));
+        await f.call('walkThroughInnerDoor');
+        expect(f.s['innerDoorArrival'], 'cleared as the walk starts, nothing while the card is up').toBeNull();
+        // The back room's door step, {3,5}: where the restage stood them.
+        player.sprite = { x: 100 + 3.5 * CELL_PX, y: 50 + 5.5 * CELL_PX };
+        lift(true);
+        await vi.waitFor(() => expect(player.inputLocked).toBe(false));
+        expect(f.s['innerDoorArrival']).toEqual({ roomId: 'ext', cell: { x: 3, y: 5 } });
+        // Walking on afterwards moves the walker, not the record.
+        player.sprite = { x: 100 + 3.5 * CELL_PX, y: 50 + 2.5 * CELL_PX };
+        expect(f.s['innerDoorArrival']).toEqual({ roomId: 'ext', cell: { x: 3, y: 5 } });
+    });
+
     it('a reveal that lands once the walker is on the way out of the house leaves them to that departure', async () => {
         const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
         let lift!: (arrived: boolean) => void;
@@ -586,6 +610,7 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         lift(false);
         await new Promise(resolve => setTimeout(resolve, 0));
         expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(true);
+        expect(f.s['innerDoorArrival'], 'no arrival: the door never gave them back').toBeNull();
     });
 
     it('walks back out of the back room onto the main room\'s step, facing away from the door', async () => {

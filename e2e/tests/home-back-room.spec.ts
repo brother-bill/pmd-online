@@ -48,6 +48,8 @@ interface RoomState {
     swallowed: boolean;
     innerDoor: InnerDoorState | null;
     walkerCell: { x: number; y: number } | null;
+    /** Where the last inner door gave the walker back (`PlotScene.innerDoorArrival`). */
+    doorArrival: { roomId: string; cell: { x: number; y: number } } | null;
 }
 
 function roomState(page: Page): Promise<RoomState | null> {
@@ -93,10 +95,16 @@ async function standBefore(page: Page, door: InnerDoorState): Promise<void> {
  * Walk INTO the door with the arrow key held until the room on screen is
  * the one it leads to (never a timed hold), then let go. The room changes
  * under the loading card and the walker is held on the far side's door
- * until the card has lifted (`walkThroughInnerDoor`), so the key let go of
- * here leaves them ON that door, which is what the arrivals below assert.
- * Before 2026-11-22 the walker was given back under the card and the held
- * key walked them a cell on, unseen ({3,4} for the back room's {3,5}).
+ * until the card has lifted (`walkThroughInnerDoor`). Before 2026-11-22 the
+ * walker was given back under the card and the held key walked them a cell
+ * on, unseen ({3,4} for the back room's {3,5}).
+ *
+ * The arrivals below read `doorArrival`, the cell the game gave the walker
+ * back on, never the live `walkerCell`. The key let go of here is a round
+ * trip behind the room change. On a slow runner that round trip outlasts
+ * the card, and a key still held once the room is on screen walks on into
+ * it by design: nightly 47494281938 read {9,4} for the main room's {9,1}
+ * in 3D, where a frame at 2560x1440 is seconds.
  */
 async function walkThrough(page: Page, door: InnerDoorState): Promise<void> {
     const key = door.intent === 'up' ? 'ArrowUp' : 'ArrowDown';
@@ -186,14 +194,14 @@ test('walks into the back room through its door and out again, and the front doo
     await walkThrough(page, main.innerDoor!);
     const back = await waitInRoom(page, 'ext');
     expect(back.innerDoor, 'the back room\'s own door leads back to the main room').toMatchObject({ intent: 'down', to: 'main' });
-    expect(back.walkerCell, 'in at the back room\'s door').toEqual(back.innerDoor!.at);
+    expect(back.doorArrival, 'in at the back room\'s door').toEqual({ roomId: 'ext', cell: back.innerDoor!.at });
     await expectNoDialog(page, 'in the back room');
 
     // ── Down out of the back room's door: onto the main room's step, under its door.
     await standBefore(page, back.innerDoor!);
     await walkThrough(page, back.innerDoor!);
     const again = await waitInRoom(page, 'main');
-    expect(again.walkerCell, 'out onto the step in front of the back room\'s door').toEqual(main.innerDoor!.at);
+    expect(again.doorArrival, 'out onto the step in front of the back room\'s door').toEqual({ roomId: 'main', cell: main.innerDoor!.at });
 
     // ── [E] at the front door: straight outside, never a chooser.
     await leaveByFrontDoor(page, interactKey);
@@ -227,6 +235,7 @@ test('walks the back room\'s door in 3D, and shows it at 2560x1440 and 390x844',
         // Up into it with the arrow, the view up the whole way: the back room, still in 3D.
         await walkThrough(page, main.innerDoor!);
         const back = await waitInRoom(page, 'ext');
+        expect(back.doorArrival, 'in at the back room\'s door in 3D').toEqual({ roomId: 'ext', cell: back.innerDoor!.at });
         await expect(canvas, 'the back room opens in 3D too: a door between rooms keeps the renderer').toBeVisible({ timeout: 30_000 });
         await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
         await expectNoDialog(page, `in the back room in 3D at ${size}`);
@@ -235,7 +244,7 @@ test('walks the back room\'s door in 3D, and shows it at 2560x1440 and 390x844',
         // And back down, out of the back room onto the main room's step.
         await walkThrough(page, back.innerDoor!);
         const again = await waitInRoom(page, 'main');
-        expect(again.walkerCell).toEqual(main.innerDoor!.at);
+        expect(again.doorArrival, 'out onto the main room\'s step in 3D').toEqual({ roomId: 'main', cell: main.innerDoor!.at });
 
         // J again: back to 2D, the fixture's choice, and out by the front door for the next viewport's walk in.
         await page.keyboard.press(viewKey);

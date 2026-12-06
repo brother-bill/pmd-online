@@ -116,6 +116,7 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`emit-map-obstacles.ts`](emit-map-obstacles.ts) | `emit:map-obstacles <map>` | An outdoor map's collision fixture, for `station-reach.ts` |
 | [`emit-sheet-manifest.ts`](emit-sheet-manifest.ts) | `emit:objects-manifest`, `emit:icon-manifest` | A frozen copy of a CDN sheet manifest, for offline specs |
 | [`emit-sprite-frames.ts`](emit-sprite-frames.ts) | `emit:sprite-frames` | Every roster sprite's frame size, for the walker body |
+| [`emit-sprite-sets.ts`](emit-sprite-sets.ts) | `emit:sprite-sets` | Every sprite manifest's variants and missing core animations, for `sprite-sets.spec.ts` |
 | [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) | `sync:sprite-coverage` | `sprite-coverage.ts` from what the CDN actually serves |
 | [`author-zone-collision.ts`](author-zone-collision.ts) | `author:zone-collision <slug> …` | A zone map's collision from a walkable mask |
 | [`author-camp-heightmap.ts`](author-camp-heightmap.ts) | `author:camp-heightmap <camp>` (`--force` to overwrite, `--out <png>`) | The first pass of a camp's 3D ground, `public/maps/heightmaps/<camp>.png` (8-bit grayscale, one texel per 8 px): a bank under the edge trees, gentle slopes, the largest yard flat at the door. The PNG is hand-editable, so it is never overwritten without `--force` |
