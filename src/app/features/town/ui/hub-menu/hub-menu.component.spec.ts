@@ -21,7 +21,6 @@ import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { LastRunLogDialogComponent } from '../../../dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
@@ -53,7 +52,6 @@ const PARTY = [
 /** The main page's labels, in order — the identity translation's keys. */
 const MAIN_LABELS = [
     'story.hub_menu.bag',
-    'story.hub_menu.moves',
     'story.hub_menu.team',
     'story.hub_menu.online',
     'story.hub_menu.friends',
@@ -176,18 +174,24 @@ describe('hub move menu', () => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
             fixture.detectChanges();
         };
-        const open = async () => {
+        const movesRow = () => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-moves"]');
+        // Moves is a Team page row (owner 2026-12-06): Escape, Team, Moves.
+        const openTeam = async () => {
             key('Escape');
             await fixture.whenStable();
             fixture.detectChanges();
-            const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.moves')!;
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.team')!.click();
+            fixture.detectChanges();
             // refreshData starts outside Angular's pending-task tracking.
             // Wait for the saved moves to arrive before trying to open them.
             await vi.waitFor(() => {
                 fixture.detectChanges();
-                expect(button.disabled).toBe(false);
+                expect(movesRow()?.disabled).toBe(false);
             });
-            button.click();
+        };
+        const open = async () => {
+            await openTeam();
+            movesRow()!.click();
             fixture.detectChanges();
         };
         try {
@@ -208,6 +212,29 @@ describe('hub move menu', () => {
             await open();
             (root.querySelectorAll('.item-entry')[3] as HTMLButtonElement).click();
             expect(useMove).toHaveBeenLastCalledWith('Quick Attack');
+
+            // Keyboard and pad reach the row on the Team page: down past the
+            // party (two), and Back from the moves lands on it again.
+            await openTeam();
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(movesRow()?.classList).toContain('selected');
+            key('Enter');
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.moves');
+            key('Backspace');
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            expect(movesRow()?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.moves');
+            pad.next({ type: 'down', action: 'hubMenuBack' });
+            fixture.detectChanges();
+            expect(movesRow()?.classList).toContain('selected');
+            // …and Back again is the main page, on the Team row.
+            pad.next({ type: 'down', action: 'hubMenuBack' });
+            fixture.detectChanges();
+            expect(mainLabels(root)).toEqual(MAIN_LABELS);
+            expect(root.querySelector('.ground-menu > button.menu-item.selected')?.textContent?.trim()).toBe('story.hub_menu.team');
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -230,9 +257,13 @@ describe('hub move menu', () => {
                 fixture.detectChanges();
                 expect(row('story.hub_menu.bag').disabled).toBe(false);
             });
-            expect(row('story.hub_menu.moves').disabled).toBe(true);
             expect(row('story.hub_menu.team').disabled).toBe(false);
             expect(row('story.hub_menu.settings').disabled).toBe(false);
+            row('story.hub_menu.team').click();
+            fixture.detectChanges();
+            expect(row('story.hub_menu.moves').disabled).toBe(true);
+            expect(row('story.hub_menu.team_log').disabled).toBe(false);
+            expect(row('story.hub_menu.rename').disabled).toBe(false);
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -759,11 +790,12 @@ function mainLabels(root: HTMLElement): string[] {
 }
 
 /**
- * Seven rows (doc 59 §3.2, regrouped 2026-10-28; Friends 2026-12-02): Bag, Moves, Team, Online, Friends,
- * Wiki, Settings. The Register, the Status row, the Team Name row, the two
- * log rows, Co-op, Zosma, Options and Controls are not on the main page —
- * folded into the Team and Online pages and the settings dialog, or left to
- * Chansey — and every one of them is at most two steps away.
+ * Six rows (doc 59 §3.2, regrouped 2026-10-28; Friends 2026-12-02; Moves into
+ * Team 2026-12-06): Bag, Team, Online, Friends, Wiki, Settings. The Register,
+ * Moves, the Status row, the Team Name row, the logs, Your card, Co-op,
+ * Zosma, Options and Controls are not on the main page — folded into the
+ * Team, Online and Friends pages, the Team Log and the settings dialog, or
+ * left to Chansey.
  */
 describe('hub menu — its blips', () => {
     it('plays them through UiSfxService, never the scene\'s raw sound.play', async () => {
@@ -793,7 +825,7 @@ describe('hub menu — its blips', () => {
 });
 
 describe('hub menu — the main page', () => {
-    it('lists Bag, Moves, Team, Online, Friends, Wiki and Settings, in that order', async () => {
+    it('lists Bag, Team, Online, Friends, Wiki and Settings, in that order', async () => {
         const openDialog = vi.fn();
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });
         const root = fixture.nativeElement as HTMLElement;
@@ -867,7 +899,7 @@ describe('hub menu — the main page', () => {
 /**
  * The Team page, like the dungeon ground menu's party page: the leader and
  * the party, read on open with the rest of the menu, each opening the Status
- * panel the dungeon shows, then the Team Log, the last expedition and Rename.
+ * panel the dungeon shows, then Moves, the Team Log and Rename.
  */
 describe('hub menu — Team page', () => {
     async function openTeamPage(
@@ -881,7 +913,6 @@ describe('hub menu — Team page', () => {
             // The title is the saved name ('Team'), read on open.
             expect(title).not.toContain('Rescue Team');
         });
-        key('ArrowDown');
         key('ArrowDown');
         key('Enter');
     }
@@ -906,7 +937,6 @@ describe('hub menu — Team page', () => {
                 fixture.detectChanges();
                 expect(root.querySelector('.menu-title')?.textContent ?? '').not.toContain('Rescue Team');
             });
-            send('keydown', 'ArrowDown');
             send('keydown', 'ArrowDown');
             // The keydown is cancelled (no focused row's click, no scroll)
             // and confirms nothing yet, nor do its repeats
@@ -991,13 +1021,12 @@ describe('hub menu — Team page', () => {
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(TeamNameDialogComponent, opened, { prompt: false });
             expect(root.querySelector('.ground-menu')).toBeNull();
-            // Pad: START, down two, A (the page), down past the party, Your
-            // card and the two logs, A.
+            // Pad: START, down one, A (the page), down past the party, Moves
+            // and the Team Log, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
-            pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
-            for (let i = 0; i < 5; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(rename()?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
@@ -1017,12 +1046,12 @@ describe('hub menu — Team page', () => {
 
 /**
  * The team's records, on the Team page under the party: the Team Log
- * (doc 19) and the previous run's combat log, read back in town. Both are
- * always offered — with nothing behind them the dialog says so, rather than
- * being a row that silently does nothing.
+ * (doc 19), always offered. The previous run's combat log is not a row any
+ * more (owner 2026-12-06): the Team Log's footer opens it
+ * (`team-log-dialog.component.spec.ts`).
  */
 describe('hub menu — Team page records', () => {
-    it('opens the Team Log and the last expedition by keyboard, by pad and by pointer', async () => {
+    it('opens the Team Log by keyboard, by pad and by pointer, and lists no Last Expedition or Your card row', async () => {
         const pad = new Subject<{ type: string; action: string }>();
         const openDialog = vi.fn();
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
@@ -1041,7 +1070,6 @@ describe('hub menu — Team page records', () => {
                 expect(root.textContent).not.toContain('Rescue Team');
             });
             key('ArrowDown');
-            key('ArrowDown');
             key('Enter');
             await vi.waitFor(() => {
                 fixture.detectChanges();
@@ -1050,9 +1078,15 @@ describe('hub menu — Team page records', () => {
         };
         try {
             fixture.detectChanges();
-            // Keyboard: Team, then down past the party and Your card, Enter.
+            // Keyboard: Team, then down past the party and Moves, Enter.
             await openTeam();
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            // The party, then Moves, the Team Log and Rename, and nothing else.
+            expect([...root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item:not(.item-entry)')]
+                .map(b => b.textContent?.trim()))
+                .toEqual(['story.hub_menu.moves', 'story.hub_menu.team_log', 'story.hub_menu.rename']);
+            expect(row('story.dungeon.lastLog.open')).toBeUndefined();
+            expect(root.querySelector('[data-testid="hub-menu-own-card"]')).toBeNull();
             key('ArrowDown');
             key('ArrowDown');
             key('ArrowDown');
@@ -1064,12 +1098,12 @@ describe('hub menu — Team page records', () => {
             await openTeam();
             key('ArrowUp');
             key('ArrowUp');
-            expect(row('story.dungeon.lastLog.open')?.classList).toContain('selected');
+            expect(row('story.hub_menu.team_log')?.classList).toContain('selected');
             key('Enter');
-            expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
-            // Pad: START, down two, A, down four, A.
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
+            // Pad: START, down one, A, down three, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
-            pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
             await vi.waitFor(() => {
                 fixture.detectChanges();
@@ -1077,12 +1111,12 @@ describe('hub menu — Team page records', () => {
             });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             fixture.detectChanges();
-            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
-            expect(row('story.dungeon.lastLog.open')?.classList).toContain('selected');
+            expect(row('story.hub_menu.team_log')?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             expect(openDialog).toHaveBeenCalledTimes(3);
-            expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
+            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
             // Pointer / touch: the rows are buttons.
             await openTeam();
             row('story.hub_menu.team_log')!.click();
@@ -1096,33 +1130,22 @@ describe('hub menu — Team page records', () => {
 });
 
 /**
- * Your card (#4561), on the Team page under the party: the player card other
- * players see of you, with its Edit look, put up by the town map
- * (`HubMenuService.openOwnCard`). Disabled where no map registered a way to
- * open it, as Moves is off the square.
+ * Your card (#4561), on the Friends page (owner 2026-12-06; it was a Team
+ * page row): the player card other players see of you, with its Edit look,
+ * put up by the town map (`HubMenuService.openOwnCard`), on top of the
+ * friends list. Where no map registered a way to open it there is no card
+ * row and no page: the Friends row opens the list itself.
  */
-describe('hub menu — Your card', () => {
-    async function openTeam(fixture: ReturnType<typeof harness>, key: (value: string) => void) {
-        const root = fixture.nativeElement as HTMLElement;
-        key('Escape');
-        await vi.waitFor(() => {
-            fixture.detectChanges();
-            expect(root.textContent).not.toContain('Rescue Team');
-        });
-        key('ArrowDown');
-        key('ArrowDown');
-        key('Enter');
-        await vi.waitFor(() => {
-            fixture.detectChanges();
-            expect(root.querySelectorAll('.item-entry')).toHaveLength(PARTY.length);
-        });
-    }
+describe('hub menu — Your card on the Friends page', () => {
+    const card = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-own-card"]');
+    const list = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-friends-list"]');
 
-    it('opens your card by keyboard, by pad and by pointer, the menu closing first', async () => {
+    it('opens your card and the list by keyboard, by pad and by pointer, the menu closing first', async () => {
         const pad = new Subject<{ type: string; action: string }>();
         const openOwnCard = vi.fn(() => true);
+        const openDialog = vi.fn();
         const fixture = harness({
-            scene: sceneStream(Scenes.HubWorld), pad,
+            scene: sceneStream(Scenes.HubWorld), pad, openDialog,
             hubMenu: { canOpenOwnCard: signal(true), openOwnCard },
         });
         const root = fixture.nativeElement as HTMLElement;
@@ -1130,40 +1153,60 @@ describe('hub menu — Your card', () => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
             fixture.detectChanges();
         };
-        const card = () => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-own-card"]');
         try {
             fixture.detectChanges();
-            // Keyboard: down past the party, Enter.
-            await openTeam(fixture, key);
-            expect(card()?.textContent?.trim()).toBe('story.hub_menu.card');
-            expect(card()?.disabled).toBe(false);
-            key('ArrowDown');
-            key('ArrowDown');
-            expect(card()?.classList).toContain('selected');
+            // Keyboard: down three to Friends, Enter: the page, nothing opened.
+            key('Escape');
+            expect(card(root)).toBeNull();
+            for (let i = 0; i < 3; i++) key('ArrowDown');
+            key('Enter');
+            expect(openDialog).not.toHaveBeenCalled();
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.friends');
+            expect(mainLabels(root)).toEqual(['story.hub_menu.card', 'story.hub_menu.friends']);
+            expect(card(root)?.classList).toContain('selected');
+            expect(card(root)?.disabled).toBe(false);
             key('Enter');
             expect(openOwnCard).toHaveBeenCalledOnce();
             expect(root.querySelector('.ground-menu')).toBeNull();
-            // Pad: START, down two, A (the page), down two, A.
+            // The page wraps, and Back lands on the Friends row.
+            key('Escape');
+            for (let i = 0; i < 3; i++) key('ArrowDown');
+            key('Enter');
+            key('ArrowUp');
+            expect(list(root)?.classList).toContain('selected');
+            key('ArrowDown');
+            expect(card(root)?.classList).toContain('selected');
+            key('Backspace');
+            expect(root.querySelector('[data-testid="hub-menu-friends"]')?.classList).toContain('selected');
+            key('Escape');
+            // Pad: START, down three, A (the page), A on the card; then the
+            // list, one down from it.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
-            pad.next({ type: 'down', action: 'hubMenuDown' });
-            pad.next({ type: 'down', action: 'hubMenuDown' });
-            await vi.waitFor(() => {
-                fixture.detectChanges();
-                expect(root.textContent).not.toContain('Rescue Team');
-            });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
-            await vi.waitFor(() => {
-                fixture.detectChanges();
-                expect(root.querySelectorAll('.item-entry')).toHaveLength(PARTY.length);
-            });
-            pad.next({ type: 'down', action: 'hubMenuDown' });
-            pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             expect(openOwnCard).toHaveBeenCalledTimes(2);
-            // Pointer / touch.
-            await openTeam(fixture, key);
-            card()!.click();
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(list(root)?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // Pointer / touch: the Friends row, then each row.
+            key('Escape');
+            root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-friends"]')!.click();
+            fixture.detectChanges();
+            card(root)!.click();
             expect(openOwnCard).toHaveBeenCalledTimes(3);
+            key('Escape');
+            root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-friends"]')!.click();
+            fixture.detectChanges();
+            list(root)!.click();
+            expect(openDialog).toHaveBeenCalledTimes(2);
             await fixture.whenStable();
         } finally {
             fixture.destroy();
@@ -1171,9 +1214,37 @@ describe('hub menu — Your card', () => {
         }
     });
 
-    it('is disabled, and does nothing, where no map can open it', async () => {
+    it('gives the list row the Friends row\'s count and name', async () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            signedIn: signal(true),
+            friends: { pendingCount: () => 2 },
+            hubMenu: { canOpenOwnCard: signal(true), openOwnCard: vi.fn(() => true) },
+            instant: enInstant,
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-friends"]')!.click();
+            fixture.detectChanges();
+            expect(card(root)?.textContent?.trim()).toBe('Your card');
+            expect(list(root)?.getAttribute('aria-label')).toBe('Friends, 2 requests waiting');
+            expect(list(root)?.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('where no map can open a card, Friends opens the list itself and no card row is offered', async () => {
         const openOwnCard = vi.fn(() => false);
-        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), hubMenu: { canOpenOwnCard: signal(false), openOwnCard } });
+        const openDialog = vi.fn();
+        const fixture = harness({
+            scene: sceneStream(Scenes.Plot), openDialog,
+            hubMenu: { canOpenOwnCard: signal(false), openOwnCard },
+        });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
@@ -1181,14 +1252,12 @@ describe('hub menu — Your card', () => {
         };
         try {
             fixture.detectChanges();
-            await openTeam(fixture, key);
-            expect(root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-own-card"]')?.disabled).toBe(true);
-            key('ArrowDown');
-            key('ArrowDown');
+            key('Escape');
+            for (let i = 0; i < 3; i++) key('ArrowDown');
             key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
             expect(openOwnCard).not.toHaveBeenCalled();
-            // The menu stays up on a row that did nothing.
-            expect(root.querySelector('.ground-menu')).not.toBeNull();
+            expect(card(root)).toBeNull();
             await fixture.whenStable();
         } finally {
             fixture.destroy();
@@ -1218,7 +1287,7 @@ describe('hub menu — Settings', () => {
         try {
             fixture.detectChanges();
             key('Escape');
-            for (let i = 0; i < 6; i++) key('ArrowDown');
+            for (let i = 0; i < 5; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(AUDIO_SETTINGS_DIALOG);
@@ -1458,14 +1527,14 @@ describe('hub menu — Reports & Connection', () => {
             key('Escape');
             expect(zosmaRow(root)).toBeUndefined();
             expect(mainLabels(root)).toEqual(MAIN_LABELS);
-            // Keyboard: down three from Bag, Enter.
-            for (let i = 0; i < 3; i++) key('ArrowDown');
+            // Keyboard: down two from Bag, Enter.
+            for (let i = 0; i < 2; i++) key('ArrowDown');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
             expect(root.querySelector('.ground-menu')).toBeNull();
-            // Pad: START, down three, A.
+            // Pad: START, down two, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
-            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 2; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             fixture.detectChanges();
             expect(openDialog).toHaveBeenCalledTimes(2);
@@ -1496,7 +1565,7 @@ describe('hub menu — Reports & Connection', () => {
             key('Escape');
             // The main page does not grow a row for the world.
             expect(mainLabels(root)).toEqual(MAIN_LABELS);
-            for (let i = 0; i < 3; i++) key('ArrowDown');
+            for (let i = 0; i < 2; i++) key('ArrowDown');
             key('Enter');
             // Opening the page opens nothing else.
             expect(openDialog).not.toHaveBeenCalled();
@@ -1507,9 +1576,9 @@ describe('hub menu — Reports & Connection', () => {
             expect(zosmaRow(root)?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
-            // Pad: START, down three, A (the page), A on Reports & Connection.
+            // Pad: START, down two, A (the page), A on Reports & Connection.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
-            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 2; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             fixture.detectChanges();
@@ -1524,7 +1593,7 @@ describe('hub menu — Reports & Connection', () => {
             expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
             // Back from the page lands on the Reports & Connection row.
             key('Escape');
-            for (let i = 0; i < 3; i++) key('ArrowDown');
+            for (let i = 0; i < 2; i++) key('ArrowDown');
             key('Enter');
             key('Backspace');
             expect(button(root, 'story.hub_menu.online')?.classList).toContain('selected');
@@ -1550,7 +1619,7 @@ describe('hub menu — Reports & Connection', () => {
         try {
             fixture.detectChanges();
             key('Escape');
-            const rows = ['Bag', 'Moves', 'Team', 'Reports & Connection', 'Friends', 'Wiki', 'Settings'];
+            const rows = ['Bag', 'Team', 'Reports & Connection', 'Friends', 'Wiki', 'Settings'];
             expect(mainLabels(root)).toEqual(rows);
             expect(root.textContent).not.toMatch(/Multiplayer|Co-op/);
             // Down through every row and round to the top again.
@@ -1561,7 +1630,7 @@ describe('hub menu — Reports & Connection', () => {
             }
             expect(walked).toEqual([...rows, 'Bag']);
             // Into the page: its title and both rows, each reached by keyboard.
-            for (let i = 0; i < 3; i++) key('ArrowDown');
+            for (let i = 0; i < 2; i++) key('ArrowDown');
             key('Enter');
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('Reports & Connection');
             expect(mainLabels(root)).toEqual(['Reports & Connection', 'Zosma']);
@@ -1696,7 +1765,6 @@ describe('hub menu — the portrait sheet', () => {
             // Team by the cursor, then Back by the sheet's own button: it
             // lands on the row that opened the page, like B does
             key('ArrowDown');
-            key('ArrowDown');
             key('Enter');
             expect(panel()?.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
             expect(dismiss()?.textContent?.trim()).toBe('story.hub_menu.back');
@@ -1744,7 +1812,9 @@ describe('hub menu — the portrait sheet', () => {
 });
 
 /**
- * Friends (owner 2026-12-02): a main-page row that opens the friends list,
+ * Friends (owner 2026-12-02): a main-page row that opens the friends list
+ * (here with no own card to offer, so the row is the list itself; the page
+ * with Your card is the describe above),
  * with a red count of requests waiting on it, and the same count on the HUD
  * dock while the menu is shut. Listed signed out too, saying an account is
  * needed. The count stays fresh through `FriendsService.watch` (a slow
@@ -1766,14 +1836,14 @@ describe('hub menu — Friends', () => {
         try {
             fixture.detectChanges();
             key('Escape');
-            for (let i = 0; i < 4; i++) key('ArrowDown');
+            for (let i = 0; i < 3; i++) key('ArrowDown');
             expect(friendsRow(root)?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
             expect(root.querySelector('.ground-menu')).toBeNull();
 
             pad.next({ type: 'down', action: 'hubMenuToggle' });
-            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(friendsRow(root)?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuConfirm' });

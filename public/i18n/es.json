@@ -6433,7 +6433,7 @@
             },
             "withdraw": "Retirar",
             "withdraw-one": "Retirar un {{item}}",
-            "withdraw-all": "Retirar todo ×{{count}}",
+            "withdraw-all": "Retirar todo",
             "withdraw-all-aria": "Retirar los {{count}} {{item}}",
             "lists": "Listas del almacén",
             "bag": "Tu bolsa",

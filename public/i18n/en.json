@@ -8162,7 +8162,7 @@
             },
             "withdraw": "Withdraw",
             "withdraw-one": "Withdraw one {{item}}",
-            "withdraw-all": "Withdraw all ×{{count}}",
+            "withdraw-all": "Withdraw all",
             "withdraw-all-aria": "Withdraw all {{count}} {{item}}",
             "lists": "Storage lists",
             "bag": "Your bag",

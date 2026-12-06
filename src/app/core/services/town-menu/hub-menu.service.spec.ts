@@ -3,7 +3,7 @@ import { HubMenuService } from './hub-menu.service';
 
 /**
  * The Tab menu's own-card hook (#4561): a town map registers how to put up
- * the player's own card, and Team → Your card calls it. Released by
+ * the player's own card, and Friends → Your card calls it. Released by
  * identity, because a Phaser handoff creates the next map before it shuts
  * the last one down.
  */
