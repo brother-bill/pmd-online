@@ -110,7 +110,9 @@ export type {
     MechanicSource,
     MoveBoosts,
     MoveEffect,
+    MoveExplosion,
     MoveHitCount,
+    MoveHpCost,
     MoveMechanicCategory,
     MoveMechanicsOverride,
     MoveSelfKo,
@@ -119,6 +121,12 @@ export type {
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
 export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
+export {
+    EOS_STATUS_MOVE_ACCURACY,
+    EOS_STATUS_PERCENT,
+    EOS_STATUS_UNSOURCED,
+    RANDOM_STATUS_EFFECTS,
+} from './move-rules/status-chance';
 export { EOS_NOT_STAGES, EOS_STAT_STAGES } from './move-rules/stat-stages';
 export { EOS_TRAPS, NON_EOS_TRAP_MOVE_IDS } from './move-rules/trapping';
 export {
@@ -127,3 +135,12 @@ export {
     resolveRecoilMaxHp,
 } from './move-rules/recoil-drain';
 export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';
+export {
+    DEX_HP_COSTS,
+    EOS_EXPLOSION_FOE_DAMAGE,
+    EOS_EXPLOSIONS,
+    EOS_HP_COSTS,
+    explosionDamage,
+    hpCostAmount,
+    type ExplosionBody,
+} from './move-rules/self-ko';

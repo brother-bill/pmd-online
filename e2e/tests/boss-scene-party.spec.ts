@@ -5,6 +5,7 @@ import { mirrorAssets } from '../helpers/asset-mirror';
 import { localSignalling } from '../helpers/nostr-relay';
 import { recordPeerConnections, selectedPairs, test, useTurnRelay, type TurnRelay } from '../helpers/turn-relay';
 import { advanceReadyLine } from '../helpers/tutorial-story';
+import { answerStairsPrompt, askStairsAgain, placeStairsBeside, stepToStairsPrompt } from '../helpers/stairs-prompt';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -41,6 +42,16 @@ import EN from '../../public/i18n/en.json';
  * while Phaser still stepped it, the hidden ghost of the teammate kept a
  * frame with no texture, and its hat's rig threw on every frame, so the
  * dungeon never stopped and the square never finished loading.
+ *
+ * The first test takes those stairs the way a player does, through the
+ * stairs prompt (#5511 part 4, the owner's two-client proof that the prompt
+ * never splits a party; `takeStairsByPrompt`). Each client lays a staircase
+ * beside its own leader (`placeStairs`: stairs are not shared floor state,
+ * and the vote carries only the floor number). A steps on and cancels, and
+ * B hears nothing and stays put; A asks again and proceeds, and B's log
+ * shows the vote; B steps on and cancels inside the vote, and the vote's
+ * timer still takes both into the arena together. The other tests keep
+ * `advanceFloor`, which skips the prompt.
  *
  * Either way both enter the fight in the same phase with the same two Bidoof
  * and no cutscene body, both take a turn (the round advances on both), the
@@ -99,6 +110,12 @@ const VIEWPORT = { width: 1280, height: 720 } as const;
 /** How long two pages on one machine may take to pair, signaling included. */
 const LINK_BOUND_MS = 45_000;
 const OUTRO_LINE = EN.story.guardian.outro['1'];
+/** The log line a teammate's stairs vote puts in everyone else's log, up to its countdown. */
+const VOTE_LINE = EN.dungeon.log.party['stairs-vote'].split('{{')[0];
+/** The stairs prompt's note while a vote is open, up to its countdown. */
+const VOTE_NOTE = EN.story.dungeon.stairs.vote.split('{{')[0];
+/** The line a Cancel on the stairs leaves in the canceling player's own log. */
+const STAYED_LINE = EN.dungeon.log.stairs.stayed;
 const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
 
 const json = (route: Route, status: number, body: unknown) =>
@@ -185,7 +202,9 @@ async function standInSquare(players: Player[]): Promise<void> {
  * A sets off for Tiny Woods (B follows the runStart), and the party takes
  * the last floor's stairs together into the arena. Returns [host, guest].
  */
-async function enterArenaTogether(a: Player, b: Player, seed: number): Promise<[Player, Player]> {
+async function enterArenaTogether(
+    a: Player, b: Player, seed: number, stairs: 'prompt' | 'shortcut' = 'shortcut',
+): Promise<[Player, Player]> {
     expect(await a.page.evaluate(value => {
         const api = (window as any).__pmdTestApi;
         api.pinNextRunSeed(value);
@@ -205,7 +224,8 @@ async function enterArenaTogether(a: Player, b: Player, seed: number): Promise<[
         });
     }
     // …and both take the stairs: the party's vote resolves on both.
-    for (const player of [a, b]) await player.page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
+    if (stairs === 'prompt') await takeStairsByPrompt(a, b);
+    else for (const player of [a, b]) await player.page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
     for (const player of [a, b]) {
         await player.page.waitForFunction(() => {
             const api = (window as any).__pmdTestApi;
@@ -225,6 +245,61 @@ async function enterArenaTogether(a: Player, b: Player, seed: number): Promise<[
         // settles (`FloorSyncService.reevaluateHost`): wait for either to move.
         await Promise.race([introLeading(a.page, leadA), introLeading(b.page, leadB)]);
     }
+}
+
+/** This floor's log lines on `page` (`combatTrace`: translated, in order). */
+const floorLog = (page: Page) => page.evaluate(() => (window as any).__pmdTestApi.combatTrace().log as string[]);
+const voteLines = async (page: Page) => (await floorLog(page)).filter(line => line.startsWith(VOTE_LINE));
+const leaderAt = (page: Page) =>
+    page.evaluate(() => (window as any).__pmdTestApi.dungeonState().player.position as { x: number; y: number });
+const floorOf = (page: Page) => page.evaluate(() => {
+    const api = (window as any).__pmdTestApi;
+    return { floor: api.dungeonState().floorNumber as number, boss: api.runState().onBossFloor as boolean };
+});
+
+/**
+ * The party takes the last floor's stairs through the stairs prompt (#5511
+ * part 4): A cancels (nothing is sent), then proceeds (the vote opens on
+ * B), and B cancels inside the vote, which is "not ready", never a veto. The
+ * vote's timer takes both down; `enterArenaTogether` waits for both arenas.
+ */
+async function takeStairsByPrompt(a: Player, b: Player): Promise<void> {
+    // The wildlife out of it: a Pokémon in range makes each step a round
+    // that waits on the other player, and the subject here is the stairs
+    // (`mp-two-clients.mjs` clears both boards the same way).
+    for (const player of [a, b]) await player.page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
+    // A staircase beside each leader, away from the other player and the
+    // other staircase, so neither step meets the other player.
+    const [atA, atB] = [await leaderAt(a.page), await leaderAt(b.page)];
+    const stairsA = await placeStairsBeside(a.page, [atB]);
+    const stairsB = await placeStairsBeside(b.page, [atA, stairsA.at]);
+    const floorB = await floorOf(b.page);
+
+    // A steps on and cancels: no vote, so the party never hears of it.
+    expect(await stepToStairsPrompt(a.page, stairsA), 'no vote open yet: the prompt has no countdown').toBe('');
+    await answerStairsPrompt(a.page, 'cancel');
+    await a.page.waitForFunction(line => {
+        const api = (window as any).__pmdTestApi;
+        return (api.combatTrace().log as string[]).includes(line) && api.playerPromptOpen() === true;
+    }, STAYED_LINE);
+    expect(await leaderAt(a.page), 'A stays on the stairs').toEqual(stairsA.at);
+    expect(await floorOf(a.page), 'A is still on the floor').toEqual(floorB);
+    expect(await floorOf(b.page), 'B is still on the floor').toEqual(floorB);
+    expect(await voteLines(b.page), 'B never heard of a canceled step').toEqual([]);
+
+    // A asks again from the stairs and proceeds: the vote opens, and B is told.
+    expect(await askStairsAgain(a.page), 'still no vote open').toBe('');
+    await answerStairsPrompt(a.page, 'proceed');
+    await b.page.waitForFunction(
+        prefix => ((window as any).__pmdTestApi.combatTrace().log as string[]).some(line => line.startsWith(prefix)),
+        VOTE_LINE,
+    );
+    expect(await voteLines(b.page), 'one vote, told once').toHaveLength(1);
+
+    // B steps on inside the vote: the prompt says the team leaves either
+    // way, and B's Cancel only says "not ready".
+    expect(await stepToStairsPrompt(b.page, stairsB), 'the vote’s countdown in the note').toContain(VOTE_NOTE);
+    await answerStairsPrompt(b.page, 'cancel');
 }
 
 /**
@@ -385,10 +460,10 @@ test.afterAll(async () => {
 });
 
 test('a guest who skips the Bidoof scene waits for the host, then both fight and end it together', async () => {
-    test.slow(); // a boss intro, a fight and an outro on two clients
+    test.slow(); // the stairs vote's 10s, then a boss intro, a fight and an outro on two clients
     test.skip(!a || !b, 'game asset CDN unreachable here');
     await standInSquare([a!, b!]);
-    const [host, guest] = await enterArenaTogether(a!, b!, 20261128);
+    const [host, guest] = await enterArenaTogether(a!, b!, 20261128, 'prompt');
 
     // The guest skips every line; the host stays on its first.
     await storyBox(host.page).waitFor({ state: 'visible' });

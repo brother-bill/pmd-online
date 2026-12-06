@@ -163,6 +163,31 @@ ability's stage change still goes through the ×2 conversion. The profile's
 `selfBoosts` (Close Combat's, Draco Meteor's) is still read by nothing in
 combat.
 
+**As built (status ticket, 2026-12-05).** §3.11, §4.1's status cap and
+§5.1 for sleep and paralysis:
+
+- `move-rules/status-chance.ts` holds three EoS tables.
+  `EOS_STATUS_MOVE_ACCURACY` is a status move's accuracy, from Bulbapedia's
+  Explorers rows (Thunder Wave 65, Spore 88, Sleep Powder 80, Attract 75).
+  The adapter reads it under an override and over the dex.
+  `EOS_STATUS_PERCENT` is a damaging move's status chance, from the ROM
+  constants pmdsky-debug names in `overlay10.yml` (Thunderbolt 15, Body Slam
+  15, Ice Beam 15, Volt Tackle 0). `RANDOM_STATUS_EFFECTS` covers the
+  secondaries the dex leaves to an `onHit` (Tri Attack, Dire Claw); these lay
+  one status of a list, with one more draw once the chance lands.
+- A turn-costing status (sleep, paralysis, freeze, confusion) on a move EoS
+  never had is held to `BALANCE.nonEosStatusChanceCap`, 30%. Burn and poison
+  are not capped. Serene Grace's second cap is not built.
+- The EoS durations are sleep 3 to 6, confusion 7 to 12, freeze 1 to 3 and
+  infatuation 5 to 6. Paralysis keeps 4 to 7 turns of a coin flip, which
+  costs about as many turns as EoS's flat 2 to 3.
+- §5.1's guard is `RECOVERY_GUARDS` in `status-engine.ts`. When a sleep,
+  nap, nightmare or paralysis comes off a body, `EntityStats.statusRecovery`
+  refuses its return (and Yawn, after a sleep) until `canAct` starts that
+  body's next turn. A paralysis never skips two turns running, and the roll
+  is still drawn. EoS has no such rule to follow, so this is the doc's.
+  Immobilize's half of §5.1 is the trapping ticket's.
+
 **The audit table** is [83a, the move balance audit](83-move-balance-audit.md):
 every move the game can use (learnsets, egg moves, TMs, every enemy, boss and
 dojo kit, and the starters and partners by level 20), its categories, the
@@ -342,10 +367,26 @@ Reversal, Crush Grip and Wring Out tiers. Changed:
   rule turned round; Gates to Infinity and Super Mystery Dungeon give it
   ×1.5). Heavy Slam and Heat Crash: 40 over the main series' weight-ratio
   classes, both weights read (`weight-ratio`, as those games read them).
+  Acrobatics: the dex's 55, ×2 only when the user holds no item
+  (`empty-hand`, read off the dungeon body's `heldItem`; Super Mystery
+  Dungeon doubles it, Gates to Infinity gave +50%). The rule renames the
+  move for @smogon/calc, so its own Acrobatics case never runs and no dungeon
+  item name reaches the calc's item checks.
   Hard Press: Wring Out's tiers on 100. Nature's Madness and Ruination:
   Super Fang's rule, so they fail on 1 HP too. Guardian of Alola: three
   quarters by the same rule, which never knocks out. Final Gambit: the
   user's real HP; its faint is §3.16's.
+- **Stomping Tantrum** keeps the dex's 75 and doubles it when the user's
+  last move failed (rule `last-move-failed`,
+  `BALANCE.stompingTantrumFailedScalar`). Rescue Team DX boosts it then but
+  gives no number, so the factor is the main series' ×2. Every use of a
+  move records on its user whether it failed (`EntityStats.lastMoveFailed`,
+  `turn-system/move-outcome.ts`): it missed or was blocked on every target,
+  hit nothing in range, failed outright, or landed only to do nothing and
+  say so (no effect, HP already full, a stage at its cap). The regular
+  attack and a charge turn leave the record alone. On a shared floor the
+  owner's combat sheet carries it to the host, and the strike's `self`
+  carries the new value back.
 
 The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
 moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the
@@ -475,7 +516,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   - The moves EoS never had take EoS's shapes. Infestation, Snap Trap and
     Thunder Cage bind like Constriction, and Spirit Shackle and Anchor Shot
     (whose dex trap is an `onHit`) lay a Shadow Hold. Each lands at
-    `BALANCE.moveRules.statusChanceCap`, §4.1's **30%**, not the dex's 100.
+    `BALANCE.nonEosStatusChanceCap`, §4.1's **30%** (the status ticket's
+    cap), not the dex's 100.
     Fairy Lock is a status move, so its hold lands whenever the move does.
   - Serene Grace multiplies the chance. A sure trap (Wrap, the status
     moves) draws nothing for it, as the 100% trap always did. A chance
@@ -488,12 +530,16 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   a re-use never refreshes the length. Nothing in EoS refuses a body that
   was just freed, though. A sure trap from a user that acts before its
   target (the leader binding an enemy) therefore lands again before the
-  target moves, and holds it for good. So `StatusEngine` keeps a grace
-  (`DungeonEntity.statusGrace`): once an `immobilized` comes off a body (it
-  ran out, the binder walked off, a cure), nothing immobilizes it again
-  for `BALANCE.moveRules.immobilizeGraceTurns` (1) of its own turns. Every
-  source obeys it (a move, Arena Trap, an EoS move), and the partner AI
-  reads the same refusal. A floor change clears it.
+  target moves, and holds it for good. So the hold is a row of the status
+  ticket's guard, `RECOVERY_GUARDS` (`immobilized: ['immobilized']`): once
+  an `immobilized` comes off a body (it ran out, the binder walked off, a
+  cure), nothing immobilizes it again until that body starts a turn of its
+  own (`EntityStats.statusRecovery`, cleared by `StatusEngine.canAct`), so
+  the freed body always gets one turn to walk away. Every source obeys it
+  (a move, Arena Trap, an EoS move), and the partner AI reads the same
+  refusal. A floor change clears it. (Until the merge with the status
+  ticket this branch kept its own one-turn grace beside it; one rule now
+  has one guard.)
   `trapping-moves.spec.ts` pins all of it through the real resolver.
 
 ### 3.10 Stat moves (path for status moves, rider for damaging ones)
@@ -615,7 +661,57 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Rule:** §4.5's self-KO limits. Damp still stops an explosion.
 - **Replaces:** the `selfdestruct === 'always'` read (`combat-resolver.ts`
   ~843) and the by-name `BELLY_DRUM_MOVE` / `CURSE_MOVE` costs.
-- **File:** `move-rules/self-cost.ts`.
+- **File:** `move-rules/self-ko.ts` (built under that name, not `self-cost.ts`).
+- **EoS facts (2026-12-05).** Read from the ROM as the pret/pmd-sky
+  decompilation has it (`DoMoveExplosion`, `DoMoveSelfdestruct`,
+  `TryExplosion`, `CalcExplosionDamage`, `EXPLOSION_FIXED_DAMAGES`,
+  `DoMoveMemento`, `DoMoveHealingWish`, `DoMoveLunarDance`,
+  `ExecuteMoveEffect`'s `IsHealingWishOrLunarDance` step,
+  `TryInflictCurseStatus` and `DoMoveBellyDrum`), and checked against
+  Bulbapedia's Explorers rows for Explosion, Memento, Healing Wish and
+  Curse, which say the same.
+  - **No EoS move faints its own user outright.** Explosion and
+    Self-Destruct are one explosion centered on the user, radius 2 (5×5) and
+    1 (3×3). Every body in the square takes it and the user takes it last:
+    a team member loses half its current HP (at least 1), anyone else a
+    flat 80 (radius 2) or 40 (radius 1), and a Fire type half of either.
+    The bite reads no type matchup, so a Ghost is hit too. So an enemy
+    Explosion can never one-shot a teammate above 1 HP, which answers the
+    one-shot flag the audit raised (`KO 109% HP` on Explosion, `KO 89% HP`
+    on Self-Destruct). An enemy that explodes takes the flat bite itself,
+    and a teammate on 1 HP still loses 1, so `KO self` stays on these two.
+  - Damp on any Pokémon on the floor, or rain, stops the whole explosion:
+    nobody is hurt, the user included. Before this, Damp only spared the
+    user and the hits still landed.
+  - The blast also breaks the breakable walls and destroys the ground
+    items in its square. This game does not do that yet: a wall broken by
+    a move needs the floor host's `breakWall` intent and the scene's retile
+    for every body in range, which is its own ticket. The two move
+    descriptions no longer promise it.
+  - Memento sets its user's HP to 1 and warps it once the move is done,
+    when it reached a target. Healing Wish and Lunar Dance leave the user
+    at 1 HP after the move whatever it reached (the user is in its own
+    target list and skipped), so a wish with nobody to heal now costs it
+    too. Lunar Dance stays withheld (its teammate PP refill).
+  - A Ghost's Curse halves its user's current HP, rounded down and never
+    below 1, and costs nothing when Safeguard or a status guard turns it
+    away or nobody stands in front. It was a quarter of max HP, paid on
+    every attempt.
+  - Belly Drum costs Belly, not HP (a body with no Belly still pays half
+    its max HP here, this game's own rule). Substitute is EoS's Decoy Maker
+    and costs nothing. Both were already so.
+- **As built (2026-12-05).** The profile has two new fields beside the
+  dex's `selfKo` flag (still the ally AI's refusal): `explosion` (radius
+  and flat bite) and `hpCost` (`to-one-hp`, `current-hp` or `max-hp`, with
+  `when`: `always`, `if-hit` or `up-front`). EoS's rows are
+  `EOS_EXPLOSIONS` and `EOS_HP_COSTS`, the transcribed mainline prices
+  `DEX_HP_COSTS`. Combat reads them: the explosion's bite is a `fixed`
+  damage rule over the real bodies (`defenderOnTeam`, `defenderTypes`), and
+  the user's own share, the after-use price and the up-front price are
+  `catchUserInBlast`, `payAfterUse` and `payUpFront` in
+  `combat-resolver.ts`. Shed Tail's price moved off its by-name branch, so
+  `move-branch-budget.spec.ts` is at 46. `self-ko-moves.spec.ts` pins every
+  kind through the real resolver.
 
 ### 3.17 Delayed (path)
 
@@ -640,6 +736,41 @@ move rule (`isCallableMove`, `metronomeMoves`, `WITHHELD_MOVE_REASONS`,
 list). The resolver's handlers (`resolveCurse`, `resolveBide`, …) keep their
 code, so a migration child is a dispatch change that is safe to make
 mechanically.
+
+**As built (range and field, 2026-12-05).** §3.5 and §3.13 are one file,
+`move-rules/range.ts`, not `dash.ts` and `area.ts`:
+
+- `priorityReach` is §4.2 (a damaging move with priority above zero is
+  `DASH_REACH`, physical and special alike) and `fieldReach` is §4.3 (a
+  weather, terrain or room is `floor` aimed at no body; anything else
+  field-wide or side-wide is the user's `room`). `classifyMove` asks
+  `ruleReach` first, and `resolveRange` reports `rule` as the source.
+  Thunderclap is now the dash, not a ten-tile line; Teatime and Court Change
+  reach the room, not the floor.
+- Every Explorers of Sky move has a `CANON_MOVE_RANGES` row, so the rules
+  and the classifier only ever answer for a move EoS never had. The wiki's
+  range list leaves out EoS's default, "enemy in front, no corners", and the
+  179 EoS moves it did not name fell to the classifier (Psychic and Thunder
+  as lines, Leer and Tail Whip room-wide). Each was read off its Bulbapedia
+  Explorers row on 2026-12-05: 177 are the default (`EOS_FRONT_DEFAULT`),
+  Dream Eater cuts corners, and Vital Throw (a stance the engine does not
+  model) stays the classifier's.
+- **Behavior (decided):** the range overrides were checked against the same
+  rows, and none is kept. Rock Slide was room-wide on the claim that it
+  "isn't in the wiki tables"; it is an EoS move, Front, and a room-wide 30%
+  cringe stops a whole room (§5.1). Thunder Wave, Will-O-Wisp, Toxic and
+  Confuse Ray were ten-tile lines on the claim that canon had no row; all
+  four are Front in Explorers, and a ten-tile paralysis or confusion is a
+  turn cost from out of reach. Solar Beam's line stood in for a charge turn
+  that `deferred.ts` now plays. Roar and Whirlwind's rows only repeated the
+  default and were dropped. Imprison's is kept (its canon row is Gates to
+  Infinity's floor; Explorers is Front).
+- Not changed here: 22 canon rows came from the Gates to Infinity and Super
+  Mystery Dungeon lists for moves EoS has (Surf, Muddy Water, Sacred Fire,
+  Water Spout, Psycho Boost, Vine Whip and others). Explorers has most of
+  them in front, against the table's own precedence. That is a gameplay
+  change of its own (Surf would stop being a room move) and is left for its
+  own ticket.
 
 ## 4. The balance system for moves EoS never had
 
@@ -717,12 +848,29 @@ help the user's own team.
   immune and get the "unaffected" line. Accuracy is
   `30 + (user level − target level)` clamped to [30, 50], so a level gap
   cannot make it a sure kill.
-- **Self-KO:** Explosion and friends keep "the user faints, hit or miss".
-  Two limits are added. A self-KO move is never chosen by the ally AI unless
-  the tactic allows it (today's tactic gate), and a self-KO in a co-op party
-  counts as a faint for the run's revive and defeat rules, never as a free
-  sacrifice. The HP costs (Belly Drum's half, Clangorous Soul's third) fail
-  when the user's HP is at or below the cost (mainline's rule).
+- **Self-KO:** a self-KO move is never chosen by the ally AI unless the
+  tactic allows it (today's tactic gate), and a user knocked out by its own
+  move counts as a faint for the run's revive and defeat rules, never as a
+  free sacrifice.
+- **Behavior (decided, self-KO ticket, 2026-12-05): no move's price faints
+  its user.** This section first said Explosion and friends keep "the user
+  faints, hit or miss". The ROM says otherwise (§3.16): no EoS move faints
+  its own user outright, so the moves EoS never had take EoS's shapes:
+  - a dex self-KO that blows up (Misty Explosion) is an EoS explosion as
+    wide as its dex reach: all adjacent, so Self-Destruct's radius 1 and 40;
+  - a dex self-KO that faints when it works (Final Gambit) leaves the user
+    at 1 HP instead, as Memento does. Its damage is still the user's HP;
+  - a mainline HP price keeps its share of max HP (Mind Blown, Steel Beam
+    and Chloroblast half, Shed Tail and Fillet Away half, Clangorous Soul a
+    third), rounded down, at least 1, and never takes the user below 1 HP,
+    as a Ghost's Curse never does. Mind Blown and Steel Beam pay hit or
+    miss, Chloroblast only when it dealt damage, as in the main series.
+  - Shed Tail, Clangorous Soul and Fillet Away pay before they act and fail
+    at no cost when the user's HP is at or below the price (mainline's
+    rule). Belly Drum costs Belly in EoS, so it is not one of them.
+  The only way a user still faints from its own move is an explosion's
+  share: an enemy takes the flat bite, and a teammate on 1 HP loses 1.
+  Recoil is §3.7's and can knock its user out, as EoS's recoil can.
 
 ### 4.6 Power and accuracy
 
@@ -819,12 +967,14 @@ plus the user's room for any body effect. No move reaches another floor
 spec per range in `range-resolver.spec.ts` puts a target behind a wall and
 asserts it is untouched.
 
-This overrides one EoS canon row on purpose. `pmd-canon-ranges.ts` files
-Perish Song under `FLOOR_ENEMIES` ("all enemies on the floor"), and
-`resolvePerishSong` reads `getAllCombatants()`, so today the song reaches
-every hostile body on the floor through any number of walls. It becomes a
-`PMD_MOVE_OVERRIDES` row (`range: 'room'`) with this section as its reason.
-The floor-wide team moves stay canon (§4.3).
+This was to override one EoS canon row on purpose: Perish Song's
+`FLOOR_ENEMIES` row ("all enemies on the floor") was to become a
+`PMD_MOVE_OVERRIDES` row with `range: 'room'`. **As built:** the Perish Song
+ticket (#2229) kept Explorers' floor instead, with EoS's accuracy of 15 rolled
+for each foe as the balance, and read the floor's foes through
+`RangeResolver`, which leaves out any body inside a wall the singer could not
+stand in. The range and field ticket keeps that, and the audit no longer
+flags an EoS floor row. The floor-wide team moves stay canon (§4.3).
 
 ## 6. Questions for the owner
 

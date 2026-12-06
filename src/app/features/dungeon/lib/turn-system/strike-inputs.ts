@@ -24,7 +24,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
-import { hasAfflictingStatus, hasStatus, hasSureShot, statusAccuracyStages } from './status-engine';
+import { hasAfflictingStatus, hasStatus, hasSureShot, isPoisoned, statusAccuracyStages } from './status-engine';
 import {
     abilityAccuracyStageBonus,
     abilityEvasionStageBonus,
@@ -244,6 +244,16 @@ export function floorCompanionsOf(
     return leader ? [leader, ...allies] : allies;
 }
 
+/**
+ * On the player's team, as Explorers of Sky's explosion reads it
+ * (`!is_not_team_member`): the player, its allies and every peer's body.
+ * A team member caught in a blast loses half its current HP; anyone else
+ * takes the blast's flat number (`move-rules/self-ko.ts`).
+ */
+export function onPlayerTeam(body: DungeonEntity): boolean {
+    return body.isPlayer === true || body.isAlly === true || body.isRemotePeer === true;
+}
+
 /** `getPMDMove`, with an unknown move as `null` the way the resolver reads it. */
 function moveOrNull(moveName: string): PMDMove | null {
     try {
@@ -287,10 +297,18 @@ export function strikeDamageContext(
         // calc's own Pokemon has species HP, never these.
         attackerHp: attacker.stats.hp,
         defenderHp: target.stats.hp,
+        // An explosion's bite reads the body's side and live types.
+        defenderOnTeam: onPlayerTeam(target),
+        defenderTypes: target.stats.types,
         // Dig's charge turn is this engine's "underground".
         defenderDigging: target.stats.charging?.moveName === 'Dig',
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
         attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
+        // Stomping Tantrum: the record the user's previous use left
+        // (`move-outcome.ts`), not yet overwritten by this one.
+        attackerLastMoveFailed: attacker.stats.lastMoveFailed === true,
+        // Acrobatics doubles only for an empty hand.
+        attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
@@ -316,6 +334,8 @@ export function strikeDamageContext(
         // is not a burn to profit from.
         attackerHasStatus: hasAfflictingStatus(attacker),
         defenderHasStatus: hasAfflictingStatus(target),
+        // Venoshock's rule: poison alone, not any affliction.
+        defenderPoisoned: isPoisoned(target),
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,

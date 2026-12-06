@@ -10,7 +10,8 @@ import {
  * Fixed, level, one-hit KO and HP-based damage (doc 83 §3.2 to §3.4): Sonic
  * Boom, Seismic Toss, Magnitude, Return, Low Kick, Flail, Crush Grip,
  * Eruption, Fissure, and the moves EoS never had on their EoS sibling's rule
- * (Electro Ball, Heavy Slam, Hard Press, Nature's Madness). The number is the
+ * (Electro Ball, Heavy Slam, Hard Press, Nature's Madness), and Stomping
+ * Tantrum after a failed move (`last-move-failed`). The number is the
  * move's rule (`resolveMovePower` in `pmd-move-power.ts`, over the EoS tables
  * in `PMD_VARIABLE_DAMAGE`), and the rule is named by this game's override
  * row. `'resolver'` is a turn-system move (`counter.ts`), so not this

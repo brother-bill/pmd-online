@@ -35,8 +35,9 @@ import { setGameplayRng } from '../../../../shared/lib/util/rng';
  * The chain: EoS never lays a hold over one that still holds, but nothing in
  * it refuses a body that was JUST freed, so a sure trap (Wrap, Mean Look)
  * from a user that acts before its target lands again before the target
- * ever moves. Doc 83 §5.1's grace closes that: a freed body cannot be held
- * again for `BALANCE.moveRules.immobilizeGraceTurns` of its own turns.
+ * ever moves. Doc 83 §5.1's guard closes that: a freed body cannot be held
+ * again until it starts a turn of its own (`RECOVERY_GUARDS`, the same
+ * guard sleep and paralysis use, cleared by `StatusEngine.canAct`).
  *
  * The strikes are the real `CombatResolver.resolve` with the gameplay RNG
  * pinned and a real `StatusEngine` behind `applyStatusToEntity`. Pinned at
@@ -171,7 +172,7 @@ describe('trapping moves: the table', () => {
     });
 
     it("holds a non-EoS damaging trap to doc 83's status cap, in EoS's shapes", () => {
-        const cap = BALANCE.moveRules.statusChanceCap;
+        const cap = BALANCE.nonEosStatusChanceCap;
         expect(cap).toBe(0.3);
         for (const id of ['infestation', 'snaptrap', 'thundercage']) {
             expect(getMoveMechanics(id).trap, id).toEqual({ kind: 'bind', chance: cap, turns: [3, 5] });
@@ -231,7 +232,7 @@ describe('trapping moves: real strikes', () => {
     });
 
     it('a non-EoS trap binds just under the cap and not just over it', () => {
-        const cap = BALANCE.moveRules.statusChanceCap;
+        const cap = BALANCE.nonEosStatusChanceCap;
         expect(holdAfter('Infestation', cap - EPSILON)?.data?.sourceId).toBe('attacker');
         expect(holdAfter('Infestation', cap + EPSILON)).toBeUndefined();
         // Anchor Shot's is a Shadow Hold: no binder. (Spirit Shackle's is
@@ -254,8 +255,9 @@ describe('trapping moves: no chained lock', () => {
     /**
      * A user that acts before its target (the leader binding an enemy: the
      * player phase runs first) uses `moveName` every round, every combat draw
-     * at `r`, and the round ends with the world tick. Returns, per round,
-     * whether the target was held when its own turn came.
+     * at `r`; then the target's own turn starts (`canAct`, which is what
+     * spends a recovery guard), and the round ends with the world tick.
+     * Returns, per round, whether the target was held when its turn came.
      */
     function heldAtTargetTurn(moveName: string, r: number, rounds: number): boolean[] {
         const env = board(LONGEST);
@@ -263,6 +265,7 @@ describe('trapping moves: no chained lock', () => {
         for (let round = 0; round < rounds; round++) {
             strike(moveName, r, env);
             held.push(hasStatus(env.target, 'immobilized'));
+            env.engine.canAct(env.target);
             env.engine.tick(env.target, pushLog(env.messages), env.tickEnv);
         }
         return held;
@@ -280,7 +283,7 @@ describe('trapping moves: no chained lock', () => {
 
     it('a Wrap every round never keeps its target held: it is free a turn after each wrap ends', () => {
         const held = heldAtTargetTurn('Wrap', 0.5, 30);
-        // Wrap's longest hold is 4 turns; then the grace frees the target.
+        // Wrap's longest hold is 4 turns; then the guard frees the target.
         expect(longestRun(held)).toBe(4);
         expect(held.slice(0, 6)).toEqual([true, true, true, true, false, true]);
         expect(held.filter(h => !h).length).toBe(6);
@@ -298,7 +301,7 @@ describe('trapping moves: no chained lock', () => {
         expect(held).toContain(false);
     });
 
-    it('refuses the re-lay out loud for the grace, from any source, and lifts it on the next tick', () => {
+    it('refuses the re-lay out loud, from any source, until the freed body has had a turn', () => {
         const env = board(SHORTEST);
         strike('Wrap', 0.5, env);
         // Two ticks run out a 2-turn wrap.
@@ -313,14 +316,14 @@ describe('trapping moves: no chained lock', () => {
         strike('Wrap', 0.5, env);
         expect(hasStatus(env.target, 'immobilized')).toBe(false);
         expect(env.messages.join('\n')).toMatch(/unaffected/i);
-        // The next tick spends the grace; the round after, it lands again.
-        env.engine.tick(env.target, undefined, env.tickEnv);
+        // The target's own turn spends the guard; after it, a wrap lands again.
+        env.engine.canAct(env.target);
         expect(statusRefused(env.target, 'immobilized')).toBe(false);
         strike('Wrap', 0.5, env);
         expect(hasStatus(env.target, 'immobilized')).toBe(true);
     });
 
-    it('frees the body the same way when the binder walks off, and a new floor clears the grace', () => {
+    it('frees the body the same way when the binder walks off, and a new floor clears the guard', () => {
         const env = board(LONGEST);
         strike('Wrap', 0.5, env);
         env.attacker.position = { x: 5, y: 5 };

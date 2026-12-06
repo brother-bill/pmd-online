@@ -4666,7 +4666,7 @@
                 "register": "Register"
             },
             "hint": {
-                "team": "Leader + up to 2 members enter dungeons together.",
+                "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
@@ -4690,7 +4690,7 @@
                 "lead_hint": "Leads the team into dungeons",
                 "lead_refused": "Already leading the team",
                 "join": "Join the party",
-                "join_hint": "Leader + up to 2 members",
+                "join_hint": "Leader + up to {{count}} more Pokémon",
                 "rest": "Send to rest",
                 "rest_hint": "Out of the party, back to storage",
                 "party_refused": "The leader is always in the party",
@@ -17103,7 +17103,26 @@
             "empty": "The water is still. Nobody on the roster is ready to evolve yet.",
             "need-ribbon": "You need a Luminous Ribbon for that evolution.",
             "need-item": "You need a {{item}} for that evolution.",
-            "need-special-item": "You need a special item for that evolution."
+            "need-special-item": "You need a special item for that evolution.",
+            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself.",
+            "need-item-line": "→ {{into}} needs:",
+            "need-iq-line": "→ {{into}} needs IQ {{need}} (now {{iq}}). Feed it Gummis to raise its IQ.",
+            "need-iq-ribbon-line": "→ {{into}} needs IQ {{need}} (now {{iq}}) and:",
+            "need-move-line": "→ {{into}} needs to know {{move}}, at Lv. {{level}} or above.",
+            "have-none": "(none in your bag)",
+            "have-bag": "({{count}} in your bag)",
+            "have-storage": "({{count}} in storage: take one out to your bag)",
+            "where": "Where to find one:",
+            "source": {
+                "stall": "Kecleon evolution shops, on some floors of {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, lying on dungeon floors or past a sealed staircase (Xatu opens it in town)",
+                "box-chamber": "{{boxes}}, past a sealed staircase in a dungeon (Xatu opens it in town)",
+                "box-floor": "{{boxes}}, lying on dungeon floors (Xatu opens it in town)",
+                "floor": "Lying on dungeon floors",
+                "counter": "The Kecleon Shop in town, on some days",
+                "import": "Kecleon Imports at the Post, on some days",
+                "none": "No dungeon, box or shop gives one yet."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -17488,7 +17507,8 @@
                 "used-move-nothing": "Lv{{level}} {{name}} used {{move}}! But it hit nothing.",
                 "attacked": "Lv{{level}} {{name}} attacked Lv{{targetLevel}} {{target}}!",
                 "attacked-nothing": "Lv{{level}} {{name}} attacked! But nothing happened.",
-                "blew-up": "{{name}} blew itself up!",
+                "blew-up": "{{name}} exploded!",
+                "rain-stops-explosion": "The rain kept {{name}} from exploding!",
                 "fainted": "{{name}} fainted!",
                 "missed": "{{name}}'s {{move}} missed {{target}}!",
                 "missed-attack": "{{name}}'s attack missed {{target}}!",
@@ -17533,6 +17553,7 @@
                 "flung": "{{name}} hurled {{target}} at {{other}}!",
                 "hp-cost": "{{name}} paid {{amount}} HP!",
                 "healing-wish-cost": "{{name}} gave up its own strength for its team!",
+                "left-at-one-hp": "{{name}} was left with 1 HP!",
                 "teleported": "{{name}} warped away!",
                 "power-trick": "{{name}} switched its Attack and Defense!",
                 "belly-drum": "{{name}} drummed its Belly down to 1!",
@@ -17542,6 +17563,7 @@
                 "called-move": "{{name}}'s move turned into {{move}}!",
                 "stats-reset": "{{name}}'s stat changes were removed!",
                 "blown-away": "{{name}} was blown away!",
+                "switched-places": "{{name}} switched places with {{target}}!",
                 "stages-swapped": "{{name}} switched stat changes with {{target}}!",
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
@@ -18005,6 +18027,7 @@
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
+                "gained-next": "{{name}} got {{amount}} EXP! ({{remaining}} more to Lv {{level}})",
                 "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
                 "level-up-banked": "{{name}}'s real level rose to {{level}}! (Capped here until the first clear.)"
             },
@@ -18208,7 +18231,9 @@
             "leader": {
                 "aria": "{{name}}, you",
                 "exp": "EXP",
-                "exp_aria": "Experience: {{percent}}% of the way to level {{next}}",
+                "exp_next": "Next",
+                "exp_max": "MAX",
+                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
                 "exp_top": "Experience: top level reached"
             },
             "moves": {
@@ -18494,6 +18519,13 @@
             "wiki": "Player Wiki",
             "wiki_hint": "Read the game guide, battle rules, and credits (English).",
             "settings_hint": "Your account and sign-in, volume, interface size, motion, daylight, chat, your Twitch and Minecraft links, and the controls to view or remap."
+        },
+        "save": {
+            "loading": "Loading your save…",
+            "offlineTitle": "Couldn't load your save",
+            "offlineBody": "The server did not answer, so your cloud save could not be checked. Try again, or play offline: a new game started now stays on this device and never replaces your cloud save.",
+            "playOffline": "Play offline",
+            "tryAgain": "Try again"
         }
     },
     "population": {
@@ -18618,7 +18650,10 @@
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
             "unparked": "Welcome back! This device kept your save while another account used it, and it is back now.",
-            "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud."
+            "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
+            "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
+            "freshReplaced": "Your cloud save is back on this device, in place of the new game started here.",
+            "restoredReload": "Your cloud save was loaded, so the game restarted to open it."
         }
     },
     "minecraftLink": {
@@ -18769,7 +18804,12 @@
                 "refused": "The save file could not be loaded right now. Nothing changed."
             },
             "loaded": "The save file was loaded into this slot.",
-            "loadFailed": "The save file could not be loaded completely, so this slot may not hold what you expect. Try loading the file again from Settings."
+            "loadFailed": "The save file could not be loaded completely, so this slot may not hold what you expect. Try loading the file again from Settings.",
+            "setAside": {
+                "title": "Set-aside save",
+                "detail": "{{team}}, put aside on {{date}} when another save replaced it in Slot {{slot}}. Download it to keep it as a file, and Load save file brings it back.",
+                "button": "Download set-aside save"
+            }
         }
     },
     "minecraftTravel": {
@@ -19562,11 +19602,14 @@
         "conflict": {
             "label": "Two saves to choose between",
             "title": "Which save do you want?",
-            "body": "Your cloud save and this device's save have gone their separate ways. Pick the one to carry on with: it becomes your cloud save, and the other is kept as a backup you can ask about.",
+            "body": "Your cloud save and this device's save have gone their separate ways. Pick the one to carry on with: it becomes your cloud save.",
             "cloud": "Cloud save",
             "device": "This device",
             "use_cloud": "Use the cloud save",
-            "keep_device": "Keep this device's save"
+            "keep_device": "Keep this device's save",
+            "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
+            "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
+            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back."
         },
         "foreign": {
             "label_interrupted": "A save that did not finish loading",

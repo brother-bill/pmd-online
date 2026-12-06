@@ -21,9 +21,9 @@ import {
  * Each move's hold is its `trap` (`MoveTrap`): the kind, the chance a landed
  * hit lays it, and how long it lasts. A hold is never laid over one that
  * still holds (`statusRefused`: the same state already up), and once one
- * comes off, the body is free for `BALANCE.moveRules.immobilizeGraceTurns`
- * (doc 83 §5.1), so a trap re-laid every turn cannot keep a body held for
- * good.
+ * comes off, the body refuses another until it starts a turn of its own
+ * (doc 83 §5.1, the status engine's `RECOVERY_GUARDS`), so a trap re-laid
+ * every turn cannot keep a body held for good.
  */
 
 /** The dex volatile a trapping move lays. */
@@ -82,7 +82,7 @@ export const EOS_SHADOW_HOLD_TURNS: readonly [number, number] = [2, 4];
  * `TryInflictWrappedStatus` fails when either body is already wrapping or
  * wrapped. Nothing in them refuses a body that was JUST freed, so EoS lets a
  * trap be laid again the turn after one ends; this game does not (doc 83
- * §5.1, `BALANCE.moveRules.immobilizeGraceTurns`).
+ * §5.1, `RECOVERY_GUARDS` in the turn system's status engine).
  */
 export const EOS_TRAPS: Readonly<Record<string, MoveTrap>> = {
     bind: { kind: 'bind', chance: 0.1, turns: EOS_CONSTRICTION_TURNS },
@@ -112,11 +112,11 @@ export const NON_EOS_TRAP_MOVE_IDS: readonly string[] = [
  * §3.9): a dex `partiallytrapped` move binds like EoS's Constriction, and
  * Spirit Shackle, Anchor Shot and Fairy Lock lay a Shadow Hold. A damaging
  * move lays it at the dex's chance (100) held to doc 83 §4.1's
- * `BALANCE.moveRules.statusChanceCap`; Fairy Lock is a status move, so its
+ * `BALANCE.nonEosStatusChanceCap`; Fairy Lock is a status move, so its
  * hold is its whole effect and lands whenever the move does.
  */
 function ruleTrap(input: MoveRuleInput): MoveTrap | undefined {
-    const capped = Math.min(1, BALANCE.moveRules.statusChanceCap);
+    const capped = Math.min(1, BALANCE.nonEosStatusChanceCap);
     if (input.dex?.volatileStatus === TRAPPING_VOLATILE) {
         return { kind: 'bind', chance: capped, turns: EOS_CONSTRICTION_TURNS };
     }
