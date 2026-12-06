@@ -7,6 +7,7 @@ import type {
     DamageFraction,
     MoveBoosts,
     MoveExplosion,
+    MoveGuard,
     MoveHitCount,
     MoveHpCost,
     MoveMechanicsOverride,
@@ -16,8 +17,10 @@ import type {
 
 export type {
     DamageFraction,
+    GuardPunishment,
     MoveBoosts,
     MoveExplosion,
+    MoveGuard,
     MoveHitCount,
     MoveHpCost,
     MoveMechanicsOverride,
@@ -215,6 +218,8 @@ export interface MoveMechanicFields {
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */
     readonly recharge: boolean;
+    /** `protection.ts`: the guard the move puts up, `null` for none. */
+    readonly guard: MoveGuard | null;
     /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
     readonly swapsBehind: boolean;
 }

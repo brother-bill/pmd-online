@@ -320,8 +320,9 @@ export interface EntityStats {
      */
     grudge?: boolean;
     /**
-     * Protect-family consecutive-use decay (EoS): the first use always works,
-     * each immediate repeat is halved (BALANCE.protect*). `lastTurn` is the
+     * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
+     * body has put up, each lowering the next one's odds (BALANCE.protect*,
+     * `CombatResolver.rollProtectGuard`). `lastTurn` is the
      * engine turn the last ATTEMPT happened on, so walking away for a couple
      * of turns resets the streak rather than the guard staying cheap forever.
      * Plain data by contract — stats cross the MP wire and survive a save.

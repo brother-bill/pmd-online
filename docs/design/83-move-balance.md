@@ -581,13 +581,83 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   (`move-support.ts` ~38: Protect, Detect, Spiky Shield, Baneful Bunker,
   Obstruct, Silk Trap, Burning Bulwark, Max Guard, Reflect, Light Screen,
   Safeguard, Mist), `DECOY_MOVE` (Substitute) and `SHED_TAIL_MOVE`. The
-  same table's Counter, Mirror Coat and Metal Burst rows are §3.15's.
+  same table's Counter, Mirror Coat and Metal Burst rows are §3.15's. MR-5
+  adds Endure (it shares EoS's guard chain) and the four team guards
+  (Wide Guard, Quick Guard, Crafty Shield, Mat Block).
 - **Duration:** the status engine's table. The rule says which state and on
   whom (Safeguard per entity: doc 10 §2's replication rule, as now).
 - **Replaces:** the defensive-state branch (`combat-resolver.ts` ~655) and
   the Substitute branch (~684). Both become one `effect: 'self-state'`
   dispatch.
 - **File:** `move-rules/protection.ts`.
+
+**As built (MR-5 protection, 2026-12-05).** The guards are a profile
+field, `getMoveMechanics(move).guard` (`MoveGuard`: the state laid, `self`
+or `team` reach, `chain` or `first` odds, and a contact punishment), with
+the usual override, EoS and rule layers. The resolver dispatches on that
+field, never on a name, so `move-branch-budget.spec.ts` holds at 47. The
+turn system's `DEFENSIVE_STATUS_MOVES` is now built from this file's two
+tables (the guards' states and `PROTECTION_STATES` for Reflect, Light
+Screen, Safeguard and Mist) plus §3.15's reactive rows.
+
+- **EoS guards.** Protect and Detect give Protect, and Endure gives
+  Enduring. Protect's length is the ROM's `PROTECT_TURN_RANGE` ([1, 3) in
+  pmdsky-debug's overlay10), 1 or 2 turns, which is what the game already
+  had. Bulbapedia's prose says 3 to 6 and cites nothing, so the ROM
+  constant wins. Endure keeps Bulbapedia's 4 to 5 (pmdsky-debug names no
+  constant for it).
+- **Odds.** Bulbapedia's Explorers rows give Protect, Detect and Endure 75%
+  accuracy, where a sure-hit self move (Swords Dance) reads "—". Each page
+  says failure rises "if the user's most recently used move was Protect or
+  a move that evades enemies' attacks". So a guard that starts a chain
+  lands at `BALANCE.protectBaseChance` (0.75), and each guard in a row
+  before it multiplies that by `protectConsecutiveDecay` (0.5, Diamond and
+  Pearl's halving, since neither source gives EoS's factor). Any other move
+  cast in between breaks the chain (EoS). Two turns without a guard
+  attempt break it too (this game's existing rule). One draw per use,
+  whatever the odds, as before.
+- **What a guard holds.** Protect holds every move, as EoS's text says;
+  items, traps and explosions still reach the holder. The check is one
+  function, `guardAgainst`, at every place the resolver used to ask
+  `isMoveProof` (a strike, a blow-away, a throw, Bide's release).
+- **Non-EoS shields** (King's Shield, Spiky Shield, Baneful Bunker,
+  Obstruct, Silk Trap, Burning Bulwark, Max Guard) are EoS's Protect, at
+  its length and on its chain. Each keeps its mainline contact punishment
+  through a state or a stage the game already has: King's Shield Attack −1
+  (gen 8 onward), Spiky Shield an eighth of the attacker's max HP (dealt
+  the way Rough Skin's recoil is), Baneful Bunker poison, Obstruct Defense
+  −2, Silk Trap Speed −1 (a travel-speed step) and Burning Bulwark a burn.
+  The punishment lands only when the turned-away move has the dex's
+  contact flag. Its stage drops are in steps by §4.9's rule for a move EoS
+  never had (one step per mainline stage), so King's Shield is one step
+  of Attack and Obstruct two of Defense. The Protect status carries the move that laid it
+  (`data.moveName`), which is how the punishment is found.
+- **Team guards** (Wide Guard, Quick Guard, Crafty Shield, Mat Block) were
+  withheld ("a dungeon has no sides"). They now play as Gates to Infinity
+  plays Wide Guard and Quick Guard: the user and its team in the room
+  (their canon `room` and `party` range) take a state for Protect's length,
+  on Protect's chain. Wide Guard turns away a move whose range reaches more
+  than one body (anything but `front-1`, `front-2`, `front-10` and
+  `front-endlessly`). Quick Guard turns away a move used from more than a
+  tile away. Crafty Shield turns away status moves, and Mat Block damaging
+  ones. Four new statuses (`wideGuard`, `quickGuard`, `craftyShield`,
+  `matBlock`) carry them, so they cross the co-op wire by name as every
+  state does.
+- **Behavior (decided): Mat Block works only as the first guard of a
+  chain.** Mainline's "first turn only" becomes the first guard, as §4.2
+  turns a first-turn rule into a first use. Inside a chain its odds are 0
+  (still one draw).
+- **Behavior (decided): the shields hold every move, as Protect does**,
+  not mainline's damaging-moves-only for King's Shield, Obstruct and Silk
+  Trap. One Protect status means one rule for what it holds.
+- **Known limit.** A shield's punishment is read off the holder's status
+  data, and a co-op body's statuses cross the wire as names only. A
+  guest's own shield therefore still blocks on the host, but does not
+  punish there. Every other case (the host's bodies, enemies, solo) does.
+- **Tests.** `protection.spec.ts` pins the table and `guardHolds`.
+  `defensive-statuses.spec.ts` drives an EoS guard (the 75% first guard,
+  the shared chain, the chain broken by another move) and the non-EoS
+  shields and team guards through the real `CombatResolver`.
 
 ### 3.15 Counters (path)
 

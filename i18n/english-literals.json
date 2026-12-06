@@ -207,12 +207,12 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 161,
-            "reason": "internal 161: move-name key of a lookup table"
+            "count": 147,
+            "reason": "internal 147: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 14,
-            "reason": "data-known 14: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
+            "count": 18,
+            "reason": "data-known 18: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
             "count": 1,
@@ -645,6 +645,10 @@
         "src/app/shared/lib/http/online-features.ts": {
             "count": 1,
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
+        },
+        "src/app/shared/lib/pokemon-data/move-rules/protection.ts": {
+            "count": 10,
+            "reason": "internal 10: move-name key of a lookup table (moves stay English, owner 2026-12-03)"
         },
         "src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts": {
             "count": 7,

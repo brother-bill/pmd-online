@@ -7662,7 +7662,11 @@
                 "luckyChant": "きゅうしょに あたらない。",
                 "paused": "まったく こうどう できない。",
                 "sureShot": "わざが かならず あたる。",
-                "wish": "まいターン、さいだいHPの {{percent}}%が しぜんに かいふくする。"
+                "wish": "まいターン、さいだいHPの {{percent}}%が しぜんに かいふくする。",
+                "wideGuard": "ふくすうに とどく わざを ふせぐ。",
+                "quickGuard": "はなれた ところからの わざを ふせぐ。",
+                "craftyShield": "ほかの ポケモンの へんかわざを ふせぐ。",
+                "matBlock": "ほかの ポケモンの こうげきわざを ふせぐ。"
             },
             "vitamin": "ドーピングで +{{amount}}"
         },
@@ -17212,7 +17216,8 @@
                 "stages-swapped": "{{name}}は {{target}}と のうりょくへんかを いれかえた！",
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
                 "teleported": "{{name}}は ワープした！",
-                "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。"
+                "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。",
+                "guard-hurt": "{{name}}は {{source}}の {{move}}で ダメージを うけた！"
             },
             "stat": {
                 "rose": "{{name}}の {{stat}}が あがった！",
@@ -17529,6 +17534,22 @@
                 "wish": {
                     "applied": "{{name}}は ねがいごとを した！",
                     "expired": "{{name}}の ねがいごとが きえた。"
+                },
+                "wideGuard": {
+                    "applied": "{{name}}は ひろい わざから まもられた！",
+                    "expired": "{{name}}の ワイドガードが とけた！"
+                },
+                "quickGuard": {
+                    "applied": "{{name}}は とおくの わざから まもられた！",
+                    "expired": "{{name}}の ファストガードが とけた！"
+                },
+                "craftyShield": {
+                    "applied": "{{name}}は へんかわざから まもられた！",
+                    "expired": "{{name}}の トリックガードが とけた！"
+                },
+                "matBlock": {
+                    "applied": "{{name}}は たたみの かげに かくれた！",
+                    "expired": "{{name}}の たたみがえしが とけた！"
                 }
             },
             "move": {
@@ -18089,7 +18110,11 @@
                 "luckyChant": "おまじない",
                 "paused": "ていし",
                 "sureShot": "ひっちゅう",
-                "wish": "ねがいごと"
+                "wish": "ねがいごと",
+                "wideGuard": "ワイドガード",
+                "quickGuard": "ファストガード",
+                "craftyShield": "トリックガード",
+                "matBlock": "たたみがえし"
             }
         },
         "name": {

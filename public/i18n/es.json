@@ -7662,7 +7662,11 @@
                 "luckyChant": "No puede recibir golpes críticos.",
                 "paused": "No puede actuar en absoluto.",
                 "sureShot": "Sus movimientos nunca fallan.",
-                "wish": "Su recuperación natural es del {{percent}}% de sus PS máximos cada turno."
+                "wish": "Su recuperación natural es del {{percent}}% de sus PS máximos cada turno.",
+                "wideGuard": "Rechaza los movimientos que alcanzan a más de un Pokémon.",
+                "quickGuard": "Rechaza los movimientos usados a más de una casilla.",
+                "craftyShield": "Rechaza los movimientos de estado de otros Pokémon.",
+                "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon."
             },
             "vitamin": "+{{amount}} por vitaminas"
         },
@@ -17212,7 +17216,8 @@
                 "stages-swapped": "¡{{name}} intercambió sus cambios de características con {{target}}!",
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
                 "teleported": "¡{{name}} se teletransportó!",
-                "mega-failed": "{{name}} no puede megaevolucionar ahora: no lleva su propia megapiedra."
+                "mega-failed": "{{name}} no puede megaevolucionar ahora: no lleva su propia megapiedra.",
+                "guard-hurt": "¡{{name}} resultó herido por {{move}} de {{source}}!"
             },
             "stat": {
                 "rose": "¡{{name}} aumentó su {{stat}}!",
@@ -17529,6 +17534,22 @@
                 "wish": {
                     "applied": "¡{{name}} pidió un deseo!",
                     "expired": "El deseo de {{name}} se desvaneció."
+                },
+                "wideGuard": {
+                    "applied": "¡{{name}} está protegido de los movimientos amplios!",
+                    "expired": "¡La Vasta Guardia de {{name}} se desvaneció!"
+                },
+                "quickGuard": {
+                    "applied": "¡{{name}} está protegido de los movimientos lejanos!",
+                    "expired": "¡El Anticipo de {{name}} se desvaneció!"
+                },
+                "craftyShield": {
+                    "applied": "¡{{name}} está protegido de los movimientos de estado!",
+                    "expired": "¡El Truco Defensa de {{name}} se desvaneció!"
+                },
+                "matBlock": {
+                    "applied": "¡{{name}} se resguarda tras un tatami!",
+                    "expired": "¡El Escudo Tatami de {{name}} se desvaneció!"
                 }
             },
             "move": {
@@ -18089,7 +18110,11 @@
                 "luckyChant": "Conjuro",
                 "paused": "En pausa",
                 "sureShot": "Tiro seguro",
-                "wish": "Deseo"
+                "wish": "Deseo",
+                "wideGuard": "Vasta Guardia",
+                "quickGuard": "Anticipo",
+                "craftyShield": "Truco Defensa",
+                "matBlock": "Escudo Tatami"
             }
         },
         "name": {
