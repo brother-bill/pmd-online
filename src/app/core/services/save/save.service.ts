@@ -1124,9 +1124,8 @@ export class SaveService {
     }
 
     /**
-     * Leader + partner, ordered by slot. Saves from before the cap dropped
-     * to leader + 1 can hold members in out-of-range slots — those are
-     * demoted to storage here (idempotent, fires once per legacy save).
+     * The leader and up to `MAX_PARTY_SLOT` more, ordered by slot. A member
+     * in a slot past the cap is demoted to storage here (idempotent).
      */
     async getParty(): Promise<PmdRosterEntry[]> {
         const roster = await this.getRoster();
@@ -1833,7 +1832,7 @@ export class SaveService {
         }
     }
 
-    /** Move a storage member into the partner slot; false when the party is full. */
+    /** Move a storage member into the first open party slot; false when the party is full. */
     async moveToParty(id: string): Promise<boolean> {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === id);

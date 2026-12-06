@@ -4843,7 +4843,7 @@
             "notice": {
                 "leader": "{{name}} is now the leader.",
                 "joined": "{{name}} joined the party.",
-                "party-full": "The party is full (leader + 1).",
+                "party-full": "The party is full (leader + {{count}}).",
                 "stored": "{{name}} is resting in storage.",
                 "item-gone": "That item is no longer in the bag.",
                 "swap-no-room": "No bag slot for the {{item}} it is already holding. Make room first.",
