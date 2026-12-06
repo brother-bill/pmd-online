@@ -3197,6 +3197,15 @@ export const BALANCE = {
      */
     wallBreakBellyCost: 1,
     /**
+     * How many tiles longer an open route may be before an Absolute Mover
+     * ally digs the shorter one instead, on its way to the leader or a foe
+     * (owner 2026-12-06: allies break walls on their follow path). 0 would
+     * dig whenever digging is shorter at all, which riddles a floor with
+     * tunnels a step or two long; a few tiles keeps a partner in the
+     * corridors it can walk and still lets it cut through a real detour.
+     */
+    allyWallBreakDetourTiles: 4,
+    /**
      * Belly drained each turn a walker spends inside a wall. Explorers of Sky
      * charges 5; this starts lower, at 2, as the owner's brief allows, and can
      * rise toward 5 once playtests show what the dig feels like.
